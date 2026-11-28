@@ -119,7 +119,8 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
 // machine then picks as before, never as if there were no 7-week items.
 export function planList({ gh, turns, prs, comments, date, issues = () => quotaIssues(gh) }) {
   try {
-    return dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date, drain: drainState(prs) });
+    // L29 keeps this exact call; BT1 step 0 adds the open-PR drain state next to the list.
+    return { ...dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date }), drain: drainState(prs) };
   } catch (error) {
     const units = workUnits({ turns, prs, issues: [] });
     return { source: 'machine', unknown: true, note: `Chưa xác định được chỗ cho kế hoạch 7 tuần (${clean(error.message, 120)}); máy chọn theo thứ tự cũ.`, ...pickPlan(units, { need: 0 }), drain: drainState(prs) };

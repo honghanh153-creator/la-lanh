@@ -206,16 +206,15 @@ export const skipNote = units => {
   const shown = skipped.slice(0, 5).map(u => `#${u.item} (${u.skip})`).join(', ');
   return ` Không mở việc mới: ${shown}${skipped.length > 5 ? ` và ${skipped.length - 5} việc khác` : ''}.`;
 };
-export function dayList({ units, comments, date, drain = null }) {
+export function dayList({ units, comments, date }) {
   const prep = prepRefs(comments, date);
   const skipped = skipNote(units);
-  const d = drain ? { drain } : {};
   if (prep) {
     const c = checkPrep(prep.refs, units);
-    if (c.ok) return { source: 'prep', note: `Theo danh sách chuẩn bị buổi sáng.${skipped}`, ...c, ...d };
-    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.${skipped}`, ...pickPlan(units), ...d };
+    if (c.ok) return { source: 'prep', note: `Theo danh sách chuẩn bị buổi sáng.${skipped}`, ...c };
+    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.${skipped}`, ...pickPlan(units) };
   }
-  return { source: 'machine', note: `Chưa có danh sách buổi sáng; máy chọn theo cùng luật.${skipped}`, ...pickPlan(units), ...d };
+  return { source: 'machine', note: `Chưa có danh sách buổi sáng; máy chọn theo cùng luật.${skipped}`, ...pickPlan(units) };
 }
 
 // What is recorded in the day state (L11: fixed at plan time).

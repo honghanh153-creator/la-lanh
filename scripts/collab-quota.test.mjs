@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { checkPrep, dayList, drainAt, drainState, mergedLimit, label7w, mergedItems, pickPlan, plannedEntry, prepRefs, quotaIssues, serious, startBlock, uiHold, workUnits } from './collab-quota.mjs';
 import { writeJson } from './collab-trust.mjs';
 import { renderProgress, workProgress } from './collab-work.mjs';
+import { planList } from './collab-turn.mjs';
 
 // Turns arrive priority-sorted (ops → content → privacy → feature); 7-week work is feature.
 const turn = (number, { area = 'ops', turn = 'claude-check', item = null } = {}) => ({ number, title: `pr ${number}`, area, turn, item, source: 'AC', userSees: 'x' });
@@ -224,8 +225,10 @@ test('drain: at 15 open PRs no new issue-only item starts; in-progress PRs, inci
   assert.equal(busy.find(u => u.item === 101).skip, 'đang dọn PR mở (15 ≥ 15)');
   assert.equal(busy.find(u => u.item === 101).ready, false);
   assert.deepEqual(busy.filter(u => u.ready).map(u => u.key), ['pr:300', 'pr:301', 'item:960', 'item:961', 'item:962']);
-  const list = dayList({ units: busy, comments: [], date: '2026-11-29', drain: drainState(open(15)) });
+  // The turn's plan list (its caller, collab-plan.mjs) carries the drain state next to the day's list.
+  const list = planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => issues });
   assert.deepEqual(list.drain, { on: true, open: 15, at: 15 });
+  assert.equal(planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => { throw new Error('x'); } }).drain.on, true, 'a failed label read still drains');
   assert.ok(!list.items.some(u => u.item === 101), 'no new item in the plan');
   assert.match(list.note, /#101 \(đang dọn PR mở/);
   // A morning list that names the new item does not pass.
