@@ -1,0 +1,175 @@
+import './collab-test-home.mjs';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import * as trust from './collab-trust.mjs';
+import { carryProblem, importsOf, isCarried, tryCarry } from './collab-carry.mjs';
+import { renderCheck } from './collab-check.mjs';
+import * as review from './codex-review.mjs';
+import { freshUrl } from './collab-test-post.mjs';
+
+// Synthetic repo and PR only: no real data, no network.
+let clock = 0;
+const posted = body => ({ authorAssociation: 'OWNER', createdAt: `2026-11-28T01:${String(clock++).padStart(2, '0')}:00Z`, body, url: freshUrl() });
+const approval = (n, head, base, { p2 = 0, fix = null } = {}) => {
+  const receipt = trust.signReceipt({ kind: 'verdict', pr: n, head, base, result: 'APPROVE', p2 });
+  const c = posted([`Review verdict: APPROVE @ ${head}`, 'Reviewer: Codex (auto, scripts/codex-review.mjs)', '', ...(fix ? [`Fix-forward: #${fix}`, ''] : []), trust.verdictSeal({ head, p2, base, receipt })].join('\n'));
+  trust.bindReceipt({ kind: 'verdict', pr: n, id: receipt, url: c.url });
+  return c;
+};
+const passCheck = (n, head, base) => {
+  const receipt = trust.signReceipt({ kind: 'check', pr: n, head, base, result: 'PASS' });
+  const c = posted(renderCheck({ head, status: 'PASS', base, receipt, exitCode: 0, seconds: 1, date: 'x' }));
+  trust.bindReceipt({ kind: 'check', pr: n, id: receipt, url: c.url });
+  return c;
+};
+const body = ['- Mức: S — script vòng tự động',
+  ...['G1 Tài liệu: #977', 'G2 UI/UX: không áp dụng', 'G3 Câu chữ: không có câu mới', 'G4 BE: không áp dụng', 'G5 FE: không áp dụng',
+    'G6 QC: node --test', 'G7 Bảo mật: không đụng phiên, quyền, dữ liệu cá nhân hay log', 'G8 Data privacy: không thu dữ liệu', 'G9 Release: không áp dụng cho PR vào integration', 'G10 Chi phí / license: không'].map(l => `- ${l}`),
+  'Người dùng thấy gì: không trực tiếp (vận hành)'].join('\n');
+const makePr = (n, { head, tip }, comments) => ({ number: n, title: 'chore(collab): synthetic', author: { login: 'honghanh153-creator' }, isCrossRepository: false, state: 'OPEN', isDraft: false, baseRefName: 'collab/integration', headRefName: 'agent/claude/x', headRefOid: head, baseTipOid: tip, mergeable: 'MERGEABLE', labels: [], createdAt: '2026-11-28T00:00:00Z', comments, body });
+const fakeGh = state => ({
+  posts: [],
+  pr: () => structuredClone(state.pr),
+  json: () => [],
+  raw: () => '',
+  comment(kind, number, text) { trust.assertAgentBody(text); const c = posted(text); state.pr.comments.push(c); this.posts.push(text); return c.url; },
+});
+
+// A real git repo: base B0, the PR commit `from` (approved on B0), integration moves to `tip`, the
+// branch merges it (the author-check sync) and becomes `head`.
+const start = {
+  'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 1;\n",
+  'app/b.mjs': 'export const b = 1;\n',
+  'app/c.mjs': 'export const c = 1;\n',
+  'pnpm-lock.yaml': 'lock: 1\n',
+  'api/pkg/__init__.py': '',
+  'api/pkg/util.py': 'X = 1\n',
+  'api/pkg/svc.py': 'from .util import X\nY = X\n',
+};
+function scenario(dir = mkdtempSync(join(tmpdir(), 'carry-')), { pr = { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 2;\n" }, onBase = {}, after = null } = {}) {
+  mkdirSync(dir, { recursive: true });
+  const g = (...args) => execFileSync('/usr/bin/git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, encoding: 'utf8' }).trim();
+  const put = files => { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), t); } g('add', '-A'); g('commit', '-qm', 'x'); return g('rev-parse', 'HEAD'); };
+  g('init', '-q', '-b', 'main');
+  const base = put(start);
+  g('checkout', '-qb', 'pr');
+  const from = put(pr);
+  g('checkout', '-q', 'main');
+  const tip = put({ 'app/c.mjs': 'export const c = 2;\n', ...onBase });
+  g('checkout', '-q', 'pr');
+  g('merge', '-q', '--no-edit', 'main');
+  if (after) put(after);
+  return { dir, base, from, tip, head: g('rev-parse', 'HEAD'), g };
+}
+const attempt = (s, n, opts = {}) => {
+  const state = { pr: makePr(n, s, [approval(n, s.from, opts.approvedBase ?? s.base, opts)]) };
+  const gh = fakeGh(state);
+  const prior = trust.reviewState(state.pr).last;
+  return { state, gh, result: tryCarry(state.pr, { prior, dir: s.dir, run: execFileSync, gh }) };
+};
+
+test('an unchanged patch after a sync keeps the approval with a new signed receipt', () => {
+  const s = scenario();
+  const { state, gh, result } = attempt(s, 41);
+  assert.equal(result.status, 'carried', result.reason);
+  assert.equal(result.from, s.from);
+  assert.equal(gh.posts.length, 1);
+  assert.equal(trust.parseVerdict(gh.posts[0]).sha, s.head);
+  assert.ok(isCarried(gh.posts[0]));
+  const after = trust.reviewState(state.pr);
+  assert.equal(after.last.verdict.sha, s.head);
+  assert.equal(after.last.seal.base, s.tip);
+  assert.ok(trust.sealValid(after.last, 41));
+  assert.equal(after.stale, null);
+  assert.ok(after.last.auto);
+});
+
+test('integration changing a file the PR imports refuses the carry (JS and Python)', () => {
+  const js = attempt(scenario(undefined, { onBase: { 'app/b.mjs': 'export const b = 5;\n' } }), 42).result;
+  assert.equal(js.status, 'no-carry');
+  assert.match(js.reason, /app\/b\.mjs/);
+  const py = attempt(scenario(undefined, { pr: { 'api/pkg/svc.py': 'from .util import X\nY = X + 1\n' }, onBase: { 'api/pkg/util.py': 'X = 2\n' } }), 43).result;
+  assert.equal(py.status, 'no-carry');
+  assert.match(py.reason, /api\/pkg\/util\.py/);
+});
+
+test('a shared part changed on integration refuses the carry', () => {
+  for (const [n, file] of [[44, 'pnpm-lock.yaml'], [45, 'packages/contracts/x.json'], [46, 'apps/api/migrations/0099_x.sql']]) {
+    const { gh, result } = attempt(scenario(undefined, { onBase: { [file]: 'changed\n' } }), n);
+    assert.equal(result.status, 'no-carry', file);
+    assert.match(result.reason, new RegExp(file.replace(/\./g, '\\.')));
+    assert.equal(gh.posts.length, 0);
+  }
+});
+
+test('a patch changed after the approval, an unknown base or a missing commit refuses the carry', () => {
+  const edited = attempt(scenario(undefined, { after: { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 3;\n" } }), 47).result;
+  assert.deepEqual(edited, { status: 'no-carry', reason: 'phần sửa đã đổi so với lần duyệt' });
+  const s = scenario();
+  const side = (() => { s.g('checkout', '-q', '--orphan', 'side'); writeFileSync(join(s.dir, 'z.txt'), 'z\n'); s.g('add', '-A'); s.g('commit', '-qm', 'z'); const sha = s.g('rev-parse', 'HEAD'); s.g('checkout', '-qf', 'pr'); return sha; })();
+  assert.equal(attempt(s, 48, { approvedBase: side }).result.status, 'no-carry');
+  assert.match(attempt(s, 49, { approvedBase: 'f'.repeat(40) }).result.reason, /thiếu commit/);
+});
+
+test('the carried comment keeps the P2 count and the fix-forward issue', () => {
+  const { gh, result } = attempt(scenario(), 50, { p2: 1, fix: 912 });
+  assert.equal(result.status, 'carried', result.reason);
+  assert.match(gh.posts[0], /^Fix-forward: #912$/m);
+  assert.match(gh.posts[0], / p2=1 base=[0-9a-f]{40} receipt=[0-9a-f]{32} -->$/);
+});
+
+test('no signed approval, or one already at head and base, posts nothing', () => {
+  const s = scenario();
+  const gh = fakeGh({ pr: makePr(51, s, []) });
+  assert.equal(tryCarry(makePr(51, s, []), { prior: null, dir: s.dir, run: execFileSync, gh }).status, 'no-carry');
+  const same = { ...s, from: s.head, base: s.tip };
+  assert.match(attempt(same, 52).result.reason, /đã đúng head/);
+});
+
+test('carryProblem and importsOf decide from the listed facts only', () => {
+  const watch = new Set(['app/a.mjs']);
+  assert.equal(carryProblem({ samePatch: true, forward: true, changedOnBase: ['docs/x.md'], watch }), null);
+  assert.match(carryProblem({ samePatch: true, forward: false, changedOnBase: [], watch }), /không nằm trên/);
+  assert.match(carryProblem({ samePatch: true, forward: true, changedOnBase: null, watch }), /không đọc được/);
+  assert.match(carryProblem({ samePatch: true, forward: true, changedOnBase: ['scripts/codex-review.mjs'], watch }), /codex-review/);
+  const files = { 'web/src/x.ts': "import y from '../lib/y';\nconst z = await import('./z.js');\n", 'api/app/m.py': 'from app.core import db, cache\nimport app.util\n' };
+  const seen = importsOf(Object.keys(files), p => files[p] ?? null);
+  for (const p of ['web/lib/y.ts', 'web/lib/y/index.ts', 'web/src/z.ts', 'web/src/z.js', 'api/app/core/db.py', 'api/app/core.py', 'api/app/util.py']) assert.ok(seen.has(p), p);
+  assert.equal(importsOf(['gone.mjs'], () => { throw new Error('x'); }).size, 0);
+});
+
+test('approvalDrift: a shared part changed on the base voids an approval of the same head', () => {
+  const pr = { files: [{ path: 'app/a.mjs' }] };
+  assert.equal(trust.approvalDrift(pr, 'a'.repeat(40), 'b'.repeat(40), () => ['docs/x.md']), null);
+  assert.match(trust.approvalDrift(pr, 'a'.repeat(40), 'b'.repeat(40), () => ['pnpm-lock.yaml']), /phần dùng chung: pnpm-lock\.yaml/);
+});
+
+test('train receipts sign and verify; a wrong result is refused', () => {
+  const head = 'a'.repeat(40);
+  const base = 'b'.repeat(40);
+  const id = trust.signReceipt({ kind: 'train', pr: 60, head, base, result: 'PASS' });
+  const url = freshUrl();
+  assert.ok(trust.bindReceipt({ kind: 'train', pr: 60, id, url }));
+  assert.ok(trust.verifyReceipt({ kind: 'train', pr: 60, head, base, result: 'PASS' }, id, url));
+  assert.throws(() => trust.signReceipt({ kind: 'train', pr: 60, head, base, result: 'APPROVE' }));
+});
+
+test('codex-review carries before Codex starts and spends no Codex run', () => {
+  const s = scenario(join(trust.stateDir, 'review'));
+  const state = { pr: makePr(61, s, [approval(61, s.from, s.base), passCheck(61, s.head, s.tip)]) };
+  const gh = fakeGh(state);
+  const run = (cmd, args, opts) => {
+    if (cmd === review.codexBin) throw new Error('Codex must not run for a carried approval');
+    if (cmd === '/usr/bin/git' && ['fetch', 'clone'].includes(args[0])) return '';
+    return execFileSync(cmd, args, opts);
+  };
+  const result = review.runReview(61, { gh, run, now: { date: '2026-11-28', hour: 12, minute: 0 } });
+  assert.equal(result.status, 'carried', result.reason);
+  assert.equal(gh.posts.length, 1);
+  assert.equal(trust.readJson(trust.dayStatePath('2026-11-28'), { codexRuns: 0 }).codexRuns ?? 0, 0);
+  assert.equal(review.runReview(61, { gh, run, now: { date: '2026-11-28', hour: 12, minute: 1 } }).status, 'refused');
+});

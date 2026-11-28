@@ -266,7 +266,7 @@ export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new 
 // the front synced to integration. Codex auto-1 on #843: a stale PR behind the front reads
 // `ci-pending` every tick from CI (`waiting` in local mode), and a busy, refused, limited or failed
 // call changes nothing; counting those reset the counter each tick, so the lane never went first.
-export const progressed = d => d.merge?.status === 'merged' || d.review?.status === 'posted' || ['PASS', 'FAIL', 'synced'].includes(d.check?.status);
+export const progressed = d => d.merge?.status === 'merged' || ['posted', 'carried'].includes(d.review?.status) || ['PASS', 'FAIL', 'synced'].includes(d.check?.status);
 export function nextStarved({ starved = {}, lanes, busy, done }) {
   const served = l => done.some(d => lanes[l].some(t => t.number === d.pr) && progressed(d));
   return Object.fromEntries(laneOrder.slice(1).map(l => [l, busy(l) && !served(l) ? (starved[l] ?? 0) + 1 : 0]));
@@ -569,7 +569,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       }
       for (const t of reviewSlots([...checked, ...work.filter(t => t.turn === 'codex-review')], lanePlan.lane)) {
         const fresh = readJson(dayPath, day);
-        if (done.filter(d => d.review).length >= 2 || fresh.codexRuns >= dayCap(fresh) - auditReserve || late()) break;
+        if (done.filter(d => d.review && d.review.status !== 'carried').length >= 2 || fresh.codexRuns >= dayCap(fresh) - auditReserve || late()) break;
         show({ status: 'running', doing: `Codex review #${t.number}`, expectMinutes: 30, area, turns, done });
         const result = review(t.number, { auto: true, now: time() });
         done.push({ pr: t.number, review: result });
