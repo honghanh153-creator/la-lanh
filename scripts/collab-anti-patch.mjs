@@ -36,13 +36,37 @@ export const snapshotLimits = { files: 40, fileBytes: 60000, totalBytes: 180000 
 export const antiJobsDir = (home = stateDir) => join(home, 'anti-jobs');
 
 // Trusted git (Codex r1 on #955, P2): a fixed binary, no repo hooks or fsmonitor, no global/system
-// config, no inherited GIT_* variables, a fixed PATH. Repo-local config cannot start a program.
+// config, no inherited GIT_* variables, a fixed PATH. Repo-local config cannot start a program:
+// signing is off with a program that does nothing, the global attributes file is off, and every
+// filter driver the repo config defines (clean, smudge, process) is blanked on the command line for
+// each call (Codex auto-1 on #955, P2). Git runs a filter only for a non-empty command, and
+// command-line config wins over repo config.
 export const gitBin = '/usr/bin/git';
-export const gitFlags = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.untrackedCache=false', '-c', 'core.pager=cat', '-c', 'protocol.allow=never'];
+export const gitFlags = [
+  '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.untrackedCache=false', '-c', 'core.pager=cat', '-c', 'protocol.allow=never',
+  '-c', 'core.attributesFile=/dev/null', '-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false',
+  '-c', 'gpg.program=/usr/bin/false', '-c', 'gpg.ssh.program=/usr/bin/false', '-c', 'gpg.x509.program=/usr/bin/false',
+];
 export const gitEnv = () => ({ PATH: '/usr/bin:/bin', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' });
-export const trustedGit = (args, { cwd, timeout = 20000 } = {}) => execFileSync(gitBin, [...gitFlags, ...args], {
+const rawGit = (args, { cwd, timeout = 20000 } = {}) => execFileSync(gitBin, [...gitFlags, ...args], {
   cwd, env: gitEnv(), encoding: 'utf8', timeout, maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
 });
+// `-c` overrides that blank every filter driver the effective config (repo, worktree, includes) names.
+// Reading config runs nothing. A name `-c` cannot carry safely refuses the call.
+export function filterOverrides(cwd) {
+  let names;
+  try { names = rawGit(['config', '--list', '--name-only', '-z'], { cwd }).split('\0'); } catch { return []; }
+  const drivers = new Set();
+  for (const n of names) {
+    const m = /^filter\.([^]+)\.[a-z]+$/i.exec(n);
+    if (m) drivers.add(m[1]);
+  }
+  return [...drivers].flatMap(d => {
+    if (/[=\u0000-\u001f]/.test(d)) throw new Error('git: tên filter trong config repo không an toàn');
+    return ['clean', 'smudge', 'process'].flatMap(k => ['-c', `filter.${d}.${k}=`]).concat(['-c', `filter.${d}.required=false`]);
+  });
+}
+export const trustedGit = (args, { cwd, timeout = 20000 } = {}) => rawGit([...filterOverrides(cwd), ...args], { cwd, timeout });
 
 // NFC + lower case: the key two names share when the file system folds them (APFS does both).
 export const canonPath = p => String(p).normalize('NFC').toLowerCase();
@@ -299,7 +323,10 @@ export const privateReasons = (text, shown) => privateKinds.filter(([, hit]) => 
 // items: [{ path, text }]; tracked: Set of `git ls-files` paths. Returns { ok, reasons }.
 export function publicPayload(items, { tracked } = {}) {
   const reasons = [];
-  for (const it of items ?? []) {
+  for (const [i, it] of (items ?? []).entries()) {
+    // The name goes to Anti too (Codex auto-1 on #955, P2): checked first, never echoed.
+    const named = privateReasons(it?.path, `tên file thứ ${i + 1}`);
+    if (named.length) { reasons.push(...named); continue; }
     const bad = pathReasons(it?.path);
     if (bad.length) { reasons.push(...bad); continue; }
     const shown = clean(it.path, 80);
@@ -337,7 +364,10 @@ export function buildSnapshot({ root, allow = [], git = trustedGit, max = snapsh
   if (!picked.length) return { ok: false, items: [], reasons: ['phạm vi không có file đã track'] };
   if (picked.length > max.files) return { ok: false, items: [], reasons: [`quá ${max.files} file trong phạm vi`] };
   let total = 0;
-  for (const e of picked) {
+  for (const [i, e] of picked.entries()) {
+    // A name with a private marker is refused before any reason could echo it (Codex auto-1 on #955).
+    const named = privateReasons(e.path, `tên file thứ ${i + 1} trong phạm vi`);
+    if (named.length) { reasons.push(...named); continue; }
     const shown = clean(e.path, 80);
     if (e.bad) { reasons.push(`${shown}: dòng index lạ`); continue; }
     const bad = pathReasons(e.path);

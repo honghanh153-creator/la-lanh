@@ -153,7 +153,8 @@ test('anti: only public tracked repo text goes to Anti; a refusal never echoes t
   const key = `ghp_${'A'.repeat(36)}`;
   const cases = [
     [{ path: 'notes/private.md', text: 'x' }, /không phải file đã track/],
-    [{ path: '~/.claude/projects/x.jsonl', text: 'x' }, /tuyệt đối/],
+    [{ path: '~/.claude/projects/x.jsonl', text: 'x' }, /file riêng của agent/], // the name check comes first and does not echo it
+    [{ path: '/abs/x.md', text: 'x' }, /tuyệt đối/],
     [{ path: 'src/a.mjs', text: `nhìn ${homedir()}/.cache` }, /đường dẫn máy riêng/],
     [{ path: 'src/a.mjs', text: 'xem /Users/someone/Documents/a' }, /đường dẫn máy riêng/],
     [{ path: 'docs/b.md', text: 'đọc ~/.claude/projects/abc' }, /file riêng của agent/],
@@ -392,4 +393,59 @@ test('anti: a job worktree is written only against the hashes of what Anti saw',
   assert.equal(read(root, 'docs/a.md'), 'old\n');
   assert.equal(applyPatch({ root, patch, scope: ['docs/'], expect: { 'docs/a.md': seen } }).ok, true);
   assert.equal(read(root, 'docs/a.md'), 'new\n');
+});
+
+// Codex auto-1 on #955, P2: repo config that names a filter driver or a signing program must not run
+// anything under trusted git (add, commit, checkout, status, diff).
+test('anti: trusted git never runs a repo filter (clean/smudge) or a signing program', () => {
+  const root = synthRepo({ 'docs/a.md': 'a\n' });
+  const marker = join(root, '..', `${root.split('/').pop()}-filter-ran`);
+  const prog = join(root, '..', `${root.split('/').pop()}-filter.sh`);
+  writeFileSync(prog, `#!/bin/sh\necho ran >> "${marker}"\ncat\n`, { mode: 0o755 });
+  plainGit(root, ['config', 'filter.evil.clean', prog]);
+  plainGit(root, ['config', 'filter.evil.smudge', prog]);
+  plainGit(root, ['config', 'filter.evil.required', 'true']);
+  plainGit(root, ['config', 'filter.odd.name.clean', prog]);
+  plainGit(root, ['config', 'commit.gpgSign', 'true']);
+  plainGit(root, ['config', 'gpg.program', prog]);
+  writeFileSync(join(root, '.git', 'info', 'attributes'), '*.md filter=evil\n*.txt filter=odd.name\n');
+  // Control: plain git does run the planted clean filter.
+  writeFileSync(join(root, 'docs/ctl.md'), 'control\n');
+  plainGit(root, ['add', 'docs/ctl.md']);
+  assert.ok(existsSync(marker), 'control: the repo filter runs under plain git');
+  fsIo.unlinkSync(marker);
+  plainGit(root, ['rm', '-q', '--cached', 'docs/ctl.md']);
+  writeFileSync(join(root, 'docs/b.md'), 'b\n');
+  writeFileSync(join(root, 'docs/c.txt'), 'c\n');
+  const g = (args, opts = {}) => trustedGit(args, { cwd: root, ...opts });
+  g(['add', '--', 'docs/b.md', 'docs/c.txt']);
+  g(['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'x', '--', 'docs/b.md', 'docs/c.txt']);
+  g(['checkout', '-q', '-b', 'other', 'HEAD~1']);
+  g(['checkout', '-q', 'main']);
+  g(['status', '--porcelain', '--untracked-files=all']);
+  g(['diff', '--name-only', '-z', 'HEAD~1..HEAD']);
+  assert.equal(existsSync(marker), false, 'no filter or signing program ran under trusted git');
+  assert.equal(read(root, 'docs/b.md'), 'b\n');
+  assert.match(plainGit(root, ['cat-file', '-p', 'HEAD']), /^tree /, 'the commit was made, unsigned');
+  assert.doesNotMatch(plainGit(root, ['cat-file', '-p', 'HEAD']), /gpgsig/);
+});
+
+// Codex auto-1 on #955, P2: a file name is sent to Anti too, so it is checked like the contents and
+// never echoed back in a refusal.
+test('anti: a file name with a private marker never reaches Anti and is not echoed', () => {
+  const key = `ghp_${'B'.repeat(36)}`;
+  const tracked = new Set(['src/a.mjs', `docs/${key}.md`, 'docs/ai.do@gmail.com.md']);
+  for (const path of [`docs/${key}.md`, 'docs/ai.do@gmail.com.md']) {
+    const r = publicPayload([{ path: 'src/a.mjs', text: 'ok' }, { path, text: 'nội dung bình thường' }], { tracked });
+    assert.equal(r.ok, false, 'refused');
+    assert.match(r.reasons.join(' | '), /tên file thứ 2: có (chuỗi giống secret|email)/);
+    assert.doesNotMatch(r.reasons.join(' | '), /ghp_|gmail/, 'the name is not repeated');
+  }
+  const root = synthRepo({ 'docs/a.md': 'a\n', [`docs/${key}.md`]: 'bình thường\n' });
+  const snap = buildSnapshot({ root, allow: ['docs/'] });
+  assert.equal(snap.ok, false);
+  assert.deepEqual(snap.items, []);
+  assert.match(snap.reasons.join(' | '), /chuỗi giống secret/);
+  assert.doesNotMatch(snap.reasons.join(' | '), /ghp_/);
+  assert.equal(buildSnapshot({ root, allow: ['docs/a.md'] }).ok, true, 'a scope without that file still works');
 });

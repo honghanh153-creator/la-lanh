@@ -222,3 +222,47 @@ test('anti job: a corrupt state file blocks open and step; a left-over opening i
   assert.equal(existsSync(left.dir), false);
   assert.equal(t2.briefs.length, 1);
 });
+
+// Codex auto-1 on #955, P1: a branch that was there before the job (unpublished commits from an
+// earlier job, or a person's work) survives every refusal and failure.
+test('anti job: an existing agent/anti branch is refused and never deleted', () => {
+  const s = setup();
+  const branch = 'agent/anti/950-copy-fix';
+  plainGit(s.repoRoot, ['branch', branch, s.base]);
+  const scratch = mkdtempSync(join(tmpdir(), 'anti-job-wt-'));
+  plainGit(s.repoRoot, ['worktree', 'add', '-q', join(scratch, 'w'), branch]);
+  writeFileSync(join(scratch, 'w', 'docs/product/a.md'), 'Việc chưa đẩy.\n');
+  plainGit(join(scratch, 'w'), ['commit', '-q', '-am', 'unpublished']);
+  plainGit(s.repoRoot, ['worktree', 'remove', '--force', join(scratch, 'w')]);
+  const tip = plainGit(s.repoRoot, ['rev-parse', branch]).trim();
+  const t = fake();
+  const r = openJob(opts(s, t));
+  assert.equal(r.status, 'refused', JSON.stringify(r));
+  assert.match(r.reasons.join(' | '), /đã có/);
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), tip, 'the branch and its commit survive');
+  assert.equal(t.briefs.length, 0);
+  // A race the pre-check misses: `git branch` itself refuses, and cleanup leaves the branch alone.
+  const racing = (args, o) => (args[0] === 'rev-parse' && String(args.at(-1)).startsWith('refs/heads/') ? (() => { throw new Error('hidden'); })() : trustedGit(args, o));
+  const r2 = openJob(opts(s, fake(), { git: racing }));
+  assert.equal(r2.status, 'refused', JSON.stringify(r2));
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), tip, 'still there after the race');
+  // A failed worktree add removes only the branch this attempt made.
+  const failAdd = (args, o) => { if (args[0] === 'worktree' && args[1] === 'add') throw new Error('add failed'); return trustedGit(args, o); };
+  const r3 = openJob(opts(s, fake(), { slug: 'fresh', git: failAdd }));
+  assert.equal(r3.status, 'refused', JSON.stringify(r3));
+  assert.throws(() => plainGit(s.repoRoot, ['rev-parse', '--verify', '-q', 'refs/heads/agent/anti/950-fresh']), 'the branch this attempt made is removed');
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), tip);
+  // A recovered half-open record without `ownBranch` (or with a moved branch) keeps the branch.
+  mkdirSync(join(jobPath(s.home), '..'), { recursive: true });
+  writeFileSync(jobPath(s.home), JSON.stringify({ issue: 950, slug: 'copy-fix', base: s.base, branch, dir: join(s.home, 'anti-jobs', '950-copy-fix'), repoRoot: s.repoRoot, status: 'opening', ownBranch: true }));
+  assert.equal(stepJob({ transport: fake(), home: s.home, nowMs: 2000 }).status, 'dropped');
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), tip, 'a branch with commits past the base is kept');
+});
+
+test('anti job: a scope entry with a private marker is refused without echoing it', () => {
+  const s = setup();
+  const r = openJob(opts(s, fake(), { scope: ['docs/ai.do@gmail.com/'] }));
+  assert.equal(r.status, 'refused');
+  assert.match(r.reasons.join(' | '), /dữ liệu riêng/);
+  assert.doesNotMatch(r.reasons.join(' | '), /gmail/);
+});

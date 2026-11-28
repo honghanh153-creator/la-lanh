@@ -89,12 +89,21 @@ export function checkAnswer(answer, shown) {
 // A directory scope is allowed; the snapshot then refuses it whole if it holds a protected file.
 const scopeReasons = scope => (!Array.isArray(scope) || !scope.length || scope.length > 20)
   ? ['phạm vi phải có 1–20 mục']
-  : scope.flatMap(s => pathReasons(String(s).replace(/\/$/, '')));
+  : scope.flatMap((s, i) => privateReasons(String(s), `mục phạm vi ${i + 1}`).length
+    ? [`mục phạm vi ${i + 1}: có dấu hiệu dữ liệu riêng`]
+    : pathReasons(String(s).replace(/\/$/, '')));
 
+// Removes only what this job made (Codex auto-1 on #955, P1). The branch goes only when the record
+// says this job created it (`ownBranch`, set right after `git branch` succeeded) and it still points
+// at the base, so a branch that was there before, or one that gained commits, is never deleted.
+const branchTip = (git, repoRoot, branch) => { try { return git(['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`], { cwd: repoRoot }).trim(); } catch { return null; } };
 function removeWorktree(job, { repoRoot, git, home }) {
   try { git(['worktree', 'remove', '--force', job.dir], { cwd: repoRoot }); } catch { /* fall through */ }
   if (existsSync(job.dir) && job.dir.startsWith(`${antiJobsDir(home)}/`)) rmSync(job.dir, { recursive: true, force: true });
-  try { git(['worktree', 'prune'], { cwd: repoRoot }); git(['branch', '-D', job.branch], { cwd: repoRoot }); } catch { /* branch may be gone */ }
+  try { git(['worktree', 'prune'], { cwd: repoRoot }); } catch { /* nothing to prune */ }
+  if (job.ownBranch === true && /^[0-9a-f]{40}$/.test(String(job.base)) && branchTip(git, repoRoot, job.branch) === job.base) {
+    try { git(['branch', '-D', job.branch], { cwd: repoRoot }); } catch { /* branch may be gone */ }
+  }
 }
 
 // An `opening` record seen while holding the job lock: its opener stopped part way. Remove what it
@@ -129,13 +138,19 @@ function openLocked({ issue, slug, scope, task, base, repoRoot, transport, home,
   const id = `${issue}-${slug}`;
   const job = { issue, slug, scope, base, dir: join(antiJobsDir(home), id), branch: `agent/anti/${id}`, repoRoot, at: nowMs };
   if (existsSync(job.dir)) return { status: 'refused', reasons: ['worktree việc này đã có'] };
+  // A branch that is already there (an earlier job's unpublished commits, a person's work) is never
+  // reused or touched: refuse before anything is made.
+  if (branchTip(git, repoRoot, job.branch)) return { status: 'refused', reasons: [`nhánh ${job.branch} đã có; không dùng lại`] };
   // Reserved before anything is made, so a crash from here on is found and cleaned by the next call.
   writeJson(jobPath(home), { ...job, status: 'opening' });
   const refuse = reasons2 => { writeJson(jobPath(home), { ...job, status: 'refused', reasons: reasons2 }); return { status: 'refused', reasons: reasons2 }; };
-  try {
-    git(['rev-parse', '--verify', `${base}^{commit}`], { cwd: repoRoot });
-    git(['worktree', 'add', '-q', '-b', job.branch, job.dir, base], { cwd: repoRoot, timeout: 60000 });
-  } catch { removeWorktree(job, { repoRoot, git, home }); return refuse(['không tạo được worktree từ base']); }
+  try { git(['rev-parse', '--verify', `${base}^{commit}`], { cwd: repoRoot }); } catch { return refuse(['không có base trong repo']); }
+  // `git branch` fails when the ref exists, so success proves this attempt made it.
+  try { git(['branch', '--no-track', job.branch, base], { cwd: repoRoot }); } catch { return refuse(['không tạo được nhánh việc (có thể đã có)']); }
+  job.ownBranch = true;
+  writeJson(jobPath(home), { ...job, status: 'opening' });
+  try { git(['worktree', 'add', '-q', job.dir, job.branch], { cwd: repoRoot, timeout: 60000 }); }
+  catch { removeWorktree(job, { repoRoot, git, home }); return refuse(['không tạo được worktree từ base']); }
   const fail = reasons2 => { removeWorktree(job, { repoRoot, git, home }); return refuse(reasons2); };
   const pre = preflight({ dir: job.dir, branch: job.branch, profile: 'anti', path: '/usr/bin:/bin', git: args => git(args, { cwd: job.dir }).trim(), expectHead: base });
   if (pre.status !== 'PASS') return fail(pre.reasons.map(r => `preflight: ${r}`));
