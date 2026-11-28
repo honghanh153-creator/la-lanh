@@ -14,7 +14,7 @@ export function asPosted(trust, comment) {
   const id = /receipt=([0-9a-f]{32}) -->\s*$/.exec(String(comment?.body ?? ''))?.[1];
   let files = [];
   try { files = readdirSync(trust.receiptDir()); } catch {}
-  const match = id ? files.map(f => new RegExp(`^(check|verdict)-pr(\\d+)-${id}\\.json$`).exec(f)).find(Boolean) : null;
+  const match = id ? files.map(f => new RegExp(`^(check|verdict|train)-pr(\\d+)-${id}\\.json$`).exec(f)).find(Boolean) : null;
   if (!match) return { ...comment, url: freshUrl() };
   const [, kind, pr] = match;
   try {

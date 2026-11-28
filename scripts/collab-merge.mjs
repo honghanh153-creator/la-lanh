@@ -12,7 +12,10 @@ import { mergeAllowed, releaseReservation, withMergeLock } from './collab-reserv
 // (see approvalDrift). `baseFiles(from, to)` lists files changed on the base; without it any base
 // move needs a new review. L25: an open dispute holds the merge; after a decision only a newer
 // check and review count.
-export function mergeGate(pr, { baseFiles, disputes = disputeView() } = {}) {
+// `train` (#977 AC4): the merge train runs one full check for all its PRs together on the current base,
+// so the PR's own signed PASS for its head may be on an older base (its private-data scan and preflight
+// ran there); the newest check for the head must still be that PASS.
+export function mergeGate(pr, { baseFiles, disputes = disputeView(), train = false } = {}) {
   const reasons = [];
   const head = pr.headRefOid;
   const labels = (pr.labels ?? []).map(l => l.name ?? l);
@@ -27,11 +30,12 @@ export function mergeGate(pr, { baseFiles, disputes = disputeView() } = {}) {
   if (pr.mergeable !== 'MERGEABLE') reasons.push(`GitHub báo mergeable=${pr.mergeable}`);
   if (!isSha(pr.baseTipOid)) reasons.push(`không đọc được SHA hiện tại của ${integration}`);
   if (disputes[pr.number]?.hold) reasons.push(disputes[pr.number].hold);
-  const { check, last, stale } = reviewState(afterDecision(pr, disputes[pr.number]), { baseFiles });
+  const { check, last, stale, trusted, sealed } = reviewState(afterDecision(pr, disputes[pr.number]), { baseFiles });
   if (!last?.seal || last.verdict.verdict !== 'APPROVE' || last.verdict.sha !== head) reasons.push('verdict mới nhất có biên nhận không phải APPROVE @ head');
   else if (stale) reasons.push(`APPROVE cần review lại: ${stale}`);
   // The newest author check for the head decides; an older PASS does not outvote a later FAIL.
-  if (check?.status !== 'PASS') reasons.push(`Author check mới nhất @ head không phải PASS có biên nhận trên base hiện tại ${String(pr.baseTipOid ?? '?').slice(0, 7)}`);
+  const own = trusted.filter(c => c.check?.sha === head && (c.check.status === 'FAIL' || sealed.includes(c))).at(-1)?.check;
+  if ((train ? own : check)?.status !== 'PASS') reasons.push(train ? 'Author check mới nhất @ head không phải PASS có biên nhận' : `Author check mới nhất @ head không phải PASS có biên nhận trên base hiện tại ${String(pr.baseTipOid ?? '?').slice(0, 7)}`);
   // Automatic approvals with non-blocking P2 must link their fix-forward issue; P2 comes from the signed seal.
   if (last?.seal && last.seal.p2 > 0 && !fixForwardIssue(last.body)) reasons.push('APPROVE có P2 nhưng thiếu issue fix-forward');
   return { ok: reasons.length === 0, head, base: pr.baseTipOid ?? null, reasons };
@@ -58,18 +62,24 @@ export function runMerge(number, { gh = makeGh(), dryRun = false, date, nowMs = 
     if (dryRun) return { status: 'would-merge', head: gate.head };
     // --match-head-commit fails the merge if the head moved after the check above.
     gh.raw(['pr', 'merge', String(pr.number), '--repo', repo, '--merge', '--match-head-commit', gate.head]);
-    const retargeted = [];
-    for (const child of gh.openPrs().filter(p => p.baseRefName === pr.headRefName)) {
-      gh.raw(['pr', 'edit', String(child.number), '--repo', repo, '--base', integration]);
-      // Informational only: the base change itself voids the old evidence (P1-A).
-      gh.comment('pr', child.number, `PR cha #${pr.number} đã merge vào \`${integration}\`; base của PR này được đổi sang \`${integration}\`. Head không đổi; author check và verdict cũ không còn khớp base, PR cần check lại trên base mới.\n\n${agentMarker} retarget parent=${pr.number} -->`);
-      retargeted.push(child.number);
-    }
-    try { recordMerged(pr, date); } catch {}
-    writeJson(join(stateDir, 'logs', `merge-pr${pr.number}-${gate.head.slice(0, 12)}.json`), { pr: pr.number, head: gate.head, base: gate.base, retargeted, at: new Date().toISOString() });
+    const retargeted = afterMerge(pr, gate, { gh, date });
     if (allowed.reservation?.pr === pr.number) releaseReservation(pr.number, 'đã merge', { locked: true });
     return { status: 'merged', head: gate.head, retargeted };
   });
+}
+
+// After a PR landed (gh merge or a merge train push): retarget its child PRs, count it, write the log.
+export function afterMerge(pr, gate, { gh, date, extra = {} }) {
+  const retargeted = [];
+  for (const child of gh.openPrs().filter(p => p.baseRefName === pr.headRefName)) {
+    gh.raw(['pr', 'edit', String(child.number), '--repo', repo, '--base', integration]);
+    // Informational only: the base change itself voids the old evidence (P1-A).
+    gh.comment('pr', child.number, `PR cha #${pr.number} đã merge vào \`${integration}\`; base của PR này được đổi sang \`${integration}\`. Head không đổi; author check và verdict cũ không còn khớp base, PR cần check lại trên base mới.\n\n${agentMarker} retarget parent=${pr.number} -->`);
+    retargeted.push(child.number);
+  }
+  try { recordMerged(pr, date); } catch {}
+  writeJson(join(stateDir, 'logs', `merge-pr${pr.number}-${gate.head.slice(0, 12)}.json`), { pr: pr.number, head: gate.head, base: gate.base, retargeted, ...extra, at: new Date().toISOString() });
+  return retargeted;
 }
 
 // Daily audit (P1-B): every PR merged into collab/integration in the last 24 hours must have had a
@@ -87,10 +97,11 @@ export function auditMerges({ gh = makeGh(), nowMs = Date.now(), since = keyCrea
     if (!Number.isFinite(at) || at < from || at > nowMs) continue;
     const before = trustedComments(pr.comments).filter(c => Date.parse(c.createdAt ?? '') <= at);
     const verdict = before.filter(c => c.verdict).at(-1);
-    const check = before.filter(c => c.check?.sha === pr.headRefOid).at(-1);
+    // A merge train's signed PASS for the head stands in for the author check (#977 AC4).
+    const check = before.filter(c => c.check?.sha === pr.headRefOid || c.train?.sha === pr.headRefOid).at(-1);
     const missing = [];
     if (!verdict || verdict.verdict.verdict !== 'APPROVE' || verdict.verdict.sha !== pr.headRefOid || !sealValid(verdict, pr.number)) missing.push('verdict');
-    if (!check || check.check.status !== 'PASS' || !sealValid(check, pr.number)) missing.push('author check');
+    if (!check || (check.train ?? check.check).status !== 'PASS' || !sealValid(check, pr.number)) missing.push('author check');
     if (missing.length) found.push({ pr: pr.number, head: pr.headRefOid, mergedAt: pr.mergedAt, missing });
   }
   return found;

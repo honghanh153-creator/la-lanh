@@ -346,7 +346,7 @@ const defaultReservations = {
   release: (pr, why) => releaseReservation(pr, why),
 };
 
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, train = () => ({ status: 'off' }), alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -493,7 +493,17 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         if (why) { reservations.release(held.pr, why); log(`reservation #${held.pr} released: ${why}`); held = null; }
         else work = [t, ...work.filter(x => x !== t)];
       }
-      const merges = [...work, ...live.filter(t => !work.includes(t))].filter(t => t.turn === 'merge' && (!held || t.number === held.pr)).slice(0, 2);
+      // #977 AC4: with LA_LANH_MERGE_TRAIN=1 the merge train goes first (collab-merge-train.mjs, off by
+      // default; it checks the 23:35 cut itself); when it lands PRs, the one-by-one merges wait for the
+      // next tick and the new tip.
+      const trained = held ? null : train();
+      if (trained && trained.status !== 'off') log(`merge train: ${trained.status}${trained.reason ? ` (${clean(trained.reason, 200)})` : ''}`);
+      for (const n of trained?.merged ?? []) {
+        done.push({ pr: n, merge: { status: 'merged', train: trained.sha } });
+        const d = readJson(dayPath, day);
+        writeJson(dayPath, { ...d, mergedToday: [...(d.mergedToday ?? []).filter(m => m.number !== n), { number: n, title: live.find(t => t.number === n)?.title ?? '' }] });
+      }
+      const merges = [...work, ...live.filter(t => !work.includes(t))].filter(t => t.turn === 'merge' && !trained?.merged?.length && (!held || t.number === held.pr)).slice(0, 2);
       for (const t of merges) {
         if (late()) break;
         show({ status: 'running', doing: `merge #${t.number}`, expectMinutes: 5, area, turns, done });

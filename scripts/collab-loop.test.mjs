@@ -658,6 +658,17 @@ test('tick makes the plan once, then runs merges and capped reviews from the nex
   assert.deepEqual(queue.items, [], 'author checks are the tick\'s job, not Claude\'s queue');
 });
 
+test('#977 AC4: a train that merged replaces the one-by-one merge for that tick; an off train changes nothing', () => {
+  const date = '2026-11-05';
+  const open = [pr({ number: 1, comments: [check(A), approve(A)] }), pr({ number: 2, comments: [check(A), approve(A)] })];
+  const merged = [];
+  const run = (train, minute) => tick({ gh: plannedGh(open, date), now: { date, hour: 10, minute }, merge: n => { merged.push(n); return { status: 'merged' }; }, review: () => ({}), train });
+  assert.equal(run(() => ({ status: 'merged', sha: C, merged: [1, 2] }), 5).status, 'ran');
+  assert.deepEqual(merged, [], 'the train already moved integration');
+  assert.equal(run(() => ({ status: 'off' }), 15).status, 'ran');
+  assert.deepEqual(merged, [1, 2], 'with the train off the loop merges one by one as before');
+});
+
 test('r1: a newer FAIL outvotes an older PASS; a base change (not the retarget marker) voids the evidence', () => {
   const failedLater = pr({ comments: [check(A), approve(A), check(A, 'FAIL')] });
   assert.ok(!mergeGate(failedLater).ok);

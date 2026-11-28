@@ -97,6 +97,15 @@ export function parseAuthorCheck(body) {
   return { status: m[1], sha: m[2], base: sealed?.base ?? null, receipt: sealed?.receipt ?? null };
 }
 
+// Merge train (#977 AC4, collab-merge-train.mjs): one comment per PR on a green train, sealed with a
+// `train` receipt for the PR head and the integration base the train was stacked on.
+export const trainSeal = ({ head, base, receipt }) => `${agentMarker} merge-train sha=${head} base=${baseOrNone(base)} receipt=${receipt ?? 'none'} -->`;
+export function parseTrain(body) {
+  const m = /^Merge train:\s*PASS\s*@\s*([0-9a-f]{40})\b/.exec(lines(body)[0] ?? '');
+  const s = m && /^<!-- la-lanh-agent merge-train sha=([0-9a-f]{40}) base=([0-9a-f]{40}) receipt=([0-9a-f]{32}) -->$/.exec(lines(body).at(-1) ?? '');
+  return s && s[1] === m[1] ? { status: 'PASS', sha: m[1], base: s[2], receipt: s[3] } : null;
+}
+
 export const isAutoReview = body => String(body ?? '').includes(`${agentMarker} codex-auto-review`);
 export function parseVerdictSeal(body, sha) {
   const s = seal(body, 'verdict');
@@ -115,8 +124,8 @@ const isReceiptId = value => /^[0-9a-f]{32}$/.test(String(value ?? ''));
 // its result is the sorted, comma-joined kind list, so the kinds are under the MAC too.
 export const answerKindsRe = /^(?:cost_access|release|sensitive_copy|data_collection)(?:,(?:cost_access|release|sensitive_copy|data_collection)){0,3}$/;
 // train (#977 AC3): one per PR on a merge train (collab-merge-train.mjs): the PR's head, the integration
-// base the train was stacked on, and the train's single full-check result.
-const receiptKinds = { verdict: ['APPROVE', 'REQUEST_CHANGES'], check: ['PASS', 'FAIL'], train: ['PASS', 'FAIL'], 'owner-answer': { includes: r => answerKindsRe.test(String(r ?? '')) && String(r).split(',').join(',') === [...new Set(String(r).split(','))].sort().join(',') } };
+// base the train was stacked on; only a green train signs one (a red train's culprit gets a check FAIL).
+const receiptKinds = { verdict: ['APPROVE', 'REQUEST_CHANGES'], check: ['PASS', 'FAIL'], train: ['PASS'], 'owner-answer': { includes: r => answerKindsRe.test(String(r ?? '')) && String(r).split(',').join(',') === [...new Set(String(r).split(','))].sort().join(',') } };
 
 function readKey({ create = false } = {}) {
   const path = verdictKeyPath();
@@ -216,6 +225,10 @@ export function sealValid(comment, prNumber) {
     const { status, sha, base, receipt } = comment.check;
     return Boolean(receipt) && verifyReceipt({ kind: 'check', pr: prNumber, head: sha, base, result: status }, receipt, comment.url);
   }
+  if (comment?.train) {
+    const { status, sha, base, receipt } = comment.train;
+    return verifyReceipt({ kind: 'train', pr: prNumber, head: sha, base, result: status }, receipt, comment.url);
+  }
   if (comment?.verdict) {
     const s = parseVerdictSeal(comment.body, comment.verdict.sha);
     return Boolean(s?.receipt) && verifyReceipt({ kind: 'verdict', pr: prNumber, head: comment.verdict.sha, base: s.base, result: comment.verdict.verdict, p2: s.p2 }, s.receipt, comment.url);
@@ -243,7 +256,7 @@ export function assertAgentBody(body) {
 // Trusted comments in time order, with parsed lines attached.
 export function trustedComments(comments = []) {
   return comments.filter(isTrusted)
-    .map(c => ({ ...c, verdict: parseVerdict(c.body), check: parseAuthorCheck(c.body), auto: isAutoReview(c.body), agent: String(c.body ?? '').includes(agentMarker) }))
+    .map(c => ({ ...c, verdict: parseVerdict(c.body), check: parseAuthorCheck(c.body), train: parseTrain(c.body), auto: isAutoReview(c.body), agent: String(c.body ?? '').includes(agentMarker) }))
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 }
 
