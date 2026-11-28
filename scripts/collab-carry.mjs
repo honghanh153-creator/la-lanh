@@ -72,7 +72,7 @@ const short = sha => String(sha).slice(0, 12);
 export function renderCarry({ head, from, base, tip, p2, fixIssue, receipt }) {
   return [
     `Review verdict: APPROVE @ ${head}`,
-    `Reviewer: máy (giữ từ lần trước @ ${short(from)}, scripts/collab-carry.mjs)`,
+    `Reviewer: máy (giữ từ lần trước @ ${from}, scripts/collab-carry.mjs)`,
     '',
     `Lời duyệt lần trước vẫn được tính: phần sửa y nguyên; từ \`${short(base)}\` tới \`${short(tip)}\` bản chung không đổi file của PR, file nó gọi tới hay phần dùng chung (luật R1).`,
     '',
@@ -82,6 +82,8 @@ export function renderCarry({ head, from, base, tip, p2, fixIssue, receipt }) {
   ].join('\n');
 }
 export const isCarried = body => /^Reviewer: máy \(giữ từ lần trước/m.test(String(body ?? ''));
+// The full head whose approval was kept, so audits can follow it back to the Codex review.
+export const carriedFrom = body => /^Reviewer: máy \(giữ từ lần trước @ ([0-9a-f]{40})\b/m.exec(String(body ?? ''))?.[1] ?? null;
 
 // `prior`: the latest counted verdict from reviewState (signed, with `seal`). `dir`: a clone with
 // both heads, both bases and the PR head checked out (codex-review.mjs prepareClone). Returns

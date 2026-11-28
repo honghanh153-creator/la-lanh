@@ -9,7 +9,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { clean, dayStatePath, integration, makeGh, readJson, repo, reviewState, stateDir, verdictAtMerge, vnNow } from './collab-trust.mjs';
+import { clean, dayStatePath, integration, makeGh, readJson, repo, reviewState, sealValid, stateDir, trustedComments, verdictAtMerge, vnNow } from './collab-trust.mjs';
+import { carriedFrom, isCarried } from './collab-carry.mjs';
 import { isMain } from './is-main.mjs';
 import { applyPolicy, validateOutput } from './collab-review-policy.mjs';
 
@@ -36,13 +37,24 @@ export function receipt(pr, outputs) {
   if (!last.auto) return { ok: false, why: 'verdict không phải review tự động' };
   if (last.verdict.verdict !== 'APPROVE') return { ok: false, why: `verdict cuối là ${last.verdict.verdict}` };
   if (last.verdict.sha !== pr.headRefOid) return { ok: false, why: 'APPROVE không phải của head đã merge' };
-  const digest = /Output SHA-256: `([0-9a-f]{64})`/.exec(String(last.body ?? ''))?.[1];
+  // #977 AC3: a kept approval (collab-carry.mjs) is judged by the Codex review it kept: follow each
+  // carry back to an earlier signed automatic APPROVE of the head it names, and check that review.
+  let reviewed = last;
+  for (let hops = 0; isCarried(reviewed.body); hops += 1) {
+    const from = carriedFrom(reviewed.body);
+    const prior = hops < 20 && from ? trustedComments(pr.comments).filter(c => c.verdict?.verdict === 'APPROVE' && c.verdict.sha === from && c.auto
+      && String(c.createdAt) < String(reviewed.createdAt) && sealValid(c, pr.number)).at(-1) : null;
+    if (!prior) return { ok: false, why: 'lời duyệt giữ lại không trỏ tới review Codex có biên nhận' };
+    reviewed = prior;
+  }
+  const sha = reviewed.verdict.sha;
+  const digest = /Output SHA-256: `([0-9a-f]{64})`/.exec(String(reviewed.body ?? ''))?.[1];
   if (!digest) return { ok: false, why: 'verdict không có mã băm output' };
-  const match = outputs.find(o => o.pr === pr.number && o.head12 === pr.headRefOid.slice(0, 12) && o.digest === digest);
+  const match = outputs.find(o => o.pr === pr.number && o.head12 === sha.slice(0, 12) && o.digest === digest);
   if (!match) return { ok: false, why: 'không có file output Codex khớp mã băm' };
   // Codex r1 on #486: a forged APPROVE can copy the digest of a real REQUEST_CHANGES output. The
   // output itself must be a valid review of this exact head that gives APPROVE under the policy.
-  try { validateOutput(match.out, pr.headRefOid); } catch { return { ok: false, why: 'file output Codex không hợp lệ hoặc không phải của head này' }; }
+  try { validateOutput(match.out, sha); } catch { return { ok: false, why: 'file output Codex không hợp lệ hoặc không phải của head này' }; }
   if (applyPolicy(match.out).verdict !== 'APPROVE') return { ok: false, why: 'file output Codex không cho APPROVE (yêu cầu sửa, review chưa đủ hoặc có lỗi chặn)' };
   return { ok: true };
 }

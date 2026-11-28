@@ -8,6 +8,7 @@ import test from 'node:test';
 import { collectFacts, readOutputs, receipt, saveFacts } from './collab-audit.mjs';
 import * as trust from './collab-trust.mjs';
 import { asPosted } from './collab-test-post.mjs';
+import { renderCarry } from './collab-carry.mjs';
 
 const head = 'e'.repeat(40);
 const output = JSON.stringify({ verdict: 'APPROVE', sha: head, complete: true, summary: 'ok', findings: [] });
@@ -32,6 +33,20 @@ test('forged marker is not a real receipt', () => {
   assert.match(receipt(pr(7, [late]), outputs).why, /không có verdict/, 'a verdict posted after the merge does not count');
   const then = verdict(`Review verdict: REQUEST_CHANGES @ ${head}\nReviewer: Codex\n<!-- la-lanh-agent codex-auto-review sha=${head} -->`, '2026-11-16T03:30:00Z');
   assert.match(receipt(pr(7, [real, then]), outputs).why, /REQUEST_CHANGES/);
+});
+
+// #977 AC3: a kept approval has no Codex output of its own; the audit follows it to the review it kept.
+test('a kept approval counts only through the signed Codex review it names', () => {
+  const head2 = 'f'.repeat(40);
+  const tip = 'b'.repeat(40);
+  const keep = (from, at) => asPosted(trust, verdict(renderCarry({ head: head2, from, base: 'a'.repeat(40), tip, p2: 0,
+    receipt: trust.signReceipt({ kind: 'verdict', pr: 7, head: head2, base: tip, result: 'APPROVE', p2: 0 }) }), at));
+  const kept = keep(head, '2026-11-16T03:30:00Z');
+  assert.deepEqual(receipt(pr(7, [real, kept], { headRefOid: head2 }), outputs), { ok: true });
+  assert.match(receipt(pr(7, [kept], { headRefOid: head2 }), outputs).why, /không trỏ tới review Codex/, 'nothing to follow');
+  const unsigned = verdict(real.body.replace(/receipt=[0-9a-f]{32}/, `receipt=${'0'.repeat(32)}`));
+  assert.match(receipt(pr(7, [unsigned, kept], { headRefOid: head2 }), outputs).why, /không trỏ tới review Codex/, 'an unsigned review is not followed');
+  assert.match(receipt(pr(7, [real, keep('c'.repeat(40), '2026-11-16T03:30:00Z')], { headRefOid: head2 }), outputs).why, /không trỏ tới review Codex/, 'the named head must match');
 });
 
 // L55 (#828): the night audit judged the merges of 15.11 by the signed-receipt rule of #456, which
