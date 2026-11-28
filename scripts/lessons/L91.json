@@ -1,0 +1,8 @@
+{
+ "id": "L91",
+ "title": "Bản giữ PR của phiên đã dừng không được chặn PR cả ngày: tick tự nhả bản giữ trên số là issue, và bản giữ quá 3 giờ mà PR không có commit mới hay comment của phiên giữ; đọc GitHub lỗi thì giữ nguyên",
+ "from": "phiên điều phối 28.11: bốn bản giữ của phiên đã dừng chặn #947 (15 giờ không review), #952, #904 và #951 (là issue, mỗi tick báo lỗi GraphQL); phải nhả ép bằng tay",
+ "who": "claude",
+ "due": "2026-11-28",
+ "status": "open"
+}

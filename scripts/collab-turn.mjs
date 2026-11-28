@@ -7,7 +7,7 @@ import { dayList, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, 
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
-import { claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
+import { claimReads, claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
 import { plannedWork, workRef } from './collab-work.mjs';
 import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees } from './collab-preflight.mjs';
 import { syncStatusLabels } from './collab-labels.mjs';
@@ -441,8 +441,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // serial and the state on GitHub keeps work from repeating, so an hourly gate only cost time.
       const prs = gh.openPrs();
       // One session per PR (owner 16.11): a claim goes only once GitHub confirms its PR is closed or
-      // merged (Codex r1 on #597: absence from this list is not proof).
-      try { const gone = pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state) }); if (gone.length) log(`claims dropped for closed PRs: ${gone.join(', ')}`); }
+      // merged (Codex r1 on #597: absence from this list is not proof), the number is an issue, or
+      // the claim is abandoned (L91: 3 hours with no commit or comment of its session).
+      try { pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state), ...claimReads(gh, prs), log }); }
       catch (error) { log(`claim prune failed: ${clean(error.message, 200)}`); }
       const drops = dropSet(plan, prs, dayPath, day);
       const gone = drops.keys;
