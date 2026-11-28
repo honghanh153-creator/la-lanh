@@ -4,5 +4,16 @@
  "from": "phiên điều phối 28.11: bốn bản giữ của phiên đã dừng chặn #947 (15 giờ không review), #952, #904 và #951 (là issue, mỗi tick báo lỗi GraphQL); phải nhả ép bằng tay",
  "who": "claude",
  "due": "2026-11-28",
- "status": "open"
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "L91: the tick releases an abandoned claim (an issue number, or 3 hours with no commit or comment of its session); a failed read or a renewal keeps it"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "...claimReads(gh, prs), log });"
+ },
+ "closedBy": {
+  "pr": 986
+ }
 }
