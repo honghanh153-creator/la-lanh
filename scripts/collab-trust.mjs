@@ -299,22 +299,12 @@ export function verdictAtMerge(pr) {
 
 const prPaths = pr => (pr.files ?? []).map(f => f?.path ?? f).filter(p => typeof p === 'string' && p);
 const short = sha => String(sha ?? '').slice(0, 7);
-// Shared parts (#977 AC3): a change here on integration can change what an unchanged patch means,
-// so it voids an approval like a change to the PR's own files (approvalDrift, collab-carry.mjs).
-export const sharedPatterns = [
-  /^packages\/contracts\//, /^apps\/api\/migrations\//, /(^|\/)package\.json$/, /(^|\/)pnpm-lock\.yaml$/,
-  /^pnpm-workspace\.yaml$/, /^apps\/api\/(pyproject\.toml|uv\.lock)$/, /^AGENTS\.md$/,
-  /^docs\/operations\/(luat-dang-hieu-luc|codex-review-prompt)\.md$/,
-  /^scripts\/(codex-review|collab-review-policy|collab-carry|collab-trust)\.mjs$/, /^scripts\/codex-review-schema\.json$/,
-];
-export const isShared = path => sharedPatterns.some(re => re.test(path));
-
 // P1-A: an APPROVE stays bound to the head. When the base moved since the review, it still counts
-// only if no file changed on the base since then is one of the PR's files, a shared part, or a file
-// the PR could load; then a fresh PASS on the new base is enough. Loads cannot be followed here (no
-// clone), so every changed file counts, docs too (Codex on #982: a PR reading docs/x.json kept a
-// same-head approval); the review step then keeps it only on a proven closure (collab-carry.mjs
-// dependencyClosure, the same contract). Unknown reviewed base, base files or PR files: re-review.
+// only if the base content did not change at all (no file differs between the reviewed base and the
+// tip); then a fresh PASS on the new base is enough. Loads cannot be followed (Codex on #982: a PR
+// reading docs/x.json, a .txt run as CommonJS), so any changed file voids it, docs too; the review
+// step keeps an approval on the same rule (collab-carry.mjs: identical trees). Unknown reviewed base,
+// base files or PR files: re-review.
 export function approvalDrift(pr, reviewed, tip, baseFiles = () => null) {
   if (!isSha(reviewed)) return 'không biết base lúc review';
   if (!tip) return 'không đọc được base hiện tại';
@@ -324,7 +314,7 @@ export function approvalDrift(pr, reviewed, tip, baseFiles = () => null) {
   try { files = baseFiles(reviewed, tip); } catch { files = null; }
   const mine = prPaths(pr);
   if (!Array.isArray(files) || !mine.length) return `${moved}, không đọc được file đã đổi`;
-  return files.length ? `${moved} và đổi file PR có thể dùng tới: ${files.slice(0, 5).join(', ')}${files.length > 5 ? ', …' : ''}` : null;
+  return files.length ? `${moved} và đổi nội dung: ${files.slice(0, 5).join(', ')}${files.length > 5 ? ', …' : ''}` : null;
 }
 
 export function classifyArea(pr) {

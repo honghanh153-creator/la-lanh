@@ -120,8 +120,10 @@ export function reload(input, { home = stateDir, now = () => new Date() } = {}) 
 
 // Claude Code keeps at most 10,000 characters of a hook's additionalContext and turns longer text into
 // a file with a short preview, which would hide the rules. Past maxContext the sheet is sent compact:
-// id, scope, rule and state of every row (sources and replaced wording stay in the file).
-export const maxContext = 9000;
+// id, scope, rule and state of every row (sources and replaced wording stay in the file). The limit
+// leaves room for the header line (version pair and changed ids, under 300 characters), so the owner's
+// rule wording is not shortened to fit (#977: 9,000 forced R1/R4/R7/R8 to be reworded).
+export const maxContext = 9700;
 export function fitContext(text) {
   if (text.length <= maxContext) return text;
   const rows = parseRules(text).rows.map(r => `- ${r.id} (${r.scope}): ${r.rule} [${r.state}]`);
