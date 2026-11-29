@@ -97,11 +97,16 @@ export function readPending(state) {
   try { record = JSON.parse(text); } catch (error) { return { error: reason(error) }; }
   if (record === null) return { record: null };
   const shaped = isSha(record?.sha) && isSha(record?.base) && Array.isArray(record?.cars) && record.cars.every(c => Number.isInteger(c?.number) && isSha(c?.head));
-  return shaped ? { record } : { error: 'sai dạng' };
+  if (!shaped) return { error: 'sai dạng' };
+  // Only the two phases this module writes. A missing or unknown phase proves nothing about the push,
+  // so it is refused here, before landed(), finish or any new train.
+  return pendingPhases.includes(record.phase) ? { record } : { error: `giai đoạn lạ (${JSON.stringify(record.phase ?? null).slice(0, 40)})` };
 }
+export const pendingPhases = Object.freeze(['intent', 'pushed']);
 const savePending = (state, value) => { try { state.write(pendingKey, JSON.stringify(value)); return null; } catch (error) { return reason(error); } };
 
 export function finalizeTrain(record, { gh, state }) {
+  if (!pendingPhases.includes(record?.phase)) return { status: 'refused', reason: 'bản ghi tàu không ở giai đoạn intent/pushed; không kết thúc PR nào' };
   const merged = [], moved = [], pending = [];
   for (const car of record.cars) {
     let pr = null;

@@ -399,6 +399,69 @@ test('an intent that never landed is cleared and a new train may run', () => {
   assert.equal(w.calls.landed, 1);
 });
 
+// A pending record is only ever written as 'intent' (before the push) or 'pushed' (after it). Any other
+// phase, or none, says nothing about whether the push landed: refuse, keep the record, call nothing.
+const oddPhases = [['missing', undefined], ['null', null], ['unknown', 'corrupt'], ['near miss', 'pushed '], ['wrong type', 1]];
+for (const [label, phase] of oddPhases) {
+  test(`a pending record with a ${label} phase refuses before landing, finishing or a new train`, () => {
+    const w = world();
+    const record = { sha: 'b'.repeat(40), base, manifest: '', cars: [{ number: 1, head: head(1) }, { number: 2, head: head(2) }] };
+    if (phase !== undefined) record.phase = phase;
+    const text = JSON.stringify(record);
+    w.store.set('train-pending', text);
+    for (const opts of [{ dryRun: true }, {}]) {
+      const r = train.trainCore(w.io, opts);
+      assert.equal(r.status, 'refused', JSON.stringify(r));
+      assert.match(r.reason, /bản ghi tàu dở/);
+    }
+    assert.match(train.readPending(w.io.state).error, /giai đoạn lạ/);
+    assert.equal(w.calls.landed, 0);
+    assert.equal(w.calls.finish.length, 0);
+    assert.equal(w.calls.open, 0);
+    assert.equal(w.calls.owner, 0);
+    assert.equal(w.calls.checks, 0);
+    assert.equal(w.calls.push.length, 0);
+    assert.equal(w.calls.git.length, 0);
+    assert.equal(w.calls.writes, 0);
+    assert.equal(w.store.get('train-pending'), text, 'the record is kept for a person to check');
+  });
+}
+
+test('finalizeTrain itself refuses a record that is not intent/pushed and finishes no PR', () => {
+  const w = world();
+  for (const phase of [undefined, 'corrupt', 'done']) {
+    const r = train.finalizeTrain({ phase, sha: 'b'.repeat(40), base, manifest: '', cars: [{ number: 1, head: head(1) }] }, { gh: w.io.gh, state: w.io.state });
+    assert.equal(r.status, 'refused');
+  }
+  assert.equal(w.calls.finish.length, 0);
+  assert.equal(w.calls.writes, 0);
+  assert.deepEqual(train.pendingPhases, ['intent', 'pushed']);
+});
+
+test('control: valid pending phases still recover (pushed finishes without a landing check; landed intent finishes)', () => {
+  const w = world();
+  w.store.set('train-pending', JSON.stringify({ phase: 'pushed', sha: 'b'.repeat(40), base, manifest: '', cars: [{ number: 1, head: head(1) }, { number: 2, head: head(2) }] }));
+  const pushed = run(w);
+  assert.equal(pushed.status, 'finalized');
+  assert.deepEqual(pushed.merged, [1, 2]);
+  assert.equal(w.calls.landed, 0);
+  assert.deepEqual(w.calls.finish.map(f => f.n), [1, 2]);
+  assert.deepEqual(train.readPending(w.io.state), { record: null });
+  assert.equal(w.calls.push.length + w.calls.checks + w.calls.open, 0);
+
+  const cfg = { writeFailure: (v, x) => x.published && v?.phase === 'pushed' }, v = world(cfg);
+  assert.equal(run(v).status, 'unrecorded-publication');
+  assert.equal(stored(v).phase, 'intent');
+  cfg.writeFailure = null;
+  const intent = run(v);
+  assert.equal(intent.status, 'finalized');
+  assert.deepEqual(intent.merged, [1, 2, 3]);
+  assert.equal(v.calls.landed, 1);
+  assert.equal(v.calls.push.length, 1);
+  assert.equal(v.calls.checks, 1);
+  assert.deepEqual(train.readPending(v.io.state), { record: null });
+});
+
 test('shared patterns keep at most one shared car per train', () => {
   const w = world();
   w.prs[0].files = [{ path: 'package.json' }];
