@@ -114,7 +114,9 @@ const isReceiptId = value => /^[0-9a-f]{32}$/.test(String(value ?? ''));
 // owner-answer (#611, 17.11.2026): a recorded owner answer for some of the owner's four kinds on a PR;
 // its result is the sorted, comma-joined kind list, so the kinds are under the MAC too.
 export const answerKindsRe = /^(?:cost_access|release|sensitive_copy|data_collection)(?:,(?:cost_access|release|sensitive_copy|data_collection)){0,3}$/;
-const receiptKinds = { verdict: ['APPROVE', 'REQUEST_CHANGES'], check: ['PASS', 'FAIL'], 'owner-answer': { includes: r => answerKindsRe.test(String(r ?? '')) && String(r).split(',').join(',') === [...new Set(String(r).split(','))].sort().join(',') } };
+// train (#977 AC3): one per PR on a merge train (collab-merge-train.mjs): the PR's head, the integration
+// base the train was stacked on, and the train's single full-check result.
+const receiptKinds = { verdict: ['APPROVE', 'REQUEST_CHANGES'], check: ['PASS', 'FAIL'], train: ['PASS', 'FAIL'], 'owner-answer': { includes: r => answerKindsRe.test(String(r ?? '')) && String(r).split(',').join(',') === [...new Set(String(r).split(','))].sort().join(',') } };
 
 function readKey({ create = false } = {}) {
   const path = verdictKeyPath();
@@ -280,8 +282,11 @@ export function verdictAtMerge(pr) {
 const prPaths = pr => (pr.files ?? []).map(f => f?.path ?? f).filter(p => typeof p === 'string' && p);
 const short = sha => String(sha ?? '').slice(0, 7);
 // P1-A: an APPROVE stays bound to the head. When the base moved since the review, it still counts
-// only if no file changed on the base since then is one of the PR's files; then a fresh PASS on
-// the new base is enough. Unknown reviewed base, unknown base files or unknown PR files: re-review.
+// only if the base content did not change at all (no file differs between the reviewed base and the
+// tip); then a fresh PASS on the new base is enough. Loads cannot be followed (Codex on #982: a PR
+// reading docs/x.json, a .txt run as CommonJS), so any changed file voids it, docs too; the review
+// step keeps an approval on the same rule (collab-carry.mjs: identical trees). Unknown reviewed base,
+// base files or PR files: re-review.
 export function approvalDrift(pr, reviewed, tip, baseFiles = () => null) {
   if (!isSha(reviewed)) return 'không biết base lúc review';
   if (!tip) return 'không đọc được base hiện tại';
@@ -291,8 +296,7 @@ export function approvalDrift(pr, reviewed, tip, baseFiles = () => null) {
   try { files = baseFiles(reviewed, tip); } catch { files = null; }
   const mine = prPaths(pr);
   if (!Array.isArray(files) || !mine.length) return `${moved}, không đọc được file đã đổi`;
-  const overlap = mine.filter(p => files.includes(p));
-  return overlap.length ? `${moved} và chạm file của PR: ${overlap.slice(0, 5).join(', ')}${overlap.length > 5 ? ', …' : ''}` : null;
+  return files.length ? `${moved} và đổi nội dung: ${files.slice(0, 5).join(', ')}${files.length > 5 ? ', …' : ''}` : null;
 }
 
 export function classifyArea(pr) {

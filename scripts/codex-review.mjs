@@ -13,6 +13,8 @@ import { groupExec } from './collab-heal.mjs';
 import { applyPolicy, isBlocking, ownerHolds, validateOutput } from './collab-review-policy.mjs';
 import { answerStillHolds, coveredKinds, sealedAnswers } from './collab-owner-answer.mjs';
 import { isMain } from './is-main.mjs';
+import { isCarried, tryCarry } from './collab-carry.mjs';
+import { afterDecision, disputeView } from './collab-disagree.mjs';
 import { auditReserve } from './collab-audit.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -178,6 +180,15 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   if (!isOwnPr(pr)) return { status: 'refused', reason: 'PR không phải của owner hoặc từ fork' };
   const turn = prTurn(pr);
   if (turn.turn !== 'codex-review') return { status: 'refused', reason: `lượt hiện tại là ${turn.turn}: ${turn.reason}` };
+  // #977 AC3 (R1): a sync that left the PR content and the base content unchanged (identical trees)
+  // keeps the signed APPROVE with a new receipt and calls no Codex (collab-carry.mjs).
+  const prior = reviewState(afterDecision(pr, disputeView()[pr.number])).last;
+  let dir = null;
+  if (prior?.seal && prior.verdict.verdict === 'APPROVE') {
+    dir = prepareClone(number, head, run, left);
+    const carried = tryCarry(pr, { prior, dir, run, gh, left });
+    if (carried.status === 'carried') return carried;
+  }
   const dayPath = dayStatePath(now.date);
   const day = readJson(dayPath, { codexRuns: 0, failures: 0 });
   // #571 (16.11.2026): a manual run counts against the same cap as the loop. On 15.11 two manual
@@ -196,7 +207,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // point Codex at a harmless range (P1-B).
   const priorAuto = reviewState(pr).sealed.filter(c => c.auto && c.verdict).at(-1);
   const priorIncomplete = Boolean(priorAuto) && !reviewWasComplete(priorAuto);
-  const dir = prepareClone(number, head, run, left);
+  dir ??= prepareClone(number, head, run, left);
   let deltaFrom = null;
   if (priorAuto && !priorIncomplete && priorAuto.verdict.sha !== head) {
     try { git(['merge-base', '--is-ancestor', priorAuto.verdict.sha, head], dir, run, left); deltaFrom = priorAuto.verdict.sha; } catch {}
@@ -295,7 +306,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
     gh.raw(['pr', 'edit', String(pr.number), '--repo', repo, '--add-label', releaseLabel]);
   }
 
-  const round = trusted.filter(c => c.auto && c.verdict).length + 1;
+  const round = trusted.filter(c => c.auto && c.verdict && !isCarried(c.body)).length + 1;
   // P1-B: the receipt is written before the comment, so every posted verdict has one.
   const receipt = signReceipt({ kind: 'verdict', pr: pr.number, head, base: reviewedBase, result: policy.verdict, p2: policy.fixForward.length });
   const body = renderVerdict({ pr, out, policy, round, answeredBy, range: deltaFrom ? `${deltaFrom.slice(0, 7)}..${head.slice(0, 7)}` : `${mergeBase.slice(0, 7)}..${head.slice(0, 7)}`, digest, fixIssue, base: reviewedBase, receipt });
@@ -316,6 +327,6 @@ if (isMain(import.meta.url)) {
   try {
     const result = runReview(number, { auto: args.includes('--auto'), overCap });
     process.stdout.write(`${JSON.stringify(result)}\n`);
-    if (result.status !== 'posted') process.exitCode = 3;
+    if (!['posted', 'carried'].includes(result.status)) process.exitCode = 3;
   } catch (error) { process.stderr.write(`codex-review failed: ${clean(error.message, 500)}\n`); process.exitCode = 1; }
 }

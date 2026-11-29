@@ -47,13 +47,18 @@ test('P1-A: the evidence of base B1 does not merge onto B2 (no retarget marker n
   assert.equal(prTurn(moved, { baseFiles: noFiles }).turn, 'claude-check', 'the tick sends it back for a check on the new base');
 });
 
-test('P1-A: a fresh PASS on B2 without file overlap keeps the APPROVE', () => {
+test('P1-A: a fresh PASS on B2 with no file changed on the base keeps the APPROVE; any changed file goes back to review', () => {
   const p = pr({ baseTipOid: B2, comments: [sealedCheck(), sealedVerdict(), sealedCheck({ base: B2 })] });
   const asked = [];
-  const baseFiles = (from, to) => { asked.push([from, to]); return ['docs/other.md', 'apps/web/x.ts']; };
+  const baseFiles = (from, to) => { asked.push([from, to]); return []; };
   assert.deepEqual(mergeGate(p, { baseFiles }).reasons, []);
   assert.deepEqual(asked[0], [B1, B2], 'files changed on the base since the reviewed base');
   assert.equal(prTurn(p, { baseFiles }).turn, 'merge');
+  // Codex on #982: any file may be one the PR loads, docs too (docs/x.json read at run time); the
+  // review step decides on a proven closure (carry).
+  const code = () => ['docs/other.md', 'apps/web/x.ts'];
+  assert.match(mergeGate(p, { baseFiles: code }).reasons.join(' | '), /review lại.*docs\/other\.md, apps\/web\/x\.ts/);
+  assert.equal(prTurn(p, { baseFiles: code }).turn, 'codex-review');
 });
 
 test('P1-A: base changes over the PR files need a new APPROVE', () => {
@@ -200,7 +205,7 @@ test('runMerge reads the live integration tip and the base-file diff through gh'
   const gh = {
     pr: () => structuredClone(state),
     openPrs: () => [],
-    compareFiles: (from, to) => { merged.push(['compare', from, to]); return ['docs/z.md']; },
+    compareFiles: (from, to) => { merged.push(['compare', from, to]); return []; },
     raw: args => { merged.push(args); return ''; },
     comment: () => {},
   };
@@ -347,7 +352,7 @@ test('reservation: runMerge refuses any other PR while integration is reserved, 
   const gh = {
     pr: () => structuredClone(state),
     openPrs: () => [],
-    compareFiles: () => ['docs/z.md'],
+    compareFiles: () => [],
     raw: args => { calls.push(args); return ''; },
     comment: () => {},
   };
