@@ -100,7 +100,7 @@ function world(cfg = {}) {
   return w;
 }
 const run = w => train.trainCore(w.io);
-const stored = w => JSON.parse(w.store.get('train-pending'));
+const stored = w => JSON.parse(w.store.get('train-pending') ?? 'null');
 const touched = c => c.git.length + c.open + c.checks + c.landed + c.owner + c.reads + c.writes + c.comments.length + c.finish.length + c.signed.length + c.logs.length;
 
 // --- Hard OFF -------------------------------------------------------------------------------------
@@ -312,7 +312,7 @@ test('a rejected push with an unreadable remote keeps the intent; the retry clea
   assert.equal(w.calls.finish.length, 0);
   cfg.pushReject = false; cfg.remoteReadError = false;
   const again = run(w);
-  assert.equal(w.calls.landed, 1);
+  assert.equal(w.calls.landed, 2, 'one unproven answer after the reject, one false answer on the retry');
   assert.equal(again.status, 'merged');
   assert.notEqual(again.sha, kept.sha);
   assert.equal(stored(w), null);
