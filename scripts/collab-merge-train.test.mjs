@@ -48,6 +48,7 @@ function world(cfg = {}) {
       calls.push.push({ target, lease });
       if (remote !== base || cfg.pushReject) throw new Error('synthetic lease refusal');
       remote = target; published = true;
+      if (cfg.descendAfterPush) { const later = 'd'.repeat(40); graph.set(later, new Set([...graph.get(target), later])); remote = later; }
       cfg.afterPush?.(w);
       if (cfg.ackLost) throw new Error('synthetic lost response');
       return '';
@@ -57,7 +58,7 @@ function world(cfg = {}) {
   };
   w.io = {
     now: () => clock,
-    landed: (sha, b) => { calls.landed++; assert.equal(b, base); if (cfg.landedError) throw new Error('synthetic landing unknown'); return remote === sha; },
+    landed: (sha, b) => { calls.landed++; assert.equal(b, base); if (cfg.landedError || cfg.remoteReadError) throw new Error('synthetic landing unknown'); if ('landedValue' in cfg) return cfg.landedValue; return Boolean(graph.get(remote)?.has(sha)); },
     git,
     owner: () => { calls.owner++; if (cfg.ownerError) throw new Error('synthetic plan unreadable'); return structuredClone(said); },
     gh: {
@@ -221,7 +222,7 @@ test('remote tip moved to an included ancestor in the push window: the exact lea
   assert.equal(w.remote, head(1));
   assert.equal(w.published, false);
   assert.equal(w.calls.push.length, 1);
-  assert.equal(w.calls.git.filter(a => a[0] === 'ls-remote').length, 1);
+  assert.equal(w.calls.landed, 1);
   assert.equal(stored(w), null);
   assert.equal(w.calls.finish.length, 0);
 });
@@ -234,17 +235,49 @@ test('ancestry, push or remote-read errors publish nothing unproven', () => {
     assert.equal(w.published, false);
     assert.equal(w.remote, base);
     assert.equal(w.calls.finish.length, 0);
-    if (cfg.ancestorError) assert.equal(w.calls.push.length, 0);
+    assert.equal(stored(w), null);
+    if (cfg.ancestorError) { assert.equal(w.calls.push.length, 0); assert.equal(w.calls.writes, 0); }
   }
 });
 
-test('lost push acknowledgement counts only when the remote equals the tested commit', () => {
+test('lost push acknowledgement counts only when landed() proves the tested commit is on integration', () => {
   const w = world({ ackLost: true });
   const r = run(w);
   assert.equal(r.status, 'merged');
   assert.equal(w.remote, r.sha);
   assert.equal(w.calls.push.length, 1);
-  assert.equal(w.calls.git.filter(a => a[0] === 'ls-remote').length, 1);
+  assert.equal(w.calls.landed, 1);
+  assert.equal(stored(w), null);
+});
+
+test('lost acknowledgement while integration already moved to a later commit holding the tested one: finished, not cleared', () => {
+  const w = world({ ackLost: true, descendAfterPush: true });
+  const r = run(w);
+  assert.equal(r.status, 'merged');
+  assert.notEqual(w.remote, r.sha);
+  assert.deepEqual(w.calls.finish.map(f => f.n), [1, 2, 3]);
+  assert.equal(stored(w), null);
+});
+
+test('landed() answering neither true nor false after a failed push keeps the intent until a proved answer', () => {
+  for (const value of [null, undefined, 'yes']) {
+    const cfg = { ackLost: true, landedValue: value }, w = world(cfg);
+    const r = run(w);
+    assert.equal(r.status, 'refused', String(value));
+    assert.equal(stored(w).phase, 'intent');
+    assert.equal(w.calls.finish.length, 0);
+    cfg.ackLost = false;
+    const unknown = run(w);
+    assert.equal(unknown.status, 'refused');
+    assert.equal(stored(w).phase, 'intent');
+    delete cfg.landedValue;
+    const again = run(w);
+    assert.equal(again.status, 'finalized');
+    assert.deepEqual(w.calls.finish.map(f => f.n), [1, 2, 3]);
+    assert.equal(w.calls.checks, 1);
+    assert.equal(w.calls.push.length, 1);
+    assert.equal(stored(w), null);
+  }
 });
 
 test('push lands, its answer is lost and the remote cannot be read: the intent stays; the retry finishes with no new check or push', () => {
@@ -255,7 +288,12 @@ test('push lands, its answer is lost and the remote cannot be read: the intent s
   assert.equal(stored(w).phase, 'intent');
   assert.equal(stored(w).sha, w.remote);
   assert.equal(w.calls.finish.length, 0);
-  cfg.ackLost = false; cfg.remoteReadError = false;
+  cfg.ackLost = false;
+  const unknown = run(w);
+  assert.equal(unknown.status, 'refused');
+  assert.equal(stored(w).phase, 'intent');
+  assert.equal(w.calls.finish.length, 0);
+  cfg.remoteReadError = false;
   const again = run(w);
   assert.equal(again.status, 'finalized');
   assert.deepEqual(w.calls.finish.map(f => f.n), [1, 2, 3]);

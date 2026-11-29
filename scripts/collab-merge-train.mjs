@@ -154,7 +154,8 @@ export function trainCore(io, { dryRun = false } = {}) {
       if (unfinished.phase === 'intent') {
         let on;
         try { on = landed(unfinished.sha, unfinished.base); } catch (error) { return { status: 'refused', reason: `không kiểm được tàu \`${short(unfinished.sha)}\` đã lên ${integration} chưa (${reason(error).slice(0, 120)})` }; }
-        if (!on) { const unsaved = savePending(state, null); return unsaved ? { status: 'refused', reason: `không xoá được bản ghi tàu chưa push (${unsaved})` } : null; }
+        if (on === false) { const unsaved = savePending(state, null); return unsaved ? { status: 'refused', reason: `không xoá được bản ghi tàu chưa push (${unsaved})` } : null; }
+        if (on !== true) return { status: 'refused', reason: `chưa rõ tàu \`${short(unfinished.sha)}\` đã lên ${integration} chưa; giữ bản ghi` };
       }
       return finalizeTrain(unfinished, { gh, state });
     });
@@ -227,8 +228,7 @@ export function trainCore(io, { dryRun = false } = {}) {
       if (last.stop) return last.stop;
       // Compare-and-swap: the lease names the tested base, so the push lands only while integration is
       // still exactly `tip`; the stack is built on `tip` (proved below), so it is a fast-forward. A
-      // rejected push is re-read: it counts only if the remote is `sha`.
-      const remote = () => { try { return git(['ls-remote', 'origin', `refs/heads/${integration}`], 60000).split(/\s/)[0]; } catch { return null; } };
+      // failed push is decided only by landed(): true finishes, false clears, anything else keeps the intent.
       const record = { sha, base: tip, manifest, cars: kept.map(c => ({ number: c.number, head: c.headRefOid })), at: new Date(now()).toISOString() };
       // Ancestry is proved before the intent: a failure here pushed nothing and leaves no record.
       try { git(['merge-base', '--is-ancestor', tip, sha]); } catch { return { status: 'stale', reason: `tàu \`${short(sha)}\` không nằm trên \`${short(tip)}\`; không push` }; }
@@ -238,10 +238,11 @@ export function trainCore(io, { dryRun = false } = {}) {
       try {
         git(['push', '--quiet', `--force-with-lease=refs/heads/${integration}:${tip}`, 'origin', `${sha}:refs/heads/${integration}`], 120000);
       } catch {
-        const onRemote = remote();
-        // Unknown remote: the push may have landed, so the intent stays for the next run to reconcile.
-        if (!isSha(onRemote)) return { status: 'refused', reason: `push lỗi và không đọc được ${integration}; giữ bản ghi tàu \`${short(sha)}\`, lần sau đối chiếu` };
-        if (onRemote !== sha) {
+        let on;
+        try { on = landed(sha, tip); } catch { on = undefined; }
+        // Unknown: the push may have landed (the tip may even be a later commit), so the intent stays.
+        if (on !== true && on !== false) return { status: 'refused', reason: `push lỗi và chưa rõ tàu \`${short(sha)}\` đã lên ${integration} chưa; giữ bản ghi, lần sau đối chiếu` };
+        if (on === false) {
           const unsaved = savePending(state, null);
           return { status: 'stale', reason: `${integration} không còn ở \`${short(tip)}\` lúc push, hoặc push lỗi${unsaved ? `; bản ghi tàu chưa xoá được (${unsaved}), lần sau đối chiếu lại` : ''}` };
         }
