@@ -13,7 +13,7 @@ from uuid import UUID
 
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import CalculationConfig, DateOnlySunResult, NatalChart
-from app.domains.birth.errors import BirthProfileChanged
+from app.domains.birth.models import BirthSnapshotRecord
 from app.domains.birth.service import BirthChartService
 from app.domains.content.copy_approval import approved_copy
 from app.domains.daily.service import DailyNoteService
@@ -22,6 +22,7 @@ from app.domains.month_answer.answer import (
     MonthAnswer,
     WindowAnswer,
     compose,
+    feature_ready,
     window_answer,
 )
 from app.domains.month_answer.facts import (
@@ -73,20 +74,37 @@ class MonthAnswerService:
         self._daily = daily_service
         self._copy = copy_source
 
-    async def _chart(self, guest_id: UUID) -> NatalChart | DateOnlySunResult:
+    async def _source(
+        self, guest_id: UUID
+    ) -> tuple[BirthSnapshotRecord, NatalChart | DateOnlySunResult]:
+        """The chart to compute from, with the source record it was read from.
+
+        Callers keep the record and call ``_still_current`` after computing: the person may
+        remove their birth time, correct their date or delete their profile meanwhile.
+        """
+
         snapshot = await self._daily.current_birth_snapshot(guest_id)
         chart: NatalChart | None = None
         if self._birth is not None:
             chart = await self._birth.chart_for_config(
                 guest_id, CalculationConfig.western_recommended()
             )
-        current = await self._daily.current_birth_snapshot(guest_id)
-        if (current.id, current.profile_revision) != (snapshot.id, snapshot.profile_revision):
-            raise BirthProfileChanged
-        return chart if chart is not None else snapshot.result
+        await self._still_current(snapshot)
+        return snapshot, chart if chart is not None else snapshot.result
+
+    async def _still_current(self, snapshot: BirthSnapshotRecord) -> None:
+        """Raise unless ``snapshot`` is still this guest's birth source (changed or gone)."""
+
+        await self._daily.assert_current_birth_source(snapshot)
 
     def _engine_or_raise(self) -> NatalChartEngine:
-        if self._engine is None:
+        """The engine, once the whole feature is open (AC11).
+
+        Every sentence the feature can show must be approved, not only the ones this request
+        would use: a half-approved set stays closed on every surface, same as ``/month/status``.
+        """
+
+        if self._engine is None or not feature_ready(self._copy):
             raise MonthAnswerUnavailable
         return self._engine
 
@@ -99,9 +117,10 @@ class MonthAnswerService:
         today: date | None = None,
     ) -> MonthAnswer:
         engine = self._engine_or_raise()
-        chart = await self._chart(guest_id)
+        snapshot, chart = await self._source(guest_id)
         month = month_key(today or today_in_vietnam())
         fact = await to_thread(month_fact, engine, chart, topic, month)
+        await self._still_current(snapshot)
         answer = compose(fact, preset, self._copy)
         if answer is None:
             raise MonthAnswerUnavailable
@@ -111,9 +130,10 @@ class MonthAnswerService:
         self, guest_id: UUID, topic: Topic, *, today: date | None = None
     ) -> WindowAnswer | None:
         engine = self._engine_or_raise()
-        chart = await self._chart(guest_id)
+        snapshot, chart = await self._source(guest_id)
         start = today or today_in_vietnam()
         found = await to_thread(easier_window, engine, chart, topic, start)
+        await self._still_current(snapshot)
         if found is None:
             return None
         result = window_answer(found, self._copy)
@@ -125,7 +145,7 @@ class MonthAnswerService:
         self, guest_id: UUID, *, today: date | None = None
     ) -> tuple[str, tuple[OverviewItem, ...]]:
         engine = self._engine_or_raise()
-        chart = await self._chart(guest_id)
+        snapshot, chart = await self._source(guest_id)
         month = month_key(today or today_in_vietnam())
         items: list[OverviewItem] = []
         for area, topic in OVERVIEW_AREAS:
@@ -134,4 +154,5 @@ class MonthAnswerService:
             if answer is None:
                 raise MonthAnswerUnavailable
             items.append(OverviewItem(area, OVERVIEW_LABELS[area], answer.theme, answer.act))
+        await self._still_current(snapshot)
         return month, tuple(items)
