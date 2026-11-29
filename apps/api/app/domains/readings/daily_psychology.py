@@ -21,6 +21,7 @@ from app.domains.readings.daily_personalization import (
     SUN_MODALITY_ISSUES,
     SupportedSituation,
     approved_registry_pairs,
+    approved_sun_extras,
     eligible_daily_situations,
 )
 from app.domains.readings.daily_rotation import (
@@ -1106,6 +1107,7 @@ def daily_content_fingerprint() -> str:
 
     bundles = {issue.key: found for issue in DAILY_ISSUES if (found := approved_bundles(issue.key))}
     registry_pairs = approved_registry_pairs()
+    sun_extras = approved_sun_extras()
     return sha256(
         json.dumps(
             {
@@ -1128,6 +1130,8 @@ def daily_content_fingerprint() -> str:
                 **({"bundles": bundles} if bundles else {}),
                 # Same rule for approved pair-rule sentences (#847): absent while all are pending.
                 **({"registry_pairs": registry_pairs} if registry_pairs else {}),
+                # And for approved extra Sun angles of a date-only reader (#859).
+                **({"sun_extras": sun_extras} if sun_extras else {}),
             },
             ensure_ascii=False,
             sort_keys=True,
