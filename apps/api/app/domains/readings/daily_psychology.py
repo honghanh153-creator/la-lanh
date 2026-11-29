@@ -31,7 +31,13 @@ from app.domains.readings.daily_rotation import (
     staircase_slots,
     top_k_slot,
 )
-from app.domains.readings.daily_topics import TOPIC_POOL_SIZE, pick_topic, rotation_order
+from app.domains.readings.daily_topics import (
+    SCHEDULE_BLOCK_DAYS,
+    TOPIC_POOL_SIZE,
+    block_start,
+    pick_topic,
+    rotation_order,
+)
 from app.domains.readings.headline_rewrites import served_headline
 from app.domains.readings.interpretive_lenses import daily_mixed_radix_slots
 from app.domains.readings.knowledge import InterpretationFrame, body_label, semantic_arena
@@ -1310,7 +1316,11 @@ def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int 
         # ``len(pool)`` days. The topic schedule never serves a topic two days running while
         # another exists, so ``day_index // 2`` moves on at every return; a headline then comes
         # back only after six returns (measured: 7-day headline repeats 11.9% with len(pool)).
-        return variety.day_index // 2
+        # The pairs of days are counted from the reader's schedule block: a block starts with an
+        # empty history, so its first day may repeat the topic of the day before it. Those two
+        # days are never one pair (a block has an even number of days), so the lines still move.
+        start = block_start(variety.seed, variety.day_index)
+        return (start + SCHEDULE_BLOCK_DAYS) // 2 + (variety.day_index - start) // 2
     if variety.topic_history is not None:
         # ``rotation_order`` walks the whole pool: a topic comes back every ``len(pool)`` days.
         return variety.day_index // len(pool)

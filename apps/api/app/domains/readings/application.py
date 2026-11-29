@@ -526,7 +526,11 @@ class ReadingApplicationService:
         self, chart: DateOnlySunResult | NatalChart, local_date: date
     ) -> tuple[str, ...] | None:
         """Today's whole-sign contacts to a certain date-only Sun sign, from public positions at
-        the start and the end of the local day; ``None`` when the date-only sky does not apply."""
+        the start and the end of the local day; ``None`` when the date-only sky does not apply.
+
+        The sky is an extra: when its positions cannot be calculated the day falls back to the
+        plain date-only Daily (``None``), like ``_optional_transits``, for the day served and for
+        an earlier day recomputed for the topic history alike."""
 
         if (
             self._daily_date_only_sky_from is None
@@ -541,11 +545,19 @@ class ReadingApplicationService:
         zone = ZoneInfo(MVP_TIMEZONE)
         start = datetime.combine(local_date, time(0, 0), tzinfo=zone)
         end = datetime.combine(local_date, time(23, 59, 59), tzinfo=zone)
-        return sky_contacts(
-            chart.sign.value,
-            self._engine.transiting_positions(start),
-            self._engine.transiting_positions(end),
-        )
+        try:
+            return sky_contacts(
+                chart.sign.value,
+                self._engine.transiting_positions(start),
+                self._engine.transiting_positions(end),
+            )
+        except Exception:
+            # Only the local date is logged: public sky, nothing about the reader.
+            logger.exception(
+                "Date-only sky calculation failed; continuing with the plain date-only Daily",
+                extra={"local_date": local_date.isoformat()},
+            )
+            return None
 
     def _topic_schedule_applies(self, local_date: date) -> bool:
         return (
