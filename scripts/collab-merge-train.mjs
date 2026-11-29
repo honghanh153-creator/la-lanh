@@ -204,6 +204,7 @@ export function trainCore(io, { dryRun = false } = {}) {
     // list as at the input, kept cars refreshed.
     const recheck = kept => {
       const fresh = kept.map(c => gh.pr(c.number));
+      if (fresh.some(p => !isSha(p?.headRefOid))) return { stop: { status: 'refused', reason: 'không đọc được PR trong tàu' } };
       const later = stops(open.map(p => fresh.find(f => f.number === p.number) ?? p));
       if (!later) return { stop: { status: 'refused', reason: 'không đọc được lời owner trên plan hôm nay' } };
       if (later.held || String(later.dropped) !== String(said.dropped)) return { stop: { status: 'held', reason: 'lời owner trên plan đã đổi trong lúc kiểm' } };
@@ -229,14 +230,18 @@ export function trainCore(io, { dryRun = false } = {}) {
       // rejected push is re-read: it counts only if the remote is `sha`.
       const remote = () => { try { return git(['ls-remote', 'origin', `refs/heads/${integration}`], 60000).split(/\s/)[0]; } catch { return null; } };
       const record = { sha, base: tip, manifest, cars: kept.map(c => ({ number: c.number, head: c.headRefOid })), at: new Date(now()).toISOString() };
+      // Ancestry is proved before the intent: a failure here pushed nothing and leaves no record.
+      try { git(['merge-base', '--is-ancestor', tip, sha]); } catch { return { status: 'stale', reason: `tàu \`${short(sha)}\` không nằm trên \`${short(tip)}\`; không push` }; }
       // Durable before the push: a crash or a failed write after it still leaves this record to check.
       const noIntent = savePending(state, { ...record, phase: 'intent' });
       if (noIntent) return { status: 'refused', reason: `không ghi được bản ghi tàu trước khi push (${noIntent}); không push` };
       try {
-        git(['merge-base', '--is-ancestor', tip, sha]);
         git(['push', '--quiet', `--force-with-lease=refs/heads/${integration}:${tip}`, 'origin', `${sha}:refs/heads/${integration}`], 120000);
       } catch {
-        if (remote() !== sha) {
+        const onRemote = remote();
+        // Unknown remote: the push may have landed, so the intent stays for the next run to reconcile.
+        if (!isSha(onRemote)) return { status: 'refused', reason: `push lỗi và không đọc được ${integration}; giữ bản ghi tàu \`${short(sha)}\`, lần sau đối chiếu` };
+        if (onRemote !== sha) {
           const unsaved = savePending(state, null);
           return { status: 'stale', reason: `${integration} không còn ở \`${short(tip)}\` lúc push, hoặc push lỗi${unsaved ? `; bản ghi tàu chưa xoá được (${unsaved}), lần sau đối chiếu lại` : ''}` };
         }

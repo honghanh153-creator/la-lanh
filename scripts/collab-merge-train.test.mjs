@@ -62,7 +62,7 @@ function world(cfg = {}) {
     owner: () => { calls.owner++; if (cfg.ownerError) throw new Error('synthetic plan unreadable'); return structuredClone(said); },
     gh: {
       openPrs: () => { calls.open++; return structuredClone(prs); },
-      pr: n => { if (published && (cfg.readFailures ?? []).includes(n)) throw new Error('synthetic PR unreadable'); const p = prs.find(x => x.number === n); return p ? structuredClone(p) : null; },
+      pr: n => { if ((cfg.prNull ?? []).includes(n)) return null; if (published && (cfg.readFailures ?? []).includes(n)) throw new Error('synthetic PR unreadable'); const p = prs.find(x => x.number === n); return p ? structuredClone(p) : null; },
       comment: (kind, n, body) => { calls.comments.push({ kind, n, body }); cfg.afterPost?.(w); return `https://example.invalid/pull/${n}#c${calls.comments.length}`; },
       finish: (pr, info) => { if (cfg.finishFailure) throw new Error('synthetic finish error'); calls.finish.push({ n: pr.number, ...info }); },
     },
@@ -227,7 +227,7 @@ test('remote tip moved to an included ancestor in the push window: the exact lea
 });
 
 test('ancestry, push or remote-read errors publish nothing unproven', () => {
-  for (const cfg of [{ ancestorError: true }, { pushReject: true }, { pushReject: true, remoteReadError: true }]) {
+  for (const cfg of [{ ancestorError: true }, { pushReject: true }]) {
     const w = world(cfg);
     const r = run(w);
     assert.equal(r.status, 'stale', JSON.stringify(cfg));
@@ -245,6 +245,48 @@ test('lost push acknowledgement counts only when the remote equals the tested co
   assert.equal(w.remote, r.sha);
   assert.equal(w.calls.push.length, 1);
   assert.equal(w.calls.git.filter(a => a[0] === 'ls-remote').length, 1);
+});
+
+test('push lands, its answer is lost and the remote cannot be read: the intent stays; the retry finishes with no new check or push', () => {
+  const cfg = { ackLost: true, remoteReadError: true }, w = world(cfg);
+  const r = run(w);
+  assert.equal(r.status, 'refused');
+  assert.equal(w.published, true);
+  assert.equal(stored(w).phase, 'intent');
+  assert.equal(stored(w).sha, w.remote);
+  assert.equal(w.calls.finish.length, 0);
+  cfg.ackLost = false; cfg.remoteReadError = false;
+  const again = run(w);
+  assert.equal(again.status, 'finalized');
+  assert.deepEqual(w.calls.finish.map(f => f.n), [1, 2, 3]);
+  assert.equal(w.calls.checks, 1);
+  assert.equal(w.calls.push.length, 1);
+  assert.equal(stored(w), null);
+});
+
+test('a rejected push with an unreadable remote keeps the intent; the retry clears it only after landing reads false', () => {
+  const cfg = { pushReject: true, remoteReadError: true }, w = world(cfg);
+  const r = run(w);
+  assert.equal(r.status, 'refused');
+  assert.equal(w.published, false);
+  const kept = stored(w);
+  assert.equal(kept.phase, 'intent');
+  assert.equal(w.calls.finish.length, 0);
+  cfg.pushReject = false; cfg.remoteReadError = false;
+  const again = run(w);
+  assert.equal(w.calls.landed, 1);
+  assert.equal(again.status, 'merged');
+  assert.notEqual(again.sha, kept.sha);
+  assert.equal(stored(w), null);
+});
+
+test('a PR that reads as null during the recheck stops the train before any post or push', () => {
+  const w = world({ prNull: [2] });
+  const r = run(w);
+  assert.equal(r.status, 'refused');
+  assert.equal(w.calls.comments.length, 0);
+  assert.equal(w.calls.push.length, 0);
+  assert.equal(w.published, false);
 });
 
 test('unreadable PR metadata after the push stays pending; the retry finishes with no new check or push', () => {
