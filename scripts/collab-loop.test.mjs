@@ -1621,8 +1621,19 @@ test('L91: the tick releases an abandoned claim (an issue number, or 3 hours wit
   const open = [{ number: 962, headRefOid: head, comments: [{ createdAt: at(1).toISOString(), body: 'Author check: PASS' }] }];
   assert.equal(claims.claimReads(ghOf({ [commit]: at(-1).toISOString() }), open).activity(962, { since, session: 'review-698' }), false, 'an old head and a machine comment are no sign of the session');
   assert.equal(claims.claimReads(ghOf({ [commit]: at(1).toISOString() }), open).activity(962, { since, session: 'review-698' }), true, 'a commit after the claim');
-  const named = [{ ...open[0], comments: [{ createdAt: at(1).toISOString(), body: 'Bàn giao (review-698): còn sửa' }] }];
+  const named = [{ ...open[0], comments: [{ authorAssociation: 'OWNER', createdAt: at(1).toISOString(), body: 'Bàn giao (review-698): còn sửa' }] }];
   assert.equal(claims.claimReads(ghOf({}), named).activity(962, { since, session: 'review-698' }), true, 'a comment naming the session');
+  // Codex r1 on #986: the repo is public. A comment by anyone else, or a machine comment that quotes
+  // the id, is no sign of the session, so neither keeps an abandoned claim.
+  const old = ghOf({ [commit]: at(-1).toISOString() });
+  const withComment = c => [{ ...open[0], comments: [{ createdAt: at(1).toISOString(), ...c }] }];
+  const idleFor = prs => claims.claimReads(old, prs).activity(962, { since, session: 'review-698' });
+  assert.equal(idleFor(withComment({ authorAssociation: 'NONE', body: 'review-698' })), false, 'an outsider naming the session');
+  assert.equal(idleFor(withComment({ authorAssociation: 'CONTRIBUTOR', body: 'Bàn giao (review-698): còn sửa' })), false, 'only the owner account counts');
+  assert.equal(idleFor(withComment({ body: 'Bàn giao (review-698): còn sửa' })), false, 'no author association: not trusted');
+  assert.equal(idleFor(withComment({ authorAssociation: 'OWNER', body: `Review verdict: REQUEST_CHANGES @ ${head}\n\nAn outsider posting 'review-698' ...` })), false, 'a machine verdict quoting the id');
+  assert.equal(idleFor(withComment({ authorAssociation: 'OWNER', body: `Reviewer: Codex\nfindings name review-698\n${trust.verdictSeal({ head, p2: 0 })}` })), false, 'a sealed auto review quoting the id');
+  assert.equal(idleFor(withComment({ authorAssociation: 'OWNER', body: `Author check: FAIL @ ${head}\n\nlog: review-698` })), false, 'a machine author check quoting the id');
   assert.throws(() => claims.claimReads(ghOf({ [commit]: 'null' }), open).activity(962, { since, session: 'review-698' }), /unreadable/);
   assert.throws(() => claims.claimReads(ghOf({}), []).activity(962, { since, session: 'review-698' }), /not read/);
 });

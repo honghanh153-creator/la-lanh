@@ -6,7 +6,7 @@
 // the PR is merged or closed, by an explicit forced release that is logged with its reason, or (L91,
 // 28.11.2026) when the tick finds it abandoned: its number is not a PR at all, or it is older than
 // claimStaleMs and GitHub shows no sign of its session since (no new commit on the head, no comment
-// naming the session). Age alone never frees a claim, and a failed GitHub read keeps it. A live
+// by the owner account naming the session; machine comments do not count). Age alone never frees a claim, and a failed GitHub read keeps it. A live
 // session that works long without pushing keeps its claim by claiming again (`--claim N` renews).
 // Usage:
 //   node scripts/collab-pr-claim.mjs --claim N [--branch B]   (session id from LA_LANH_SESSION)
@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock } from './collab-lock.mjs';
-import { clean, repo, stateDir } from './collab-trust.mjs';
+import { clean, isAutoReview, isTrusted, parseAuthorCheck, parseVerdict, repo, stateDir } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
 export const claimDir = () => join(stateDir, 'pr-claims');
@@ -134,6 +134,12 @@ export function pruneClaims(openNumbers, { closed, notPr = () => false, activity
   return dropped;
 }
 
+// Codex r1 on #986: the repo is public, so anyone can post a comment that names a session id, and a
+// machine verdict may quote one. Either would keep an abandoned claim for ever. A comment is a sign of
+// the session only when the owner account wrote it (sessions post with it) and it is not one of the
+// machine's scripted comments (author check, review verdict).
+const bySession = c => isTrusted(c) && !parseAuthorCheck(c?.body) && !parseVerdict(c?.body) && !isAutoReview(c?.body);
+
 // GitHub reads for the prune, for the tick. Each answers true/false only on a clean read and throws
 // otherwise, so the prune keeps the claim (fail-closed).
 export function claimReads(gh, prs) {
@@ -144,7 +150,7 @@ export function claimReads(gh, prs) {
     activity: (n, { since, session }) => {
       const pr = prs.find(p => Number(p.number) === Number(n));
       if (!pr || !/^[0-9a-f]{40}$/.test(String(pr.headRefOid ?? ''))) throw new Error('PR not read');
-      if (session && (pr.comments ?? []).some(c => Date.parse(c?.createdAt ?? '') > since && String(c?.body ?? '').includes(session))) return true;
+      if (session && (pr.comments ?? []).some(c => bySession(c) && Date.parse(c?.createdAt ?? '') > since && String(c?.body ?? '').includes(session))) return true;
       const at = Date.parse(raw(['api', `repos/${repo}/commits/${pr.headRefOid}`, '--jq', '.commit.committer.date']));
       if (!Number.isFinite(at)) throw new Error('commit date unreadable');
       return at > since;
