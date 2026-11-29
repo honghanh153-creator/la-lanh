@@ -17,6 +17,7 @@ Yêu cầu gốc: US-03 AC12 và mục 21 (DoD delta: network, URL, history, log
 | Mood | một lựa chọn cố định | Home |
 | Câu hỏi Tarot | một từ bịa | màn Tarot |
 | Chữ gõ vào lớp an toàn | một từ bịa, kèm câu mà lớp an toàn chặn | màn Tarot (API trả 422) |
+| Tên gọi (biệt danh) của người khác | một từ bịa | màn Radar riêng tư (`/radar/start`), cùng ngày, giờ, nơi sinh giả như trên |
 | Cookie phiên và mã CSRF | đọc lúc chạy | mọi màn |
 
 3. Tìm các dấu đó, ở mọi cách viết (có dấu, không dấu, mã hoá URL một hoặc hai lần, chữ hoa), trong:
@@ -101,7 +102,12 @@ Bảng ca thử cho thông tin kèm trong ảnh PNG (#691 AC3). Khi thêm một 
 | sPLT | tên bảng màu | ngày sinh |
 | tIME | giờ sửa file | ngày sinh |
 | Phần lạ | chữ UTF-8 | mood |
-| Thông tin kèm sạch | EXIF có ngày khác, chữ thường, tên bảng màu thường | không được báo |
+| Thông tin kèm không có dấu | EXIF có ngày khác, chữ thường, tên bảng màu thường | không báo dấu nào; vẫn đỏ vì phần đó không nằm trong danh sách được phép |
+| Phần không nằm trong danh sách được phép | tEXt, eXIf, sPLT, iCCP, tIME, phần riêng, phần mới của chuẩn (cICP), tất cả không có dấu | đỏ, báo tên loại phần |
+
+**Danh sách phần được phép (từ 24.11.2026).** Ảnh app đưa ra chỉ được chứa các phần mô tả điểm ảnh và màu: IHDR, PLTE, IDAT, IEND, tRNS, gAMA, cHRM, sRGB, sBIT, bKGD, pHYs, hIST, acTL, fcTL, fdAT. Phần nào khác là đỏ, kể cả khi không tìm thấy dấu trong đó. Lý do: tìm dấu chỉ thấy những kiểu ghi đã nghĩ tới; danh sách được phép chặn cả kiểu ghi chưa nghĩ tới. Báo cáo chỉ in tên loại phần (bốn chữ cái), không in nội dung.
+
+Danh sách đã được so với bảng loại phần trong chuẩn PNG của W3C (bản nháp của nhóm soạn, mục 4.7.2, https://w3c.github.io/png/, đọc ngày 24.11.2026). Bản đã phát hành trên w3.org không đọc được bằng máy (trả lỗi 403), nên chưa so với bản đó. Các phần mang chữ, tên, ngày hoặc dữ liệu nhúng (tEXt, zTXt, iTXt, eXIf, tIME, sPLT, iCCP) cố ý không có trong danh sách. Hai phần mới của chuẩn (cICP, mDCV) cũng chưa cho vào. Nếu sau này app cần ghi một phần mới vào ảnh, thêm nó vào danh sách trong `scripts/leak-canary-lib.mjs` cùng một ca test, trong cùng PR, và ghi lý do ở đây.
 
 Ghi lại để lần rà sau không sót: vòng review đầu của #768 đã tìm ra chỗ đọc EXIF còn thiếu (chữ hai byte, tên bảng màu) nhưng chưa thử cách EXIF viết ngày (`YYYY:MM:DD`). Vòng sau mới thấy. Từ đó ngày sinh được tìm theo từng phần như mô tả ở trên, và bảng này liệt kê đủ các trường ngày để rà cả nhóm một lần.
 
@@ -119,9 +125,9 @@ Phần tìm dấu có test riêng, không cần trình duyệt: `node --test scr
 - Chữ đã vẽ thành điểm ảnh trong ảnh PNG: máy không đọc chữ trong ảnh. Nó kiểm bản SVG mà ảnh được vẽ từ đó.
 - File và ảnh chia sẻ trong app di động: lượt chạy dùng trình duyệt với bảng chia sẻ giả. Đường ghi file tạm của app di động chưa được chạy.
 - Ảnh và link của trang chia sẻ công khai (safe link), và ảnh các màn khác ngoài note và Lá Khai Sinh.
-- Tên hoặc biệt danh trong tên file: hành trình này chưa gõ tên nào.
+- Tên hoặc biệt danh trong tên file: từ #691 AC1 hành trình gõ một biệt danh giả ở Radar riêng tư và tìm nó ở mọi chỗ, kể cả tên file. Chỉ ô tên gọi này nhận tên trên các màn app đang mở; Ghép đôi chưa có đường vào trong app.
 - Nhật ký ở mức DEBUG, và nhật ký của máy chủ thật (staging, production): lượt chạy dùng mức nhật ký mặc định trên máy cục bộ với SQLite.
-- Tên, biệt danh gõ ở Ghép đôi, Radar, Lá Chung (cũng đi qua lớp an toàn): lượt chạy mới gõ vào lớp an toàn qua màn Tarot.
+- Tên, biệt danh gõ ở Ghép đôi và Lá Chung: Ghép đôi chưa có đường vào, Lá Chung đã ngừng. Radar riêng tư đã được chạy (xem trên).
 - Trình duyệt WebKit và app di động.
 - IndexedDB, và bộ nhớ của service worker (lượt chạy chặn service worker).
 

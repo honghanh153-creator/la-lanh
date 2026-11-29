@@ -20,6 +20,8 @@ from app.domains.readings.daily_personalization import (
     SUN_ISSUES,
     SUN_MODALITY_ISSUES,
     SupportedSituation,
+    approved_registry_pairs,
+    approved_sun_extras,
     eligible_daily_situations,
 )
 from app.domains.readings.daily_rotation import (
@@ -28,6 +30,13 @@ from app.domains.readings.daily_rotation import (
     round_robin_slot,
     staircase_slots,
     top_k_slot,
+)
+from app.domains.readings.daily_topics import (
+    SCHEDULE_BLOCK_DAYS,
+    TOPIC_POOL_SIZE,
+    block_start,
+    pick_topic,
+    rotation_order,
 )
 from app.domains.readings.headline_rewrites import served_headline
 from app.domains.readings.interpretive_lenses import daily_mixed_radix_slots
@@ -1103,6 +1112,8 @@ def daily_content_fingerprint() -> str:
     """
 
     bundles = {issue.key: found for issue in DAILY_ISSUES if (found := approved_bundles(issue.key))}
+    registry_pairs = approved_registry_pairs()
+    sun_extras = approved_sun_extras()
     return sha256(
         json.dumps(
             {
@@ -1123,6 +1134,10 @@ def daily_content_fingerprint() -> str:
                 "rotation": DAILY_ROTATION_RULE,
                 # Only present once a bundle is approved, so today's revision stays put.
                 **({"bundles": bundles} if bundles else {}),
+                # Same rule for approved pair-rule sentences (#847): absent while all are pending.
+                **({"registry_pairs": registry_pairs} if registry_pairs else {}),
+                # And for approved extra Sun angles of a date-only reader (#859).
+                **({"sun_extras": sun_extras} if sun_extras else {}),
             },
             ensure_ascii=False,
             sort_keys=True,
@@ -1237,7 +1252,9 @@ def _situation_pool(
         best_per_issue: dict[str, SupportedSituation] = {}
         for situation in ordered:
             best_per_issue.setdefault(situation.issue_key, situation)
-        return list(best_per_issue.values())[:DAILY_TOP_K]
+        # Topic anti-repeat (plan 2026-11-21): a wider ranked pool, chosen by recent history.
+        size = DAILY_TOP_K if plan.daily_variety.topic_history is None else TOPIC_POOL_SIZE
+        return list(best_per_issue.values())[:size]
 
     best_rank = max(rank(situation) for situation in eligible)
     return sorted(
@@ -1253,6 +1270,15 @@ def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituati
     if variety is None:
         (issue_slot,) = daily_mixed_radix_slots(plan.editorial_seed, (len(pool),))
         return pool[issue_slot]
+    if variety.topic_history is not None:
+        keys = [situation.issue_key for situation in pool]
+        if plan.precision is TimePrecision.UNKNOWN and variety.sky_contacts is None:
+            # Date-only: the pool is the same every day, so a fixed per-reader order walked by
+            # day spaces every topic ``len(pool)`` days apart without any history.
+            order = rotation_order(variety.seed, keys)
+            return pool[keys.index(order[variety.day_index % len(order)])]
+        history = [key or None for key in variety.topic_history]
+        return pool[pick_topic(keys, history, seed=variety.seed, index=variety.day_index)]
     slot = top_k_slot(variety.day_index, len(pool))
     recent = variety.recent_issue_keys
     if len(pool) >= 2 and len(recent) == 2 and recent[0] == recent[1] == pool[slot].issue_key:
@@ -1285,6 +1311,19 @@ def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int 
     variety = plan.daily_variety
     if variety is None or plan.daily_selection is not None or len(pool) < 2:
         return None
+    if variety.sky_contacts is not None:
+        # Date-only sky (#862): the pool changes by day, so a topic no longer comes back every
+        # ``len(pool)`` days. The topic schedule never serves a topic two days running while
+        # another exists, so ``day_index // 2`` moves on at every return; a headline then comes
+        # back only after six returns (measured: 7-day headline repeats 11.9% with len(pool)).
+        # The pairs of days are counted from the reader's schedule block: a block starts with an
+        # empty history, so its first day may repeat the topic of the day before it. Those two
+        # days are never one pair (a block has an even number of days), so the lines still move.
+        start = block_start(variety.seed, variety.day_index)
+        return (start + SCHEDULE_BLOCK_DAYS) // 2 + (variety.day_index - start) // 2
+    if variety.topic_history is not None:
+        # ``rotation_order`` walks the whole pool: a topic comes back every ``len(pool)`` days.
+        return variety.day_index // len(pool)
     return variety.day_index // min(len(pool), DAILY_TOP_K)
 
 
