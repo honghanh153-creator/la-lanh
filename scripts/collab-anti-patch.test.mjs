@@ -413,8 +413,10 @@ test('anti: trusted git never runs a repo filter (clean/smudge) or a signing pro
   writeFileSync(join(root, 'docs/ctl.md'), 'control\n');
   plainGit(root, ['add', 'docs/ctl.md']);
   assert.ok(existsSync(marker), 'control: the repo filter runs under plain git');
-  fsIo.unlinkSync(marker);
+  // Undo the control first, then drop the marker: `git rm --cached` runs the clean filter again when
+  // the index entry is as new as the file (seen on CI at 8ea062f3, about 1 run in 30 on a Mac).
   plainGit(root, ['rm', '-q', '--cached', 'docs/ctl.md']);
+  fsIo.unlinkSync(marker);
   writeFileSync(join(root, 'docs/b.md'), 'b\n');
   writeFileSync(join(root, 'docs/c.txt'), 'c\n');
   const g = (args, opts = {}) => trustedGit(args, { cwd: root, ...opts });
