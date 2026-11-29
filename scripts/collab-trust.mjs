@@ -292,8 +292,12 @@ export const sharedPatterns = [
 export const isShared = path => sharedPatterns.some(re => re.test(path));
 
 // P1-A: an APPROVE stays bound to the head. When the base moved since the review, it still counts
-// only if no file changed on the base since then is one of the PR's files or a shared part; then a fresh PASS on
-// the new base is enough. Unknown reviewed base, unknown base files or unknown PR files: re-review.
+// only if no file changed on the base since then is one of the PR's files, a shared part, or a file
+// the PR could load; then a fresh PASS on the new base is enough. Imports cannot be followed here
+// (no clone), so every changed file outside docs/ counts (Codex on #982: a changed direct import
+// kept a same-head approval); the review step then keeps it only after following the imports
+// (collab-carry.mjs dependencyClosure). Unknown reviewed base, base files or PR files: re-review.
+const inert = path => /^docs\//.test(path) && !isShared(path);
 export function approvalDrift(pr, reviewed, tip, baseFiles = () => null) {
   if (!isSha(reviewed)) return 'không biết base lúc review';
   if (!tip) return 'không đọc được base hiện tại';
@@ -303,8 +307,8 @@ export function approvalDrift(pr, reviewed, tip, baseFiles = () => null) {
   try { files = baseFiles(reviewed, tip); } catch { files = null; }
   const mine = prPaths(pr);
   if (!Array.isArray(files) || !mine.length) return `${moved}, không đọc được file đã đổi`;
-  const overlap = [...new Set([...mine.filter(p => files.includes(p)), ...files.filter(isShared)])];
-  return overlap.length ? `${moved} và chạm file của PR hoặc phần dùng chung: ${overlap.slice(0, 5).join(', ')}${overlap.length > 5 ? ', …' : ''}` : null;
+  const overlap = files.filter(p => mine.includes(p) || !inert(p));
+  return overlap.length ? `${moved} và chạm file của PR, file nó có thể gọi tới hoặc phần dùng chung: ${overlap.slice(0, 5).join(', ')}${overlap.length > 5 ? ', …' : ''}` : null;
 }
 
 export function classifyArea(pr) {

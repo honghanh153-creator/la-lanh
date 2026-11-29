@@ -47,13 +47,17 @@ test('P1-A: the evidence of base B1 does not merge onto B2 (no retarget marker n
   assert.equal(prTurn(moved, { baseFiles: noFiles }).turn, 'claude-check', 'the tick sends it back for a check on the new base');
 });
 
-test('P1-A: a fresh PASS on B2 without file overlap keeps the APPROVE', () => {
+test('P1-A: a fresh PASS on B2 with only docs changed on the base keeps the APPROVE', () => {
   const p = pr({ baseTipOid: B2, comments: [sealedCheck(), sealedVerdict(), sealedCheck({ base: B2 })] });
   const asked = [];
-  const baseFiles = (from, to) => { asked.push([from, to]); return ['docs/other.md', 'apps/web/x.ts']; };
+  const baseFiles = (from, to) => { asked.push([from, to]); return ['docs/other.md']; };
   assert.deepEqual(mergeGate(p, { baseFiles }).reasons, []);
   assert.deepEqual(asked[0], [B1, B2], 'files changed on the base since the reviewed base');
   assert.equal(prTurn(p, { baseFiles }).turn, 'merge');
+  // Codex on #982: code outside the PR files may be one it imports; the review step decides (carry).
+  const code = () => ['docs/other.md', 'apps/web/x.ts'];
+  assert.match(mergeGate(p, { baseFiles: code }).reasons.join(' | '), /review lại.*apps\/web\/x\.ts/);
+  assert.equal(prTurn(p, { baseFiles: code }).turn, 'codex-review');
 });
 
 test('P1-A: base changes over the PR files need a new APPROVE', () => {

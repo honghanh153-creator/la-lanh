@@ -1,12 +1,12 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import * as trust from './collab-trust.mjs';
-import { carryProblem, importsOf, isCarried, tryCarry } from './collab-carry.mjs';
+import { carryProblem, dependencyClosure, isCarried, tryCarry } from './collab-carry.mjs';
 import { renderCheck } from './collab-check.mjs';
 import * as review from './codex-review.mjs';
 import { freshUrl } from './collab-test-post.mjs';
@@ -50,12 +50,12 @@ const start = {
   'api/pkg/util.py': 'X = 1\n',
   'api/pkg/svc.py': 'from .util import X\nY = X\n',
 };
-function scenario(dir = mkdtempSync(join(tmpdir(), 'carry-')), { pr = { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 2;\n" }, onBase = {}, after = null } = {}) {
+function scenario(dir = mkdtempSync(join(tmpdir(), 'carry-')), { pr = { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 2;\n" }, onBase = {}, after = null, seed = {} } = {}) {
   mkdirSync(dir, { recursive: true });
   const g = (...args) => execFileSync('/usr/bin/git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, encoding: 'utf8' }).trim();
   const put = files => { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), t); } g('add', '-A'); g('commit', '-qm', 'x'); return g('rev-parse', 'HEAD'); };
   g('init', '-q', '-b', 'main');
-  const base = put(start);
+  const base = put({ ...start, ...seed });
   g('checkout', '-qb', 'pr');
   const from = put(pr);
   g('checkout', '-q', 'main');
@@ -130,22 +130,62 @@ test('no signed approval, or one already at head and base, posts nothing', () =>
   assert.match(attempt(same, 52).result.reason, /đã đúng head/);
 });
 
-test('carryProblem and importsOf decide from the listed facts only', () => {
+test('carryProblem and dependencyClosure decide from the listed facts only', () => {
   const watch = new Set(['app/a.mjs']);
   assert.equal(carryProblem({ samePatch: true, forward: true, changedOnBase: ['docs/x.md'], watch }), null);
   assert.match(carryProblem({ samePatch: true, forward: false, changedOnBase: [], watch }), /không nằm trên/);
   assert.match(carryProblem({ samePatch: true, forward: true, changedOnBase: null, watch }), /không đọc được/);
   assert.match(carryProblem({ samePatch: true, forward: true, changedOnBase: ['scripts/codex-review.mjs'], watch }), /codex-review/);
-  const files = { 'web/src/x.ts': "import y from '../lib/y';\nconst z = await import('./z.js');\n", 'api/app/m.py': 'from app.core import db, cache\nimport app.util\n' };
-  const seen = importsOf(Object.keys(files), p => files[p] ?? null);
-  for (const p of ['web/lib/y.ts', 'web/lib/y/index.ts', 'web/src/z.ts', 'web/src/z.js', 'api/app/core/db.py', 'api/app/core.py', 'api/app/util.py']) assert.ok(seen.has(p), p);
-  assert.equal(importsOf(['gone.mjs'], () => { throw new Error('x'); }).size, 0);
+  const files = { 'web/src/x.ts': "import y from '../lib/y';\nconst z = await import('./z.js');\nimport 'react';\n", 'web/lib/y.ts': "export * from './w';\n", 'web/lib/w.tsx': 'export const w = 1;\n', 'web/src/z.js': '',
+    'api/app/m.py': 'from app.core import db, cache\nimport app.util\nimport os\nfrom . import peer\n', 'api/app/__init__.py': '', 'api/app/core/db.py': 'from .cache import C\n', 'api/app/core/cache.py': '', 'api/app/util.py': '' };
+  const closure = (list, over = {}) => { const all = { ...files, ...over }; return dependencyClosure(list, { exists: p => p in all, read: p => all[p] ?? null }); };
+  const ok = closure(Object.keys(files));
+  assert.equal(ok.problem, null);
+  for (const p of ['web/lib/y.ts', 'web/lib/y/index.ts', 'web/lib/w.tsx', 'web/src/z.js', 'web/src/z.ts', 'api/app/core/db.py', 'api/app/core/cache.py', 'api/app/core.py', 'api/app/util.py', 'api/app/peer.py']) assert.ok(ok.watch.has(p), p);
+  assert.ok(closure(['web/src/x.ts']).watch.has('web/lib/w.tsx'), 'followed through a re-export');
+  // Fail closed (Codex on #982): unreadable, unresolved, dynamic, absolute, too many.
+  assert.match(dependencyClosure(['web/src/x.ts'], { exists: () => true, read: () => { throw new Error('x'); } }).problem, /không đọc được web\/src\/x\.ts/);
+  assert.match(closure(['a.mjs'], { 'a.mjs': "import './gone.mjs';\n" }).problem, /không giải được import \.\/gone\.mjs/);
+  assert.match(closure(['a.mjs'], { 'a.mjs': 'const m = await import(name);\n' }).problem, /import động/);
+  assert.match(closure(['a.mjs'], { 'a.mjs': 'const m = require(`./${n}`);\n' }).problem, /import động/);
+  assert.match(closure(['a.py'], { 'a.py': "m = importlib.import_module('x')\n" }).problem, /import động/);
+  assert.match(closure(['a.py'], { 'a.py': 'from .nope import X\n' }).problem, /không giải được import \.nope/);
+  assert.match(closure(['a.mjs'], { 'a.mjs': "import x from '/abs.mjs';\n" }).problem, /không giải được import \/abs/);
+  assert.match(dependencyClosure(['web/src/x.ts'], { exists: p => p in files, read: p => files[p], cap: 2 }).problem, /quá 2 file/);
 });
 
-test('approvalDrift: a shared part changed on the base voids an approval of the same head', () => {
+test('Codex on #982: a whitespace edit inside a string, a transitive or unresolved import and a dynamic import refuse the carry', () => {
+  const ws = attempt(scenario(undefined, { pr: { 'app/a.mjs': "export const a = 'read only';\n" }, after: { 'app/a.mjs': "export const a = 'readonly';\n" } }), 53).result;
+  assert.deepEqual(ws, { status: 'no-carry', reason: 'phần sửa đã đổi so với lần duyệt' });
+  const chain = attempt(scenario(undefined, { seed: { 'app/b.mjs': "export { d as b } from './d.mjs';\n", 'app/d.mjs': 'export const d = 1;\n' }, onBase: { 'app/d.mjs': 'export const d = 9;\n' } }), 54).result;
+  assert.equal(chain.status, 'no-carry');
+  assert.match(chain.reason, /app\/d\.mjs/);
+  const gone = attempt(scenario(undefined, { pr: { 'app/a.mjs': "import { g } from './gone.mjs';\nexport const a = g;\n" } }), 55).result;
+  assert.match(gone.reason, /không giải được import \.\/gone\.mjs/);
+  const dyn = attempt(scenario(undefined, { pr: { 'app/a.mjs': 'export const a = await import(process.env.X);\n' } }), 56).result;
+  assert.match(dyn.reason, /import động/);
+});
+
+test('the closure is read from the head commit, not the working tree; a same-head approval follows imports too', () => {
+  const s = scenario();
+  rmSync(join(s.dir, 'app/b.mjs'));
+  assert.equal(attempt(s, 57).result.status, 'carried', 'an unchanged patch still carries');
+  // Same head (no sync), integration moved: a changed import refuses, an unrelated file carries.
+  const hit = scenario(undefined, { onBase: { 'app/b.mjs': 'export const b = 7;\n' } });
+  assert.match(attempt({ ...hit, head: hit.from }, 58).result.reason, /app\/b\.mjs/);
+  const free = scenario();
+  const kept = attempt({ ...free, head: free.from }, 59);
+  assert.equal(kept.result.status, 'carried', kept.result.reason);
+  assert.equal(trust.reviewState(kept.state.pr).last.seal.base, free.tip);
+});
+
+test('approvalDrift: a shared part or any file outside docs/ changed on the base voids an approval of the same head', () => {
   const pr = { files: [{ path: 'app/a.mjs' }] };
-  assert.equal(trust.approvalDrift(pr, 'a'.repeat(40), 'b'.repeat(40), () => ['docs/x.md']), null);
-  assert.match(trust.approvalDrift(pr, 'a'.repeat(40), 'b'.repeat(40), () => ['pnpm-lock.yaml']), /phần dùng chung: pnpm-lock\.yaml/);
+  const drift = files => trust.approvalDrift(pr, 'a'.repeat(40), 'b'.repeat(40), () => files);
+  assert.equal(drift(['docs/x.md']), null);
+  assert.match(drift(['pnpm-lock.yaml']), /phần dùng chung: pnpm-lock\.yaml/);
+  assert.match(drift(['app/b.mjs']), /app\/b\.mjs/, 'Codex on #982: a direct import changed on the base');
+  assert.match(drift(['docs/operations/luat-dang-hieu-luc.md']), /luat-dang-hieu-luc/);
 });
 
 test('train receipts sign and verify; a wrong result is refused', () => {
