@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { answerLimitMs, antiTaskBrief, checkAnswer, jobPath, maxBranchAttempts, openJob, stepJob, trailer } from './collab-anti-job.mjs';
+import { answerLimitMs, antiTaskBrief, checkAnswer, jobPath, maxBranchAttempts, openJob, readJob, stepJob, trailer } from './collab-anti-job.mjs';
 import { fsIo, trustedGit } from './collab-anti-patch.mjs';
 
 const plainGit = (cwd, args) => execFileSync('/usr/bin/git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, env: { PATH: '/usr/bin:/bin', HOME: cwd, GIT_CONFIG_NOSYSTEM: '1' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -451,4 +451,58 @@ test('anti job: a retry skips kept branches with no work past its base and never
   assert.equal(full.status, 'refused', JSON.stringify(full));
   assert.match(full.reasons.join(' | '), /cần người dọn nhánh cũ/);
   assert.equal(existsSync(join(s2.home, 'anti-jobs', '950-copy-fix')), false);
+});
+
+// Anti review on #955: unknown states keep their record until a person inspects them.
+for (const status of ['unknown', 'future-paused', '']) {
+  test(`Anti955 regression: unknown state ${JSON.stringify(status)} stays unreadable and cannot be overwritten`, () => {
+    const s = setup();
+    const t = fake();
+    assert.equal(openJob(opts(s, t)).status, 'started');
+    const job = readJob(s.home);
+    const saved = JSON.stringify({ ...job, status });
+    writeFileSync(jobPath(s.home), saved);
+    writeFileSync(join(job.dir, 'saved.txt'), 'Keep this work.\n');
+    assert.deepEqual(readJob(s.home), { status: 'unreadable' });
+    assert.equal(stepJob({ home: s.home, transport: t }).status, 'busy');
+    assert.equal(openJob(opts(s, t, { issue: 951, slug: 'next' })).status, 'busy');
+    assert.equal(readFileSync(jobPath(s.home), 'utf8'), saved);
+    assert.equal(readFileSync(join(job.dir, 'saved.txt'), 'utf8'), 'Keep this work.\n');
+    assert.equal(t.briefs.length, 1);
+  });
+}
+
+for (const cancel of [false, true]) {
+  test(`Anti955 regression: a ${cancel ? 'cancelling' : 'byte-identical'} answer drops cleanly and the same task can retry`, () => {
+    const s = setup({ 'docs/product/a.md': 'old\n' });
+    const p = patchEv('docs/product/a.md', 'old', cancel ? 'middle' : 'old');
+    if (cancel) p.text += '\n<<<<<<< FIND\nmiddle\n=======\nold\n>>>>>>> REPLACE';
+    const t = fake({ done: true, tools: [], text: ev(p) });
+    assert.equal(openJob(opts(s, t)).status, 'started');
+    const job = readJob(s.home);
+    const r = stepJob({ home: s.home, transport: t, nowMs: 2000 });
+    assert.equal(r.status, 'dropped', JSON.stringify(r));
+    assert.equal(existsSync(job.dir), false);
+    assert.equal(plainGit(s.repoRoot, ['rev-parse', job.branch]).trim(), s.base);
+    assert.equal(readFileSync(join(s.repoRoot, 'docs/product/a.md'), 'utf8'), 'old\n');
+    const retry = openJob(opts(s, t));
+    assert.equal(retry.status, 'started');
+    assert.equal(retry.branch, 'agent/anti/950-copy-fix-r2');
+  });
+}
+
+test('Anti955 regression: a partially written staging file is removed before clean job cleanup', () => {
+  const s = setup({ 'docs/product/a.md': 'old\n' });
+  const t = fake({ done: true, tools: [], text: ev(patchEv('docs/product/a.md', 'old', 'new')) });
+  assert.equal(openJob(opts(s, t)).status, 'started');
+  const job = readJob(s.home);
+  const io = { ...fsIo, writeFileSync(p, data, options) {
+    fsIo.writeFileSync(p, String(data).slice(0, 1), options);
+    throw Object.assign(new Error('synthetic disk full after creation'), { code: 'ENOSPC' });
+  } };
+  const r = stepJob({ home: s.home, transport: t, nowMs: 2000, io });
+  assert.equal(r.status, 'dropped', JSON.stringify(r));
+  assert.equal(existsSync(job.dir), false);
+  assert.equal(readFileSync(join(s.repoRoot, 'docs/product/a.md'), 'utf8'), 'old\n');
+  assert.equal(openJob(opts(s, t)).status, 'started');
 });

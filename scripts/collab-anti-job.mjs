@@ -40,13 +40,15 @@ export const jobLockPath = (home = stateDir) => join(home, 'state', 'anti-job.lo
 export const jobLockStaleMs = 10 * 60000;
 const hostName = 'La Lanh host (Anti patch)';
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const jobStatuses = new Set(['opening', 'asked', 'held-cleanup', 'applied', 'dropped', 'refused', 'invalid']);
 
 // The job record: null when there is none; `{ status: 'unreadable' }` when the file is there but
-// is not a job (fail closed: it holds the slot until a person looks).
+// is not a job, or names a status this code never writes (fail closed: it holds the slot and the
+// record is never overwritten until a person looks).
 export function readJob(home = stateDir) {
   const p = jobPath(home);
   if (!existsSync(p)) return null;
-  try { const j = JSON.parse(readFileSync(p, 'utf8')); return isObj(j) && typeof j.status === 'string' ? j : { status: 'unreadable' }; } catch { return { status: 'unreadable' }; }
+  try { const j = JSON.parse(readFileSync(p, 'utf8')); return isObj(j) && jobStatuses.has(j.status) ? j : { status: 'unreadable' }; } catch { return { status: 'unreadable' }; }
 }
 const takeJobLock = home => { mkdirSync(join(home, 'state'), { recursive: true }); return acquireLock(jobLockPath(home), { staleMs: jobLockStaleMs }); };
 // The same real-path lock dispatch and agent claims use (collab-dispatch.mjs lockFor).

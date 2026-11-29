@@ -17,7 +17,7 @@
 //   strings (R14). A refusal names the file and the kind, never the matched text.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { clean, stateDir } from './collab-trust.mjs';
@@ -245,7 +245,7 @@ function onDisk(base, path) {
 // An empty needle never counts (Anti r1 on #955: it used to loop forever).
 const count = (hay, needle) => { if (!needle) return 0; let n = 0; let i = hay.indexOf(needle); while (i !== -1) { n++; i = hay.indexOf(needle, i + needle.length); } return n; };
 const sha256 = buf => createHash('sha256').update(buf).digest('hex');
-export const fsIo = { readFileSync, writeFileSync, renameSync, unlinkSync };
+export const fsIo = { openSync, closeSync, readFileSync, writeFileSync, renameSync, unlinkSync };
 const strict = new TextDecoder('utf-8', { fatal: true });
 
 // Checks the patch, then writes every file or none. Returns { ok, written, reasons, rolledBack?, invalid? }.
@@ -286,15 +286,25 @@ export function applyPatch({ root, patch, scope = [], home = stateDir, io = fsIo
       if (n !== 1) { reasons.push(`${shown} khối ${k + 1}: FIND gặp ${n} lần, cần đúng 1`); ok = false; return; }
       text = text.replace(e.find, () => e.replace);
     });
-    if (ok) out.push({ path: f.path, full, text, before, hash, mode: statSync(full).mode & 0o777 });
+    if (ok && !Buffer.from(text, 'utf8').equals(before)) out.push({ path: f.path, full, text, before, hash, mode: statSync(full).mode & 0o777 });
   }
   if (reasons.length) return { ok: false, written: [], reasons };
+  // A file the patch leaves byte-identical is not written; a patch that changes nothing is refused
+  // before any staging, so no empty commit is made.
+  if (!out.length) return { ok: false, written: [], reasons: ['patch không thay đổi nội dung'] };
   const tag = `${process.pid}-${randomBytes(6).toString('hex')}`;
   const staged = [];
   const drop = list => { for (const t of list) { try { io.unlinkSync(t); } catch { /* already gone */ } } };
   // 1. Stage every file under a fresh unique name; nothing is replaced yet.
   try {
-    out.forEach((o, i) => { const t = join(dirname(o.full), `.anti-${tag}-${i}.tmp`); io.writeFileSync(t, o.text, { flag: 'wx', mode: o.mode }); staged.push(t); });
+    out.forEach((o, i) => {
+      const t = join(dirname(o.full), `.anti-${tag}-${i}.tmp`);
+      // Exclusive create: a name someone else holds fails (EEXIST) and is never ours to remove; a
+      // name this call created is owned from here on and removed on any later failure.
+      const fd = io.openSync(t, 'wx', o.mode);
+      staged.push(t);
+      try { io.writeFileSync(fd, o.text); } finally { io.closeSync(fd); }
+    });
   } catch { drop(staged); return { ok: false, written: [], reasons: ['không ghi được file tạm; chưa đổi file nào'] }; }
   // 2. The files must still be what was checked.
   for (const o of out) {

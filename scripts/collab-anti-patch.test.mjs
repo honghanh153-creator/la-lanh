@@ -180,7 +180,7 @@ const failingIo = ({ renameAt = -1, restoreFails = false, changeAfterStage = nul
     writeFileSync(p, data, opts) {
       if (restoreFails && String(p).endsWith('.back')) throw new Error('disk full');
       fsIo.writeFileSync(p, data, opts);
-      if (changeAfterStage && !staged && String(p).endsWith('.tmp')) { staged = true; fsIo.writeFileSync(changeAfterStage, 'đổi bởi người khác\n'); }
+      if (changeAfterStage && !staged) { staged = true; fsIo.writeFileSync(changeAfterStage, 'đổi bởi người khác\n'); }
     },
     renameSync(a, b) {
       if (!String(a).endsWith('.back') && renames++ === renameAt) throw new Error('rename failed');
@@ -478,4 +478,65 @@ test('anti: a file name with a private marker never reaches Anti and is not echo
   assert.match(snap.reasons.join(' | '), /chuỗi giống secret/);
   assert.doesNotMatch(snap.reasons.join(' | '), /ghp_/);
   assert.equal(buildSnapshot({ root, allow: ['docs/a.md'] }).ok, true, 'a scope without that file still works');
+});
+
+// Anti review on #955: unchanged results are refused before any staging write.
+test('Anti955 regression: identical and cancelling patches write nothing', () => {
+  for (const cancel of [false, true]) {
+    const root = fixture({ 'src/a.mjs': 'old\n' });
+    const patch = `*** Edit: src/a.mjs\n${block('old', cancel ? 'middle' : 'old')}${cancel ? `\n${block('middle', 'old')}` : ''}`;
+    let writes = 0;
+    const io = { ...fsIo, writeFileSync(...args) { writes += 1; return fsIo.writeFileSync(...args); } };
+    const r = applyPatch({ root, patch, scope: ['src/'], io });
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.written, []);
+    assert.equal(writes, 0);
+    assert.equal(read(root, 'src/a.mjs'), 'old\n');
+    assert.deepEqual(noTemps(root), []);
+  }
+});
+
+test('Anti955 regression: a mixed patch reports and writes only its changed files', () => {
+  const root = fixture({ 'src/a.mjs': 'a\n', 'src/b.mjs': 'b\n' });
+  const patch = `*** Edit: src/a.mjs\n${block('a', 'a')}\n*** Edit: src/b.mjs\n${block('b', 'b2')}`;
+  let writes = 0;
+  const io = { ...fsIo, writeFileSync(...args) { writes += 1; return fsIo.writeFileSync(...args); } };
+  const r = applyPatch({ root, patch, scope: ['src/'], io });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.written, ['src/b.mjs']);
+  assert.equal(writes, 1);
+  assert.equal(read(root, 'src/a.mjs'), 'a\n');
+  assert.equal(read(root, 'src/b.mjs'), 'b2\n');
+});
+
+test('Anti955 regression: a partial staging write leaves neither temp nor target changes', () => {
+  const root = fixture({ 'src/a.mjs': 'old\n' });
+  const io = { ...fsIo, writeFileSync(p, data, options) {
+    fsIo.writeFileSync(p, String(data).slice(0, 1), options);
+    throw Object.assign(new Error('synthetic partial write'), { code: 'ENOSPC' });
+  } };
+  const r = applyPatch({ root, patch: `*** Edit: src/a.mjs\n${block('old', 'new')}`, scope: ['src/'], io });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.written, []);
+  assert.equal(read(root, 'src/a.mjs'), 'old\n');
+  assert.deepEqual(noTemps(root), []);
+});
+
+test('Anti955 regression: an existing staging destination survives and earlier owned temps are cleaned', () => {
+  const root = fixture({ 'src/a.mjs': 'a\n', 'src/b.mjs': 'b\n' });
+  let attempts = 0;
+  let foreign;
+  const collide = p => { if (++attempts === 2) { foreign = p; fsIo.writeFileSync(p, 'Foreign file.\n', { flag: 'wx' }); } };
+  const io = { ...fsIo,
+    openSync(p, flags, mode) { collide(p); return fsIo.openSync(p, flags, mode); },
+    writeFileSync(p, data, options) { if (typeof p === 'string' && p.endsWith('.tmp')) collide(p); return fsIo.writeFileSync(p, data, options); },
+  };
+  const patch = `*** Edit: src/a.mjs\n${block('a', 'a2')}\n*** Edit: src/b.mjs\n${block('b', 'b2')}`;
+  const r = applyPatch({ root, patch, scope: ['src/'], io });
+  assert.equal(r.ok, false);
+  assert.ok(foreign);
+  assert.equal(readFileSync(foreign, 'utf8'), 'Foreign file.\n');
+  assert.deepEqual(noTemps(root), [foreign.split('/').at(-1)]);
+  assert.equal(read(root, 'src/a.mjs'), 'a\n');
+  assert.equal(read(root, 'src/b.mjs'), 'b\n');
 });
