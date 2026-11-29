@@ -1041,6 +1041,18 @@ test('owner 12.11: the plan picks 3–5 work items with a source and what the us
   assert.doesNotThrow(() => trust.assertAgentBody(few));
 });
 
+test('plan: while 15+ PRs are open the plan says so and never asks for new backlog work (BT1 step 0)', () => {
+  const list = { items: [], incidents: [], note: 'n', want: 0, available7w: 0, short7w: 0, drain: { on: true, open: 43, at: 15 } };
+  const body = renderPlan({ date: '2026-11-29', hour: 6, minute: 50 }, [], { codexLeft: 12, list });
+  assert.match(body, /Đang dọn PR mở:\*\* 43 PR \(từ 15 trở lên\)/);
+  assert.doesNotMatch(body, /chọn tiếp từ backlog/);
+  assert.doesNotMatch(body, /làm tiếp việc `auto: yes`/);
+  assert.match(body, /không mở việc mới cho tới khi còn dưới 15 PR/);
+  const calm = renderPlan({ date: '2026-11-29', hour: 6, minute: 50 }, [], { codexLeft: 12, list: { ...list, drain: { on: false, open: 9, at: 15 } } });
+  assert.doesNotMatch(calm, /Đang dọn PR mở/);
+  assert.match(calm, /chọn tiếp từ backlog/);
+});
+
 test('owner 12.11: the preflight asks for a "Người dùng thấy gì:" line; ops PRs may say not directly', () => {
   assert.deepEqual(preflightMod.bodyProblems(goodBody), []);
   const without = goodBody.replace(/\nNgười dùng thấy gì:[^\n]*/, '');
@@ -1889,6 +1901,25 @@ test('#158/#159: top-up is computed from the queue left after this tick merges',
   assert.equal(queue.buffer, 0, 'WIP counts the PRs still open after the merges');
   assert.equal(queue.topUp, true, 'the emptied WIP asks Claude for the next task in the same tick');
   assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily', 'process'], 'every lane has room (owner 16.11; 17.11 trial: three lanes)');
+});
+
+// BT1 step 0, Codex r1 on #978: the queue file the autopilot reads must not offer backlog work while
+// 15 or more PRs are open, even when every WIP lane has room.
+test('#978: with 15 open PRs the published queue offers no top-up; at 14 it does', () => {
+  const date = '2026-11-29';
+  // Owner-branch PRs: open, but not agent WIP, so every lane has room.
+  const open = n => Array.from({ length: n }, (_, i) => pr({ number: 700 + i, headRefName: `feature/drain${i}` }));
+  const run = n => { tick({ gh: plannedGh(open(n), date), now: { date, hour: 15, minute: 5 }, merge: () => ({}), check: () => ({ status: 'FAIL' }), review: () => ({}) }); return JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')); };
+  const busy = run(15);
+  assert.equal(busy.topUp, false);
+  assert.equal(busy.topUpCount, 0);
+  assert.deepEqual(busy.topUpLanes, []);
+  assert.deepEqual(Object.values(busy.lanes).map(l => l.topUp), [false, false, false]);
+  assert.deepEqual(busy.drain, { on: true, open: 15, at: 15 });
+  const calm = run(14);
+  assert.equal(calm.topUp, true);
+  assert.deepEqual(calm.topUpLanes, ['plan7w', 'daily', 'process']);
+  assert.equal(calm.drain.on, false);
 });
 
 // ---- #253: buffer rule and flow samples on the scheduled path ----
