@@ -220,11 +220,16 @@ test('drain: at 15 open PRs no new issue-only item starts; in-progress PRs, inci
   assert.equal(drainAt, 15);
   const open = n => Array.from({ length: n }, (_, i) => prOf(300 + i));
   const turns = [turn(300, { area: 'feature' }), turn(301)];
-  const issues = [task(101), task(960, ['incident']), task(961, [label7w, 'safety']), task(962, [label7w, 'incident', 'severity:P2'])];
+  // Codex r1 on #978: the safety issue and the P2 incident carry no 7-week label, and the list comes
+  // from the issue loader, so the exemption is tested on the path the plan really reads.
+  const raw = [task(101, [label7w, 'area:content']),task(960, ['incident']), task(961, ['safety']), task(962, ['incident', 'severity:P2']), task(963, ['area:feature'])];
+  const issues = quotaIssues(fakeGh({ issues: raw, merged: [] }), { hold: true });
+  assert.deepEqual(issues.map(i => i.number).sort(), [101, 960, 961, 962], 'the loader reads 7-week, incident and safety issues, nothing else');
+  assert.equal(issues.find(i => i.number === 961).startBlock, null, 'the UI hold does not stop a safety issue');
   const busy = workUnits({ turns, prs: open(15), issues });
   assert.equal(busy.find(u => u.item === 101).skip, 'đang dọn PR mở (15 ≥ 15)');
   assert.equal(busy.find(u => u.item === 101).ready, false);
-  assert.deepEqual(busy.filter(u => u.ready).map(u => u.key), ['pr:300', 'pr:301', 'item:960', 'item:961', 'item:962']);
+  assert.deepEqual(busy.filter(u => u.ready).map(u => u.key), ['pr:300', 'pr:301', 'item:960', 'item:962', 'item:961'], 'loader order: incidents, then safety');
   // The turn's plan list (its caller, collab-plan.mjs) carries the drain state next to the day's list.
   const list = planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => issues });
   assert.deepEqual(list.drain, { on: true, open: 15, at: 15 });

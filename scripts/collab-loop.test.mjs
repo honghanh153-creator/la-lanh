@@ -1903,6 +1903,25 @@ test('#158/#159: top-up is computed from the queue left after this tick merges',
   assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily', 'process'], 'every lane has room (owner 16.11; 17.11 trial: three lanes)');
 });
 
+// BT1 step 0, Codex r1 on #978: the queue file the autopilot reads must not offer backlog work while
+// 15 or more PRs are open, even when every WIP lane has room.
+test('#978: with 15 open PRs the published queue offers no top-up; at 14 it does', () => {
+  const date = '2026-11-29';
+  // Owner-branch PRs: open, but not agent WIP, so every lane has room.
+  const open = n => Array.from({ length: n }, (_, i) => pr({ number: 700 + i, headRefName: `feature/drain${i}` }));
+  const run = n => { tick({ gh: plannedGh(open(n), date), now: { date, hour: 15, minute: 5 }, merge: () => ({}), check: () => ({ status: 'FAIL' }), review: () => ({}) }); return JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')); };
+  const busy = run(15);
+  assert.equal(busy.topUp, false);
+  assert.equal(busy.topUpCount, 0);
+  assert.deepEqual(busy.topUpLanes, []);
+  assert.deepEqual(Object.values(busy.lanes).map(l => l.topUp), [false, false, false]);
+  assert.deepEqual(busy.drain, { on: true, open: 15, at: 15 });
+  const calm = run(14);
+  assert.equal(calm.topUp, true);
+  assert.deepEqual(calm.topUpLanes, ['plan7w', 'daily', 'process']);
+  assert.equal(calm.drain.on, false);
+});
+
 // ---- #253: buffer rule and flow samples on the scheduled path ----
 test('#253: the persisted queue uses the WIP rule and the tick samples the flow metric', () => {
   const date = '2026-11-14';
