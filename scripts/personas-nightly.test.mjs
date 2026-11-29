@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { acquireLock } from './collab-lock.mjs';
+import { agentStatus } from './collab-agents.mjs';
+import { applyOnce } from './collab-writer.mjs';
 import { personasReceiptResult, readReceipts, receiptSummary, writeRunReceipt } from './collab-run-receipt.mjs';
 import { dayCap, dayStatePath, readJson, stateDir, writeJson } from './collab-trust.mjs';
 import { checkJudgeOutput, checkLabelOutput, classifyChanges, codex, compareRuns, crossLeaks, dayDir, finish, nextDay, nightlyDir, pickCodexItems, pickIds, prepare, raiseNew, renderNightly, safetyReasons, seedOf, startRun, unionLabels, withFailureReceipt } from './personas-nightly.mjs';
@@ -543,6 +545,30 @@ test('a kept Codex limit stops the nightly Codex call before it is counted', () 
   const result = codex(date, { run: () => { throw new Error('should not run'); }, ...at, agentsFile });
   assert.equal(result.status, 'limited');
   assert.equal(readJson(dayStatePath(date), {}).codexRuns, 3, 'nothing counted');
+});
+
+// #949 r4: a busy day writer makes no call, so the reset probe is given back and the retry runs at once.
+test('personas night: a busy writer gives back the reset probe; the retry calls Codex', () => {
+  const date = '2026-11-12'; // its own night: the attempt it records must not reach the other tests
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  writeJson(agentsFile, { codex: { status: 'limited', untilMs: at.nowMs() - 1000, probedAtMs: null } });
+  rmSync(dayDir(date), { recursive: true, force: true });
+  mkdirSync(dayDir(date), { recursive: true });
+  writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+  writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+  let busy = true;
+  let calls = 0;
+  const count = (path, key, change, opts) => (busy ? { status: 'busy' } : applyOnce(path, key, change, opts));
+  const run = () => { calls++; throw Object.assign(new Error('spawnSync codex ETIMEDOUT'), { stderr: '' }); };
+  assert.equal(codex(date, { run, ...at, agentsFile, count }).status, 'busy');
+  assert.equal(calls, 0);
+  assert.equal(readJson(agentsFile, {}).codex.probedAtMs ?? null, null, 'the probe is given back');
+  assert.equal(agentStatus(readJson(agentsFile, {}), 'codex', at.nowMs()), 'probe');
+  busy = false;
+  codex(date, { run, ...at, agentsFile, count });
+  assert.equal(calls, 1, 'the retry is not held for an hour');
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4);
 });
 
 // #949 r2 (N2, A1): the nightly caller keeps a reset found only in stderr; a timeout is not a recovery.

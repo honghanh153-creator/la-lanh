@@ -24,7 +24,7 @@ import { groupExec } from './collab-heal.mjs';
 import { auditReserve, collectFacts, keepDayM4, dayRange, experimentDir, logsStart, readOutputs, receipt, unmeasured, withJudgement } from './collab-audit.mjs';
 import { agentMarker, assertAgentBody, clean, codexDailyCap, dayCap, dayStatePath, integration, makeGh, readJson, repo, reviewState, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
-import { agentsPath, noteCallResult, parseResetAt, reserveCall } from './collab-agents.mjs';
+import { agentsPath, cancelCall, noteCallResult, parseResetAt, reserveCall } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -415,7 +415,8 @@ export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditW
           const runs = purpose === 'baseline' ? 'baselineRuns' : countDay === date ? 'auditRuns' : null;
           const change = by => fresh => ({ ...fresh, codexRuns: Math.max(0, (fresh.codexRuns ?? 0) + by), ...(runs ? { [runs]: Math.max(0, (fresh[runs] ?? 0) + by) } : {}) });
           const counted = count(dayStatePath(countDay), key, change(1), { fallback: counts, waitMs: 60000 });
-          if (!['applied', 'duplicate'].includes(counted?.status)) return { status: 'busy', date, reason: 'chưa ghi được lượt Codex vào trạng thái ngày; chưa gọi Codex' };
+          // #949 r4: no call is made, so the reset probe reserved above is given back (only if still ours).
+          if (!['applied', 'duplicate'].includes(counted?.status)) { cancelCall(slot, { path: agentsFile }); return { status: 'busy', date, reason: 'chưa ghi được lượt Codex vào trạng thái ngày; chưa gọi Codex' }; }
           const result = codex(buildPrompt(evidence));
           noteCallResult('codex', { ok: result?.status === 'ok', limited: result?.status === 'limit', reason: result?.error ?? '', untilMs: result?.untilMs, path: agentsFile, nowMs: clock().getTime() });
           if (result?.status === 'limit') {

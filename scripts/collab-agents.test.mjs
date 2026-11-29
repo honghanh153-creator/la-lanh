@@ -5,8 +5,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, readAgents, recordStop, releaseLease, reviewPlan, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
-import { readJson } from './collab-trust.mjs';
+import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, readAgents, recordStop, releaseLease, reserveCall, reviewPlan, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
+import { readJson, writeJson } from './collab-trust.mjs';
 
 const T0 = Date.UTC(2026, 10, 28, 3, 0);
 const subsets = [['claude'], ['codex'], ['anti'], ['claude', 'codex'], ['claude', 'anti'], ['codex', 'anti'], ['claude', 'codex', 'anti']];
@@ -206,4 +206,32 @@ test('lease r2 (A3): an expired lower holder asked to hand back still raises the
   assert.match(again.alert, /đã hết hạn/, 'every round while it stays expired');
   const fresh = decideLease({ lease: held, me: 'claude', jobId: 'k1', pid: 22, host: 'h', available: agentOrder, nowMs: T0 + 1000, alive: () => true });
   assert.equal(fresh.alert, undefined, 'no alert before the lease expires');
+});
+
+// #949 r4: a reset probe is an owned reservation. Giving it back touches only this caller's probe.
+test('cancelCall gives back only its own probe; an available agent reserves nothing', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  const t = Date.parse('2026-11-29T08:00:00Z');
+  writeJson(path, { codex: { status: 'limited', untilMs: t - 1000, probedAtMs: null } });
+  const mine = reserveCall('codex', { path, nowMs: t });
+  assert.equal(mine.ok, true);
+  assert.equal(reserveCall('codex', { path, nowMs: t + 1 }).ok, false, 'one probe at a time');
+  assert.deepEqual(cancelCall(mine, { path }), { cancelled: true });
+  assert.equal(agentStatus(readJson(path, {}), 'codex', t + 2), 'probe');
+  assert.equal(readJson(path, {}).codex.probeId, undefined);
+  // Another caller now holds the probe; the old reservation cannot clear it.
+  const other = reserveCall('codex', { path, nowMs: t + 3 });
+  assert.equal(other.ok, true);
+  assert.equal(cancelCall(mine, { path }).cancelled, false);
+  assert.equal(readJson(path, {}).codex.probedAtMs, t + 3);
+  // A newer limit is not undone by a stale reservation.
+  writeJson(path, markLimited(readJson(path, {}), 'codex', { nowMs: t + 4 }));
+  assert.equal(cancelCall(other, { path }).cancelled, false);
+  assert.equal(readJson(path, {}).codex.probedAtMs, null);
+  assert.equal(readJson(path, {}).codex.untilMs, t + 4 + probeEveryMs);
+  // An available agent: no reservation, nothing to give back.
+  writeJson(path, { codex: { status: 'available' } });
+  const free = reserveCall('codex', { path, nowMs: t });
+  assert.deepEqual([free.ok, free.reservation], [true, null]);
+  assert.equal(cancelCall(free, { path }).cancelled, false);
 });

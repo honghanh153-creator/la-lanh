@@ -20,6 +20,7 @@ import { append, entry, read as readLog, recordFound } from './collab-disagree.m
 import { nightAudit } from './collab-tick.mjs';
 import { auditReceiptResult } from './collab-run-receipt.mjs';
 import { applyOnce } from './collab-writer.mjs';
+import { agentStatus } from './collab-agents.mjs';
 
 const head = 'e'.repeat(40);
 // A full approving review output (the receipt check validates it, Codex r1 on #486).
@@ -704,6 +705,27 @@ test('night audit: a busy writer stops before Codex; the retry makes one call an
   assert.equal(runNightAudit({ ...opts, gh: fakeGh() }).status, 'done', 'the saved judgement is not run again');
   assert.equal(codex.calls.length, 1);
   assert.equal(readJson(dayStatePath(day), {}).codexRuns, 6);
+});
+
+// #949 r4: the one probe after a reset is not spent when the count cannot be written. The audit
+// runs with the real reserveCall on a real agents file; only the day writer answers busy.
+test('night audit: a busy writer gives back the reset probe; the retry calls Codex at once', () => {
+  const day = '2026-11-14';
+  writeJson(dayStatePath(day), { codexRuns: 5 });
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  writeJson(agentsFile, { codex: { status: 'limited', untilMs: Date.parse('2026-11-14T16:00:00Z'), probedAtMs: null } });
+  const codex = fakeCodex();
+  let busy = true;
+  const count = (path, key, change, opts) => (busy ? { status: 'busy' } : applyOnce(path, key, change, opts));
+  const opts = { gh: fakeGh(), now: at('2026-11-14T16:05:00Z'), dir: fresh(), codex, agentsFile, post: false, count, ...deps() };
+  assert.equal(runNightAudit(opts).status, 'busy');
+  assert.equal(codex.calls.length, 0);
+  assert.equal(readJson(agentsFile, {}).codex.probedAtMs ?? null, null, 'the probe is given back');
+  assert.equal(agentStatus(readJson(agentsFile, {}), 'codex', Date.parse('2026-11-14T16:06:00Z')), 'probe');
+  busy = false;
+  assert.equal(runNightAudit({ ...opts, gh: fakeGh() }).status, 'judged', 'the retry is not held for an hour');
+  assert.equal(codex.calls.length, 1);
+  assert.equal(readJson(agentsFile, {}).codex.status, 'available');
 });
 
 // #949 r3: a limit answer is not a run; the count written before the call is taken back.

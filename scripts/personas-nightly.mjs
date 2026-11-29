@@ -22,7 +22,7 @@ import { acquireLock } from './collab-lock.mjs';
 import { machineBusy } from './collab-check.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { codexBin, codexModel, isLimit } from './codex-review.mjs';
-import { agentsPath, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
+import { agentsPath, cancelCall, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
 import { opsAlert } from './collab-turn.mjs';
 import { cutoffMs, dayCap, dayStatePath, hhmmOf, integration, lastStartAt, makeGh, readJson, repo, stateDir, vnNow, writeJson } from './collab-trust.mjs';
@@ -389,7 +389,7 @@ Tệp \`codex-sample.jsonl\` có mỗi dòng một mục JSON: \`profile\` là m
 Chấm từng mục độc lập, từ góc nhìn người đó, theo thang 1–5 của rubric. Không đọc file nào khác.
 Trả lời CHỈ một mảng JSON \`[{"item_id": "...", "score": 1-5, "reason": "một câu tiếng Việt ngắn"}]\`, đủ mọi mục, đúng item_id.`;
 
-export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now, agentsFile = agentsPath() } = {}) {
+export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now, agentsFile = agentsPath(), count = applyOnce } = {}) {
   const state = readState(date);
   const dir = dayDir(date);
   if (!state.codexItems?.length) return { status: 'skipped', reason: 'không có nội dung mới để Codex chấm đối chiếu' };
@@ -411,8 +411,9 @@ export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now,
     if (!slot.ok) return { status: 'limited', reason: slot.reason };
     // Count the call before it starts: a timeout or crash still spent it. #949 r1 (C2): through the
     // host writer, keyed by the night, so it never races the tick's own day-file writes.
-    const counted = applyOnce(dayPath, `personas:${date}`, cur => ({ ...cur, codexRuns: (cur.codexRuns ?? 0) + 1, personasNightlyRuns: (cur.personasNightlyRuns ?? 0) + 1 }), { fallback: day, waitMs: 60000 });
-    if (!['applied', 'duplicate'].includes(counted.status)) return { status: 'busy', reason: 'chưa ghi được lượt Codex vào trạng thái ngày' };
+    const counted = count(dayPath, `personas:${date}`, cur => ({ ...cur, codexRuns: (cur.codexRuns ?? 0) + 1, personasNightlyRuns: (cur.personasNightlyRuns ?? 0) + 1 }), { fallback: day, waitMs: 60000 });
+    // #949 r4: no call is made, so the reset probe reserved above is given back (only if still ours).
+    if (!['applied', 'duplicate'].includes(counted.status)) { cancelCall(slot, { path: agentsFile }); return { status: 'busy', reason: 'chưa ghi được lượt Codex vào trạng thái ngày' }; }
     state.codexAttempt = { startedAt: new Date(nowMs()).toISOString(), sha: state.end };
     recordAttempt(date, state.codexAttempt);
     writeState(date, state);

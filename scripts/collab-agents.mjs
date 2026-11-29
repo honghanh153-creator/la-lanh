@@ -13,6 +13,7 @@
 // - Hand back: when a higher agent comes back, it asks; the holder releases at its next renew.
 // - A sole agent (B) may do, test and push work, never approve it. R1: Codex approves; Anti reviews
 //   only (part F) and never approves. With no independent approver available the PR waits.
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { hostname } from 'node:os';
@@ -63,7 +64,7 @@ export function markLimited(state, agent, { reason = '', nowMs = Date.now(), unt
   return { ...state, [agent]: { status: 'limited', untilMs: until, until: new Date(until).toISOString(), reason: clean(reason, 300), atMs: nowMs, probedAtMs: null } };
 }
 export const markAvailable = (state, agent, nowMs = Date.now()) => ({ ...state, [agent]: { status: 'available', atMs: nowMs } });
-export const noteProbe = (state, agent, nowMs = Date.now()) => (state?.[agent]?.status === 'limited' ? { ...state, [agent]: { ...state[agent], probedAtMs: nowMs } } : state);
+export const noteProbe = (state, agent, nowMs = Date.now(), probeId = null) => (state?.[agent]?.status === 'limited' ? { ...state, [agent]: { ...state[agent], probedAtMs: nowMs, ...(probeId ? { probeId } : {}) } } : state);
 
 // The host keeps one agents file; every change is a read-modify-write under its lock.
 export function updateAgents(change, { path = agentsPath() } = {}) {
@@ -175,8 +176,28 @@ export function reserveCall(agent, { path = agentsPath(), nowMs = Date.now() } =
       const until = state?.[agent]?.until ?? null;
       return { ok: false, status: 'limited', reason: `${agent} chưa dùng được${until ? ` tới ${until}` : ''}`, until };
     }
-    writeJson(path, noteProbe(state, agent, nowMs));
-    return { ok: true };
+    // #949 r4: a probe is an owned reservation. Its id lets the caller give back exactly this probe
+    // when it then makes no call (cancelCall); an available agent reserves nothing.
+    if (agentStatus(state, agent, nowMs) !== 'probe') return { ok: true, reservation: null };
+    const reservation = { agent, id: randomUUID(), atMs: nowMs, prevProbedAtMs: state[agent].probedAtMs ?? null };
+    writeJson(path, noteProbe(state, agent, nowMs, reservation.id));
+    return { ok: true, reservation };
+  });
+}
+// #949 r4: the caller reserved a probe but made no call (its accounting refused). The probe goes back
+// only if it is still this caller's: same id and time, still limited. A probe another caller holds, a
+// newer limit, or a recovery is left alone. A busy lock keeps the probe spent (the safe side: one
+// probe at a time); the next reset hour then allows it again.
+export function cancelCall(slot, { path = agentsPath() } = {}) {
+  const r = slot?.reservation;
+  if (!r) return { cancelled: false, reason: 'không có lượt thử để trả' };
+  return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: { cancelled: false, reason: 'trạng thái agent đang được ghi' } }, () => {
+    const state = readJson(path, {});
+    const s = state?.[r.agent];
+    if (s?.status !== 'limited' || s.probeId !== r.id || s.probedAtMs !== r.atMs) return { cancelled: false, reason: 'lượt thử không còn là của mình' };
+    const { probeId, ...rest } = s;
+    writeJson(path, { ...state, [r.agent]: { ...rest, probedAtMs: r.prevProbedAtMs } });
+    return { cancelled: true };
   });
 }
 // The call's outcome (#949 r2 A1, N2). A limit keeps its reset time: the caller parses it from the
