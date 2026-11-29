@@ -319,8 +319,15 @@ export function applyPatch({ root, patch, scope = [], home = stateDir, io = fsIo
     let restored = true;
     for (const i of done.reverse()) {
       const t = join(dirname(out[i].full), `.anti-${tag}-${i}.back`);
-      try { io.writeFileSync(t, out[i].before, { flag: 'wx', mode: out[i].mode }); io.renameSync(t, out[i].full); }
-      catch { restored = false; drop([t]); }
+      // Same ownership rule as staging: a restore name that already exists (EEXIST) was not made by
+      // this call and is never removed; only a name this call opened exclusively is cleaned up.
+      let owned = false;
+      try {
+        const fd = io.openSync(t, 'wx', out[i].mode);
+        owned = true;
+        try { io.writeFileSync(fd, out[i].before); } finally { io.closeSync(fd); }
+        io.renameSync(t, out[i].full);
+      } catch { restored = false; if (owned) drop([t]); }
     }
     drop(staged.filter((_, i) => !done.includes(i)));
     return restored

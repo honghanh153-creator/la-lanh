@@ -142,7 +142,7 @@ test('anti job: a write that cannot be undone marks the job invalid and keeps it
   const t = fake({ done: true, text: ev({ type: 'patch', text: ['a', 'b'].map(x => `*** Edit: docs/product/${x}.md\n<<<<<<< FIND\n${x}\n=======\n${x}2\n>>>>>>> REPLACE`).join('\n') }) });
   assert.equal(openJob(opts(s, t)).status, 'started');
   let renames = 0;
-  const io = { ...fsIo, renameSync(a, b) { if (renames++ === 1) throw new Error('fail'); fsIo.renameSync(a, b); }, writeFileSync(p, d, o) { if (String(p).endsWith('.back')) throw new Error('fail'); fsIo.writeFileSync(p, d, o); } };
+  const io = { ...fsIo, renameSync(a, b) { if (renames++ === 1) throw new Error('fail'); fsIo.renameSync(a, b); }, openSync(p, fl, m) { if (String(p).endsWith('.back')) throw new Error('fail'); return fsIo.openSync(p, fl, m); } };
   const r = stepJob({ transport: t, home: s.home, nowMs: 2000, io });
   assert.equal(r.status, 'invalid');
   assert.equal(JSON.parse(readFileSync(jobPath(s.home), 'utf8')).status, 'invalid');

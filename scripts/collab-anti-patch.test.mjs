@@ -175,10 +175,16 @@ test('anti: only public tracked repo text goes to Anti; a refusal never echoes t
 const failingIo = ({ renameAt = -1, restoreFails = false, changeAfterStage = null } = {}) => {
   let renames = 0;
   let staged = false;
+  const backFds = new Set();
   return {
     ...fsIo,
+    openSync(p, flags, mode) {
+      const fd = fsIo.openSync(p, flags, mode);
+      if (String(p).endsWith('.back')) backFds.add(fd);
+      return fd;
+    },
     writeFileSync(p, data, opts) {
-      if (restoreFails && String(p).endsWith('.back')) throw new Error('disk full');
+      if (restoreFails && (backFds.has(p) || String(p).endsWith('.back'))) throw new Error('disk full');
       fsIo.writeFileSync(p, data, opts);
       if (changeAfterStage && !staged) { staged = true; fsIo.writeFileSync(changeAfterStage, 'đổi bởi người khác\n'); }
     },
@@ -539,4 +545,67 @@ test('Anti955 regression: an existing staging destination survives and earlier o
   assert.deepEqual(noTemps(root), [foreign.split('/').at(-1)]);
   assert.equal(read(root, 'src/a.mjs'), 'a\n');
   assert.equal(read(root, 'src/b.mjs'), 'b\n');
+});
+
+// Codex rollback triage on #955: a restore name that already exists (EEXIST) is not ours to remove.
+// The collision is forced at the I/O boundary; the random tag is real and unchanged.
+const restoreCase = ({ collide = false, writeFails = false } = {}) => {
+  const root = fixture({ 'src/a.mjs': 'a\n', 'src/b.mjs': 'b\n' });
+  let renames = 0;
+  let firstStage = null;
+  let foreign = null;
+  const backFds = new Set();
+  const io = { ...fsIo,
+    renameSync(from, to) {
+      if (String(from).endsWith('.tmp')) {
+        if (renames++ === 0) firstStage = from;
+        else {
+          if (collide) { foreign = firstStage.replace(/\.tmp$/, '.back'); fsIo.writeFileSync(foreign, 'Foreign file.\n', { flag: 'wx' }); }
+          throw Object.assign(new Error('synthetic rename failure'), { code: 'EIO' });
+        }
+      }
+      return fsIo.renameSync(from, to);
+    },
+    openSync(p, flags, mode) {
+      const fd = fsIo.openSync(p, flags, mode);
+      if (String(p).endsWith('.back')) backFds.add(fd);
+      return fd;
+    },
+    writeFileSync(p, data, options) {
+      const back = backFds.has(p) || String(p).endsWith('.back');
+      if (writeFails && back) { fsIo.writeFileSync(p, String(data).slice(0, 1), options); throw Object.assign(new Error('synthetic partial write'), { code: 'ENOSPC' }); }
+      return fsIo.writeFileSync(p, data, options);
+    },
+  };
+  const patch = ['a', 'b'].map(x => `*** Edit: src/${x}.mjs\n${block(x, `${x}2`)}`).join('\n');
+  const r = applyPatch({ root, patch, scope: ['src/'], io });
+  return { root, r, foreign };
+};
+
+test('Anti955 rollback: an existing restore name survives a failed rollback; the checkout is invalid', () => {
+  const { root, r, foreign } = restoreCase({ collide: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.invalid, true);
+  assert.equal(r.rolledBack, false);
+  assert.ok(foreign);
+  assert.equal(existsSync(foreign), true, 'cleanup removes only restore files this call created');
+  assert.equal(readFileSync(foreign, 'utf8'), 'Foreign file.\n');
+  assert.deepEqual(noTemps(root), [foreign.split('/').at(-1)], 'staged temps this call owned are gone');
+  assert.equal(read(root, 'src/b.mjs'), 'b\n');
+});
+
+test('Anti955 rollback: a restore write failing after its exclusive create removes only that owned file', () => {
+  const { root, r } = restoreCase({ writeFails: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.invalid, true);
+  assert.deepEqual(noTemps(root), [], 'the owned restore file is removed');
+  assert.equal(read(root, 'src/b.mjs'), 'b\n');
+});
+
+test('Anti955 rollback control: without a collision every file is put back and no temp is left', () => {
+  const { root, r } = restoreCase();
+  assert.equal(r.ok, false);
+  assert.equal(r.rolledBack, true);
+  assert.deepEqual(['a', 'b'].map(x => read(root, `src/${x}.mjs`)), ['a\n', 'b\n']);
+  assert.deepEqual(noTemps(root), []);
 });
