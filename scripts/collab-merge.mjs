@@ -91,6 +91,8 @@ export function auditMerges({ gh = makeGh(), nowMs = Date.now(), since = keyCrea
   const day = new Date(from).toISOString().slice(0, 10);
   const merged = gh.json(['pr', 'list', '--repo', repo, '--base', integration, '--state', 'merged', '--limit', '100',
     '--search', `merged:>=${day}`, '--json', 'number,mergedAt,headRefOid,comments']);
+  // A train receipt also names the commit that passed; it must be in integration (#983, Codex).
+  const reached = sha => { try { return ['ahead', 'identical'].includes(String(gh.raw(['api', `repos/${repo}/compare/${sha}...${integration}`, '--jq', '.status'])).trim()); } catch { return false; } };
   const found = [];
   for (const pr of merged ?? []) {
     const at = Date.parse(pr.mergedAt ?? '');
@@ -102,6 +104,7 @@ export function auditMerges({ gh = makeGh(), nowMs = Date.now(), since = keyCrea
     const missing = [];
     if (!verdict || verdict.verdict.verdict !== 'APPROVE' || verdict.verdict.sha !== pr.headRefOid || !sealValid(verdict, pr.number)) missing.push('verdict');
     if (!check || (check.train ?? check.check).status !== 'PASS' || !sealValid(check, pr.number)) missing.push('author check');
+    else if (check.train && !reached(check.train.tested)) missing.push('train commit');
     if (missing.length) found.push({ pr: pr.number, head: pr.headRefOid, mergedAt: pr.mergedAt, missing });
   }
   return found;

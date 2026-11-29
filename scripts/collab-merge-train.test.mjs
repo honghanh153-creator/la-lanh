@@ -8,6 +8,7 @@ import test from 'node:test';
 import * as trust from './collab-trust.mjs';
 import { renderCheck } from './collab-check.mjs';
 import { auditMerges, mergeGate } from './collab-merge.mjs';
+import { planTitle } from './collab-plan.mjs';
 import { runTrain, trainCars } from './collab-merge-train.mjs';
 import { freshUrl } from './collab-test-post.mjs';
 
@@ -64,7 +65,7 @@ const fakeGh = prs => ({
 // The fake clone: a plain clone of origin at the tip. `pnpm check` fails when a file `bad` is in the tree.
 const deps = (w, gh, extra = {}) => {
   const checks = [];
-  return { checks, opts: { gh, env: { LA_LANH_MERGE_TRAIN: '1' }, disputes: {}, busy: () => null, waitGuard: () => null, budget: () => 3600000,
+  return { checks, opts: { gh, env: { LA_LANH_MERGE_TRAIN: '1' }, disputes: {}, owner: () => ({ held: false, dropped: [] }), busy: () => null, waitGuard: () => null, budget: () => 3600000,
     prepare: (n, tip) => { const dir = join(w.root, `clone-${clock++}`); execFileSync('/usr/bin/git', ['clone', '-q', w.origin, dir]); execFileSync('/usr/bin/git', ['checkout', '-q', '--detach', tip], { cwd: dir }); return dir; },
     group: (cmd, args, { cwd }) => { if (args[0] !== 'check') return { status: 0 }; checks.push(cwd); return { status: existsSync(join(cwd, 'bad')) ? 1 : 0 }; },
     run: (cmd, args, o) => execFileSync(cmd, ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], o), ...extra } };
@@ -105,12 +106,20 @@ test('green: one check for the stack, integration fast-forwards to the tested co
   assert.ok(['a', 'b', 'README'].every(f => w.ls(result.sha).includes(f)));
   for (const pr of w.prs) {
     const c = trust.trustedComments(pr.comments).at(-1);
-    assert.deepEqual([c.train?.status, c.train?.sha, c.train?.base], ['PASS', pr.headRefOid, w.tip]);
+    assert.deepEqual([c.train?.status, c.train?.sha, c.train?.base, c.train?.tested], ['PASS', pr.headRefOid, w.tip, result.sha]);
+    assert.equal(c.train.cars, w.prs.map(p => `${p.number}@${p.headRefOid}`).join(','), 'the signed manifest lists every car at its head');
     assert.ok(trust.sealValid(c, pr.number), 'the train receipt is signed and bound');
     assert.ok(!trust.sealValid(c, pr.number === 31 ? 32 : 31), 'and only for its own PR');
   }
   const merged = w.prs.map(p => ({ ...p, mergedAt: '2026-11-28T03:00:00Z' }));
-  assert.deepEqual(auditMerges({ gh: { json: () => merged }, nowMs: Date.parse('2026-11-28T04:00:00Z'), since: 0 }), [], 'the receipt audit accepts a train merge');
+  const audit = status => auditMerges({ gh: { json: () => merged, raw: () => status }, nowMs: Date.parse('2026-11-28T04:00:00Z'), since: 0 });
+  assert.deepEqual(audit('ahead\n'), [], 'the receipt audit accepts a train merge');
+  assert.deepEqual(audit('diverged').map(f => f.missing), [['train commit'], ['train commit']], 'a tested commit outside integration is listed');
+  const c = trust.trustedComments(w.prs[0].comments).at(-1);
+  const forged = { ...c, body: c.body.replace(`tested=${result.sha}`, `tested=${w.tip}`) };
+  assert.ok(!trust.sealValid(trust.trustedComments([forged])[0], 31), 'the tested commit is under the MAC');
+  const dropCar = { ...c, body: c.body.replace(/,32@[0-9a-f]{40}/, '') };
+  assert.ok(!trust.sealValid(trust.trustedComments([dropCar])[0], 31), 'the car manifest is under the MAC');
 });
 
 test('red: bisect blames the first car that turns the stack red, ships the green prefix, the rest wait', () => {
@@ -121,7 +130,7 @@ test('red: bisect blames the first car that turns the stack red, ships the green
   assert.equal(result.culprit, 42);
   assert.equal(result.status, 'merged');
   assert.deepEqual(result.merged, [41]);
-  assert.equal(checks.length, 3, 'full stack, then prefixes [41] and [41, 42]');
+  assert.equal(checks.length, 4, 'full stack, the bare tip, then prefixes [41] and [41, 42]');
   assert.deepEqual(w.ls(w.originTip()).sort(), ['README', 'a']);
   const blamed = trust.trustedComments(w.prs[1].comments).at(-1);
   assert.equal(blamed.check?.status, 'FAIL');
@@ -141,4 +150,62 @@ test('nothing ships when a car moved during the check, and nothing is force-push
   assert.equal(result.status, 'stale');
   assert.equal(w.originTip(), w.tip);
   assert.equal(gh.posts.length, 0);
+});
+
+// Owner plan replies (#983, Codex): synthetic plan issue, 09:00 Vietnam time on 28.11.
+const planGh = (prs, replies) => Object.assign(fakeGh(prs), { json: args => (args[1] === 'list' ? [{ number: 9, title: planTitle }]
+  : { comments: [{ authorAssociation: 'OWNER', createdAt: '2026-11-28T00:00:00Z', body: `${trust.agentMarker} daily-plan date=2026-11-28 -->` },
+    ...replies.map((body, i) => ({ authorAssociation: 'OWNER', createdAt: `2026-11-28T01:0${i}:00Z`, body }))] }) });
+
+test('owner Bỏ #N keeps that PR off the train by default (the CLI path), and unreadable owner words stop it', () => {
+  const w = world({ 61: ['a'], 62: ['b'], 63: ['c'] });
+  const gh = planGh(w.prs, ['Bỏ #61']);
+  const { opts } = deps(w, gh, { nowMs: () => Date.parse('2026-11-28T02:00:00Z') });
+  delete opts.owner;
+  const result = runTrain(opts);
+  assert.equal(result.status, 'merged', JSON.stringify(result));
+  assert.deepEqual(result.merged, [62, 63]);
+  assert.ok(!gh.posts.some(p => p.n === 61), 'nothing is posted on the dropped PR');
+  assert.ok(!w.ls(w.originTip()).includes('a'));
+  const held = planGh(w.prs, ['Giữ']);
+  assert.equal(runTrain({ ...opts, gh: held }).status, 'held');
+  const broken = Object.assign(fakeGh(w.prs), { json: () => { throw new Error('offline'); } });
+  assert.equal(runTrain({ ...opts, gh: broken }).status, 'refused');
+  assert.equal(held.posts.length + broken.posts.length, 0);
+});
+
+test('owner words that change during the check, or after the receipts are posted, stop the push', () => {
+  for (const [changeAt, posts] of [[2, 0], [3, 2]]) {
+    const w = world({ 71: ['a'], 72: ['b'] });
+    const gh = fakeGh(w.prs);
+    let calls = 0;
+    const { opts } = deps(w, gh, { owner: () => (++calls >= changeAt ? { held: false, dropped: [99] } : { held: false, dropped: [] }) });
+    const result = runTrain(opts);
+    assert.equal(result.status, 'held', JSON.stringify(result));
+    assert.equal(w.originTip(), w.tip, 'integration did not move');
+    assert.equal(gh.posts.length, posts);
+  }
+});
+
+test('a head that moves after the receipts are posted does not ship', () => {
+  const w = world({ 81: ['a'], 82: ['b'] });
+  const gh = fakeGh(w.prs);
+  const comment = gh.comment;
+  gh.comment = function (kind, n, text) { const url = comment.call(this, kind, n, text); w.prs[1].headRefOid = 'c'.repeat(40); return url; };
+  const result = runTrain(deps(w, gh).opts);
+  assert.equal(result.status, 'stale', JSON.stringify(result));
+  assert.equal(w.originTip(), w.tip);
+});
+
+test('a red tip on its own is inconclusive: nobody is blamed and nothing ships', () => {
+  const w = world({ 91: ['a'], 92: ['b'] });
+  const gh = fakeGh(w.prs);
+  const { opts, checks } = deps(w, gh);
+  const group = opts.group;
+  opts.group = (cmd, args, o) => (args[0] === 'check' ? (group(cmd, args, o), { status: 1 }) : group(cmd, args, o));
+  const result = runTrain(opts);
+  assert.equal(result.status, 'inconclusive', JSON.stringify(result));
+  assert.equal(checks.length, 2, 'the full stack, then the bare tip');
+  assert.equal(gh.posts.length, 0, 'no FAIL receipt');
+  assert.equal(w.originTip(), w.tip);
 });

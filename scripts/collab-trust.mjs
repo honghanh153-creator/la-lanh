@@ -98,12 +98,16 @@ export function parseAuthorCheck(body) {
 }
 
 // Merge train (#977 AC4, collab-merge-train.mjs): one comment per PR on a green train, sealed with a
-// `train` receipt for the PR head and the integration base the train was stacked on.
-export const trainSeal = ({ head, base, receipt }) => `${agentMarker} merge-train sha=${head} base=${baseOrNone(base)} receipt=${receipt ?? 'none'} -->`;
+// `train` receipt for the PR head, the integration base the train was stacked on, the exact commit that
+// passed `pnpm check` and the car manifest (every `PR@head` in that commit, by PR number), all under the MAC.
+const carsSrc = '\\d+@[0-9a-f]{40}(?:,\\d+@[0-9a-f]{40}){0,9}';
+export const trainManifest = cars => [...cars].sort((a, b) => a.number - b.number).map(c => `${c.number}@${c.headRefOid}`).join(',');
+export const trainResult = (tested, cars) => `PASS:${tested}:${cars}`;
+export const trainSeal = ({ head, base, tested, cars, receipt }) => `${agentMarker} merge-train sha=${head} base=${baseOrNone(base)} tested=${tested} cars=${cars} receipt=${receipt ?? 'none'} -->`;
 export function parseTrain(body) {
   const m = /^Merge train:\s*PASS\s*@\s*([0-9a-f]{40})\b/.exec(lines(body)[0] ?? '');
-  const s = m && /^<!-- la-lanh-agent merge-train sha=([0-9a-f]{40}) base=([0-9a-f]{40}) receipt=([0-9a-f]{32}) -->$/.exec(lines(body).at(-1) ?? '');
-  return s && s[1] === m[1] ? { status: 'PASS', sha: m[1], base: s[2], receipt: s[3] } : null;
+  const s = m && new RegExp(`^<!-- la-lanh-agent merge-train sha=([0-9a-f]{40}) base=([0-9a-f]{40}) tested=([0-9a-f]{40}) cars=(${carsSrc}) receipt=([0-9a-f]{32}) -->$`).exec(lines(body).at(-1) ?? '');
+  return s && s[1] === m[1] ? { status: 'PASS', sha: m[1], base: s[2], tested: s[3], cars: s[4], receipt: s[5] } : null;
 }
 
 export const isAutoReview = body => String(body ?? '').includes(`${agentMarker} codex-auto-review`);
@@ -123,9 +127,10 @@ const isReceiptId = value => /^[0-9a-f]{32}$/.test(String(value ?? ''));
 // owner-answer (#611, 17.11.2026): a recorded owner answer for some of the owner's four kinds on a PR;
 // its result is the sorted, comma-joined kind list, so the kinds are under the MAC too.
 export const answerKindsRe = /^(?:cost_access|release|sensitive_copy|data_collection)(?:,(?:cost_access|release|sensitive_copy|data_collection)){0,3}$/;
-// train (#977 AC3): one per PR on a merge train (collab-merge-train.mjs): the PR's head, the integration
-// base the train was stacked on; only a green train signs one (a red train's culprit gets a check FAIL).
-const receiptKinds = { verdict: ['APPROVE', 'REQUEST_CHANGES'], check: ['PASS', 'FAIL'], train: ['PASS'], 'owner-answer': { includes: r => answerKindsRe.test(String(r ?? '')) && String(r).split(',').join(',') === [...new Set(String(r).split(','))].sort().join(',') } };
+// train (#977 AC4): one per PR on a merge train (collab-merge-train.mjs): the PR's head, the integration
+// base the train was stacked on, and as result `PASS:<tested commit>:<manifest>`; only a green train
+// signs one (a red train's culprit gets a check FAIL).
+const receiptKinds = { verdict: ['APPROVE', 'REQUEST_CHANGES'], check: ['PASS', 'FAIL'], train: { includes: r => new RegExp(`^PASS:[0-9a-f]{40}:${carsSrc}$`).test(String(r ?? '')) }, 'owner-answer': { includes: r => answerKindsRe.test(String(r ?? '')) && String(r).split(',').join(',') === [...new Set(String(r).split(','))].sort().join(',') } };
 
 function readKey({ create = false } = {}) {
   const path = verdictKeyPath();
@@ -226,8 +231,8 @@ export function sealValid(comment, prNumber) {
     return Boolean(receipt) && verifyReceipt({ kind: 'check', pr: prNumber, head: sha, base, result: status }, receipt, comment.url);
   }
   if (comment?.train) {
-    const { status, sha, base, receipt } = comment.train;
-    return verifyReceipt({ kind: 'train', pr: prNumber, head: sha, base, result: status }, receipt, comment.url);
+    const { sha, base, tested, cars, receipt } = comment.train;
+    return cars.split(',').includes(`${Number(prNumber)}@${sha}`) && verifyReceipt({ kind: 'train', pr: prNumber, head: sha, base, result: trainResult(tested, cars) }, receipt, comment.url);
   }
   if (comment?.verdict) {
     const s = parseVerdictSeal(comment.body, comment.verdict.sha);

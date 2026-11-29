@@ -191,11 +191,13 @@ test('approvalDrift: a shared part or any file outside docs/ changed on the base
 test('train receipts sign and verify; a wrong result is refused', () => {
   const head = 'a'.repeat(40);
   const base = 'b'.repeat(40);
-  const id = trust.signReceipt({ kind: 'train', pr: 60, head, base, result: 'PASS' });
+  const result = trust.trainResult('c'.repeat(40), `60@${head},61@${'d'.repeat(40)}`);
+  const id = trust.signReceipt({ kind: 'train', pr: 60, head, base, result });
   const url = freshUrl();
   assert.ok(trust.bindReceipt({ kind: 'train', pr: 60, id, url }));
-  assert.ok(trust.verifyReceipt({ kind: 'train', pr: 60, head, base, result: 'PASS' }, id, url));
-  assert.throws(() => trust.signReceipt({ kind: 'train', pr: 60, head, base, result: 'APPROVE' }));
+  assert.ok(trust.verifyReceipt({ kind: 'train', pr: 60, head, base, result }, id, url));
+  assert.ok(!trust.verifyReceipt({ kind: 'train', pr: 60, head, base, result: trust.trainResult('e'.repeat(40), `60@${head},61@${'d'.repeat(40)}`) }, id, url), 'the tested commit is signed');
+  for (const bad of ['APPROVE', 'PASS', `PASS:${'c'.repeat(40)}:`]) assert.throws(() => trust.signReceipt({ kind: 'train', pr: 60, head, base, result: bad }));
 });
 
 test('codex-review carries before Codex starts and spends no Codex run', () => {
