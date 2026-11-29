@@ -3,7 +3,7 @@
 // get. Now WIP 1 + 1: at most one Claude task in progress and one in review. A new task opens only
 // when nothing is in progress and review has room, so work gets finished before more is started.
 import { join } from 'node:path';
-import { label7w } from './collab-quota.mjs';
+import { drainReason, drainState, label7w } from './collab-quota.mjs';
 import { integration, isOwnPr, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 
 // Owner 16.11.2026 (5-fix package item 5, "tại sao ko chạy song song?"): two lanes run in parallel,
@@ -47,12 +47,18 @@ export function wipCount(prs = [], turns = [], { plan7wPrs = [] } = {}) {
 const roomFor = ({ inProgress, inReview }) => inProgress < wipLimit.inProgress && inReview <= wipLimit.inReview;
 // Each lane tops up on its own: a new task opens in a lane when nothing of that lane is in progress
 // and its review has room, whatever the other lane holds. `topUpLanes` says where (7-week first).
-export function queueTopUp(count) {
+// BT1 step 0 (Codex r1 on #978): while the open queue drains (`drain.on`, from `drainState` of the open
+// PRs) no lane may start a backlog task, whatever room it has. Incidents and safety issues are not
+// backlog top-ups: they reach the day's list through `workUnits`.
+export function queueTopUp(count, { drain = null } = {}) {
   const { inProgress, inReview } = count;
-  if (!count.lanes) { const topUp = roomFor(count); return { topUp, topUpCount: topUp ? 1 : 0, inProgress, inReview, buffer: inProgress + inReview }; }
-  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: roomFor(c) }]; }));
+  const held = Boolean(drain?.on);
+  const room = c => !held && roomFor(c);
+  const extra = drain ? { drain } : {};
+  if (!count.lanes) { const topUp = room(count); return { topUp, topUpCount: topUp ? 1 : 0, inProgress, inReview, buffer: inProgress + inReview, ...extra }; }
+  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: room(c) }]; }));
   const topUpLanes = lanes.filter(lane => byLane[lane].topUp);
-  return { topUp: topUpLanes.length > 0, topUpCount: topUpLanes.length, topUpLanes, inProgress, inReview, buffer: inProgress + inReview, lanes: byLane };
+  return { topUp: topUpLanes.length > 0, topUpCount: topUpLanes.length, topUpLanes, inProgress, inReview, buffer: inProgress + inReview, lanes: byLane, ...extra };
 }
 
 export const flowPath = (date, dir = join(stateDir, 'beats')) => join(dir, `flow-${date}.json`);
@@ -77,8 +83,10 @@ export const renderFlow = day => `Hàng chờ trống hôm nay: ${day?.emptyMinu
 // `actionable` counts PRs the machine can work on now (check, review, merge).
 const laneName = { plan7w: 'Làn kế hoạch 7 tuần', daily: 'Làn Daily (thử 18–19.11)', process: 'Làn quy trình' };
 export function bufferStatus(prs, turns = [], options = {}) {
-  const queue = queueTopUp(wipCount(prs, turns, { plan7wPrs: options.plan7wPrs ?? [] }));
+  const drain = drainState(prs);
+  const queue = queueTopUp(wipCount(prs, turns, { plan7wPrs: options.plan7wPrs ?? [] }), { drain });
   const day = recordFlow(turns.filter(t => machine.has(t.turn)).length, options);
   const laneLines = lanes.map(lane => { const c = queue.lanes[lane]; return `${laneName[lane]}: đang làm ${c.inProgress}/${wipLimit.inProgress}, chờ review ${c.inReview}/${wipLimit.inReview}; ${c.topUp ? 'có thể mở 1 việc mới' : 'chưa mở việc mới'}.`; });
-  return { queue, day, lines: [...laneLines, renderFlow(day)] };
+  const drainLines = drain.on ? [`Không làn nào mở việc mới: ${drainReason(drain)}; chỉ làm việc đang dở, sự cố và an toàn.`] : [];
+  return { queue, day, lines: [...laneLines, ...drainLines, renderFlow(day)] };
 }
