@@ -1571,6 +1571,102 @@ test('one session per PR, Codex r1 on #597: a late release or prune never remove
   claims.releasePr(951, { session: 'lane-b' });
 });
 
+// L91 (28.11.2026): claims of sessions that had ended held #947 (no review for 15 hours), #952 and
+// #904 all day, and #951 is an issue, so every tick failed to read it as a PR. The coordinator freed
+// them by hand. The tick now frees an abandoned claim itself, and still never on a failed read.
+test('L91: the tick releases an abandoned claim (an issue number, or 3 hours with no commit or comment of its session); a failed read or a renewal keeps it', () => {
+  const t0 = new Date('2026-11-28T04:23:00Z');
+  const at = h => new Date(t0.getTime() + h * 3600000);
+  const logs = [];
+  const log = line => logs.push(line);
+  const releases = () => readFileSync(join(claims.claimDir(), 'releases.jsonl'), 'utf8');
+  // A number that is an issue: gh pr view fails on it, so "closed" never confirms; the issues API does.
+  claims.claimPr(961, { session: 'lane-b', now: t0 });
+  const notResolved = () => { throw new Error('GraphQL: Could not resolve to a PullRequest with the number of 961'); };
+  assert.deepEqual(claims.pruneClaims([], { closed: notResolved, notPr: () => { throw new Error('gh: timeout'); }, now: at(1) }), [], 'a failed read keeps it');
+  assert.deepEqual(claims.pruneClaims([], { closed: notResolved, notPr: () => false, now: at(1) }), [], 'a PR that is not in the open list yet keeps it');
+  assert.deepEqual(claims.pruneClaims([], { closed: notResolved, notPr: n => n === 961, now: at(1), log }), [961]);
+  assert.match(releases(), /"pr":961,"holder":"lane-b","by":"tick","reason":"số này không phải PR \(issue\)"/);
+  // An open PR: age alone frees nothing; GitHub must confirm no activity of the session since.
+  claims.claimPr(962, { session: 'review-698', now: t0 });
+  const seen = [];
+  const idle = (n, o) => { seen.push([n, o.session, o.since]); return false; };
+  assert.deepEqual(claims.pruneClaims([962], { closed: () => true, activity: idle, now: at(2.9) }), [], 'under 3 hours: kept, not even asked');
+  assert.deepEqual(seen, []);
+  assert.deepEqual(claims.pruneClaims([962], { closed: () => true, activity: () => true, now: at(4) }), [], 'a new commit or comment: kept');
+  assert.deepEqual(claims.pruneClaims([962], { closed: () => true, activity: () => { throw new Error('gh: 502'); }, now: at(4) }), [], 'a failed read: kept');
+  assert.deepEqual(claims.pruneClaims([962], { closed: () => true, activity: () => null, now: at(4) }), [], 'no clear answer: kept');
+  // The holder renews by claiming again; the prune counts from the renewal.
+  assert.deepEqual(claims.claimPr(962, { session: 'review-698', now: at(3) }), { ok: true, created: false });
+  assert.deepEqual(claims.pruneClaims([962], { closed: () => true, activity: idle, now: at(4) }), [], 'renewed an hour ago: kept');
+  // Renewed while GitHub was being asked: the renewal stays.
+  const renewing = () => { claims.claimPr(962, { session: 'review-698', now: at(6.5) }); return false; };
+  assert.deepEqual(claims.pruneClaims([962], { closed: () => true, activity: renewing, now: at(6.5) }), []);
+  assert.equal(claims.readClaim(962).session, 'review-698');
+  assert.deepEqual(claims.pruneClaims([962], { closed: () => true, activity: idle, now: at(10), log }), [962]);
+  assert.deepEqual(seen.at(-1), [962, 'review-698', at(6.5).getTime()]);
+  assert.equal(claims.readClaim(962), null);
+  assert.match(releases(), /"pr":962,"holder":"review-698","by":"tick","reason":"giữ quá 3 giờ/);
+  assert.deepEqual(logs.map(l => l.replace(/:.*/, '')), ['claim on #961 (lane-b) released', 'claim on #962 (review-698) released']);
+  // The GitHub reads the tick uses: only a clean answer counts.
+  const head = 'c'.repeat(40);
+  const ghOf = answers => ({ raw: args => { const key = args[1]; if (!(key in answers)) throw new Error(`unexpected ${key}`); return answers[key]; } });
+  const issue = `repos/${trust.repo}/issues/961`;
+  const commit = `repos/${trust.repo}/commits/${head}`;
+  assert.equal(claims.claimReads(ghOf({ [issue]: 'true\n' }), []).notPr(961), true);
+  assert.equal(claims.claimReads(ghOf({ [issue]: 'false\n' }), []).notPr(961), false);
+  assert.throws(() => claims.claimReads(ghOf({ [issue]: '' }), []).notPr(961));
+  assert.throws(() => claims.claimReads({}, []).notPr(961), /no gh/);
+  const since = at(0).getTime();
+  const open = [{ number: 962, headRefOid: head, comments: [{ createdAt: at(1).toISOString(), body: 'Author check: PASS' }] }];
+  assert.equal(claims.claimReads(ghOf({ [commit]: at(-1).toISOString() }), open).activity(962, { since, session: 'review-698' }), false, 'an old head and a machine comment are no sign of the session');
+  assert.equal(claims.claimReads(ghOf({ [commit]: at(1).toISOString() }), open).activity(962, { since, session: 'review-698' }), true, 'a commit after the claim');
+  const named = [{ ...open[0], comments: [{ authorAssociation: 'OWNER', createdAt: at(1).toISOString(), body: 'Bàn giao (review-698): còn sửa' }] }];
+  assert.equal(claims.claimReads(ghOf({}), named).activity(962, { since, session: 'review-698' }), true, 'a comment naming the session');
+  // Codex r1 on #986: the repo is public. A comment by anyone else, or a machine comment that quotes
+  // the id, is no sign of the session, so neither keeps an abandoned claim.
+  const old = ghOf({ [commit]: at(-1).toISOString() });
+  const withComment = c => [{ ...open[0], comments: [{ createdAt: at(1).toISOString(), ...c }] }];
+  const idleFor = prs => claims.claimReads(old, prs).activity(962, { since, session: 'review-698' });
+  assert.equal(idleFor(withComment({ authorAssociation: 'NONE', body: 'review-698' })), false, 'an outsider naming the session');
+  assert.equal(idleFor(withComment({ authorAssociation: 'CONTRIBUTOR', body: 'Bàn giao (review-698): còn sửa' })), false, 'only the owner account counts');
+  assert.equal(idleFor(withComment({ body: 'Bàn giao (review-698): còn sửa' })), false, 'no author association: not trusted');
+  assert.equal(idleFor(withComment({ authorAssociation: 'OWNER', body: `Review verdict: REQUEST_CHANGES @ ${head}\n\nAn outsider posting 'review-698' ...` })), false, 'a machine verdict quoting the id');
+  assert.equal(idleFor(withComment({ authorAssociation: 'OWNER', body: `Reviewer: Codex\nfindings name review-698\n${trust.verdictSeal({ head, p2: 0 })}` })), false, 'a sealed auto review quoting the id');
+  assert.equal(idleFor(withComment({ authorAssociation: 'OWNER', body: `Author check: FAIL @ ${head}\n\nlog: review-698` })), false, 'a machine author check quoting the id');
+  assert.throws(() => claims.claimReads(ghOf({ [commit]: 'null' }), open).activity(962, { since, session: 'review-698' }), /unreadable/);
+  assert.throws(() => claims.claimReads(ghOf({}), []).activity(962, { since, session: 'review-698' }), /not read/);
+});
+
+test('L91: a tick frees the claim on an issue number and an idle claim on an open PR, and logs why', () => {
+  const date = '2026-11-28';
+  const old = new Date(Date.now() - 4 * 3600000);
+  const open = [pr({ number: 963, createdAt: '2026-11-27T00:00:00Z' }), pr({ number: 964, createdAt: '2026-11-27T01:00:00Z' })];
+  claims.claimPr(965, { session: 'lane-b', now: old });
+  claims.claimPr(963, { session: 'review-698', now: old });
+  claims.claimPr(964, { session: 'lane-live', now: old });
+  claims.claimPr(964, { session: 'lane-live' });
+  try {
+    const base = plannedGh(open, date);
+    const gh = { ...base,
+      pr: n => { if (n === 965) throw new Error('GraphQL: Could not resolve to a PullRequest with the number of 965'); return base.pr(n); },
+      raw: (args, input) => {
+        if (args[0] === 'api' && args[1] === `repos/${trust.repo}/issues/965`) return 'true\n';
+        if (args[0] === 'api' && args[1] === `repos/${trust.repo}/commits/${A}`) return new Date(old.getTime() - 3600000).toISOString();
+        return base.raw(args, input);
+      } };
+    const logs = [];
+    tick({ gh, now: { date, hour: 21, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), check: () => ({ status: 'ci-pending' }), log: line => logs.push(line) });
+    assert.equal(claims.readClaim(965), null, 'an issue number is not a PR to hold');
+    assert.equal(claims.readClaim(963), null, 'four hours with no commit or comment of its session');
+    assert.equal(claims.readClaim(964).session, 'lane-live', 'a renewed claim stays');
+    assert.ok(logs.some(l => /claim on #965 \(lane-b\) released: số này không phải PR/.test(l)), logs.join('\n'));
+    assert.ok(logs.some(l => /claim on #963 \(review-698\) released: giữ quá 3 giờ/.test(l)), logs.join('\n'));
+  } finally {
+    for (const n of [963, 964, 965]) claims.releasePr(n, { session: 'test', force: 'test cleanup' });
+  }
+});
+
 test('one session per PR: the machine never syncs a claimed PR, autopilot gets no item another session holds, closed PRs lose their claim', () => {
   const date = '2026-11-19';
   const open = Array.from({ length: 3 }, (_, i) => pr({ number: 360 + i, createdAt: `2026-11-0${i + 1}T00:00:00Z` }));
