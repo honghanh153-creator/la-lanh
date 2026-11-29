@@ -358,7 +358,7 @@ const defaultLock = () => { mkdirSync(stateDir, { recursive: true }); return acq
 // The tick's entry. Returns { status } and never throws for an expected stop.
 export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditWindow(now), dir = experimentDir, lock = defaultLock,
   codex = prompt => runAuditCodex(prompt), outputs = () => readOutputs(), lessons = null, disagreements = null, issue = null, post = true,
-  clock = () => new Date(), cap = codexDailyCap, purpose = 'audit', recordFound = recordFoundDefault, agentsFile = agentsPath(), newInvocation = randomUUID, save = saveRecord } = {}) {
+  clock = () => new Date(), cap = codexDailyCap, purpose = 'audit', recordFound = recordFoundDefault, agentsFile = agentsPath(), newInvocation = randomUUID, save = saveRecord, count = applyOnce } = {}) {
   if (!window) return { status: 'idle' };
   const { date, final } = window;
   const existing = readRecord(date, dir);
@@ -407,16 +407,24 @@ export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditW
           if (!slot.ok) return { status: 'limit', date, reason: slot.reason };
           // #949 r2 (N1): every real call has its own id, so two calls on the same evidence (a retry after
           // the record failed to save) are counted twice, as they were made twice.
+          // #949 r3 (N1 writer busy): the call is counted through the host writer BEFORE Codex starts.
+          // A busy writer stops here with no call, so a retry never makes a second call that only one
+          // count covers. A limit answer was not a run: its count is taken back under its own key.
           const invocation = newInvocation();
+          const key = `audit:${purpose}:${date}:${digest}:${invocation}`;
+          const runs = purpose === 'baseline' ? 'baselineRuns' : countDay === date ? 'auditRuns' : null;
+          const change = by => fresh => ({ ...fresh, codexRuns: Math.max(0, (fresh.codexRuns ?? 0) + by), ...(runs ? { [runs]: Math.max(0, (fresh[runs] ?? 0) + by) } : {}) });
+          const counted = count(dayStatePath(countDay), key, change(1), { fallback: counts, waitMs: 60000 });
+          if (!['applied', 'duplicate'].includes(counted?.status)) return { status: 'busy', date, reason: 'chưa ghi được lượt Codex vào trạng thái ngày; chưa gọi Codex' };
           const result = codex(buildPrompt(evidence));
           noteCallResult('codex', { ok: result?.status === 'ok', limited: result?.status === 'limit', reason: result?.error ?? '', untilMs: result?.untilMs, path: agentsFile, nowMs: clock().getTime() });
-          if (result?.status === 'limit') return { status: 'limit', date };
+          if (result?.status === 'limit') {
+            // Taking the count back may itself meet a busy writer; then the day keeps one count too many (the safe side of the cap).
+            count(dayStatePath(countDay), `${key}:limit`, change(-1), { fallback: counts, waitMs: 60000 });
+            return { status: 'limit', date };
+          }
           ran = true;
           codexFailed = result?.status !== 'ok';
-          // #949 r1 (C2): counted through the host writer, keyed so a re-run never counts it twice.
-          const bump = fresh => ({ ...fresh, codexRuns: (fresh.codexRuns ?? 0) + 1, ...(purpose === 'baseline' ? { baselineRuns: (fresh.baselineRuns ?? 0) + 1 } : countDay === date ? { auditRuns: (fresh.auditRuns ?? 0) + 1 } : {}) });
-          const counted = applyOnce(dayStatePath(countDay), `audit:${purpose}:${date}:${digest}:${invocation}`, bump, { fallback: counts, waitMs: 60000 });
-          if (!['applied', 'duplicate'].includes(counted.status)) return { status: 'busy', date, reason: 'chưa ghi được lượt Codex vào trạng thái ngày' };
           judgement = result?.status === 'ok'
             ? { final, inputDigest: digest, judgedAt: clock().toISOString(), result: validateJudgement(result.out, evidence), notes: clean(result.out?.notes, 300) }
             : { final, inputDigest: digest, judgedAt: clock().toISOString(), missing: `Codex lỗi: ${clean(result?.error, 200)}` };

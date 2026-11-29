@@ -19,6 +19,7 @@ import { tick } from './collab-turn.mjs';
 import { append, entry, read as readLog, recordFound } from './collab-disagree.mjs';
 import { nightAudit } from './collab-tick.mjs';
 import { auditReceiptResult } from './collab-run-receipt.mjs';
+import { applyOnce } from './collab-writer.mjs';
 
 const head = 'e'.repeat(40);
 // A full approving review output (the receipt check validates it, Codex r1 on #486).
@@ -678,6 +679,42 @@ test('night audit: a retry after a failed save counts the second real call too',
   runNightAudit({ ...opts, gh: fakeGh() });
   assert.equal(codex.calls.length, 2, 'Codex was called twice');
   assert.equal(readJson(dayStatePath(day), {}).codexRuns, 7, 'and both calls are counted');
+});
+
+// #949 r3 (N1 writer busy, Codex 29.11): the count is written before Codex starts. A busy writer
+// stops the run with no call; the retry makes one call and counts it once.
+test('night audit: a busy writer stops before Codex; the retry makes one call and one count', () => {
+  const day = '2026-11-14';
+  writeJson(dayStatePath(day), { codexRuns: 5 });
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  const codex = fakeCodex();
+  const dir = fresh();
+  let busy = true;
+  const count = (path, key, change, opts) => (busy ? { status: 'busy' } : applyOnce(path, key, change, opts));
+  const opts = { gh: fakeGh(), now: at('2026-11-14T16:05:00Z'), dir, codex, agentsFile, post: false, count, ...deps() };
+  const first = runNightAudit(opts);
+  assert.equal(first.status, 'busy');
+  assert.equal(codex.calls.length, 0, 'no Codex call while the count cannot be written');
+  assert.equal(readJson(dayStatePath(day), {}).codexRuns, 5);
+  assert.equal(readRecord(day, dir), null);
+  busy = false;
+  assert.equal(runNightAudit({ ...opts, gh: fakeGh() }).status, 'judged');
+  assert.equal(codex.calls.length, 1, 'one call');
+  assert.equal(readJson(dayStatePath(day), {}).codexRuns, 6, 'one count');
+  assert.equal(runNightAudit({ ...opts, gh: fakeGh() }).status, 'done', 'the saved judgement is not run again');
+  assert.equal(codex.calls.length, 1);
+  assert.equal(readJson(dayStatePath(day), {}).codexRuns, 6);
+});
+
+// #949 r3: a limit answer is not a run; the count written before the call is taken back.
+test('night audit: a limit answer takes back the count written before the call', () => {
+  const day = '2026-11-14';
+  writeJson(dayStatePath(day), { codexRuns: 5, auditRuns: 1 });
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  const result = runNightAudit({ gh: fakeGh(), now: at('2026-11-14T16:05:00Z'), dir: fresh(), codex: fakeCodex(null, 'limit'), agentsFile, post: false, ...deps() });
+  assert.equal(result.status, 'limit');
+  const after = readJson(dayStatePath(day), {});
+  assert.deepEqual([after.codexRuns, after.auditRuns], [5, 1]);
 });
 
 // #949 r2 (A1): a Codex error after a probe is not a recovery.
