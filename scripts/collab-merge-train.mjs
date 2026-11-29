@@ -22,13 +22,22 @@ import { checkBudgetMs, checkSource, prepareAuthorClone, runGroup, withCheckLock
 import { checkSteps, failDetails, openCheckLog, waitForGuard } from './collab-check-log.mjs';
 import { ownerReplies, readPlanStatus } from './collab-plan.mjs';
 import { dropSet } from './collab-turn.mjs';
-import { bindReceipt, boundedTimeout, dayStatePath, integration, isSha, isShared, makeGh, readJson, repo, signReceipt, sortByPriority, stateDir, trainManifest, trainResult, trainSeal, vnNow, writeJson } from './collab-trust.mjs';
+import { bindReceipt, boundedTimeout, dayStatePath, integration, isSha, makeGh, readJson, repo, signReceipt, sortByPriority, stateDir, trainManifest, trainResult, trainSeal, vnNow, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
 export const trainOn = (env = process.env) => env.LA_LANH_MERGE_TRAIN === '1';
 export const maxCars = 5;
 const ident = ['-c', 'user.name=la-lanh-agent', '-c', 'user.email=la-lanh-agent@users.noreply.github.com'];
 const short = sha => String(sha).slice(0, 12);
+// Shared parts: at most one car per train touches them, so a failing train points at fewer suspects.
+// Only a train ordering rule; approvals do not rely on it (#982 BT1: only unchanged trees keep one).
+export const sharedPatterns = [
+  /^packages\/contracts\//, /^apps\/api\/migrations\//, /(^|\/)package\.json$/, /(^|\/)pnpm-lock\.yaml$/,
+  /^pnpm-workspace\.yaml$/, /^apps\/api\/(pyproject\.toml|uv\.lock)$/, /^AGENTS\.md$/,
+  /^docs\/operations\/(luat-dang-hieu-luc|codex-review-prompt)\.md$/,
+  /^scripts\/(codex-review|collab-review-policy|collab-carry|collab-trust)\.mjs$/, /^scripts\/codex-review-schema\.json$/,
+];
+export const isShared = path => sharedPatterns.some(re => re.test(path));
 const pathsOf = pr => (pr.files ?? []).map(f => f?.path ?? f).filter(p => typeof p === 'string');
 
 // Cars in queue order: each passes the merge gate in train mode, shares no file with an earlier car,
