@@ -49,8 +49,9 @@ const start = {
   'api/pkg/__init__.py': '',
   'api/pkg/util.py': 'X = 1\n',
   'api/pkg/svc.py': 'from .util import X\nY = X\n',
+  'docs/note.md': 'v1\n',
 };
-function scenario(dir = mkdtempSync(join(tmpdir(), 'carry-')), { pr = { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 2;\n" }, onBase = {}, after = null, seed = {} } = {}) {
+function scenario(dir = mkdtempSync(join(tmpdir(), 'carry-')), { pr = { 'docs/note.md': 'v2\n' }, onBase = {}, after = null, seed = {} } = {}) {
   mkdirSync(dir, { recursive: true });
   const g = (...args) => execFileSync('/usr/bin/git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd: dir, encoding: 'utf8' }).trim();
   const put = files => { for (const [p, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); if (typeof t === 'object') symlinkSync(t.link, join(dir, p)); else writeFileSync(join(dir, p), t); } g('add', '-A'); g('commit', '-qm', 'x'); return g('rev-parse', 'HEAD'); };
@@ -88,13 +89,13 @@ test('an unchanged patch after a sync keeps the approval with a new signed recei
   assert.ok(after.last.auto);
 });
 
-test('integration changing a file the PR imports refuses the carry; a Python file is not followed and refuses too', () => {
-  const js = attempt(scenario(undefined, { onBase: { 'app/b.mjs': 'export const b = 5;\n' } }), 42).result;
+test('a code file in the PR refuses the carry, whatever integration changed; a Python file too', () => {
+  const js = attempt(scenario(undefined, { pr: { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 2;\n" }, onBase: { 'app/b.mjs': 'export const b = 5;\n' } }), 42).result;
   assert.equal(js.status, 'no-carry');
-  assert.match(js.reason, /app\/b\.mjs/);
+  assert.match(js.reason, /app\/a\.mjs là code/);
   const py = attempt(scenario(undefined, { pr: { 'api/pkg/svc.py': 'from .util import X\nY = X + 1\n' }, onBase: { 'api/pkg/util.py': 'X = 2\n' } }), 43).result;
   assert.equal(py.status, 'no-carry');
-  assert.match(py.reason, /Python api\/pkg\/svc\.py/);
+  assert.match(py.reason, /api\/pkg\/svc\.py là code/);
 });
 
 test('a shared part changed on integration refuses the carry', () => {
@@ -107,7 +108,7 @@ test('a shared part changed on integration refuses the carry', () => {
 });
 
 test('a patch changed after the approval, an unknown base or a missing commit refuses the carry', () => {
-  const edited = attempt(scenario(undefined, { after: { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 3;\n" } }), 47).result;
+  const edited = attempt(scenario(undefined, { after: { 'docs/note.md': 'v3\n' } }), 47).result;
   assert.deepEqual(edited, { status: 'no-carry', reason: 'phần sửa đã đổi so với lần duyệt' });
   const s = scenario();
   const side = (() => { s.g('checkout', '-q', '--orphan', 'side'); writeFileSync(join(s.dir, 'z.txt'), 'z\n'); s.g('add', '-A'); s.g('commit', '-qm', 'z'); const sha = s.g('rev-parse', 'HEAD'); s.g('checkout', '-qf', 'pr'); return sha; })();
@@ -131,49 +132,44 @@ test('no signed approval, or one already at head and base, posts nothing', () =>
 });
 
 test('carryProblem and dependencyClosure decide from the listed facts only', () => {
-  const watch = new Set(['app/a.mjs']);
+  const watch = new Set(['docs/a.md']);
   assert.equal(carryProblem({ samePatch: true, forward: true, changedOnBase: ['docs/x.md'], watch }), null);
   assert.match(carryProblem({ samePatch: true, forward: false, changedOnBase: [], watch }), /không nằm trên/);
   assert.match(carryProblem({ samePatch: true, forward: true, changedOnBase: null, watch }), /không đọc được/);
   assert.match(carryProblem({ samePatch: true, forward: true, changedOnBase: ['scripts/codex-review.mjs'], watch }), /codex-review/);
-  const files = { 'web/src/x.ts': "import y from '../lib/y';\nconst z = await import('./z.js');\nimport { join } from 'node:path';\n", 'web/lib/y.ts': "export * from './w';\n", 'web/lib/w.tsx': "import d from './d.json';\nexport const w = d;\n", 'web/src/z.js': '', 'web/lib/d.json': '{}', 'docs/n.md': '' };
-  const closure = (list, over = {}) => { const all = { ...files, ...over }; return dependencyClosure(list, { exists: p => p in all, read: p => all[p] ?? null }); };
-  const ok = closure(Object.keys(files));
-  assert.equal(ok.problem, null);
-  for (const p of ['web/lib/y.ts', 'web/lib/y/index.ts', 'web/lib/w.tsx', 'web/src/z.js', 'web/src/z.ts', 'web/lib/d.json']) assert.ok(ok.watch.has(p), p);
-  assert.ok(closure(['web/src/x.ts']).watch.has('web/lib/w.tsx'), 'followed through a re-export');
-  // Fail closed (Codex on #982): unreadable, unresolved, dynamic, absolute, too many.
-  assert.match(dependencyClosure(['web/src/x.ts'], { exists: () => true, read: () => { throw new Error('x'); } }).problem, /không đọc được web\/src\/x\.ts/);
-  assert.match(closure(['a.mjs'], { 'a.mjs': "import './gone.mjs';\n" }).problem, /không giải được import \.\/gone\.mjs/);
-  assert.match(closure(['a.mjs'], { 'a.mjs': 'const m = await import(name);\n' }).problem, /import động/);
-  assert.match(closure(['a.mjs'], { 'a.mjs': 'const m = require(`./${n}`);\n' }).problem, /import động/);
-  assert.match(closure(['a.mjs'], { 'a.mjs': "import 'react';\n" }).problem, /không chứng minh được import react/);
-  assert.match(closure(['a.mjs'], { 'a.mjs': "export const a = eval(s);\n" }).problem, /đọc file lúc chạy/);
-  assert.match(closure(['a.sh'], { 'a.sh': '. ./b.sh\n' }).problem, /không biết file a\.sh/);
-  assert.match(dependencyClosure(['a.mjs'], { exists: () => true, read: () => '', mode: () => '160000' }).problem, /submodule/);
-  assert.match(closure(['a.mjs'], { 'a.mjs': "import x from '/abs.mjs';\n" }).problem, /không chứng minh được import \/abs/);
-  assert.match(dependencyClosure(['web/src/x.ts'], { exists: p => p in files, read: p => files[p], cap: 2 }).problem, /quá 2 file/);
+  assert.match(carryProblem({ samePatch: true, forward: true, changedOnBase: ['docs/a.md'], watch }), /docs\/a\.md/);
+  const closure = (list, modes = {}) => dependencyClosure(list, { exists: p => !p.startsWith('gone/'), mode: p => modes[p] ?? '100644' });
+  const ok = closure(['docs/a.md', 'docs/T.TXT', 'data/x.csv', 'web/public/i.png', 'web/public/i.webp', 'gone/old.mjs']);
+  assert.equal(ok.problem, null, 'files that never run, and a deleted code file, are proven');
+  assert.deepEqual([...ok.watch].sort(), ['data/x.csv', 'docs/T.TXT', 'docs/a.md', 'gone/old.mjs', 'web/public/i.png', 'web/public/i.webp']);
+  // Positive proof only (Codex on #982 @67a892a): code, config, markup that can run, links and the
+  // executable bit are UNKNOWN, whatever the file says.
+  for (const f of ['a.mjs', 'a.ts', 'a.tsx', 'a.cjs', 'a.js', 'api/a.py', 'a.sh', 'tsconfig.json', 'x.json', 'a.yaml', 'i.svg', 'p.html', 'Makefile', 'a.md.mjs']) assert.match(closure([f]).problem, /là code hoặc cấu hình/, f);
+  assert.match(closure(['docs/a.md'], { 'docs/a.md': '120000' }).problem, /link, submodule/);
+  assert.match(closure(['vendor/x'], { 'vendor/x': '160000' }).problem, /submodule/);
+  assert.match(closure(['docs/run.md'], { 'docs/run.md': '100755' }).problem, /file chạy được/);
 });
 
 test('Codex on #982: a whitespace edit inside a string, a transitive or unresolved import and a dynamic import refuse the carry', () => {
   const ws = attempt(scenario(undefined, { pr: { 'app/a.mjs': "export const a = 'read only';\n" }, after: { 'app/a.mjs': "export const a = 'readonly';\n" } }), 53).result;
   assert.deepEqual(ws, { status: 'no-carry', reason: 'phần sửa đã đổi so với lần duyệt' });
-  const chain = attempt(scenario(undefined, { seed: { 'app/b.mjs': "export { d as b } from './d.mjs';\n", 'app/d.mjs': 'export const d = 1;\n' }, onBase: { 'app/d.mjs': 'export const d = 9;\n' } }), 54).result;
+  const chain = attempt(scenario(undefined, { seed: { 'app/b.mjs': "export { d as b } from './d.mjs';\n", 'app/d.mjs': 'export const d = 1;\n' }, pr: { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 2;\n" }, onBase: { 'app/d.mjs': 'export const d = 9;\n' } }), 54).result;
   assert.equal(chain.status, 'no-carry');
-  assert.match(chain.reason, /app\/d\.mjs/);
+  assert.match(chain.reason, /app\/a\.mjs là code/);
   const gone = attempt(scenario(undefined, { pr: { 'app/a.mjs': "import { g } from './gone.mjs';\nexport const a = g;\n" } }), 55).result;
-  assert.match(gone.reason, /không giải được import \.\/gone\.mjs/);
+  assert.match(gone.reason, /app\/a\.mjs là code/);
   const dyn = attempt(scenario(undefined, { pr: { 'app/a.mjs': 'export const a = await import(process.env.X);\n' } }), 56).result;
-  assert.match(dyn.reason, /import động/);
+  assert.match(dyn.reason, /app\/a\.mjs là code/);
 });
 
-test('the closure is read from the head commit, not the working tree; a same-head approval follows imports too', () => {
+test('the file modes are read from the head commit, not the working tree; a same-head approval uses the same proof', () => {
   const s = scenario();
-  rmSync(join(s.dir, 'app/b.mjs'));
+  rmSync(join(s.dir, 'docs/note.md'));
+  symlinkSync('../app/a.mjs', join(s.dir, 'docs/note.md'));
   assert.equal(attempt(s, 57).result.status, 'carried', 'an unchanged patch still carries');
-  // Same head (no sync), integration moved: a changed import refuses, an unrelated file carries.
-  const hit = scenario(undefined, { onBase: { 'app/b.mjs': 'export const b = 7;\n' } });
-  assert.match(attempt({ ...hit, head: hit.from }, 58).result.reason, /app\/b\.mjs/);
+  // Same head (no sync), integration moved: a code file refuses, a docs file nothing touched carries.
+  const hit = scenario(undefined, { pr: { 'app/a.mjs': "import { b } from './b.mjs';\nexport const a = b + 2;\n" } });
+  assert.match(attempt({ ...hit, head: hit.from }, 58).result.reason, /app\/a\.mjs là code/);
   const free = scenario();
   const kept = attempt({ ...free, head: free.from }, 59);
   assert.equal(kept.result.status, 'carried', kept.result.reason);
@@ -224,22 +220,44 @@ test('Codex on #982: an import alias, a runtime file load, a symlink or a Python
     pr: { 'app/a.mjs': "import { p } from '#policy';\nexport const a = p + 2;\n" },
     onBase: { 'app/policy.mjs': 'export const p = 9;\n' } }), 62);
   assert.equal(alias.result.status, 'no-carry');
-  assert.match(alias.result.reason, /#policy/);
+  assert.match(alias.result.reason, /app\/a\.mjs là code/);
   const data = attempt(scenario(undefined, {
     seed: { 'docs/runtime-policy.json': '{"v":1}\n' },
     pr: { 'app/a.mjs': "import { readFileSync } from 'node:fs';\nexport const a = readFileSync(new URL('../docs/runtime-policy.json', import.meta.url), 'utf8');\n" },
     onBase: { 'docs/runtime-policy.json': '{"v":2}\n' } }), 63);
   assert.equal(data.result.status, 'no-carry');
-  assert.match(data.result.reason, /node:fs/);
-  const fetched = dependencyClosure(['a.mjs'], { exists: () => true, read: () => "export const a = await fetch('/policy.json');\n" });
-  assert.match(fetched.problem, /đọc file lúc chạy/);
-  const symlinked = scenario(undefined, {
-    seed: { 'app/real.mjs': 'export const r = 1;\n' },
-    pr: { 'app/a.mjs': "import { r } from './link.mjs';\nexport const a = r + 2;\n", 'app/link.mjs': { link: 'real.mjs' } },
-    onBase: { 'app/real.mjs': 'export const r = 9;\n' } });
+  assert.match(data.result.reason, /app\/a\.mjs là code/);
+  const symlinked = scenario(undefined, { seed: { 'docs/real.md': 'r1\n' }, pr: { 'docs/link.md': { link: 'real.md' } }, onBase: { 'docs/real.md': 'r9\n' } });
   const linked = attempt(symlinked, 64).result;
   assert.equal(linked.status, 'no-carry');
-  assert.match(linked.reason, /app\/link\.mjs/);
-  const py = dependencyClosure(['api/a.py'], { exists: () => true, read: () => 'X = 1\n' });
-  assert.match(py.problem, /Python/);
+  assert.match(linked.reason, /docs\/link\.md là link/);
+  assert.match(dependencyClosure(['api/a.py'], { exists: () => true }).problem, /api\/a\.py là code/);
+});
+
+// Codex on #982 @67a892a: two valid spellings the import regexes missed (a comment after `from`, a
+// computed `process['getBuiltinModule']`) still carried, and the merge gate took the kept approval
+// while the runtime input changed. No regex list proves a code file's loads, so a code file is
+// UNKNOWN; only files that never run (docs, text, images) keep an approval. Real caller + gate.
+test('Codex on #982 @67a892a: a code file is UNKNOWN whatever its spelling; the gate keeps asking for review', async () => {
+  const { mergeGate } = await import('./collab-merge.mjs');
+  const loaders = [
+    "import { readFileSync } from /* formatting comment */ 'node:fs';\nexport const a = readFileSync(new URL('../docs/runtime-policy.json', import.meta.url), 'utf8');\n",
+    "const fs = process['getBuiltinModule']('fs');\nexport const a = fs.readFileSync(new URL('../docs/runtime-policy.json', import.meta.url), 'utf8');\n",
+    "export const a = 2;\n",
+  ];
+  loaders.forEach((code, i) => {
+    const n = 65 + i;
+    const s = scenario(undefined, { seed: { 'docs/runtime-policy.json': '{"mode":"reader-v2"}\n' }, pr: { 'app/a.mjs': code }, onBase: { 'docs/runtime-policy.json': '{"mode":"editor-v2"}\n' } });
+    const { state, result } = attempt(s, n);
+    assert.equal(result.status, 'no-carry', `loader ${i}`);
+    assert.match(result.reason, /app\/a\.mjs/);
+    state.pr.comments.push(passCheck(n, s.head, s.tip));
+    assert.equal(mergeGate(state.pr, { baseFiles: () => ['app/c.mjs', 'docs/runtime-policy.json'] }).ok, false, `gate ${i}`);
+  });
+  // Control: a docs-only patch that nothing on the base touched still carries and merges.
+  const s = scenario(undefined, { seed: { 'docs/guide.md': 'v1\n' }, pr: { 'docs/guide.md': 'v2\n' } });
+  const { state, result } = attempt(s, 68);
+  assert.equal(result.status, 'carried', result.reason);
+  state.pr.comments.push(passCheck(68, s.head, s.tip));
+  assert.deepEqual(mergeGate(state.pr, { baseFiles: () => ['app/c.mjs'] }).reasons, []);
 });
