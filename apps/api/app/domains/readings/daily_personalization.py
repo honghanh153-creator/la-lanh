@@ -90,6 +90,44 @@ SIGN_ELEMENTS = {
     "scorpio": 3,
     "pisces": 3,
 }
+# Date-only pool widening (#841 follow-up): a birth date alone gives 2-3 situations (sign, element,
+# modality), so a date-only reader met the same topic within three days on 58% of days. Each sign
+# gets one or two more angles of its own, chosen from groups the sign lacks, so every pool holds 4.
+# Each sentence waits in the copy registry as ``situation.sun.<sign>.<issue>``; pending = not used.
+SUN_EXTRA_ISSUES: dict[str, tuple[str, ...]] = {
+    "aries": (
+        "comparison-loop",
+        "too-many-open-loops",
+    ),
+    "taurus": (
+        "capacity-before-agreement",
+        "decision-fatigue",
+    ),
+    "gemini": (
+        "quick-reply",
+        "missing-context",
+    ),
+    "cancer": (
+        "name-the-need",
+        "avoid-small-conflict",
+    ),
+    "leo": ("comparison-loop",),
+    "virgo": ("decision-fatigue",),
+    "libra": ("decision-fatigue",),
+    "scorpio": (
+        "defend-old-choice",
+        "missing-context",
+    ),
+    "sagittarius": ("repair-reply",),
+    "capricorn": ("comparison-loop",),
+    "aquarius": (
+        "changed-plan",
+        "specific-feedback",
+    ),
+    "pisces": ("avoid-small-conflict",),
+}
+
+
 BODY_DOMAINS = {
     "sun": ReadingDomain.CORE,
     "moon": ReadingDomain.EMOTIONS,
@@ -295,6 +333,24 @@ REGISTRY_PAIR_RULES: tuple[RegistryPairRule, ...] = (
 )
 
 
+def approved_sun_extras() -> dict[str, dict[str, object]]:
+    """Every extra Sun angle whose sentence is approved: its sign, issue, rank and the text served.
+
+    Part of the Daily content fingerprint (Codex P1 on #859): approving or revising one of these
+    sentences changes the renderer version, so a stored date-only note never re-renders with other
+    words under the same revision. Empty while every sentence is pending, so the fingerprint and
+    today's revisions stay as they are."""
+
+    found: dict[str, dict[str, object]] = {}
+    for sign, extras in SUN_EXTRA_ISSUES.items():
+        for order, issue in enumerate(extras):
+            copy_id = f"situation.sun.{sign}.{issue}"
+            text = approved_copy(copy_id)
+            if text:
+                found[copy_id] = {"sign": sign, "issue": issue, "order": order, "text": text}
+    return found
+
+
 def approved_registry_pairs() -> dict[str, dict[str, object]]:
     """Every registry pair rule whose sentence is approved: its definition and the text served.
 
@@ -481,6 +537,21 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
                         (role_priority, 0, int(factor.strength * 4) - 2),
                     )
                 )
+            # More angles of the sign, once their sentence is approved, ranked below the modality.
+            shown = {key, element_key, modality_key}
+            for step, extra_key in enumerate(SUN_EXTRA_ISSUES.get(sign, ()), start=3):
+                sentence = approved_copy(f"situation.sun.{sign}.{extra_key}")
+                if sentence and extra_key not in shown:
+                    shown.add(extra_key)
+                    situations.append(
+                        SupportedSituation(
+                            extra_key,
+                            sentence,
+                            (factor.id,),
+                            f"extra-sun-{sign}-{extra_key}",
+                            (role_priority, 0, int(factor.strength * 4) - step),
+                        )
+                    )
 
     for factor in plan.factors:
         if factor.kind not in {FactorKind.NATAL_ASPECT, FactorKind.TRANSIT_CONTACT}:
