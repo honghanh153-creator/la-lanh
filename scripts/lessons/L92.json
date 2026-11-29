@@ -1,0 +1,19 @@
+{
+ "id": "L92",
+ "title": "Mức gấp của một PR đọc chung nhãn của PR và nhãn của issue nó làm: sự cố chia đôi (incident ở PR, severity:P2 ở issue, hoặc ngược lại) là sự cố P2, không giữ PR an toàn trên file dùng chung và không vào làn sự cố",
+ "from": "review tự động của #994 (fix-forward #996): plan đọc nhãn gộp nhưng cổng cùng file và làn đọc từng bên, nên một sự cố P2 chia nhãn vẫn được xếp như sự cố nặng",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "L92: urgency reads the PR and its item issue labels together through turnsFor, planList and laneWork; safety and serious work stay urgent"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "laneWork({ live, prs, incidentKeys, kept, issues: facts,"
+ },
+ "closedBy": {
+  "pr": 999
+ }
+}
