@@ -51,22 +51,32 @@ export const gitEnv = () => ({ PATH: '/usr/bin:/bin', GIT_CONFIG_GLOBAL: '/dev/n
 const rawGit = (args, { cwd, timeout = 20000 } = {}) => execFileSync(gitBin, [...gitFlags, ...args], {
   cwd, env: gitEnv(), encoding: 'utf8', timeout, maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
 });
-// `-c` overrides that blank every filter driver the effective config (repo, worktree, includes) names.
-// Reading config runs nothing. A name `-c` cannot carry safely refuses the call.
-export function filterOverrides(cwd) {
-  let names;
-  try { names = rawGit(['config', '--list', '--name-only', '-z'], { cwd }).split('\0'); } catch { return []; }
+// `-c` overrides that blank every filter driver the effective config names. Reading config runs
+// nothing. Codex auto-2 on #955 (P2), two rules:
+// - The config is read where the command will act. A conditional include (`includeIf "gitdir:…"`,
+//   `onbranch:…`) can define a driver only for another worktree, so a command that works in a second
+//   checkout names it in `also`, and a new worktree is made with `--no-checkout` and filled by a
+//   later command that runs, and is discovered, inside it (collab-anti-job.mjs).
+// - No answer means no git: when the config cannot be read whole (error, timeout, output over the
+//   buffer) or a name cannot be carried by `-c`, the call throws before git runs.
+export function filterOverrides(dirs, run = rawGit) {
   const drivers = new Set();
-  for (const n of names) {
-    const m = /^filter\.([^]+)\.[a-z]+$/i.exec(n);
-    if (m) drivers.add(m[1]);
+  for (const cwd of new Set([dirs].flat())) {
+    let names;
+    try { names = run(['config', '--list', '--name-only', '-z'], { cwd }).split('\0'); }
+    catch { throw new Error('git: không đọc được hết config của repo; không chạy git'); }
+    for (const n of names) {
+      const m = /^filter\.([^]+)\.[a-z]+$/i.exec(n);
+      if (m) drivers.add(m[1]);
+    }
   }
   return [...drivers].flatMap(d => {
     if (/[=\u0000-\u001f]/.test(d)) throw new Error('git: tên filter trong config repo không an toàn');
     return ['clean', 'smudge', 'process'].flatMap(k => ['-c', `filter.${d}.${k}=`]).concat(['-c', `filter.${d}.required=false`]);
   });
 }
-export const trustedGit = (args, { cwd, timeout = 20000 } = {}) => rawGit([...filterOverrides(cwd), ...args], { cwd, timeout });
+// `also`: other checkouts this one command touches (their config may differ from `cwd`'s).
+export const trustedGit = (args, { cwd, timeout = 20000, also = [] } = {}) => rawGit([...filterOverrides([cwd, ...also]), ...args], { cwd, timeout });
 
 // NFC + lower case: the key two names share when the file system folds them (APFS does both).
 export const canonPath = p => String(p).normalize('NFC').toLowerCase();

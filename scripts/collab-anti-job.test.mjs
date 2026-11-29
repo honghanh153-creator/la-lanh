@@ -79,6 +79,40 @@ test('anti job: started → waiting → applied on its own branch; the main chec
   assert.equal(stepJob({ transport: t, home: s.home, nowMs: 4000 }), null, 'a finished job is not stepped again');
 });
 
+// Codex auto-2 on #955, P2: a conditional include can define a filter driver only for linked
+// worktrees, so the main checkout's config does not show it. A tracked .gitattributes then selects
+// it. The job worktree must be filled, staged and committed without that program ever running.
+test('anti job: a filter that only a linked worktree\'s config defines never runs', () => {
+  const s = setup({ 'docs/product/a.md': 'Dòng cũ.\n', '.gitattributes': '*.md filter=evil\n' });
+  const marker = join(s.home, 'filter-ran');
+  const prog = join(s.home, 'filter.sh');
+  writeFileSync(prog, `#!/bin/sh\necho ran >> "${marker}"\ncat\n`, { mode: 0o755 });
+  writeFileSync(join(s.repoRoot, '.git', 'linked.cfg'), `[filter "evil"]\n\tsmudge = ${prog}\n\tclean = ${prog}\n\trequired = true\n`);
+  plainGit(s.repoRoot, ['config', 'includeIf.gitdir:**/worktrees/**.path', 'linked.cfg']);
+  assert.doesNotMatch(plainGit(s.repoRoot, ['config', '--list', '--name-only']), /filter\.evil/, 'hidden from the main checkout');
+  // Control: plain git runs the hidden filter while it fills a new worktree.
+  const ctl = join(mkdtempSync(join(tmpdir(), 'anti-job-ctl-')), 'w');
+  plainGit(s.repoRoot, ['worktree', 'add', '-q', '--detach', ctl, s.base]);
+  assert.ok(existsSync(marker), 'control: the hidden filter runs under plain git');
+  rmSync(ctl, { recursive: true, force: true });
+  plainGit(s.repoRoot, ['worktree', 'prune']);
+  rmSync(marker);
+  const t = fake({ done: true, text: ev(patchEv('docs/product/a.md', 'Dòng cũ.', 'Dòng mới.')) });
+  const r = openJob(opts(s, t));
+  assert.equal(r.status, 'started', JSON.stringify(r));
+  const dir = join(s.home, 'anti-jobs', '950-copy-fix');
+  assert.equal(readFileSync(join(dir, 'docs/product/a.md'), 'utf8'), 'Dòng cũ.\n', 'the worktree has its files');
+  const done = stepJob({ transport: t, home: s.home, nowMs: 2000 });
+  assert.equal(done.status, 'applied', JSON.stringify(done));
+  assert.equal(existsSync(marker), false, 'the hidden filter never ran (checkout, status, add, commit)');
+  // Dropping a job removes its worktree, again without the filter.
+  const t2 = fake({ done: true, text: 'not json' });
+  assert.equal(openJob(opts(s, t2, { slug: 'second' })).status, 'started');
+  assert.equal(stepJob({ transport: t2, home: s.home, nowMs: 2000 }).status, 'dropped');
+  assert.equal(existsSync(join(s.home, 'anti-jobs', '950-second')), false);
+  assert.equal(existsSync(marker), false, 'nor while a job was dropped');
+});
+
 test('anti job: tools, an unseen file, a bad answer or a timeout drop the job and its worktree', () => {
   for (const [answer, nowMs, why] of [
     [{ done: false, text: '', tools: ['run_command'] }, 2000, /công cụ/],

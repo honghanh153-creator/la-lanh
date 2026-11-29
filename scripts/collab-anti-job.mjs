@@ -98,7 +98,8 @@ const scopeReasons = scope => (!Array.isArray(scope) || !scope.length || scope.l
 // at the base, so a branch that was there before, or one that gained commits, is never deleted.
 const branchTip = (git, repoRoot, branch) => { try { return git(['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`], { cwd: repoRoot }).trim(); } catch { return null; } };
 function removeWorktree(job, { repoRoot, git, home }) {
-  try { git(['worktree', 'remove', '--force', job.dir], { cwd: repoRoot }); } catch { /* fall through */ }
+  // The removal also looks at the job worktree, so its config is read too (`also`).
+  try { git(['worktree', 'remove', '--force', job.dir], { cwd: repoRoot, also: existsSync(job.dir) ? [job.dir] : [] }); } catch { /* fall through */ }
   if (existsSync(job.dir) && job.dir.startsWith(`${antiJobsDir(home)}/`)) rmSync(job.dir, { recursive: true, force: true });
   try { git(['worktree', 'prune'], { cwd: repoRoot }); } catch { /* nothing to prune */ }
   if (job.ownBranch === true && /^[0-9a-f]{40}$/.test(String(job.base)) && branchTip(git, repoRoot, job.branch) === job.base) {
@@ -149,8 +150,14 @@ function openLocked({ issue, slug, scope, task, base, repoRoot, transport, home,
   try { git(['branch', '--no-track', job.branch, base], { cwd: repoRoot }); } catch { return refuse(['không tạo được nhánh việc (có thể đã có)']); }
   job.ownBranch = true;
   writeJson(jobPath(home), { ...job, status: 'opening' });
-  try { git(['worktree', 'add', '-q', job.dir, job.branch], { cwd: repoRoot, timeout: 60000 }); }
-  catch { removeWorktree(job, { repoRoot, git, home }); return refuse(['không tạo được worktree từ base']); }
+  // No files yet (Codex auto-2 on #955, P2): `worktree add` would fill the new checkout under that
+  // checkout's own config, which a conditional include can make differ from the caller's. The files
+  // are written by a second command that runs inside the new worktree, so trusted git reads the
+  // config in force there and blanks its filter drivers first.
+  try {
+    git(['worktree', 'add', '-q', '--no-checkout', job.dir, job.branch], { cwd: repoRoot, timeout: 60000 });
+    git(['reset', '-q', '--hard', base], { cwd: job.dir, timeout: 60000 });
+  } catch { removeWorktree(job, { repoRoot, git, home }); return refuse(['không tạo được worktree từ base']); }
   const fail = reasons2 => { removeWorktree(job, { repoRoot, git, home }); return refuse(reasons2); };
   const pre = preflight({ dir: job.dir, branch: job.branch, profile: 'anti', path: '/usr/bin:/bin', git: args => git(args, { cwd: job.dir }).trim(), expectHead: base });
   if (pre.status !== 'PASS') return fail(pre.reasons.map(r => `preflight: ${r}`));

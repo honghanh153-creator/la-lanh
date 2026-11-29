@@ -9,7 +9,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { antiRole, applyPatch, buildSnapshot, fsIo, inScope, isFixtureRoot, parseEvents, parsePatch, pathReasons, protectedReason, publicPayload, trackedFiles, trustedGit } from './collab-anti-patch.mjs';
+import { antiRole, applyPatch, buildSnapshot, filterOverrides, fsIo, inScope, isFixtureRoot, parseEvents, parsePatch, pathReasons, protectedReason, publicPayload, trackedFiles, trustedGit } from './collab-anti-patch.mjs';
 
 const ev = list => list.map(e => JSON.stringify(e)).join('\n');
 const block = (find, replace) => `<<<<<<< FIND\n${find}\n=======\n${replace}\n>>>>>>> REPLACE`;
@@ -430,6 +430,34 @@ test('anti: trusted git never runs a repo filter (clean/smudge) or a signing pro
   assert.equal(read(root, 'docs/b.md'), 'b\n');
   assert.match(plainGit(root, ['cat-file', '-p', 'HEAD']), /^tree /, 'the commit was made, unsigned');
   assert.doesNotMatch(plainGit(root, ['cat-file', '-p', 'HEAD']), /gpgsig/);
+});
+
+// Codex auto-2 on #955, P2: when the repo config cannot be read whole, trusted git must not run at
+// all. Before, a config listing over the buffer gave "no filters" and the next command ran the
+// repo's filter unsanitized.
+test('anti: trusted git refuses to run when it cannot read the whole repo config', () => {
+  const root = synthRepo({ 'docs/a.md': 'a\n' });
+  const marker = join(root, '..', `${root.split('/').pop()}-big-ran`);
+  const prog = join(root, '..', `${root.split('/').pop()}-big.sh`);
+  writeFileSync(prog, `#!/bin/sh\necho ran >> "${marker}"\ncat\n`, { mode: 0o755 });
+  plainGit(root, ['config', 'filter.evil.clean', prog]);
+  writeFileSync(join(root, '.git', 'info', 'attributes'), '*.md filter=evil\n');
+  // More key names than the 16 MiB the listing may return.
+  const pad = `-${'x'.repeat(70)}`;
+  let big = '[pad]\n';
+  for (let i = 0; i < 230000; i++) big += `\tk${i}${pad} = 1\n`;
+  writeFileSync(join(root, '.git', 'big.cfg'), big);
+  plainGit(root, ['config', 'include.path', 'big.cfg']);
+  writeFileSync(join(root, 'docs/b.md'), 'b\n');
+  assert.throws(() => trustedGit(['add', '--', 'docs/b.md'], { cwd: root }), /không đọc được hết config/);
+  assert.equal(existsSync(marker), false, 'the repo filter did not run');
+  assert.deepEqual(plainGit(root, ['ls-files']).trim().split('\n'), ['docs/a.md'], 'nothing was staged');
+  // Any failure of the listing refuses, and a second checkout named in `also` is read too.
+  assert.throws(() => filterOverrides(root, () => { throw new Error('timeout'); }), /không đọc được hết config/);
+  const seen = [];
+  filterOverrides(['/a', '/b', '/a'], (args, { cwd }) => { seen.push(cwd); return cwd === '/b' ? 'filter.only-b.smudge\0core.bare\0' : 'core.bare\0'; });
+  assert.deepEqual(seen, ['/a', '/b']);
+  assert.ok(filterOverrides(['/a', '/b'], (args, { cwd }) => (cwd === '/b' ? 'filter.only-b.smudge\0' : '')).includes('filter.only-b.smudge='));
 });
 
 // Codex auto-1 on #955, P2: a file name is sent to Anti too, so it is checked like the contents and
