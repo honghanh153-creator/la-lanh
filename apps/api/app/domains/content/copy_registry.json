@@ -11253,7 +11253,7 @@
   {
    "id": "lighter.issue.changed-plan.02",
    "category": "reading",
-   "text": "Đi bộ một vòng quanh nhà rồi mới tính tới lịch mới.",
+   "text": "Đi vài bước rồi nghỉ, chưa cần tính tới lịch mới.",
    "status": "pending"
   },
   {
@@ -12463,6 +12463,18 @@
    "status": "pending"
   },
   {
+   "id": "web.action.alone.show",
+   "category": "reading",
+   "text": "Xem việc làm một mình",
+   "status": "pending"
+  },
+  {
+   "id": "web.action.alone.back",
+   "category": "reading",
+   "text": "Quay lại việc trước",
+   "status": "pending"
+  },
+  {
    "id": "lighter.alone.missing-context.01",
    "category": "reading",
    "text": "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn, giữ cho riêng mình.",
@@ -12643,6 +12655,78 @@
    "status": "pending"
   },
   {
+   "id": "daily.bundle.perfect-before-start.13.headline",
+   "category": "reading",
+   "text": "Khi gần hạn nộp mà bạn vẫn sửa hồ sơ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.13.scene",
+   "category": "reading",
+   "text": "Khi hồ sơ trên máy đã đủ ý, bạn vẫn sửa mãi dù định gửi bạn xem giúp trước hạn nộp.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.13.action",
+   "category": "reading",
+   "text": "Gửi bản hồ sơ hiện có cho người bạn định nhờ xem giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.defend-old-choice.13.headline",
+   "category": "reading",
+   "text": "Khi hồ sơ gửi đi chưa có hồi âm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.defend-old-choice.13.scene",
+   "category": "reading",
+   "text": "Khi hồ sơ gửi vài nơi chưa có hồi âm, bạn vẫn giữ cách viết cũ vì tiếc công sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.defend-old-choice.13.action",
+   "category": "reading",
+   "text": "Kiểm tra cách viết hồ sơ, chọn một chỗ sửa lại cho lần nộp tiếp theo.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.13.headline",
+   "category": "reading",
+   "text": "Khi được đề nghị đổi ca trùng giờ học.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.13.scene",
+   "category": "reading",
+   "text": "Khi được đề nghị đổi ca làm trùng lịch học, bạn chưa biết hai bên sẽ chốt giờ nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.13.action",
+   "category": "reading",
+   "text": "Nói rõ giờ học cần giữ và đề xuất giờ khác để hai bên chốt ca mới.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.13.headline",
+   "category": "reading",
+   "text": "Khi mệt sau ca, bài còn nhiều phần.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.13.scene",
+   "category": "reading",
+   "text": "Khi mệt sau ca làm, bạn phân vân chưa chọn được phần bài nào dù chưa cần quyết ngay.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.13.action",
+   "category": "reading",
+   "text": "Chọn phần bài gần hạn nộp nhất để làm trước, gác lại các phần chưa gấp.",
+   "status": "pending"
+  },
+  {
    "id": "situation.pair.sun-uranus.tense",
    "category": "reading",
    "text": "Bạn dễ muốn đổi kế hoạch ngay khi thấy một cách khác hay hơn.",
@@ -12664,6 +12748,102 @@
    "id": "situation.pair.sun-venus.tense",
    "category": "reading",
    "text": "Bạn dễ nhường cho êm chuyện dù trong lòng chưa thật đồng ý.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.label",
+   "category": "reading",
+   "text": "Chưa đủ học phí hoặc tiền trọ",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.note",
+   "category": "reading",
+   "text": "Khi hạn đóng học phí hoặc tiền trọ tới gần, bạn dễ nghĩ đi nghĩ lại mà chưa biết bắt đầu từ đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.light",
+   "category": "reading",
+   "text": "Ghi một dòng: khoản nào tới hạn trước.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.action",
+   "category": "reading",
+   "text": "Kiểm tra thông báo của trường hoặc tin nhắn của chủ trọ, chỉ đọc phần hạn đóng và cách xin gia hạn.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.label",
+   "category": "reading",
+   "text": "Cuối tháng còn ít tiền",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.note",
+   "category": "reading",
+   "text": "Khi cuối tháng tiền còn ít, bạn dễ tính đi tính lại từng khoản nhỏ trước khi mua gì.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.light",
+   "category": "reading",
+   "text": "Uống một cốc nước rồi nghỉ ba phút, chuyện chi tiêu tính sau.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.action",
+   "category": "reading",
+   "text": "Ghi ra ba khoản phải chi từ giờ tới cuối tháng, khoản nào chưa gấp thì để sang tháng sau.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.label",
+   "category": "reading",
+   "text": "Gửi tiền về cho gia đình",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.note",
+   "category": "reading",
+   "text": "Khi tới kỳ gửi tiền về cho gia đình, bạn dễ lo phần của mọi người trước rồi mới nghĩ tới phần mình.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.light",
+   "category": "reading",
+   "text": "Đi bộ vài bước rồi nghỉ, chuyện tiền cho gia đình để tính sau.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.action",
+   "category": "reading",
+   "text": "Chọn ngày bạn sẽ gửi tiền tháng này rồi ghi vào lịch, chưa cần báo với ai.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.label",
+   "category": "reading",
+   "text": "Được rủ đi chơi tốn tiền",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.note",
+   "category": "reading",
+   "text": "Khi được rủ đi chơi tốn tiền, bạn dễ gật đầu trước rồi mới nghĩ mình có muốn đi không.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.light",
+   "category": "reading",
+   "text": "Tắt điện thoại ba phút rồi nghỉ, lời rủ để đó đã.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.action",
+   "category": "reading",
+   "text": "Viết sẵn một câu trả lời cho lời rủ, đi hay không đều được, rồi để tới tối mới gửi.",
    "status": "pending"
   },
   {

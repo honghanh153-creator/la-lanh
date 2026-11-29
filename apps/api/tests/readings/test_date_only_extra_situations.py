@@ -81,6 +81,44 @@ def _approve(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
 
 
+def test_the_content_fingerprint_moves_only_when_a_sun_angle_is_approved_or_revised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex P1 on #859: an approved Sun angle is rendered text and widens the pool, so it belongs
+    to the Daily content fingerprint (part of the renderer version). A stored date-only note then
+    never re-renders with other words under the same revision. While all are pending nothing
+    moves."""
+
+    from app.domains.readings.daily_psychology import daily_content_fingerprint
+
+    sun = [entry for entry in load_registry().values() if entry.id.startswith("situation.sun.")]
+    assert sun and all(entry.status == "pending" for entry in sun)
+
+    def use(status: str, texts: dict[str, str] | None = None) -> None:
+        entries = []
+        for entry in sun:
+            text = (texts or {}).get(entry.id, entry.text)
+            item = {"id": entry.id, "category": entry.category, "text": text, "status": status}
+            if status == "approved":
+                item |= {"approver": "codex", "date": "2026-11-21", "digest": copy_digest(text)}
+            entries.append(item)
+        registry = parse_registry({"version": copy_approval.REGISTRY_VERSION, "entries": entries})
+        monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+
+    empty = parse_registry({"version": copy_approval.REGISTRY_VERSION, "entries": []})
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: empty)
+    without = daily_content_fingerprint()
+    use("pending")
+    pending = daily_content_fingerprint()
+    assert pending == without
+    use("approved")
+    approved = daily_content_fingerprint()
+    assert approved != pending
+    # A restart after a valid revision of one sentence reads the new text: a new fingerprint.
+    use("approved", {sun[0].id: "Bạn hay nhận thêm việc khi chưa xem lại lịch của mình."})
+    assert daily_content_fingerprint() not in {pending, approved}
+
+
 def test_every_sign_gets_new_angles_with_plain_pending_sentences() -> None:
     registry = load_registry()
     issues = {issue.key for issue in DAILY_ISSUES}
