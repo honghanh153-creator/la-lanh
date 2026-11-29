@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-loop-'));
 const trust = await import('./collab-trust.mjs');
-const { checksPerTick, ciFailAtHead, copyBatchAttempts, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
+const { checksPerTick, ciFailAtHead, copyBatchAttempts, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
 const preflightMod = await import('./collab-preflight.mjs');
 const { renderBoard } = await import('./collab-status.mjs');
 const { committedTurns, copyReview, planMax, planMin, planState, renderPlan } = await import('./collab-plan.mjs');
@@ -1863,14 +1863,69 @@ test('R7 follow-up: the item issue’s safety label puts its PR first on a share
     assert.equal(t.get(1).turn, 'claude-check', `${labels}: the urgent PR is not held`);
     assert.equal(t.get(2).reason, 'chờ PR #1 cùng file', `${labels}: the 7-week PR waits for it`);
   }
-  assert.equal(fileRank(safe(), new Set([1001])), 3);
+  assert.equal(fileRank(safe(), new Set([1001])), 4);
   assert.equal(fileRank(safe()), 0);
-  assert.equal(fileRank(pr({ labels: [{ name: 'safety' }] })), 3, 'a safety label on the PR itself counts');
+  assert.equal(fileRank(pr({ labels: [{ name: 'safety' }] })), 4, 'a safety label on the PR itself counts');
   // A safety PR that cannot move releases the other PR.
   for (const [why, p, opts] of [
     ['draft', safe({ isDraft: true }), {}], ['needs-owner', safe({ labels: [{ name: 'needs-owner' }] }), {}], ['not the owner’s', safe({ isCrossRepository: true }), {}],
     ['conflicting', safe({ mergeable: 'CONFLICTING' }), {}], ['dropped', safe(), { dropped: [1] }],
   ]) assert.equal(turns([p, plan], { issues: issue(['safety']), ...opts }).get(2).turn, 'claude-check', why);
+});
+
+// #994 r1: on a shared file a safety PR (or the PR doing a safety issue) must not wait for an ops PR
+// marked incident + severity:P2. Read through the real callers turnsFor → planList → laneWork, so the
+// file gate, the plan and the lane order are checked together. Every other order stays as before:
+// a P2 incident still goes before ordinary, 7-week and daily PRs on a shared file, and a safety PR
+// that cannot move (needs-owner, dropped) never holds it.
+test('R7 follow-up: a safety PR goes before a severity:P2 incident on a shared file through turnsFor, planList and laneWork; other orders unchanged', () => {
+  const file = [{ path: 'scripts/collab-shared.mjs' }];
+  const head = n => String(n).padStart(40, '0');
+  const lab = names => names.map(name => ({ name }));
+  const mk = (number, names, extra = {}) => pr({ number, title: `feat(web): việc ${number}`, createdAt: `2026-11-${10 + number}T00:00:00Z`, headRefOid: head(number), labels: lab(names), files: file, comments: [], ...extra });
+  // The P2 PR is older and ops, so the base order puts it first: only its rank can let the other go first.
+  const p2 = () => pr({ number: 2, title: 'ops(collab): sửa nhỏ', createdAt: '2026-11-01T00:00:00Z', headRefOid: head(2), labels: lab(['incident', 'severity:P2']), files: file, comments: [] });
+  const safetyIssue = [{ number: 1001, title: 'việc an toàn', labels: lab(['safety']), body: '## Tiêu chí đạt\n- AC1 làm được\n' }];
+  const run = (open, { issues = [], dropped = [] } = {}) => {
+    const turns = turnsFor(open, { disputes: {}, preflight: {}, probes: new Map(), issues, dropped });
+    const list = planList({ gh: {}, turns, prs: open, comments: [], date: '2026-11-29', issues: () => issues });
+    const lanes = laneWork({ live: turns.filter(t => t.turn !== 'hold'), prs: open, incidentKeys: new Set(list.incidents.map(u => u.key)) });
+    return { turn: new Map(turns.map(t => [t.number, t])), incidents: list.incidents.map(u => u.key), work: lanes.work.map(t => t.number), lane: lanes.work.map(lanes.lane) };
+  };
+  for (const [why, first, issues] of [
+    ['safety label on the PR', mk(1, ['safety']), []],
+    ['safety label on its item issue', mk(1, [], { body: `${goodBody}\nViệc: #1001` }), safetyIssue],
+    ['serious incident', mk(1, ['incident']), []],
+  ]) {
+    const r = run([first, p2()], { issues });
+    assert.equal(r.turn.get(1).turn, 'claude-check', `${why}: not held`);
+    assert.equal(r.turn.get(2).reason, 'chờ PR #1 cùng file', `${why}: the P2 incident waits`);
+    assert.deepEqual(r.work, [1], why);
+    assert.deepEqual(r.lane, ['incident'], why);
+    assert.ok(r.incidents.some(k => k === 'pr:1' || k === 'item:1001'), `${why}: the plan puts it first`);
+    assert.ok(!r.incidents.includes('pr:2'), `${why}: a P2 incident is not first-in-line work`);
+  }
+  // Unchanged: a P2 incident still goes first against ordinary, 7-week and daily PRs.
+  for (const names of [[], ['ke-hoach-7-tuan'], ['daily-lane']]) {
+    const r = run([mk(1, names), p2()]);
+    assert.equal(r.turn.get(1).reason, 'chờ PR #2 cùng file', `${names}: waits for the P2 incident as before`);
+    assert.deepEqual(r.work, [2], `${names}`);
+  }
+  // Unchanged: a safety PR that cannot move releases the P2 incident.
+  for (const [why, first, opts] of [['needs-owner', mk(1, ['safety', 'needs-owner']), {}], ['dropped', mk(1, ['safety']), { dropped: [1] }]]) {
+    const r = run([first, p2()], opts);
+    assert.equal(r.turn.get(2).turn, 'claude-check', why);
+    assert.deepEqual(r.work, [2], why);
+  }
+  // Drain (15+ open PRs): the safety PR still goes first and apart; the P2 incident is not urgent.
+  const others = Array.from({ length: 15 }, (_, i) => pr({ number: 100 + i, title: `feat(web): khác ${i}`, headRefOid: head(100 + i), files: [{ path: `apps/web/src/other-${i}.tsx` }], comments: [] }));
+  const r = run([mk(1, ['safety']), p2(), ...others]);
+  assert.equal(r.turn.get(2).reason, 'chờ PR #1 cùng file');
+  assert.deepEqual(r.incidents, ['pr:1']);
+  assert.equal(r.lane[0], 'incident');
+  assert.equal(r.work[0], 1);
+  assert.equal(fileRank(mk(1, ['safety'])) > fileRank(p2()), true, 'rank: safety above a P2 incident');
+  assert.equal(fileRank(p2()) > fileRank(mk(1, ['ke-hoach-7-tuan'])), true, 'rank: a P2 incident still above the 7-week plan');
 });
 
 test('R7 follow-up: laneWork puts a PR labelled safety or serious incident in the incident lane by its own labels; a P2 incident stays in the process lane', () => {

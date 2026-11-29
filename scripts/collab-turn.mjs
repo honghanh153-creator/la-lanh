@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
-import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, safetyLabel, serious, unitKey, urgentItems, workUnits } from './collab-quota.mjs';
+import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgent, urgentItems, workUnits } from './collab-quota.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
@@ -51,10 +51,12 @@ const waitsOnClaude = (o, opts) => ['claude-fix', 'hold'].includes(prTurn(o, { .
 export const personaFixLabel = 'persona-fix';
 const has = (p, name) => (p.labels ?? []).some(l => (l.name ?? l) === name);
 // Trial 18–19.11: Daily-lane PRs rank after the 7-week plan and before the rest (owner 17.11).
-// #978 follow-up (R7: incidents and safety work go first): a `safety` label on the PR, or a PR doing
-// an item issue that is urgent by its own labels (`items`, from urgentItems), ranks with incidents.
-// Before, the issue's safety label reached the plan only after this gate had held its PR.
-export const fileRank = (p, items = new Set()) => (has(p, 'incident') || has(p, safetyLabel) || items.has(workRef(p.body)) ? 3
+// #978 follow-up (R7: incidents and safety work go first): urgent work ranks first, by the same rule
+// as the plan and the lanes (`urgent` in collab-quota.mjs: a serious incident or `safety`), on the PR
+// or on the item issue it does (`items`, from urgentItems). Before, the issue's label reached the plan
+// only after this gate had held its PR. #994 r1: an incident marked severity:P2 or lower is not urgent
+// (L60) and ranks below urgent work, but keeps its old place above the 7-week plan and the rest.
+export const fileRank = (p, items = new Set()) => (urgent(p.labels) || items.has(workRef(p.body)) ? 4 : has(p, 'incident') ? 3
   : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0);
 const fileOrder = (prs, items) => sortByPriority(prs).sort((a, b) => fileRank(b, items) - fileRank(a, items) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
 
@@ -262,7 +264,7 @@ export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new 
   const labelled = (t, name) => (byNumber.get(t.number)?.labels ?? []).some(l => (l.name ?? l) === name);
   // #978 follow-up: a PR labelled `safety` or a serious incident is incident-lane work by its own
   // labels, also when the issue read failed or the PR names no item.
-  const urgentPr = t => labelled(t, safetyLabel) || serious(byNumber.get(t.number)?.labels);
+  const urgentPr = t => urgent(byNumber.get(t.number)?.labels);
   const laneOf = new Map();
   for (const t of live) {
     const key = unitKey(t);
