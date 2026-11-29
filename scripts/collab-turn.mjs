@@ -3,11 +3,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
-import { dayList, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, workUnits } from './collab-quota.mjs';
+import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, workUnits } from './collab-quota.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
-import { claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
+import { claimReads, claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
 import { plannedWork, workRef } from './collab-work.mjs';
 import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees } from './collab-preflight.mjs';
 import { syncStatusLabels } from './collab-labels.mjs';
@@ -119,10 +119,11 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
 // machine then picks as before, never as if there were no 7-week items.
 export function planList({ gh, turns, prs, comments, date, issues = () => quotaIssues(gh) }) {
   try {
-    return dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date });
+    // L29 keeps this exact call; BT1 step 0 adds the open-PR drain state next to the list.
+    return { ...dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date }), drain: drainState(prs) };
   } catch (error) {
     const units = workUnits({ turns, prs, issues: [] });
-    return { source: 'machine', unknown: true, note: `Chưa xác định được chỗ cho kế hoạch 7 tuần (${clean(error.message, 120)}); máy chọn theo thứ tự cũ.`, ...pickPlan(units, { need: 0 }) };
+    return { source: 'machine', unknown: true, note: `Chưa xác định được chỗ cho kế hoạch 7 tuần (${clean(error.message, 120)}); máy chọn theo thứ tự cũ.`, ...pickPlan(units, { need: 0 }), drain: drainState(prs) };
   }
 }
 // Selections are recorded by stable key (item:N or pr:N), so execution follows an item to whatever
@@ -441,8 +442,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // serial and the state on GitHub keeps work from repeating, so an hourly gate only cost time.
       const prs = gh.openPrs();
       // One session per PR (owner 16.11): a claim goes only once GitHub confirms its PR is closed or
-      // merged (Codex r1 on #597: absence from this list is not proof).
-      try { const gone = pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state) }); if (gone.length) log(`claims dropped for closed PRs: ${gone.join(', ')}`); }
+      // merged (Codex r1 on #597: absence from this list is not proof), the number is an issue, or
+      // the claim is abandoned (L91: 3 hours with no commit or comment of its session).
+      try { pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state), ...claimReads(gh, prs), log }); }
       catch (error) { log(`claim prune failed: ${clean(error.message, 200)}`); }
       const drops = dropSet(plan, prs, dayPath, day);
       const gone = drops.keys;
@@ -638,7 +640,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // top-up describes what is left now, not the list fetched before this run's work.
       const left = done.length ? gh.openPrs() : prs;
       const leftTurns = done.length ? applyDrops(turnsFor(left, { dropped: dropSet(plan, left, null, readJson(dayPath, day)).prs, baseFiles: gh.compareFiles }), gone) : turns;
-      const buffer = done.length ? queueTopUp(wipCount(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, now.date) })) : startBuffer;
+      const buffer = done.length ? queueTopUp(wipCount(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, now.date) }), { drain: drainState(left) }) : startBuffer;
       writeJson(join(stateDir, 'claude-queue.json'), {
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
@@ -650,11 +652,13 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         topUpCount: late() ? 0 : buffer.topUpCount, buffer: buffer.buffer, inProgress: buffer.inProgress, inReview: buffer.inReview,
         // Two lanes (owner 16.11): where a new task may open, 7-week first, and each lane's counts.
         topUpLanes: late() ? [] : buffer.topUpLanes ?? [], lanes: buffer.lanes ?? null,
+        // BT1 step 0: while the open queue drains, every top-up above is already off; the state says why.
+        drain: buffer.drain ?? null,
         idleRuns,
       });
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {
         try {
-          alert(`collab tick chạy không ${idleRuns} lượt liền (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): plan không còn PR nào để làm, cần bổ sung việc từ backlog`);
+          alert(`collab tick chạy không ${idleRuns} lượt liền (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): plan không còn PR nào để làm, ${buffer.drain?.on ? `${drainReason(buffer.drain)}: không bổ sung việc mới, Claude sửa tiếp PR đang mở` : 'cần bổ sung việc từ backlog'}`);
           writeJson(dayPath, { ...readJson(dayPath, day), idleAlerted: true });
         } catch (error) { log(`idle alert failed, retry next run: ${clean(error.message, 200)}`); }
       }
