@@ -60,6 +60,26 @@ test('bufferStatus is the one call collab-turn makes for the tick, --status and 
   assert.equal((turn.match(/bufferStatus\(/g) ?? []).length, 3, 'tick (#253), --status, --report');
 });
 
+// BT1 step 0, Codex r1 on #978: the drain hold also closes the backlog top-up, not only the day's list.
+test('drain: with 15 open PRs no lane tops up, whatever room it has; below 15 the lanes open again', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'flow-'));
+  const open = n => Array.from({ length: n }, (_, i) => pr(500 + i, { headRefName: `feature/x${i}` }));
+  const held = queueTopUp(wipCount([], [], {}), { drain: { on: true, open: 15, at: 15 } });
+  assert.deepEqual([held.topUp, held.topUpCount, held.topUpLanes], [false, 0, []]);
+  assert.deepEqual(Object.values(held.lanes).map(l => l.topUp), [false, false, false]);
+  assert.deepEqual(held.drain, { on: true, open: 15, at: 15 });
+  assert.equal(queueTopUp({ inProgress: 0, inReview: 0 }, { drain: { on: true, open: 20, at: 15 } }).topUp, false);
+  // bufferStatus reads the drain from the open PRs it is given: every WIP lane is empty here.
+  const busy = bufferStatus(open(15), [], { dir, nowMs: Date.parse('2026-11-29T03:00:00Z') });
+  assert.deepEqual([busy.queue.topUp, busy.queue.topUpCount, busy.queue.topUpLanes], [false, 0, []]);
+  assert.match(busy.lines[0], /chưa mở việc mới\.$/);
+  assert.match(busy.lines[3], /^Không làn nào mở việc mới: đang dọn PR mở \(15 ≥ 15\)/);
+  const calm = bufferStatus(open(14), [], { dir, nowMs: Date.parse('2026-11-29T03:10:00Z') });
+  assert.deepEqual(calm.queue.topUpLanes, ['plan7w', 'daily', 'process']);
+  assert.equal(calm.queue.drain.on, false);
+  assert.equal(calm.lines.length, 4, 'no drain line below the threshold');
+});
+
 // Owner 16.11.2026 (5-fix package item 5): the 7-week lane and the process lane run in parallel,
 // each with its own WIP 1 + 1.
 test('two lanes: each lane has its own WIP 1 + 1 and tops up on its own; 7-week first', () => {
@@ -112,8 +132,9 @@ test('bufferStatus shows the admitted lanes and why the host opens nothing', () 
 // #949 r2 (C6): host backpressure counts live jobs (a claimed PR not in machine review), not every
 // open PR. A large unclaimed backlog with idle workers must still let the empty plan lane open.
 test('C6: a big unclaimed backlog does not fill the host gate; claimed PRs do', () => {
-  const daily = Array.from({ length: 6 }, (_, i) => pr(100 + i, { labels: [{ name: 'daily-lane' }] }));
-  const proc = Array.from({ length: 14 }, (_, i) => pr(200 + i));
+  // 14 open PRs: one under the BT1 drain (#978, 15 open PRs), so this proves the host gate alone.
+  const daily = Array.from({ length: 4 }, (_, i) => pr(100 + i, { labels: [{ name: 'daily-lane' }] }));
+  const proc = Array.from({ length: 10 }, (_, i) => pr(200 + i));
   const prs = [...daily, ...proc];
   const turns = prs.map(p => ({ number: p.number, turn: 'claude-fix' }));
   assert.deepEqual(liveJobs(prs, turns, []), { inProgress: 0, inReview: 0 });
@@ -127,4 +148,9 @@ test('C6: a big unclaimed backlog does not fill the host gate; claimed PRs do', 
   assert.ok(busy.backpressure.length > 0);
   const reviewing = liveJobs(prs, prs.map(p => ({ number: p.number, turn: p.number === 100 ? 'codex-review' : 'claude-fix' })), ['100']);
   assert.deepEqual(reviewing, { inProgress: 0, inReview: 1 }, 'a claimed PR in machine review counts once, as review');
+  // With one more open PR the drain holds every lane, and it is the drain that says why, not the host gate.
+  const more = [...prs, pr(300)];
+  const drained = admittedQueue(more, more.map(p => ({ number: p.number, turn: 'claude-fix' })), { claimed: [] });
+  assert.deepEqual([drained.topUp, drained.topUpLanes, drained.lanes.plan7w.topUp, drained.drain.on], [false, [], false, true]);
+  assert.deepEqual(drained.backpressure, [], 'the drain is not host backpressure');
 });

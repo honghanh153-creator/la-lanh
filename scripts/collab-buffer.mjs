@@ -3,7 +3,7 @@
 // get. Now WIP 1 + 1: at most one Claude task in progress and one in review. A new task opens only
 // when nothing is in progress and review has room, so work gets finished before more is started.
 import { join } from 'node:path';
-import { label7w } from './collab-quota.mjs';
+import { drainReason, drainState, label7w } from './collab-quota.mjs';
 import { integration, isOwnPr, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { admit } from './collab-writer.mjs';
 
@@ -48,12 +48,18 @@ export function wipCount(prs = [], turns = [], { plan7wPrs = [] } = {}) {
 const roomFor = ({ inProgress, inReview }) => inProgress < wipLimit.inProgress && inReview <= wipLimit.inReview;
 // Each lane tops up on its own: a new task opens in a lane when nothing of that lane is in progress
 // and its review has room, whatever the other lane holds. `topUpLanes` says where (7-week first).
-export function queueTopUp(count) {
+// BT1 step 0 (Codex r1 on #978): while the open queue drains (`drain.on`, from `drainState` of the open
+// PRs) no lane may start a backlog task, whatever room it has. Incidents and safety issues are not
+// backlog top-ups: they reach the day's list through `workUnits`.
+export function queueTopUp(count, { drain = null } = {}) {
   const { inProgress, inReview } = count;
-  if (!count.lanes) { const topUp = roomFor(count); return { topUp, topUpCount: topUp ? 1 : 0, inProgress, inReview, buffer: inProgress + inReview }; }
-  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: roomFor(c) }]; }));
+  const held = Boolean(drain?.on);
+  const room = c => !held && roomFor(c);
+  const extra = drain ? { drain } : {};
+  if (!count.lanes) { const topUp = room(count); return { topUp, topUpCount: topUp ? 1 : 0, inProgress, inReview, buffer: inProgress + inReview, ...extra }; }
+  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: room(c) }]; }));
   const topUpLanes = lanes.filter(lane => byLane[lane].topUp);
-  return { topUp: topUpLanes.length > 0, topUpCount: topUpLanes.length, topUpLanes, inProgress, inReview, buffer: inProgress + inReview, lanes: byLane };
+  return { topUp: topUpLanes.length > 0, topUpCount: topUpLanes.length, topUpLanes, inProgress, inReview, buffer: inProgress + inReview, lanes: byLane, ...extra };
 }
 
 export const flowPath = (date, dir = join(stateDir, 'beats')) => join(dir, `flow-${date}.json`);
@@ -101,12 +107,15 @@ export function admittedView(queue, { late = false, live = { inProgress: 0, inRe
   const topUp = Boolean(queue.topUp) && room > 0 && (queue.lanes ? topUpLanes.length > 0 : true);
   return { ...queue, topUp, topUpCount: topUp ? Math.min(queue.topUpCount ?? 0, room) : 0, topUpLanes, lanes: lanesNow, liveJobs: live.inProgress, backpressure: late ? [...gate.reasons, 'đã qua giờ mở việc mới'] : gate.reasons };
 }
-export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs })), { late, live: liveJobs(prs, turns, claimed) });
+// BT1 step 0 (#978): the drain of the open queue is part of the same admitted view. While it is on
+// queueTopUp opens no lane, so the host gate has nothing left to admit; `drain` says why.
+export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs }), { drain: drainState(prs) }), { late, live: liveJobs(prs, turns, claimed) });
 
 export function bufferStatus(prs, turns = [], options = {}) {
   const queue = admittedQueue(prs, turns, { plan7wPrs: options.plan7wPrs ?? [], late: options.late ?? false, claimed: options.claimed ?? [] });
   const day = recordFlow(turns.filter(t => machine.has(t.turn)).length, options);
   const laneLines = lanes.map(lane => { const c = queue.lanes?.[lane] ?? { inProgress: 0, inReview: 0, topUp: false }; return `${laneName[lane]}: đang làm ${c.inProgress}/${wipLimit.inProgress}, chờ review ${c.inReview}/${wipLimit.inReview}; ${c.topUp ? 'có thể mở 1 việc mới' : 'chưa mở việc mới'}.`; });
+  const drainLines = queue.drain?.on ? [`Không làn nào mở việc mới: ${drainReason(queue.drain)}; chỉ làm việc đang dở, sự cố và an toàn.`] : [];
   const gate = queue.backpressure?.length ? [`Máy đang đầy, chưa mở việc mới: ${queue.backpressure.join(', ')}.`] : [];
-  return { queue, day, lines: [...laneLines, ...gate, renderFlow(day)] };
+  return { queue, day, lines: [...laneLines, ...drainLines, ...gate, renderFlow(day)] };
 }
