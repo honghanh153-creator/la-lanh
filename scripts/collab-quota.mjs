@@ -59,9 +59,13 @@ export const drainExempt = labels => { const n = names(labels); return serious(l
 // drains; before, a standalone safety issue was admitted but 15 ordinary PRs took every seat. Being
 // drain-exempt is wider than being urgent: an incident marked `severity:P2` or lower is exempt only.
 export const urgent = labels => serious(labels) || names(labels).includes(safetyLabel);
-// The item issues whose own labels make the PRs doing them urgent (the file gate reads this before
-// it picks which PR holds a shared file). Unread facts (null) give an empty set: never more urgency.
-export const urgentItems = issues => new Set((issues ?? []).filter(i => urgent(i.labels)).map(i => i.number));
+// #996 (L92): a PR's urgency reads its own labels and its item issue's labels together, as workUnits
+// does, so `incident` on one side and `severity:P2` on the other is a P2 incident, not urgent. Before,
+// the file gate and the lanes read each side alone and let such a PR hold a safety PR. `itemLabels`
+// maps each read item issue to its label names (the file gate and the lanes read it); unread facts
+// (null) give an empty map, so only the PR's own labels count.
+export const itemLabels = issues => new Map((issues ?? []).map(i => [i.number, names(i.labels)]));
+export const urgentWith = (prLabels, items, item) => urgent([...names(prLabels), ...(items?.get(item) ?? [])]);
 // The criteria a PR claims, ranges included ("#714 AC1–AC5" names AC1 to AC5).
 export function claimedIds(body) {
   const ids = new Set(claimedCriteria(body));
