@@ -6,6 +6,7 @@
 // state found under the lock is cleaned only when ownership and cleanliness are proven; otherwise
 // `held-cleanup` preserves the worktree and keeps the job slot until explicit inspection.
 // 1. open: the host adds its own worktree <home>/anti-jobs/<issue>-<slug> on `agent/anti/<issue>-<slug>`
+//    (cleanup removes the worktree but never deletes a branch, so a retry takes `-r2`, `-r3`, …)
 //    from a fixed base commit (trusted git), checks it (preflight profile `anti`: own worktree, right
 //    branch, clean, not a shared clone), builds the public snapshot from the allowlist itself and
 //    sends Anti a text-only brief. The job keeps the base and the SHA-256 of every file Anti saw.
@@ -94,7 +95,10 @@ const scopeReasons = scope => (!Array.isArray(scope) || !scope.length || scope.l
     ? [`mục phạm vi ${i + 1}: có dấu hiệu dữ liệu riêng`]
     : pathReasons(String(s).replace(/\/$/, '')));
 
-// Cleanup never discards work it cannot prove is still this attempt's clean base.
+// Cleanup never discards work it cannot prove is still this attempt's clean base, and never deletes
+// a branch, so a later attempt at the same task takes the next free name.
+export const maxBranchAttempts = 20;
+const branchNames = id => Array.from({ length: maxBranchAttempts }, (_, i) => `agent/anti/${id}${i ? `-r${i + 1}` : ''}`);
 const branchTip = (git, repoRoot, branch) => { try { return git(['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`], { cwd: repoRoot }).trim(); } catch { return null; } };
 function removeWorktree(job, { repoRoot, git, home, workspaceLocked = false, workspaceLock = takeWorkspaceLock }) {
   const held = reason => ({ ok: false, reasons: [reason] });
@@ -103,7 +107,7 @@ function removeWorktree(job, { repoRoot, git, home, workspaceLocked = false, wor
   if (job.ownBranch !== true && typeof job.dir === 'string' && !existsSync(job.dir)) return { ok: true, reasons: [] };
   if (job.ownBranch !== true || typeof repoRoot !== 'string' || !repoRoot.startsWith('/') || !Number.isInteger(job.issue) || job.issue < 1
     || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(String(job.slug)) || !/^[0-9a-f]{40}$/.test(String(job.base))
-    || job.branch !== `agent/anti/${job.issue}-${job.slug}`
+    || !branchNames(`${job.issue}-${job.slug}`).includes(job.branch)
     || job.dir !== join(antiJobsDir(home), `${job.issue}-${job.slug}`)) return held('cleanup-ownership-unproven');
   let release = () => {};
   try {
@@ -123,16 +127,15 @@ function removeWorktree(job, { repoRoot, git, home, workspaceLocked = false, wor
       // Without --force Git checks cleanliness again. Failure never falls back to recursive rm.
       git(['worktree', 'remove', job.dir], { cwd: repoRoot, also: [job.dir] });
     }
-    // Forget registrations whose folder is gone (prune never touches a folder that exists), then
-    // keep a branch that some other worktree still has checked out.
+    // Forget registrations whose folder is gone (prune never touches a folder that exists).
     git(['worktree', 'prune'], { cwd: repoRoot });
+    // The branch is never deleted. Git has no "delete this ref only while no worktree uses it":
+    // `update-ref -d <ref> <oid>` checks the commit, not checkouts, so a worktree that checks the
+    // branch out after any "in use" check would keep its files but lose its HEAD. A branch left at
+    // the base holds no work; a branch that moved has someone's commits and is held for a person.
     const ref = `refs/heads/${job.branch}`;
-    const inUse = git(['worktree', 'list', '--porcelain'], { cwd: repoRoot }).split('\n').some(l => l === `branch ${ref}`);
-    if (inUse) return held('cleanup-branch-checked-out-elsewhere');
     const tip = git(['for-each-ref', '--format=%(objectname)', '--', ref], { cwd: repoRoot }).trim();
     if (tip && tip !== job.base) return held('cleanup-branch-moved');
-    // Git compares the expected OID atomically: a concurrent new commit is never deleted.
-    if (tip) git(['update-ref', '-d', ref, job.base], { cwd: repoRoot });
     return { ok: true, reasons: [] };
   } catch { return held('cleanup-inspection-or-removal-failed'); }
   finally { release(); }
@@ -178,11 +181,21 @@ function openLocked({ issue, slug, scope, task, base, repoRoot, transport, home,
   reasons.push(...privateReasons(text, 'yêu cầu'));
   if (reasons.length) return { status: 'refused', reasons };
   const id = `${issue}-${slug}`;
-  const job = { issue, slug, scope, base, dir: join(antiJobsDir(home), id), branch: `agent/anti/${id}`, repoRoot, at: nowMs };
-  if (existsSync(job.dir)) return { status: 'refused', reasons: ['worktree việc này đã có'] };
-  // A branch that is already there (an earlier job's unpublished commits, a person's work) is never
-  // reused or touched: refuse before anything is made.
-  if (branchTip(git, repoRoot, job.branch)) return { status: 'refused', reasons: [`nhánh ${job.branch} đã có; không dùng lại`] };
+  const dir = join(antiJobsDir(home), id);
+  if (existsSync(dir)) return { status: 'refused', reasons: ['worktree việc này đã có'] };
+  // A branch that is already there is never reused or touched. One that holds nothing past this base
+  // (an earlier attempt's leftover, kept by cleanup) is skipped for the next name; one with other
+  // commits (an earlier job's unpublished work, a person's work) refuses before anything is made.
+  let branch = null;
+  for (const name of branchNames(id)) {
+    const tip = branchTip(git, repoRoot, name);
+    if (!tip) { branch = name; break; }
+    let behind = tip === base;
+    if (!behind) try { git(['merge-base', '--is-ancestor', tip, base], { cwd: repoRoot }); behind = true; } catch { /* other commits */ }
+    if (!behind) return { status: 'refused', reasons: [`nhánh ${name} đã có; không dùng lại`] };
+  }
+  if (!branch) return { status: 'refused', reasons: [`đã có ${maxBranchAttempts} nhánh cho việc này; cần người dọn nhánh cũ`] };
+  const job = { issue, slug, scope, base, dir, branch, repoRoot, at: nowMs };
   // Reserved before anything is made, so a crash from here on is found and cleaned by the next call.
   writeJson(jobPath(home), { ...job, status: 'opening' });
   const refuse = reasons2 => { writeJson(jobPath(home), { ...job, status: 'refused', reasons: reasons2 }); return { status: 'refused', reasons: reasons2 }; };

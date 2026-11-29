@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { answerLimitMs, antiTaskBrief, checkAnswer, jobPath, openJob, stepJob, trailer } from './collab-anti-job.mjs';
+import { answerLimitMs, antiTaskBrief, checkAnswer, jobPath, maxBranchAttempts, openJob, stepJob, trailer } from './collab-anti-job.mjs';
 import { fsIo, trustedGit } from './collab-anti-patch.mjs';
 
 const plainGit = (cwd, args) => execFileSync('/usr/bin/git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, env: { PATH: '/usr/bin:/bin', HOME: cwd, GIT_CONFIG_NOSYSTEM: '1' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -129,8 +129,11 @@ test('anti job: tools, an unseen file, a bad answer or a timeout drop the job an
     assert.equal(r.status, 'dropped', JSON.stringify(answer));
     assert.match(r.reasons.join(' | '), why);
     assert.equal(existsSync(join(s.home, 'anti-jobs', '950-copy-fix')), false, 'worktree removed');
-    assert.equal(trustedGit(['branch', '--list', 'agent/anti/*'], { cwd: s.repoRoot }).trim(), '', 'branch removed');
-    assert.equal(openJob(opts(s, t)).status, 'started', 'a dropped job does not block the next one');
+    // Cleanup keeps the branch at the base (it never deletes one); the next attempt takes a new name.
+    assert.equal(plainGit(s.repoRoot, ['rev-parse', 'agent/anti/950-copy-fix']).trim(), s.base, 'branch kept at the base');
+    const next = openJob(opts(s, t));
+    assert.equal(next.status, 'started', 'a dropped job does not block the next one');
+    assert.equal(next.branch, 'agent/anti/950-copy-fix-r2');
   }
 });
 
@@ -284,7 +287,8 @@ test('anti job: an existing agent/anti branch is refused and never deleted', () 
   const failAdd = (args, o) => { if (args[0] === 'worktree' && args[1] === 'add') throw new Error('add failed'); return trustedGit(args, o); };
   const r3 = openJob(opts(s, fake(), { slug: 'fresh', git: failAdd }));
   assert.equal(r3.status, 'refused', JSON.stringify(r3));
-  assert.throws(() => plainGit(s.repoRoot, ['rev-parse', '--verify', '-q', 'refs/heads/agent/anti/950-fresh']), 'the branch this attempt made is removed');
+  // Its worktree is gone; the branch is kept at the base (cleanup never deletes a branch).
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', '--verify', '-q', 'refs/heads/agent/anti/950-fresh']).trim(), s.base, 'the branch this attempt made stays at the base');
   assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), tip);
   // A recovered half-open record without `ownBranch` (or with a moved branch) keeps the branch.
   mkdirSync(join(jobPath(s.home), '..'), { recursive: true });
@@ -348,7 +352,7 @@ test('anti job cleanup: an owned clean base still drops normally', () => {
   const result = stepJob({ transport: t, home: s.home, nowMs: 1000 + answerLimitMs + 1 });
   assert.equal(result.status, 'dropped', JSON.stringify(result));
   assert.equal(existsSync(join(s.home, 'anti-jobs', '950-copy-fix')), false);
-  assert.throws(() => plainGit(s.repoRoot, ['rev-parse', '--verify', 'refs/heads/agent/anti/950-copy-fix']));
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', '--verify', 'refs/heads/agent/anti/950-copy-fix']).trim(), s.base, 'the branch is kept at the base');
 });
 
 // A worktree lock held by another process holds cleanup; it never throws out of the cleanup.
@@ -368,7 +372,7 @@ test('anti job cleanup: a busy worktree lock is held, not crashed through', () =
 });
 
 // The branch stays while another worktree has it checked out, even at the base.
-test('anti job cleanup: a branch checked out elsewhere is held and kept', () => {
+test('anti job cleanup: a branch checked out elsewhere is kept and its checkout still works', () => {
   const s = setup();
   const t = fake({ done: false, text: '' });
   assert.equal(openJob(opts(s, t)).status, 'started');
@@ -378,9 +382,9 @@ test('anti job cleanup: a branch checked out elsewhere is held and kept', () => 
   plainGit(s.repoRoot, ['worktree', 'add', '-q', other, branch]);
   writeFileSync(join(other, 'notes.txt'), 'Someone else works here.\n');
   const r = stepJob({ transport: t, home: s.home, nowMs: 1000 + answerLimitMs + 1 });
-  assert.equal(r.status, 'held-cleanup', JSON.stringify(r));
-  assert.match(r.reasons.join(' | '), /checked-out-elsewhere/);
+  assert.equal(r.status, 'dropped', JSON.stringify(r));
   assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), s.base);
+  assert.equal(plainGit(other, ['rev-parse', 'HEAD']).trim(), s.base, 'the other checkout still resolves HEAD');
   assert.equal(readFileSync(join(other, 'notes.txt'), 'utf8'), 'Someone else works here.\n');
 });
 
@@ -392,4 +396,59 @@ test('anti job cleanup: an opening record that made nothing is dropped and the n
   const t = fake({ done: false, text: '' });
   assert.equal(openJob(opts(s, t)).status, 'started');
   assert.equal(t.briefs.length, 1);
+});
+
+// Codex follow-up on #955 @1bd5f924, P2: Git cannot delete a ref only while no worktree uses it, so
+// a checkout that starts after any "in use" check would lose its branch. Cleanup never deletes it.
+test('anti job cleanup: a checkout that starts during cleanup keeps its branch and HEAD', () => {
+  const s = setup();
+  const t = fake({ done: false, text: '' });
+  assert.equal(openJob(opts(s, t)).status, 'started');
+  const branch = 'agent/anti/950-copy-fix';
+  const other = join(mkdtempSync(join(tmpdir(), 'anti-job-late-')), 'w');
+  let removed = false;
+  let late = false;
+  const git = (args, o) => {
+    // Once the job worktree is gone, someone checks the unchanged branch out right before the next
+    // ref command, whatever that command is.
+    if (removed && !late && (args[0] === 'update-ref' || args[0] === 'for-each-ref' || args[0] === 'branch')) {
+      late = true;
+      plainGit(s.repoRoot, ['worktree', 'add', '-q', other, branch]);
+      writeFileSync(join(other, 'note.txt'), 'Late work.\n');
+    }
+    const out = trustedGit(args, o);
+    if (args[0] === 'worktree' && args[1] === 'remove') removed = true;
+    return out;
+  };
+  const r = stepJob({ transport: t, home: s.home, git, nowMs: 1000 + answerLimitMs + 1 });
+  assert.equal(late, true, 'the late checkout happened inside cleanup');
+  assert.equal(r.status, 'dropped', JSON.stringify(r));
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', '--verify', `refs/heads/${branch}`]).trim(), s.base, 'the branch survives');
+  assert.equal(plainGit(other, ['rev-parse', 'HEAD']).trim(), s.base, 'the other checkout still resolves HEAD');
+  assert.equal(readFileSync(join(other, 'note.txt'), 'utf8'), 'Late work.\n');
+});
+
+// Kept branches never block a retry: a leftover at this base or an older one is skipped for the next
+// name and left as it is; one with commits past the base still refuses; the names run out cleanly.
+test('anti job: a retry skips kept branches with no work past its base and never touches them', () => {
+  const s = setup();
+  const t = fake();
+  const old = s.base;
+  plainGit(s.repoRoot, ['branch', 'agent/anti/950-copy-fix', old]);
+  writeFileSync(join(s.repoRoot, 'docs/product/a.md'), 'Dòng mới.\n');
+  plainGit(s.repoRoot, ['commit', '-qam', 'newer base']);
+  const base = plainGit(s.repoRoot, ['rev-parse', 'HEAD']).trim();
+  plainGit(s.repoRoot, ['branch', 'agent/anti/950-copy-fix-r2', base]);
+  const r = openJob(opts(s, t, { base }));
+  assert.equal(r.status, 'started', JSON.stringify(r));
+  assert.equal(r.branch, 'agent/anti/950-copy-fix-r3');
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', 'agent/anti/950-copy-fix']).trim(), old, 'the older leftover is untouched');
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', 'agent/anti/950-copy-fix-r2']).trim(), base, 'the leftover at the base is untouched');
+
+  const s2 = setup();
+  for (let i = 1; i <= maxBranchAttempts; i += 1) plainGit(s2.repoRoot, ['branch', `agent/anti/950-copy-fix${i > 1 ? `-r${i}` : ''}`, s2.base]);
+  const full = openJob(opts(s2, fake()));
+  assert.equal(full.status, 'refused', JSON.stringify(full));
+  assert.match(full.reasons.join(' | '), /cần người dọn nhánh cũ/);
+  assert.equal(existsSync(join(s2.home, 'anti-jobs', '950-copy-fix')), false);
 });
