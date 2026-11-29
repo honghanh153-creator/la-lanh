@@ -198,9 +198,9 @@ test('anti job: a branch that moved after the snapshot drops the patch', () => {
   plainGit(dir, ['commit', '-q', '-am', 'moved']);
   t.answer = { done: true, text: ev(patchEv('docs/product/a.md', 'Dòng cũ.', 'Dòng mới.')) };
   const r = stepJob({ transport: t, home: s.home, nowMs: 2000 });
-  assert.equal(r.status, 'dropped', JSON.stringify(r));
+  assert.equal(r.status, 'held-cleanup', JSON.stringify(r));
   assert.match(r.reasons.join(' | '), /head-moved/);
-  assert.equal(existsSync(dir), false, 'the worktree is removed');
+  assert.equal(existsSync(dir), true, 'the unexpected commit and worktree are preserved');
   assert.doesNotMatch(plainGit(s.repoRoot, ['log', '--all', '--format=%B']), new RegExp(trailer.replace(/[()]/g, '\\$&')), 'no Anti commit anywhere');
 });
 
@@ -252,9 +252,9 @@ test('anti job: a corrupt state file blocks open and step; a left-over opening i
   assert.equal(existsSync(left.dir), false, 'the left-over worktree is removed');
   writeFileSync(jobPath(s.home), JSON.stringify({ ...left, status: 'opening' }));
   plainGit(s.repoRoot, ['worktree', 'add', '-q', '-b', 'tmp-left', left.dir, s.base]);
-  assert.equal(openJob(opts(s, t2, { slug: 'next' })).status, 'started', 'open recovers, then starts');
-  assert.equal(existsSync(left.dir), false);
-  assert.equal(t2.briefs.length, 1);
+  assert.equal(openJob(opts(s, t2, { slug: 'next' })).status, 'held-cleanup', 'the unexpected branch holds cleanup');
+  assert.equal(existsSync(left.dir), true, 'the foreign worktree is preserved');
+  assert.equal(t2.briefs.length, 0);
 });
 
 // Codex auto-1 on #955, P1: a branch that was there before the job (unpublished commits from an
@@ -289,7 +289,7 @@ test('anti job: an existing agent/anti branch is refused and never deleted', () 
   // A recovered half-open record without `ownBranch` (or with a moved branch) keeps the branch.
   mkdirSync(join(jobPath(s.home), '..'), { recursive: true });
   writeFileSync(jobPath(s.home), JSON.stringify({ issue: 950, slug: 'copy-fix', base: s.base, branch, dir: join(s.home, 'anti-jobs', '950-copy-fix'), repoRoot: s.repoRoot, status: 'opening', ownBranch: true }));
-  assert.equal(stepJob({ transport: fake(), home: s.home, nowMs: 2000 }).status, 'dropped');
+  assert.equal(stepJob({ transport: fake(), home: s.home, nowMs: 2000 }).status, 'held-cleanup');
   assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), tip, 'a branch with commits past the base is kept');
 });
 
@@ -299,4 +299,97 @@ test('anti job: a scope entry with a private marker is refused without echoing i
   assert.equal(r.status, 'refused');
   assert.match(r.reasons.join(' | '), /dữ liệu riêng/);
   assert.doesNotMatch(r.reasons.join(' | '), /gmail/);
+});
+
+// Cleanup preserves unexpected work instead of destroying it while refusing a patch.
+for (const kind of ['tracked', 'untracked', 'ignored', 'moved-head', 'unreadable-status', 'remove-failed', 'unknown-owner']) {
+  test(`anti job cleanup: ${kind} is held and preserved`, () => {
+    const s = setup({ 'docs/product/a.md': 'Dòng cũ.\n', '.gitignore': '*.scratch\n' });
+    const t = fake({ done: false, text: '' });
+    assert.equal(openJob(opts(s, t)).status, 'started');
+    const dir = join(s.home, 'anti-jobs', '950-copy-fix');
+    let target = join(dir, 'docs/product/a.md');
+    if (kind === 'tracked') writeFileSync(target, 'Uncommitted work.\n');
+    if (kind === 'untracked' || kind === 'ignored') {
+      target = join(dir, kind === 'ignored' ? 'saved.scratch' : 'saved.txt');
+      writeFileSync(target, 'Untracked work.\n');
+    }
+    if (kind === 'moved-head') {
+      writeFileSync(target, 'Unpublished commit.\n');
+      plainGit(dir, ['commit', '-qam', 'unpublished']);
+    }
+    if (kind === 'unknown-owner') {
+      const record = JSON.parse(readFileSync(jobPath(s.home), 'utf8'));
+      writeFileSync(jobPath(s.home), JSON.stringify({ ...record, status: 'opening', ownBranch: false }));
+    }
+    const before = readFileSync(target, 'utf8');
+    const tip = plainGit(dir, ['rev-parse', 'HEAD']).trim();
+    const git = (args, options) => {
+      if (kind === 'unreadable-status' && args[0] === 'status') throw new Error('synthetic inspection failure');
+      if (kind === 'remove-failed' && args[0] === 'worktree' && args[1] === 'remove') throw new Error('synthetic removal failure');
+      return trustedGit(args, options);
+    };
+    const result = stepJob({ transport: t, home: s.home, git, nowMs: 1000 + answerLimitMs + 1 });
+    assert.equal(result.status, 'held-cleanup', JSON.stringify(result));
+    assert.equal(readFileSync(target, 'utf8'), before, 'all work survives cleanup refusal');
+    assert.equal(plainGit(s.repoRoot, ['rev-parse', 'agent/anti/950-copy-fix']).trim(), tip);
+    assert.equal(JSON.parse(readFileSync(jobPath(s.home), 'utf8')).status, 'held-cleanup');
+    const next = fake();
+    assert.equal(openJob(opts(s, next, { slug: 'next' })).status, 'held-cleanup');
+    assert.equal(next.briefs.length, 0, 'a held cleanup keeps its slot');
+    assert.equal(stepJob({ transport: t, home: s.home, nowMs: 99999999 }).status, 'held-cleanup');
+  });
+}
+
+test('anti job cleanup: an owned clean base still drops normally', () => {
+  const s = setup();
+  const t = fake({ done: false, text: '' });
+  assert.equal(openJob(opts(s, t)).status, 'started');
+  const result = stepJob({ transport: t, home: s.home, nowMs: 1000 + answerLimitMs + 1 });
+  assert.equal(result.status, 'dropped', JSON.stringify(result));
+  assert.equal(existsSync(join(s.home, 'anti-jobs', '950-copy-fix')), false);
+  assert.throws(() => plainGit(s.repoRoot, ['rev-parse', '--verify', 'refs/heads/agent/anti/950-copy-fix']));
+});
+
+// A worktree lock held by another process holds cleanup; it never throws out of the cleanup.
+test('anti job cleanup: a busy worktree lock is held, not crashed through', () => {
+  const s = setup();
+  const t = fake({ done: false, text: '' });
+  assert.equal(openJob(opts(s, t)).status, 'started');
+  const dir = join(s.home, 'anti-jobs', '950-copy-fix');
+  let asked = 0;
+  const busyLock = () => { asked += 1; return null; };
+  const r = stepJob({ transport: t, home: s.home, nowMs: 1000 + answerLimitMs + 1, workspaceLock: busyLock });
+  assert.equal(r.status, 'held-cleanup', JSON.stringify(r));
+  assert.match(r.reasons.join(' | '), /cleanup-worktree-busy/);
+  assert.equal(asked, 1);
+  assert.equal(existsSync(dir), true, 'the worktree is kept');
+  assert.equal(JSON.parse(readFileSync(jobPath(s.home), 'utf8')).status, 'held-cleanup');
+});
+
+// The branch stays while another worktree has it checked out, even at the base.
+test('anti job cleanup: a branch checked out elsewhere is held and kept', () => {
+  const s = setup();
+  const t = fake({ done: false, text: '' });
+  assert.equal(openJob(opts(s, t)).status, 'started');
+  const branch = 'agent/anti/950-copy-fix';
+  plainGit(s.repoRoot, ['worktree', 'remove', join(s.home, 'anti-jobs', '950-copy-fix')]);
+  const other = join(mkdtempSync(join(tmpdir(), 'anti-job-other-')), 'w');
+  plainGit(s.repoRoot, ['worktree', 'add', '-q', other, branch]);
+  writeFileSync(join(other, 'notes.txt'), 'Someone else works here.\n');
+  const r = stepJob({ transport: t, home: s.home, nowMs: 1000 + answerLimitMs + 1 });
+  assert.equal(r.status, 'held-cleanup', JSON.stringify(r));
+  assert.match(r.reasons.join(' | '), /checked-out-elsewhere/);
+  assert.equal(plainGit(s.repoRoot, ['rev-parse', branch]).trim(), s.base);
+  assert.equal(readFileSync(join(other, 'notes.txt'), 'utf8'), 'Someone else works here.\n');
+});
+
+// An opener that stopped before it made its branch left nothing behind; the slot is freed.
+test('anti job cleanup: an opening record that made nothing is dropped and the next job starts', () => {
+  const s = setup();
+  mkdirSync(join(jobPath(s.home), '..'), { recursive: true });
+  writeFileSync(jobPath(s.home), JSON.stringify({ issue: 950, slug: 'early', base: s.base, branch: 'agent/anti/950-early', dir: join(s.home, 'anti-jobs', '950-early'), repoRoot: s.repoRoot, status: 'opening' }));
+  const t = fake({ done: false, text: '' });
+  assert.equal(openJob(opts(s, t)).status, 'started');
+  assert.equal(t.briefs.length, 1);
 });

@@ -3,14 +3,15 @@
 // One step per call; the job lives in <home>/state/anti-job.json (one job at a time). Every open and
 // step holds <home>/state/anti-job.lock from the state read to the last transition (Codex on #955
 // @a1920174): a second call meanwhile gets `busy`. An unreadable state counts as held; an `opening`
-// state found under the lock means the opener died, so its worktree is removed before anything else.
+// state found under the lock is cleaned only when ownership and cleanliness are proven; otherwise
+// `held-cleanup` preserves the worktree and keeps the job slot until explicit inspection.
 // 1. open: the host adds its own worktree <home>/anti-jobs/<issue>-<slug> on `agent/anti/<issue>-<slug>`
 //    from a fixed base commit (trusted git), checks it (preflight profile `anti`: own worktree, right
 //    branch, clean, not a shared clone), builds the public snapshot from the allowlist itself and
 //    sends Anti a text-only brief. The job keeps the base and the SHA-256 of every file Anti saw.
 // 2. read: an answer counts only when it is finished, has no tool step and its whole text is a valid
 //    bundle of `message` events and exactly one `patch` event that edits files Anti was shown.
-//    Anything else, or no answer in 20 minutes, drops the job and removes its worktree.
+//    Anything else, or no answer in 20 minutes, requests cleanup; unexpected work is held intact.
 // 3. apply: under the worktree's real-path lock, HEAD must still be the base and every file must still
 //    hash to what Anti saw; then the host applies the patch all or nothing and commits it there (hooks
 //    off) with `Implemented-By: Antigravity (host-applied patch)`. No push, no PR, no verdict:
@@ -21,8 +22,8 @@
 // owner: cost/access). Until that file is on collab/integration the CLI reports `blocked`.
 //   node scripts/collab-anti-job.mjs --open --issue N --slug s --scope a/,b.md --task-file f --base SHA
 //   node scripts/collab-anti-job.mjs --step | --status
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { antiJobsDir, applyPatch, buildSnapshot, parseEvents, parsePatch, pathReasons, privateReasons, trustedGit } from './collab-anti-patch.mjs';
 import { lockFor, preflightWorkspace } from './collab-dispatch.mjs';
 import { acquireLock } from './collab-lock.mjs';
@@ -93,29 +94,65 @@ const scopeReasons = scope => (!Array.isArray(scope) || !scope.length || scope.l
     ? [`mục phạm vi ${i + 1}: có dấu hiệu dữ liệu riêng`]
     : pathReasons(String(s).replace(/\/$/, '')));
 
-// Removes only what this job made (Codex auto-1 on #955, P1). The branch goes only when the record
-// says this job created it (`ownBranch`, set right after `git branch` succeeded) and it still points
-// at the base, so a branch that was there before, or one that gained commits, is never deleted.
+// Cleanup never discards work it cannot prove is still this attempt's clean base.
 const branchTip = (git, repoRoot, branch) => { try { return git(['rev-parse', '--verify', '-q', `refs/heads/${branch}^{commit}`], { cwd: repoRoot }).trim(); } catch { return null; } };
-function removeWorktree(job, { repoRoot, git, home }) {
-  // The removal also looks at the job worktree, so its config is read too (`also`).
-  try { git(['worktree', 'remove', '--force', job.dir], { cwd: repoRoot, also: existsSync(job.dir) ? [job.dir] : [] }); } catch { /* fall through */ }
-  if (existsSync(job.dir) && job.dir.startsWith(`${antiJobsDir(home)}/`)) rmSync(job.dir, { recursive: true, force: true });
-  try { git(['worktree', 'prune'], { cwd: repoRoot }); } catch { /* nothing to prune */ }
-  if (job.ownBranch === true && /^[0-9a-f]{40}$/.test(String(job.base)) && branchTip(git, repoRoot, job.branch) === job.base) {
-    try { git(['branch', '-D', job.branch], { cwd: repoRoot }); } catch { /* branch may be gone */ }
-  }
+function removeWorktree(job, { repoRoot, git, home, workspaceLocked = false, workspaceLock = takeWorkspaceLock }) {
+  const held = reason => ({ ok: false, reasons: [reason] });
+  // An opener that stopped before `git branch` succeeded made nothing: no branch of its own, no
+  // worktree. There is nothing to remove and nothing to hold.
+  if (job.ownBranch !== true && typeof job.dir === 'string' && !existsSync(job.dir)) return { ok: true, reasons: [] };
+  if (job.ownBranch !== true || typeof repoRoot !== 'string' || !repoRoot.startsWith('/') || !Number.isInteger(job.issue) || job.issue < 1
+    || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(String(job.slug)) || !/^[0-9a-f]{40}$/.test(String(job.base))
+    || job.branch !== `agent/anti/${job.issue}-${job.slug}`
+    || job.dir !== join(antiJobsDir(home), `${job.issue}-${job.slug}`)) return held('cleanup-ownership-unproven');
+  let release = () => {};
+  try {
+    if (existsSync(job.dir)) {
+      if (dirname(realpathSync(job.dir)) !== realpathSync(antiJobsDir(home))) return held('cleanup-path-unproven');
+      // acquireLock returns null while another process holds it; `release` stays callable.
+      const got = workspaceLocked ? () => {} : workspaceLock(job.dir);
+      if (!got) return held('cleanup-worktree-busy');
+      release = got;
+      const run = args => git(args, { cwd: job.dir }).trim();
+      const pre = preflightWorkspace({ dir: job.dir, branch: job.branch, profile: 'anti', path: '/usr/bin:/bin', git: run, expectHead: job.base });
+      if (pre.status !== 'PASS') return held('cleanup-worktree-changed-or-unreadable');
+      const common = cwd => realpathSync(resolve(cwd, git(['rev-parse', '--git-common-dir'], { cwd }).trim()));
+      if (common(job.dir) !== common(repoRoot)) return held('cleanup-repository-mismatch');
+      // Ignored files can contain someone's work too; the usual preflight omits them.
+      if (run(['status', '--porcelain', '--untracked-files=all', '--ignored'])) return held('cleanup-worktree-has-ignored-files');
+      // Without --force Git checks cleanliness again. Failure never falls back to recursive rm.
+      git(['worktree', 'remove', job.dir], { cwd: repoRoot, also: [job.dir] });
+    }
+    // Forget registrations whose folder is gone (prune never touches a folder that exists), then
+    // keep a branch that some other worktree still has checked out.
+    git(['worktree', 'prune'], { cwd: repoRoot });
+    const ref = `refs/heads/${job.branch}`;
+    const inUse = git(['worktree', 'list', '--porcelain'], { cwd: repoRoot }).split('\n').some(l => l === `branch ${ref}`);
+    if (inUse) return held('cleanup-branch-checked-out-elsewhere');
+    const tip = git(['for-each-ref', '--format=%(objectname)', '--', ref], { cwd: repoRoot }).trim();
+    if (tip && tip !== job.base) return held('cleanup-branch-moved');
+    // Git compares the expected OID atomically: a concurrent new commit is never deleted.
+    if (tip) git(['update-ref', '-d', ref, job.base], { cwd: repoRoot });
+    return { ok: true, reasons: [] };
+  } catch { return held('cleanup-inspection-or-removal-failed'); }
+  finally { release(); }
 }
 
-// An `opening` record seen while holding the job lock: its opener stopped part way. Remove what it
-// made (only a direct child of the jobs dir) and mark it dropped.
+function cleanupJob(job, { git, home, workspaceLocked = false, workspaceLock }, status, reasons) {
+  const removed = removeWorktree(job, { repoRoot: job.repoRoot, git, home, workspaceLocked, workspaceLock });
+  const next = removed.ok ? status : 'held-cleanup';
+  const why = [...reasons, ...removed.reasons].map(r => clean(r, 200)).slice(0, 10);
+  writeJson(jobPath(home), { ...job, status: next, reasons: why });
+  return { status: next, job: `${job.issue}-${job.slug}`, reasons: why };
+}
+const heldCleanup = job => ({ status: 'held-cleanup', job: `${job.issue}-${job.slug}`, reasons: job.reasons });
+
+// Recovery obeys the same ownership/cleanliness checks as ordinary drops.
 function recover(job, { git, home }) {
-  if (typeof job.dir === 'string' && dirname(job.dir) === antiJobsDir(home) && typeof job.repoRoot === 'string') removeWorktree(job, { repoRoot: job.repoRoot, git, home });
-  writeJson(jobPath(home), { ...job, status: 'dropped', reasons: ['lần mở trước dừng giữa chừng; đã gỡ worktree'] });
-  return { status: 'dropped', job: `${job.issue}-${job.slug}`, reasons: ['lần mở trước dừng giữa chừng; đã gỡ worktree'] };
+  return cleanupJob(job, { git, home }, 'dropped', ['lần mở trước dừng giữa chừng']);
 }
 
-// Opens a job. Returns { status: 'started' | 'refused' | 'busy' | 'blocked', ... }.
+// Opens a job. Returns { status: 'started' | 'refused' | 'busy' | 'blocked' | 'held-cleanup', ... }.
 export function openJob({ transport, home = stateDir, lock = takeJobLock, ...rest }) {
   if (!transport) return { status: 'blocked', reason: 'chưa có cầu nối Antigravity trên collab/integration (PR #894/#899 chờ owner)' };
   const release = lock(home);
@@ -125,7 +162,11 @@ export function openJob({ transport, home = stateDir, lock = takeJobLock, ...res
 
 function openLocked({ issue, slug, scope, task, base, repoRoot, transport, home, nowMs = Date.now(), git = trustedGit, preflight = preflightWorkspace }) {
   const live = readJob(home);
-  if (live?.status === 'opening') recover(live, { git, home });
+  if (live?.status === 'held-cleanup') return heldCleanup(live);
+  if (live?.status === 'opening') {
+    const recovered = recover(live, { git, home });
+    if (recovered.status === 'held-cleanup') return recovered;
+  }
   else if (live?.status === 'asked' || live?.status === 'unreadable') return { ...busy(heldReason(live)), ...(live.issue ? { job: `${live.issue}-${live.slug}` } : {}) };
   const reasons = [];
   if (!Number.isInteger(issue) || issue < 1) reasons.push('thiếu số issue');
@@ -157,8 +198,8 @@ function openLocked({ issue, slug, scope, task, base, repoRoot, transport, home,
   try {
     git(['worktree', 'add', '-q', '--no-checkout', job.dir, job.branch], { cwd: repoRoot, timeout: 60000 });
     git(['reset', '-q', '--hard', base], { cwd: job.dir, timeout: 60000 });
-  } catch { removeWorktree(job, { repoRoot, git, home }); return refuse(['không tạo được worktree từ base']); }
-  const fail = reasons2 => { removeWorktree(job, { repoRoot, git, home }); return refuse(reasons2); };
+  } catch { return cleanupJob(job, { git, home }, 'refused', ['không tạo được worktree từ base']); }
+  const fail = reasons2 => cleanupJob(job, { git, home }, 'refused', reasons2);
   const pre = preflight({ dir: job.dir, branch: job.branch, profile: 'anti', path: '/usr/bin:/bin', git: args => git(args, { cwd: job.dir }).trim(), expectHead: base });
   if (pre.status !== 'PASS') return fail(pre.reasons.map(r => `preflight: ${r}`));
   const snap = buildSnapshot({ root: job.dir, allow: scope, git });
@@ -183,9 +224,11 @@ function stepLocked({ transport, home, nowMs = Date.now(), git = trustedGit, pre
   const job = readJob(home);
   if (job?.status === 'unreadable') return busy(heldReason(job));
   if (job?.status === 'opening') return recover(job, { git, home });
+  if (job?.status === 'held-cleanup') return heldCleanup(job);
   if (!job || job.status !== 'asked') return null;
   const save = (status, extra = {}) => { writeJson(jobPath(home), { ...job, status, ...extra }); return { status, job: `${job.issue}-${job.slug}`, ...extra }; };
-  const drop = reasons => { removeWorktree(job, { repoRoot: job.repoRoot, git, home }); return save('dropped', { reasons: reasons.map(r => clean(r, 200)).slice(0, 10) }); };
+  let workspaceLocked = false;
+  const drop = reasons => cleanupJob(job, { git, home, workspaceLocked, workspaceLock }, 'dropped', reasons);
   if (!transport) return { status: 'blocked', reason: 'chưa có cầu nối Antigravity' };
   if (!Number.isFinite(job.at) || nowMs < job.at || nowMs - job.at > answerLimitMs) return drop(['quá 20 phút chưa trả lời']);
   let answer;
@@ -201,7 +244,8 @@ function stepLocked({ transport, home, nowMs = Date.now(), git = trustedGit, pre
   let releaseWs;
   try { releaseWs = workspaceLock(job.dir); } catch { return drop(['worktree việc không còn']); }
   if (!releaseWs) return busy('worktree việc đang có tiến trình khác giữ');
-  try { return applyLocked({ job, checked, home, git, preflight, io, save, drop }); } finally { releaseWs(); }
+  workspaceLocked = true;
+  try { return applyLocked({ job, checked, home, git, preflight, io, save, drop }); } finally { workspaceLocked = false; releaseWs(); }
 }
 
 function applyLocked({ job, checked, home, git, preflight, io, save, drop }) {
@@ -240,5 +284,5 @@ if (isMain(import.meta.url)) {
     out = openJob({ issue: Number(val('--issue')), slug: val('--slug'), scope: String(val('--scope') ?? '').split(',').filter(Boolean), task: val('--task-file') ? readFileSync(val('--task-file'), 'utf8') : '', base: val('--base'), repoRoot, transport });
   } else { process.stderr.write('dùng --open | --step | --status\n'); process.exit(2); }
   process.stdout.write(`${JSON.stringify(out)}\n`);
-  process.exitCode = out.status === 'blocked' ? 3 : 0;
+  process.exitCode = ['blocked', 'held-cleanup'].includes(out.status) ? 3 : 0;
 }
