@@ -4,8 +4,13 @@ import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agentMarker } from './collab-trust.mjs';
-import { checkPrep, dayList, label7w, pickPlan, plannedEntry, prepRefs, serious, workUnits } from './collab-quota.mjs';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkPrep, dayList, drainAt, drainState, mergedLimit, label7w, mergedItems, pickPlan, plannedEntry, prepRefs, quotaIssues, serious, startBlock, uiHold, workUnits } from './collab-quota.mjs';
+import { writeJson } from './collab-trust.mjs';
 import { renderProgress, workProgress } from './collab-work.mjs';
+import { planList } from './collab-turn.mjs';
 
 // Turns arrive priority-sorted (ops → content → privacy → feature); 7-week work is feature.
 const turn = (number, { area = 'ops', turn = 'claude-check', item = null } = {}) => ({ number, title: `pr ${number}`, area, turn, item, source: 'AC', userSees: 'x' });
@@ -125,4 +130,119 @@ test('7-week: a morning list shorter than 3 is refused when 3 are ready', () => 
   const units = workUnits(base());
   assert.match(checkPrep(['pr:10', 'pr:12'], units).reasons.join(), /chỉ có 2 việc, cần 3/);
   assert.equal(checkPrep(['pr:1', 'pr:10', 'pr:12'], units).ok, true);
+});
+
+// Three-agent dispatch 28.11.2026, part D. Synthetic numbers shaped like the real case: two 7-week
+// feature issues stayed open after their PRs merged, and the planner kept starting them.
+const fakeGh = ({ issues, merged, mergedFails = false }) => ({
+  json: args => {
+    if (args[0] === 'issue') { const label = args[args.indexOf('--label') + 1]; return issues.filter(i => i.labels.some(l => l.name === label)); }
+    if (args[0] === 'pr' && args.includes('merged')) { if (mergedFails) throw new Error('gh: network'); return merged; }
+    throw new Error(`unexpected ${args.join(' ')}`);
+  },
+});
+const d7w = [task(714, [label7w, 'area:feature']), task(715, [label7w, 'area:feature']), task(713, [label7w, 'area:content']), task(935, [label7w]), task(711, [label7w, 'area:feature']), task(960, ['incident'])];
+const mergedPrs = [{ number: 875, body: 'Việc: #714\nTiêu chí đạt: #714 AC1–AC5' }, { number: 876, body: 'Việc: #715' }, { number: 880, body: 'Việc: #714' }, { number: 881, body: 'không có việc' }];
+
+test('planner: an item with a merged PR does not start again; the note says why (part D)', () => {
+  assert.deepEqual([...mergedItems(mergedPrs)].map(([n, e]) => [n, e.pr, [...e.claimed].sort()]), [[714, 875, ['AC1', 'AC2', 'AC3', 'AC4', 'AC5']], [715, 876, []]]);
+  const issues = quotaIssues(fakeGh({ issues: d7w, merged: mergedPrs }), { hold: false });
+  const units = workUnits({ turns: [], prs: [], issues });
+  const by = n => units.find(u => u.item === n);
+  assert.equal(by(714).ready, false);
+  assert.equal(by(714).skip, 'đã có PR #875 merge, đủ tiêu chí; cần đóng issue');
+  assert.equal(by(715).skip, 'đã có PR #876 merge, còn AC1 chưa có PR nhận; cần mở việc tiếp');
+  assert.equal(by(715).ready, false);
+  for (const n of [713, 935, 711]) assert.equal(by(n).ready, true, `#${n} starts`);
+  assert.equal(by(960).ready, true, 'an incident is never blocked');
+  const picked = pickPlan(units).items.map(u => u.item);
+  assert.ok(!picked.includes(714) && !picked.includes(715));
+  const list = dayList({ units, comments: [], date: '2026-11-28' });
+  assert.match(list.note, /Không mở việc mới: #714 \(đã có PR #875 merge, đủ tiêu chí; cần đóng issue\), #715/);
+  assert.match(checkPrep(['item:714', 'item:713', 'item:711'], units).reasons.join(';'), /item:714 đang giữ \(đã có PR #875/);
+});
+
+test('planner: an item with an open PR is still worked; the merged rule only stops fresh starts', () => {
+  const issues = quotaIssues(fakeGh({ issues: d7w, merged: mergedPrs }), { hold: true });
+  const units = workUnits({ turns: [turn(990, { area: 'feature', item: 714 })], prs: [prOf(990)], issues });
+  const u = units.find(x => x.key === 'item:714');
+  assert.equal(u.ready, true);
+  assert.equal(u.plan7w, true, 'the label still comes from the issue');
+  assert.equal(units.filter(x => x.key === 'item:714').length, 1);
+});
+
+test('planner: while the UI hold stands, only ops, content, privacy and process issues start (part D)', () => {
+  const issues = quotaIssues(fakeGh({ issues: d7w, merged: [] }), { hold: true });
+  const units = workUnits({ turns: [], prs: [], issues });
+  const ready = units.filter(u => u.ready).map(u => u.item).sort();
+  assert.deepEqual(ready, [713, 960], 'content and the incident start; feature and unlabelled wait');
+  assert.equal(units.find(u => u.item === 711).skip, 'đang giữ UI và tính năng mới');
+  assert.equal(units.find(u => u.item === 935).skip, 'đang giữ UI và tính năng mới', 'unlabelled counts as held');
+  const free = workUnits({ turns: [], prs: [], issues: quotaIssues(fakeGh({ issues: d7w, merged: [] }), { hold: false }) });
+  assert.equal(free.filter(u => u.ready).length, d7w.length);
+});
+
+test('planner: a failed merged-PR read blocks fresh starts, never incidents; the hold file is read by status only', () => {
+  const units = workUnits({ turns: [], prs: [], issues: quotaIssues(fakeGh({ issues: d7w, merged: [], mergedFails: true }), { hold: false }) });
+  assert.deepEqual(units.filter(u => u.ready).map(u => u.item), [960]);
+  assert.equal(units.find(u => u.item === 713).skip, 'chưa đọc được PR đã merge');
+  assert.equal(startBlock(task(5, ['incident', 'severity:P1']), { mergedKnown: false, hold: true }), null);
+  const dir = mkdtempSync(join(tmpdir(), 'uihold-'));
+  const path = join(dir, 'ui.json');
+  assert.equal(uiHold({ path }), false, 'no file: no hold on this host');
+  writeJson(path, { status: 'awaiting_owner_master_ui_approval' });
+  assert.equal(uiHold({ path }), true);
+  writeJson(path, { status: 'approved' });
+  assert.equal(uiHold({ path }), false);
+});
+
+test('planner: a merged-PR page that reaches the limit is unread, not complete (Codex r1 on #954)', () => {
+  const asked = [];
+  const gh = rows => ({ json: args => { if (args[0] === 'pr') asked.push(args[args.indexOf('--limit') + 1]); return fakeGh({ issues: d7w, merged: rows }).json(args); } });
+  const full = Array.from({ length: 3 }, (_, i) => ({ number: 2000 + i, body: 'không có việc' }));
+  const units = workUnits({ turns: [], prs: [], issues: quotaIssues(gh(full), { hold: false, limit: 3 }) });
+  assert.equal(units.find(u => u.item === 713).skip, 'chưa đọc được PR đã merge', 'a full page may hide the PR that named #713');
+  assert.deepEqual(units.filter(u => u.ready).map(u => u.item), [960], 'incidents still go');
+  assert.equal(quotaIssues(gh(full.slice(0, 2)), { hold: false, limit: 3 }).find(i => i.number === 713).startBlock, null);
+  quotaIssues(gh([]), { hold: false });
+  assert.equal(asked.at(-1), String(mergedLimit));
+  assert.ok(mergedLimit >= 1000, 'well above the 517 merged PRs of 28.11');
+  // The tick's incident refresh skips the merged read; incidents are never blocked by it.
+  const before = asked.length;
+  const live = workUnits({ turns: [], prs: [], issues: quotaIssues(gh([]), { hold: false, readMerged: false }) });
+  assert.equal(asked.length, before);
+  assert.deepEqual(live.filter(u => u.ready && u.incident).map(u => u.item), [960]);
+});
+
+// BT1 step 0 (owner 28.11.2026): while 15 or more PRs are open the plan holds only work in progress,
+// incidents and safety issues; no issue-only unit starts.
+test('drain: at 15 open PRs no new issue-only item starts; in-progress PRs, incidents and safety still go', () => {
+  assert.equal(drainAt, 15);
+  const open = n => Array.from({ length: n }, (_, i) => prOf(300 + i));
+  const turns = [turn(300, { area: 'feature' }), turn(301)];
+  // Codex r1 on #978: the safety issue and the P2 incident carry no 7-week label, and the list comes
+  // from the issue loader, so the exemption is tested on the path the plan really reads.
+  const raw = [task(101, [label7w, 'area:content']),task(960, ['incident']), task(961, ['safety']), task(962, ['incident', 'severity:P2']), task(963, ['area:feature'])];
+  const issues = quotaIssues(fakeGh({ issues: raw, merged: [] }), { hold: true });
+  assert.deepEqual(issues.map(i => i.number).sort(), [101, 960, 961, 962], 'the loader reads 7-week, incident and safety issues, nothing else');
+  assert.equal(issues.find(i => i.number === 961).startBlock, null, 'the UI hold does not stop a safety issue');
+  const busy = workUnits({ turns, prs: open(15), issues });
+  assert.equal(busy.find(u => u.item === 101).skip, 'đang dọn PR mở (15 ≥ 15)');
+  assert.equal(busy.find(u => u.item === 101).ready, false);
+  assert.deepEqual(busy.filter(u => u.ready).map(u => u.key), ['pr:300', 'pr:301', 'item:960', 'item:962', 'item:961'], 'loader order: incidents, then safety');
+  // The turn's plan list (its caller, collab-plan.mjs) carries the drain state next to the day's list.
+  const list = planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => issues });
+  assert.deepEqual(list.drain, { on: true, open: 15, at: 15 });
+  assert.equal(planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => { throw new Error('x'); } }).drain.on, true, 'a failed label read still drains');
+  assert.ok(!list.items.some(u => u.item === 101), 'no new item in the plan');
+  assert.match(list.note, /#101 \(đang dọn PR mở/);
+  // A morning list that names the new item does not pass.
+  const prep = checkPrep(['pr:300', 'item:101'], busy);
+  assert.equal(prep.ok, false);
+  assert.match(prep.reasons.join(), /item:101 đang giữ \(đang dọn PR mở/);
+  // Below 15 the item is ready again.
+  const calm = workUnits({ turns, prs: open(14), issues });
+  assert.equal(calm.find(u => u.item === 101).ready, true);
+  assert.equal(drainState(open(14)).on, false);
+  assert.equal(drainState(null).on, false);
 });
