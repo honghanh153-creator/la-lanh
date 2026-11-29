@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
-import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, workUnits } from './collab-quota.mjs';
+import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, safetyLabel, serious, unitKey, urgentItems, workUnits } from './collab-quota.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
@@ -51,8 +51,12 @@ const waitsOnClaude = (o, opts) => ['claude-fix', 'hold'].includes(prTurn(o, { .
 export const personaFixLabel = 'persona-fix';
 const has = (p, name) => (p.labels ?? []).some(l => (l.name ?? l) === name);
 // Trial 18–19.11: Daily-lane PRs rank after the 7-week plan and before the rest (owner 17.11).
-export const fileRank = p => (has(p, 'incident') ? 3 : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0);
-const fileOrder = prs => sortByPriority(prs).sort((a, b) => fileRank(b) - fileRank(a) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
+// #978 follow-up (R7: incidents and safety work go first): a `safety` label on the PR, or a PR doing
+// an item issue that is urgent by its own labels (`items`, from urgentItems), ranks with incidents.
+// Before, the issue's safety label reached the plan only after this gate had held its PR.
+export const fileRank = (p, items = new Set()) => (has(p, 'incident') || has(p, safetyLabel) || items.has(workRef(p.body)) ? 3
+  : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0);
+const fileOrder = (prs, items) => sortByPriority(prs).sort((a, b) => fileRank(b, items) - fileRank(a, items) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
 
 export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}) {
   const mine = new Set(prFiles(pr));
@@ -69,13 +73,13 @@ export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}
   // #729 (L04, due 20.11) was approved at 16:06 and waited all evening behind #753, which had not
   // passed its check yet. Its own turn is read without the file gate (open: []).
   if (prTurn(pr, { dropped, ...opts, open: [] }).turn === 'merge') return null;
-  const order = fileOrder([pr, ...shared]);
+  const order = fileOrder([pr, ...shared], opts.urgentItems);
   return order.slice(0, order.indexOf(pr)).find(o => !waitsOnClaude(o, { dropped, ...opts }))?.number ?? null;
 }
 
 // L25: the dispute state is read by default, so the review command (codex-review.mjs) routes the
 // same way as the tick and the merge gate (Codex 15.11: a caller without it refused after a decision).
-export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes } = {}) {
+export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes, urgentItems: items } = {}) {
   const head = pr.headRefOid;
   const out = (turn, reason, extra = {}) => ({ number: pr.number, title: pr.title, area: classifyArea(pr), head, base: pr.baseRefName, tip: isSha(pr.baseTipOid) ? pr.baseTipOid : null, turn, reason, files: prFiles(pr), bodyHash: bodyHash(pr.body),
     source: gateValue(pr.body, 'G1') || null, userSees: userSees(pr.body), item: workRef(pr.body), ...extra });
@@ -90,7 +94,7 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   if (disputes[pr.number]?.hold) return out('hold', disputes[pr.number].hold);
   if (dropped.includes(pr.number)) return out('hold', 'owner bỏ khỏi plan hôm nay');
   if (pr.baseRefName !== integration) return out('hold', `xếp chồng trên ${pr.baseRefName}`);
-  const blocker = fileBlocker(pr, open, { dropped, preflight, baseFiles, disputes, probes });
+  const blocker = fileBlocker(pr, open, { dropped, preflight, baseFiles, disputes, probes, urgentItems: items });
   if (blocker) return out('hold', `chờ PR #${blocker} cùng file`);
   // A conflict needs Claude at any stage: on 02.11 an approved PR in conflict kept every tick on a
   // refused merge for three hours, and checking or reviewing a head that cannot merge wastes the run (K24).
@@ -185,11 +189,13 @@ export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssue
   const drops = dropSet(plan, prs, dayPath, d);
   d = readJson(dayPath, d);
   const all = drops.keys;
-  const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), all);
   const droppedKeys = d.plannedKeys.filter(k => all.has(k));
   const dropKey = droppedKeys.sort().join(',');
   if (!dropKey || d.replannedFor === dropKey) return null;
-  const units = workUnits({ turns, prs, issues: issues() }).filter(u => !all.has(u.key));
+  // One read of the issues serves the file gate and the units (#978 follow-up).
+  const found = issues();
+  const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: found }), all);
+  const units = workUnits({ turns, prs, issues: found }).filter(u => !all.has(u.key));
   const keep = d.plannedKeys.filter(k => !all.has(k));
   // Every kept selection keeps its original entry and class; only replacements are classified
   // now (Codex r2/r3 on #544).
@@ -211,11 +217,19 @@ export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssue
   return { added: added.map(u => u.key) };
 }
 
-export function turnsFor(prs, options = {}) {
+// `issues`: the open issues read by issueFacts (null or missing: no issue makes a PR urgent).
+export function turnsFor(prs, { issues, ...options } = {}) {
   const preflight = options.preflight ?? readPreflight();
   const disputes = options.disputes ?? disputeView();
   const probes = options.probes ?? probeView();
-  return sortByPriority(prs).map(pr => withRepeatNote(prTurn(pr, { ...options, open: prs, preflight, disputes, probes }), pr));
+  const items = urgentItems(issues);
+  return sortByPriority(prs).map(pr => withRepeatNote(prTurn(pr, { ...options, open: prs, preflight, disputes, probes, urgentItems: items }), pr));
+}
+// #978 follow-up: the incident, safety and 7-week issues, read once per pass before turnsFor so the
+// file gate sees an item issue's own labels. A failed read is logged and returns null: the pass
+// then grants no urgency from issues (fail safe), the way the tick's incident refresh already did.
+export function issueFacts(gh, log = () => {}) {
+  try { return quotaIssues(gh, { readMerged: false }); } catch (error) { log(`incident refresh failed, planned incidents only: ${clean(error.message, 200)}`); return null; }
 }
 
 // Owner order: finish every content PR before privacy, and privacy before features.
@@ -246,10 +260,13 @@ export const laneOrder = ['incident', 'plan7w', 'daily', 'process'];
 export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new Set(), starved = {} }) {
   const byNumber = new Map(prs.map(p => [p.number, p]));
   const labelled = (t, name) => (byNumber.get(t.number)?.labels ?? []).some(l => (l.name ?? l) === name);
+  // #978 follow-up: a PR labelled `safety` or a serious incident is incident-lane work by its own
+  // labels, also when the issue read failed or the PR names no item.
+  const urgentPr = t => labelled(t, safetyLabel) || serious(byNumber.get(t.number)?.labels);
   const laneOf = new Map();
   for (const t of live) {
     const key = unitKey(t);
-    laneOf.set(t, incidentKeys.has(key) ? 'incident' : kept.has(key) || labelled(t, label7w) || labelled(t, personaFixLabel) ? 'plan7w'
+    laneOf.set(t, incidentKeys.has(key) || urgentPr(t) ? 'incident' : kept.has(key) || labelled(t, label7w) || labelled(t, personaFixLabel) ? 'plan7w'
       : labelled(t, dailyLaneLabel) ? 'daily' : 'process');
   }
   const rank = t => areaOrder.indexOf(t.area);
@@ -413,7 +430,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       let plan = readPlanStatus(gh, now);
       if (plan.state === 'not-made') {
         const prs = gh.openPrs();
-        const turns = turnsFor(prs, { baseFiles: gh.compareFiles });
+        const turns = turnsFor(prs, { baseFiles: gh.compareFiles, issues: issueFacts(gh, log) });
         measure(prs, turns);
         // Progress is items done / items picked (owner 12.11.2026): remember what was picked.
         // L11: the items picked are recorded now, so a PR body edited later cannot change the count.
@@ -432,7 +449,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         if (plan.state === 'closed') { show({ status: plan.state, turns: [] }); return { status: plan.state }; }
         const prs = gh.openPrs();
         const drops = dropSet(plan, prs, dayPath, day);
-        const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), drops.keys);
+        const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: issueFacts(gh, log) }), drops.keys);
         measure(prs, turns);
         show({ status: plan.state, turns });
         tell({ turns, comments: plan.comments });
@@ -448,7 +465,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       catch (error) { log(`claim prune failed: ${clean(error.message, 200)}`); }
       const drops = dropSet(plan, prs, dayPath, day);
       const gone = drops.keys;
-      const turns = applyDrops(ciRechecks(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), prs, { ci: ciStatus, seen: recheckedKeys(now.date), log }), gone);
+      // #978 follow-up: the issues are read before the file gate and serve the incident refresh below.
+      const facts = issueFacts(gh, log);
+      const turns = applyDrops(ciRechecks(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: facts }), prs, { ci: ciStatus, seen: recheckedKeys(now.date), log }), gone);
       // Labels follow the final turns, after a green CI re-run may have moved a PR to claude-check.
       try { if (gh.raw) syncStatusLabels(gh, prs, turns); } catch (error) { log(`status labels: ${String(error.message ?? error).slice(0, 200)}`); }
       // #253: the scheduled tick samples the flow metric and owns the buffer top-up, so the
@@ -463,9 +482,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       const dayNow = readJson(dayPath, day);
       // Codex r5 on #544: a serious incident opened after the plan also goes first; the day's
       // selections and drops stay as they are. A failed read keeps the planned incidents only.
-      let liveIncidents = [];
-      try { liveIncidents = workUnits({ turns, prs, issues: quotaIssues(gh, { readMerged: false }) }).filter(u => u.ready && u.incident).map(u => u.key); }
-      catch (error) { log(`incident refresh failed, planned incidents only: ${clean(error.message, 200)}`); }
+      const liveIncidents = facts ? workUnits({ turns, prs, issues: facts }).filter(u => u.ready && u.incident).map(u => u.key) : [];
       const incidentKeys = new Set([...(dayNow.incidentKeys ?? []), ...liveIncidents]);
       const kept = new Set(dayNow.planned7wKeys ?? []);
       // A dropped item is not worked, even through another PR that names it (Codex r2 on #544).
@@ -639,7 +656,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // #158/#159: after merges, checks or reviews the queue and buffer are read again, so the
       // top-up describes what is left now, not the list fetched before this run's work.
       const left = done.length ? gh.openPrs() : prs;
-      const leftTurns = done.length ? applyDrops(turnsFor(left, { dropped: dropSet(plan, left, null, readJson(dayPath, day)).prs, baseFiles: gh.compareFiles }), gone) : turns;
+      const leftTurns = done.length ? applyDrops(turnsFor(left, { dropped: dropSet(plan, left, null, readJson(dayPath, day)).prs, baseFiles: gh.compareFiles, issues: facts }), gone) : turns;
       const buffer = done.length ? queueTopUp(wipCount(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, now.date) }), { drain: drainState(left) }) : startBuffer;
       writeJson(join(stateDir, 'claude-queue.json'), {
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
@@ -718,7 +735,7 @@ export function planTurns(gh, now) {
   const plan = readPlanStatus(gh, now);
   const prs = gh.openPrs();
   const drops = dropSet(plan, prs, null, readJson(dayStatePath((now ?? vnNow()).date), {}));
-  return { plan, prs, turns: applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), drops.keys) };
+  return { plan, prs, turns: applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: issueFacts(gh) }), drops.keys) };
 }
 
 // S8 (retro 08.11, K35): one open ops-alert per subject. A repeat becomes a comment on the open

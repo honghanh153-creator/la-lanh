@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-loop-'));
 const trust = await import('./collab-trust.mjs');
-const { checksPerTick, ciFailAtHead, copyBatchAttempts, fileBlocker, laneStarveTicks, laneWork, nextStarved, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
+const { checksPerTick, ciFailAtHead, copyBatchAttempts, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
 const preflightMod = await import('./collab-preflight.mjs');
 const { renderBoard } = await import('./collab-status.mjs');
 const { committedTurns, copyReview, planMax, planMin, planState, renderPlan } = await import('./collab-plan.mjs');
@@ -1837,6 +1837,66 @@ test('review 16.11: inside a group an incident, then 7-week and persona-fix PRs 
   assert.equal(fileBlocker(older, [older, persona]), 702, 'the ordinary PR waits for it');
   assert.equal(fileBlocker(persona, [older, persona, incident]), 703, 'an incident goes first of all');
   assert.equal(fileBlocker(incident, [older, persona, incident]), null);
+});
+
+// #978 follow-up (R7: incidents and safety work go first). On a shared file the PR doing a safety
+// issue, or a serious incident issue, goes first even when only the issue carries the label: the
+// issue facts reach the file gate through turnsFor, so the file gate and the lane order agree.
+// Missing facts and an incident marked severity:P2 grant nothing; a safety PR that cannot move
+// (draft, needs-owner, not the owner's, conflicting, dropped) never holds the other one.
+// Case shapes from Anti's host check of #978 (anti978-producer-20261129); this code is Claude's.
+test('R7 follow-up: the item issue’s safety label puts its PR first on a shared file; missing facts, a P2 incident or a PR that cannot move change nothing', () => {
+  const app = [{ path: 'apps/web/src/app/page.tsx' }];
+  const head = n => String(n).padStart(40, '0');
+  const safe = (extra = {}) => pr({ number: 1, createdAt: '2026-11-20T00:00:00Z', headRefOid: head(1), files: app, comments: [], body: `${goodBody}\nViệc: #1001`, ...extra });
+  const plan = pr({ number: 2, createdAt: '2026-11-10T00:00:00Z', headRefOid: head(2), labels: [{ name: 'ke-hoach-7-tuan' }], files: app, comments: [] });
+  const issue = labels => [{ number: 1001, title: 'việc 1001', labels: labels.map(name => ({ name })), body: '## Tiêu chí đạt\n- AC1 làm được\n' }];
+  const turns = (open, opts = {}) => new Map(turnsFor(open, { disputes: {}, preflight: {}, probes: new Map(), ...opts }).map(t => [t.number, t]));
+  // Without issue facts the 7-week PR goes first, as before.
+  for (const [why, opts] of [['no facts', {}], ['facts unread', { issues: null }], ['issue not listed', { issues: [] }], ['P2 incident', { issues: issue(['incident', 'severity:P2']) }]]) {
+    const t = turns([safe(), plan], opts);
+    assert.equal(t.get(1).reason, 'chờ PR #2 cùng file', why);
+    assert.equal(t.get(2).turn, 'claude-check', why);
+  }
+  for (const labels of [['safety', 'area:ops'], ['incident']]) {
+    const t = turns([safe(), plan], { issues: issue(labels) });
+    assert.equal(t.get(1).turn, 'claude-check', `${labels}: the urgent PR is not held`);
+    assert.equal(t.get(2).reason, 'chờ PR #1 cùng file', `${labels}: the 7-week PR waits for it`);
+  }
+  assert.equal(fileRank(safe(), new Set([1001])), 3);
+  assert.equal(fileRank(safe()), 0);
+  assert.equal(fileRank(pr({ labels: [{ name: 'safety' }] })), 3, 'a safety label on the PR itself counts');
+  // A safety PR that cannot move releases the other PR.
+  for (const [why, p, opts] of [
+    ['draft', safe({ isDraft: true }), {}], ['needs-owner', safe({ labels: [{ name: 'needs-owner' }] }), {}], ['not the owner’s', safe({ isCrossRepository: true }), {}],
+    ['conflicting', safe({ mergeable: 'CONFLICTING' }), {}], ['dropped', safe(), { dropped: [1] }],
+  ]) assert.equal(turns([p, plan], { issues: issue(['safety']), ...opts }).get(2).turn, 'claude-check', why);
+});
+
+test('R7 follow-up: laneWork puts a PR labelled safety or serious incident in the incident lane by its own labels; a P2 incident stays in the process lane', () => {
+  const t = (number, turn = 'claude-check') => ({ number, turn, area: 'content', key: `pr:${number}` });
+  const prs = [{ number: 2, labels: [{ name: 'ke-hoach-7-tuan' }] }, { number: 1, labels: [{ name: 'safety' }] }, { number: 3, labels: [{ name: 'incident' }] },
+    { number: 4, labels: [{ name: 'incident' }, { name: 'severity:P2' }] }];
+  const plan = laneWork({ live: [t(4), t(2), t(1), t(3)], prs });
+  assert.deepEqual(plan.work.map(x => x.number), [1, 3, 2, 4]);
+  assert.deepEqual(plan.work.map(plan.lane), ['incident', 'incident', 'plan7w', 'process']);
+});
+
+test('R7 follow-up: the tick reads issue facts before the file gate, so the PR doing a safety issue is checked first', () => {
+  const date = '2026-11-29';
+  const app = [{ path: 'apps/web/src/app/page.tsx' }];
+  const head = n => String(n).padStart(40, '0');
+  const open = [
+    pr({ number: 2, createdAt: '2026-11-10T00:00:00Z', headRefOid: head(2), labels: [{ name: 'ke-hoach-7-tuan' }], files: app, comments: [] }),
+    pr({ number: 1, createdAt: '2026-11-20T00:00:00Z', headRefOid: head(1), files: app, comments: [], body: `${goodBody}\nViệc: #1001` }),
+  ];
+  const base = plannedGh(open, date);
+  const safety = { number: 1001, title: 'việc 1001', labels: [{ name: 'safety' }], body: '## Tiêu chí đạt\n- AC1 làm được\n' };
+  const gh = { ...base, json: args => (args[0] === 'issue' && args[1] === 'list' && args.includes('safety') ? [safety] : base.json(args)) };
+  const checked = [];
+  tick({ gh, now: { date, hour: 11, minute: 5 }, merge: () => ({}), check: n => { checked.push(n); return { status: 'FAIL' }; }, review: () => ({ status: 'posted' }) });
+  assert.equal(checked[0], 1, 'the safety PR is checked first');
+  assert.ok(!checked.includes(2), 'the 7-week PR waits for it on the shared file');
 });
 
 test('#581: each repair-waiting state releases a newer PR on a shared file, with no 7-week label involved', () => {
