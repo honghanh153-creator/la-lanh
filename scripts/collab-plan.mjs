@@ -37,23 +37,29 @@ export function copyReview(files = []) {
 
 export const committedTurns = turns => turns.filter(t => t.turn !== 'hold').slice(0, planMax);
 
-export function planState(now, comments = []) {
-  const at = minutes(now);
-  const plan = comments.filter(c => isTrusted(c) && String(c.body ?? '').includes(planMarker(now.date))).at(-1);
-  if (at < planOpensAt || at >= lastStartAt) return { state: 'closed', plan: plan ?? null, dropped: [] };
-  if (!plan) return { state: 'not-made', plan: null, dropped: [] };
+// Owner replies to today's plan: trusted, newer than the plan, not written by an agent script. Read
+// at any hour, so a run that started before 23:35 still sees a later `Giữ` or `Bỏ #N` (Codex on #983).
+export function ownerReplies(now, comments = []) {
+  const plan = comments.filter(c => isTrusted(c) && String(c.body ?? '').includes(planMarker(now.date))).at(-1) ?? null;
   let action = null;
   const dropped = new Set();
-  for (const c of comments) {
-    // Owner replies only: trusted, newer than today's plan, and not written by an agent script.
+  for (const c of plan ? comments : []) {
     if (!isTrusted(c) || String(c.createdAt) <= String(plan.createdAt) || String(c.body ?? '').includes(agentMarker)) continue;
     const reply = parseOwnerReply(c.body);
     if (!reply) continue;
     reply.dropped.forEach(n => dropped.add(n));
     if (reply.action !== 'drop') action = reply.action;
   }
+  return { plan, action, dropped: [...dropped].sort((a, b) => a - b) };
+}
+
+export function planState(now, comments = []) {
+  const at = minutes(now);
+  const { plan, action, dropped } = ownerReplies(now, comments);
+  if (at < planOpensAt || at >= lastStartAt) return { state: 'closed', plan, dropped: [] };
+  if (!plan) return { state: 'not-made', plan: null, dropped: [] };
   const state = action === 'hold' ? 'held' : action === 'approve' ? 'open' : at >= autoStartAt ? 'open' : 'waiting';
-  return { state, reason: action ?? (state === 'open' ? 'auto-start' : 'waiting-owner'), plan, dropped: [...dropped].sort((a, b) => a - b) };
+  return { state, reason: action ?? (state === 'open' ? 'auto-start' : 'waiting-owner'), plan, dropped };
 }
 
 function copyLines(committed) {

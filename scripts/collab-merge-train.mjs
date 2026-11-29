@@ -2,13 +2,14 @@
 // author checks (a PASS counts only on the live tip), so each PR was synced, checked and often reviewed
 // again. The train takes the approved PRs, stacks them on the tip in a trial merge and runs the full
 // `pnpm check` once (one heavy job, R10: it holds the check lock). Green: integration is moved to the
-// exact tested commit in one normal push (never force; a moved tip rejects it), and each PR gets a
+// exact tested commit in one fast-forward push leased on the tested base (a moved tip rejects it), and each PR gets a
 // signed `train` PASS receipt for its head on that base, which the merge audit accepts. Red: prefixes
 // are bisected, the first car that turns the stack red gets a signed author-check FAIL (back to its
 // writer, claude-fix) and a green prefix still ships; the rest ride the next train. The bare tip is
 // tested before bisecting: a red tip proves nothing about the cars, so nobody is blamed (inconclusive).
 // The owner's `Giữ` / `Bỏ #N` on today's plan (the same drop set prTurn uses) is read at the input and
-// again with the PR heads right before the push; any change since the input stops the train.
+// again with the PR heads right before the push, at any hour; any change since the input stops the train.
+// After the push the publication is saved first, so a failed finish (merge log, retarget) is retried.
 // Known limit: cars are kept apart by file and shared parts, not by imports; the full check covers
 // behaviour. The train runs PR code on this Mac, so it stays off in CI mode (collab-cron.sh) until a
 // CI tester exists. Usage: LA_LANH_MERGE_TRAIN=1 node scripts/collab-merge-train.mjs [--dry-run]
@@ -19,7 +20,7 @@ import { activeReservation, withMergeLock } from './collab-reservation.mjs';
 import { afterMerge, mergeGate } from './collab-merge.mjs';
 import { checkBudgetMs, checkSource, prepareAuthorClone, runGroup, withCheckLock, withSystemPath, machineBusy, renderCheck } from './collab-check.mjs';
 import { checkSteps, failDetails, openCheckLog, waitForGuard } from './collab-check-log.mjs';
-import { readPlanStatus } from './collab-plan.mjs';
+import { ownerReplies, readPlanStatus } from './collab-plan.mjs';
 import { dropSet } from './collab-turn.mjs';
 import { bindReceipt, boundedTimeout, dayStatePath, integration, isShared, makeGh, readJson, signReceipt, sortByPriority, stateDir, trainManifest, trainResult, trainSeal, vnNow, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
@@ -50,16 +51,35 @@ export function trainCars(prs, { baseFiles, disputes } = {}) {
 }
 
 // What the owner said on today's plan: held (`Giữ`) and the dropped PR numbers (`Bỏ #N`, by PR or item).
+// Read at any hour (Codex on #983): a train that started before 23:35 still obeys a later `Giữ`.
 export function ownerStops(gh, prs, now = vnNow()) {
-  const plan = readPlanStatus(gh, now);
-  return { held: plan.state === 'held', dropped: dropSet(plan, prs, null, readJson(dayStatePath(now.date), {})).prs.sort((a, b) => a - b) };
+  const words = ownerReplies(now, readPlanStatus(gh, now).comments);
+  return { held: words.action === 'hold', dropped: dropSet(words, prs, null, readJson(dayStatePath(now.date), {})).prs.sort((a, b) => a - b) };
+}
+
+// A pushed train whose PRs are not all finished (merge log, retargeted children). Saved right after
+// the push, so a later read or write error cannot lose the publication; the next run finishes it.
+const pendingPath = () => join(stateDir, 'state', 'train-pending.json');
+export function finalizeTrain(record, { gh }) {
+  const merged = [], moved = [], pending = [];
+  for (const car of record.cars) {
+    let pr = null;
+    try { pr = gh.pr(car.number); } catch {}
+    // Unreadable is not moved: only a head that is known to differ stays out of the merged list.
+    if (!pr?.headRefOid) { pending.push(car.number); continue; }
+    if (pr.headRefOid !== car.head) { moved.push(car.number); continue; }
+    try { afterMerge(pr, { head: car.head, base: record.base }, { gh, extra: { train: record.sha } }); merged.push(car.number); } catch { pending.push(car.number); }
+  }
+  try { writeJson(pendingPath(), pending.length ? { ...record, cars: record.cars.filter(c => pending.includes(c.number)) } : null); } catch {}
+  return { status: pending.length ? 'finalization-pending' : 'merged', sha: record.sha, base: record.base, manifest: record.manifest, merged,
+    ...(moved.length ? { movedAfterPush: moved } : {}), ...(pending.length ? { pending } : {}) };
 }
 
 export function renderTrain({ head, base, tested, cars, others, receipt }) {
   return [
     `Merge train: PASS @ ${head}`,
     '',
-    `Tàu merge: PR này${others.length ? ` cùng ${others.map(n => `#${n}`).join(', ')}` : ''} được xếp trên \`${integration}\` @ \`${short(base)}\` và qua \`pnpm check\` một lần ở \`${short(tested)}\`. Bản chung được đưa tới đúng bản đã kiểm bằng push thường, không force.`,
+    `Tàu merge: PR này${others.length ? ` cùng ${others.map(n => `#${n}`).join(', ')}` : ''} được xếp trên \`${integration}\` @ \`${short(base)}\` và qua \`pnpm check\` một lần ở \`${short(tested)}\`. Bản chung chỉ được đưa tới đúng bản đã kiểm khi vẫn còn ở base đã thử (push tiến thẳng, không ghi đè).`,
     `Base đã thử: \`${integration}\` @ \`${short(base)}\`.`,
     '',
     trainSeal({ head, base, tested, cars, receipt }),
@@ -69,6 +89,12 @@ export function renderTrain({ head, base, tested, cars, others, receipt }) {
 export function runTrain({ gh = makeGh(), env = process.env, dryRun = false, run = execFileSync, group = runGroup, busy = machineBusy, waitGuard = waitForGuard, prepare = prepareAuthorClone, nowMs = Date.now, budget = () => checkBudgetMs({ auto: true, nowMs }), disputes, owner = prs => ownerStops(gh, prs, vnNow(new Date(nowMs()))) } = {}) {
   if (!trainOn(env)) return { status: 'off' };
   if (checkSource(env) === 'ci') return { status: 'off', reason: 'chế độ CI: tàu merge chạy code PR trên máy, chưa có bản đọc CI' };
+  const unfinished = readJson(pendingPath(), null);
+  if (unfinished?.sha) {
+    if (dryRun) return { status: 'would-finalize', sha: unfinished.sha, pending: unfinished.cars.map(c => c.number) };
+    const done = withMergeLock(() => finalizeTrain(unfinished, { gh }));
+    return { ...done, status: done.status === 'merged' ? 'finalized' : done.status };
+  }
   if (activeReservation(nowMs())) return { status: 'refused', reason: 'integration đang được giữ cho một PR' };
   const stops = prs => { try { const o = owner(prs); return Array.isArray(o?.dropped) ? o : null; } catch { return null; } };
   const open = gh.openPrs();
@@ -118,9 +144,11 @@ export function runTrain({ gh = makeGh(), env = process.env, dryRun = false, run
     };
     // Fresh PRs, or why the train must not move: owner words changed since the input, a car dropped,
     // a head or the tip moved, or a car no longer passes the gate.
+    // The drop set is read on the same PR list as at the input, kept cars refreshed (Codex on #983: an
+    // item drop that matched a car left out at the input must not read as a change).
     const recheck = kept => {
       const fresh = kept.map(c => gh.pr(c.number));
-      const now = stops(fresh);
+      const now = stops(open.map(p => fresh.find(f => f.number === p.number) ?? p));
       if (!now) return { stop: { status: 'refused', reason: 'không đọc được lời owner trên plan hôm nay' } };
       if (now.held || String(now.dropped) !== String(said.dropped)) return { stop: { status: 'held', reason: 'lời owner trên plan đã đổi trong lúc kiểm' } };
       const moved = fresh.filter((p, i) => p.headRefOid !== kept[i].headRefOid || p.baseTipOid !== tip || !mergeGate(p, { baseFiles: gh.compareFiles, disputes, train: true }).ok);
@@ -139,12 +167,19 @@ export function runTrain({ gh = makeGh(), env = process.env, dryRun = false, run
       // Receipts must be older than the merge for the audit, so the last read is after posting them.
       const last = recheck(kept);
       if (last.stop) return last.stop;
-      git(['push', '--quiet', 'origin', `${sha}:refs/heads/${integration}`], 120000);
-      // A head that moved after the push stays open with its new commits; only unmoved cars count as merged.
-      const after = kept.map(c => { try { return gh.pr(c.number); } catch { return null; } });
-      const done = kept.filter((c, i) => after[i]?.headRefOid === c.headRefOid);
-      for (const p of done) afterMerge(p, { head: p.headRefOid, base: tip }, { gh, extra: { train: sha } });
-      return { status: 'merged', sha, merged: done.map(p => p.number), ...(done.length < kept.length ? { movedAfterPush: kept.filter(c => !done.includes(c)).map(c => c.number) } : {}) };
+      // Compare-and-swap (Codex on #983): the lease names the tested base, so the push lands only while
+      // integration is still exactly `tip`. The stack is built on `tip` (checked below), so it is always a
+      // fast-forward, never a rewrite. A rejected push is re-read: it counts only if the remote is `sha`.
+      const remote = () => { try { return git(['ls-remote', 'origin', `refs/heads/${integration}`], 60000).split(/\s/)[0]; } catch { return null; } };
+      try {
+        git(['merge-base', '--is-ancestor', tip, sha]);
+        git(['push', '--quiet', `--force-with-lease=refs/heads/${integration}:${tip}`, 'origin', `${sha}:refs/heads/${integration}`], 120000);
+      } catch {
+        if (remote() !== sha) return { status: 'stale', reason: `${integration} không còn ở \`${short(tip)}\` lúc push, hoặc push lỗi` };
+      }
+      const record = { sha, base: tip, manifest, cars: kept.map(c => ({ number: c.number, head: c.headRefOid })), phase: 'pushed', at: new Date().toISOString() };
+      try { writeJson(pendingPath(), record); } catch {}
+      return finalizeTrain(record, { gh });
     });
     const log = result => { writeJson(join(stateDir, 'logs', `train-${short(tip)}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`), { tip, cars: cars.map(c => c.number), ...result, at: new Date().toISOString() }); return result; };
     try {
@@ -183,5 +218,5 @@ export function runTrain({ gh = makeGh(), env = process.env, dryRun = false, run
 if (isMain(import.meta.url)) {
   const result = runTrain({ dryRun: process.argv.includes('--dry-run') });
   process.stdout.write(`${JSON.stringify(result)}\n`);
-  process.exit(['merged', 'would-run', 'idle', 'off', 'held'].includes(result.status) ? 0 : 1);
+  process.exit(['merged', 'finalized', 'would-run', 'idle', 'off', 'held'].includes(result.status) ? 0 : 1);
 }

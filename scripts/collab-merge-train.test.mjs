@@ -209,3 +209,83 @@ test('a red tip on its own is inconclusive: nobody is blamed and nothing ships',
   assert.equal(gh.posts.length, 0, 'no FAIL receipt');
   assert.equal(w.originTip(), w.tip);
 });
+
+// Codex on #983 @3c403d0: a late Giữ, the drop universe, finalization after the push, exact-base CAS.
+test('an owner Giữ after 23:35, while the check runs, still stops the push before 23:59', () => {
+  const w = world({ 101: ['a'], 102: ['b'] });
+  const replies = [];
+  const gh = planGh(w.prs, replies);
+  let at = Date.parse('2026-11-28T16:30:00Z'); // 23:30 in Vietnam
+  const { opts } = deps(w, gh, { nowMs: () => at });
+  delete opts.owner;
+  const group = opts.group;
+  opts.group = (cmd, args, o) => { const r = group(cmd, args, o); if (args[0] === 'check') { at = Date.parse('2026-11-28T16:40:00Z'); replies.push('Giữ'); } return r; };
+  const result = runTrain(opts);
+  assert.equal(result.status, 'held', JSON.stringify(result));
+  assert.equal(w.originTip(), w.tip, 'integration did not move');
+});
+
+test('a drop by item number or a saved drop key is compared on the same PR list: no false hold', () => {
+  for (const [replies, saved] of [[['Bỏ #100'], []], [[], ['pr:111']]]) {
+    const w = world({ 111: ['a'], 112: ['b'], 113: ['c'] });
+    w.prs[0].body = '- Việc: #100';
+    trust.writeJson(trust.dayStatePath('2026-11-28'), { droppedKeys: saved });
+    const gh = planGh(w.prs, replies);
+    const { opts } = deps(w, gh, { nowMs: () => Date.parse('2026-11-28T02:00:00Z') });
+    delete opts.owner;
+    const result = runTrain(opts);
+    assert.equal(result.status, 'merged', JSON.stringify(result));
+    assert.deepEqual(result.merged, [112, 113]);
+  }
+  trust.writeJson(trust.dayStatePath('2026-11-28'), {});
+});
+
+test('after a successful push, an unreadable PR is pending, not moved, and a later run finishes it', () => {
+  const w = world({ 121: ['a'], 122: ['b'] });
+  const gh = fakeGh(w.prs);
+  const { opts } = deps(w, gh);
+  let pushed = false;
+  const run = opts.run;
+  opts.run = (cmd, args, o) => { const r = run(cmd, args, o); if (args.includes('push')) pushed = true; return r; };
+  const pr = gh.pr;
+  gh.pr = n => { if (pushed && n === 122) throw new Error('offline'); return pr(n); };
+  const result = runTrain(opts);
+  assert.equal(result.status, 'finalization-pending', JSON.stringify(result));
+  assert.equal(w.originTip(), result.sha, 'the push itself went through');
+  assert.deepEqual([result.base, result.merged, result.pending, result.movedAfterPush], [w.tip, [121], [122], undefined]);
+  assert.match(result.manifest, /^121@[0-9a-f]{40},122@[0-9a-f]{40}$/);
+  gh.pr = pr;
+  const again = runTrain(opts);
+  assert.equal(again.status, 'finalized', JSON.stringify(again));
+  assert.deepEqual(again.merged, [122]);
+  assert.ok(existsSync(join(trust.stateDir, 'logs', `merge-pr122-${w.heads[122].slice(0, 12)}.json`)));
+  assert.equal(runTrain({ ...opts, dryRun: true }).status, 'would-run', 'nothing is left pending');
+});
+
+test('a finalization error after the push is pending with the publication, not lost', () => {
+  const w = world({ 131: ['a'], 132: ['b'] });
+  const gh = fakeGh(w.prs);
+  const { opts } = deps(w, gh);
+  let pushed = false;
+  const run = opts.run;
+  opts.run = (cmd, args, o) => { const r = run(cmd, args, o); if (args.includes('push')) pushed = true; return r; };
+  const openPrs = gh.openPrs;
+  gh.openPrs = () => { if (pushed) throw new Error('rate limited'); return openPrs(); };
+  const result = runTrain(opts);
+  assert.equal(result.status, 'finalization-pending', JSON.stringify(result));
+  assert.deepEqual([result.sha, result.base, result.pending], [w.originTip(), w.tip, [131, 132]]);
+  gh.openPrs = openPrs;
+  assert.deepEqual(runTrain(opts).merged, [131, 132]);
+});
+
+test('the push asserts integration is still exactly the tested base (compare-and-swap)', () => {
+  const w = world({ 141: ['a'], 142: ['b'] });
+  const gh = fakeGh(w.prs);
+  const { opts } = deps(w, gh);
+  const run = opts.run;
+  // Integration moves to a commit the stack contains: a plain fast-forward push would still land.
+  opts.run = (cmd, args, o) => { if (args.includes('push')) execFileSync('/usr/bin/git', ['update-ref', 'refs/heads/collab/integration', w.heads[141]], { cwd: w.origin }); return run(cmd, args, o); };
+  const result = runTrain(opts);
+  assert.equal(result.status, 'stale', JSON.stringify(result));
+  assert.equal(w.originTip(), w.heads[141], 'the moved integration was not overwritten');
+});
