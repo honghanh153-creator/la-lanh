@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { changedIds, fitContext, handle, inScope, installRulesHook, metrics, projectRoots, r3Reason, recordRepeat, rulesHooks, verifyRulesHook } from './collab-rules-hook.mjs';
-import { rulesVersion, sheetPath } from './collab-rules.mjs';
+import { changedIds, fitContext, handle, maxContext, inScope, installRulesHook, metrics, projectRoots, r3Reason, recordRepeat, rulesHooks, verifyRulesHook } from './collab-rules-hook.mjs';
+import { parseRules, rulesVersion, sheetPath } from './collab-rules.mjs';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'collab-rules-hook.mjs');
 const sheet = readFileSync(sheetPath(), 'utf8');
@@ -241,4 +241,9 @@ test('rules hook: the context stays under the 10,000-character hook limit as the
   assert.match(out, /Bản rút gọn/);
   assert.match(out, /- R3 \(Mọi phiên Claude\): Không hỏi owner trong chat/);
   assert.equal(fitContext(sheet), sheet, 'today\'s sheet goes whole');
+  // The longest header (every row changed) plus a sheet at the limit still fits (#977: the owner's
+  // wording is kept whole, the limit leaves room for the header instead).
+  const ids = parseRules(sheet).rows.map(r => r.id).join(', ');
+  const longest = `Luật owner vừa đổi (bản ${'f'.repeat(16)} → ${'f'.repeat(16)}; dòng đổi: ${ids}). Áp dụng bản dưới đây từ bây giờ, kể cả cho việc đang làm.\n\n`;
+  assert.ok(longest.length + maxContext < 10000, String(longest.length + maxContext));
 });

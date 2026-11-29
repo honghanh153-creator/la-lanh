@@ -180,7 +180,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   if (!isOwnPr(pr)) return { status: 'refused', reason: 'PR không phải của owner hoặc từ fork' };
   const turn = prTurn(pr);
   if (turn.turn !== 'codex-review') return { status: 'refused', reason: `lượt hiện tại là ${turn.turn}: ${turn.reason}` };
-  // #977 AC3 (R1): a sync that left the patch, the files it loads and the shared parts unchanged
+  // #977 AC3 (R1): a sync that left the PR content and the base content unchanged (identical trees)
   // keeps the signed APPROVE with a new receipt and calls no Codex (collab-carry.mjs).
   const prior = reviewState(afterDecision(pr, disputeView()[pr.number])).last;
   let dir = null;
