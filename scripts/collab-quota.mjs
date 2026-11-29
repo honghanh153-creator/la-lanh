@@ -54,6 +54,14 @@ export const drainReason = d => `đang dọn PR mở (${d.open} ≥ ${d.at})`;
 // labelled `safety` is read by `quotaIssues` and is a unit in `workUnits`, with or without the 7-week label.
 export const safetyLabel = 'safety';
 export const drainExempt = labels => { const n = names(labels); return serious(labels) || n.includes('incident') || n.includes(safetyLabel); };
+// R7 (owner 16.11: incidents and safety work go first). #978 follow-up: a unit labelled `safety` (on
+// the PR or on its item issue) goes first and apart like a serious incident, also while the queue
+// drains; before, a standalone safety issue was admitted but 15 ordinary PRs took every seat. Being
+// drain-exempt is wider than being urgent: an incident marked `severity:P2` or lower is exempt only.
+export const urgent = labels => serious(labels) || names(labels).includes(safetyLabel);
+// The item issues whose own labels make the PRs doing them urgent (the file gate reads this before
+// it picks which PR holds a shared file). Unread facts (null) give an empty set: never more urgency.
+export const urgentItems = issues => new Set((issues ?? []).filter(i => urgent(i.labels)).map(i => i.number));
 // The criteria a PR claims, ranges included ("#714 AC1–AC5" names AC1 to AC5).
 export function claimedIds(body) {
   const ids = new Set(claimedCriteria(body));
@@ -130,7 +138,7 @@ export function workUnits({ turns, prs, issues }) {
     u.prs.push(t.number);
     u.turns.push(t);
     u.plan7w ||= labels.includes(label7w);
-    u.incident ||= serious(labels.map(name => ({ name })));
+    u.incident ||= urgent(labels);
     units.set(key, u);
   }
   const out = [...units.values()].map(u => ({ ...u, ready: u.turns.some(t => t.turn !== 'hold') }));
@@ -140,7 +148,7 @@ export function workUnits({ turns, prs, issues }) {
     if (named.has(i.number) || n.includes('needs-owner') || !issueCriteria(i.body).length) continue;
     if (!n.includes(label7w) && !drainExempt(i.labels)) continue;
     const block = i.startBlock ?? (drain.on && !drainExempt(i.labels) ? drainReason(drain) : null);
-    out.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: serious(i.labels), area: 'feature', title: i.title, ready: !block, start: !block, ...(block ? { skip: block } : {}) });
+    out.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: urgent(i.labels), area: 'feature', title: i.title, ready: !block, start: !block, ...(block ? { skip: block } : {}) });
   }
   return out;
 }
@@ -235,7 +243,8 @@ if (isMain(import.meta.url)) {
   try {
     const gh = makeGh();
     const prs = gh.openPrs();
-    const units = workUnits({ turns: turnsFor(prs, { baseFiles: gh.compareFiles }), prs, issues: quotaIssues(gh) });
+    const issues = quotaIssues(gh);
+    const units = workUnits({ turns: turnsFor(prs, { baseFiles: gh.compareFiles, issues }), prs, issues });
     const r = checkPrep(String(process.argv[at + 1] ?? '').split(',').filter(Boolean), units);
     process.stdout.write(`${JSON.stringify({ ok: r.ok, reasons: r.reasons, plan7w: r.items?.filter(u => u.plan7w).map(u => u.key), want: r.want })}\n`);
     process.exitCode = r.ok ? 0 : 3;
