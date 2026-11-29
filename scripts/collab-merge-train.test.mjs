@@ -1,7 +1,7 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -9,7 +9,7 @@ import * as trust from './collab-trust.mjs';
 import { renderCheck } from './collab-check.mjs';
 import { auditMerges, mergeGate } from './collab-merge.mjs';
 import { planTitle } from './collab-plan.mjs';
-import { runTrain, trainCars } from './collab-merge-train.mjs';
+import { onIntegration, runTrain, trainCars } from './collab-merge-train.mjs';
 import { freshUrl } from './collab-test-post.mjs';
 
 // Synthetic repo and PRs only: no real data, no network.
@@ -66,6 +66,7 @@ const fakeGh = prs => ({
 const deps = (w, gh, extra = {}) => {
   const checks = [];
   return { checks, opts: { gh, env: { LA_LANH_MERGE_TRAIN: '1' }, disputes: {}, owner: () => ({ held: false, dropped: [] }), busy: () => null, waitGuard: () => null, budget: () => 3600000,
+    landed: sha => { try { execFileSync('/usr/bin/git', ['merge-base', '--is-ancestor', sha, 'refs/heads/collab/integration'], { cwd: w.origin, stdio: 'ignore' }); return true; } catch { return false; } },
     prepare: (n, tip) => { const dir = join(w.root, `clone-${clock++}`); execFileSync('/usr/bin/git', ['clone', '-q', w.origin, dir]); execFileSync('/usr/bin/git', ['checkout', '-q', '--detach', tip], { cwd: dir }); return dir; },
     group: (cmd, args, { cwd }) => { if (args[0] !== 'check') return { status: 0 }; checks.push(cwd); return { status: existsSync(join(cwd, 'bad')) ? 1 : 0 }; },
     run: (cmd, args, o) => execFileSync(cmd, ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], o), ...extra } };
@@ -288,4 +289,96 @@ test('the push asserts integration is still exactly the tested base (compare-and
   const result = runTrain(opts);
   assert.equal(result.status, 'stale', JSON.stringify(result));
   assert.equal(w.originTip(), w.heads[141], 'the moved integration was not overwritten');
+});
+
+// Codex on #983 @102afdc: a pending record that cannot be read or written is never "no pending work".
+const pendingFile = () => join(trust.stateDir, 'state', 'train-pending.json');
+const clearPending = () => rmSync(pendingFile(), { recursive: true, force: true });
+
+test('a train record that cannot be written before the push stops the train: nothing is pushed', () => {
+  clearPending();
+  const w = world({ 151: ['a'], 152: ['b'] });
+  const gh = fakeGh(w.prs);
+  const { opts } = deps(w, gh);
+  const dir = join(trust.stateDir, 'state');
+  mkdirSync(dir, { recursive: true });
+  const group = opts.group;
+  // The state folder turns read-only once the check has run: the record before the push cannot be saved.
+  opts.group = (cmd, args, o) => { const r = group(cmd, args, o); if (args[0] === 'check') chmodSync(dir, 0o500); return r; };
+  let result;
+  try { result = runTrain(opts); } finally { chmodSync(dir, 0o700); clearPending(); }
+  assert.equal(result.status, 'refused', JSON.stringify(result));
+  assert.match(result.reason, /không ghi được bản ghi tàu trước khi push/);
+  assert.equal(w.originTip(), w.tip, 'integration did not move');
+});
+
+test('a record write that fails after the push is an explicit error with the publication; the next run finishes it', () => {
+  clearPending();
+  const w = world({ 161: ['a'], 162: ['b'] });
+  const gh = fakeGh(w.prs);
+  const { opts } = deps(w, gh);
+  const dir = join(trust.stateDir, 'state');
+  const run = opts.run;
+  opts.run = (cmd, args, o) => { const r = run(cmd, args, o); if (args.includes('push')) chmodSync(dir, 0o500); return r; };
+  let result;
+  try { result = runTrain(opts); } finally { chmodSync(dir, 0o700); }
+  assert.equal(result.status, 'unrecorded-publication', JSON.stringify(result));
+  assert.equal(w.originTip(), result.sha, 'the push went through');
+  assert.equal(result.base, w.tip);
+  assert.match(result.manifest, /^161@[0-9a-f]{40},162@[0-9a-f]{40}$/);
+  assert.deepEqual(result.cars.map(c => c.number), [161, 162]);
+  const again = runTrain(opts);
+  assert.equal(again.status, 'finalized', JSON.stringify(again));
+  assert.deepEqual(again.merged, [161, 162]);
+  assert.equal(runTrain({ ...opts, dryRun: true }).status, 'would-run', 'nothing is left pending');
+});
+
+test('an unreadable or malformed train record blocks new trains', () => {
+  for (const text of ['dir', '{', '{"sha":"x"}', '{"sha":"' + 'c'.repeat(40) + '","cars":"161"}']) {
+    clearPending();
+    const w = world({ 171: ['a'], 172: ['b'] });
+    const gh = fakeGh(w.prs);
+    mkdirSync(join(trust.stateDir, 'state'), { recursive: true });
+    if (text === 'dir') mkdirSync(pendingFile()); else writeFileSync(pendingFile(), text);
+    const result = runTrain(deps(w, gh).opts);
+    assert.equal(result.status, 'refused', `${text}: ${JSON.stringify(result)}`);
+    assert.match(result.reason, /bản ghi tàu dở/);
+    assert.equal(w.originTip(), w.tip, 'integration did not move');
+    assert.equal(gh.posts.length, 0);
+  }
+  clearPending();
+});
+
+test('a record left before the push is checked on the remote: not landed is cleared, landed is finished', () => {
+  clearPending();
+  const w = world({ 181: ['a'], 182: ['b'] });
+  const gh = fakeGh(w.prs);
+  const { opts } = deps(w, gh);
+  const cars = [{ number: 181, head: w.heads[181] }, { number: 182, head: w.heads[182] }];
+  trust.writeJson(pendingFile(), { sha: 'c'.repeat(40), base: w.tip, manifest: 'x', cars, phase: 'intent' });
+  const result = runTrain(opts);
+  assert.equal(result.status, 'merged', JSON.stringify(result));
+  assert.deepEqual(result.merged, [181, 182]);
+  // A crash right after a landed push: the record still says intent, the remote has the sha.
+  const w2 = world({ 191: ['a'], 192: ['b'] });
+  const gh2 = fakeGh(w2.prs);
+  const d2 = deps(w2, gh2).opts;
+  const g = (...args) => execFileSync('/usr/bin/git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: w2.origin, encoding: 'utf8' }).trim();
+  g('update-ref', 'refs/heads/collab/integration', w2.heads[191]);
+  trust.writeJson(pendingFile(), { sha: w2.heads[191], base: w2.tip, manifest: `191@${w2.heads[191]}`, cars: [{ number: 191, head: w2.heads[191] }], phase: 'intent' });
+  const done = runTrain(d2);
+  assert.equal(done.status, 'finalized', JSON.stringify(done));
+  assert.deepEqual(done.merged, [191]);
+  clearPending();
+});
+
+test('the remote check: the ref first, the compare only when integration moved on, an error is never a guess', () => {
+  const [sha, base, other] = ['1', '2', '3'].map(c => c.repeat(40));
+  const fake = (tip, status) => (cmd, args) => (cmd === 'gh' ? `${status}\n` : `${tip}\trefs/heads/collab/integration\n`);
+  assert.equal(onIntegration(sha, base, fake(sha)), true);
+  assert.equal(onIntegration(sha, base, fake(base)), false);
+  assert.equal(onIntegration(sha, base, fake(other, 'ahead')), true);
+  assert.equal(onIntegration(sha, base, fake(other, 'diverged')), false);
+  assert.throws(() => onIntegration(sha, base, fake(other, 'Not Found')), /compare/);
+  assert.throws(() => onIntegration(sha, base, () => { throw new Error('offline'); }), /offline/);
 });

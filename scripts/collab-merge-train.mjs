@@ -14,7 +14,7 @@
 // behaviour. The train runs PR code on this Mac, so it stays off in CI mode (collab-cron.sh) until a
 // CI tester exists. Usage: LA_LANH_MERGE_TRAIN=1 node scripts/collab-merge-train.mjs [--dry-run]
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { activeReservation, withMergeLock } from './collab-reservation.mjs';
 import { afterMerge, mergeGate } from './collab-merge.mjs';
@@ -22,7 +22,7 @@ import { checkBudgetMs, checkSource, prepareAuthorClone, runGroup, withCheckLock
 import { checkSteps, failDetails, openCheckLog, waitForGuard } from './collab-check-log.mjs';
 import { ownerReplies, readPlanStatus } from './collab-plan.mjs';
 import { dropSet } from './collab-turn.mjs';
-import { bindReceipt, boundedTimeout, dayStatePath, integration, isShared, makeGh, readJson, signReceipt, sortByPriority, stateDir, trainManifest, trainResult, trainSeal, vnNow, writeJson } from './collab-trust.mjs';
+import { bindReceipt, boundedTimeout, dayStatePath, integration, isSha, isShared, makeGh, readJson, repo, signReceipt, sortByPriority, stateDir, trainManifest, trainResult, trainSeal, vnNow, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
 export const trainOn = (env = process.env) => env.LA_LANH_MERGE_TRAIN === '1';
@@ -57,9 +57,30 @@ export function ownerStops(gh, prs, now = vnNow()) {
   return { held: words.action === 'hold', dropped: dropSet(words, prs, null, readJson(dayStatePath(now.date), {})).prs.sort((a, b) => a - b) };
 }
 
-// A pushed train whose PRs are not all finished (merge log, retargeted children). Saved right after
-// the push, so a later read or write error cannot lose the publication; the next run finishes it.
+// A train being published (phase 'intent', saved before the push) or pushed with PRs not all finished
+// (merge log, retargeted children). Codex on #983 @102afdc: a record that cannot be read or written is
+// never "no pending work": the write before the push must succeed or nothing is pushed, a failed write
+// after it is an explicit error, and an unreadable record blocks new trains until someone looks.
 const pendingPath = () => join(stateDir, 'state', 'train-pending.json');
+const savePending = value => { try { writeJson(pendingPath(), value); return null; } catch (error) { return String(error?.message ?? error).slice(0, 160); } };
+export function readPending() {
+  if (!existsSync(pendingPath())) return { record: null };
+  let record;
+  try { record = JSON.parse(readFileSync(pendingPath(), 'utf8')); } catch (error) { return { error: String(error?.message ?? error).slice(0, 160) }; }
+  if (record === null) return { record: null };
+  const shaped = isSha(record?.sha) && isSha(record?.base) && Array.isArray(record?.cars) && record.cars.every(c => Number.isInteger(c?.number) && isSha(c?.head));
+  return shaped ? { record } : { error: 'sai dạng' };
+}
+// Is `sha` on integration? The public ref first; the compare API only when integration moved on.
+// An error throws: the caller refuses rather than guess.
+export function onIntegration(sha, base, run = execFileSync) {
+  const tip = String(run('/usr/bin/git', ['ls-remote', `https://github.com/${repo}.git`, `refs/heads/${integration}`], { encoding: 'utf8', timeout: 60000 })).split(/\s/)[0];
+  if (tip === sha) return true;
+  if (tip === base) return false;
+  const status = String(run('gh', ['api', `repos/${repo}/compare/${sha}...${tip}`, '--jq', '.status'], { encoding: 'utf8', timeout: 60000 })).trim();
+  if (!['identical', 'ahead', 'behind', 'diverged'].includes(status)) throw new Error(`compare: ${status.slice(0, 40)}`);
+  return status === 'identical' || status === 'ahead';
+}
 export function finalizeTrain(record, { gh }) {
   const merged = [], moved = [], pending = [];
   for (const car of record.cars) {
@@ -70,9 +91,10 @@ export function finalizeTrain(record, { gh }) {
     if (pr.headRefOid !== car.head) { moved.push(car.number); continue; }
     try { afterMerge(pr, { head: car.head, base: record.base }, { gh, extra: { train: record.sha } }); merged.push(car.number); } catch { pending.push(car.number); }
   }
-  try { writeJson(pendingPath(), pending.length ? { ...record, cars: record.cars.filter(c => pending.includes(c.number)) } : null); } catch {}
-  return { status: pending.length ? 'finalization-pending' : 'merged', sha: record.sha, base: record.base, manifest: record.manifest, merged,
-    ...(moved.length ? { movedAfterPush: moved } : {}), ...(pending.length ? { pending } : {}) };
+  const unsaved = savePending(pending.length ? { ...record, phase: 'pushed', cars: record.cars.filter(c => pending.includes(c.number)) } : null);
+  return { status: unsaved ? 'unrecorded-publication' : pending.length ? 'finalization-pending' : 'merged', sha: record.sha, base: record.base, manifest: record.manifest, merged,
+    ...(moved.length ? { movedAfterPush: moved } : {}), ...(pending.length ? { pending } : {}),
+    ...(unsaved ? { cars: record.cars, reason: `không lưu được bản ghi tàu sau khi kết thúc PR (${unsaved}); lần sau có thể làm lại phần đã xong` } : {}) };
 }
 
 export function renderTrain({ head, base, tested, cars, others, receipt }) {
@@ -86,14 +108,24 @@ export function renderTrain({ head, base, tested, cars, others, receipt }) {
   ].join('\n');
 }
 
-export function runTrain({ gh = makeGh(), env = process.env, dryRun = false, run = execFileSync, group = runGroup, busy = machineBusy, waitGuard = waitForGuard, prepare = prepareAuthorClone, nowMs = Date.now, budget = () => checkBudgetMs({ auto: true, nowMs }), disputes, owner = prs => ownerStops(gh, prs, vnNow(new Date(nowMs()))) } = {}) {
+export function runTrain({ gh = makeGh(), env = process.env, dryRun = false, run = execFileSync, group = runGroup, busy = machineBusy, waitGuard = waitForGuard, prepare = prepareAuthorClone, landed = onIntegration, nowMs = Date.now, budget = () => checkBudgetMs({ auto: true, nowMs }), disputes, owner = prs => ownerStops(gh, prs, vnNow(new Date(nowMs()))) } = {}) {
   if (!trainOn(env)) return { status: 'off' };
   if (checkSource(env) === 'ci') return { status: 'off', reason: 'chế độ CI: tàu merge chạy code PR trên máy, chưa có bản đọc CI' };
-  const unfinished = readJson(pendingPath(), null);
-  if (unfinished?.sha) {
-    if (dryRun) return { status: 'would-finalize', sha: unfinished.sha, pending: unfinished.cars.map(c => c.number) };
-    const done = withMergeLock(() => finalizeTrain(unfinished, { gh }));
-    return { ...done, status: done.status === 'merged' ? 'finalized' : done.status };
+  const saved = readPending();
+  if (saved.error) return { status: 'refused', reason: `không đọc được bản ghi tàu dở ở ${pendingPath()} (${saved.error}); không chạy tàu mới tới khi đối chiếu xong` };
+  const unfinished = saved.record;
+  if (unfinished) {
+    if (dryRun) return { status: 'would-finalize', sha: unfinished.sha, phase: unfinished.phase, pending: unfinished.cars.map(c => c.number) };
+    const done = withMergeLock(() => {
+      // Saved before the push: finish it only if the push landed; clear it if it did not.
+      if (unfinished.phase === 'intent') {
+        let on;
+        try { on = landed(unfinished.sha, unfinished.base); } catch (error) { return { status: 'refused', reason: `không kiểm được tàu \`${short(unfinished.sha)}\` đã lên ${integration} chưa (${String(error?.message ?? error).slice(0, 120)})` }; }
+        if (!on) { const unsaved = savePending(null); return unsaved ? { status: 'refused', reason: `không xoá được bản ghi tàu chưa push (${unsaved})` } : null; }
+      }
+      return finalizeTrain(unfinished, { gh });
+    });
+    if (done) return { ...done, status: done.status === 'merged' ? 'finalized' : done.status };
   }
   if (activeReservation(nowMs())) return { status: 'refused', reason: 'integration đang được giữ cho một PR' };
   const stops = prs => { try { const o = owner(prs); return Array.isArray(o?.dropped) ? o : null; } catch { return null; } };
@@ -171,15 +203,22 @@ export function runTrain({ gh = makeGh(), env = process.env, dryRun = false, run
       // integration is still exactly `tip`. The stack is built on `tip` (checked below), so it is always a
       // fast-forward, never a rewrite. A rejected push is re-read: it counts only if the remote is `sha`.
       const remote = () => { try { return git(['ls-remote', 'origin', `refs/heads/${integration}`], 60000).split(/\s/)[0]; } catch { return null; } };
+      const record = { sha, base: tip, manifest, cars: kept.map(c => ({ number: c.number, head: c.headRefOid })), at: new Date().toISOString() };
+      // Durable before the push: a crash or a failed write after it still leaves this record to check.
+      const noIntent = savePending({ ...record, phase: 'intent' });
+      if (noIntent) return { status: 'refused', reason: `không ghi được bản ghi tàu trước khi push (${noIntent}); không push` };
       try {
         git(['merge-base', '--is-ancestor', tip, sha]);
         git(['push', '--quiet', `--force-with-lease=refs/heads/${integration}:${tip}`, 'origin', `${sha}:refs/heads/${integration}`], 120000);
       } catch {
-        if (remote() !== sha) return { status: 'stale', reason: `${integration} không còn ở \`${short(tip)}\` lúc push, hoặc push lỗi` };
+        if (remote() !== sha) {
+          const unsaved = savePending(null);
+          return { status: 'stale', reason: `${integration} không còn ở \`${short(tip)}\` lúc push, hoặc push lỗi${unsaved ? `; bản ghi tàu chưa xoá được (${unsaved}), lần sau đối chiếu lại` : ''}` };
+        }
       }
-      const record = { sha, base: tip, manifest, cars: kept.map(c => ({ number: c.number, head: c.headRefOid })), phase: 'pushed', at: new Date().toISOString() };
-      try { writeJson(pendingPath(), record); } catch {}
-      return finalizeTrain(record, { gh });
+      const unsaved = savePending({ ...record, phase: 'pushed' });
+      if (unsaved) return { status: 'unrecorded-publication', ...record, reason: `đã push nhưng không lưu được bản ghi tàu (${unsaved}); bản ghi trước khi push còn lại, lần sau đối chiếu và kết thúc` };
+      return finalizeTrain({ ...record, phase: 'pushed' }, { gh });
     });
     const log = result => { writeJson(join(stateDir, 'logs', `train-${short(tip)}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`), { tip, cars: cars.map(c => c.number), ...result, at: new Date().toISOString() }); return result; };
     try {
