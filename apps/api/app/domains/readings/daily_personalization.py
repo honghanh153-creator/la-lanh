@@ -90,6 +90,44 @@ SIGN_ELEMENTS = {
     "scorpio": 3,
     "pisces": 3,
 }
+# Date-only pool widening (#841 follow-up): a birth date alone gives 2-3 situations (sign, element,
+# modality), so a date-only reader met the same topic within three days on 58% of days. Each sign
+# gets one or two more angles of its own, chosen from groups the sign lacks, so every pool holds 4.
+# Each sentence waits in the copy registry as ``situation.sun.<sign>.<issue>``; pending = not used.
+SUN_EXTRA_ISSUES: dict[str, tuple[str, ...]] = {
+    "aries": (
+        "comparison-loop",
+        "too-many-open-loops",
+    ),
+    "taurus": (
+        "capacity-before-agreement",
+        "decision-fatigue",
+    ),
+    "gemini": (
+        "quick-reply",
+        "missing-context",
+    ),
+    "cancer": (
+        "name-the-need",
+        "avoid-small-conflict",
+    ),
+    "leo": ("comparison-loop",),
+    "virgo": ("decision-fatigue",),
+    "libra": ("decision-fatigue",),
+    "scorpio": (
+        "defend-old-choice",
+        "missing-context",
+    ),
+    "sagittarius": ("repair-reply",),
+    "capricorn": ("comparison-loop",),
+    "aquarius": (
+        "changed-plan",
+        "specific-feedback",
+    ),
+    "pisces": ("avoid-small-conflict",),
+}
+
+
 BODY_DOMAINS = {
     "sun": ReadingDomain.CORE,
     "moon": ReadingDomain.EMOTIONS,
@@ -228,7 +266,145 @@ REGISTRY_PAIR_RULES: tuple[RegistryPairRule, ...] = (
     RegistryPairRule(
         frozenset({"moon", "venus"}), "tense", "name-the-need", "situation.pair.moon-venus.tense"
     ),
+    # Group "self-judgment" (comparison-loop, perfect-before-start): eligible on 19% of
+    # persona-days. Frequent tense Sun contacts read as measuring oneself against others, and
+    # Pluto on Mercury as polishing words before letting them go.
+    RegistryPairRule(
+        frozenset({"chiron", "sun"}), "tense", "comparison-loop", "situation.pair.chiron-sun.tense"
+    ),
+    RegistryPairRule(
+        frozenset({"pluto", "sun"}), "tense", "comparison-loop", "situation.pair.pluto-sun.tense"
+    ),
+    RegistryPairRule(
+        frozenset({"jupiter", "sun"}),
+        "tense",
+        "comparison-loop",
+        "situation.pair.jupiter-sun.tense",
+    ),
+    RegistryPairRule(
+        frozenset({"mercury", "pluto"}),
+        "tense",
+        "perfect-before-start",
+        "situation.pair.mercury-pluto.tense",
+    ),
+    # Group "overload": decision-fatigue (8%) and capacity-before-agreement (7%) were thin. Tense
+    # Mars contacts with Uranus, Neptune and the Sun read as drive pulled in too many directions.
+    RegistryPairRule(
+        frozenset({"mars", "uranus"}),
+        "tense",
+        "too-many-open-loops",
+        "situation.pair.mars-uranus.tense",
+    ),
+    RegistryPairRule(
+        frozenset({"mars", "neptune"}),
+        "tense",
+        "decision-fatigue",
+        "situation.pair.mars-neptune.tense",
+    ),
+    RegistryPairRule(
+        frozenset({"mars", "sun"}),
+        "tense",
+        "capacity-before-agreement",
+        "situation.pair.mars-sun.tense",
+    ),
+    # Group "friction": changed-plan (8%) was thin. Tense contacts of Uranus and Pluto with the
+    # Sun and Venus read as changing or holding on to a plan, and Sun-Venus as giving way.
+    RegistryPairRule(
+        frozenset({"sun", "uranus"}), "tense", "changed-plan", "situation.pair.sun-uranus.tense"
+    ),
+    RegistryPairRule(
+        frozenset({"uranus", "venus"}),
+        "tense",
+        "changed-plan",
+        "situation.pair.uranus-venus.tense",
+    ),
+    RegistryPairRule(
+        frozenset({"pluto", "venus"}),
+        "tense",
+        "defend-old-choice",
+        "situation.pair.pluto-venus.tense",
+    ),
+    RegistryPairRule(
+        frozenset({"sun", "venus"}),
+        "tense",
+        "avoid-small-conflict",
+        "situation.pair.sun-venus.tense",
+    ),
+    # Trines and sextiles (#841 follow-up): the most frequent cooperative transit contacts without
+    # a rule. Each reads as a strength that tips into a Daily situation, never as an event.
+    RegistryPairRule(
+        frozenset({"jupiter", "sun"}),
+        "coop",
+        "specific-feedback",
+        "situation.pair.jupiter-sun.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"jupiter", "mercury"}),
+        "coop",
+        "too-many-open-loops",
+        "situation.pair.jupiter-mercury.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"jupiter", "moon"}),
+        "coop",
+        "automatic-caretaking",
+        "situation.pair.jupiter-moon.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"sun", "uranus"}),
+        "coop",
+        "changed-plan",
+        "situation.pair.sun-uranus.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"moon", "pluto"}),
+        "coop",
+        "name-the-need",
+        "situation.pair.moon-pluto.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"moon", "saturn"}),
+        "coop",
+        "capacity-before-agreement",
+        "situation.pair.moon-saturn.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"neptune", "sun"}),
+        "coop",
+        "group-pressure",
+        "situation.pair.neptune-sun.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"neptune", "venus"}),
+        "coop",
+        "missing-context",
+        "situation.pair.neptune-venus.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"mars", "pluto"}),
+        "coop",
+        "defend-old-choice",
+        "situation.pair.mars-pluto.coop",
+    ),
 )
+
+
+def approved_sun_extras() -> dict[str, dict[str, object]]:
+    """Every extra Sun angle whose sentence is approved: its sign, issue, rank and the text served.
+
+    Part of the Daily content fingerprint (Codex P1 on #859): approving or revising one of these
+    sentences changes the renderer version, so a stored date-only note never re-renders with other
+    words under the same revision. Empty while every sentence is pending, so the fingerprint and
+    today's revisions stay as they are."""
+
+    found: dict[str, dict[str, object]] = {}
+    for sign, extras in SUN_EXTRA_ISSUES.items():
+        for order, issue in enumerate(extras):
+            copy_id = f"situation.sun.{sign}.{issue}"
+            text = approved_copy(copy_id)
+            if text:
+                found[copy_id] = {"sign": sign, "issue": issue, "order": order, "text": text}
+    return found
 
 
 def approved_registry_pairs() -> dict[str, dict[str, object]]:
@@ -259,6 +435,22 @@ def _registry_pair(bodies: frozenset[str], kind: str) -> tuple[str, str] | None:
         if rule.bodies == bodies and rule.kind == kind:
             text = approved_copy(rule.copy_id)
             return (rule.issue, text) if text else None
+    return None
+
+
+def _sky_situation(bodies: frozenset[str], kind: str) -> tuple[str, str] | None:
+    """(issue, tendency sentence) of a pair rule for a date-only sky contact, if one applies:
+    an existing ``PAIR_RULES`` entry (its approved sentences) or an approved registry rule."""
+
+    rule = next((rule for rule in PAIR_RULES if rule.bodies == bodies), None)
+    if rule is None:
+        return _registry_pair(bodies, kind)
+    if kind == "tense":
+        return rule.tension_issue, rule.tension_meaning
+    if kind == "coop":
+        return rule.cooperative_issue, rule.cooperative_meaning
+    if rule.conjunction_issue and rule.conjunction_meaning:
+        return rule.conjunction_issue, rule.conjunction_meaning
     return None
 
 
@@ -417,6 +609,36 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
                         (role_priority, 0, int(factor.strength * 4) - 2),
                     )
                 )
+            # More angles of the sign, once their sentence is approved, ranked below the modality.
+            shown = {key, element_key, modality_key}
+            for step, extra_key in enumerate(SUN_EXTRA_ISSUES.get(sign, ()), start=3):
+                sentence = approved_copy(f"situation.sun.{sign}.{extra_key}")
+                if sentence and extra_key not in shown:
+                    shown.add(extra_key)
+                    situations.append(
+                        SupportedSituation(
+                            extra_key,
+                            sentence,
+                            (factor.id,),
+                            f"extra-sun-{sign}-{extra_key}",
+                            (role_priority, 0, int(factor.strength * 4) - step),
+                        )
+                    )
+            # Today's sky against the Sun sign (date-only sky, switched on by the caller).
+            for code in plan.daily_variety.sky_contacts or ():
+                sky_body, sky_kind = code.split(":")
+                found = _sky_situation(frozenset({sky_body, "sun"}), sky_kind)
+                if found and found[0] not in shown:
+                    shown.add(found[0])
+                    situations.append(
+                        SupportedSituation(
+                            found[0],
+                            found[1],
+                            (factor.id,),
+                            f"sky-{sky_body}-{sky_kind}-sun-{sign}",
+                            (role_priority, 0, int(factor.strength * 4) - 6),
+                        )
+                    )
 
     for factor in plan.factors:
         if factor.kind not in {FactorKind.NATAL_ASPECT, FactorKind.TRANSIT_CONTACT}:
