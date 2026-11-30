@@ -1,0 +1,19 @@
+{
+ "id": "L96",
+ "title": "Kết quả gọi Codex chỉ được ghi khi còn đúng lượt đã xin (cùng thế hệ trạng thái): một kết quả thành công đến muộn không xóa giờ chờ hết lượt mới hơn, giờ thử lại hay lượt thử của người khác",
+ "from": "Yêu cầu sửa r6 #949 30.11 (result-generation, P1)",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-agents.test.mjs",
+  "name": "agents r6: a late success never clears a newer limit, its reset or its probe; both orders; probe recovery"
+ },
+ "caller": {
+  "file": "scripts/codex-review.mjs",
+  "contains": "noteCallResult('codex', { ok: result.status === 'ok', slot"
+ },
+ "closedBy": {
+  "pr": 949
+ }
+}
