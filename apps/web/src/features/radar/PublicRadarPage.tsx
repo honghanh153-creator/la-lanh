@@ -9,6 +9,7 @@ import {
   declineRadarInvite,
   getPublicRadarInvite,
   getRadarConsentOptions,
+  isAcknowledgedRefusal,
   type PublicRadarInvite,
   type RadarConsentOptions,
   type RadarInviteFirstSentence,
@@ -20,6 +21,7 @@ import "./radar.css";
 import { RadarFlowSteps } from "./RadarFlowSteps";
 import { radarVoiceLabel, RADAR_PENDING_REQUEST_KEY } from "./radarOptions";
 import { WithdrawSheet } from "./RadarReceivedPage";
+import { useRadarAcceptOutcome } from "./radarAcceptOutcome";
 import { adultBirthDate } from "./radarBirthDate";
 import { evictRadarReadings, isTerminalDenial } from "./radarReadingCache";
 
@@ -77,14 +79,15 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   const [consented, setConsented] = useState(false);
   const birthDate = adultBirthDate(day, month, year);
   const sentences = options.sentences;
+  const outcome = useRadarAcceptOutcome(invite.request_id);
   const accept = useMutation({
-    mutationFn: () => acceptRadarInviteWithDate(invite.request_id, birthDate ?? "", options.date_consent_version),
+    mutationFn: () => outcome.send(() => acceptRadarInviteWithDate(invite.request_id, birthDate ?? "", options.date_consent_version)),
     onSuccess: () => void navigate("/radar/receipt", { replace: true }),
   });
-  const invalid = accept.error instanceof ApiProblem && accept.error.status === 422;
-  // Only a 4xx answer proves the server refused before recording anything. A lost connection or a
-  // server error leaves the outcome unknown, so the page must not say nothing was recorded.
-  const refused = accept.error instanceof ApiProblem && accept.error.status >= 400 && accept.error.status < 500;
+  // Only a 4xx the server itself answered proves it refused before recording anything. Once one attempt
+  // ended without such an answer, a later refusal cannot clear it: the page keeps the way to check and withdraw.
+  const refused = !outcome.unknown && isAcknowledgedRefusal(accept.error);
+  const invalid = refused && accept.error instanceof ApiProblem && accept.error.status === 422;
   return <main className="matching-page radar-public">
     <header className="matching-header"><BrandMark /><span className="matching-signal"><LockKey /> link riêng</span></header>
     <RadarFlowSteps current={2} />
@@ -94,8 +97,8 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
       {(day || month || year) && !birthDate ? <p className="radar-field-help">Nhập một ngày hợp lệ của người từ 18 tuổi trở lên.</p> : null}
       <label className="consent-check"><input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" /><span>{sentences["recipient-consent"]}</span></label>
       {invalid ? <p className="matching-message" role="alert">Kiểm tra lại ngày sinh rồi thử lại nhé.</p> : null}
-      {accept.isError && !invalid && refused ? <p className="matching-message" role="alert">Radar chưa tính được. Lời đồng ý của bạn chưa được ghi lại. Bạn có thể thử lại.</p> : null}
-      {accept.isError && !refused ? <><p className="matching-message" role="alert">Chưa rõ Radar đã tính xong hay chưa. Có thể lời đồng ý của bạn đã được ghi lại. Bấm “Kiểm tra lại” để xem; nếu đã ghi, bạn rút lại được ngay ở đó.</p><button className="matching-secondary" onClick={recheck} type="button">Kiểm tra lại</button></> : null}
+      {refused && !invalid ? <p className="matching-message" role="alert">Radar chưa tính được. Lời đồng ý của bạn chưa được ghi lại. Bạn có thể thử lại.</p> : null}
+      {outcome.unknown ? <><p className="matching-message" role="alert">Chưa rõ Radar đã tính xong hay chưa. Có thể lời đồng ý của bạn đã được ghi lại. Bấm “Kiểm tra lại” để xem; nếu đã ghi, bạn rút lại được ngay ở đó.</p><button className="matching-secondary" onClick={recheck} type="button">Kiểm tra lại</button></> : null}
       <button className="matching-primary" disabled={!birthDate || !consented || accept.isPending} type="submit">{accept.isPending ? "Đang đọc lá số của hai bạn…" : "Đồng ý & bật Radar"}<ArrowRight /></button>
     </form>
     <p className="radar-field-help">{sentences["recipient-decline"]}</p>

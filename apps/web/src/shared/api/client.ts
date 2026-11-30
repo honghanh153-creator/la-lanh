@@ -483,6 +483,15 @@ export class ApiProblem extends Error {
   }
 }
 
+/**
+ * True only for a 4xx answer the server itself gave. SESSION_CHANGED is raised inside this client,
+ * also after a successful answer has been read, so it says nothing about what the server recorded.
+ * Lost connections, timeouts and 5xx are not refusals either.
+ */
+export function isAcknowledgedRefusal(error: unknown): error is ApiProblem {
+  return error instanceof ApiProblem && error.status >= 400 && error.status < 500 && error.code !== "SESSION_CHANGED";
+}
+
 export function isGuestSessionUnavailable(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const problem = error as { status?: unknown; code?: unknown };

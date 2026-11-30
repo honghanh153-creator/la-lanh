@@ -3,13 +3,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { ApiProblem, acceptRadarInvite, getCurrentRadarInvite, getSession, type RadarResult } from "../../shared/api/client";
+import { ApiProblem, acceptRadarInvite, getCurrentRadarInvite, getSession, isAcknowledgedRefusal, type RadarResult } from "../../shared/api/client";
 import { AppNav } from "../../shared/ui/AppNav";
 import { BrandMark } from "../../shared/ui/BrandMark";
 import { ReadingDisclaimer } from "../../shared/ui/ReadingDisclaimer";
 import "../matching/matching.css";
 import "./radar.css";
 import { RadarFlowSteps } from "./RadarFlowSteps";
+import { useRadarAcceptOutcome } from "./radarAcceptOutcome";
 import { formatRadarExpiry, radarVoiceLabel, RADAR_CONTEXT_OPTIONS, RADAR_PENDING_REQUEST_KEY } from "./radarOptions";
 import { NightSky } from "../../shared/ui/NightSky";
 
@@ -155,8 +156,9 @@ export function RadarContinuePage() {
   const session = useQuery({ queryKey: ["session", "radar-recipient"], queryFn: ({ signal }) => getSession(signal), enabled: Boolean(invite.data), retry: false });
   const requestId = invite.data?.request_id;
   useEffect(() => { setConsented(false); }, [requestId]);
+  const outcome = useRadarAcceptOutcome(requestId);
   const accept = useMutation({
-    mutationFn: () => acceptRadarInvite(requestId ?? ""),
+    mutationFn: () => outcome.send(() => acceptRadarInvite(requestId ?? "")),
     onSuccess: () => {
       sessionStorage.removeItem(RADAR_PENDING_REQUEST_KEY);
       void navigate("/radar/receipt", { replace: true });
@@ -167,13 +169,14 @@ export function RadarContinuePage() {
   if (!invite.data) return <main className="matching-page radar-public"><BrandMark /><section className="radar-public__card uv-empty"><div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/moon.webp" /></div><h1>Không tìm thấy lời mời đang chờ.</h1><p>Link có thể đã hết hạn, bị thu hồi hoặc được mở ở tab khác.</p><Link className="matching-primary" to="/radar">Về Radar</Link></section></main>;
   if (invite.data.request_id !== expectedRequestId) return <main className="matching-page radar-public"><BrandMark /><section className="radar-public__card uv-empty"><div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/moon.webp" /></div><h1>Đây là một lời mời khác.</h1><p>Đóng tab này và mở lại đúng link để tránh đồng ý nhầm người.</p><Link className="matching-primary" to="/radar">Về Radar</Link></section></main>;
   const missingSession = session.error instanceof ApiProblem && session.error.status === 401;
-  const chartMissing = accept.error instanceof ApiProblem && accept.error.status === 409;
-  const acceptMismatch = accept.error instanceof ApiProblem && accept.error.status === 422;
-  // Only a 4xx answer proves nothing was recorded; a lost connection or server error leaves it unknown.
-  const acceptRefused = accept.error instanceof ApiProblem && accept.error.status >= 400 && accept.error.status < 500;
+  // Only a 4xx the server itself answered proves nothing was recorded. Once one attempt ended without
+  // such an answer, a later refusal cannot clear it: the way to the received results stays on screen.
+  const acceptRefused = !outcome.unknown && isAcknowledgedRefusal(accept.error);
+  const chartMissing = isAcknowledgedRefusal(accept.error) && accept.error.status === 409;
+  const acceptMismatch = isAcknowledgedRefusal(accept.error) && accept.error.status === 422;
   const contextLabel = RADAR_CONTEXT_OPTIONS.find(([value]) => value === invite.data.context)?.[1] ?? "Một người";
   return <main className="matching-page radar-public radar-continue"><header className="matching-header"><BrandMark /><span className="matching-signal"><LockKey /> đồng ý riêng</span></header><RadarFlowSteps current={2} /><section className="radar-public__signal"><p className="eyebrow">Lời mời: {contextLabel.toLowerCase()}</p><h1>Đây đúng là lời mời bạn vừa mở?</h1><p>Radar chỉ dùng cho đúng lời mời này, với giọng “{radarVoiceLabel(invite.data.voice)}”. Ngày, giờ và nơi sinh của bạn không hiện trong kết quả và không gửi cho người mời.</p></section>
-    {session.isLoading ? <section aria-live="polite" className="radar-owner-refresh"><Sparkle className="matching-pulse" /><p>Đang kiểm tra chart trên thiết bị này…</p></section> : missingSession ? <section className="radar-public__card"><Sparkle /><h2>Tạo chart riêng trước</h2><p>Chưa cần tài khoản. Phiên khách tự hết hạn sau 30 ngày không hoạt động.</p><Link className="matching-primary" to="/consent">Tạo chart của mình <ArrowRight /></Link></section> : session.isError ? <section className="radar-public__card"><h2>Chưa kiểm tra được chart.</h2><p>Dữ liệu chưa được gửi. Kiểm tra mạng rồi thử lại.</p><button className="matching-primary" onClick={() => void session.refetch()} type="button">Thử lại</button></section> : <section className="radar-public__card"><ShieldCheck /><h2>Bạn chỉ đồng ý cho Lá đọc lá số của hai người</h2><ul><li>Lá so lá số của bạn với lá số người mời để viết phần đọc.</li><li>Không chia sẻ ngày, giờ, nơi sinh với người kia.</li><li>Không dùng Radar để xếp hạng, quảng cáo hoặc tìm người lạ.</li></ul><label className="consent-check"><input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" /><span>Tôi đồng ý dùng lá số của mình cho đúng lần Radar này. Tôi hiểu đây là nội dung để tự ngẫm, không phải lời khuyên để ra quyết định.</span></label>{chartMissing ? <p className="matching-message">Chart chưa đủ giờ và nơi sinh.</p> : null}{acceptMismatch ? <p className="matching-message">Lời mời đã thay đổi hoặc hết hạn. Mở lại link gốc để tiếp tục an toàn.</p> : null}{accept.isError && acceptRefused && !chartMissing && !acceptMismatch ? <p className="matching-message" role="alert">Radar chưa tính được. Lời đồng ý của bạn chưa được ghi lại. Bạn có thể thử lại.</p> : null}{accept.isError && !acceptRefused ? <><p className="matching-message" role="alert">Chưa rõ Radar đã tính xong hay chưa. Có thể lời đồng ý của bạn đã được ghi lại. Mở “Kết quả bạn đã nhận” để xem; nếu có, bạn rút lại được ngay ở đó.</p><Link className="matching-secondary" to="/radar/received">Kết quả bạn đã nhận</Link></> : null}{chartMissing ? <Link className="matching-secondary" to="/birth-time">Hoàn thiện chart của mình</Link> : null}<button className="matching-primary" disabled={!consented || accept.isPending || acceptMismatch} onClick={() => accept.mutate()} type="button">{accept.isPending ? "Đang đọc lá số của hai bạn…" : accept.isError && !acceptMismatch ? "Thử bật Radar lại" : "Đồng ý & bật Radar"}<ArrowRight /></button></section>}
+    {session.isLoading ? <section aria-live="polite" className="radar-owner-refresh"><Sparkle className="matching-pulse" /><p>Đang kiểm tra chart trên thiết bị này…</p></section> : missingSession ? <section className="radar-public__card"><Sparkle /><h2>Tạo chart riêng trước</h2><p>Chưa cần tài khoản. Phiên khách tự hết hạn sau 30 ngày không hoạt động.</p><Link className="matching-primary" to="/consent">Tạo chart của mình <ArrowRight /></Link></section> : session.isError ? <section className="radar-public__card"><h2>Chưa kiểm tra được chart.</h2><p>Dữ liệu chưa được gửi. Kiểm tra mạng rồi thử lại.</p><button className="matching-primary" onClick={() => void session.refetch()} type="button">Thử lại</button></section> : <section className="radar-public__card"><ShieldCheck /><h2>Bạn chỉ đồng ý cho Lá đọc lá số của hai người</h2><ul><li>Lá so lá số của bạn với lá số người mời để viết phần đọc.</li><li>Không chia sẻ ngày, giờ, nơi sinh với người kia.</li><li>Không dùng Radar để xếp hạng, quảng cáo hoặc tìm người lạ.</li></ul><label className="consent-check"><input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" /><span>Tôi đồng ý dùng lá số của mình cho đúng lần Radar này. Tôi hiểu đây là nội dung để tự ngẫm, không phải lời khuyên để ra quyết định.</span></label>{chartMissing ? <p className="matching-message">Chart chưa đủ giờ và nơi sinh.</p> : null}{acceptMismatch && !outcome.unknown ? <p className="matching-message">Lời mời đã thay đổi hoặc hết hạn. Mở lại link gốc để tiếp tục an toàn.</p> : null}{acceptRefused && !chartMissing && !acceptMismatch ? <p className="matching-message" role="alert">Radar chưa tính được. Lời đồng ý của bạn chưa được ghi lại. Bạn có thể thử lại.</p> : null}{outcome.unknown ? <><p className="matching-message" role="alert">Chưa rõ Radar đã tính xong hay chưa. Có thể lời đồng ý của bạn đã được ghi lại. Mở “Kết quả bạn đã nhận” để xem; nếu có, bạn rút lại được ngay ở đó.</p><Link className="matching-secondary" to="/radar/received">Kết quả bạn đã nhận</Link></> : null}{chartMissing ? <Link className="matching-secondary" to="/birth-time">Hoàn thiện chart của mình</Link> : null}<button className="matching-primary" disabled={!consented || accept.isPending || acceptMismatch} onClick={() => accept.mutate()} type="button">{accept.isPending ? "Đang đọc lá số của hai bạn…" : accept.isError && !acceptMismatch ? "Thử bật Radar lại" : "Đồng ý & bật Radar"}<ArrowRight /></button></section>}
   </main>;
 }
 
