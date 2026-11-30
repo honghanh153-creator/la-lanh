@@ -356,10 +356,13 @@ const screens: Array<{ name: string; scenario: Scenario; path: string; ready: (p
   },
 ];
 
-// What the invite page does before sending the other person on to /radar/continue.
+// What the invite page does before sending the other person on to /radar/continue, in a tab that has
+// already checked its session. A tab with no stored session epoch clears the remembered invite on its
+// first session check, and /radar/continue then shows "Mở lại đúng link mời nhé." instead.
 async function rememberRadarInvite(page: Page) {
   await page.addInitScript(([key, id]) => {
     sessionStorage.setItem(key, id);
+    sessionStorage.setItem("la-lanh-session-epoch", "epoch-test");
     document.cookie = "la_lanh_csrf=csrf-test; path=/";
   }, [RADAR_PENDING_KEY, RADAR_REQUEST_ID]);
 }
