@@ -489,3 +489,102 @@ test('L61: a preflight failure on an incident PR raises an ops alert at once; ot
   assert.equal(given.prPreflight(863).status, 'FAIL');
   assert.deepEqual(seen, [[863, 'FAIL']]);
 });
+
+test('recordMerged (#949 r5): the day list is written through the host writer, keeping a Codex count that landed first', async () => {
+  const { recordMerged } = await import('./collab-merge.mjs');
+  const { applyOnce, writerLockPath } = await import('./collab-writer.mjs');
+  const date = '2026-12-31';
+  const path = trust.dayStatePath(date);
+  trust.writeJson(path, { codexRuns: 7, failures: 0, _ops: { 'codex-run:x': 1 } });
+  assert.equal(recordMerged({ number: 5, title: 't' }, date), 'applied');
+  const day = trust.readJson(path, {});
+  assert.equal(day.codexRuns, 7, 'the Codex count is kept');
+  assert.ok(day._ops['codex-run:x'], 'idempotency keys are kept, so a retried count is not doubled');
+  assert.deepEqual(day.mergedToday, [{ number: 5, title: 't' }]);
+  assert.equal(recordMerged({ number: 5, title: 't' }, date), 'duplicate', 'a repeated record changes nothing');
+  // Writer lock held by a live run: nothing is written around it.
+  const lock = writerLockPath();
+  writeFileSync(lock, `${process.pid} live-holder`);
+  try {
+    const busy = recordMerged({ number: 6, title: 'u' }, date, { write: (p, k, m, o) => applyOnce(p, k, m, { ...o, waitMs: 50 }) });
+    assert.equal(busy, 'busy');
+    assert.deepEqual(trust.readJson(path, {}).mergedToday, [{ number: 5, title: 't' }]);
+  } finally { rmSync(lock, { force: true }); }
+});
+
+// #949 r6 (merge record): GitHub merged the PR but the day writer was busy. The real runMerge keeps
+// a pending entry and says so; a later run writes it through the writer, once, on the merge's own
+// day, keeping a Codex count that landed meanwhile; the external merge is never run again.
+test('runMerge r6: a crash after the GitHub merge (child retarget fails) still leaves a pending record; the next run writes it once', async () => {
+  const { runMerge, mergePendingPath } = await import('./collab-merge.mjs');
+  r._resetReservation();
+  const date = '2026-12-31';
+  const path = trust.dayStatePath(date);
+  trust.writeJson(path, { codexRuns: 2, failures: 0 });
+  rmSync(mergePendingPath(), { force: true });
+  let merged = false;
+  let retargetDown = true;
+  const calls = [];
+  const state = pr({ comments: [sealedCheck(), sealedVerdict()] });
+  const gh = {
+    pr: () => ({ ...structuredClone(state), ...(merged ? { state: 'MERGED' } : {}) }),
+    // The child PR is open until its retarget goes through.
+    openPrs: () => (retargetDown ? [{ number: N + 1, baseRefName: state.headRefName }] : []),
+    compareFiles: () => [], comment: () => {},
+    raw: args => {
+      calls.push(args);
+      if (args[1] === 'merge') { merged = true; return ''; }
+      if (args[1] === 'edit' && retargetDown) throw new Error('gh edit failed');
+      return '';
+    },
+  };
+  assert.throws(() => runMerge(N, { gh, date }), /gh edit failed/);
+  assert.equal(trust.readJson(path, {}).mergedToday, undefined, 'the crash came before the day write');
+  assert.deepEqual(trust.readJson(mergePendingPath(), []).map(p => [p.number, p.date]), [[N, date]], 'the merge is on record as pending');
+  retargetDown = false;
+  assert.equal(runMerge(N, { gh }).status, 'refused', 'the PR is merged; no second merge');
+  runMerge(N, { gh });
+  assert.equal(calls.filter(a => a[1] === 'merge').length, 1, 'one external merge');
+  assert.deepEqual(trust.readJson(path, {}).mergedToday, [{ number: N, title: state.title }], 'written once on the merge day');
+  assert.deepEqual(trust.readJson(mergePendingPath(), []), []);
+  r._resetReservation();
+});
+
+test('runMerge r6: a busy writer leaves a pending record; a later run writes it once; no second merge', async () => {
+  const { runMerge, mergePendingPath } = await import('./collab-merge.mjs');
+  const { applyOnce } = await import('./collab-writer.mjs');
+  r._resetReservation();
+  const date = '2026-12-30';
+  const path = trust.dayStatePath(date);
+  trust.writeJson(path, { codexRuns: 4, failures: 0 });
+  rmSync(mergePendingPath(), { force: true });
+  let merged = false;
+  const calls = [];
+  const state = pr({ comments: [sealedCheck(), sealedVerdict()] });
+  const gh = {
+    pr: () => ({ ...structuredClone(state), ...(merged ? { state: 'MERGED' } : {}) }),
+    openPrs: () => [], compareFiles: () => [], comment: () => {},
+    raw: args => { calls.push(args); if (args[1] === 'merge') merged = true; return ''; },
+  };
+  const merges = () => calls.filter(a => a[0] === 'pr' && a[1] === 'merge').length;
+  let busy = true;
+  const write = (p, k, m, o) => (busy ? { status: 'busy', value: null } : applyOnce(p, k, m, o));
+  const first = runMerge(N, { gh, date, write });
+  assert.deepEqual([first.status, first.record], ['merged', 'pending'], 'honest: merged on GitHub, day entry pending');
+  assert.equal(trust.readJson(path, {}).mergedToday, undefined, 'nothing recorded while the writer is busy');
+  assert.deepEqual(trust.readJson(mergePendingPath(), []).map(p => [p.number, p.date]), [[N, date]]);
+  // Another writer counts a Codex run meanwhile.
+  assert.equal(applyOnce(path, 'codex-run:meanwhile', d => ({ ...d, codexRuns: d.codexRuns + 1 })).status, 'applied');
+  // Still busy on the next run: the entry stays.
+  assert.equal(runMerge(N, { gh, write }).status, 'refused', 'the PR is merged; no second merge');
+  assert.equal(trust.readJson(mergePendingPath(), []).length, 1);
+  busy = false;
+  runMerge(N, { gh, write });
+  runMerge(N, { gh, write });
+  assert.equal(merges(), 1, 'one external merge');
+  const day = trust.readJson(path, {});
+  assert.deepEqual(day.mergedToday, [{ number: N, title: state.title }], 'exactly one entry, on the merge day');
+  assert.equal(day.codexRuns, 5, 'the concurrent Codex count is kept');
+  assert.deepEqual(trust.readJson(mergePendingPath(), []), [], 'recovered once; a repeat does nothing');
+  r._resetReservation();
+});

@@ -262,10 +262,63 @@ Mỗi lúc chỉ một review chạy (khóa `review.lock`), vì mọi review dù
 - **Dữ liệu:** chỉ code public; không dữ liệu người dùng. Log ở máy owner.
 - **Code chạy theo lịch:** launchd chạy script từ clone ops ở `origin/collab/integration` (chỉ code đã review).
 
+### 5.1 Lease điều phối, writer bận và cách gỡ vòng bị kẹt (từ 30.11.2026, #949)
+
+Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-lease-writer.md`. Bài học kiểm bằng máy: L93, L94, L95, L96, L97, L98, L99, L100.
+
+- **Chờ lease.** Mỗi lượt tick xin lease ở `~/.cache/la-lanh-collab/state/coordinator-lease.json`.
+  - Chỉ đúng tiến trình đang giữ mới gia hạn được (cùng agent, việc, máy, PID và mã tiến trình).
+  - Lượt sau là chủ mới. Từ vòng 6, mỗi lượt nhả lease của mình khi kết thúc, kể cả khi lỗi, nên lượt
+    sau nhận ngay với epoch mới. Lượt bị dừng ngang (không kịp nhả) thì lượt sau chờ khi tiến trình cũ
+    còn chạy, và nhận lease khi tiến trình đó đã mất. Lượt đã bị nhận thay giữa chừng không nhả được
+    lease của người nhận.
+  - Lượt không có lease thì chỉ đánh nhịp heartbeat (`lease-wait`), ghi `lease: wait (<lý do>)` vào log
+    tick, và không ghi state nào.
+  - Lease hết hạn mà chưa có bằng chứng lượt cũ đã dừng thì không ai nhận thay; mỗi lượt mở hoặc cập nhật
+    issue `ops-alert`.
+- **Writer bận.** Mọi ghi file ngày đi qua `state/writer.lock`, kể cả ghi PR đã merge. Không có lần ghi
+  nào vòng qua khóa. Epoch của lease chỉ được kiểm ở các lượt tick gọi; việc đêm và lượt chạy tay chỉ
+  qua khóa máy.
+  - Review Codex và lô câu chữ chờ tới 20 giây và thử 3 lần; soát đêm và người giả đêm chờ tới 60 giây.
+  - Vẫn bận thì trả `busy`, **0 lượt gọi Codex**, trả lại lượt thử, và lượt sau thử lại.
+  - Chỉ khóa của tiến trình đã chết (PID không còn) được nhận lại tự động. Khóa cũ mà tiến trình giữ
+    vẫn sống thì chờ, dù đã lâu bao nhiêu; khóa không đọc được PID cũng chờ (từ vòng 6). Khóa lease và
+    khóa trạng thái agent theo cùng luật: lease và lượt thử không bị hai tiến trình cùng ghi.
+  - PR đã merge mà writer bận lúc ghi, hoặc một bước sau merge lỗi: merge vẫn giữ nguyên, bản ghi chờ
+    nằm ở `state/merge-pending.json` (ghi ngay sau lệnh merge). Lần `collab-merge` sau ghi đúng một mục
+    vào ngày đó, không merge lại.
+- **Lượt Codex** được ghi vào `codexRuns` trước khi gọi.
+  - Gọi rồi lỗi vẫn tính một lượt.
+  - Codex báo hết lượt thì lượt đó được trả lại, và giờ thử lại được giữ trong `state/agents.json`.
+  - Kết quả chỉ được ghi vào `state/agents.json` khi còn đúng lượt đã xin: một kết quả thành công đến
+    muộn không xóa giờ chờ hết lượt mới hơn (vòng 6).
+  - Lô câu chữ kiểm trần ngày ngay trong lần ghi +1 có khóa (vòng 6). Review, soát đêm và người giả đêm
+    vẫn đọc trần trước rồi mới ghi +1.
+  - Mất lease trong lúc Codex đọc thì không đăng verdict hay PR lô câu chữ; lượt đó vẫn tính.
+- **Gỡ vòng bị kẹt** (log tick lặp `lease: wait` hoặc `busy` nhiều lượt, hoặc có `ops-alert` về lease):
+  1. `node scripts/collab-turn.mjs --report` và log tick: xem lý do chờ, ai đang giữ (`holder`, `pid`,
+     `host` trong file lease).
+  2. Cùng máy: `ps -p <pid>`. Tiến trình đã mất thì lượt sau tự nhận lease, không cần làm gì.
+  3. Tiến trình còn sống nhưng treo (lượt tick cũ quá 90 phút): dừng đúng tiến trình đó. Lượt sau nhận
+     lease với epoch mới. Tiến trình cũ, nếu còn chạy tiếp, không ghi được gì vì epoch đã khác.
+  4. `writer.lock`, `coordinator-lease.json.lock` hoặc `agents.json.lock` bận lâu: xem PID trong file khóa và làm như
+     bước 3. Không xóa tay khóa của tiến trình còn sống. Nếu PID đó là một chương trình khác hẳn (PID bị
+     dùng lại, thường sau khi khởi động lại máy), khóa là của tiến trình đã chết: xóa tay file khóa đó là
+     an toàn.
+  5. Lease từ máy khác: hiện chỉ Mac của owner chạy tick, nên chưa gặp. Chưa có lệnh ghi bản ghi dừng bằng
+     tay (C2 còn mở); khi gặp thì báo phiên điều phối, không sửa tay file lease.
+- **Chưa có** (không tính là đã xong):
+  - C1-runtime: giao việc code cho Codex hay Anti. Bị chặn bởi R8 và AC6/#955.
+  - C1: sự kiện bắt đầu, kết quả, hết lượt và dừng thật của Claude và Anti.
+  - C2: bản ghi việc bền do writer giữ, giữ chỗ 3 slot nguyên tử, claim PR qua writer, lệnh bản ghi
+    dừng.
+  - C3: gắn phiên hay job với head đã push.
+
 ## 6. Giới hạn đã biết
 
 - Codex read-only nên không tự chạy test; bằng chứng test là author check trên đúng SHA.
 - Mac phải bật; app Claude phải mở cho lượt Claude tự động.
+- Lease điều phối chỉ chuyển tự động trên cùng máy (PID đã mất); máy khác cần lease đã nhả hoặc bản ghi dừng (§5.1, C2 còn mở).
 - Review tự động không thay buổi review sâu lời văn/giọng Lá mỗi đợt.
 - Cùng tài khoản GitHub: "Codex (auto)" là ghi chú, không phải danh tính kiểm chứng được.
 - PR rất lớn (#93 ~14k dòng, #119 ~4,3k dòng) có thể vượt khả năng một lượt review; nếu Codex báo không review hết thì verdict là REQUEST_CHANGES để Claude tách PR (từ 16.11.2026; trước đó script gắn `needs-owner`).
