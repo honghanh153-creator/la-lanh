@@ -90,7 +90,9 @@ export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}
 
 // L25: the dispute state is read by default, so the review command (codex-review.mjs) routes the
 // same way as the tick and the merge gate (Codex 15.11: a caller without it refused after a decision).
-export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes, issueLabels: items } = {}) {
+// `purpose`: 'work' (the tick, the merge path, every default caller) or 'review' (the read-only
+// review command only). It changes one thing: how a needs-owner label is routed.
+export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes, issueLabels: items, purpose = 'work' } = {}) {
   const head = pr.headRefOid;
   const out = (turn, reason, extra = {}) => ({ number: pr.number, title: pr.title, area: classifyArea(pr), head, base: pr.baseRefName, tip: isSha(pr.baseTipOid) ? pr.baseTipOid : null, turn, reason, files: prFiles(pr), bodyHash: bodyHash(pr.body),
     source: gateValue(pr.body, 'G1') || null, userSees: userSees(pr.body), item: workRef(pr.body), ...extra });
@@ -98,7 +100,10 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   if (!isOwnPr(pr)) return out('hold', 'PR không phải của owner hoặc từ fork: không chạy, không review');
   if (pr.baseRefName === 'main') return out('hold', 'base là main: chỉ owner');
   if (pr.isDraft) return out('hold', 'draft');
-  if (labels.includes('needs-owner')) return out('hold', 'needs-owner');
+  // R2 deadlock (30.11.2026): a read-only review may look at an owner hold again; it never removes
+  // the label and never permits a merge. Every other purpose holds here as before.
+  const ownerHeld = labels.includes('needs-owner');
+  if (ownerHeld && purpose !== 'review') return out('hold', 'needs-owner');
   // L68: held during Codex fallback; the tick removes the label when Claude is back.
   if (labels.includes('cho-claude')) return out('hold', 'chờ Claude quay lại (chế độ chuyển sang Codex)');
   const deletion = deletionProblem(pr);
@@ -126,6 +131,9 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   if (size) return out('claude-fix', `preflight: ${clean(size, 200)}`);
   // #508: `cause` routes the CI recheck; the reason text may gain a repeat note (collab-size).
   if (check.status === 'FAIL') return out('claude-fix', 'Author check FAIL @ head', { cause: 'author-fail' });
+  // Only the review purpose gets here with the label, after every gate above: the answer is a review
+  // or nothing, never a merge.
+  if (ownerHeld) return out('codex-review', 'review chỉ đọc; giữ needs-owner và cổng merge');
   if (!last || last.sha !== head) return out('codex-review', last ? `verdict cuối cho ${last.sha.slice(0, 7)}` : 'chưa có verdict');
   if (last.verdict === 'REQUEST_CHANGES') return out('claude-fix', 'REQUEST_CHANGES @ head');
   if (state.stale) return out('codex-review', `review lại: ${clean(state.stale, 200)}`);
