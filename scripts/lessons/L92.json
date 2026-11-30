@@ -1,0 +1,19 @@
+{
+ "id": "L92",
+ "title": "Mức gấp của một PR đọc chung nhãn của PR và nhãn của issue nó làm, theo một luật cho plan, cổng cùng file và làn: sự cố có severity:P0/P1 ở bất kỳ bên nào vẫn gấp; sự cố chỉ có P2 trở xuống (dù nhãn incident và severity nằm ở hai bên) là sự cố P2, không gấp, đứng hạng 3 trên file dùng chung (trên kế hoạch 7 tuần và Daily, dưới an toàn)",
+ "from": "review tự động của #994 (fix-forward #996): plan đọc nhãn gộp nhưng cổng cùng file và làn đọc từng bên, nên một sự cố P2 chia nhãn vẫn được xếp như sự cố nặng; review độc lập của #999 @1495343f: gộp nhãn làm sự cố P1 bị hạ khi bên kia ghi P2, và sự cố P2 chia nhãn ngược (severity ở PR, incident ở issue) mất hạng 3",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "L92: an explicit P0/P1 on either side keeps an incident urgent, and a P2 incident ranks 3 from either label side, through turnsFor, planList, laneWork"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "laneWork({ live, prs, incidentKeys, kept, issues: facts,"
+ },
+ "closedBy": {
+  "pr": 999
+ }
+}
