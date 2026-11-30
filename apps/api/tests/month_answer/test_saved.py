@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+from asyncio import to_thread
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.domains.content import copy_approval
 from app.domains.erasure_journal.journal import ErasureKind
 from app.domains.erasure_journal.tables import ErasureJournalRow
 from app.domains.month_answer.tables import SavedMonthAnswerRow
 
-from .test_api import _client, _person, _row_counts
+from .conftest import _approved
+from .test_api import _client, _correct_date, _person, _remove_precision, _row_counts
 
 
 @pytest.fixture
@@ -128,6 +132,134 @@ def test_save_takes_no_text_from_the_client(
     )
     assert extra.status_code == 422
     assert _rows(client) == []
+
+
+def test_source_changed_while_saving_stores_nothing(
+    approve_month: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The birth date is corrected while "Lưu" recomputes the answer: nothing is saved."""
+
+    from app.domains.month_answer import facts
+    from app.domains.month_answer import service as month_service
+
+    approve_month()
+    with _client() as client:
+        headers = _person(client, "save-race")
+        answer = _answer(client, headers)
+        changed: list[bool] = []
+
+        def paused(*args: Any) -> Any:
+            # Runs in the worker thread while the save request waits: the source changes here.
+            if not changed:
+                changed.append(True)
+                _correct_date(client, headers)
+            return facts.month_fact(*args)
+
+        monkeypatch.setattr(month_service, "month_fact", paused)
+        saved = client.post(
+            "/v1/month/saved",
+            json={"topic": "work", "answer_key": answer["answer_key"]},
+            headers=headers,
+        )
+
+        assert changed == [True]
+        assert saved.status_code in {404, 409}, saved.text
+        assert saved.headers["cache-control"].startswith("no-store")
+        assert set(saved.json()) == {"type", "title", "status", "code"}
+        assert _rows(client) == []
+
+
+@pytest.mark.parametrize("change", [_correct_date, _remove_precision])
+def test_source_changed_after_the_last_check_stores_nothing(
+    approve_month: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[TestClient, dict[str, str]], None],
+) -> None:
+    """The source changes after the answer was recomputed and checked, before the row is written.
+
+    The save itself must look at the birth source again, in its own transaction.
+    """
+
+    from app.domains.month_answer.service import MonthAnswerService
+
+    approve_month()
+    with _client() as client:
+        headers = _person(client, f"save-late-{change.__name__.strip('_')}")
+        answer = _answer(client, headers)
+        changed: list[bool] = []
+        real = MonthAnswerService.answer_for_key
+
+        async def then_change(self: MonthAnswerService, *args: Any, **kwargs: Any) -> Any:
+            found = await real(self, *args, **kwargs)
+            changed.append(True)
+            await to_thread(change, client, headers)
+            return found
+
+        monkeypatch.setattr(MonthAnswerService, "answer_for_key", then_change)
+        saved = client.post(
+            "/v1/month/saved",
+            json={"topic": "work", "answer_key": answer["answer_key"]},
+            headers=headers,
+        )
+
+        assert changed == [True]
+        assert saved.status_code in {404, 409}, saved.text
+        assert saved.headers["cache-control"].startswith("no-store")
+        assert set(saved.json()) == {"type", "title", "status", "code"}
+        assert _rows(client) == []
+        assert client.get("/v1/month/saved", headers=headers).json() == {"items": []}
+
+
+def test_changed_wording_is_not_saved_under_the_old_key(
+    client: TestClient, approve_month: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An approved sentence is reworded under the same id between viewing and "Lưu".
+
+    The key the person holds stands for the words they saw: it no longer saves, and it never
+    hands back or overwrites a copy with other wording.
+    """
+
+    approve_month()
+    headers = _person(client, "reworded")
+    seen = _answer(client, headers)
+    first = client.post(
+        "/v1/month/saved",
+        json={"topic": "work", "answer_key": seen["answer_key"]},
+        headers=headers,
+    )
+    assert first.status_code == 201, first.text
+
+    registry = dict(copy_approval._runtime_registry())
+    for key, entry in registry.items():
+        if key.startswith("month.theme."):
+            registry[key] = _approved(replace(entry, text=f"{entry.text} Thêm một ý."))
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+
+    now = _answer(client, headers)
+    assert now["theme"] != seen["theme"]
+    assert now["answer_key"] != seen["answer_key"]
+
+    stale = client.post(
+        "/v1/month/saved",
+        json={"topic": "work", "answer_key": seen["answer_key"]},
+        headers=headers,
+    )
+    assert stale.status_code == 409, stale.text
+    assert len(_rows(client)) == 1
+
+    fresh = client.post(
+        "/v1/month/saved",
+        json={"topic": "work", "answer_key": now["answer_key"]},
+        headers=headers,
+    )
+    assert fresh.status_code == 201, fresh.text
+    assert fresh.json()["id"] != first.json()["id"]
+    assert fresh.json()["answer"]["theme"] == now["theme"]
+    themes = {
+        item["answer"]["theme"]
+        for item in client.get("/v1/month/saved", headers=headers).json()["items"]
+    }
+    assert themes == {seen["theme"], now["theme"]}
 
 
 def test_another_person_cannot_list_or_delete(approve_month: Callable[..., None]) -> None:

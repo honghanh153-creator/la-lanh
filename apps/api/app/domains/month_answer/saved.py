@@ -16,6 +16,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.domains.accounts.postgres import account_transaction, lock_owner
+from app.domains.birth.errors import BirthProfileChanged
+from app.domains.birth.models import BirthSnapshotRecord
+from app.domains.birth.tables import BirthProfileRow
 from app.domains.erasure_journal.journal import ErasureJournal, ErasureKind
 from app.domains.month_answer.answer import MonthAnswer
 from app.domains.month_answer.tables import SavedMonthAnswerRow
@@ -84,11 +87,32 @@ class PostgresSavedMonthAnswers:
         self._envelope = envelope
         self._erasure_journal = erasure_journal
 
-    async def save(self, guest_id: UUID, answer: MonthAnswer) -> SavedMonthAnswer:
-        """Idempotent per (guest, answer): saving the same answer twice keeps one row."""
+    async def save(
+        self, guest_id: UUID, answer: MonthAnswer, *, source: BirthSnapshotRecord
+    ) -> SavedMonthAnswer:
+        """Idempotent per (guest, answer): saving the same answer twice keeps one row.
+
+        ``source`` is the birth source ``answer`` was computed from. It is checked here, under
+        the owner lock every birth change also takes: if the person corrected their date, removed
+        their birth time or deleted their profile after the answer was computed, nothing is
+        written and no earlier copy is returned.
+        """
 
         async with account_transaction(self._sessions) as session:
             await lock_owner(session, guest_id)
+            current = (
+                None
+                if source.profile_revision is None
+                else await session.scalar(
+                    select(BirthProfileRow.id).where(
+                        BirthProfileRow.guest_id == guest_id,
+                        BirthProfileRow.current_snapshot_id == source.id,
+                        BirthProfileRow.updated_at == source.profile_revision,
+                    )
+                )
+            )
+            if current is None:
+                raise BirthProfileChanged
             existing = await session.scalar(
                 select(SavedMonthAnswerRow).where(
                     SavedMonthAnswerRow.guest_id == guest_id,

@@ -11253,7 +11253,7 @@
   {
    "id": "lighter.issue.changed-plan.02",
    "category": "reading",
-   "text": "Đi bộ một vòng quanh nhà rồi mới tính tới lịch mới.",
+   "text": "Đi vài bước rồi nghỉ, chưa cần tính tới lịch mới.",
    "status": "pending"
   },
   {
@@ -13579,6 +13579,18 @@
    "status": "pending"
   },
   {
+   "id": "web.action.alone.show",
+   "category": "reading",
+   "text": "Xem việc làm một mình",
+   "status": "pending"
+  },
+  {
+   "id": "web.action.alone.back",
+   "category": "reading",
+   "text": "Quay lại việc trước",
+   "status": "pending"
+  },
+  {
    "id": "lighter.alone.missing-context.01",
    "category": "reading",
    "text": "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn, giữ cho riêng mình.",
@@ -13714,6 +13726,402 @@
    "id": "situation.pair.moon-venus.tense",
    "category": "reading",
    "text": "Bạn dễ chiều ý người khác rồi quên hỏi mình đang cần gì.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.chiron-sun.tense",
+   "category": "reading",
+   "text": "Bạn dễ để ý chỗ mình còn thiếu hơn là phần mình đã làm được.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.pluto-sun.tense",
+   "category": "reading",
+   "text": "Bạn dễ đòi hỏi mình rất cao khi thấy người khác làm tốt.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.jupiter-sun.tense",
+   "category": "reading",
+   "text": "Bạn dễ đặt kỳ vọng lớn rồi tự chê khi chưa theo kịp.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.mercury-pluto.tense",
+   "category": "reading",
+   "text": "Bạn dễ muốn nói thật kỹ nên cứ sửa mãi chưa gửi đi.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.mars-uranus.tense",
+   "category": "reading",
+   "text": "Bạn dễ bị cuốn sang việc mới ngay khi vừa nghĩ ra.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.mars-neptune.tense",
+   "category": "reading",
+   "text": "Bạn dễ thấy mệt vì chưa rõ nên dồn sức vào việc nào trước.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.mars-sun.tense",
+   "category": "reading",
+   "text": "Bạn dễ nhận thêm việc vì muốn chứng tỏ mình làm được.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.13.headline",
+   "category": "reading",
+   "text": "Khi gần hạn nộp mà bạn vẫn sửa hồ sơ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.13.scene",
+   "category": "reading",
+   "text": "Khi hồ sơ trên máy đã đủ ý, bạn vẫn sửa mãi dù định gửi bạn xem giúp trước hạn nộp.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.13.action",
+   "category": "reading",
+   "text": "Gửi bản hồ sơ hiện có cho người bạn định nhờ xem giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.defend-old-choice.13.headline",
+   "category": "reading",
+   "text": "Khi hồ sơ gửi đi chưa có hồi âm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.defend-old-choice.13.scene",
+   "category": "reading",
+   "text": "Khi hồ sơ gửi vài nơi chưa có hồi âm, bạn vẫn giữ cách viết cũ vì tiếc công sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.defend-old-choice.13.action",
+   "category": "reading",
+   "text": "Kiểm tra cách viết hồ sơ, chọn một chỗ sửa lại cho lần nộp tiếp theo.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.13.headline",
+   "category": "reading",
+   "text": "Khi được đề nghị đổi ca trùng giờ học.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.13.scene",
+   "category": "reading",
+   "text": "Khi được đề nghị đổi ca làm trùng lịch học, bạn chưa biết hai bên sẽ chốt giờ nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.13.action",
+   "category": "reading",
+   "text": "Nói rõ giờ học cần giữ và đề xuất giờ khác để hai bên chốt ca mới.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.13.headline",
+   "category": "reading",
+   "text": "Khi mệt sau ca, bài còn nhiều phần.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.13.scene",
+   "category": "reading",
+   "text": "Khi mệt sau ca làm, bạn phân vân chưa chọn được phần bài nào dù chưa cần quyết ngay.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.13.action",
+   "category": "reading",
+   "text": "Chọn phần bài gần hạn nộp nhất để làm trước, gác lại các phần chưa gấp.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.sun-uranus.tense",
+   "category": "reading",
+   "text": "Bạn dễ muốn đổi kế hoạch ngay khi thấy một cách khác hay hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.uranus-venus.tense",
+   "category": "reading",
+   "text": "Bạn dễ muốn đổi một lời hẹn khi thấy mình bị gò bó.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.pluto-venus.tense",
+   "category": "reading",
+   "text": "Bạn dễ giữ chặt điều mình đã chọn, khó buông dù thấy chưa ổn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.sun-venus.tense",
+   "category": "reading",
+   "text": "Bạn dễ nhường cho êm chuyện dù trong lòng chưa thật đồng ý.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.label",
+   "category": "reading",
+   "text": "Chưa đủ học phí hoặc tiền trọ",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.note",
+   "category": "reading",
+   "text": "Khi hạn đóng học phí hoặc tiền trọ tới gần, bạn dễ nghĩ đi nghĩ lại mà chưa biết bắt đầu từ đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.light",
+   "category": "reading",
+   "text": "Ghi một dòng: khoản nào tới hạn trước.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.tuition-or-rent-shortfall.action",
+   "category": "reading",
+   "text": "Kiểm tra thông báo của trường hoặc tin nhắn của chủ trọ, chỉ đọc phần hạn đóng và cách xin gia hạn.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.label",
+   "category": "reading",
+   "text": "Cuối tháng còn ít tiền",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.note",
+   "category": "reading",
+   "text": "Khi cuối tháng tiền còn ít, bạn dễ tính đi tính lại từng khoản nhỏ trước khi mua gì.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.light",
+   "category": "reading",
+   "text": "Uống một cốc nước rồi nghỉ ba phút, chuyện chi tiêu tính sau.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.month-end-shortfall.action",
+   "category": "reading",
+   "text": "Ghi ra ba khoản phải chi từ giờ tới cuối tháng, khoản nào chưa gấp thì để sang tháng sau.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.label",
+   "category": "reading",
+   "text": "Gửi tiền về cho gia đình",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.note",
+   "category": "reading",
+   "text": "Khi tới kỳ gửi tiền về cho gia đình, bạn dễ lo phần của mọi người trước rồi mới nghĩ tới phần mình.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.light",
+   "category": "reading",
+   "text": "Đi bộ vài bước rồi nghỉ, chuyện tiền cho gia đình để tính sau.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.family-remittance.action",
+   "category": "reading",
+   "text": "Chọn ngày bạn sẽ gửi tiền tháng này rồi ghi vào lịch, chưa cần báo với ai.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.label",
+   "category": "reading",
+   "text": "Được rủ đi chơi tốn tiền",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.note",
+   "category": "reading",
+   "text": "Khi được rủ đi chơi tốn tiền, bạn dễ gật đầu trước rồi mới nghĩ mình có muốn đi không.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.light",
+   "category": "reading",
+   "text": "Tắt điện thoại ba phút rồi nghỉ, lời rủ để đó đã.",
+   "status": "pending"
+  },
+  {
+   "id": "lens.money.costly-social-invitation.action",
+   "category": "reading",
+   "text": "Viết sẵn một câu trả lời cho lời rủ, đi hay không đều được, rồi để tới tối mới gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.aries.comparison-loop",
+   "category": "reading",
+   "text": "Bạn dễ muốn về nhất nên hay so mình với người đi nhanh hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.aries.too-many-open-loops",
+   "category": "reading",
+   "text": "Bạn dễ hăng hái mở việc mới trước khi xong việc cũ.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.taurus.capacity-before-agreement",
+   "category": "reading",
+   "text": "Bạn dễ nhận lời vì ngại từ chối, rồi cố giữ lời đến mệt.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.taurus.decision-fatigue",
+   "category": "reading",
+   "text": "Bạn dễ cân nhắc rất lâu trước khi chọn một hướng mới.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.gemini.quick-reply",
+   "category": "reading",
+   "text": "Bạn dễ trả lời ngay khi vừa nghĩ ra, chưa kịp nghĩ hết.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.gemini.missing-context",
+   "category": "reading",
+   "text": "Bạn dễ đoán nhanh ý người khác khi tin nhắn còn thiếu.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.cancer.name-the-need",
+   "category": "reading",
+   "text": "Bạn dễ lo cho người khác trước rồi mới nhớ mình cần gì.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.cancer.avoid-small-conflict",
+   "category": "reading",
+   "text": "Bạn dễ im lặng cho êm dù trong lòng chưa thoải mái.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.leo.comparison-loop",
+   "category": "reading",
+   "text": "Bạn dễ muốn được ghi nhận nên để ý ai được khen hơn mình.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.virgo.decision-fatigue",
+   "category": "reading",
+   "text": "Bạn dễ mệt vì cân nhắc từng chi tiết trước khi chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.libra.decision-fatigue",
+   "category": "reading",
+   "text": "Bạn dễ phân vân lâu vì thấy lựa chọn nào cũng có lý.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.scorpio.defend-old-choice",
+   "category": "reading",
+   "text": "Bạn dễ giữ chặt điều mình đã quyết, khó đổi dù có thông tin mới.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.scorpio.missing-context",
+   "category": "reading",
+   "text": "Bạn dễ đoán ý người khác hơn là hỏi thẳng.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.sagittarius.repair-reply",
+   "category": "reading",
+   "text": "Bạn dễ nói thẳng cho nhanh rồi mới thấy câu đó hơi mạnh.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.capricorn.comparison-loop",
+   "category": "reading",
+   "text": "Bạn dễ tự đặt chuẩn cao rồi thấy mình chưa đủ.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.aquarius.changed-plan",
+   "category": "reading",
+   "text": "Bạn dễ muốn thử cách làm riêng dù cả nhóm đã có kế hoạch.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.aquarius.specific-feedback",
+   "category": "reading",
+   "text": "Bạn dễ muốn góp ý thẳng nhưng còn nói khá chung.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.sun.pisces.avoid-small-conflict",
+   "category": "reading",
+   "text": "Bạn dễ chiều theo người khác để không làm ai buồn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.jupiter-sun.coop",
+   "category": "reading",
+   "text": "Bạn dễ muốn kể điều mình làm tốt và mong được ghi nhận cụ thể.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.jupiter-mercury.coop",
+   "category": "reading",
+   "text": "Bạn có nhiều ý hay cùng lúc nên dễ muốn bắt đầu hết.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.jupiter-moon.coop",
+   "category": "reading",
+   "text": "Bạn dễ rộng lòng giúp người khác mà quên sức mình có hạn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.sun-uranus.coop",
+   "category": "reading",
+   "text": "Bạn dễ có hứng thử cách làm mới cho một việc đã quen.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.moon-pluto.coop",
+   "category": "reading",
+   "text": "Bạn cảm nhận rất sâu nhưng ít khi nói ra mình cần gì.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.moon-saturn.coop",
+   "category": "reading",
+   "text": "Bạn có trách nhiệm với người thân nên dễ ôm thêm việc của họ.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.neptune-sun.coop",
+   "category": "reading",
+   "text": "Bạn dễ hòa theo không khí chung trước khi hỏi rõ ý mình.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.neptune-venus.coop",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ tốt về người khác và tự lấp phần họ chưa nói rõ.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.pair.mars-pluto.coop",
+   "category": "reading",
+   "text": "Bạn dễ dồn hết sức cho điều đã chọn, khó dừng lại xem lại.",
    "status": "pending"
   }
  ],
