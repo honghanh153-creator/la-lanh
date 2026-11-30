@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 // Incident 18.11.2026: a merge reservation written by one tick test must not steer the next.
 test.beforeEach(async () => (await import('./collab-reservation.mjs'))._resetReservation());
+// #949 r1: a Codex limit noted by one test must not leave Codex limited for the next one.
+test.beforeEach(async () => rmSync((await import('./collab-agents.mjs')).agentsPath(), { force: true }));
 import { execFileSync, spawnSync } from 'node:child_process';
 
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-loop-'));
 const trust = await import('./collab-trust.mjs');
-const { checksPerTick, ciFailAtHead, copyBatchAttempts, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
+const { checksPerTick, ciFailAtHead, copyBatchAttempts, dropSet, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
 const preflightMod = await import('./collab-preflight.mjs');
 const { renderBoard } = await import('./collab-status.mjs');
 const { committedTurns, copyReview, planMax, planMin, planState, renderPlan } = await import('./collab-plan.mjs');
@@ -255,6 +257,11 @@ test('review refuses without an author check, stops on limits, and escalates to 
   assert.equal(review.runReview(7, { gh: limitedGh, run: limited.run, now }).status, 'limit');
   assert.equal(limitedGh.calls.filter(c => c[0] === 'comment').length, 0);
   assert.equal(trust.readJson(trust.dayStatePath(now.date), {}).codexRuns ?? 0, 0, 'limits do not use a daily run');
+  // #949 r1 (C4): the limit is kept, so the next review does not call Codex again before the reset.
+  const again = fakeRun();
+  assert.equal(review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: again.run, now }).status, 'limited');
+  assert.equal(again.calls.filter(c => c[0] === review.codexBin).length, 0, 'no Codex call while limited');
+  rmSync(join(trust.stateDir, 'state', 'agents.json'), { force: true });
 
   const blocking = JSON.stringify(output({ verdict: 'REQUEST_CHANGES', findings: [finding('P1', 'correctness')] }));
   const state = { pr: pr({ headRefOid: B, comments: [check(A), logReview(requestChanges(A)), check(B)] }) };
@@ -1188,6 +1195,7 @@ test('#292: the launchd tick hands tick() a stderr logger, so a failed delivery 
 
 // ---- Loop fixes A–E (owner 04.11.2026) ----
 const goodBody = [
+  'Agent thực hiện: Claude',
   '- Mức: M — script vòng tự động',
   ...['G1 Tài liệu: plan §3', 'G2 UI/UX: không áp dụng, không đụng giao diện', 'G3 Câu chữ: không có câu mới', 'G4 BE: không áp dụng', 'G5 FE: không áp dụng',
     'G6 QC: node --test', 'G7 Bảo mật: không đụng phiên, quyền, dữ liệu cá nhân hay log', 'G8 Data privacy: không thu dữ liệu', 'G9 Release: không áp dụng cho PR vào integration', 'G10 Chi phí / license: không'].map(l => `- ${l}`),
@@ -2267,15 +2275,18 @@ test('#253: report turns leave out PRs dropped from today\'s plan', () => {
 test('copy batch: once a day after the 08:00 auto-start, only with pending copy, inside the Codex cap and the review lock', () => {
   const date = '2026-11-20';
   const runs = [];
+  const args = [];
   const at = (hour, minute, extra = {}) => tick({ gh: plannedGh(extra.open ?? [], extra.date ?? date), now: { date: extra.date ?? date, hour, minute }, merge: () => ({}), review: () => ({}),
-    copyPending: () => extra.pending ?? 12, copyBatch: () => { runs.push(`${extra.date ?? date} ${hour}:${minute}`); return extra.result ?? { status: 'opened' }; } });
+    copyPending: () => extra.pending ?? 12, copyBatch: arg => { runs.push(`${extra.date ?? date} ${hour}:${minute}`); args.push(arg); return extra.result ?? { status: 'opened' }; } });
   const day = d => trust.readJson(trust.dayStatePath(d), {});
   at(7, 40);
   assert.deepEqual(runs, [], 'nothing before the plan opens');
   at(8, 5);
   assert.deepEqual(runs, ['2026-11-20 8:5']);
-  assert.equal(day(date).codexRuns, 1, 'the batch spends one Codex run of the daily cap');
+  // #949 r5: codex-copy-review.mjs counts the run before Codex starts; the tick adds nothing.
+  assert.equal(day(date).codexRuns ?? 0, 0, 'the tick does not count the batch a second time');
   assert.equal(day(date).copyBatch.status, 'opened');
+  assert.ok(Number.isInteger(args[0]?.epoch), 'the batch gets the round\'s lease epoch, so its count and publish are fenced');
   at(8, 15);
   at(14, 5);
   assert.equal(runs.length, 1, 'at most once per day');
@@ -2294,6 +2305,9 @@ test('copy batch: once a day after the 08:00 auto-start, only with pending copy,
   assert.equal(day(busy).codexRuns ?? 0, 0);
   at(8, 15, { date: busy });
   assert.equal(day(busy).copyBatch.status, 'opened');
+  const fencedDay = '2026-11-27';
+  at(8, 5, { date: fencedDay, result: { status: 'fenced' } });
+  assert.equal(day(fencedDay).copyBatch, undefined, 'a batch fenced out of the lease records nothing and retries');
 
   const capped = '2026-11-24';
   trust.writeJson(trust.dayStatePath(capped), { codexRuns: trust.codexDailyCap, failures: 0 });
@@ -2337,13 +2351,13 @@ test('copy batch: a failed batch alerts, retries on later ticks without a second
     copyPending: () => 40, copyBatch: () => { results.push(result.status); return result; } });
   const day = () => trust.readJson(trust.dayStatePath(date), {});
   at(10, 48, { status: 'error', codex: true, reason: 'Author identity unknown' });
-  assert.equal(day().codexRuns, 1, 'the Codex run that answered is counted');
+  assert.equal(day().codexRuns ?? 0, 0, '#949 r5: the caller counted the run before Codex; the tick adds nothing');
   assert.deepEqual({ status: day().copyBatch.status, attempts: day().copyBatch.attempts, reason: day().copyBatch.reason }, { status: 'error', attempts: 1, reason: 'Author identity unknown' });
   assert.equal(alerts.length, 1, 'the first failure reaches the owner at once');
   assert.match(alerts[0], /lần 1\/3.*Author identity unknown/);
   at(10, 58, { status: 'opened', codex: false });
   assert.equal(results.length, 2, 'the next tick retries the failed batch');
-  assert.equal(day().codexRuns, 1, 'publishing saved decisions spends no Codex run');
+  assert.equal(day().codexRuns ?? 0, 0, 'publishing saved decisions spends no Codex run');
   assert.equal(day().copyBatch.status, 'opened');
   at(11, 8, { status: 'opened', codex: true });
   assert.equal(results.length, 2, 'after a success the day is done');
@@ -2864,4 +2878,270 @@ test('L53: a PR ready to merge is never held by an earlier PR on a shared file; 
   // Not yet approved: the earlier group still goes first, as before.
   const checkedOnly = { ...p729, comments: [check(head(729))] };
   assert.equal(fileBlocker(checkedOnly, [p753, checkedOnly]), 753);
+});
+
+// #949 r1, through the real callers (Codex REQUEST_CHANGES on 2289a085).
+const futureLimit = () => trust.writeJson(join(trust.stateDir, 'state', 'agents.json'), { codex: { status: 'limited', untilMs: Date.now() + 3600000, reason: 'usage limit' } });
+
+test('#949 r1 (C3): Codex never reviews a PR Codex implemented, nor one whose author is unknown', () => {
+  const now = { date: '2026-10-31', hour: 11, minute: 0 };
+  const codexBody = goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Codex');
+  const nobody = goodBody.replace('Agent thực hiện: Claude\n', '');
+  for (const extra of [{ headRefName: 'agent/codex/x' }, { body: codexBody }, { body: nobody }, { body: `${goodBody.replace('Claude', 'Somebody')}` }]) {
+    const runner = fakeRun();
+    const gh = fakeGh({ pr: pr({ comments: [check(A)], ...extra }) });
+    const result = review.runReview(7, { gh, run: runner.run, now });
+    assert.equal(result.status, 'refused', JSON.stringify(extra));
+    assert.equal(runner.calls.filter(c => c[0] === review.codexBin).length, 0, 'no Codex call');
+    assert.equal(gh.calls.filter(c => c[0] === 'comment').length, 0, 'no verdict');
+  }
+});
+
+test('#949 r1 (C4): a limit kept until a later reset calls no Codex, in review and in the tick', () => {
+  futureLimit();
+  const runner = fakeRun();
+  assert.equal(review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: runner.run, now: { date: '2026-10-31', hour: 11, minute: 0 } }).status, 'limited');
+  assert.equal(runner.calls.filter(c => c[0] === review.codexBin).length, 0);
+  // The tick asks who reviews before calling: with Codex limited it starts no review at all.
+  const date = '2026-12-11';
+  const started = [];
+  tick({ gh: plannedGh([pr({ number: 1, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: n => { started.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(started, [], 'no review while Codex is limited');
+  assert.equal(trust.readJson(trust.dayStatePath(date), {}).codexRuns ?? 0, 0);
+});
+
+test('#949 r1 (B): the tick dispatches by author and availability across the 7 agent sets', () => {
+  const sets = [['claude'], ['codex'], ['anti'], ['claude', 'codex'], ['claude', 'anti'], ['codex', 'anti'], ['claude', 'codex', 'anti']];
+  const stateFor = set => Object.fromEntries(['claude', 'codex', 'anti'].map(a => [a, set.includes(a) ? { status: 'available' } : { status: 'limited', untilMs: Date.now() + 3600000 }]));
+  let day = 0;
+  for (const set of sets) for (const branch of ['agent/claude/x', 'agent/codex/x']) {
+    const date = `2026-12-${String(12 + day++).padStart(2, '0')}`;
+    const started = [];
+    const body = goodBody.replace('Claude', branch.includes('codex') ? 'Codex' : 'Claude');
+    tick({ gh: plannedGh([pr({ number: 1, headRefName: branch, body, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}),
+      review: n => { started.push(n); return { status: 'posted' }; }, agents: () => stateFor(set), lease: () => ({ action: 'renew', lease: { holder: set[0], epoch: null } }) });
+    const expected = set.includes('codex') && !branch.includes('codex');
+    assert.deepEqual(started, expected ? [1] : [], `${branch} with ${set}`);
+  }
+});
+
+test('#949 r1 (C2): a round that lost the lease, or found the writer lock taken, writes nothing and stops', () => {
+  const date = '2031-07-19';
+  rmSync(trust.dayStatePath(date), { force: true });
+  const open = [pr({ number: 81, body: `${goodBody}\nViệc: #12` })];
+  const ghFor = () => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [] }, comment: () => {} });
+  const d = mkdtempSync(join(tmpdir(), 'fence-'));
+  const otherLease = join(d, 'lease.json');
+  trust.writeJson(otherLease, { holder: 'codex', epoch: 999 });
+  const before = existsSync(trust.dayStatePath(date)) ? readFileSync(trust.dayStatePath(date), 'utf8') : null;
+  const dayNow = () => existsSync(trust.dayStatePath(date)) ? readFileSync(trust.dayStatePath(date), 'utf8') : null;
+  const fenced = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), lease: () => ({ action: 'renew', lease: { holder: 'claude', epoch: 5 } }), fence: { lease: otherLease } });
+  assert.equal(fenced.status, 'fenced');
+  assert.equal(dayNow(), before, 'nothing written after the lease moved');
+  const lock = join(d, 'writer.lock');
+  writeFileSync(lock, `${process.pid} live-holder`);
+  const busy = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), fence: { lock, waitMs: 50 } });
+  assert.equal(busy.status, 'busy');
+  assert.equal(dayNow(), before, 'a taken lock is never written around');
+});
+
+// #949 r6 (F1/F2): a round hands its own lease back on every way out, so the next round (a new
+// process) acquires at once instead of waiting for the old PID to go; a round whose lease was taken
+// over mid-round never releases its successor.
+test('#949 r6 (F1): a tick releases its own lease on a normal end and on a thrown error; the next process acquires at once', async () => {
+  const { leasePath, tickLease } = await import('./collab-agents.mjs');
+  const date = '2031-07-21';
+  rmSync(leasePath(), { force: true });
+  rmSync(trust.dayStatePath(date), { force: true });
+  const open = [pr({ number: 82, body: `${goodBody}\nViệc: #12` })];
+  const ghFor = () => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [] }, comment: () => {} });
+  const all = ['claude', 'codex', 'anti'];
+  const ran = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  assert.notEqual(ran.status, 'lease-wait');
+  const ended = trust.readJson(leasePath(), null);
+  assert.equal(ended.released, true, 'a normal end releases the round lease');
+  assert.equal(ended.pid, process.pid);
+  const next = tickLease({ available: all, path: leasePath(), pid: process.pid, token: 'next-round' });
+  assert.equal(next.action, 'takeover', 'the next process does not wait for this PID to go');
+  assert.equal(next.lease.epoch, ended.epoch + 1);
+  // A thrown error (here the log itself) still releases the lease on the way out.
+  rmSync(leasePath(), { force: true });
+  let thrown = null;
+  try { tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), log: () => { throw new Error('log down'); } }); }
+  catch (error) { thrown = error; }
+  assert.match(String(thrown?.message), /log down/);
+  assert.equal(trust.readJson(leasePath(), null).released, true, 'a thrown error releases the round lease');
+  assert.equal(tickLease({ available: all, path: leasePath(), pid: process.pid, token: 'after-error' }).action, 'takeover');
+});
+
+// #949 r6 (F6, traced): --status and --report read the day's drops through planTurns with no day path,
+// so they never write; only the tick writes drops, through its fenced writer, and a busy or fenced
+// write ends that round with its status (the r1 test above), never a silent success.
+test('#949 r6 (F6): status and report read drops without writing state', () => {
+  const never = () => { throw new Error('status wrote state'); };
+  const drops = dropSet({ dropped: [81] }, [pr({ number: 81, body: `${goodBody}\nViệc: #12` })], null, { droppedKeys: [] }, never);
+  assert.deepEqual(drops.prs, [81]);
+  const source = readFileSync(new URL('./collab-turn.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('const drops = dropSet(plan, prs, null, readJson(dayStatePath('), 'planTurns passes no day path');
+  assert.ok(source.includes('replan({ gh, plan, dayPath, day, date: now.date, write })'), 'the tick replans with its fenced writer');
+  assert.ok(source.includes('if (error instanceof StateWriteError) throw error; log(`replan failed'), 'a write that did not land is not swallowed');
+});
+
+test('#949 r6 (F2): a round whose lease was taken over mid-round never releases the successor', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2031-07-22';
+  rmSync(leasePath(), { force: true });
+  rmSync(trust.dayStatePath(date), { force: true });
+  const open = [pr({ number: 83, body: `${goodBody}\nViệc: #12` })];
+  const ghFor = () => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [] }, comment: () => {} });
+  let successor = null;
+  const takeOver = () => {
+    const cur = trust.readJson(leasePath(), null);
+    successor = { ...cur, epoch: cur.epoch + 1, token: 'successor', acquiredAtMs: Date.now(), released: false };
+    trust.writeJson(leasePath(), successor);
+    return [];
+  };
+  const stale = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), preflight: takeOver });
+  assert.equal(stale.status, 'fenced', 'the old round stops at its first fenced write');
+  assert.deepEqual(trust.readJson(leasePath(), null), successor, 'the stale round leaves the successor lease as it was');
+  const logs = [];
+  tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), log: line => logs.push(line),
+    releaseHeld: () => false, lease: () => ({ action: 'renew', lease: { holder: 'claude', jobId: 'j', epoch: 1 } }), fence: { lease: leasePath() } });
+  assert.ok(logs.some(line => /lease: not released/.test(line)), 'a refused release is logged, not thrown');
+});
+
+// #949 r5 (count before call), through the real review caller: the Codex run is counted in the day
+// state before Codex starts. A busy or fenced writer means no Codex call; a call that failed stays
+// counted; a limit gives its count back; a lease lost while Codex read posts nothing.
+test('review: Codex is counted before the call; busy or fenced writer calls nothing; a failed call stays counted', () => {
+  const d = mkdtempSync(join(tmpdir(), 'review-r5-'));
+  const lease = join(d, 'lease.json');
+  const lock = join(d, 'writer.lock');
+  const agentsFile = join(d, 'agents.json');
+  const codexCalls = r => r.calls.filter(c => c[0] === review.codexBin).length;
+  const runs = date => trust.readJson(trust.dayStatePath(date), {}).codexRuns ?? 0;
+  const go = (date, runner, extra = {}) => {
+    const gh = fakeGh({ pr: pr({ comments: [check(A)] }) });
+    const result = review.runReview(7, { gh, run: runner.run, readOut: () => JSON.stringify(output()), now: { date, hour: 11, minute: 0 }, agentsFile, ...extra });
+    return { result, comments: gh.calls.filter(c => c[0] === 'comment').length };
+  };
+
+  // Writer lock held by a live run: no call, no count, and the reset probe is given back.
+  writeFileSync(lock, `${process.pid} live-holder`);
+  writeFileSync(agentsFile, JSON.stringify({ codex: { status: 'limited', untilMs: Date.now() - 1000 } }));
+  const busy = fakeRun();
+  const b = go('2027-04-01', busy, { writer: { lock, lease, waitMs: 20 } });
+  assert.equal(b.result.status, 'busy');
+  assert.equal(codexCalls(busy), 0, 'busy writer: zero model calls');
+  assert.equal(runs('2027-04-01'), 0);
+  const probe = JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
+  assert.equal(probe.probeId, undefined, 'the reserved reset probe is given back');
+  assert.equal(probe.probedAtMs ?? null, null);
+  unlinkSync(lock);
+  rmSync(agentsFile, { force: true });
+
+  // Lease moved to another coordinator before the count: fenced, no call, no count.
+  trust.writeJson(lease, { holder: 'codex', epoch: 2 });
+  const fencedRun = fakeRun();
+  const f = go('2027-04-02', fencedRun, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(f.result.status, 'fenced');
+  assert.equal(codexCalls(fencedRun), 0, 'fenced writer: zero model calls');
+  assert.equal(runs('2027-04-02'), 0);
+
+  // A call that failed (not a limit) was made: it stays counted once.
+  trust.writeJson(lease, { holder: 'claude', epoch: 1 });
+  const failed = fakeRun({ codex: () => { throw Object.assign(new Error('connect ECONNREFUSED'), { stderr: '' }); } });
+  const e = go('2027-04-03', failed, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(e.result.status, 'error');
+  assert.equal(codexCalls(failed), 1);
+  assert.equal(runs('2027-04-03'), 1, 'attempted failed model call is counted 1');
+  assert.equal(e.comments, 0);
+
+  // A limit answer: the cooldown is kept and the count taken back.
+  const limited = fakeRun({ codex: () => { throw Object.assign(new Error('fail'), { stderr: 'You have hit your usage limit' }); } });
+  const l = go('2027-04-04', limited, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(l.result.status, 'limit');
+  assert.equal(runs('2027-04-04'), 0, 'a limit does not use a daily run');
+  assert.equal(JSON.parse(readFileSync(agentsFile, 'utf8')).codex.status, 'limited', 'known-limit cooldown kept');
+  rmSync(agentsFile, { force: true });
+
+  // The lease moves while Codex reads: the run is counted, nothing is posted.
+  const moved = fakeRun({ codex: () => { trust.writeJson(lease, { holder: 'codex', epoch: 2 }); return ''; } });
+  const m = go('2027-04-05', moved, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(m.result.status, 'fenced');
+  assert.equal(codexCalls(moved), 1);
+  assert.equal(runs('2027-04-05'), 1, 'the call happened, so it is counted');
+  assert.equal(m.comments, 0, 'a fenced-out coordinator posts no verdict');
+
+  // A normal run is counted once, not twice (no second count after the call).
+  trust.writeJson(lease, { holder: 'claude', epoch: 3 });
+  const ok = fakeRun();
+  const o = go('2027-04-06', ok, { epoch: 3, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(o.result.status, 'posted');
+  assert.equal(runs('2027-04-06'), 1, 'one call, one count');
+});
+
+// #949 r6 (result generation), through the real review caller: a newer call hits the limit while this
+// review's Codex call runs. The review's late success keeps that limit, its reset and the probe; the
+// next review makes no model call before the reset; after it, the review's own probe recovers Codex.
+test('review r6: a late success keeps a newer limit and its reset; no call before the reset; probe recovery', async () => {
+  const agents = await import('./collab-agents.mjs');
+  const d = mkdtempSync(join(tmpdir(), 'review-r6-gen-'));
+  const agentsFile = join(d, 'agents.json');
+  const reset = Date.now() + 5 * 3600000;
+  const codexCalls = r => r.calls.filter(c => c[0] === review.codexBin).length;
+  const read = () => JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
+  const go = (date, runner) => review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: runner.run, readOut: () => JSON.stringify(output()), now: { date, hour: 11, minute: 0 }, agentsFile, writer: { lock: join(d, 'w.lock'), lease: join(d, 'lease.json'), waitMs: 20 } });
+  const newerLimit = () => {
+    const other = agents.reserveCall('codex', { path: agentsFile });
+    agents.noteCallResult('codex', { limited: true, reason: 'usage limit', untilMs: reset, slot: other, path: agentsFile });
+  };
+  const slow = fakeRun({ codex: () => { newerLimit(); return ''; } });
+  assert.equal(go('2027-06-01', slow).status, 'posted');
+  assert.equal(codexCalls(slow), 1);
+  assert.equal(read().status, 'limited', 'the late success does not clear the newer limit');
+  assert.equal(read().untilMs, reset, 'its reset time stays');
+  const held = fakeRun();
+  assert.equal(go('2027-06-02', held).status, 'limited');
+  assert.equal(codexCalls(held), 0, 'no model call before the reset');
+  // The other order: another call's success lands first, then its limit; the limit stands.
+  rmSync(agentsFile, { force: true });
+  const other = fakeRun({ codex: () => { const s = agents.reserveCall('codex', { path: agentsFile }); agents.noteCallResult('codex', { ok: true, slot: s, path: agentsFile }); newerLimit(); return ''; } });
+  assert.equal(go('2027-06-03', other).status, 'posted');
+  assert.equal(read().status, 'limited');
+  assert.equal(read().untilMs, reset);
+  // After the reset, the review is the one probe; its own success brings Codex back.
+  writeFileSync(agentsFile, JSON.stringify({ codex: { ...read(), untilMs: Date.now() - 1000 } }));
+  const probe = fakeRun({ codex: () => { assert.ok(read().probeId, 'the review holds the probe'); return ''; } });
+  assert.equal(go('2027-06-04', probe).status, 'posted');
+  assert.equal(codexCalls(probe), 1);
+  assert.equal(read().status, 'available', 'normal probe recovery');
+});
+
+// #949 r6 (F3), through the real review caller: a non-count field changed or removed between the
+// review's first read of the day and its locked count stays as the other writer left it.
+test('review r6 (F3): the locked count keeps fields another writer changed or removed after the first read', () => {
+  const d = mkdtempSync(join(tmpdir(), 'review-r6-f3-'));
+  const date = '2027-06-10';
+  const path = trust.dayStatePath(date);
+  trust.writeJson(path, { codexRuns: 3, failures: 0, note: 'old', drop: 'old' });
+  // Between the first read and the count: another writer changes `note` and removes `drop`.
+  const runner = fakeRun();
+  const inner = runner.run;
+  let edited = false;
+  runner.run = (cmd, args, opts) => {
+    if (!edited && cmd === '/usr/bin/git' && args[0] === 'merge-base') {
+      edited = true;
+      const { drop, ...rest } = trust.readJson(path, {});
+      trust.writeJson(path, { ...rest, note: 'new' });
+    }
+    return inner(cmd, args, opts);
+  };
+  const result = review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: runner.run, readOut: () => JSON.stringify(output()), now: { date, hour: 11, minute: 0 }, agentsFile: join(d, 'agents.json'), writer: { lock: join(d, 'w.lock'), lease: join(d, 'lease.json'), waitMs: 20 } });
+  assert.equal(result.status, 'posted');
+  assert.ok(edited);
+  const after = trust.readJson(path, {});
+  assert.equal(after.codexRuns, 4, 'counted once');
+  assert.equal(after.note, 'new', 'the stale field is not restored');
+  assert.equal('drop' in after, false, 'a removed field is not brought back');
 });
