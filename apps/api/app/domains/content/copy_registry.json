@@ -1,4 +1,5 @@
 {
+ "version": "copy-registry/v1",
  "entries": [
   {
    "id": "rewrite.headline.automatic-caretaking.01.direct",
@@ -13597,6 +13598,12 @@
    "status": "pending"
   },
   {
+   "id": "tarot.core.general.swords-7",
+   "category": "reading",
+   "text": "có một điều chưa được nói rõ, và nói ra có thể giúp chuyện nhẹ hơn",
+   "status": "pending"
+  },
+  {
    "id": "situation.pair.chiron-sun.tense",
    "category": "reading",
    "text": "Bạn dễ để ý chỗ mình còn thiếu hơn là phần mình đã làm được.",
@@ -14118,6 +14125,5 @@
    "text": "Không muốn thì bạn cứ đóng trang. Lá không báo cho người mời là bạn đã mở link.",
    "status": "pending"
   }
- ],
- "version": "copy-registry/v1"
+ ]
 }
