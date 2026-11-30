@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 // Incident 18.11.2026: a merge reservation written by one tick test must not steer the next.
 test.beforeEach(async () => (await import('./collab-reservation.mjs'))._resetReservation());
+// #949 r1: a Codex limit noted by one test must not leave Codex limited for the next one.
+test.beforeEach(async () => rmSync((await import('./collab-agents.mjs')).agentsPath(), { force: true }));
 import { execFileSync, spawnSync } from 'node:child_process';
 
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-loop-'));
 const trust = await import('./collab-trust.mjs');
-const { checksPerTick, ciFailAtHead, copyBatchAttempts, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
+const { checksPerTick, ciFailAtHead, copyBatchAttempts, dropSet, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
 const preflightMod = await import('./collab-preflight.mjs');
 const { renderBoard } = await import('./collab-status.mjs');
 const { committedTurns, copyReview, planMax, planMin, planState, renderPlan } = await import('./collab-plan.mjs');
@@ -22,6 +24,8 @@ const B = 'b'.repeat(40);
 const C = 'c'.repeat(40);
 let clock = 0;
 const { asPosted } = await import('./collab-test-post.mjs');
+const quota = await import('./collab-quota.mjs');
+const reservation = await import('./collab-reservation.mjs');
 const owner = body => asPosted(trust, { authorAssociation: 'OWNER', createdAt: `2026-10-30T0${Math.floor(clock / 60)}:${String(clock++ % 60).padStart(2, '0')}:00Z`, body });
 const outsider = body => ({ ...owner(body), authorAssociation: 'NONE' });
 // The live tip of collab/integration in every fixture (P1-A).
@@ -253,6 +257,11 @@ test('review refuses without an author check, stops on limits, and escalates to 
   assert.equal(review.runReview(7, { gh: limitedGh, run: limited.run, now }).status, 'limit');
   assert.equal(limitedGh.calls.filter(c => c[0] === 'comment').length, 0);
   assert.equal(trust.readJson(trust.dayStatePath(now.date), {}).codexRuns ?? 0, 0, 'limits do not use a daily run');
+  // #949 r1 (C4): the limit is kept, so the next review does not call Codex again before the reset.
+  const again = fakeRun();
+  assert.equal(review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: again.run, now }).status, 'limited');
+  assert.equal(again.calls.filter(c => c[0] === review.codexBin).length, 0, 'no Codex call while limited');
+  rmSync(join(trust.stateDir, 'state', 'agents.json'), { force: true });
 
   const blocking = JSON.stringify(output({ verdict: 'REQUEST_CHANGES', findings: [finding('P1', 'correctness')] }));
   const state = { pr: pr({ headRefOid: B, comments: [check(A), logReview(requestChanges(A)), check(B)] }) };
@@ -1186,6 +1195,7 @@ test('#292: the launchd tick hands tick() a stderr logger, so a failed delivery 
 
 // ---- Loop fixes A–E (owner 04.11.2026) ----
 const goodBody = [
+  'Agent thực hiện: Claude',
   '- Mức: M — script vòng tự động',
   ...['G1 Tài liệu: plan §3', 'G2 UI/UX: không áp dụng, không đụng giao diện', 'G3 Câu chữ: không có câu mới', 'G4 BE: không áp dụng', 'G5 FE: không áp dụng',
     'G6 QC: node --test', 'G7 Bảo mật: không đụng phiên, quyền, dữ liệu cá nhân hay log', 'G8 Data privacy: không thu dữ liệu', 'G9 Release: không áp dụng cho PR vào integration', 'G10 Chi phí / license: không'].map(l => `- ${l}`),
@@ -1853,17 +1863,23 @@ test('R7 follow-up: the item issue’s safety label puts its PR first on a share
   const issue = labels => [{ number: 1001, title: 'việc 1001', labels: labels.map(name => ({ name })), body: '## Tiêu chí đạt\n- AC1 làm được\n' }];
   const turns = (open, opts = {}) => new Map(turnsFor(open, { disputes: {}, preflight: {}, probes: new Map(), ...opts }).map(t => [t.number, t]));
   // Without issue facts the 7-week PR goes first, as before.
-  for (const [why, opts] of [['no facts', {}], ['facts unread', { issues: null }], ['issue not listed', { issues: [] }], ['P2 incident', { issues: issue(['incident', 'severity:P2']) }]]) {
+  for (const [why, opts] of [['no facts', {}], ['facts unread', { issues: null }], ['issue not listed', { issues: [] }]]) {
     const t = turns([safe(), plan], opts);
     assert.equal(t.get(1).reason, 'chờ PR #2 cùng file', why);
     assert.equal(t.get(2).turn, 'claude-check', why);
   }
+  // FIX-999 (L92): a P2 incident ranks 3 from the joined labels, so the PR doing a P2 incident issue
+  // goes before the 7-week PR (above the plan, below safety), the same as a PR labelled incident + P2.
+  // Before, its rank read only the PR's own labels and it ranked 0.
+  const p2 = turns([safe(), plan], { issues: issue(['incident', 'severity:P2']) });
+  assert.equal(p2.get(1).turn, 'claude-check', 'P2 incident on the issue: rank 3');
+  assert.equal(p2.get(2).reason, 'chờ PR #1 cùng file', 'P2 incident on the issue: the 7-week PR waits');
   for (const labels of [['safety', 'area:ops'], ['incident']]) {
     const t = turns([safe(), plan], { issues: issue(labels) });
     assert.equal(t.get(1).turn, 'claude-check', `${labels}: the urgent PR is not held`);
     assert.equal(t.get(2).reason, 'chờ PR #1 cùng file', `${labels}: the 7-week PR waits for it`);
   }
-  assert.equal(fileRank(safe(), new Set([1001])), 4);
+  assert.equal(fileRank(safe(), new Map([[1001, ['safety']]])), 4);
   assert.equal(fileRank(safe()), 0);
   assert.equal(fileRank(pr({ labels: [{ name: 'safety' }] })), 4, 'a safety label on the PR itself counts');
   // A safety PR that cannot move releases the other PR.
@@ -1935,6 +1951,201 @@ test('R7 follow-up: laneWork puts a PR labelled safety or serious incident in th
   const plan = laneWork({ live: [t(4), t(2), t(1), t(3)], prs });
   assert.deepEqual(plan.work.map(x => x.number), [1, 3, 2, 4]);
   assert.deepEqual(plan.work.map(plan.lane), ['incident', 'incident', 'plan7w', 'process']);
+});
+
+// #996 (L92): urgency reads a PR's labels and its item issue's labels together, the way workUnits does.
+// Before, the file gate (fileRank, urgentItems) and the lanes (laneWork) read each side alone, so a PR
+// labelled `incident` doing an issue marked incident + severity:P2 counted as a serious incident: it held
+// a safety PR on a shared file and took the incident lane while the plan said it was not urgent.
+// Checked through the real callers turnsFor → planList → laneWork. Safety and serious work stay urgent,
+// and a P2 incident keeps its place above the 7-week plan on a shared file.
+test('L92: urgency reads the PR and its item issue labels together through turnsFor, planList and laneWork; safety and serious work stay urgent', () => {
+  const file = [{ path: 'scripts/collab-shared.mjs' }];
+  const head = n => String(n).padStart(40, '0');
+  const lab = names => names.map(name => ({ name }));
+  const issue = (number, names) => ({ number, title: `việc ${number}`, labels: lab(names), body: '## Tiêu chí đạt\n- AC1 làm được\n' });
+  const mk = (number, names, { item, files = file } = {}) => pr({ number, title: `feat(web): việc ${number}`, createdAt: `2026-11-${10 + number}T00:00:00Z`,
+    headRefOid: head(number), labels: lab(names), files, comments: [], body: item ? `${goodBody}\nViệc: #${item}` : goodBody });
+  // The PR with split labels is older and ops, so the base order puts it first: only its rank can keep it in front.
+  const split = (names, item = 1002) => pr({ number: 2, title: 'ops(collab): sửa nhỏ', createdAt: '2026-11-01T00:00:00Z', headRefOid: head(2), labels: lab(names),
+    files: file, comments: [], body: item ? `${goodBody}\nViệc: #${item}` : goodBody });
+  const run = (open, issues = []) => {
+    const turns = turnsFor(open, { disputes: {}, preflight: {}, probes: new Map(), issues });
+    const list = planList({ gh: {}, turns, prs: open, comments: [], date: '2026-11-29', issues: () => issues });
+    const lanes = laneWork({ live: turns.filter(t => t.turn !== 'hold'), prs: open, incidentKeys: new Set(list.incidents.map(u => u.key)), issues });
+    return { turn: new Map(turns.map(t => [t.number, t])), incidents: list.incidents.map(u => u.key), work: lanes.work.map(t => t.number), lane: lanes.work.map(lanes.lane) };
+  };
+  const p2Issue = [issue(1002, ['incident', 'severity:P2'])];
+  // Severity on one side, incident on the other: a P2 incident, not urgent. The safety PR on the shared file goes first.
+  for (const [why, splitPr, issues] of [
+    ['PR incident, issue incident + severity:P2', split(['incident']), p2Issue],
+    ['PR severity:P2, issue incident', split(['severity:P2']), [issue(1002, ['incident'])]],
+  ]) {
+    const r = run([mk(1, ['safety']), splitPr], issues);
+    assert.equal(r.turn.get(1).turn, 'claude-check', `${why}: the safety PR is not held`);
+    assert.equal(r.turn.get(2).reason, 'chờ PR #1 cùng file', `${why}: the P2 incident waits for the safety PR`);
+    assert.deepEqual(r.work, [1], why);
+    assert.deepEqual(r.lane, ['incident'], why);
+    assert.deepEqual(r.incidents, ['pr:1'], `${why}: the plan and the lanes agree`);
+    const items = new Map(issues.map(i => [i.number, i.labels]));
+    assert.ok(fileRank(splitPr, items) < fileRank(mk(1, ['safety']), items), `${why}: rank below safety`);
+  }
+  // Lanes alone (no shared file): the P2 incident is process work, after the 7-week PR.
+  const lanes = run([split(['incident']), mk(3, ['ke-hoach-7-tuan'], { files: [{ path: 'apps/web/src/other.tsx' }] })], p2Issue);
+  assert.deepEqual(lanes.work, [3, 2]);
+  assert.deepEqual(lanes.lane, ['plan7w', 'process']);
+  // Unchanged: a P2 incident still goes before the 7-week plan on a shared file.
+  const plan = run([mk(1, ['ke-hoach-7-tuan']), split(['incident'])], p2Issue);
+  assert.equal(plan.turn.get(1).reason, 'chờ PR #2 cùng file', 'a P2 incident keeps its place above the 7-week plan');
+  assert.deepEqual(plan.work, [2]);
+  // Unchanged: safety on either side, a serious incident (no severity, or P1) and a PR with no issue stay urgent.
+  for (const [why, splitPr, issues] of [
+    ['PR safety, issue incident + severity:P2', split(['safety']), p2Issue],
+    ['PR incident, issue incident + severity:P1', split(['incident']), [issue(1002, ['incident', 'severity:P1'])]],
+    ['PR incident, issue incident', split(['incident']), [issue(1002, ['incident'])]],
+    ['PR incident, issue not read', split(['incident']), []],
+    ['PR incident, no issue', split(['incident'], null), []],
+    ['PR unlabelled, issue safety', split([]), [issue(1002, ['safety'])]],
+  ]) {
+    const r = run([mk(1, ['ke-hoach-7-tuan']), splitPr], issues);
+    assert.equal(r.turn.get(1).reason, 'chờ PR #2 cùng file', `${why}: the 7-week PR waits`);
+    assert.deepEqual(r.work, [2], why);
+    assert.deepEqual(r.lane, ['incident'], `${why}: incident lane`);
+    // Safety control on the shared file: two urgent PRs keep the base order, so a real incident is not demoted.
+    const both = run([mk(1, ['safety']), splitPr], issues);
+    assert.equal(both.turn.get(1).reason, 'chờ PR #2 cùng file', `${why}: urgent next to a safety PR, base order kept`);
+    assert.deepEqual(both.lane, ['incident'], why);
+  }
+});
+
+test('L92: the tick passes the issue facts to the lanes, so a PR labelled incident doing a severity:P2 issue is not checked before the 7-week PR', () => {
+  const date = '2026-11-29';
+  const head = n => String(n).padStart(40, '0');
+  const open = [
+    pr({ number: 2, title: 'ops(collab): sửa nhỏ', createdAt: '2026-11-01T00:00:00Z', headRefOid: head(2), labels: [{ name: 'incident' }], files: [{ path: 'scripts/collab-x.mjs' }], comments: [], body: `${goodBody}\nViệc: #1002` }),
+    pr({ number: 3, createdAt: '2026-11-20T00:00:00Z', headRefOid: head(3), labels: [{ name: 'ke-hoach-7-tuan' }], files: [{ path: 'apps/web/src/app/page.tsx' }], comments: [] }),
+  ];
+  const base = plannedGh(open, date);
+  const p2 = { number: 1002, title: 'việc 1002', labels: [{ name: 'incident' }, { name: 'severity:P2' }], body: '## Tiêu chí đạt\n- AC1 làm được\n' };
+  const gh = { ...base, json: args => (args[0] === 'issue' && args[1] === 'list' && args.includes('incident') ? [p2] : base.json(args)) };
+  const checked = [];
+  tick({ gh, now: { date, hour: 11, minute: 5 }, merge: () => ({}), check: n => { checked.push(n); return { status: 'FAIL' }; }, review: () => ({ status: 'posted' }) });
+  assert.equal(checked[0], 3, 'the 7-week PR is checked first');
+});
+
+// FIX-999 (review of #999 @1495343f, L92): reading both sides together must not demote a real high
+// incident, and a P2 incident keeps rank 3 whichever side carries `incident`. One rule for the plan
+// (workUnits), the file gate (fileRank) and the lanes (laneWork): an incident is serious when it has
+// an explicit severity:P0/P1 on the PR or its issue, or no known severity:P2..P9 at all. A missing
+// severity on one side never outweighs a P2 on the other (that was the #996 bug).
+test('L92: an explicit P0/P1 on either side keeps an incident urgent, and a P2 incident ranks 3 from either label side, through turnsFor, planList, laneWork', () => {
+  const file = [{ path: 'scripts/collab-shared.mjs' }];
+  const head = n => String(n).padStart(40, '0');
+  const lab = names => names.map(name => ({ name }));
+  const issue = (number, names) => ({ number, title: `việc ${number}`, labels: lab(names), body: '## Tiêu chí đạt\n- AC1 làm được\n' });
+  const mk = names => pr({ number: 1, title: 'feat(web): việc 1', createdAt: '2026-11-20T00:00:00Z', headRefOid: head(1), labels: lab(names), files: file, comments: [], body: goodBody });
+  // PR #2 is older and ops; only its rank can put it before a 7-week or Daily PR on the shared file.
+  const split = (names, item = 1002) => pr({ number: 2, title: 'ops(collab): sửa nhỏ', createdAt: '2026-11-01T00:00:00Z', headRefOid: head(2), labels: lab(names),
+    files: file, comments: [], body: item ? `${goodBody}\nViệc: #${item}` : goodBody });
+  const run = (open, issues) => {
+    const turns = turnsFor(open, { disputes: {}, preflight: {}, probes: new Map(), issues });
+    const list = planList({ gh: {}, turns, prs: open, comments: [], date: '2026-11-30', issues: () => issues ?? [] });
+    const lanes = laneWork({ live: turns.filter(t => t.turn !== 'hold'), prs: open, incidentKeys: new Set(list.incidents.map(u => u.key)), issues });
+    return { turn: new Map(turns.map(t => [t.number, t])), incidents: list.incidents.map(u => u.key), work: lanes.work.map(t => t.number), lane: lanes.work.map(lanes.lane) };
+  };
+  const rank = (p, issues) => fileRank(p, quota.itemLabels(issues));
+  // Explicit high severity wins over a known lower one, in both directions: urgent everywhere.
+  for (const [why, prLabels, issueLabels] of [
+    ['PR incident + P1, issue incident + P2', ['incident', 'severity:P1'], ['incident', 'severity:P2']],
+    ['PR incident + P2, issue incident + P1', ['incident', 'severity:P2'], ['incident', 'severity:P1']],
+    ['PR P1, issue incident + P2', ['severity:P1'], ['incident', 'severity:P2']],
+    ['PR P2, issue incident + P1', ['severity:P2'], ['incident', 'severity:P1']],
+    ['PR incident + P0, issue P3', ['incident', 'severity:P0'], ['severity:P3']],
+  ]) {
+    const issues = [issue(1002, issueLabels)];
+    assert.equal(rank(split(prLabels), issues), 4, `${why}: rank 4`);
+    const r = run([mk(['ke-hoach-7-tuan']), split(prLabels)], issues);
+    assert.equal(r.turn.get(1).reason, 'chờ PR #2 cùng file', `${why}: the 7-week PR waits`);
+    assert.deepEqual(r.lane, ['incident'], `${why}: incident lane`);
+    assert.deepEqual(r.incidents, ['item:1002'], `${why}: the plan lists it first and apart`);
+    // Next to a safety PR on the shared file both are urgent: the base order keeps the older one first.
+    const s = run([mk(['safety']), split(prLabels)], issues);
+    assert.equal(s.turn.get(1).reason, 'chờ PR #2 cùng file', `${why}: not demoted below safety`);
+  }
+  // A P2 incident from either label side: not urgent, rank 3, before the 7-week plan and Daily, after safety.
+  for (const [why, prLabels, issueLabels] of [
+    ['PR incident, issue incident + P2 (#996)', ['incident'], ['incident', 'severity:P2']],
+    ['PR P2, issue incident (reverse split)', ['severity:P2'], ['incident']],
+    ['PR incident, issue P2 only', ['incident'], ['severity:P2']],
+    ['PR incident + P3, issue P4', ['incident', 'severity:P3'], ['severity:P4']],
+    ['PR incident + unknown severity, issue P2', ['incident', 'severity:high'], ['incident', 'severity:P2']],
+  ]) {
+    const issues = [issue(1002, issueLabels)];
+    assert.equal(rank(split(prLabels), issues), 3, `${why}: rank 3`);
+    for (const other of ['ke-hoach-7-tuan', 'daily-lane']) {
+      const r = run([mk([other]), split(prLabels)], issues);
+      assert.equal(r.turn.get(1).reason, 'chờ PR #2 cùng file', `${why}: the ${other} PR waits for the P2 incident`);
+      assert.deepEqual(r.work, [2], why);
+      assert.deepEqual(r.lane, ['process'], `${why}: not the incident lane`);
+      assert.deepEqual(r.incidents, [], `${why}: not an urgent plan unit`);
+    }
+    const s = run([mk(['safety']), split(prLabels)], issues);
+    assert.equal(s.turn.get(2).reason, 'chờ PR #1 cùng file', `${why}: the P2 incident waits for safety`);
+    assert.deepEqual(s.lane, ['incident'], why);
+  }
+  // Controls.
+  // No incident anywhere: an explicit P1 alone is not an incident, rank 0, after the 7-week PR.
+  assert.equal(quota.serious(lab(['severity:P1'])), false);
+  assert.equal(quota.urgent(lab(['severity:P0', 'severity:P1'])), false);
+  assert.equal(quota.urgentWith(lab(['severity:P1']), quota.itemLabels([issue(1002, ['severity:P1'])]), 1002), false);
+  const noIncident = [issue(1002, ['severity:P1'])];
+  assert.equal(rank(split(['severity:P1']), noIncident), 0);
+  const n = run([mk(['ke-hoach-7-tuan']), split(['severity:P1'])], noIncident);
+  assert.equal(n.turn.get(2).reason, 'chờ PR #1 cùng file', 'P1 with no incident waits for the 7-week PR');
+  // Unknown severity alone fails safe: urgent.
+  assert.equal(quota.serious(lab(['incident', 'severity:high'])), true);
+  assert.equal(rank(split(['incident', 'severity:unknown']), [issue(1002, ['incident'])]), 4);
+  // Pure helpers: the high exception and the #996 rule.
+  assert.equal(quota.serious(lab(['incident', 'severity:P1', 'severity:P2'])), true);
+  assert.equal(quota.serious(lab(['incident', 'severity:P2'])), false);
+  assert.equal(quota.urgentWith(lab(['incident']), quota.itemLabels([issue(1002, ['incident', 'severity:P2'])]), 1002), false, '#996 stays fixed');
+  // Issue read failed (null) or no issue: only the PR's labels count, as before.
+  for (const issues of [null, []]) {
+    assert.equal(rank(split(['incident']), issues), 4, 'PR incident, issue unread: serious by its own labels');
+    assert.equal(rank(split(['incident', 'severity:P2']), issues), 3, 'PR P2 incident, issue unread: rank 3');
+    assert.equal(rank(split(['severity:P2']), issues), 0, 'PR P2 only, issue unread: no incident known');
+    assert.equal(rank(split(['incident', 'severity:P1']), issues), 4);
+    const u = run([mk(['ke-hoach-7-tuan']), split(['incident', 'severity:P2'])], issues);
+    assert.equal(u.turn.get(1).reason, 'chờ PR #2 cùng file', 'unread issue: the PR P2 incident keeps rank 3');
+    assert.deepEqual(u.lane, ['process']);
+  }
+});
+
+test('L92: the tick sends an explicit-P1 split incident to the incident lane from either side, and a reverse-split P2 incident keeps rank 3 over the 7-week PR', () => {
+  const head = n => String(n).padStart(40, '0');
+  const lab = names => names.map(name => ({ name }));
+  // Each case starts clean: its own day (the tick keeps one plan per day) and no merge reservation
+  // (the front PR of one case would otherwise go first in the next).
+  const tickWith = (date, prLabels, issueLabels, files2, files3) => {
+    reservation._resetReservation();
+    const open = [
+      pr({ number: 2, title: 'ops(collab): sửa nhỏ', createdAt: '2026-11-01T00:00:00Z', headRefOid: head(2), labels: lab(prLabels), files: files2, comments: [], body: `${goodBody}\nViệc: #1002` }),
+      pr({ number: 3, createdAt: '2026-11-20T00:00:00Z', headRefOid: head(3), labels: lab(['ke-hoach-7-tuan']), files: files3, comments: [] }),
+    ];
+    const base = plannedGh(open, date);
+    const facts = { number: 1002, title: 'việc 1002', labels: lab(issueLabels), body: '## Tiêu chí đạt\n- AC1 làm được\n' };
+    const gh = { ...base, json: args => (args[0] === 'issue' && args[1] === 'list' && args.includes('incident') ? [facts] : base.json(args)) };
+    const checked = [];
+    tick({ gh, now: { date, hour: 11, minute: 5 }, merge: () => ({}), check: x => { checked.push(x); return { status: 'FAIL' }; }, review: () => ({ status: 'posted' }) });
+    return checked;
+  };
+  const apart = [[{ path: 'scripts/collab-x.mjs' }], [{ path: 'apps/web/src/app/page.tsx' }]];
+  assert.equal(tickWith('2026-11-30', ['incident', 'severity:P1'], ['incident', 'severity:P2'], ...apart)[0], 2, 'PR P1 over issue P2: incident lane first');
+  assert.equal(tickWith('2026-12-01', ['incident', 'severity:P2'], ['incident', 'severity:P1'], ...apart)[0], 2, 'issue P1 over PR P2: incident lane first');
+  assert.equal(tickWith('2026-12-02', ['incident'], ['incident', 'severity:P2'], ...apart)[0], 3, '#996 stays fixed: the 7-week PR first');
+  const shared = [{ path: 'scripts/collab-x.mjs' }];
+  const reverse = tickWith('2026-12-03', ['severity:P2'], ['incident'], shared, shared);
+  assert.ok(!reverse.includes(3), 'reverse split P2 incident: the 7-week PR on the shared file waits for it');
 });
 
 test('R7 follow-up: the tick reads issue facts before the file gate, so the PR doing a safety issue is checked first', () => {
@@ -2064,15 +2275,18 @@ test('#253: report turns leave out PRs dropped from today\'s plan', () => {
 test('copy batch: once a day after the 08:00 auto-start, only with pending copy, inside the Codex cap and the review lock', () => {
   const date = '2026-11-20';
   const runs = [];
+  const args = [];
   const at = (hour, minute, extra = {}) => tick({ gh: plannedGh(extra.open ?? [], extra.date ?? date), now: { date: extra.date ?? date, hour, minute }, merge: () => ({}), review: () => ({}),
-    copyPending: () => extra.pending ?? 12, copyBatch: () => { runs.push(`${extra.date ?? date} ${hour}:${minute}`); return extra.result ?? { status: 'opened' }; } });
+    copyPending: () => extra.pending ?? 12, copyBatch: arg => { runs.push(`${extra.date ?? date} ${hour}:${minute}`); args.push(arg); return extra.result ?? { status: 'opened' }; } });
   const day = d => trust.readJson(trust.dayStatePath(d), {});
   at(7, 40);
   assert.deepEqual(runs, [], 'nothing before the plan opens');
   at(8, 5);
   assert.deepEqual(runs, ['2026-11-20 8:5']);
-  assert.equal(day(date).codexRuns, 1, 'the batch spends one Codex run of the daily cap');
+  // #949 r5: codex-copy-review.mjs counts the run before Codex starts; the tick adds nothing.
+  assert.equal(day(date).codexRuns ?? 0, 0, 'the tick does not count the batch a second time');
   assert.equal(day(date).copyBatch.status, 'opened');
+  assert.ok(Number.isInteger(args[0]?.epoch), 'the batch gets the round\'s lease epoch, so its count and publish are fenced');
   at(8, 15);
   at(14, 5);
   assert.equal(runs.length, 1, 'at most once per day');
@@ -2091,6 +2305,9 @@ test('copy batch: once a day after the 08:00 auto-start, only with pending copy,
   assert.equal(day(busy).codexRuns ?? 0, 0);
   at(8, 15, { date: busy });
   assert.equal(day(busy).copyBatch.status, 'opened');
+  const fencedDay = '2026-11-27';
+  at(8, 5, { date: fencedDay, result: { status: 'fenced' } });
+  assert.equal(day(fencedDay).copyBatch, undefined, 'a batch fenced out of the lease records nothing and retries');
 
   const capped = '2026-11-24';
   trust.writeJson(trust.dayStatePath(capped), { codexRuns: trust.codexDailyCap, failures: 0 });
@@ -2134,13 +2351,13 @@ test('copy batch: a failed batch alerts, retries on later ticks without a second
     copyPending: () => 40, copyBatch: () => { results.push(result.status); return result; } });
   const day = () => trust.readJson(trust.dayStatePath(date), {});
   at(10, 48, { status: 'error', codex: true, reason: 'Author identity unknown' });
-  assert.equal(day().codexRuns, 1, 'the Codex run that answered is counted');
+  assert.equal(day().codexRuns ?? 0, 0, '#949 r5: the caller counted the run before Codex; the tick adds nothing');
   assert.deepEqual({ status: day().copyBatch.status, attempts: day().copyBatch.attempts, reason: day().copyBatch.reason }, { status: 'error', attempts: 1, reason: 'Author identity unknown' });
   assert.equal(alerts.length, 1, 'the first failure reaches the owner at once');
   assert.match(alerts[0], /lần 1\/3.*Author identity unknown/);
   at(10, 58, { status: 'opened', codex: false });
   assert.equal(results.length, 2, 'the next tick retries the failed batch');
-  assert.equal(day().codexRuns, 1, 'publishing saved decisions spends no Codex run');
+  assert.equal(day().codexRuns ?? 0, 0, 'publishing saved decisions spends no Codex run');
   assert.equal(day().copyBatch.status, 'opened');
   at(11, 8, { status: 'opened', codex: true });
   assert.equal(results.length, 2, 'after a success the day is done');
@@ -2661,4 +2878,270 @@ test('L53: a PR ready to merge is never held by an earlier PR on a shared file; 
   // Not yet approved: the earlier group still goes first, as before.
   const checkedOnly = { ...p729, comments: [check(head(729))] };
   assert.equal(fileBlocker(checkedOnly, [p753, checkedOnly]), 753);
+});
+
+// #949 r1, through the real callers (Codex REQUEST_CHANGES on 2289a085).
+const futureLimit = () => trust.writeJson(join(trust.stateDir, 'state', 'agents.json'), { codex: { status: 'limited', untilMs: Date.now() + 3600000, reason: 'usage limit' } });
+
+test('#949 r1 (C3): Codex never reviews a PR Codex implemented, nor one whose author is unknown', () => {
+  const now = { date: '2026-10-31', hour: 11, minute: 0 };
+  const codexBody = goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Codex');
+  const nobody = goodBody.replace('Agent thực hiện: Claude\n', '');
+  for (const extra of [{ headRefName: 'agent/codex/x' }, { body: codexBody }, { body: nobody }, { body: `${goodBody.replace('Claude', 'Somebody')}` }]) {
+    const runner = fakeRun();
+    const gh = fakeGh({ pr: pr({ comments: [check(A)], ...extra }) });
+    const result = review.runReview(7, { gh, run: runner.run, now });
+    assert.equal(result.status, 'refused', JSON.stringify(extra));
+    assert.equal(runner.calls.filter(c => c[0] === review.codexBin).length, 0, 'no Codex call');
+    assert.equal(gh.calls.filter(c => c[0] === 'comment').length, 0, 'no verdict');
+  }
+});
+
+test('#949 r1 (C4): a limit kept until a later reset calls no Codex, in review and in the tick', () => {
+  futureLimit();
+  const runner = fakeRun();
+  assert.equal(review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: runner.run, now: { date: '2026-10-31', hour: 11, minute: 0 } }).status, 'limited');
+  assert.equal(runner.calls.filter(c => c[0] === review.codexBin).length, 0);
+  // The tick asks who reviews before calling: with Codex limited it starts no review at all.
+  const date = '2026-12-11';
+  const started = [];
+  tick({ gh: plannedGh([pr({ number: 1, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: n => { started.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(started, [], 'no review while Codex is limited');
+  assert.equal(trust.readJson(trust.dayStatePath(date), {}).codexRuns ?? 0, 0);
+});
+
+test('#949 r1 (B): the tick dispatches by author and availability across the 7 agent sets', () => {
+  const sets = [['claude'], ['codex'], ['anti'], ['claude', 'codex'], ['claude', 'anti'], ['codex', 'anti'], ['claude', 'codex', 'anti']];
+  const stateFor = set => Object.fromEntries(['claude', 'codex', 'anti'].map(a => [a, set.includes(a) ? { status: 'available' } : { status: 'limited', untilMs: Date.now() + 3600000 }]));
+  let day = 0;
+  for (const set of sets) for (const branch of ['agent/claude/x', 'agent/codex/x']) {
+    const date = `2026-12-${String(12 + day++).padStart(2, '0')}`;
+    const started = [];
+    const body = goodBody.replace('Claude', branch.includes('codex') ? 'Codex' : 'Claude');
+    tick({ gh: plannedGh([pr({ number: 1, headRefName: branch, body, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}),
+      review: n => { started.push(n); return { status: 'posted' }; }, agents: () => stateFor(set), lease: () => ({ action: 'renew', lease: { holder: set[0], epoch: null } }) });
+    const expected = set.includes('codex') && !branch.includes('codex');
+    assert.deepEqual(started, expected ? [1] : [], `${branch} with ${set}`);
+  }
+});
+
+test('#949 r1 (C2): a round that lost the lease, or found the writer lock taken, writes nothing and stops', () => {
+  const date = '2031-07-19';
+  rmSync(trust.dayStatePath(date), { force: true });
+  const open = [pr({ number: 81, body: `${goodBody}\nViệc: #12` })];
+  const ghFor = () => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [] }, comment: () => {} });
+  const d = mkdtempSync(join(tmpdir(), 'fence-'));
+  const otherLease = join(d, 'lease.json');
+  trust.writeJson(otherLease, { holder: 'codex', epoch: 999 });
+  const before = existsSync(trust.dayStatePath(date)) ? readFileSync(trust.dayStatePath(date), 'utf8') : null;
+  const dayNow = () => existsSync(trust.dayStatePath(date)) ? readFileSync(trust.dayStatePath(date), 'utf8') : null;
+  const fenced = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), lease: () => ({ action: 'renew', lease: { holder: 'claude', epoch: 5 } }), fence: { lease: otherLease } });
+  assert.equal(fenced.status, 'fenced');
+  assert.equal(dayNow(), before, 'nothing written after the lease moved');
+  const lock = join(d, 'writer.lock');
+  writeFileSync(lock, `${process.pid} live-holder`);
+  const busy = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), fence: { lock, waitMs: 50 } });
+  assert.equal(busy.status, 'busy');
+  assert.equal(dayNow(), before, 'a taken lock is never written around');
+});
+
+// #949 r6 (F1/F2): a round hands its own lease back on every way out, so the next round (a new
+// process) acquires at once instead of waiting for the old PID to go; a round whose lease was taken
+// over mid-round never releases its successor.
+test('#949 r6 (F1): a tick releases its own lease on a normal end and on a thrown error; the next process acquires at once', async () => {
+  const { leasePath, tickLease } = await import('./collab-agents.mjs');
+  const date = '2031-07-21';
+  rmSync(leasePath(), { force: true });
+  rmSync(trust.dayStatePath(date), { force: true });
+  const open = [pr({ number: 82, body: `${goodBody}\nViệc: #12` })];
+  const ghFor = () => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [] }, comment: () => {} });
+  const all = ['claude', 'codex', 'anti'];
+  const ran = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  assert.notEqual(ran.status, 'lease-wait');
+  const ended = trust.readJson(leasePath(), null);
+  assert.equal(ended.released, true, 'a normal end releases the round lease');
+  assert.equal(ended.pid, process.pid);
+  const next = tickLease({ available: all, path: leasePath(), pid: process.pid, token: 'next-round' });
+  assert.equal(next.action, 'takeover', 'the next process does not wait for this PID to go');
+  assert.equal(next.lease.epoch, ended.epoch + 1);
+  // A thrown error (here the log itself) still releases the lease on the way out.
+  rmSync(leasePath(), { force: true });
+  let thrown = null;
+  try { tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), log: () => { throw new Error('log down'); } }); }
+  catch (error) { thrown = error; }
+  assert.match(String(thrown?.message), /log down/);
+  assert.equal(trust.readJson(leasePath(), null).released, true, 'a thrown error releases the round lease');
+  assert.equal(tickLease({ available: all, path: leasePath(), pid: process.pid, token: 'after-error' }).action, 'takeover');
+});
+
+// #949 r6 (F6, traced): --status and --report read the day's drops through planTurns with no day path,
+// so they never write; only the tick writes drops, through its fenced writer, and a busy or fenced
+// write ends that round with its status (the r1 test above), never a silent success.
+test('#949 r6 (F6): status and report read drops without writing state', () => {
+  const never = () => { throw new Error('status wrote state'); };
+  const drops = dropSet({ dropped: [81] }, [pr({ number: 81, body: `${goodBody}\nViệc: #12` })], null, { droppedKeys: [] }, never);
+  assert.deepEqual(drops.prs, [81]);
+  const source = readFileSync(new URL('./collab-turn.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('const drops = dropSet(plan, prs, null, readJson(dayStatePath('), 'planTurns passes no day path');
+  assert.ok(source.includes('replan({ gh, plan, dayPath, day, date: now.date, write })'), 'the tick replans with its fenced writer');
+  assert.ok(source.includes('if (error instanceof StateWriteError) throw error; log(`replan failed'), 'a write that did not land is not swallowed');
+});
+
+test('#949 r6 (F2): a round whose lease was taken over mid-round never releases the successor', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2031-07-22';
+  rmSync(leasePath(), { force: true });
+  rmSync(trust.dayStatePath(date), { force: true });
+  const open = [pr({ number: 83, body: `${goodBody}\nViệc: #12` })];
+  const ghFor = () => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [] }, comment: () => {} });
+  let successor = null;
+  const takeOver = () => {
+    const cur = trust.readJson(leasePath(), null);
+    successor = { ...cur, epoch: cur.epoch + 1, token: 'successor', acquiredAtMs: Date.now(), released: false };
+    trust.writeJson(leasePath(), successor);
+    return [];
+  };
+  const stale = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), preflight: takeOver });
+  assert.equal(stale.status, 'fenced', 'the old round stops at its first fenced write');
+  assert.deepEqual(trust.readJson(leasePath(), null), successor, 'the stale round leaves the successor lease as it was');
+  const logs = [];
+  tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), log: line => logs.push(line),
+    releaseHeld: () => false, lease: () => ({ action: 'renew', lease: { holder: 'claude', jobId: 'j', epoch: 1 } }), fence: { lease: leasePath() } });
+  assert.ok(logs.some(line => /lease: not released/.test(line)), 'a refused release is logged, not thrown');
+});
+
+// #949 r5 (count before call), through the real review caller: the Codex run is counted in the day
+// state before Codex starts. A busy or fenced writer means no Codex call; a call that failed stays
+// counted; a limit gives its count back; a lease lost while Codex read posts nothing.
+test('review: Codex is counted before the call; busy or fenced writer calls nothing; a failed call stays counted', () => {
+  const d = mkdtempSync(join(tmpdir(), 'review-r5-'));
+  const lease = join(d, 'lease.json');
+  const lock = join(d, 'writer.lock');
+  const agentsFile = join(d, 'agents.json');
+  const codexCalls = r => r.calls.filter(c => c[0] === review.codexBin).length;
+  const runs = date => trust.readJson(trust.dayStatePath(date), {}).codexRuns ?? 0;
+  const go = (date, runner, extra = {}) => {
+    const gh = fakeGh({ pr: pr({ comments: [check(A)] }) });
+    const result = review.runReview(7, { gh, run: runner.run, readOut: () => JSON.stringify(output()), now: { date, hour: 11, minute: 0 }, agentsFile, ...extra });
+    return { result, comments: gh.calls.filter(c => c[0] === 'comment').length };
+  };
+
+  // Writer lock held by a live run: no call, no count, and the reset probe is given back.
+  writeFileSync(lock, `${process.pid} live-holder`);
+  writeFileSync(agentsFile, JSON.stringify({ codex: { status: 'limited', untilMs: Date.now() - 1000 } }));
+  const busy = fakeRun();
+  const b = go('2027-04-01', busy, { writer: { lock, lease, waitMs: 20 } });
+  assert.equal(b.result.status, 'busy');
+  assert.equal(codexCalls(busy), 0, 'busy writer: zero model calls');
+  assert.equal(runs('2027-04-01'), 0);
+  const probe = JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
+  assert.equal(probe.probeId, undefined, 'the reserved reset probe is given back');
+  assert.equal(probe.probedAtMs ?? null, null);
+  unlinkSync(lock);
+  rmSync(agentsFile, { force: true });
+
+  // Lease moved to another coordinator before the count: fenced, no call, no count.
+  trust.writeJson(lease, { holder: 'codex', epoch: 2 });
+  const fencedRun = fakeRun();
+  const f = go('2027-04-02', fencedRun, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(f.result.status, 'fenced');
+  assert.equal(codexCalls(fencedRun), 0, 'fenced writer: zero model calls');
+  assert.equal(runs('2027-04-02'), 0);
+
+  // A call that failed (not a limit) was made: it stays counted once.
+  trust.writeJson(lease, { holder: 'claude', epoch: 1 });
+  const failed = fakeRun({ codex: () => { throw Object.assign(new Error('connect ECONNREFUSED'), { stderr: '' }); } });
+  const e = go('2027-04-03', failed, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(e.result.status, 'error');
+  assert.equal(codexCalls(failed), 1);
+  assert.equal(runs('2027-04-03'), 1, 'attempted failed model call is counted 1');
+  assert.equal(e.comments, 0);
+
+  // A limit answer: the cooldown is kept and the count taken back.
+  const limited = fakeRun({ codex: () => { throw Object.assign(new Error('fail'), { stderr: 'You have hit your usage limit' }); } });
+  const l = go('2027-04-04', limited, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(l.result.status, 'limit');
+  assert.equal(runs('2027-04-04'), 0, 'a limit does not use a daily run');
+  assert.equal(JSON.parse(readFileSync(agentsFile, 'utf8')).codex.status, 'limited', 'known-limit cooldown kept');
+  rmSync(agentsFile, { force: true });
+
+  // The lease moves while Codex reads: the run is counted, nothing is posted.
+  const moved = fakeRun({ codex: () => { trust.writeJson(lease, { holder: 'codex', epoch: 2 }); return ''; } });
+  const m = go('2027-04-05', moved, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(m.result.status, 'fenced');
+  assert.equal(codexCalls(moved), 1);
+  assert.equal(runs('2027-04-05'), 1, 'the call happened, so it is counted');
+  assert.equal(m.comments, 0, 'a fenced-out coordinator posts no verdict');
+
+  // A normal run is counted once, not twice (no second count after the call).
+  trust.writeJson(lease, { holder: 'claude', epoch: 3 });
+  const ok = fakeRun();
+  const o = go('2027-04-06', ok, { epoch: 3, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(o.result.status, 'posted');
+  assert.equal(runs('2027-04-06'), 1, 'one call, one count');
+});
+
+// #949 r6 (result generation), through the real review caller: a newer call hits the limit while this
+// review's Codex call runs. The review's late success keeps that limit, its reset and the probe; the
+// next review makes no model call before the reset; after it, the review's own probe recovers Codex.
+test('review r6: a late success keeps a newer limit and its reset; no call before the reset; probe recovery', async () => {
+  const agents = await import('./collab-agents.mjs');
+  const d = mkdtempSync(join(tmpdir(), 'review-r6-gen-'));
+  const agentsFile = join(d, 'agents.json');
+  const reset = Date.now() + 5 * 3600000;
+  const codexCalls = r => r.calls.filter(c => c[0] === review.codexBin).length;
+  const read = () => JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
+  const go = (date, runner) => review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: runner.run, readOut: () => JSON.stringify(output()), now: { date, hour: 11, minute: 0 }, agentsFile, writer: { lock: join(d, 'w.lock'), lease: join(d, 'lease.json'), waitMs: 20 } });
+  const newerLimit = () => {
+    const other = agents.reserveCall('codex', { path: agentsFile });
+    agents.noteCallResult('codex', { limited: true, reason: 'usage limit', untilMs: reset, slot: other, path: agentsFile });
+  };
+  const slow = fakeRun({ codex: () => { newerLimit(); return ''; } });
+  assert.equal(go('2027-06-01', slow).status, 'posted');
+  assert.equal(codexCalls(slow), 1);
+  assert.equal(read().status, 'limited', 'the late success does not clear the newer limit');
+  assert.equal(read().untilMs, reset, 'its reset time stays');
+  const held = fakeRun();
+  assert.equal(go('2027-06-02', held).status, 'limited');
+  assert.equal(codexCalls(held), 0, 'no model call before the reset');
+  // The other order: another call's success lands first, then its limit; the limit stands.
+  rmSync(agentsFile, { force: true });
+  const other = fakeRun({ codex: () => { const s = agents.reserveCall('codex', { path: agentsFile }); agents.noteCallResult('codex', { ok: true, slot: s, path: agentsFile }); newerLimit(); return ''; } });
+  assert.equal(go('2027-06-03', other).status, 'posted');
+  assert.equal(read().status, 'limited');
+  assert.equal(read().untilMs, reset);
+  // After the reset, the review is the one probe; its own success brings Codex back.
+  writeFileSync(agentsFile, JSON.stringify({ codex: { ...read(), untilMs: Date.now() - 1000 } }));
+  const probe = fakeRun({ codex: () => { assert.ok(read().probeId, 'the review holds the probe'); return ''; } });
+  assert.equal(go('2027-06-04', probe).status, 'posted');
+  assert.equal(codexCalls(probe), 1);
+  assert.equal(read().status, 'available', 'normal probe recovery');
+});
+
+// #949 r6 (F3), through the real review caller: a non-count field changed or removed between the
+// review's first read of the day and its locked count stays as the other writer left it.
+test('review r6 (F3): the locked count keeps fields another writer changed or removed after the first read', () => {
+  const d = mkdtempSync(join(tmpdir(), 'review-r6-f3-'));
+  const date = '2027-06-10';
+  const path = trust.dayStatePath(date);
+  trust.writeJson(path, { codexRuns: 3, failures: 0, note: 'old', drop: 'old' });
+  // Between the first read and the count: another writer changes `note` and removes `drop`.
+  const runner = fakeRun();
+  const inner = runner.run;
+  let edited = false;
+  runner.run = (cmd, args, opts) => {
+    if (!edited && cmd === '/usr/bin/git' && args[0] === 'merge-base') {
+      edited = true;
+      const { drop, ...rest } = trust.readJson(path, {});
+      trust.writeJson(path, { ...rest, note: 'new' });
+    }
+    return inner(cmd, args, opts);
+  };
+  const result = review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: runner.run, readOut: () => JSON.stringify(output()), now: { date, hour: 11, minute: 0 }, agentsFile: join(d, 'agents.json'), writer: { lock: join(d, 'w.lock'), lease: join(d, 'lease.json'), waitMs: 20 } });
+  assert.equal(result.status, 'posted');
+  assert.ok(edited);
+  const after = trust.readJson(path, {});
+  assert.equal(after.codexRuns, 4, 'counted once');
+  assert.equal(after.note, 'new', 'the stale field is not restored');
+  assert.equal('drop' in after, false, 'a removed field is not brought back');
 });

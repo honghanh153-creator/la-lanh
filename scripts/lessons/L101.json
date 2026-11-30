@@ -1,0 +1,19 @@
+{
+ "id": "L101",
+ "title": "Khóa lease điều phối và khóa trạng thái agent chỉ nhận lại khi chủ đã chết: tiến trình còn sống bị dừng lâu vẫn giữ khóa, không ai ghi epoch hay lượt thử chồng lên",
+ "from": "Codex review auto-3 #949 30.11 (P1, khóa lease nhận lại theo tuổi)",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-agents.test.mjs",
+  "name": "agents r6: a paused live owner of the lease or agents lock is never taken over by age"
+ },
+ "caller": {
+  "file": "scripts/collab-agents.mjs",
+  "contains": "const stateLock = (waitMs = 5000) => ({ staleMs: Infinity, waitMs });"
+ },
+ "closedBy": {
+  "pr": 949
+ }
+}
