@@ -64,7 +64,10 @@ export function MonthAskPage() {
       </section>
 
       {answer ? (
+        // Keyed by the server's answer_key (facts + preset + the words shown): another answer gets
+        // a fresh card, so "Đã lưu" and a save still on its way stay with the answer they belong to.
         <MonthAnswerCard
+          key={answer.answer_key}
           answer={answer}
           asking={ask.isPending}
           onAgain={() => setAnswer(null)}
