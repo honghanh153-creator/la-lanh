@@ -1,0 +1,19 @@
+{
+ "id": "L95",
+ "title": "Lô duyệt câu chữ cũng ghi lượt Codex vào trạng thái ngày trước khi gọi: khóa ghi bận hoặc mất lease thì không gọi; gọi rồi lỗi tính một lượt; Codex báo hết mức thì trả lại lượt, giữ giờ thử lại và báo 'limited' để tick không tính là lỗi",
+ "from": "Codex R1 #949 30.11 (lượt Codex được đếm sau khi gọi) và phản biện độc lập vòng 5 #949 (hết mức ở lô câu chữ bị báo là lỗi chung)",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/codex-copy-review.test.mjs",
+  "name": "copy batch: Codex is counted before the call; busy or fenced writer calls nothing; a failed call stays counted"
+ },
+ "caller": {
+  "file": "scripts/codex-copy-review.mjs",
+  "contains": "counted = count(countPath, countKey, reserve"
+ },
+ "closedBy": {
+  "pr": 949
+ }
+}
