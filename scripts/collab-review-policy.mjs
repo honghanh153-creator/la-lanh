@@ -33,11 +33,13 @@ export function validateOutput(out, head, { requireOwnerActions = false } = {}) 
   return out;
 }
 
-// What each owner action holds. The script may only make it stricter: only privacy/consent/crisis/
-// safety copy may wait for release (it ships behind the pending flag); every other kind, or copy Codex
-// says is served at once, holds the merge.
+// What each owner action holds, decided by its kind and never by what Codex wrote in `blocks`.
+// R2: privacy/consent/crisis/safety copy waits for release, never for merge (30.11.2026: a
+// sensitive_copy named with blocks=merge added needs-owner, and a labelled PR was never reviewed
+// again). Unsafe runtime behaviour is a blocking finding, not an owner-approval kind. The other three
+// kinds always hold the merge.
 export function ownerHolds(out) {
-  const actions = (out.owner_actions ?? []).map(a => ({ kind: a.kind, evidence: clean(a.evidence, 600), hold: a.kind === 'sensitive_copy' && a.blocks === 'release' ? 'release' : 'merge' }));
+  const actions = (out.owner_actions ?? []).map(a => ({ kind: a.kind, evidence: clean(a.evidence, 600), hold: a.kind === 'sensitive_copy' ? 'release' : 'merge' }));
   return { actions, merge: actions.filter(a => a.hold === 'merge'), release: actions.filter(a => a.hold === 'release') };
 }
 
