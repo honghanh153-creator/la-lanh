@@ -60,6 +60,26 @@ test('bufferStatus is the one call collab-turn makes for the tick, --status and 
   assert.equal((turn.match(/bufferStatus\(/g) ?? []).length, 3, 'tick (#253), --status, --report');
 });
 
+// BT1 step 0, Codex r1 on #978: the drain hold also closes the backlog top-up, not only the day's list.
+test('drain: with 15 open PRs no lane tops up, whatever room it has; below 15 the lanes open again', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'flow-'));
+  const open = n => Array.from({ length: n }, (_, i) => pr(500 + i, { headRefName: `feature/x${i}` }));
+  const held = queueTopUp(wipCount([], [], {}), { drain: { on: true, open: 15, at: 15 } });
+  assert.deepEqual([held.topUp, held.topUpCount, held.topUpLanes], [false, 0, []]);
+  assert.deepEqual(Object.values(held.lanes).map(l => l.topUp), [false, false, false]);
+  assert.deepEqual(held.drain, { on: true, open: 15, at: 15 });
+  assert.equal(queueTopUp({ inProgress: 0, inReview: 0 }, { drain: { on: true, open: 20, at: 15 } }).topUp, false);
+  // bufferStatus reads the drain from the open PRs it is given: every WIP lane is empty here.
+  const busy = bufferStatus(open(15), [], { dir, nowMs: Date.parse('2026-11-29T03:00:00Z') });
+  assert.deepEqual([busy.queue.topUp, busy.queue.topUpCount, busy.queue.topUpLanes], [false, 0, []]);
+  assert.match(busy.lines[0], /chưa mở việc mới\.$/);
+  assert.match(busy.lines[3], /^Không làn nào mở việc mới: đang dọn PR mở \(15 ≥ 15\)/);
+  const calm = bufferStatus(open(14), [], { dir, nowMs: Date.parse('2026-11-29T03:10:00Z') });
+  assert.deepEqual(calm.queue.topUpLanes, ['plan7w', 'daily', 'process']);
+  assert.equal(calm.queue.drain.on, false);
+  assert.equal(calm.lines.length, 4, 'no drain line below the threshold');
+});
+
 // Owner 16.11.2026 (5-fix package item 5): the 7-week lane and the process lane run in parallel,
 // each with its own WIP 1 + 1.
 test('two lanes: each lane has its own WIP 1 + 1 and tops up on its own; 7-week first', () => {
