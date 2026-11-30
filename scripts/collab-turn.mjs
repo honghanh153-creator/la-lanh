@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
-import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgentWith, itemLabels, workUnits } from './collab-quota.mjs';
+import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgent, urgentWith, itemLabels, withItem, workUnits } from './collab-quota.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
@@ -57,8 +57,12 @@ const has = (p, name) => (p.labels ?? []).some(l => (l.name ?? l) === name);
 // only after this gate had held its PR. #994 r1: an incident marked severity:P2 or lower is not urgent
 // (L60) and ranks below urgent work, but keeps its old place above the 7-week plan and the rest.
 // #996 (L92): the PR's and the issue's labels are read together, so a severity on either side counts.
-export const fileRank = (p, items = new Map()) => (urgentWith(p.labels, items, workRef(p.body)) ? 4 : has(p, 'incident') ? 3
-  : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0);
+// FIX-999: rank 3 reads `incident` from the same joined labels, so a PR marked severity:P2 doing an
+// incident issue ranks like a PR marked incident doing a P2 issue. An unread issue leaves the PR's own.
+export const fileRank = (p, items = new Map()) => {
+  const joined = withItem(p.labels, items, workRef(p.body));
+  return urgent(joined) ? 4 : joined.includes('incident') ? 3 : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0;
+};
 const fileOrder = (prs, items) => sortByPriority(prs).sort((a, b) => fileRank(b, items) - fileRank(a, items) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
 
 export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}) {

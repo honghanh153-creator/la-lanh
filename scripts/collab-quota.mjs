@@ -25,7 +25,13 @@ const names = labels => (labels ?? []).map(l => l?.name ?? l);
 // L60 (21.11.2026): hotfix #863 had `incident` without a severity, so the loop did not take it first
 // while collab/integration was red. An incident is serious unless it is explicitly marked lower
 // (`severity:P2` or below): a missing severity fails safe, first in line.
-export const serious = labels => { const n = names(labels); return n.includes('incident') && !n.some(x => /^severity:P[2-9]$/.test(x)); };
+// FIX-999 (review of #999, L92): with the PR's and the issue's labels read together, an explicit
+// `severity:P0`/`severity:P1` on either side wins over a known lower severity on the other, so a real
+// high incident is not demoted. A missing severity on one side never outweighs a P2 on the other (#996).
+// A severity label outside P0..P9 is unknown and ignored, so it fails safe like a missing one.
+const highSeverity = n => n.some(x => /^severity:P[01]$/.test(x));
+const lowSeverity = n => n.some(x => /^severity:P[2-9]$/.test(x));
+export const serious = labels => { const n = names(labels); return n.includes('incident') && (highSeverity(n) || !lowSeverity(n)); };
 
 // Three-agent dispatch 28.11.2026, part D. Two reasons an open 7-week issue with no open PR must not
 // start new work by itself (they never hide an incident, and never touch a unit that has an open PR):
@@ -64,8 +70,11 @@ export const urgent = labels => serious(labels) || names(labels).includes(safety
 // the file gate and the lanes read each side alone and let such a PR hold a safety PR. `itemLabels`
 // maps each read item issue to its label names (the file gate and the lanes read it); unread facts
 // (null) give an empty map, so only the PR's own labels count.
+// `withItem` is that joined list; fileRank reads `incident` from it too, so a P2 incident ranks the same
+// whichever side carries the label.
 export const itemLabels = issues => new Map((issues ?? []).map(i => [i.number, names(i.labels)]));
-export const urgentWith = (prLabels, items, item) => urgent([...names(prLabels), ...(items?.get(item) ?? [])]);
+export const withItem = (prLabels, items, item) => [...names(prLabels), ...(items?.get(item) ?? [])];
+export const urgentWith = (prLabels, items, item) => urgent(withItem(prLabels, items, item));
 // The criteria a PR claims, ranges included ("#714 AC1–AC5" names AC1 to AC5).
 export function claimedIds(body) {
   const ids = new Set(claimedCriteria(body));
