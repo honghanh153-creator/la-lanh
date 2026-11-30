@@ -379,7 +379,7 @@ describe("RadarPrivateStartPage", () => {
     await user.click(await screen.findByRole("button", { name: /Hà Nội/ }));
     await user.click(screen.getByLabelText("Xác nhận đã được phép dùng thông tin sinh"));
     await user.click(keep);
-    await user.click(screen.getByRole("button", { name: /^Xem hợp gu$/ }));
+    await user.click(screen.getByRole("button", { name: /Check kín ngay/ }));
     await waitFor(() => expect(createPrivateRadarCheck).toHaveBeenCalledWith(expect.objectContaining({ keep_weekly: true }), expect.any(String), undefined));
   });
 });
