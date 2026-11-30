@@ -137,9 +137,10 @@ class MonthAnswerService:
         """
 
         engine = self._engine_or_raise()
-        chart = await self._chart(guest_id)
+        snapshot, chart = await self._source(guest_id)
         month = month_key(today or today_in_vietnam())
         fact = await to_thread(month_fact, engine, chart, topic, month)
+        await self._still_current(snapshot)
         for preset in (None, *presets_for(topic)):
             answer = compose(fact, preset, self._copy)
             if answer is not None and answer.answer_key == answer_key:
