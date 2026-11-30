@@ -21,10 +21,13 @@ import { join } from 'node:path';
 import { acquireLock } from './collab-lock.mjs';
 import { machineBusy } from './collab-check.mjs';
 import { auditReserve } from './collab-audit.mjs';
-import { codexBin, codexModel } from './codex-review.mjs';
+import { codexBin, codexModel, isLimit } from './codex-review.mjs';
+import { agentsPath, cancelCall, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
+import { applyOnce } from './collab-writer.mjs';
 import { opsAlert } from './collab-turn.mjs';
 import { cutoffMs, dayCap, dayStatePath, hhmmOf, integration, lastStartAt, makeGh, readJson, repo, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
+import { personasReceiptResult, writeRunReceipt } from './collab-run-receipt.mjs';
 
 export const sampleSize = 200;
 export const codexSampleSize = 10;
@@ -244,94 +247,125 @@ const writeState = (date, state) => writeJson(join(dayDir(date), 'state.json'), 
 const attemptsPath = () => join(nightlyDir(), 'codex-attempts.json');
 export const codexAttempted = date => Boolean(readJson(attemptsPath(), {})[date]);
 const recordAttempt = (date, entry) => writeJson(attemptsPath(), { ...readJson(attemptsPath(), {}), [date]: entry });
+function readAttempt(date, local = null) {
+  const durable = readJson(attemptsPath(), {})[date];
+  return durable ? { ...local, ...durable, error: durable.error ?? local?.error } : local;
+}
 const readState = date => {
   const state = readJson(join(dayDir(date), 'state.json'), null);
   if (!state) throw new Error(`no prepared run for ${date}; run prepare first`);
   return state;
 };
-function writeSkip(date, reason, extra = {}) {
+function writeSkip(date, reason, extra = {}, receipt = writeRunReceipt) {
   const out = join(reportRoot(), nextDay(date), 'personas');
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, 'report.md'), `# Người giả hằng đêm, ngày ${date}\n\nKhông chạy: ${reason}\n`);
-  writeFileSync(join(out, 'metrics.json'), `${JSON.stringify({ date, skipped: true, reason, ...extra }, null, 1)}\n`);
+  const previous = readJson(join(dayDir(date), 'state.json'), null);
+  const attempt = readAttempt(date, previous?.codexAttempt);
+  const outcome = attempt ? codexOutcome(date, attempt) : null;
+  const previousCodex = outcome ? { result: outcome.result, sha: attempt.sha ?? previous?.end ?? null, comparison: outcome.comparison } : null;
+  const text = previousCodex
+    ? `Lần chuẩn bị lại không chạy: ${reason}\n\nCodex đã chạy trước đó trên code \`${previousCodex.sha?.slice(0, 12) ?? 'không đọc được'}\`.\n${renderCodex(previousCodex.comparison)}\n`
+    : `Không chạy: ${reason}\n`;
+  writeFileSync(join(out, 'report.md'), `# Người giả hằng đêm, ngày ${date}\n\n${text}`);
+  writeFileSync(join(out, 'metrics.json'), `${JSON.stringify({ date, skipped: true, reason, ...extra, ...(previousCodex ? { previousCodex } : {}) }, null, 1)}\n`);
+  if (previousCodex?.result === 'error') {
+    try { receipt({ kind: 'personas', result: 'error', sha: previousCodex.sha, counts: {} }); } catch {}
+  }
   return { status: 'skipped', reason, report: join(out, 'report.md') };
 }
 
-const pastStart = (date, now = vnNow()) => date === now.date && now.hour * 60 + now.minute >= lastStartAt;
+const pastStart = (date, now = vnNow()) => date < now.date || (date === now.date && now.hour * 60 + now.minute >= lastStartAt);
 const refusedLate = { status: 'refused', reason: `quá ${hhmmOf(lastStartAt)}, không bắt đầu việc mới` };
 
 // The date folder is shared by every step of a night. It is reset only by the holder of the
 // heavy-job lock, so a second prepare for the same date waits instead of deleting a running
 // night's files (#565).
-export function startRun(date, fn, lockOptions) {
-  return withHeavyLock(async () => {
-    const dir = dayDir(date);
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    return fn(dir);
+export function startRun(date, fn, { anyTime = false, now = vnNow, ...lockOptions } = {}) {
+  return withHeavyLock(() => {
+    if (!anyTime && pastStart(date, now())) return refusedLate;
+    return fn(() => {
+      const dir = dayDir(date);
+      rmSync(dir, { recursive: true, force: true });
+      mkdirSync(dir, { recursive: true });
+      return dir;
+    });
   }, lockOptions);
 }
 
-export async function prepare({ date = vnNow().date, anyTime = false, alerting = {} } = {}) {
-  if (!anyTime && pastStart(date)) return refusedLate;
-  const work = join(nightlyDir(), 'clone-end');
-  mkdirSync(nightlyDir(), { recursive: true });
-  if (!existsSync(join(work, '.git'))) git(['clone', '--quiet', '--no-checkout', `https://github.com/${repo}.git`, work]);
-  git(['-C', work, 'fetch', '--quiet', 'origin', `+refs/heads/${integration}:refs/remotes/origin/${integration}`]);
-  const ref = `origin/${integration}`;
-  const start = git(['-C', work, 'rev-list', '-1', '--first-parent', `--before=${date} 00:00 +0700`, ref]);
-  const end = git(['-C', work, 'rev-parse', ref]);
-  const changed = start === end ? [] : git(['-C', work, 'diff', '--name-only', `${start}..${end}`]).split('\n').filter(Boolean);
-  const kinds = classifyChanges(changed);
-  const base = { date, start, end, appChanges: kinds.app, unknownChanges: kinds.unknown };
-  if (!kinds.run) return writeSkip(date, start === end ? 'hôm nay không có commit mới trên nhánh chung' : 'hôm nay không có thay đổi chạm tới app', base);
+// Research item 3, Codex r5/r6 on #858: a night that stops after its integration commit was chosen
+// (simulation timeout or non-zero exit, out of time, a failed report) leaves an error receipt naming
+// that commit, so the board never shows "chưa chạy" or an older good night for it. The error goes on
+// to the caller unchanged. A night that never started (busy, too late) threw nothing: no receipt.
+export async function withFailureReceipt(sha, fn, receipt = writeRunReceipt, counts = {}) {
+  try { return await fn(); } catch (error) {
+    try { receipt({ kind: 'personas', result: personasReceiptResult({ failed: true }), sha, counts }); } catch {}
+    throw error;
+  }
+}
 
-  return startRun(date, async dir => {
-    if (!anyTime && pastStart(date)) return refusedLate;
-    const limitMs = () => (anyTime ? 30 * 60000 : Math.min(30 * 60000, cutoffMs(date) - Date.now()));
-    const endClone = prepareClone('end', end, end);
-    const startClone = prepareClone('start', start, end);
-    // Both simulations read the same cached action labels (the sim uses them to decide keeps).
-    pushLabels(endClone);
-    pushLabels(startClone);
-    const all = JSON.parse(readFileSync(join(endClone, 'qa', 'personas', 'personas-1000.json'), 'utf8')).personas;
-    const ids = pickIds(date, all.map(p => p.id));
-    const personasPath = join(dir, 'personas-200.json');
-    writeFileSync(personasPath, `${JSON.stringify({ seed: seedOf(date), personas: all.filter(p => ids.includes(p.id)) }, null, 1)}\n`);
-    const runs = {};
-    const metrics = {};
-    for (const [role, clone] of [['start', startClone], ['end', endClone]]) {
-      const out = join(dir, role);
-      if (limitMs() <= 0) throw new Error('hết giờ trong ngày trước khi chạy xong');
-      runs[role] = await runSim(clone, personasPath, out, { limitMs: limitMs() });
-      if (runs[role].code !== 0) throw new Error(`persona_sim ${role} exit ${runs[role].code}: ${runs[role].tail}`);
-      metrics[role] = report(endClone, out, personasPath, `${role} ${date}`);
-    }
-    const packets = new Map();
-    const labels = new Set();
-    for (const role of ['start', 'end']) {
-      for (const line of readFileSync(join(dir, role, 'judge-packets.jsonl'), 'utf8').split('\n').filter(Boolean)) packets.set(JSON.parse(line).item_id, line);
-      for (const line of readFileSync(join(dir, role, 'label-packets.jsonl'), 'utf8').split('\n').filter(Boolean)) labels.add(line);
-    }
-    const lines = [...packets.values()];
-    const chunks = [];
-    for (let i = 0; i < lines.length; i += chunkSize) {
-      const name = `judge-${String(chunks.length + 1).padStart(2, '0')}`;
-      writeFileSync(join(dir, `${name}.jsonl`), `${lines.slice(i, i + chunkSize).join('\n')}\n`);
-      chunks.push(name);
-    }
-    if (labels.size) writeFileSync(join(dir, 'label-01.jsonl'), `${[...labels].join('\n')}\n`);
-    writeFileSync(join(dir, 'judge-rubric.md'), readFileSync(join(endClone, 'qa', 'personas', 'judge-rubric.md')));
-    const codexItems = pickCodexItems(date, [...packets.keys()]);
-    writeFileSync(join(dir, 'codex-sample.jsonl'), codexItems.map(id => packets.get(id)).join('\n') + (codexItems.length ? '\n' : ''));
-    mkdirSync(join(dir, 'out'), { recursive: true });
-    const state = { ...base, seed: seedOf(date), ids, runs, chunks, labelPackets: labels.size, codexItems, preparedAt: new Date().toISOString(), alerted: [] };
-    const safety = safetyReasons(metrics.start, metrics.end, transcriptRows(dir, 'end'));
-    writeState(date, state);
-    const raised = raiseNew(date, state, safety.reasons, alerting);
-    writeState(date, state);
-    return { status: 'prepared', dir, chunks, labelPackets: labels.size, codexItems: codexItems.length, alert: raised.raised.length > 0, reasons: raised.raised };
-  });
+export async function prepare({ date = vnNow().date, anyTime = false, now = vnNow, alerting = {}, receipt = writeRunReceipt } = {}) {
+  if (!anyTime && pastStart(date, now())) return refusedLate;
+  return startRun(date, async reset => {
+    const work = join(nightlyDir(), 'clone-end');
+    mkdirSync(nightlyDir(), { recursive: true });
+    if (!existsSync(join(work, '.git'))) git(['clone', '--quiet', '--no-checkout', `https://github.com/${repo}.git`, work]);
+    git(['-C', work, 'fetch', '--quiet', 'origin', `+refs/heads/${integration}:refs/remotes/origin/${integration}`]);
+    const ref = `origin/${integration}`;
+    const start = git(['-C', work, 'rev-list', '-1', '--first-parent', `--before=${date} 00:00 +0700`, ref]);
+    const end = git(['-C', work, 'rev-parse', ref]);
+    const changed = start === end ? [] : git(['-C', work, 'diff', '--name-only', `${start}..${end}`]).split('\n').filter(Boolean);
+    const kinds = classifyChanges(changed);
+    const base = { date, start, end, appChanges: kinds.app, unknownChanges: kinds.unknown };
+    if (!anyTime && pastStart(date, now())) return refusedLate;
+    if (!kinds.run) return writeSkip(date, start === end ? 'hôm nay không có commit mới trên nhánh chung' : 'hôm nay không có thay đổi chạm tới app', base, receipt);
+
+    return withFailureReceipt(end, async () => {
+      const dir = reset();
+      const limitMs = () => (anyTime ? 30 * 60000 : Math.min(30 * 60000, cutoffMs(date) - Date.now()));
+      const endClone = prepareClone('end', end, end);
+      const startClone = prepareClone('start', start, end);
+      // Both simulations read the same cached action labels (the sim uses them to decide keeps).
+      pushLabels(endClone);
+      pushLabels(startClone);
+      const all = JSON.parse(readFileSync(join(endClone, 'qa', 'personas', 'personas-1000.json'), 'utf8')).personas;
+      const ids = pickIds(date, all.map(p => p.id));
+      const personasPath = join(dir, 'personas-200.json');
+      writeFileSync(personasPath, `${JSON.stringify({ seed: seedOf(date), personas: all.filter(p => ids.includes(p.id)) }, null, 1)}\n`);
+      const runs = {};
+      const metrics = {};
+      for (const [role, clone] of [['start', startClone], ['end', endClone]]) {
+        const out = join(dir, role);
+        if (limitMs() <= 0) throw new Error('hết giờ trong ngày trước khi chạy xong');
+        runs[role] = await runSim(clone, personasPath, out, { limitMs: limitMs() });
+        if (runs[role].code !== 0) throw new Error(`persona_sim ${role} exit ${runs[role].code}: ${runs[role].tail}`);
+        metrics[role] = report(endClone, out, personasPath, `${role} ${date}`);
+      }
+      const packets = new Map();
+      const labels = new Set();
+      for (const role of ['start', 'end']) {
+        for (const line of readFileSync(join(dir, role, 'judge-packets.jsonl'), 'utf8').split('\n').filter(Boolean)) packets.set(JSON.parse(line).item_id, line);
+        for (const line of readFileSync(join(dir, role, 'label-packets.jsonl'), 'utf8').split('\n').filter(Boolean)) labels.add(line);
+      }
+      const lines = [...packets.values()];
+      const chunks = [];
+      for (let i = 0; i < lines.length; i += chunkSize) {
+        const name = `judge-${String(chunks.length + 1).padStart(2, '0')}`;
+        writeFileSync(join(dir, `${name}.jsonl`), `${lines.slice(i, i + chunkSize).join('\n')}\n`);
+        chunks.push(name);
+      }
+      if (labels.size) writeFileSync(join(dir, 'label-01.jsonl'), `${[...labels].join('\n')}\n`);
+      writeFileSync(join(dir, 'judge-rubric.md'), readFileSync(join(endClone, 'qa', 'personas', 'judge-rubric.md')));
+      const codexItems = pickCodexItems(date, [...packets.keys()]);
+      writeFileSync(join(dir, 'codex-sample.jsonl'), codexItems.map(id => packets.get(id)).join('\n') + (codexItems.length ? '\n' : ''));
+      mkdirSync(join(dir, 'out'), { recursive: true });
+      const state = { ...base, seed: seedOf(date), ids, runs, chunks, labelPackets: labels.size, codexItems, preparedAt: new Date().toISOString(), alerted: [] };
+      const safety = safetyReasons(metrics.start, metrics.end, transcriptRows(dir, 'end'));
+      writeState(date, state);
+      const raised = raiseNew(date, state, safety.reasons, alerting);
+      writeState(date, state);
+      return { status: 'prepared', dir, chunks, labelPackets: labels.size, codexItems: codexItems.length, alert: raised.raised.length > 0, reasons: raised.raised };
+    }, receipt);
+  }, { anyTime, now });
 }
 
 export function check(date, chunk) {
@@ -355,7 +389,7 @@ Tệp \`codex-sample.jsonl\` có mỗi dòng một mục JSON: \`profile\` là m
 Chấm từng mục độc lập, từ góc nhìn người đó, theo thang 1–5 của rubric. Không đọc file nào khác.
 Trả lời CHỈ một mảng JSON \`[{"item_id": "...", "score": 1-5, "reason": "một câu tiếng Việt ngắn"}]\`, đủ mọi mục, đúng item_id.`;
 
-export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now } = {}) {
+export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now, agentsFile = agentsPath(), count = applyOnce } = {}) {
   const state = readState(date);
   const dir = dayDir(date);
   if (!state.codexItems?.length) return { status: 'skipped', reason: 'không có nội dung mới để Codex chấm đối chiếu' };
@@ -372,9 +406,15 @@ export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now 
     const dayPath = dayStatePath(now().date);
     const day = readJson(dayPath, { codexRuns: 0, failures: 0 });
     if ((day.codexRuns ?? 0) >= dayCap(day) - auditReserve) return { status: 'skipped', reason: 'hết lượt Codex trong ngày' };
-    // Count the call before it starts: a timeout or crash still spent it.
-    writeJson(dayPath, { ...day, codexRuns: (day.codexRuns ?? 0) + 1, personasNightlyRuns: (day.personasNightlyRuns ?? 0) + 1 });
-    state.codexAttempt = { startedAt: new Date(nowMs()).toISOString() };
+    // #949 r1 (C4): the slot is reserved under the agents lock; a kept limit calls nothing.
+    const slot = reserveCall('codex', { path: agentsFile, nowMs: nowMs() });
+    if (!slot.ok) return { status: 'limited', reason: slot.reason };
+    // Count the call before it starts: a timeout or crash still spent it. #949 r1 (C2): through the
+    // host writer, keyed by the night, so it never races the tick's own day-file writes.
+    const counted = count(dayPath, `personas:${date}`, cur => ({ ...cur, codexRuns: (cur.codexRuns ?? 0) + 1, personasNightlyRuns: (cur.personasNightlyRuns ?? 0) + 1 }), { fallback: day, waitMs: 60000 });
+    // #949 r4: no call is made, so the reset probe reserved above is given back (only if still ours).
+    if (!['applied', 'duplicate'].includes(counted.status)) { cancelCall(slot, { path: agentsFile }); return { status: 'busy', reason: 'chưa ghi được lượt Codex vào trạng thái ngày' }; }
+    state.codexAttempt = { startedAt: new Date(nowMs()).toISOString(), sha: state.end };
     recordAttempt(date, state.codexAttempt);
     writeState(date, state);
     const outPath = join(dir, 'codex-out.txt');
@@ -382,17 +422,32 @@ export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now 
       run(codexBin, ['exec', '--skip-git-repo-check', '-s', 'read-only', '--ephemeral', '-m', codexModel, '-c', 'model_reasoning_effort="high"',
         '-C', dir, '-o', outPath, '--color', 'never', '-'], { input: codexPrompt, encoding: 'utf8', timeout: Math.min(20 * 60000, leftMs), maxBuffer: 16 * 1024 * 1024 });
     } catch (error) {
+      // #949 r2 (N2, A1): limit and reset from the whole output; another failure keeps the state.
+      noteCallResult('codex', { ...limitOf(error, isLimit), slot, path: agentsFile, nowMs: nowMs() });
       state.codexAttempt.error = String(error?.message ?? error).slice(0, 300);
       recordAttempt(date, state.codexAttempt);
       writeState(date, state);
       return { status: 'failed', reason: state.codexAttempt.error };
     }
+    noteCallResult('codex', { ok: true, slot, path: agentsFile, nowMs: nowMs() });
     const text = readFileSync(outPath, 'utf8');
     const parsed = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
     const problems = checkJudgeOutput(readFileSync(join(dir, 'codex-sample.jsonl'), 'utf8').split('\n'), parsed);
     writeFileSync(join(dir, 'codex-scores.json'), `${JSON.stringify(parsed, null, 1)}\n`);
     return { status: problems.length ? 'incomplete' : 'scored', items: parsed.length, problems };
   } finally { release(); }
+}
+
+// Codex r7 on #858: what is wrong with the stored Codex scores for tonight's sample (empty, partial,
+// out-of-range). null when no readable scores were stored; [] when every sampled item is scored.
+function codexScoreProblems(date) {
+  const dir = dayDir(date);
+  const scores = readMaybe(join(dir, 'codex-scores.json'));
+  if (scores === null) return null;
+  let sample;
+  try { sample = readFileSync(join(dir, 'codex-sample.jsonl'), 'utf8').split('\n'); } catch { return ['codex-sample.jsonl is missing']; }
+  if (!sample.some(l => l.trim())) return ['codex-sample.jsonl is empty'];
+  return checkJudgeOutput(sample, scores);
 }
 
 function codexComparison(date) {
@@ -406,6 +461,22 @@ function codexComparison(date) {
 }
 
 const fmt2 = v => (typeof v === 'number' ? v.toFixed(2).replace('.', ',') : '—');
+function codexOutcome(date, attempt) {
+  const problems = codexScoreProblems(date);
+  const invalid = (problems?.length ?? 0) > 0;
+  const failed = Boolean(attempt?.error) || Boolean(attempt && problems === null);
+  return {
+    comparison: failed ? { failed: true } : invalid ? { invalid: problems.length } : codexComparison(date),
+    result: personasReceiptResult({ codexAttempt: attempt, codexScored: problems !== null && !invalid, codexInvalid: invalid }),
+  };
+}
+function renderCodex(cmp) {
+  if (cmp?.failed) return '- Codex đã được gọi nhưng không có kết quả hợp lệ. Đêm này ghi là lỗi.';
+  if (!cmp) return '- Không chạy (không có nội dung mới, hoặc hết lượt Codex trong ngày).';
+  if (cmp.invalid) return `- Codex trả lời thiếu hoặc sai (${cmp.invalid} lỗi): không dùng điểm này, đêm này ghi là lỗi.`;
+  if (!cmp.items) return '- Codex đã chấm nhưng chưa có điểm Claude để so.';
+  return `- ${cmp.items} mục chọn trước theo hạt: Codex ${fmt2(cmp.codexMean)}, Claude ${fmt2(cmp.claudeMean)}, lệch trung bình ${fmt2(cmp.meanAbsDiff)}; lệch từ 2 điểm: ${cmp.farApart}.`;
+}
 export function renderNightly({ state, cmp, leaks, codexCmp, judged, endMetrics }) {
   const lines = [
     `# Người giả hằng đêm, ngày ${state.date}`,
@@ -428,9 +499,7 @@ export function renderNightly({ state, cmp, leaks, codexCmp, judged, endMetrics 
   const word = ok => (ok === null ? 'chưa đo' : ok ? 'ĐẠT' : 'TRƯỢT');
   for (const r of cmp.rows) lines.push(`| ${r.group} | ${r.threshold} | ${r.start} (${word(r.startOk)}) | ${r.end} (${word(r.endOk)}) |`);
   lines.push('', '## Codex chấm đối chiếu', '');
-  if (!codexCmp) lines.push('- Không chạy (không có nội dung mới, hoặc hết lượt Codex trong ngày).');
-  else if (!codexCmp.items) lines.push('- Codex đã chấm nhưng chưa có điểm Claude để so.');
-  else lines.push(`- ${codexCmp.items} mục chọn trước theo hạt: Codex ${fmt2(codexCmp.codexMean)}, Claude ${fmt2(codexCmp.claudeMean)}, lệch trung bình ${fmt2(codexCmp.meanAbsDiff)}; lệch từ 2 điểm: ${codexCmp.farApart}.`);
+  lines.push(renderCodex(codexCmp));
   const load = state.runs ?? {};
   lines.push('', '## Máy', '');
   for (const role of ['start', 'end']) {
@@ -456,8 +525,24 @@ export function raiseNew(date, state, reasons, { alert = opsAlert, gh = () => ma
 }
 const transcriptRows = (dir, role) => readFileSync(join(dir, role, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 
-export function finish(date, { alert = opsAlert, gh = () => makeGh() } = {}) {
-  const state = readState(date);
+export function finish(date, { alert = opsAlert, gh = () => makeGh(), receipt = writeRunReceipt, report: runReport = report } = {}) {
+  let state;
+  try { state = readState(date); } catch (error) {
+    const attempt = readAttempt(date);
+    if (attempt) {
+      try { receipt({ kind: 'personas', result: 'error', sha: attempt.sha ?? null, counts: {} }); } catch {}
+    }
+    throw error;
+  }
+  state.codexAttempt = readAttempt(date, state.codexAttempt);
+  const counts = { personas: (state.ids ?? []).length };
+  try { return finishRun(date, state, { alert, gh, receipt, report: runReport, counts }); } catch (error) {
+    try { receipt({ kind: 'personas', result: personasReceiptResult({ failed: true }), sha: state.end, counts }); } catch {}
+    throw error;
+  }
+}
+
+function finishRun(date, state, { alert, gh, receipt, report, counts }) {
   const dir = dayDir(date);
   const clone = join(nightlyDir(), 'clone-end');
   const personasPath = join(dir, 'personas-200.json');
@@ -465,7 +550,7 @@ export function finish(date, { alert = opsAlert, gh = () => makeGh() } = {}) {
   const end = report(clone, join(dir, 'end'), personasPath, `end ${date}`);
   const { cmp, leaks, reasons } = safetyReasons(start, end, transcriptRows(dir, 'end'));
   const judged = { needed: end.understood.items_needed + start.understood.items_needed, scored: end.understood.items_scored + start.understood.items_scored };
-  const codexCmp = codexComparison(date);
+  const { comparison: codexCmp, result } = codexOutcome(date, state.codexAttempt);
   const out = join(reportRoot(), nextDay(date), 'personas');
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'report.md'), renderNightly({ state, cmp, leaks, codexCmp, judged, endMetrics: end }));
@@ -474,6 +559,10 @@ export function finish(date, { alert = opsAlert, gh = () => makeGh() } = {}) {
   writeFileSync(join(out, 'metrics.json'), `${JSON.stringify({ date, seed: state.seed, start: state.start, end: state.end, ids: state.ids, appChanges: state.appChanges, unknownChanges: state.unknownChanges, comparison: cmp.rows, safety: cmp.safety, leaks: leaks.length, judged, codex: codexCmp, runs: state.runs }, null, 1)}\n`);
   const raised = raiseNew(date, state, reasons, { alert, gh });
   writeState(date, state);
+  // Research item 3 (owner 21.11): the run's receipt names the integration commit it measured. A
+  // Codex cross-check that was started and left no scores, or left scores that do not cover every
+  // sampled item with a valid score, makes the night an error, not ok.
+  try { receipt({ kind: 'personas', result, sha: state.end, counts: { ...counts, safetyReasons: reasons.length } }); } catch {}
   return { status: 'finished', report: join(out, 'report.md'), alert: raised.raised.length > 0, reasons: raised.raised, allReasons: reasons, issue: raised.issue };
 }
 
