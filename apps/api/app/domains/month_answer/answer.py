@@ -11,6 +11,7 @@ There are no dates here: the easier window is a separate request made only when 
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
@@ -34,7 +35,7 @@ from app.domains.month_answer.presets import (
     tip_id,
 )
 
-ANSWER_VERSION = "month-answer-v2"
+ANSWER_VERSION = "month-answer-v3"
 PARTS = ("theme", "act", "say")
 LINE_IDS = ("month.line.disclaimer", "month.line.window")
 # Web labels (apps/web/src/features/month/monthCopy.ts mirrors them; a test keeps both equal).
@@ -141,7 +142,7 @@ class MonthAnswer:
     say: str
     basis: Basis
     disclaimer: str
-    answer_key: str  # stable id of (facts, copy ids, preset): what "Lưu" stores
+    answer_key: str  # id of (facts, copy ids, preset, the words shown): what "Lưu" stores
 
 
 def copy_ids(topic: Topic, planet: BodyName) -> tuple[str, ...]:
@@ -185,6 +186,28 @@ def compose(
     if preset is not None and (question is None or tip is None):
         return None
     theme, act, say = (part for part in parts if part is not None)
+    basis = basis_for(fact)
+    topic_label = TOPIC_LABELS[fact.topic]
+    # The key stands for the exact words shown, not only for where they came from: a sentence
+    # reworded under the same id gives a new key, so "Lưu" never stores other wording than the
+    # person saw and never hands back an older copy in its place.
+    shown = sha256(
+        json.dumps(
+            [
+                topic_label,
+                question,
+                tip,
+                theme,
+                act,
+                say,
+                basis.line,
+                basis.detail,
+                disclaimer,
+            ],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
     key_material = "|".join(
         (
             ANSWER_VERSION,
@@ -199,19 +222,20 @@ def compose(
             preset.value if preset is not None else "",
             *ids,
             *preset_ids,
+            shown,
         )
     )
     return MonthAnswer(
         month=fact.month,
         topic=fact.topic,
-        topic_label=TOPIC_LABELS[fact.topic],
+        topic_label=topic_label,
         preset=preset,
         question=question,
         tip=tip,
         theme=theme,
         act=act,
         say=say,
-        basis=basis_for(fact),
+        basis=basis,
         disclaimer=disclaimer,
         answer_key=sha256(key_material.encode()).hexdigest()[:32],
     )
