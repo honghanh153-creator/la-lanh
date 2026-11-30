@@ -13,7 +13,7 @@ import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees }
 import { syncStatusLabels } from './collab-labels.mjs';
 import { deletionProblem, sizeProblem, withRepeatNote } from './collab-size.mjs';
 import { withFileLock } from './collab-lock.mjs';
-import { agentStatus, availableAgents, implementerOf, readAgents, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
+import { agentStatus, availableAgents, implementerOf, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
 import { afterDecision, disputeView, settleDisputes } from './collab-disagree.mjs';
@@ -387,7 +387,7 @@ export function independentWait(agents, nowMs) {
   return { reason: `${waitIndependent}: Codex chưa dùng được${state.codex?.until ? ` tới ${state.codex.until}` : ''}`, until: state.codex?.until ?? null };
 }
 
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, fence = {} } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {} } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -417,6 +417,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       log(`lease: ${held?.action ?? 'wait'} (${clean(held?.reason ?? '', 200)})`);
       return { status: 'lease-wait', reason: held?.reason ?? null, alert: held?.alert ?? null };
     }
+    // #949 r6 (F1): the round hands its own lease back on every way out (normal end, a write that did
+    // not land, a thrown error), so the next round acquires at once instead of waiting for this
+    // process's PID to go. releaseLease refuses unless the lease still has this round's epoch and this
+    // process's identity, so a round whose lease was taken over never releases its successor.
+    try {
     if (held.action !== 'renew') log(`lease: ${held.action} ${held.lease?.holder} epoch ${held.lease?.epoch} (${held.reason})`);
     // #949 r1 (C2): from here every shared-state write of the round is fenced by the lease epoch,
     // under the host writer lock. A write that does not land (lease lost, lock busy) throws
@@ -679,8 +684,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
           const result = copyBatch({ epoch, writer: fence });
           done.push({ copy: result });
           // busy: the review lock or the writer was taken; limited: Codex is resting; fenced: this
-          // round lost the lease. Nothing was called or counted; a later tick retries.
-          if (!['busy', 'limited', 'fenced'].includes(result?.status)) {
+          // round lost the lease; capped (#949 r6): the day cap was reached in the locked count.
+          // Nothing was called or counted; a later tick retries.
+          if (!['busy', 'limited', 'fenced', 'capped'].includes(result?.status)) {
             const fresh = readJson(dayPath, day);
             const attempts = (fresh.copyBatch?.status === 'error' ? fresh.copyBatch.attempts ?? 1 : 0) + 1;
             const reason = clean(result?.reason ?? 'không rõ', 300);
@@ -788,7 +794,18 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       if (failures === 2 && alert) alert(`collab tick lỗi 2 lần liên tiếp (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): ${clean(error.message, 300)}`);
       return { status: 'error', error: clean(error.message, 300) };
     }
+    } finally {
+      try { if (releaseHeld(held) === false) log(`lease: not released (epoch ${held.lease?.epoch} no longer this round's)`); }
+      catch (error) { log(`lease release failed: ${clean(error.message, 200)}`); }
+    }
   });
+}
+
+// The round's own lease, by this process's identity (releaseLease defaults: pid, host, token).
+export function releaseOwnLease(held) {
+  const own = held?.lease;
+  if (!own?.holder || !own.jobId || !Number.isInteger(own.epoch)) return null;
+  return releaseLease({ me: own.holder, jobId: own.jobId, epoch: own.epoch });
 }
 
 // Ticks run every 10 minutes; a heartbeat older than 30 minutes means the Mac slept or was off.

@@ -237,12 +237,14 @@ Mỗi lúc chỉ một review chạy (khóa `review.lock`), vì mọi review dù
 
 ### 5.1 Lease điều phối, writer bận và cách gỡ vòng bị kẹt (từ 30.11.2026, #949)
 
-Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-lease-writer.md`. Bài học kiểm bằng máy: L93, L94.
+Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-lease-writer.md`. Bài học kiểm bằng máy: L93, L94, L95, L96, L97, L98, L99, L100.
 
 - **Chờ lease.** Mỗi lượt tick xin lease ở `~/.cache/la-lanh-collab/state/coordinator-lease.json`.
   - Chỉ đúng tiến trình đang giữ mới gia hạn được (cùng agent, việc, máy, PID và mã tiến trình).
-  - Lượt sau là chủ mới. Nó chờ khi lượt trước còn chạy, và nhận lease với epoch mới khi lượt trước đã
-    dừng.
+  - Lượt sau là chủ mới. Từ vòng 6, mỗi lượt nhả lease của mình khi kết thúc, kể cả khi lỗi, nên lượt
+    sau nhận ngay với epoch mới. Lượt bị dừng ngang (không kịp nhả) thì lượt sau chờ khi tiến trình cũ
+    còn chạy, và nhận lease khi tiến trình đó đã mất. Lượt đã bị nhận thay giữa chừng không nhả được
+    lease của người nhận.
   - Lượt không có lease thì chỉ đánh nhịp heartbeat (`lease-wait`), ghi `lease: wait (<lý do>)` vào log
     tick, và không ghi state nào.
   - Lease hết hạn mà chưa có bằng chứng lượt cũ đã dừng thì không ai nhận thay; mỗi lượt mở hoặc cập nhật
@@ -252,10 +254,18 @@ Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-leas
   qua khóa máy.
   - Review Codex và lô câu chữ chờ tới 20 giây và thử 3 lần; soát đêm và người giả đêm chờ tới 60 giây.
   - Vẫn bận thì trả `busy`, **0 lượt gọi Codex**, trả lại lượt thử, và lượt sau thử lại.
-  - Khóa của tiến trình đã chết, hoặc khóa cũ quá 60 giây, được nhận lại tự động.
+  - Chỉ khóa của tiến trình đã chết (PID không còn) được nhận lại tự động. Khóa cũ mà tiến trình giữ
+    vẫn sống thì chờ, dù đã lâu bao nhiêu; khóa không đọc được PID cũng chờ (từ vòng 6).
+  - PR đã merge mà writer bận lúc ghi, hoặc một bước sau merge lỗi: merge vẫn giữ nguyên, bản ghi chờ
+    nằm ở `state/merge-pending.json` (ghi ngay sau lệnh merge). Lần `collab-merge` sau ghi đúng một mục
+    vào ngày đó, không merge lại.
 - **Lượt Codex** được ghi vào `codexRuns` trước khi gọi.
   - Gọi rồi lỗi vẫn tính một lượt.
   - Codex báo hết lượt thì lượt đó được trả lại, và giờ thử lại được giữ trong `state/agents.json`.
+  - Kết quả chỉ được ghi vào `state/agents.json` khi còn đúng lượt đã xin: một kết quả thành công đến
+    muộn không xóa giờ chờ hết lượt mới hơn (vòng 6).
+  - Lô câu chữ kiểm trần ngày ngay trong lần ghi +1 có khóa (vòng 6). Review, soát đêm và người giả đêm
+    vẫn đọc trần trước rồi mới ghi +1.
   - Mất lease trong lúc Codex đọc thì không đăng verdict hay PR lô câu chữ; lượt đó vẫn tính.
 - **Gỡ vòng bị kẹt** (log tick lặp `lease: wait` hoặc `busy` nhiều lượt, hoặc có `ops-alert` về lease):
   1. `node scripts/collab-turn.mjs --report` và log tick: xem lý do chờ, ai đang giữ (`holder`, `pid`,
@@ -264,7 +274,8 @@ Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-leas
   3. Tiến trình còn sống nhưng treo (lượt tick cũ quá 90 phút): dừng đúng tiến trình đó. Lượt sau nhận
      lease với epoch mới. Tiến trình cũ, nếu còn chạy tiếp, không ghi được gì vì epoch đã khác.
   4. `writer.lock` bận lâu: xem PID trong file khóa và làm như bước 3. Không xóa tay khóa của tiến trình
-     còn sống.
+     còn sống. Nếu PID đó là một chương trình khác hẳn (PID bị dùng lại, thường sau khi khởi động lại
+     máy), khóa là của tiến trình đã chết: xóa tay `state/writer.lock` là an toàn.
   5. Lease từ máy khác: hiện chỉ Mac của owner chạy tick, nên chưa gặp. Chưa có lệnh ghi bản ghi dừng bằng
      tay (C2 còn mở); khi gặp thì báo phiên điều phối, không sửa tay file lease.
 - **Chưa có** (không tính là đã xong):

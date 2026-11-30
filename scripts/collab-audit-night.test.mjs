@@ -20,7 +20,7 @@ import { append, entry, read as readLog, recordFound } from './collab-disagree.m
 import { nightAudit } from './collab-tick.mjs';
 import { auditReceiptResult } from './collab-run-receipt.mjs';
 import { applyOnce } from './collab-writer.mjs';
-import { agentStatus } from './collab-agents.mjs';
+import { agentStatus, noteCallResult, reserveCall } from './collab-agents.mjs';
 
 const head = 'e'.repeat(40);
 // A full approving review output (the receipt check validates it, Codex r1 on #486).
@@ -746,4 +746,31 @@ test('night audit: a Codex error leaves Codex limited after the probe', () => {
   writeJson(agentsFile, { codex: { status: 'limited', untilMs: Date.parse('2026-11-14T15:00:00Z') } });
   runNightAudit({ gh: fakeGh(), now: at('2026-11-14T16:05:00Z'), dir: fresh(), codex: fakeCodex(undefined, 'error'), agentsFile, post: false, ...deps() });
   assert.equal(readJson(agentsFile, {}).codex.status, 'limited');
+});
+
+// #949 r6 (result generation): another caller hits the Codex limit while the audit's call is still
+// running. The audit's late success must not clear that newer limit or its reset; a rerun before the
+// reset calls nothing.
+test('night audit r6: a late success keeps a newer limit and its reset; no call before the reset', () => {
+  const day = '2026-11-14';
+  writeJson(dayStatePath(day), { codexRuns: 5 });
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  const nowMs = Date.parse('2026-11-14T16:05:00Z');
+  const reset = Date.parse('2026-11-14T17:05:00Z');
+  const inner = fakeCodex();
+  const codex = prompt => {
+    const other = reserveCall('codex', { path: agentsFile, nowMs });
+    assert.equal(other.ok, true);
+    noteCallResult('codex', { limited: true, untilMs: reset, slot: other, path: agentsFile, nowMs });
+    return inner(prompt);
+  };
+  const opts = { gh: fakeGh(), now: at('2026-11-14T16:05:00Z'), agentsFile, post: false, ...deps() };
+  assert.equal(runNightAudit({ ...opts, dir: fresh(), codex }).status, 'judged');
+  const after = readJson(agentsFile, {}).codex;
+  assert.equal(after.status, 'limited', 'the late success does not clear the newer limit');
+  assert.equal(after.untilMs, reset, 'and keeps its reset');
+  const again = fakeCodex();
+  assert.equal(runNightAudit({ ...opts, gh: fakeGh(), dir: fresh(), codex: again }).status, 'limit');
+  assert.equal(again.calls.length, 0, 'no call before the reset');
+  assert.equal(readJson(dayStatePath(day), {}).codexRuns, 6, 'only the real call is counted');
 });

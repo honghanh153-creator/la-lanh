@@ -13,7 +13,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireLock } from './collab-lock.mjs';
 import { dispatch } from './collab-dispatch.mjs';
-import { agentMarker, assertAgentBody, clean, dayStatePath, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
+import { agentMarker, assertAgentBody, clean, dayCap, dayStatePath, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
+import { auditReserve } from './collab-audit.mjs';
 import { isMain } from './is-main.mjs';
 import { agentsPath, cancelCall, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
 import { applyOnce, leaseHolds } from './collab-writer.mjs';
@@ -269,14 +270,31 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     // #949 r5 (count before call): the Codex call is counted in the day state through the host
     // writer BEFORE it starts (R8: manual and scheduled runs share one cap). A busy or fenced writer
     // stops here with no call and gives the reset probe back; a call that ran or failed stays counted.
+    // #949 r6 (direct-copy-cap): the day cap is checked on the locked day state, in the same write
+    // that counts the run, so two runs at 79 cannot both start. An owner grant (ownerExtraCodex)
+    // raises it through dayCap. A run the tick starts (it has a lease epoch) also keeps the audit's
+    // reserved run, as the tick's own check does; a direct run stops at dayCap.
     let countKey = null;
+    let slot = null;
+    let capped = null;
+    const capOf = d => dayCap(d) - (epoch !== null ? auditReserve : 0);
     const change = by => d => ({ ...d, codexRuns: Math.max(0, (d.codexRuns ?? 0) + by) });
+    const reserve = d => {
+      if ((d.codexRuns ?? 0) >= capOf(d)) { capped = { runs: d.codexRuns ?? 0, cap: capOf(d) }; return d; }
+      return change(1)(d);
+    };
     if (fakeAt < 0) {
-      const slot = reserveCall('codex', { path: agentsFile });
+      slot = reserveCall('codex', { path: agentsFile });
       if (!slot.ok) { out.write(`codex limited: ${slot.reason}\n`); return { status: 'limited', reason: slot.reason }; }
       countKey = `codex-copy:${date}:${randomBytes(8).toString('hex')}`;
       let counted = { status: 'busy' };
-      for (let i = 0; i < 3 && counted?.status === 'busy'; i++) counted = count(countPath, countKey, change(1), { waitMs: 20000, ...writer, epoch, fallback: { codexRuns: 0, failures: 0 } });
+      for (let i = 0; i < 3 && counted?.status === 'busy'; i++) counted = count(countPath, countKey, reserve, { waitMs: 20000, ...writer, epoch, fallback: { codexRuns: 0, failures: 0 } });
+      if (capped) {
+        cancelCall(slot, { path: agentsFile });
+        const reason = `hết lượt Codex hôm nay (${capped.runs}/${capped.cap}); chưa gọi Codex`;
+        out.write(`${reason}\n`);
+        return { status: 'capped', reason };
+      }
       if (!['applied', 'duplicate'].includes(counted?.status)) {
         cancelCall(slot, { path: agentsFile });
         const fenced = counted?.status === 'fenced';
@@ -296,7 +314,7 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
       // that is not a limit leaves the agent state alone.
       if (fakeAt < 0) {
         const seen = limitOf(error, isLimit);
-        noteCallResult('codex', { ...seen, path: agentsFile });
+        noteCallResult('codex', { ...seen, slot, path: agentsFile });
         // A limit answer was not a run: its count is taken back under its own key (a busy writer
         // keeps one count too many, the safe side of the cap). Any other failure stays counted.
         if (seen.limited) {
@@ -306,7 +324,7 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
       }
       throw error;
     }
-    if (fakeAt < 0) noteCallResult('codex', { ok: true, path: agentsFile });
+    if (fakeAt < 0) noteCallResult('codex', { ok: true, slot, path: agentsFile });
     decisions = validateDecisions(result, pending);
     reviewed = new Map(pending.map(e => [e.id, digest(e.text)]));
     if (!dryRun && savedFile) writeSaved(savedFile, { date, decisions, reviewed: [...reviewed] });
@@ -336,7 +354,8 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
 // `codex` says whether this run spent a Codex call, so the tick counts the daily cap honestly,
 // also when the run failed after Codex answered.
 // #949 r5: `epoch`/`writer` fence the count and the publish to the tick's coordinator lease.
-export function runCopyBatch({ epoch = null, writer = {}, lock = () => { mkdirSync(stateDir, { recursive: true }); return acquireLock(join(stateDir, 'review.lock'), { staleMs: 45 * 60000 }); },
+const reviewLock = () => { mkdirSync(stateDir, { recursive: true }); return acquireLock(join(stateDir, 'review.lock'), { staleMs: 45 * 60000 }); };
+export function runCopyBatch({ epoch = null, writer = {}, lock = reviewLock,
   run = progress => main([], { out: { write: () => {} }, progress, epoch, writer }) } = {}) {
   const release = lock();
   if (!release) return { status: 'busy' };
@@ -353,6 +372,17 @@ export function runCopyBatch({ epoch = null, writer = {}, lock = () => { mkdirSy
   finally { release(); }
 }
 
+// #949 r6 (direct-copy-cap): a direct run that may call Codex holds review.lock like every other
+// Codex caller (review, audit, personas, the tick's batch), so it never runs beside them. A
+// --dry-run still calls Codex (it only skips publishing), so it takes the lock too; only a
+// --fake-codex run calls no model and needs no lock.
+export function cli(argv, { lock = reviewLock, out = process.stdout, run = (a, o) => main(a, o) } = {}) {
+  if (argv.includes('--fake-codex')) return run(argv, { out });
+  const release = lock();
+  if (!release) { out.write('review.lock đang bận (một lượt Codex khác đang chạy); chưa gọi Codex\n'); return { status: 'busy' }; }
+  try { return run(argv, { out }); } finally { release(); }
+}
+
 if (isMain(import.meta.url)) {
-  try { main(process.argv.slice(2)); } catch (error) { process.stderr.write(`codex-copy-review failed: ${error.message}\n`); process.exitCode = 1; }
+  try { if (cli(process.argv.slice(2))?.status === 'busy') process.exitCode = 1; } catch (error) { process.stderr.write(`codex-copy-review failed: ${error.message}\n`); process.exitCode = 1; }
 }

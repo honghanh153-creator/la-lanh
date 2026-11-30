@@ -256,7 +256,9 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // keyed by its stamp, so a retry never counts it twice. A busy or fenced writer stops here with no
   // Codex call and gives the reset probe back; nothing writes around the lock or the lease.
   const runKey = `codex-run:${stamp}`;
-  const change = by => d => ({ ...day, ...d, codexRuns: Math.max(0, (d.codexRuns ?? 0) + by) });
+  // #949 r6 (F3): the change reads only the locked state; a missing file starts from the writer's
+  // fallback, so a field another writer removed after the first read is not brought back.
+  const change = by => d => ({ ...d, codexRuns: Math.max(0, (d.codexRuns ?? 0) + by) });
   let counted = { status: 'busy' };
   for (let i = 0; i < 3 && counted.status === 'busy'; i++) counted = applyOnce(dayPath, runKey, change(1), { waitMs: 20000, ...writer, epoch, fallback: day });
   if (!['applied', 'duplicate'].includes(counted.status)) {
@@ -268,7 +270,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   onCodexStart();
   const result = runCodex({ dir, prompt, outPath, timeoutMs: auto ? Math.min(30 * 60000, untilCutoff) : 30 * 60000, run });
   if (result.status === 'limit') {
-    noteCallResult('codex', { limited: true, reason: result.error, untilMs: result.untilMs, path: agentsFile, nowMs: nowMs() });
+    noteCallResult('codex', { limited: true, reason: result.error, untilMs: result.untilMs, slot, path: agentsFile, nowMs: nowMs() });
     // A limit answer was not a run: its count is taken back under its own key. A busy or fenced
     // writer keeps one count too many, the safe side of the cap.
     applyOnce(dayPath, `${runKey}:limit`, change(-1), { waitMs: 20000, ...writer, epoch, fallback: day });
@@ -276,7 +278,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   }
   // #949 r2 (A1): only a run that finished says Codex is back; an error keeps the probe's backoff.
   // A failed run stays counted: Codex was called.
-  noteCallResult('codex', { ok: result.status === 'ok', path: agentsFile, nowMs: nowMs() });
+  noteCallResult('codex', { ok: result.status === 'ok', slot, path: agentsFile, nowMs: nowMs() });
   // A coordinator fenced out of the lease while Codex read posts nothing.
   if (!leaseHolds(epoch, writer.lease)) return { status: 'fenced', reason: 'mất lease điều phối trong lúc Codex đọc; không đăng verdict' };
   if (result.status !== 'ok') return { status: 'error', reason: result.error };

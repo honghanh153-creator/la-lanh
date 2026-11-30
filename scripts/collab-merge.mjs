@@ -42,18 +42,45 @@ export function mergeGate(pr, { baseFiles, disputes = disputeView() } = {}) {
 // the digest count it.
 // #949 r5: the day file is written only through the host writer lock, so a Codex count that lands
 // at the same moment is not overwritten. No lease epoch: a merge that already happened on GitHub is
-// a fact for whichever coordinator holds the lease. A busy lock leaves the list one entry short.
+// a fact for whichever coordinator holds the lease. A busy lock does not drop the entry: runMerge
+// keeps it in the pending file below until a later run writes it (#949 r6).
 export function recordMerged(pr, date = vnNow().date, { write = applyOnce } = {}) {
   const result = write(dayStatePath(date), `merged:${pr.number}`, day => ({ ...day, mergedToday: [...(day.mergedToday ?? []).filter(m => m.number !== pr.number), { number: pr.number, title: pr.title }] }),
     { fallback: { codexRuns: 0, failures: 0 }, waitMs: 20000 });
   return result?.status;
 }
 
+// #949 r6: merges GitHub confirmed whose day entry is not written yet. Read and written only under
+// the merge lock (runMerge), so two merges never race on it. Each entry keeps the merge's own date.
+export const mergePendingPath = () => join(stateDir, 'state', 'merge-pending.json');
+const pendingList = path => { const value = readJson(path, []); return Array.isArray(value) ? value : []; };
+const landed = status => status === 'applied' || status === 'duplicate';
+const recordOrKeep = (pr, date, write) => { try { return recordMerged(pr, date, { write }); } catch { return 'error'; } };
+
+// Writes each pending entry through the writer once GitHub still shows the PR as merged; it never
+// merges anything. An entry whose write does not land stays for the next run; a PR GitHub does not
+// show as merged is dropped and never recorded. Returns the numbers written.
+export function recoverMerged({ gh, write = applyOnce, path = mergePendingPath() } = {}) {
+  const pending = pendingList(path);
+  if (!pending.length) return [];
+  const keep = [];
+  const done = [];
+  for (const item of pending) {
+    let state;
+    try { state = gh.pr(item.number)?.state; } catch { keep.push(item); continue; }
+    if (state !== 'MERGED') { if (state === 'OPEN' || state === 'CLOSED') continue; keep.push(item); continue; }
+    if (landed(recordOrKeep(item, item.date, write))) done.push(item.number); else keep.push(item);
+  }
+  writeJson(path, keep);
+  return done;
+}
+
 // Incident 18.11.2026: every merge, from the tick, a direct call or a driver, runs under one merge
 // lock and respects the merge reservation (collab-reservation.mjs), so the reserved PR's window
 // for CI, check, review and merge is not broken by another merge.
-export function runMerge(number, { gh = makeGh(), dryRun = false, date, nowMs = Date.now } = {}) {
+export function runMerge(number, { gh = makeGh(), dryRun = false, date, nowMs = Date.now, write = applyOnce } = {}) {
   return withMergeLock(() => {
+    if (!dryRun) recoverMerged({ gh, write });
     const allowed = mergeAllowed(number, nowMs());
     if (!allowed.ok) return { status: 'refused', reasons: [allowed.reason] };
     const pr = gh.pr(number);
@@ -62,6 +89,12 @@ export function runMerge(number, { gh = makeGh(), dryRun = false, date, nowMs = 
     if (dryRun) return { status: 'would-merge', head: gate.head };
     // --match-head-commit fails the merge if the head moved after the check above.
     gh.raw(['pr', 'merge', String(pr.number), '--repo', repo, '--merge', '--match-head-commit', gate.head]);
+    // GitHub merged it. The pending entry is written at once, before the child retargets and the day
+    // file, so a busy writer or a crash in any later step leaves a record the next run writes, and
+    // the merge itself is never run again.
+    const day = date ?? vnNow().date;
+    const pendingPath = mergePendingPath();
+    writeJson(pendingPath, [...pendingList(pendingPath).filter(p => p.number !== pr.number), { number: pr.number, title: pr.title, date: day, head: gate.head }]);
     const retargeted = [];
     for (const child of gh.openPrs().filter(p => p.baseRefName === pr.headRefName)) {
       gh.raw(['pr', 'edit', String(child.number), '--repo', repo, '--base', integration]);
@@ -69,10 +102,11 @@ export function runMerge(number, { gh = makeGh(), dryRun = false, date, nowMs = 
       gh.comment('pr', child.number, `PR cha #${pr.number} đã merge vào \`${integration}\`; base của PR này được đổi sang \`${integration}\`. Head không đổi; author check và verdict cũ không còn khớp base, PR cần check lại trên base mới.\n\n${agentMarker} retarget parent=${pr.number} -->`);
       retargeted.push(child.number);
     }
-    try { recordMerged(pr, date); } catch {}
+    const record = landed(recordOrKeep(pr, day, write)) ? 'recorded' : 'pending';
+    if (record === 'recorded') writeJson(pendingPath, pendingList(pendingPath).filter(p => p.number !== pr.number));
     writeJson(join(stateDir, 'logs', `merge-pr${pr.number}-${gate.head.slice(0, 12)}.json`), { pr: pr.number, head: gate.head, base: gate.base, retargeted, at: new Date().toISOString() });
     if (allowed.reservation?.pr === pr.number) releaseReservation(pr.number, 'đã merge', { locked: true });
-    return { status: 'merged', head: gate.head, retargeted };
+    return { status: 'merged', head: gate.head, retargeted, record };
   });
 }
 

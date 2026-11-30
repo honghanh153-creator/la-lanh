@@ -1,13 +1,15 @@
 // Three-agent dispatch 28.11.2026, part C: one host writer, idempotent steps, backpressure.
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { admit, applyOnce, hostLimits } from './collab-writer.mjs';
 import { admittedView, bufferStatus } from './collab-buffer.mjs';
 import { readJson, writeJson } from './collab-trust.mjs';
+import { pidAlive, publish } from './collab-lock.mjs';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'writer-'));
 const bump = d => ({ ...d, codexRuns: (d.codexRuns ?? 0) + 1 });
@@ -65,4 +67,55 @@ test('writer: backpressure 3 in progress, 2 waiting for review, 2 heavy jobs', (
   assert.match(full.backpressure[0], /chờ review 2\/2/);
   const late = admittedView({ topUp: true, topUpCount: 3, topUpLanes: ['plan7w'], inProgress: 0, inReview: 0, lanes }, { late: true });
   assert.deepEqual([late.topUp, late.topUpCount, late.topUpLanes], [false, 0, []], 'nothing opens from lastStartAt on');
+});
+
+// #949 r6 (live writer lock): writer A is paused after its read; the lock is now older than any
+// stale timeout; writer B tries; A resumes. B must not take the lock from a live A, so no update is
+// lost. A dead owner is still recovered, and A's release never removes another writer's lock.
+const oldTime = new Date(Date.now() - 10 * 60000);
+const deadPid = () => { const child = spawnSync(process.execPath, ['-e', '0']); assert.equal(pidAlive(child.pid), false); return child.pid; };
+
+test('writer r6: a live writer paused past the stale timeout keeps its lock; no update is lost', () => {
+  const d = dir();
+  const path = join(d, 'day.json');
+  const opts = { lock: join(d, 'writer.lock'), lease: join(d, 'lease.json') };
+  writeJson(path, { codexRuns: 3 });
+  let b = null;
+  const a = applyOnce(path, 'codex-run:a', day => {
+    utimesSync(opts.lock, oldTime, oldTime); // A is "paused" long after its read
+    b = applyOnce(path, 'codex-run:b', bump, { ...opts, waitMs: 50 });
+    return bump(day);
+  }, opts);
+  assert.equal(a.status, 'applied');
+  assert.equal(b.status, 'busy', 'B does not take the lock from a live writer');
+  assert.equal(readJson(path).codexRuns, 4, 'A landed and nothing B reported as done was lost');
+  assert.equal(applyOnce(path, 'codex-run:b', bump, opts).status, 'applied', 'B retries after A');
+  assert.equal(readJson(path).codexRuns, 5);
+  assert.equal(existsSync(opts.lock), false, 'both released');
+});
+
+test('writer r6: a dead owner is recovered at once; an unreadable owner is waited for, not reclaimed', () => {
+  const d = dir();
+  const path = join(d, 'day.json');
+  const opts = { lock: join(d, 'writer.lock'), lease: join(d, 'lease.json'), waitMs: 50 };
+  assert.equal(publish(opts.lock, `${deadPid()} deadbeefdeadbeef`), true);
+  assert.equal(applyOnce(path, 'k1', bump, opts).status, 'applied', 'dead owner: taken over, no age needed');
+  assert.equal(existsSync(opts.lock), false);
+  writeFileSync(opts.lock, 'not-a-pid');
+  utimesSync(opts.lock, oldTime, oldTime);
+  assert.equal(applyOnce(path, 'k2', bump, opts).status, 'busy', 'an owner with no PID is not proven dead');
+  assert.equal(readJson(path).codexRuns, 1);
+});
+
+test('writer r6: a release removes only its own lock, never the successor that replaced it', () => {
+  const d = dir();
+  const path = join(d, 'day.json');
+  const opts = { lock: join(d, 'writer.lock'), lease: join(d, 'lease.json') };
+  const successor = `${process.pid} 0123456789abcdef`;
+  applyOnce(path, 'k1', day => {
+    unlinkSync(opts.lock); // A's lock is gone and another writer published its own
+    assert.equal(publish(opts.lock, successor), true);
+    return bump(day);
+  }, opts);
+  assert.equal(readFileSync(opts.lock, 'utf8'), successor, 'the successor keeps its lock');
 });

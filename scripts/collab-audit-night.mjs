@@ -418,7 +418,7 @@ export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditW
           // #949 r4: no call is made, so the reset probe reserved above is given back (only if still ours).
           if (!['applied', 'duplicate'].includes(counted?.status)) { cancelCall(slot, { path: agentsFile }); return { status: 'busy', date, reason: 'chưa ghi được lượt Codex vào trạng thái ngày; chưa gọi Codex' }; }
           const result = codex(buildPrompt(evidence));
-          noteCallResult('codex', { ok: result?.status === 'ok', limited: result?.status === 'limit', reason: result?.error ?? '', untilMs: result?.untilMs, path: agentsFile, nowMs: clock().getTime() });
+          noteCallResult('codex', { ok: result?.status === 'ok', limited: result?.status === 'limit', reason: result?.error ?? '', untilMs: result?.untilMs, slot, path: agentsFile, nowMs: clock().getTime() });
           if (result?.status === 'limit') {
             // Taking the count back may itself meet a busy writer; then the day keeps one count too many (the safe side of the cap).
             count(dayStatePath(countDay), `${key}:limit`, change(-1), { fallback: counts, waitMs: 60000 });

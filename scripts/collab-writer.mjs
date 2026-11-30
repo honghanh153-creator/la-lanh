@@ -22,7 +22,12 @@ export const hostLimits = { inProgress: 3, inReview: 2, heavy: heavySlots };
 // A busy or fenced write changes nothing; the caller stops or retries, never writes around the lock.
 export function fencedWrite(path, mutate, { epoch = null, lease = leasePath(), lock = writerLockPath(), waitMs = 10000, fallback = {} } = {}) {
   mkdirSync(dirname(lock), { recursive: true });
-  return withFileLock(lock, { staleMs: 60000, waitMs, busy: { status: 'busy', value: null } }, () => {
+  // #949 r6: the writer lock is taken over only from a dead owner (its PID is gone). Age alone is no
+  // proof: a live writer paused between its read and its write (a stopped process, a sleeping Mac)
+  // would lose its update, or overwrite the update of the writer that took over. An owner with no
+  // readable PID is not proven dead either, so it is waited for, not reclaimed. Other locks keep
+  // their own staleMs.
+  return withFileLock(lock, { staleMs: Infinity, waitMs, busy: { status: 'busy', value: null } }, () => {
     if (epoch !== null) {
       const current = readJson(lease, null);
       if (!current || current.epoch !== epoch || current.released) return { status: 'fenced', value: null };

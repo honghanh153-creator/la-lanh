@@ -5,7 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { applyDecisions, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
+import { reserveCall, noteCallResult } from './collab-agents.mjs';
+import { applyOnce } from './collab-writer.mjs';
+import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
 import { bodyProblems } from './collab-preflight.mjs';
 
 // Synthetic sentences only.
@@ -199,7 +201,7 @@ test('the tick runner takes the review lock and reports busy without starting Co
 test('a batch that fails after Codex decided is published on retry without a second Codex run', () => {
   const sha = 'b'.repeat(40);
   const dir = mkdtempSync(join(tmpdir(), 'copy-review-test-'));
-  const savedFile = join(dir, 'saved.json');
+  const savedFile = join(dir, 'decisions-saved.json');
   let failCommit = true;
   const calls = [];
   const run = (cmd, args) => {
@@ -444,4 +446,127 @@ test('copy batch: Codex is counted before the call; busy or fenced writer calls 
   assert.equal(viaTick.status, 'limited');
   assert.equal(calls.filter(c => c === codexBin).length, 1);
   assert.equal(runs(join(dir, 'tick.json')), 0);
+});
+
+// #949 r6 (result generation), through the real copy caller: the batch's Codex call is slow; a newer
+// call hits the limit while it runs. The batch's late success must keep that limit, its reset and the
+// probe; the next batch then makes no model call before the reset. Both orders, and probe recovery.
+test('copy batch r6: a late success keeps a newer limit and its reset; no call before the reset; probe recovery', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copy-r6-gen-'));
+  const agentsFile = join(dir, 'agents.json');
+  writeFileSync(join(dir, 'reg.json'), JSON.stringify(registry));
+  const reset = Date.now() + 5 * 3600000;
+  const read = () => JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
+  const go = (name, during) => {
+    let calls = 0;
+    const run = (bin, args) => {
+      if (bin !== codexBin) return '';
+      calls++;
+      during?.();
+      writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(decisions));
+      return '';
+    };
+    const result = main(['--dry-run'], { run, out: { write() {} }, registryPath: join(dir, 'reg.json'), agentsFile, countPath: join(dir, `${name}.json`), writer: { lock: join(dir, 'w.lock'), lease: join(dir, 'lease.json'), waitMs: 20 } });
+    return { result, calls };
+  };
+  const newerLimit = () => {
+    const other = reserveCall('codex', { path: agentsFile });
+    noteCallResult('codex', { limited: true, reason: 'usage limit', untilMs: reset, slot: other, path: agentsFile });
+  };
+  // Order 1: the newer limit lands while the batch runs; the batch's success comes after it.
+  const first = go('one', newerLimit);
+  assert.equal(first.result.status, 'dry-run');
+  assert.equal(first.calls, 1);
+  assert.equal(read().status, 'limited', 'the late success does not clear the newer limit');
+  assert.equal(read().untilMs, reset, 'its reset time stays');
+  const held = go('held');
+  assert.equal(held.result.status, 'limited');
+  assert.equal(held.calls, 0, 'no model call before the reset');
+  // Order 2: another call's success lands first, then a limit: the limit stands.
+  rmSync(agentsFile, { force: true });
+  const second = go('two', () => {
+    const ok = reserveCall('codex', { path: agentsFile });
+    noteCallResult('codex', { ok: true, slot: ok, path: agentsFile });
+    newerLimit();
+  });
+  assert.equal(second.calls, 1);
+  assert.equal(read().status, 'limited');
+  assert.equal(read().untilMs, reset);
+  // After the reset the batch is the one probe, and its own success brings Codex back.
+  writeFileSync(agentsFile, JSON.stringify({ codex: { ...read(), untilMs: Date.now() - 1000 } }));
+  const probe = go('probe', () => assert.ok(read().probeId, 'the batch holds the probe while it runs'));
+  assert.equal(probe.calls, 1);
+  assert.equal(read().status, 'available', 'normal probe recovery');
+});
+
+// #949 r6 (direct-copy-cap): the day cap is checked on the locked day state in the write that counts
+// the run. A direct run stops at dayCap (80, or the owner's grant); a capped run makes no model call.
+test('copy batch r6: the day cap holds in the locked count; grants raise it; a saved retry calls nothing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copy-r6-cap-'));
+  const agentsFile = join(dir, 'agents.json');
+  writeFileSync(join(dir, 'reg.json'), JSON.stringify(registry));
+  const day = file => JSON.parse(readFileSync(file, 'utf8'));
+  const go = (name, start, { count = applyOnce, savedFile = null, epoch = null, argv = ['--dry-run'] } = {}) => {
+    const countPath = join(dir, `${name}.json`);
+    if (start && !existsSync(countPath)) writeFileSync(countPath, JSON.stringify(start));
+    let calls = 0;
+    const run = (bin, args) => { if (bin !== codexBin) return ''; calls++; writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(decisions)); return ''; };
+    let result; let threw = null;
+    try { result = main(argv, { run, out: { write() {} }, registryPath: join(dir, 'reg.json'), agentsFile, countPath, savedFile, at: { date: '2027-05-01' }, count, epoch, writer: { lock: join(dir, 'w.lock'), lease: join(dir, 'lease.json'), waitMs: 20 } }); }
+    catch (error) { threw = error; }
+    return { result, threw, calls, runs: day(countPath).codexRuns };
+  };
+  const at79 = go('c79', { codexRuns: 79 });
+  assert.equal(at79.calls, 1);
+  assert.equal(at79.runs, 80, '79 -> 80');
+  const at80 = go('c79');
+  assert.equal(at80.result.status, 'capped');
+  assert.equal(at80.calls, 0, 'at 80: zero model calls');
+  assert.equal(at80.runs, 80);
+  const grant = { granted: 10, base: 80 };
+  const g89 = go('g89', { codexRuns: 89, ownerExtraCodex: grant });
+  assert.equal(g89.calls, 1);
+  assert.equal(g89.runs, 90, 'grant: 89 -> 90');
+  const g90 = go('g89');
+  assert.equal(g90.result.status, 'capped');
+  assert.equal(g90.calls, 0, 'at 90 with the grant: held');
+  // The tick's batch (lease epoch) also keeps the audit's reserved run: 79 is its cap.
+  writeFileSync(join(dir, 'lease.json'), JSON.stringify({ holder: 'claude', epoch: 1 }));
+  const tick78 = go('tick78', { codexRuns: 78 }, { epoch: 1 });
+  assert.equal(tick78.calls, 1);
+  assert.equal(tick78.runs, 79);
+  const tick = go('tick79', { codexRuns: 79 }, { epoch: 1 });
+  assert.equal(tick.result.status, 'capped');
+  assert.equal(tick.calls, 0);
+  // Concurrent: another run reaches 80 after this run read the day but before its locked count.
+  const racing = (path, ...rest) => { writeFileSync(path, JSON.stringify({ ...day(path), codexRuns: 80 })); return applyOnce(path, ...rest); };
+  const race = go('race', { codexRuns: 79 }, { count: racing });
+  assert.equal(race.result.status, 'capped', 'the cap is read inside the locked write');
+  assert.equal(race.calls, 0);
+  assert.equal(race.runs, 80, 'never 81');
+  // Saved decisions: the retry publishes what Codex decided, with no new call and no count, even at the cap.
+  const savedFile = join(dir, 'decisions-saved.json');
+  const first = go('saved', { codexRuns: 79 }, { savedFile, argv: [] });
+  assert.equal(first.calls, 1);
+  assert.match(String(first.threw?.message), /integration snapshot/, 'publishing stops in the fixture, after saving');
+  assert.ok(existsSync(savedFile));
+  const retry = go('saved', null, { savedFile, argv: [] });
+  assert.equal(retry.calls, 0, 'saved retry: no model call');
+  assert.equal(retry.runs, 80, 'saved retry: no count');
+  assert.notEqual(retry.result?.status, 'capped');
+});
+
+// #949 r6 (direct-copy-cap): a direct CLI run that may call Codex holds review.lock; busy means no run.
+test('copy cli r6: a direct run (also --dry-run) takes review.lock; only --fake-codex skips it', () => {
+  const seen = [];
+  const run = argv => { seen.push(argv); return { status: 'ran' }; };
+  let held = 0;
+  const free = () => { held++; return () => { held--; }; };
+  assert.equal(cli([], { lock: free, out: { write() {} }, run }).status, 'ran');
+  assert.equal(held, 0, 'the lock is released');
+  const busyOut = [];
+  assert.equal(cli(['--dry-run'], { lock: () => null, out: { write: s => busyOut.push(s) }, run }).status, 'busy');
+  assert.equal(seen.length, 1, 'busy: main is not run, so no model call');
+  assert.match(busyOut.join(''), /review\.lock/);
+  assert.equal(cli(['--fake-codex', 'x.json'], { lock: () => null, out: { write() {} }, run }).status, 'ran', 'a fake run needs no lock');
 });

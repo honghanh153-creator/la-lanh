@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { acquireLock } from './collab-lock.mjs';
-import { agentStatus } from './collab-agents.mjs';
+import { agentStatus, noteCallResult, reserveCall } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
 import { personasReceiptResult, readReceipts, receiptSummary, writeRunReceipt } from './collab-run-receipt.mjs';
 import { dayCap, dayStatePath, readJson, stateDir, writeJson } from './collab-trust.mjs';
@@ -591,4 +591,70 @@ test('personas night: a reset in stderr is kept; a timeout keeps Codex limited',
   agentsFile = setup();
   codex(date, { run: () => { throw Object.assign(new Error('spawnSync codex ETIMEDOUT'), { stderr: '' }); }, ...at, agentsFile });
   assert.equal(readJson(agentsFile, {}).codex.status, 'limited', 'a timeout does not bring Codex back');
+});
+
+// #949 r6 (result generation): a newer limit recorded by another caller while the night's call runs
+// survives the night's late success, with its reset; a rerun before the reset calls nothing.
+test('personas night r6: a late success keeps a newer limit and its reset; no call before the reset', () => {
+  const date = '2026-11-11'; // its own night
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const reset = at.nowMs() + 3600000;
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  rmSync(dayDir(date), { recursive: true, force: true });
+  mkdirSync(dayDir(date), { recursive: true });
+  writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+  writeFileSync(join(dayDir(date), 'codex-sample.jsonl'), '');
+  writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+  let calls = 0;
+  const run = (bin, args) => {
+    calls++;
+    const other = reserveCall('codex', { path: agentsFile, nowMs: at.nowMs() });
+    assert.equal(other.ok, true);
+    noteCallResult('codex', { limited: true, untilMs: reset, slot: other, path: agentsFile, nowMs: at.nowMs() });
+    writeFileSync(args[args.indexOf('-o') + 1], '[]');
+  };
+  codex(date, { run, ...at, agentsFile });
+  assert.equal(calls, 1);
+  const after = readJson(agentsFile, {}).codex;
+  assert.equal(after.status, 'limited', 'the late success does not clear the newer limit');
+  assert.equal(after.untilMs, reset, 'and keeps its reset');
+  const state = readJson(join(dayDir(date), 'state.json'), {});
+  delete state.codexAttempt;
+  writeJson(join(dayDir(date), 'state.json'), state);
+  const attempts = join(nightlyDir(), 'codex-attempts.json');
+  const { [date]: _done, ...rest } = readJson(attempts, {});
+  writeJson(attempts, rest); // the one-attempt-per-night guard is not what this test checks
+  const again = codex(date, { run, ...at, agentsFile });
+  assert.equal(again.status, 'limited');
+  assert.equal(calls, 1, 'no call before the reset');
+});
+
+// #949 r6 (F4, traced through the real caller): the night's run is counted under one key per night
+// and the attempt is recorded before the call. A crash after the count and before the call leaves one
+// count; the rerun finds the count already made (no second +1), records the attempt and makes the
+// one call that count pays for; any later run that night calls nothing.
+test('personas night r6 (F4): a crash between the count and the call: one count pays for the one later call; no third', () => {
+  const date = '2026-11-08';
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  rmSync(dayDir(date), { recursive: true, force: true });
+  mkdirSync(dayDir(date), { recursive: true });
+  writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+  writeFileSync(join(dayDir(date), 'codex-sample.jsonl'), '');
+  writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+  const attempts = join(nightlyDir(), 'codex-attempts.json');
+  const { [date]: _old, ...rest } = readJson(attempts, {});
+  writeJson(attempts, rest);
+  let calls = 0;
+  const run = (bin, args) => { calls++; writeFileSync(args[args.indexOf('-o') + 1], '[]'); };
+  const crash = (...args) => { applyOnce(...args); throw new Error('process killed after the count'); };
+  assert.throws(() => codex(date, { run, ...at, agentsFile, count: crash }), /killed/);
+  assert.equal(calls, 0, 'the crashed run made no call');
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4, 'but its run is counted');
+  assert.equal(codex(date, { run, ...at, agentsFile }).status, 'scored');
+  assert.equal(calls, 1);
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4, 'the rerun reuses the count it already made');
+  assert.equal(codex(date, { run, ...at, agentsFile }).status, 'skipped', 'one call a night');
+  assert.equal(calls, 1);
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4);
 });

@@ -423,13 +423,13 @@ export function codex(date, { run = execFileSync, now = vnNow, nowMs = Date.now,
         '-C', dir, '-o', outPath, '--color', 'never', '-'], { input: codexPrompt, encoding: 'utf8', timeout: Math.min(20 * 60000, leftMs), maxBuffer: 16 * 1024 * 1024 });
     } catch (error) {
       // #949 r2 (N2, A1): limit and reset from the whole output; another failure keeps the state.
-      noteCallResult('codex', { ...limitOf(error, isLimit), path: agentsFile, nowMs: nowMs() });
+      noteCallResult('codex', { ...limitOf(error, isLimit), slot, path: agentsFile, nowMs: nowMs() });
       state.codexAttempt.error = String(error?.message ?? error).slice(0, 300);
       recordAttempt(date, state.codexAttempt);
       writeState(date, state);
       return { status: 'failed', reason: state.codexAttempt.error };
     }
-    noteCallResult('codex', { ok: true, path: agentsFile, nowMs: nowMs() });
+    noteCallResult('codex', { ok: true, slot, path: agentsFile, nowMs: nowMs() });
     const text = readFileSync(outPath, 'utf8');
     const parsed = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
     const problems = checkJudgeOutput(readFileSync(join(dir, 'codex-sample.jsonl'), 'utf8').split('\n'), parsed);

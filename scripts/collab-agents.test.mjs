@@ -201,16 +201,24 @@ test('agents r2 (A1): only a usable answer brings an agent back; a failed probe 
     assert.deepEqual(next, s, 'a failure that is not a limit leaves the state');
     assert.equal(agentStatus(next, 'codex', after + 600000), 'limited', 'the probe hour still holds');
   }
-  assert.equal(agentStatus(nextAgentState(s, 'codex', { ok: true, nowMs: after + 1000 }), 'codex', after + 1000), 'available');
+  // #949 r6: the success is the probe's own (same gen and probe id as its reservation).
+  const owned = { ok: true, gen: s.codex.gen, reservation: { agent: 'codex', id: 'p-1', atMs: after } };
+  const probed = { ...s, codex: { ...s.codex, probeId: 'p-1' } };
+  assert.equal(agentStatus(nextAgentState(probed, 'codex', { ok: true, slot: owned, nowMs: after + 1000 }), 'codex', after + 1000), 'available');
+  assert.equal(agentStatus(nextAgentState(probed, 'codex', { ok: true, nowMs: after + 1000 }), 'codex', after + 1000), 'limited', 'a success with no slot owns nothing');
   const off = { anti: { status: 'off' } };
-  assert.deepEqual(nextAgentState(off, 'anti', { ok: true, nowMs: T0 }), off, 'an agent switched off is never re-enabled');
-  // Through the host file, as the callers write it.
+  assert.deepEqual(nextAgentState(off, 'anti', { ok: true, slot: { ok: true, gen: 0, reservation: null }, nowMs: T0 }), off, 'an agent switched off is never re-enabled');
+  // Through the host file, as the callers write it: reserve the probe, fail, then a later probe recovers.
   const path = join(dir(), 'agents.json');
-  updateAgents(() => s, { path });
-  noteCallResult('codex', { reason: 'connect ECONNREFUSED', path, nowMs: after + 1000 });
-  assert.equal(agentStatus(readAgents({ path }), 'codex', after + 600000), 'limited');
-  noteCallResult('codex', { ok: true, path, nowMs: after + 2000 });
-  assert.equal(agentStatus(readAgents({ path }), 'codex', after + 2000), 'available');
+  updateAgents(() => markLimited({}, 'codex', { reason: 'usage limit', nowMs: T0 }), { path });
+  const first = reserveCall('codex', { path, nowMs: after });
+  assert.ok(first.reservation, 'the reset probe is reserved');
+  noteCallResult('codex', { reason: 'connect ECONNREFUSED', slot: first, path, nowMs: after + 1000 });
+  assert.equal(agentStatus(readAgents({ path }), 'codex', after + 600000), 'limited', 'a failed probe keeps its hour');
+  const second = reserveCall('codex', { path, nowMs: after + probeEveryMs + 1 });
+  assert.ok(second.reservation);
+  noteCallResult('codex', { ok: true, slot: second, path, nowMs: after + probeEveryMs + 2000 });
+  assert.equal(agentStatus(readAgents({ path }), 'codex', after + probeEveryMs + 2000), 'available');
 });
 
 test('agents r2 (A2): a fresh short reset is not held by the previous probe hour', () => {
@@ -278,4 +286,43 @@ test('cancelCall gives back only its own probe; an available agent reserves noth
   const free = reserveCall('codex', { path, nowMs: t });
   assert.deepEqual([free.ok, free.reservation], [true, null]);
   assert.equal(cancelCall(free, { path }).cancelled, false);
+});
+
+// #949 r6 (result generation): a result belongs to the state its call was reserved under.
+test('agents r6: a late success never clears a newer limit, its reset or its probe; both orders; probe recovery', () => {
+  const path = join(dir(), 'agents.json');
+  const reset = T0 + 5 * 3600000;
+  // Two calls reserved while Codex is available: A (slow) and B (fast).
+  const a = reserveCall('codex', { path, nowMs: T0 });
+  const b = reserveCall('codex', { path, nowMs: T0 + 1 });
+  assert.ok(a.ok && b.ok && a.gen === b.gen);
+  // Order 1: B hits the limit, then A's older success arrives.
+  noteCallResult('codex', { limited: true, reason: 'usage limit', untilMs: reset, slot: b, path, nowMs: T0 + 1000 });
+  noteCallResult('codex', { ok: true, slot: a, path, nowMs: T0 + 2000 });
+  let s = readAgents({ path }).codex;
+  assert.equal(s.status, 'limited', 'the newer limit stays');
+  assert.equal(s.untilMs, reset, 'its reset time stays');
+  assert.equal(reserveCall('codex', { path, nowMs: reset - 1 }).status, 'limited', 'no model call before the reset');
+  // Order 2: a newer limit lands after the older success: the limit stands as well.
+  const path2 = join(dir(), 'agents.json');
+  const c = reserveCall('codex', { path: path2, nowMs: T0 });
+  const d = reserveCall('codex', { path: path2, nowMs: T0 + 1 });
+  noteCallResult('codex', { ok: true, slot: c, path: path2, nowMs: T0 + 1000 });
+  noteCallResult('codex', { limited: true, reason: 'usage limit', untilMs: reset, slot: d, path: path2, nowMs: T0 + 2000 });
+  assert.equal(readAgents({ path: path2 }).codex.status, 'limited');
+  assert.equal(readAgents({ path: path2 }).codex.untilMs, reset);
+  // After the reset one probe is reserved. A stale success (from A) and a stale limit cannot take it.
+  const probe = reserveCall('codex', { path, nowMs: reset + 1 });
+  assert.ok(probe.reservation, 'one probe after the reset');
+  assert.equal(reserveCall('codex', { path, nowMs: reset + 2 }).status, 'limited', 'one probe at a time');
+  noteCallResult('codex', { ok: true, slot: a, path, nowMs: reset + 3 });
+  noteCallResult('codex', { limited: true, reason: 'usage limit', untilMs: reset + 9e6, slot: b, path, nowMs: reset + 4 });
+  s = readAgents({ path }).codex;
+  assert.equal(s.status, 'limited');
+  assert.equal(s.untilMs, reset, 'a stale limit does not move the reset');
+  assert.equal(s.probeId, probe.reservation.id, 'the probe is still the probe caller\'s');
+  // The probe's own success brings Codex back.
+  noteCallResult('codex', { ok: true, slot: probe, path, nowMs: reset + 5000 });
+  assert.equal(agentStatus(readAgents({ path }), 'codex', reset + 5000), 'available', 'normal probe recovery');
+  assert.ok(reserveCall('codex', { path, nowMs: reset + 6000 }).ok);
 });

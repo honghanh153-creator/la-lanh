@@ -59,11 +59,15 @@ export const availableAgents = (state, nowMs = Date.now()) => agentOrder.filter(
 
 // #949 r2 (A2): a fresh limit starts a new generation. The previous probe's time is dropped, so a
 // short reset (5 minutes) is not held for the rest of the old probe's hour.
+// #949 r6 (result generation): every change of status (limited or available) raises `gen`. A call
+// carries the gen it was reserved under (reserveCall), so a late result from an older call can tell
+// that the state moved on after it started.
+export const genOf = s => (Number.isInteger(s?.gen) ? s.gen : 0);
 export function markLimited(state, agent, { reason = '', nowMs = Date.now(), untilMs = parseResetAt(reason) } = {}) {
   const until = Number.isFinite(untilMs) && untilMs > nowMs ? untilMs : nowMs + probeEveryMs;
-  return { ...state, [agent]: { status: 'limited', untilMs: until, until: new Date(until).toISOString(), reason: clean(reason, 300), atMs: nowMs, probedAtMs: null } };
+  return { ...state, [agent]: { status: 'limited', untilMs: until, until: new Date(until).toISOString(), reason: clean(reason, 300), atMs: nowMs, probedAtMs: null, gen: genOf(state?.[agent]) + 1 } };
 }
-export const markAvailable = (state, agent, nowMs = Date.now()) => ({ ...state, [agent]: { status: 'available', atMs: nowMs } });
+export const markAvailable = (state, agent, nowMs = Date.now()) => ({ ...state, [agent]: { status: 'available', atMs: nowMs, gen: genOf(state?.[agent]) + 1 } });
 export const noteProbe = (state, agent, nowMs = Date.now(), probeId = null) => (state?.[agent]?.status === 'limited' ? { ...state, [agent]: { ...state[agent], probedAtMs: nowMs, ...(probeId ? { probeId } : {}) } } : state);
 
 // The host keeps one agents file; every change is a read-modify-write under its lock.
@@ -99,9 +103,11 @@ export const sameProcess = (lease, { me, jobId, pid, host, token }) => Boolean(l
 // Pure decision. Returns { action, lease, reason, alert? }; action is one of acquire, renew,
 // takeover, release, wait. The caller writes `lease` when it is not null.
 // #949 r5: only the process that holds the lease renews it and keeps its epoch. Another process
-// with the same holder and job (the next tick round) is a new owner: it waits while the old process
-// lives and takes over with a new epoch once the old one is proven stopped, so the old process's
-// fenced writes and its release are refused from then on.
+// with the same holder and job (the next tick round) is a new owner. Since #949 r6 a round releases
+// its own lease on every way out (collab-turn.mjs tick, releaseOwnLease), so the next round finds it
+// released and acquires at once. A round that did not release (killed, still running) is waited for
+// while its process lives and taken over with a new epoch once it is proven stopped; from then on
+// the old process's fenced writes and its release are refused.
 export function decideLease({ lease, me, jobId, pid = process.pid, host = hostname(), token = processToken, available, nowMs = Date.now(), alive = pidAlive }) {
   const top = coordinatorFor(available);
   const fresh = epoch => ({ holder: me, epoch, jobId, pid, host, token, acquiredAtMs: nowMs, renewedAtMs: nowMs, expiresAtMs: nowMs + leaseMs, released: false, stops: [] });
@@ -141,9 +147,10 @@ export function acquireLease({ me, jobId, available, path = leasePath(), nowMs =
 }
 
 // #948 (b): the tick asks for the lease on every round; the coordinator is the first available agent
-// in agentOrder. Its job id is stable per host, but each round is its own process (#949 r5): the next
-// round takes over with a new epoch once the previous round's process has ended, and waits while it
-// still runs (a tick lock reclaimed after 90 minutes does not make two coordinators).
+// in agentOrder. Its job id is stable per host, but each round is its own process (#949 r5). A round
+// releases its lease when it ends (#949 r6), so the next round takes over at once with a new epoch.
+// A round that ended without releasing is taken over once its process is gone, and waited for while
+// it still runs (a tick lock reclaimed after 90 minutes does not make two coordinators).
 export const tickJobId = (host = hostname()) => `collab-tick@${host}`;
 export function tickLease({ available, nowMs = Date.now(), path = leasePath(), alive = pidAlive, host = hostname(), pid = process.pid, token = processToken } = {}) {
   const me = coordinatorFor(available);
@@ -181,7 +188,9 @@ export function reviewPlan({ author, available }) {
 
 // #949 r1 (C4): every model call reserves its slot first. The check and the probe note are one
 // critical section, so two callers cannot both spend the one probe after a reset. Returns
-// { ok: true } or { ok: false, status: 'limited' | 'busy', reason, until }.
+// { ok: true, reservation, gen } or { ok: false, status: 'limited' | 'busy', reason, until }.
+// The caller passes the whole slot to noteCallResult: its gen and probe id are what let the call's
+// result change the state (#949 r6).
 export function reserveCall(agent, { path = agentsPath(), nowMs = Date.now() } = {}) {
   mkdirSync(dirname(path), { recursive: true });
   return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: { ok: false, status: 'busy', reason: 'trạng thái agent đang được ghi' } }, () => {
@@ -192,10 +201,11 @@ export function reserveCall(agent, { path = agentsPath(), nowMs = Date.now() } =
     }
     // #949 r4: a probe is an owned reservation. Its id lets the caller give back exactly this probe
     // when it then makes no call (cancelCall); an available agent reserves nothing.
-    if (agentStatus(state, agent, nowMs) !== 'probe') return { ok: true, reservation: null };
+    const gen = genOf(state?.[agent]);
+    if (agentStatus(state, agent, nowMs) !== 'probe') return { ok: true, reservation: null, gen };
     const reservation = { agent, id: randomUUID(), atMs: nowMs, prevProbedAtMs: state[agent].probedAtMs ?? null };
     writeJson(path, noteProbe(state, agent, nowMs, reservation.id));
-    return { ok: true, reservation };
+    return { ok: true, reservation, gen };
   });
 }
 // #949 r4: the caller reserved a probe but made no call (its accounting refused). The probe goes back
@@ -218,15 +228,27 @@ export function cancelCall(slot, { path = agentsPath() } = {}) {
 // whole captured output (`untilMs`) before the stored reason is cut short. Only a usable answer
 // (`ok`) says the agent is back, and never for an agent switched off on this host. Any other failure
 // (network, auth, timeout) leaves the state as it is, so a failed probe keeps its hour of backoff.
-export function nextAgentState(state, agent, { ok = false, limited = false, reason = '', untilMs, nowMs = Date.now() } = {}) {
-  if (limited) return markLimited(state, agent, { reason, nowMs, untilMs: Number.isFinite(untilMs) ? untilMs : parseResetAt(reason) });
-  if (!ok) return state;
-  const now = state?.[agent]?.status;
-  return now && now !== 'available' && now !== 'off' ? markAvailable(state, agent, nowMs) : state;
+// #949 r6 (result generation): `slot` is what reserveCall returned for this call.
+// - A success clears a limit only when the call owns the current state (ownsResult). An older call
+//   that ends after a newer limit leaves that limit, its reset time and its probe alone.
+// - A limit from an older call keeps a newer limit that is already there, with its probe. On an
+//   available agent it still applies: a limit is the safe side.
+export function nextAgentState(state, agent, { ok = false, limited = false, reason = '', untilMs, nowMs = Date.now(), slot = null } = {}) {
+  const s = state?.[agent];
+  if (limited) {
+    if (s?.status === 'limited' && slot && !ownsResult(s, slot)) return state;
+    return markLimited(state, agent, { reason, nowMs, untilMs: Number.isFinite(untilMs) ? untilMs : parseResetAt(reason) });
+  }
+  if (!ok || !ownsResult(s, slot)) return state;
+  return s?.status && s.status !== 'available' && s.status !== 'off' ? markAvailable(state, agent, nowMs) : state;
 }
-export function noteCallResult(agent, { ok = false, limited = false, reason = '', untilMs, path = agentsPath(), nowMs = Date.now() } = {}) {
+// #949 r6: a result belongs to the state its call was reserved under: the same gen and, while the
+// agent is limited, the probe this call holds. A result with no slot owns nothing.
+export const ownsResult = (s, slot) => Boolean(slot?.ok) && Number.isInteger(slot.gen) && slot.gen === genOf(s)
+  && (s?.status !== 'limited' || (Boolean(s.probeId) && s.probeId === slot.reservation?.id));
+export function noteCallResult(agent, { ok = false, limited = false, reason = '', untilMs, slot = null, path = agentsPath(), nowMs = Date.now() } = {}) {
   try {
-    return updateAgents(state => nextAgentState(state, agent, { ok, limited, reason, untilMs, nowMs }), { path });
+    return updateAgents(state => nextAgentState(state, agent, { ok, limited, reason, untilMs, nowMs, slot }), { path });
   } catch { return null; }
 }
 // What a failed subprocess call said, for the limit check and the reset time (stdout, stderr, message).
