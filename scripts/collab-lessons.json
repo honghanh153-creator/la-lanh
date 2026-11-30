@@ -663,7 +663,7 @@
    },
    "caller": {
     "file": "scripts/collab-turn.mjs",
-    "contains": "fileRank(b) - fileRank(a)"
+    "contains": "fileRank(b, items) - fileRank(a, items)"
    },
    "closedBy": {
     "pr": 628
@@ -1040,7 +1040,7 @@
    },
    "caller": {
     "file": "scripts/collab-quota.mjs",
-    "contains": "u.incident ||= serious(labels.map(name => ({ name })));"
+    "contains": "u.incident ||= urgent(labels);"
    },
    "closedBy": {
     "pr": 864
