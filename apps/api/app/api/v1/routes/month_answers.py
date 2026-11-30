@@ -354,10 +354,11 @@ async def save_month_answer(
         return _problem(503, "MONTH_ANSWER_UNAVAILABLE")
     try:
         guest = await _mutation_guest(request, csrf_token)
-        answer = await _service(request).answer_for_key(guest.id, body.topic, body.answer_key)
-        if answer is None:
+        found = await _service(request).answer_for_key(guest.id, body.topic, body.answer_key)
+        if found is None:
             return _problem(409, "MONTH_ANSWER_CHANGED")
-        saved = await repository.save(guest.id, answer)
+        answer, source = found
+        saved = await repository.save(guest.id, answer, source=source)
     except (BirthDomainError, GuestDomainError) as error:
         return _domain_problem(error)
     except MonthAnswerUnavailable:

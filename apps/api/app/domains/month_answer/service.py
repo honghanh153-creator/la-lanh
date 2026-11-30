@@ -128,12 +128,15 @@ class MonthAnswerService:
 
     async def answer_for_key(
         self, guest_id: UUID, topic: Topic, answer_key: str, *, today: date | None = None
-    ) -> MonthAnswer | None:
+    ) -> tuple[MonthAnswer, BirthSnapshotRecord] | None:
         """The answer the person is looking at, recomputed; ``None`` if it no longer matches.
 
         Saving never takes text from the client: the server recomputes the answer from the chart,
         the topic and this month, tries the plain topic answer and each of the topic's preset
         questions, and keeps the one whose key matches.
+
+        The birth source the answer was computed from comes back with it: the save checks it
+        once more inside its own transaction, since the source can still change after this call.
         """
 
         engine = self._engine_or_raise()
@@ -144,7 +147,7 @@ class MonthAnswerService:
         for preset in (None, *presets_for(topic)):
             answer = compose(fact, preset, self._copy)
             if answer is not None and answer.answer_key == answer_key:
-                return answer
+                return answer, snapshot
         return None
 
     async def window(
