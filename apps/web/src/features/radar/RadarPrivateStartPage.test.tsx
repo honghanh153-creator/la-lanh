@@ -342,6 +342,38 @@ describe("RadarPrivateStartPage", () => {
       }), expect.any(String), "radar-authorized-input-v2"));
     });
 
+    it("asks for the fuller confirmation again once time or place is added", async () => {
+      vi.mocked(getRadarConsentOptions).mockResolvedValue(APPROVED);
+      vi.mocked(searchBirthPlaces).mockResolvedValue([{
+        place_id: "vn-hanoi", display_name: "Hà Nội", timezone_id: "Asia/Ho_Chi_Minh", country_code: "VN", confidence: "current-province-centroid",
+      }]);
+      vi.mocked(createPrivateRadarCheck).mockResolvedValue({ request_id: "r-2" } as Awaited<ReturnType<typeof createPrivateRadarCheck>>);
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.type(await screen.findByLabelText("Ngày sinh — ngày"), "15");
+      await user.type(screen.getByLabelText("Ngày sinh — tháng"), "03");
+      await user.type(screen.getByLabelText("Ngày sinh — năm"), "1990");
+      // The date-only tick covers the birth date alone.
+      await user.click(screen.getByLabelText("Câu tick."));
+      await user.click(screen.getByText("Thêm giờ và nơi sinh (không bắt buộc)"));
+      await user.click(screen.getByRole("button", { name: "Không rõ giờ" }));
+      await user.type(screen.getByLabelText("Thành phố / tỉnh nơi sinh"), "Hà");
+      await user.click(await screen.findByRole("button", { name: /Hà Nội/ }));
+
+      expect(screen.queryByLabelText("Câu tick.")).not.toBeInTheDocument();
+      const fuller = screen.getByLabelText("Xác nhận đã được phép dùng thông tin sinh");
+      expect(fuller).not.toBeChecked();
+      expect(screen.getByRole("button", { name: /Check kín ngay/ })).toBeDisabled();
+      await user.click(fuller);
+      await user.click(screen.getByRole("button", { name: /Check kín ngay/ }));
+
+      await waitFor(() => expect(createPrivateRadarCheck).toHaveBeenCalledWith(expect.objectContaining({
+        birth_time_mode: "unknown",
+        place_id: "vn-hanoi",
+      }), expect.any(String), undefined));
+    });
+
     it("lets a date-only owner in without asking for the other person's time or place", async () => {
       vi.mocked(getRadarConsentOptions).mockResolvedValue(APPROVED);
       vi.mocked(getBirthSupplement).mockResolvedValue(supplement(1));

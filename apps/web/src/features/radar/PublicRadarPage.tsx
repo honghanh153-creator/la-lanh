@@ -43,11 +43,13 @@ function PublicRadarContent() {
     },
   });
   if (query.isLoading || consent.isLoading) return <main className="matching-page matching-page--loading"><Sparkle className="matching-pulse" /><p>Đang mở lời mời…</p></main>;
-  if (!query.data) return <UsedInvite token={token} />;
+  // A failed re-check also lands here: the used-link page is where a recorded consent can be withdrawn.
+  if (query.isError || !query.data) return <UsedInvite token={token} />;
   const invite = query.data;
   const options = consent.data;
   if (options?.invite_first && RECIPIENT_KEYS.every((key) => options.sentences[key])) {
-    return <OneFieldInvite decline={decline} invite={invite} options={options} />;
+    // Keyed by request: a typed date and a consent tick never carry over to another request.
+    return <OneFieldInvite decline={decline} invite={invite} key={invite.request_id} options={options} recheck={() => void query.refetch()} />;
   }
   const continueFlow = () => sessionStorage.setItem(RADAR_PENDING_REQUEST_KEY, invite.request_id);
   return <main className="matching-page radar-public">
@@ -62,10 +64,11 @@ function PublicRadarContent() {
 }
 
 /** AL1 one-field invite: the other person types only their own birth date and consents. */
-function OneFieldInvite({ invite, options, decline }: {
+function OneFieldInvite({ invite, options, decline, recheck }: {
   invite: PublicRadarInvite;
   options: RadarConsentOptions;
   decline: { mutate: () => void; isPending: boolean; isError: boolean };
+  recheck: () => void;
 }) {
   const navigate = useNavigate();
   const [day, setDay] = useState("");
@@ -79,6 +82,9 @@ function OneFieldInvite({ invite, options, decline }: {
     onSuccess: () => void navigate("/radar/receipt", { replace: true }),
   });
   const invalid = accept.error instanceof ApiProblem && accept.error.status === 422;
+  // Only a 4xx answer proves the server refused before recording anything. A lost connection or a
+  // server error leaves the outcome unknown, so the page must not say nothing was recorded.
+  const refused = accept.error instanceof ApiProblem && accept.error.status >= 400 && accept.error.status < 500;
   return <main className="matching-page radar-public">
     <header className="matching-header"><BrandMark /><span className="matching-signal"><LockKey /> link riêng</span></header>
     <RadarFlowSteps current={2} />
@@ -88,8 +94,9 @@ function OneFieldInvite({ invite, options, decline }: {
       {(day || month || year) && !birthDate ? <p className="radar-field-help">Nhập một ngày hợp lệ của người từ 18 tuổi trở lên.</p> : null}
       <label className="consent-check"><input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" /><span>{sentences["recipient-consent"]}</span></label>
       {invalid ? <p className="matching-message" role="alert">Kiểm tra lại ngày sinh rồi thử lại nhé.</p> : null}
-      {accept.isError && !invalid ? <p className="matching-message" role="alert">Radar chưa tính xong. Chưa có consent nào bị ghi nhận—bạn có thể thử lại.</p> : null}
-      <button className="matching-primary" disabled={!birthDate || !consented || accept.isPending} type="submit">{accept.isPending ? "Đang đọc hai chart…" : "Đồng ý & bật Radar"}<ArrowRight /></button>
+      {accept.isError && !invalid && refused ? <p className="matching-message" role="alert">Radar chưa tính được. Lời đồng ý của bạn chưa được ghi lại. Bạn có thể thử lại.</p> : null}
+      {accept.isError && !refused ? <><p className="matching-message" role="alert">Chưa rõ Radar đã tính xong hay chưa. Có thể lời đồng ý của bạn đã được ghi lại. Bấm “Kiểm tra lại” để xem; nếu đã ghi, bạn rút lại được ngay ở đó.</p><button className="matching-secondary" onClick={recheck} type="button">Kiểm tra lại</button></> : null}
+      <button className="matching-primary" disabled={!birthDate || !consented || accept.isPending} type="submit">{accept.isPending ? "Đang đọc lá số của hai bạn…" : "Đồng ý & bật Radar"}<ArrowRight /></button>
     </form>
     <p className="radar-field-help">{sentences["recipient-decline"]}</p>
     {decline.isError ? <p className="matching-message" role="alert">Chưa đóng được lời mời. Dữ liệu chưa thay đổi—bạn có thể thử lại.</p> : null}
