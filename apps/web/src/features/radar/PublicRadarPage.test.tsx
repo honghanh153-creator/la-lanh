@@ -52,7 +52,7 @@ describe("PublicRadarPage", () => {
     expect(await screen.findByRole("heading", { name: "Tiêu đề." })).toBeInTheDocument();
     expect(screen.getByText("Câu từ chối.")).toBeInTheDocument();
     expect(screen.getAllByRole("textbox")).toHaveLength(3);
-    const submit = screen.getByRole("button", { name: /Đồng ý & xem kết quả/ });
+    const submit = screen.getByRole("button", { name: /Đồng ý & bật Radar/ });
     expect(submit).toBeDisabled();
     await user.type(screen.getByLabelText("Ngày sinh của bạn — ngày"), "21");
     await user.type(screen.getByLabelText("Ngày sinh của bạn — tháng"), "07");
