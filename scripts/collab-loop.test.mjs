@@ -324,7 +324,7 @@ test('5-fix A2: only the owner\'s four kinds wait on her; a merge hold adds need
   assert.doesNotThrow(() => review.validateOutput({ ...output(), owner_actions: undefined }, A));
   assert.throws(() => review.validateOutput(output({ owner_actions: [act('roadmap')] }), A), /owner action shape/);
   assert.throws(() => review.validateOutput(output({ owner_actions: [{ ...act('release'), evidence: ' ' }] }), A), /owner action shape/);
-  // The script may only make a hold stricter: only pending sensitive copy may wait for release.
+  // Only sensitive copy may wait for release; every other kind holds the merge whatever Codex wrote.
   const h = review.ownerHolds(output({ owner_actions: [act('sensitive_copy', 'release'), act('cost_access', 'release'), act('data_collection')] }));
   assert.deepEqual(h.actions.map(a => [a.kind, a.hold]), [['sensitive_copy', 'release'], ['cost_access', 'merge'], ['data_collection', 'merge']]);
 
@@ -343,6 +343,62 @@ test('5-fix A2: only the owner\'s four kinds wait on her; a merge hold adds need
   const copy = run([act('sensitive_copy', 'release')]);
   assert.deepEqual([copy.result.needsOwner, copy.result.ownerRelease, copy.labels], [false, true, [review.releaseLabel]], 'pending sensitive copy merges and waits for release');
   assert.match(copy.body, /phát hành/);
+});
+
+// 30.11.2026 (R2 review deadlock; adapted from Codex's unapplied stage-1 proposal): Codex could name
+// sensitive copy with blocks=merge, the script then added needs-owner, and a labelled PR could never be
+// reviewed again, so the wrong hold stayed for good. Stage 1 only: the label is never removed here.
+test('R2 deadlock: sensitive copy never holds the merge; a read-only review may cross needs-owner, nothing else may', async () => {
+  const answers = await import('./collab-owner-answer.mjs');
+  const act = (kind, blocks) => ({ kind, evidence: 'apps/api/x.py:3 synthetic', blocks });
+  // Policy: sensitive copy waits for release whatever Codex wrote; the other three kinds hold the merge whatever Codex wrote.
+  const h = review.ownerHolds(output({ owner_actions: [act('sensitive_copy', 'merge'), act('sensitive_copy', 'release'), act('cost_access', 'release'), act('release', 'release'), act('data_collection', 'release')] }));
+  assert.deepEqual(h.actions.map(a => [a.kind, a.hold]), [['sensitive_copy', 'release'], ['sensitive_copy', 'release'], ['cost_access', 'merge'], ['release', 'merge'], ['data_collection', 'merge']]);
+  assert.deepEqual([h.merge.length, h.release.length], [3, 2]);
+
+  // Route: the tick and every default caller still hold a labelled PR; only the review purpose crosses the label.
+  const held = [{ name: 'needs-owner' }];
+  const approved = [check(A), approve(A)];
+  const asReview = (extra = {}, opts = {}) => prTurn(pr({ labels: held, comments: approved, ...extra }), { purpose: 'review', ...opts }).turn;
+  assert.equal(prTurn(pr({ labels: held, comments: approved })).turn, 'hold', 'default purpose: the label holds');
+  assert.equal(prTurn(pr({ labels: held, comments: approved }), { purpose: 'work' }).turn, 'hold');
+  assert.equal(asReview(), 'codex-review', 'a read-only review may look at a held PR again');
+  assert.equal(asReview({ comments: [check(A)] }), 'codex-review');
+  assert.equal(prTurn(pr({ comments: approved }), { purpose: 'review' }).turn, 'merge', 'without the label the review purpose changes nothing');
+  // Every other gate wins over the review purpose, exactly as without the label.
+  assert.equal(asReview({ isDraft: true }), 'hold');
+  assert.equal(asReview({ baseRefName: 'main' }), 'hold');
+  assert.equal(asReview({ baseRefName: 'feat/parent' }), 'hold');
+  assert.equal(asReview({ isCrossRepository: true }), 'hold');
+  assert.equal(asReview({ author: { login: 'someone-else' } }), 'hold');
+  assert.equal(asReview({}, { dropped: [7] }), 'hold');
+  assert.equal(asReview({}, { disputes: { 7: { hold: 'bất đồng đang chờ chốt' } } }), 'hold');
+  assert.equal(asReview({ mergeable: 'CONFLICTING' }), 'claude-fix');
+  assert.equal(asReview({ comments: [] }), 'claude-check', 'no author check at head: check first, never a review without it');
+  assert.equal(asReview({ comments: [check(A, 'FAIL')] }), 'claude-fix');
+  // The merge gate is untouched: a labelled PR does not merge, with or without an APPROVE at head.
+  assert.ok(mergeGate(pr({ labels: held, comments: approved })).reasons.includes('needs-owner'));
+
+  // The real caller: the review command reaches a verdict on a labelled PR and leaves the label alone.
+  const run = (owner_actions, extra = {}) => {
+    const state = { pr: pr({ labels: held, comments: [check(A)] }) };
+    const gh = fakeGh(state);
+    const result = review.runReview(7, { gh, run: fakeRun().run, readOut: () => JSON.stringify(output({ owner_actions, ...extra })), now: { date: '2027-01-18', hour: 12, minute: 0 } });
+    const edits = gh.calls.filter(c => c[0] === 'raw' && c[1][0] === 'pr' && c[1][1] === 'edit').map(c => c[1]);
+    return { state, result, added: edits.filter(a => a.includes('--add-label')).map(a => a.at(-1)), removed: edits.filter(a => a.includes('--remove-label')), posted: gh.calls.filter(c => c[0] === 'comment').length };
+  };
+  const copy = run([act('sensitive_copy', 'merge')]);
+  assert.deepEqual([copy.result.status, copy.result.verdict, copy.result.needsOwner, copy.result.ownerRelease], ['posted', 'APPROVE', false, true], 'sensitive copy waits for release, not for merge');
+  assert.deepEqual([copy.added, copy.removed, copy.posted], [[review.releaseLabel], [], 1], 'the review adds the release hold and never removes needs-owner');
+  assert.equal(prTurn(copy.state.pr).turn, 'hold', 'after the review the label still holds the PR');
+  assert.ok(mergeGate(copy.state.pr).reasons.includes('needs-owner'), 'and the merge gate still refuses it');
+  assert.equal(answers.liftCheck(copy.state.pr, { events: [{ event: 'labeled', at: '2027-01-18T05:00:00Z' }] }).lift, false, 'stage 2 is not wired: nothing lifts the label by itself');
+  // A real owner hold found by that review still holds the merge.
+  const cost = run([act('cost_access', 'release')]);
+  assert.deepEqual([cost.result.needsOwner, cost.added], [true, ['needs-owner']]);
+  // Unsafe privacy behaviour is a blocking finding, never softened by the release hold.
+  const unsafe = run([act('sensitive_copy', 'release')], { findings: [finding('P1', 'privacy')] });
+  assert.deepEqual([unsafe.result.verdict, unsafe.result.blocking], ['REQUEST_CHANGES', 1]);
 });
 
 test('#611: a recorded owner answer covers its kinds on later reviews; a new kind still holds', async () => {
@@ -419,7 +475,8 @@ test('#611: an answer voids when the PR\'s own files change; copies, edits and h
   state.pr.comments.push(resign(612, check(D)));
   const gh = fakeGh(state);
   const result = review.runReview(612, { gh, run, readOut: () => JSON.stringify(output({ sha: D, owner_actions: [{ kind: 'sensitive_copy', evidence: 'docs/plans/x.md:3 synthetic', blocks: 'merge' }] })), now: { date: '2027-03-02', hour: 12, minute: 0 } });
-  assert.deepEqual([result.needsOwner, result.answered], [true, []], 'an edit after the answer asks the owner again');
+  // R2 (30.11): sensitive copy asks her again before release, not before merge, whatever Codex wrote in `blocks`.
+  assert.deepEqual([result.needsOwner, result.ownerRelease, result.answered], [false, true, []], 'an edit after the answer asks the owner again');
 
   // A copy of the answer comment, an edited kind list and a hand-typed marker never count.
   const fake = { pr: { number: 612, comments: [] } };
