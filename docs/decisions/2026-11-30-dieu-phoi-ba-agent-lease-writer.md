@@ -104,9 +104,9 @@ PR #949 chỉ làm được phần trên. Các phần sau **chưa có**:
   đã push.
 - **Chỉ một máy.** Bằng chứng "PID đã mất" chỉ đúng khi lease ở cùng máy. Lease từ máy khác chỉ chuyển
   được khi đã nhả hoặc có bản ghi dừng.
-- **Khóa writer chỉ dựa vào PID.** Khóa của tiến trình đã chết mà PID bị một tiến trình khác dùng
+- **Khóa writer, lease và trạng thái agent chỉ dựa vào PID.** Khóa của tiến trình đã chết mà PID bị một tiến trình khác dùng
   lại (nhất là sau khi khởi động lại máy) thì không được nhận lại; mọi lần ghi trả `busy` tới khi xóa
-  tay `state/writer.lock`. Bản ghi PR đã merge chỉ được ghi bù khi `collab-merge` chạy lần sau.
+  tay file khóa đó (`state/writer.lock`, `coordinator-lease.json.lock`, `agents.json.lock`). Bản ghi PR đã merge chỉ được ghi bù khi `collab-merge` chạy lần sau.
 - **Trần 80 lượt chỉ nguyên tử ở lô câu chữ.** Từ vòng 6, lô câu chữ kiểm trần ngay trong lần ghi +1
   có khóa. Review, soát đêm và người giả đêm vẫn đọc trần trước rồi mới ghi +1 riêng, nên một lượt
   chạy tay và một lượt tự động cùng qua ở 79 lượt vẫn có thể lên 81. Sửa đúng là đưa phép kiểm trần
@@ -134,6 +134,9 @@ quyết định đổi R8 và AC6.
   - L99, tick nhả lease của mình: `collab-loop.test.mjs` "#949 r6 (F1): a tick releases its own lease …".
   - L100, trần trong lần ghi có khóa của lô câu chữ: `codex-copy-review.test.mjs` "copy batch r6: the day cap
     holds in the locked count …".
+  - L101, khóa lease và khóa trạng thái agent cũng chỉ nhận lại khi chủ đã chết (trước đây nhận lại sau 60
+    giây dù chủ còn sống): `collab-agents.test.mjs` "agents r6: a paused live owner of the lease or agents lock
+    is never taken over by age".
 - Hai điểm vòng 6 đã soát chỗ gọi và không thấy lỗi, có test giữ nguyên hành vi: người giả đêm sập giữa lúc
   đếm và lúc gọi không gọi thừa (`personas-nightly.test.mjs` "personas night r6 (F4) …"); `--status` và
   `--report` không ghi state (`collab-loop.test.mjs` "#949 r6 (F6) …").

@@ -326,3 +326,39 @@ test('agents r6: a late success never clears a newer limit, its reset or its pro
   assert.equal(agentStatus(readAgents({ path }), 'codex', reset + 5000), 'available', 'normal probe recovery');
   assert.ok(reserveCall('codex', { path, nowMs: reset + 6000 }).ok);
 });
+
+// #949 r6 (Codex auto-3): the lease and agents-state locks are taken over only from a dead owner.
+// A live holder paused past any age keeps its lock: nobody else publishes an epoch or overwrites
+// availability under it. The holder here is this live process; the lock file is aged two hours.
+test('agents r6: a paused live owner of the lease or agents lock is never taken over by age', async () => {
+  const { acquireLock } = await import('./collab-lock.mjs');
+  const { utimesSync, readFileSync: read } = await import('node:fs');
+  const old = new Date(Date.now() - 2 * 3600000);
+  const base = dir();
+  const lease = join(base, 'lease.json');
+  const agents = join(base, 'agents.json');
+  writeJson(agents, { codex: { status: 'limited', untilMs: T0 - 1000, probedAtMs: null } });
+  const holdLease = acquireLock(`${lease}.lock`, { staleMs: Infinity });
+  const holdAgents = acquireLock(`${agents}.lock`, { staleMs: Infinity });
+  assert.ok(holdLease && holdAgents);
+  utimesSync(`${lease}.lock`, old, old);
+  utimesSync(`${agents}.lock`, old, old);
+  const fast = { lockWaitMs: 50 };
+  const second = acquireLease({ me: 'claude', jobId: 'k2', available: agentOrder, path: lease, nowMs: T0, pid: 99, host: 'h', token: 't2', ...fast });
+  assert.equal(second.action, 'wait');
+  assert.equal(readJson(lease, null), null, 'no epoch published while the live owner holds the lock');
+  assert.equal(releaseLease({ me: 'claude', jobId: 'k2', epoch: 1, path: lease, ...fast }), false);
+  assert.equal(recordStop({ jobId: 'k2', epoch: 1, path: lease, ...fast }), false);
+  const before = read(agents, 'utf8');
+  assert.equal(reserveCall('codex', { path: agents, nowMs: T0, ...fast }).status, 'busy');
+  assert.equal(cancelCall({ ok: true, reservation: { agent: 'codex', id: 'x', atMs: T0, prevProbedAtMs: null } }, { path: agents, ...fast }).cancelled, false);
+  assert.equal(updateAgents(state => ({ ...state, codex: { status: 'available' } }), { path: agents, ...fast }), null);
+  assert.equal(read(agents, 'utf8'), before, 'availability untouched under the live owner');
+  holdLease();
+  holdAgents();
+  const first = acquireLease({ me: 'claude', jobId: 'k2', available: agentOrder, path: lease, nowMs: T0, pid: 99, host: 'h', token: 't2', ...fast });
+  assert.equal(first.lease?.epoch, 1, 'the lock released by its owner is taken at once');
+  assert.equal(reserveCall('codex', { path: agents, nowMs: T0, ...fast }).ok, true);
+  const source = read(new URL('./collab-agents.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /staleMs:\s*\d/, 'no age-based takeover of a state lock');
+});

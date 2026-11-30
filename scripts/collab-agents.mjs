@@ -70,9 +70,15 @@ export function markLimited(state, agent, { reason = '', nowMs = Date.now(), unt
 export const markAvailable = (state, agent, nowMs = Date.now()) => ({ ...state, [agent]: { status: 'available', atMs: nowMs, gen: genOf(state?.[agent]) + 1 } });
 export const noteProbe = (state, agent, nowMs = Date.now(), probeId = null) => (state?.[agent]?.status === 'limited' ? { ...state, [agent]: { ...state[agent], probedAtMs: nowMs, ...(probeId ? { probeId } : {}) } } : state);
 
+// #949 r6 (Codex auto-3): the lease and agents-state locks, like the host writer, are reclaimed only
+// from a dead owner. A live holder paused past any age keeps its lock, so a second tick cannot take
+// the lease lock and publish the same epoch, and no availability write overwrites a newer limit or
+// probe. An owner whose PID cannot be read is waited for (§5.1 of collab-auto-loop-plan.md).
+const stateLock = (waitMs = 5000) => ({ staleMs: Infinity, waitMs });
+
 // The host keeps one agents file; every change is a read-modify-write under its lock.
-export function updateAgents(change, { path = agentsPath() } = {}) {
-  return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: null }, () => {
+export function updateAgents(change, { path = agentsPath(), lockWaitMs } = {}) {
+  return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: null }, () => {
     const next = change(readJson(path, {}));
     writeJson(path, next);
     return next;
@@ -136,10 +142,10 @@ export function decideLease({ lease, me, jobId, pid = process.pid, host = hostna
   return { action: 'wait', lease: null, reason: expired ? 'hết hạn nhưng chưa có bằng chứng việc cũ đã dừng' : held, alert };
 }
 
-export function acquireLease({ me, jobId, available, path = leasePath(), nowMs = Date.now(), alive = pidAlive, host = hostname(), pid = process.pid, token = processToken }) {
+export function acquireLease({ me, jobId, available, path = leasePath(), nowMs = Date.now(), alive = pidAlive, host = hostname(), pid = process.pid, token = processToken, lockWaitMs }) {
   // A fresh host has no state folder yet; the tick asks for the lease before anything else writes there.
   mkdirSync(dirname(path), { recursive: true });
-  return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: { action: 'wait', reason: 'lease đang được ghi' } }, () => {
+  return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: { action: 'wait', reason: 'lease đang được ghi' } }, () => {
     const decision = decideLease({ lease: readJson(path, null), me, jobId, pid, host, token, available, nowMs, alive });
     if (decision.lease) writeJson(path, decision.lease);
     return decision;
@@ -160,16 +166,16 @@ export function tickLease({ available, nowMs = Date.now(), path = leasePath(), a
 
 // The holder's clean exit, and a stop record written by whoever confirmed the job ended. Both name
 // the epoch they saw (#949 r5): a process whose lease was taken over cannot release or mark the new one.
-export function releaseLease({ me, jobId, epoch, path = leasePath(), nowMs = Date.now(), pid = process.pid, host = hostname(), token = processToken }) {
-  return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: false }, () => {
+export function releaseLease({ me, jobId, epoch, path = leasePath(), nowMs = Date.now(), pid = process.pid, host = hostname(), token = processToken, lockWaitMs }) {
+  return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: false }, () => {
     const lease = readJson(path, null);
     if (!Number.isInteger(epoch) || lease?.epoch !== epoch || !sameProcess(lease, { me, jobId, pid, host, token })) return false;
     writeJson(path, { ...lease, released: true, releasedAtMs: nowMs });
     return true;
   });
 }
-export function recordStop({ jobId, epoch, path = leasePath() }) {
-  return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: false }, () => {
+export function recordStop({ jobId, epoch, path = leasePath(), lockWaitMs }) {
+  return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: false }, () => {
     const lease = readJson(path, null);
     if (!lease || !Number.isInteger(epoch) || lease.epoch !== epoch || lease.jobId !== jobId) return false;
     writeJson(path, { ...lease, stops: [...new Set([...(lease.stops ?? []), jobId])] });
@@ -191,9 +197,9 @@ export function reviewPlan({ author, available }) {
 // { ok: true, reservation, gen } or { ok: false, status: 'limited' | 'busy', reason, until }.
 // The caller passes the whole slot to noteCallResult: its gen and probe id are what let the call's
 // result change the state (#949 r6).
-export function reserveCall(agent, { path = agentsPath(), nowMs = Date.now() } = {}) {
+export function reserveCall(agent, { path = agentsPath(), nowMs = Date.now(), lockWaitMs } = {}) {
   mkdirSync(dirname(path), { recursive: true });
-  return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: { ok: false, status: 'busy', reason: 'trạng thái agent đang được ghi' } }, () => {
+  return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: { ok: false, status: 'busy', reason: 'trạng thái agent đang được ghi' } }, () => {
     const state = readJson(path, {});
     if (!mayCall(state, agent, nowMs)) {
       const until = state?.[agent]?.until ?? null;
@@ -212,10 +218,10 @@ export function reserveCall(agent, { path = agentsPath(), nowMs = Date.now() } =
 // only if it is still this caller's: same id and time, still limited. A probe another caller holds, a
 // newer limit, or a recovery is left alone. A busy lock keeps the probe spent (the safe side: one
 // probe at a time); the next reset hour then allows it again.
-export function cancelCall(slot, { path = agentsPath() } = {}) {
+export function cancelCall(slot, { path = agentsPath(), lockWaitMs } = {}) {
   const r = slot?.reservation;
   if (!r) return { cancelled: false, reason: 'không có lượt thử để trả' };
-  return withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 5000, busy: { cancelled: false, reason: 'trạng thái agent đang được ghi' } }, () => {
+  return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: { cancelled: false, reason: 'trạng thái agent đang được ghi' } }, () => {
     const state = readJson(path, {});
     const s = state?.[r.agent];
     if (s?.status !== 'limited' || s.probeId !== r.id || s.probedAtMs !== r.atMs) return { cancelled: false, reason: 'lượt thử không còn là của mình' };

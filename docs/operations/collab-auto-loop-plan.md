@@ -255,7 +255,8 @@ Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-leas
   - Review Codex và lô câu chữ chờ tới 20 giây và thử 3 lần; soát đêm và người giả đêm chờ tới 60 giây.
   - Vẫn bận thì trả `busy`, **0 lượt gọi Codex**, trả lại lượt thử, và lượt sau thử lại.
   - Chỉ khóa của tiến trình đã chết (PID không còn) được nhận lại tự động. Khóa cũ mà tiến trình giữ
-    vẫn sống thì chờ, dù đã lâu bao nhiêu; khóa không đọc được PID cũng chờ (từ vòng 6).
+    vẫn sống thì chờ, dù đã lâu bao nhiêu; khóa không đọc được PID cũng chờ (từ vòng 6). Khóa lease và
+    khóa trạng thái agent theo cùng luật: lease và lượt thử không bị hai tiến trình cùng ghi.
   - PR đã merge mà writer bận lúc ghi, hoặc một bước sau merge lỗi: merge vẫn giữ nguyên, bản ghi chờ
     nằm ở `state/merge-pending.json` (ghi ngay sau lệnh merge). Lần `collab-merge` sau ghi đúng một mục
     vào ngày đó, không merge lại.
@@ -273,9 +274,10 @@ Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-leas
   2. Cùng máy: `ps -p <pid>`. Tiến trình đã mất thì lượt sau tự nhận lease, không cần làm gì.
   3. Tiến trình còn sống nhưng treo (lượt tick cũ quá 90 phút): dừng đúng tiến trình đó. Lượt sau nhận
      lease với epoch mới. Tiến trình cũ, nếu còn chạy tiếp, không ghi được gì vì epoch đã khác.
-  4. `writer.lock` bận lâu: xem PID trong file khóa và làm như bước 3. Không xóa tay khóa của tiến trình
-     còn sống. Nếu PID đó là một chương trình khác hẳn (PID bị dùng lại, thường sau khi khởi động lại
-     máy), khóa là của tiến trình đã chết: xóa tay `state/writer.lock` là an toàn.
+  4. `writer.lock`, `coordinator-lease.json.lock` hoặc `agents.json.lock` bận lâu: xem PID trong file khóa và làm như
+     bước 3. Không xóa tay khóa của tiến trình còn sống. Nếu PID đó là một chương trình khác hẳn (PID bị
+     dùng lại, thường sau khi khởi động lại máy), khóa là của tiến trình đã chết: xóa tay file khóa đó là
+     an toàn.
   5. Lease từ máy khác: hiện chỉ Mac của owner chạy tick, nên chưa gặp. Chưa có lệnh ghi bản ghi dừng bằng
      tay (C2 còn mở); khi gặp thì báo phiên điều phối, không sửa tay file lease.
 - **Chưa có** (không tính là đã xong):
