@@ -13,7 +13,7 @@ from app.domains.erasure_journal.journal import ErasureKind
 from app.domains.erasure_journal.tables import ErasureJournalRow
 from app.domains.month_answer.tables import SavedMonthAnswerRow
 
-from .test_api import _client, _person, _row_counts
+from .test_api import _client, _correct_date, _person, _row_counts
 
 
 @pytest.fixture
@@ -128,6 +128,41 @@ def test_save_takes_no_text_from_the_client(
     )
     assert extra.status_code == 422
     assert _rows(client) == []
+
+
+def test_source_changed_while_saving_stores_nothing(
+    approve_month: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The birth date is corrected while "Lưu" recomputes the answer: nothing is saved."""
+
+    from app.domains.month_answer import facts
+    from app.domains.month_answer import service as month_service
+
+    approve_month()
+    with _client() as client:
+        headers = _person(client, "save-race")
+        answer = _answer(client, headers)
+        changed: list[bool] = []
+
+        def paused(*args: Any) -> Any:
+            # Runs in the worker thread while the save request waits: the source changes here.
+            if not changed:
+                changed.append(True)
+                _correct_date(client, headers)
+            return facts.month_fact(*args)
+
+        monkeypatch.setattr(month_service, "month_fact", paused)
+        saved = client.post(
+            "/v1/month/saved",
+            json={"topic": "work", "answer_key": answer["answer_key"]},
+            headers=headers,
+        )
+
+        assert changed == [True]
+        assert saved.status_code in {404, 409}, saved.text
+        assert saved.headers["cache-control"].startswith("no-store")
+        assert set(saved.json()) == {"type", "title", "status", "code"}
+        assert _rows(client) == []
 
 
 def test_another_person_cannot_list_or_delete(approve_month: Callable[..., None]) -> None:
