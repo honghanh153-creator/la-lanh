@@ -172,6 +172,114 @@ def test_pending_copy_answers_unavailable_not_half(client: TestClient) -> None:
     assert response.json()["code"] == "MONTH_ANSWER_UNAVAILABLE"
 
 
+def test_one_pending_sentence_keeps_the_whole_feature_closed(
+    client: TestClient, approve_month: Callable[..., None]
+) -> None:
+    """AC11: the feature opens only when every sentence is approved, not topic by topic.
+
+    The pending sentence here belongs to another topic's preset, so each request below could be
+    composed from approved copy alone. It must still answer "not available".
+    """
+
+    approve_month(pending=frozenset({"month.preset.mind.sleep.tip"}))
+    headers = _person(client, "partial")
+    assert client.get("/v1/month/status").json()["available"] is False
+    responses = (
+        client.post("/v1/month/answers", json={"topic": "work"}, headers=headers),
+        client.post(
+            "/v1/month/answers", json={"topic": "work", "preset": "work.hard_talk"}, headers=headers
+        ),
+        client.get("/v1/month/window", params={"topic": "work"}, headers=headers),
+        client.get("/v1/month/overview", headers=headers),
+    )
+    for response in responses:
+        assert response.status_code == 503, response.text
+        assert response.json()["code"] == "MONTH_ANSWER_UNAVAILABLE"
+        assert response.headers["cache-control"].startswith("no-store")
+
+
+def _remove_precision(client: TestClient, headers: dict[str, str]) -> None:
+    removed = client.request(
+        "DELETE",
+        "/v1/birth-profile/supplement",
+        json={"remove_time": True, "remove_place": True},
+        headers=headers,
+    )
+    assert removed.status_code == 200, removed.text
+
+
+def _correct_date(client: TestClient, headers: dict[str, str]) -> None:
+    revision = client.get("/v1/birth-profile").json()["profile_revision"]
+    corrected = client.put(
+        "/v1/birth-profile/date",
+        json={
+            "birth_date": "1994-02-03",
+            "confirm_birth_date": "1994-02-03",
+            "expected_revision": revision,
+        },
+        headers=headers,
+    )
+    assert corrected.status_code == 200, corrected.text
+
+
+def _delete_guest(client: TestClient, headers: dict[str, str]) -> None:
+    # Through the service, so the test client keeps its cookie and the paused request still
+    # carries the session it started with.
+    app: Any = client.app
+    token = client.cookies.get("la_lanh_guest")
+    assert client.portal is not None
+    client.portal.call(app.state.guest_session_service.delete, token)
+
+
+@pytest.mark.parametrize("change", [_remove_precision, _correct_date, _delete_guest])
+@pytest.mark.parametrize("surface", ["answer", "window", "overview"])
+def test_source_changed_during_computation_returns_no_content(
+    approve_month: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+    change: Callable[[TestClient, dict[str, str]], None],
+    surface: str,
+) -> None:
+    """The birth source is withdrawn, corrected or deleted while the answer is being computed.
+
+    The computation already holds the old chart; its result must not be returned.
+    """
+
+    from app.domains.month_answer import facts
+    from app.domains.month_answer import service as month_service
+
+    approve_month()
+    with _client() as client:
+        headers = _person(client, f"race-{surface}-{change.__name__.strip('_')}")
+        changed: list[bool] = []
+
+        def paused(real: Callable[..., Any]) -> Callable[..., Any]:
+            def run(*args: Any) -> Any:
+                # Runs in the worker thread while the request waits: the source changes here.
+                if not changed:
+                    changed.append(True)
+                    change(client, headers)
+                return real(*args)
+
+            return run
+
+        monkeypatch.setattr(month_service, "month_fact", paused(facts.month_fact))
+        monkeypatch.setattr(month_service, "easier_window", paused(facts.easier_window))
+
+        if surface == "answer":
+            response = client.post("/v1/month/answers", json={"topic": "work"}, headers=headers)
+        elif surface == "window":
+            response = client.get("/v1/month/window", params={"topic": "work"}, headers=headers)
+        else:
+            response = client.get("/v1/month/overview", headers=headers)
+
+        assert changed == [True]
+        assert response.status_code in {404, 409}, response.text
+        assert response.headers["cache-control"].startswith("no-store")
+        body = response.json()
+        assert set(body) == {"type", "title", "status", "code"}
+        assert not ISO_DATE.search(response.text)
+
+
 def test_answering_stores_nothing(client: TestClient, approve_month: Callable[..., None]) -> None:
     """ "Lưu" is explicit: asking, opening the window or the card writes no row anywhere."""
 
