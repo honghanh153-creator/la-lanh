@@ -330,7 +330,7 @@ describe("RadarPrivateStartPage", () => {
       await user.type(screen.getByLabelText("Ngày sinh — tháng"), "03");
       await user.type(screen.getByLabelText("Ngày sinh — năm"), "1990");
       await user.click(screen.getByLabelText("Câu tick."));
-      await user.click(screen.getByRole("button", { name: /^Xem hợp gu$/ }));
+      await user.click(screen.getByRole("button", { name: /Check kín ngay/ }));
 
       await waitFor(() => expect(createPrivateRadarCheck).toHaveBeenCalledWith(expect.objectContaining({
         recipient_label: "Đồng nghiệp",
