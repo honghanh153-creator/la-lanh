@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
-import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgent, urgentItems, workUnits } from './collab-quota.mjs';
+import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgent, urgentWith, itemLabels, withItem, workUnits } from './collab-quota.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
@@ -53,11 +53,16 @@ const has = (p, name) => (p.labels ?? []).some(l => (l.name ?? l) === name);
 // Trial 18–19.11: Daily-lane PRs rank after the 7-week plan and before the rest (owner 17.11).
 // #978 follow-up (R7: incidents and safety work go first): urgent work ranks first, by the same rule
 // as the plan and the lanes (`urgent` in collab-quota.mjs: a serious incident or `safety`), on the PR
-// or on the item issue it does (`items`, from urgentItems). Before, the issue's label reached the plan
+// or on the item issue it does (`items`, from itemLabels). Before, the issue's label reached the plan
 // only after this gate had held its PR. #994 r1: an incident marked severity:P2 or lower is not urgent
 // (L60) and ranks below urgent work, but keeps its old place above the 7-week plan and the rest.
-export const fileRank = (p, items = new Set()) => (urgent(p.labels) || items.has(workRef(p.body)) ? 4 : has(p, 'incident') ? 3
-  : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0);
+// #996 (L92): the PR's and the issue's labels are read together, so a severity on either side counts.
+// FIX-999: rank 3 reads `incident` from the same joined labels, so a PR marked severity:P2 doing an
+// incident issue ranks like a PR marked incident doing a P2 issue. An unread issue leaves the PR's own.
+export const fileRank = (p, items = new Map()) => {
+  const joined = withItem(p.labels, items, workRef(p.body));
+  return urgent(joined) ? 4 : joined.includes('incident') ? 3 : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0;
+};
 const fileOrder = (prs, items) => sortByPriority(prs).sort((a, b) => fileRank(b, items) - fileRank(a, items) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
 
 export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}) {
@@ -75,13 +80,13 @@ export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}
   // #729 (L04, due 20.11) was approved at 16:06 and waited all evening behind #753, which had not
   // passed its check yet. Its own turn is read without the file gate (open: []).
   if (prTurn(pr, { dropped, ...opts, open: [] }).turn === 'merge') return null;
-  const order = fileOrder([pr, ...shared], opts.urgentItems);
+  const order = fileOrder([pr, ...shared], opts.issueLabels);
   return order.slice(0, order.indexOf(pr)).find(o => !waitsOnClaude(o, { dropped, ...opts }))?.number ?? null;
 }
 
 // L25: the dispute state is read by default, so the review command (codex-review.mjs) routes the
 // same way as the tick and the merge gate (Codex 15.11: a caller without it refused after a decision).
-export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes, urgentItems: items } = {}) {
+export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes, issueLabels: items } = {}) {
   const head = pr.headRefOid;
   const out = (turn, reason, extra = {}) => ({ number: pr.number, title: pr.title, area: classifyArea(pr), head, base: pr.baseRefName, tip: isSha(pr.baseTipOid) ? pr.baseTipOid : null, turn, reason, files: prFiles(pr), bodyHash: bodyHash(pr.body),
     source: gateValue(pr.body, 'G1') || null, userSees: userSees(pr.body), item: workRef(pr.body), ...extra });
@@ -96,7 +101,7 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   if (disputes[pr.number]?.hold) return out('hold', disputes[pr.number].hold);
   if (dropped.includes(pr.number)) return out('hold', 'owner bỏ khỏi plan hôm nay');
   if (pr.baseRefName !== integration) return out('hold', `xếp chồng trên ${pr.baseRefName}`);
-  const blocker = fileBlocker(pr, open, { dropped, preflight, baseFiles, disputes, probes, urgentItems: items });
+  const blocker = fileBlocker(pr, open, { dropped, preflight, baseFiles, disputes, probes, issueLabels: items });
   if (blocker) return out('hold', `chờ PR #${blocker} cùng file`);
   // A conflict needs Claude at any stage: on 02.11 an approved PR in conflict kept every tick on a
   // refused merge for three hours, and checking or reviewing a head that cannot merge wastes the run (K24).
@@ -224,8 +229,8 @@ export function turnsFor(prs, { issues, ...options } = {}) {
   const preflight = options.preflight ?? readPreflight();
   const disputes = options.disputes ?? disputeView();
   const probes = options.probes ?? probeView();
-  const items = urgentItems(issues);
-  return sortByPriority(prs).map(pr => withRepeatNote(prTurn(pr, { ...options, open: prs, preflight, disputes, probes, urgentItems: items }), pr));
+  const items = itemLabels(issues);
+  return sortByPriority(prs).map(pr => withRepeatNote(prTurn(pr, { ...options, open: prs, preflight, disputes, probes, issueLabels: items }), pr));
 }
 // #978 follow-up: the incident, safety and 7-week issues, read once per pass before turnsFor so the
 // file gate sees an item issue's own labels. A failed read is logged and returns null: the pass
@@ -259,12 +264,14 @@ export function activeArea(turns) {
 // reservation), so its PR runs check → review → merge. Incidents always go first.
 export const laneStarveTicks = 2;
 export const laneOrder = ['incident', 'plan7w', 'daily', 'process'];
-export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new Set(), starved = {} }) {
+export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new Set(), starved = {}, issues = null }) {
   const byNumber = new Map(prs.map(p => [p.number, p]));
   const labelled = (t, name) => (byNumber.get(t.number)?.labels ?? []).some(l => (l.name ?? l) === name);
   // #978 follow-up: a PR labelled `safety` or a serious incident is incident-lane work by its own
-  // labels, also when the issue read failed or the PR names no item.
-  const urgentPr = t => urgent(byNumber.get(t.number)?.labels);
+  // labels, also when the issue read failed or the PR names no item. #996 (L92): read together with
+  // the labels of the item issue it does (`issues`, from issueFacts), as the plan does in workUnits.
+  const items = itemLabels(issues);
+  const urgentPr = t => { const p = byNumber.get(t.number); return urgentWith(p?.labels, items, t.item ?? workRef(p?.body)); };
   const laneOf = new Map();
   for (const t of live) {
     const key = unitKey(t);
@@ -490,7 +497,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // A dropped item is not worked, even through another PR that names it (Codex r2 on #544).
       const live = turns.filter(t => !gone.has(unitKey(t)));
       // R7 lanes (21.11): incidents, kept 7-week items, Daily, then every other PR in the process lane.
-      const lanePlan = laneWork({ live, prs, incidentKeys, kept, starved: dayNow.laneStarved ?? {} });
+      const lanePlan = laneWork({ live, prs, incidentKeys, kept, issues: facts, starved: dayNow.laneStarved ?? {} });
       if (lanePlan.hungry.length) log(`lane first after ${laneStarveTicks} ticks without work: ${lanePlan.hungry.join(', ')}`);
       let work = lanePlan.work;
       area = work.find(t => machineTurns.has(t.turn))?.area ?? area;
