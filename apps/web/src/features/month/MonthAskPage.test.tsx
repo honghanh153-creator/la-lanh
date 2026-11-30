@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -149,6 +149,71 @@ describe("Hỏi về tháng này (US-25)", () => {
     await user.click(screen.getByRole("button", { name: "Lưu" }));
     expect(saveMonthAnswer).toHaveBeenCalledWith("work", ANSWER.answer_key);
     expect(await screen.findByRole("button", { name: /Đã lưu/ })).toBeDisabled();
+  });
+
+  // Saved state belongs to one answer (its server answer_key), not to the card on screen. Both
+  // tests go through the real page: it keeps the card in place while the next question loads.
+  it("keeps saved state with the answer when another preset is opened", async () => {
+    const user = userEvent.setup();
+    vi.mocked(askMonth)
+      .mockResolvedValueOnce({ status: "answered", answer: ANSWER })
+      .mockResolvedValueOnce({ status: "answered", answer: PRESET_ANSWER });
+    vi.mocked(saveMonthAnswer).mockResolvedValue({
+      id: "11111111-1111-1111-1111-111111111111",
+      month: "2026-11",
+      saved_at: "2026-11-20T05:00:00Z",
+      answer: { ...ANSWER, answer_key: "" },
+    });
+    renderAt(<MonthAskPage />);
+    await user.click(await screen.findByRole("button", { name: "Công việc" }));
+    await screen.findByText(ANSWER.theme);
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(await screen.findByRole("button", { name: /Đã lưu/ })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Làm sao nói chuyện khó với sếp?" }));
+    await screen.findByRole("heading", { name: PRESET_ANSWER.question! });
+    expect(askMonth).toHaveBeenLastCalledWith({ topic: "work", preset: "work.hard_talk" });
+    expect(screen.queryByRole("button", { name: /Đã lưu/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeEnabled();
+    expect(saveMonthAnswer).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(saveMonthAnswer).toHaveBeenLastCalledWith("work", PRESET_ANSWER.answer_key);
+  });
+
+  it("does not mark the new preset saved when the previous save finishes late", async () => {
+    const user = userEvent.setup();
+    vi.mocked(askMonth)
+      .mockResolvedValueOnce({ status: "answered", answer: ANSWER })
+      .mockResolvedValueOnce({ status: "answered", answer: PRESET_ANSWER });
+    const savedResult: Awaited<ReturnType<typeof saveMonthAnswer>> = {
+      id: "11111111-1111-1111-1111-111111111111",
+      month: "2026-11",
+      saved_at: "2026-11-20T05:00:00Z",
+      answer: { ...ANSWER, answer_key: "" },
+    };
+    let finishSave: () => void = () => {
+      throw new Error("save promise not started");
+    };
+    const pendingSave = new Promise<typeof savedResult>((resolve) => {
+      finishSave = () => resolve(savedResult);
+    });
+    vi.mocked(saveMonthAnswer).mockReturnValueOnce(pendingSave);
+    renderAt(<MonthAskPage />);
+    await user.click(await screen.findByRole("button", { name: "Công việc" }));
+    await screen.findByText(ANSWER.theme);
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(saveMonthAnswer).toHaveBeenCalledWith("work", ANSWER.answer_key);
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Làm sao nói chuyện khó với sếp?" }));
+    await screen.findByRole("heading", { name: PRESET_ANSWER.question! });
+    await act(async () => {
+      finishSave();
+      await pendingSave;
+    });
+    expect(screen.queryByRole("button", { name: /Đã lưu/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeEnabled();
+    expect(saveMonthAnswer).toHaveBeenCalledTimes(1);
   });
 
   it("lists saved answers only when opened, and deletes one", async () => {
