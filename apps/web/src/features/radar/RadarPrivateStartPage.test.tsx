@@ -113,10 +113,10 @@ describe("RadarPrivateStartPage", () => {
     expect(await screen.findByRole("heading", { name: "Câu mời A." })).toBeInTheDocument();
     expect(screen.getByText("Câu mời B.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Gửi link mời/ })).toHaveAttribute("href", "/radar/invite");
-    expect(screen.getByRole("heading", { name: "Xem hợp gu với một người bạn đã biết." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Check kín một người bạn đã biết." })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Xem hợp gu$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Check kín ngay/ })).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/đã cho phép|xác nhận|không gửi thông báo/i);
     expect(createPrivateRadarCheck).not.toHaveBeenCalled();
   });
@@ -165,6 +165,6 @@ describe("RadarPrivateStartPage", () => {
     );
 
     expect(screen.queryByText("Old private result")).not.toBeInTheDocument();
-    expect(screen.getByText("Đang mở hồ sơ của bạn…")).toBeInTheDocument();
+    expect(screen.getByText("Đang nối Radar với phiên chart hiện tại…")).toBeInTheDocument();
   });
 });

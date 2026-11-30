@@ -92,8 +92,8 @@ function OneFieldInvite({ invite, options, decline }: {
       <label className="consent-check"><input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" /><span>{sentences["recipient-consent"]}</span></label>
       {weeklyOptIn ? <label className="consent-check radar-weekly-optin"><input checked={keepWeekly} onChange={(event) => setKeepWeekly(event.target.checked)} type="checkbox" /><span>{weeklyOptIn}</span></label> : null}
       {invalid ? <p className="matching-message" role="alert">Kiểm tra lại ngày sinh rồi thử lại nhé.</p> : null}
-      {accept.isError && !invalid ? <p className="matching-message" role="alert">Chưa xem được kết quả. Bạn chưa đồng ý gì cả, có thể thử lại.</p> : null}
-      <button className="matching-primary" disabled={!birthDate || !consented || accept.isPending} type="submit">{accept.isPending ? "Đang xem hai lá số…" : "Đồng ý & xem kết quả"}<ArrowRight /></button>
+      {accept.isError && !invalid ? <p className="matching-message" role="alert">Radar chưa tính xong. Chưa có consent nào bị ghi nhận—bạn có thể thử lại.</p> : null}
+      <button className="matching-primary" disabled={!birthDate || !consented || accept.isPending} type="submit">{accept.isPending ? "Đang đọc hai chart…" : "Đồng ý & bật Radar"}<ArrowRight /></button>
     </form>
     <p className="radar-field-help">{sentences["recipient-decline"]}</p>
     {decline.isError ? <p className="matching-message" role="alert">Chưa đóng được lời mời. Dữ liệu chưa thay đổi—bạn có thể thử lại.</p> : null}
