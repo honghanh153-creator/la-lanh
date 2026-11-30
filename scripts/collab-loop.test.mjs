@@ -2072,15 +2072,18 @@ test('#253: report turns leave out PRs dropped from today\'s plan', () => {
 test('copy batch: once a day after the 08:00 auto-start, only with pending copy, inside the Codex cap and the review lock', () => {
   const date = '2026-11-20';
   const runs = [];
+  const args = [];
   const at = (hour, minute, extra = {}) => tick({ gh: plannedGh(extra.open ?? [], extra.date ?? date), now: { date: extra.date ?? date, hour, minute }, merge: () => ({}), review: () => ({}),
-    copyPending: () => extra.pending ?? 12, copyBatch: () => { runs.push(`${extra.date ?? date} ${hour}:${minute}`); return extra.result ?? { status: 'opened' }; } });
+    copyPending: () => extra.pending ?? 12, copyBatch: arg => { runs.push(`${extra.date ?? date} ${hour}:${minute}`); args.push(arg); return extra.result ?? { status: 'opened' }; } });
   const day = d => trust.readJson(trust.dayStatePath(d), {});
   at(7, 40);
   assert.deepEqual(runs, [], 'nothing before the plan opens');
   at(8, 5);
   assert.deepEqual(runs, ['2026-11-20 8:5']);
-  assert.equal(day(date).codexRuns, 1, 'the batch spends one Codex run of the daily cap');
+  // #949 r5: codex-copy-review.mjs counts the run before Codex starts; the tick adds nothing.
+  assert.equal(day(date).codexRuns ?? 0, 0, 'the tick does not count the batch a second time');
   assert.equal(day(date).copyBatch.status, 'opened');
+  assert.ok(Number.isInteger(args[0]?.epoch), 'the batch gets the round\'s lease epoch, so its count and publish are fenced');
   at(8, 15);
   at(14, 5);
   assert.equal(runs.length, 1, 'at most once per day');
@@ -2099,6 +2102,9 @@ test('copy batch: once a day after the 08:00 auto-start, only with pending copy,
   assert.equal(day(busy).codexRuns ?? 0, 0);
   at(8, 15, { date: busy });
   assert.equal(day(busy).copyBatch.status, 'opened');
+  const fencedDay = '2026-11-27';
+  at(8, 5, { date: fencedDay, result: { status: 'fenced' } });
+  assert.equal(day(fencedDay).copyBatch, undefined, 'a batch fenced out of the lease records nothing and retries');
 
   const capped = '2026-11-24';
   trust.writeJson(trust.dayStatePath(capped), { codexRuns: trust.codexDailyCap, failures: 0 });
@@ -2142,13 +2148,13 @@ test('copy batch: a failed batch alerts, retries on later ticks without a second
     copyPending: () => 40, copyBatch: () => { results.push(result.status); return result; } });
   const day = () => trust.readJson(trust.dayStatePath(date), {});
   at(10, 48, { status: 'error', codex: true, reason: 'Author identity unknown' });
-  assert.equal(day().codexRuns, 1, 'the Codex run that answered is counted');
+  assert.equal(day().codexRuns ?? 0, 0, '#949 r5: the caller counted the run before Codex; the tick adds nothing');
   assert.deepEqual({ status: day().copyBatch.status, attempts: day().copyBatch.attempts, reason: day().copyBatch.reason }, { status: 'error', attempts: 1, reason: 'Author identity unknown' });
   assert.equal(alerts.length, 1, 'the first failure reaches the owner at once');
   assert.match(alerts[0], /lần 1\/3.*Author identity unknown/);
   at(10, 58, { status: 'opened', codex: false });
   assert.equal(results.length, 2, 'the next tick retries the failed batch');
-  assert.equal(day().codexRuns, 1, 'publishing saved decisions spends no Codex run');
+  assert.equal(day().codexRuns ?? 0, 0, 'publishing saved decisions spends no Codex run');
   assert.equal(day().copyBatch.status, 'opened');
   at(11, 8, { status: 'opened', codex: true });
   assert.equal(results.length, 2, 'after a success the day is done');
@@ -2734,4 +2740,75 @@ test('#949 r1 (C2): a round that lost the lease, or found the writer lock taken,
   const busy = tick({ gh: ghFor(), now: { date, hour: 8, minute: 52 }, merge: () => ({}), review: () => ({}), fence: { lock, waitMs: 50 } });
   assert.equal(busy.status, 'busy');
   assert.equal(dayNow(), before, 'a taken lock is never written around');
+});
+
+// #949 r5 (count before call), through the real review caller: the Codex run is counted in the day
+// state before Codex starts. A busy or fenced writer means no Codex call; a call that failed stays
+// counted; a limit gives its count back; a lease lost while Codex read posts nothing.
+test('review: Codex is counted before the call; busy or fenced writer calls nothing; a failed call stays counted', () => {
+  const d = mkdtempSync(join(tmpdir(), 'review-r5-'));
+  const lease = join(d, 'lease.json');
+  const lock = join(d, 'writer.lock');
+  const agentsFile = join(d, 'agents.json');
+  const codexCalls = r => r.calls.filter(c => c[0] === review.codexBin).length;
+  const runs = date => trust.readJson(trust.dayStatePath(date), {}).codexRuns ?? 0;
+  const go = (date, runner, extra = {}) => {
+    const gh = fakeGh({ pr: pr({ comments: [check(A)] }) });
+    const result = review.runReview(7, { gh, run: runner.run, readOut: () => JSON.stringify(output()), now: { date, hour: 11, minute: 0 }, agentsFile, ...extra });
+    return { result, comments: gh.calls.filter(c => c[0] === 'comment').length };
+  };
+
+  // Writer lock held by a live run: no call, no count, and the reset probe is given back.
+  writeFileSync(lock, `${process.pid} live-holder`);
+  writeFileSync(agentsFile, JSON.stringify({ codex: { status: 'limited', untilMs: Date.now() - 1000 } }));
+  const busy = fakeRun();
+  const b = go('2027-04-01', busy, { writer: { lock, lease, waitMs: 20 } });
+  assert.equal(b.result.status, 'busy');
+  assert.equal(codexCalls(busy), 0, 'busy writer: zero model calls');
+  assert.equal(runs('2027-04-01'), 0);
+  const probe = JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
+  assert.equal(probe.probeId, undefined, 'the reserved reset probe is given back');
+  assert.equal(probe.probedAtMs ?? null, null);
+  unlinkSync(lock);
+  rmSync(agentsFile, { force: true });
+
+  // Lease moved to another coordinator before the count: fenced, no call, no count.
+  trust.writeJson(lease, { holder: 'codex', epoch: 2 });
+  const fencedRun = fakeRun();
+  const f = go('2027-04-02', fencedRun, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(f.result.status, 'fenced');
+  assert.equal(codexCalls(fencedRun), 0, 'fenced writer: zero model calls');
+  assert.equal(runs('2027-04-02'), 0);
+
+  // A call that failed (not a limit) was made: it stays counted once.
+  trust.writeJson(lease, { holder: 'claude', epoch: 1 });
+  const failed = fakeRun({ codex: () => { throw Object.assign(new Error('connect ECONNREFUSED'), { stderr: '' }); } });
+  const e = go('2027-04-03', failed, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(e.result.status, 'error');
+  assert.equal(codexCalls(failed), 1);
+  assert.equal(runs('2027-04-03'), 1, 'attempted failed model call is counted 1');
+  assert.equal(e.comments, 0);
+
+  // A limit answer: the cooldown is kept and the count taken back.
+  const limited = fakeRun({ codex: () => { throw Object.assign(new Error('fail'), { stderr: 'You have hit your usage limit' }); } });
+  const l = go('2027-04-04', limited, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(l.result.status, 'limit');
+  assert.equal(runs('2027-04-04'), 0, 'a limit does not use a daily run');
+  assert.equal(JSON.parse(readFileSync(agentsFile, 'utf8')).codex.status, 'limited', 'known-limit cooldown kept');
+  rmSync(agentsFile, { force: true });
+
+  // The lease moves while Codex reads: the run is counted, nothing is posted.
+  const moved = fakeRun({ codex: () => { trust.writeJson(lease, { holder: 'codex', epoch: 2 }); return ''; } });
+  const m = go('2027-04-05', moved, { epoch: 1, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(m.result.status, 'fenced');
+  assert.equal(codexCalls(moved), 1);
+  assert.equal(runs('2027-04-05'), 1, 'the call happened, so it is counted');
+  assert.equal(m.comments, 0, 'a fenced-out coordinator posts no verdict');
+
+  // A normal run is counted once, not twice (no second count after the call).
+  trust.writeJson(lease, { holder: 'claude', epoch: 3 });
+  const ok = fakeRun();
+  const o = go('2027-04-06', ok, { epoch: 3, writer: { lock, lease, waitMs: 20 } });
+  assert.equal(o.result.status, 'posted');
+  assert.equal(runs('2027-04-06'), 1, 'one call, one count');
 });

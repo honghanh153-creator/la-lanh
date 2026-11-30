@@ -488,3 +488,25 @@ test('L61: a preflight failure on an incident PR raises an ops alert at once; ot
   assert.equal(given.prPreflight(863).status, 'FAIL');
   assert.deepEqual(seen, [[863, 'FAIL']]);
 });
+
+test('recordMerged (#949 r5): the day list is written through the host writer, keeping a Codex count that landed first', async () => {
+  const { recordMerged } = await import('./collab-merge.mjs');
+  const { applyOnce, writerLockPath } = await import('./collab-writer.mjs');
+  const date = '2026-12-31';
+  const path = trust.dayStatePath(date);
+  trust.writeJson(path, { codexRuns: 7, failures: 0, _ops: { 'codex-run:x': 1 } });
+  assert.equal(recordMerged({ number: 5, title: 't' }, date), 'applied');
+  const day = trust.readJson(path, {});
+  assert.equal(day.codexRuns, 7, 'the Codex count is kept');
+  assert.ok(day._ops['codex-run:x'], 'idempotency keys are kept, so a retried count is not doubled');
+  assert.deepEqual(day.mergedToday, [{ number: 5, title: 't' }]);
+  assert.equal(recordMerged({ number: 5, title: 't' }, date), 'duplicate', 'a repeated record changes nothing');
+  // Writer lock held by a live run: nothing is written around it.
+  const lock = writerLockPath();
+  writeFileSync(lock, `${process.pid} live-holder`);
+  try {
+    const busy = recordMerged({ number: 6, title: 'u' }, date, { write: (p, k, m, o) => applyOnce(p, k, m, { ...o, waitMs: 50 }) });
+    assert.equal(busy, 'busy');
+    assert.deepEqual(trust.readJson(path, {}).mergedToday, [{ number: 5, title: 't' }]);
+  } finally { rmSync(lock, { force: true }); }
+});

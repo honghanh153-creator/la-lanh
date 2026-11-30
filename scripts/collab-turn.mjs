@@ -416,16 +416,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
     // StateWriteError and ends the round; nothing is written around the lock.
     const epoch = held.lease?.epoch ?? null;
     const write = (path, mutate, fallback = day) => mustWrite(fencedWrite(path, mutate, { ...fence, epoch, fallback }), path);
-    // A Codex run is counted even after the lease moved on (R8 counts every run): a fenced count is
-    // retried without the fence, under the lock, then the round still stops.
-    const countRun = (key, mutate) => {
-      const first = applyOnce(dayPath, key, mutate, { ...fence, epoch, fallback: day, waitMs: 20000 });
-      if (!['applied', 'duplicate'].includes(first.status)) {
-        const again = applyOnce(dayPath, key, mutate, { ...fence, epoch: null, fallback: day, waitMs: 60000 });
-        if (!['applied', 'duplicate'].includes(again.status)) log(`codex run not counted (${again.status}): ${key}`);
-      }
-      return mustWrite(first, dayPath);
-    };
+    // #949 r5: a Codex run is counted by its caller (codex-review.mjs, codex-copy-review.mjs) before
+    // the model is called, so the tick counts no run itself and never writes around the lease.
+    const writeOnce = (key, mutate) => mustWrite(applyOnce(dayPath, key, mutate, { ...fence, epoch, fallback: day, waitMs: 20000 }), dayPath);
     const availableNow = () => { let state = {}; try { state = agents() ?? {}; } catch {} return availableAgents(state, nowMs()); };
     // The phone-visible board must never break a tick.
     // Outcome numbers (collab-metrics.mjs) are read once per tick, never at night.
@@ -644,7 +637,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         const dispatch = reviewPlan({ author: implementerOf(prs.find(p => p.number === t.number) ?? t), available: availableNow() });
         if (dispatch.status !== 'review' || dispatch.approver !== 'codex') { log(`codex review #${t.number}: ${dispatch.reason ?? 'người duyệt khác'}`); continue; }
         show({ status: 'running', doing: `Codex review #${t.number}`, expectMinutes: 30, area, turns, done });
-        const result = review(t.number, { auto: true, now: time(), epoch });
+        const result = review(t.number, { auto: true, now: time(), epoch, writer: fence });
         done.push({ pr: t.number, review: result });
         // Usage limit: wait for the reset; busy: a direct review holds the clone or the writer lock;
         // fenced: this round lost the lease. The next run retries.
@@ -676,12 +669,12 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         if (copyWait) { log(`copy batch: ${copyWait.reason}`); pending = 0; }
         if (pending > 0) {
           show({ status: 'running', doing: 'Codex duyệt lô câu chữ hằng ngày', expectMinutes: 25, area, turns, done });
-          const result = copyBatch();
+          const result = copyBatch({ epoch, writer: fence });
           done.push({ copy: result });
-          if (!['busy', 'limited'].includes(result?.status)) {
+          // busy: the review lock or the writer was taken; limited: Codex is resting; fenced: this
+          // round lost the lease. Nothing was called or counted; a later tick retries.
+          if (!['busy', 'limited', 'fenced'].includes(result?.status)) {
             const fresh = readJson(dayPath, day);
-            // Only a run that called Codex spends the cap; a retry publishes saved decisions.
-            const spent = result?.codex === false || result?.status === 'empty' ? 0 : 1;
             const attempts = (fresh.copyBatch?.status === 'error' ? fresh.copyBatch.attempts ?? 1 : 0) + 1;
             const reason = clean(result?.reason ?? 'không rõ', 300);
             // Each failed attempt queues its own alert; a later success never erases one that
@@ -691,7 +684,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
                 + (attempts >= copyBatchAttempts ? 'Đã hết lượt thử hôm nay, Claude cần sửa nguyên nhân.' : 'Lượt sau thử lại; quyết định Codex đã lưu nên không tốn thêm lượt Codex.')]
               : [])];
             const at = new Date().toISOString();
-            countRun(`copy-batch:${now.date}:${attempts}:${at}`, cur => ({ ...cur, codexRuns: (cur.codexRuns ?? 0) + spent,
+            writeOnce(`copy-batch:${now.date}:${attempts}:${at}`, cur => ({ ...cur,
               copyAlerts: [...(cur.copyAlerts ?? []), ...copyAlerts.filter(a => !(fresh.copyAlerts ?? []).includes(a))], copyBatch: {
                 status: result?.status ?? 'unknown', at, attempts, ...(result?.reason ? { reason } : {}) } }));
           }

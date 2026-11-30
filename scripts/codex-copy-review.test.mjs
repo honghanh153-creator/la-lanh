@@ -1,7 +1,7 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -377,4 +377,71 @@ test('copy batch: a limit reset found only in stderr is kept; a network failure 
   const after = JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
   assert.equal(after.status, 'limited', 'not marked available by a failure');
   assert.ok(after.probedAtMs, 'the probe is noted, so the next call waits an hour');
+});
+
+// #949 r5 (count before call), through the real copy caller: the Codex run is counted in the day
+// state before Codex starts. A busy or fenced writer means no Codex call; a failed call stays counted
+// once; a limit gives its count back and keeps the cooldown.
+test('copy batch: Codex is counted before the call; busy or fenced writer calls nothing; a failed call stays counted', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copy-r5-'));
+  const agentsFile = join(dir, 'agents.json');
+  const lock = join(dir, 'writer.lock');
+  const lease = join(dir, 'lease.json');
+  writeFileSync(join(dir, 'reg.json'), JSON.stringify(registry));
+  const runs = file => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).codexRuns ?? 0 : 0);
+  const go = (name, run, extra = {}) => {
+    const calls = [];
+    const countPath = join(dir, `${name}.json`);
+    const wrapped = (bin, ...rest) => { calls.push(bin); return run(bin, ...rest); };
+    let result; let threw = null;
+    try { result = main([], { run: wrapped, out: { write() {} }, registryPath: join(dir, 'reg.json'), agentsFile, countPath, writer: { lock, lease, waitMs: 20 }, ...extra }); }
+    catch (error) { threw = error; }
+    return { result, threw, codexCalls: calls.filter(c => c === codexBin).length, runs: runs(countPath) };
+  };
+  const fail = error => bin => { if (bin === codexBin) throw error; return ''; };
+
+  // Writer lock held by a live run: no call, no count, the reset probe is given back.
+  writeFileSync(lock, `${process.pid} live-holder`);
+  writeFileSync(agentsFile, JSON.stringify({ codex: { status: 'limited', untilMs: Date.now() - 1000 } }));
+  const busy = go('busy', () => '');
+  assert.equal(busy.result?.status, 'busy');
+  assert.equal(busy.codexCalls, 0, 'busy writer: zero model calls');
+  assert.equal(busy.runs, 0);
+  const probe = JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
+  assert.equal(probe.probeId, undefined, 'the reserved reset probe is given back');
+  assert.equal(probe.probedAtMs ?? null, null);
+  rmSync(lock, { force: true });
+  rmSync(agentsFile, { force: true });
+
+  // Lease held by another coordinator epoch: fenced, no call, no count.
+  writeFileSync(lease, JSON.stringify({ holder: 'codex', epoch: 2 }));
+  const fenced = go('fenced', () => '', { epoch: 1 });
+  assert.equal(fenced.result?.status, 'fenced');
+  assert.equal(fenced.codexCalls, 0, 'fenced writer: zero model calls');
+  assert.equal(fenced.runs, 0);
+
+  // A call that failed (not a limit) was made: counted once.
+  writeFileSync(lease, JSON.stringify({ holder: 'claude', epoch: 1 }));
+  const failed = go('failed', fail(Object.assign(new Error('connect ECONNREFUSED'), { stderr: '' })), { epoch: 1 });
+  assert.ok(failed.threw, 'the failure reaches the tick runner');
+  assert.equal(failed.codexCalls, 1);
+  assert.equal(failed.runs, 1, 'attempted failed model call is counted 1');
+
+  // A limit answer: count taken back, cooldown kept.
+  rmSync(agentsFile, { force: true });
+  const limited = go('limited', fail(Object.assign(new Error('fail'), { stderr: 'You have hit your usage limit' })), { epoch: 1 });
+  assert.ok(limited.threw);
+  assert.equal(limited.codexCalls, 1);
+  assert.equal(limited.runs, 0, 'a limit does not use a daily run');
+  assert.equal(JSON.parse(readFileSync(agentsFile, 'utf8')).codex.status, 'limited', 'known-limit cooldown kept');
+
+  // Through the tick runner a limit is "limited" (a known wait), not an error that spends an attempt.
+  rmSync(agentsFile, { force: true });
+  const calls = [];
+  const viaTick = runCopyBatch({ epoch: 1, writer: { lock, lease, waitMs: 20 }, lock: () => () => {},
+    run: progress => main([], { progress, run: bin => { calls.push(bin); if (bin === codexBin) throw Object.assign(new Error('fail'), { stderr: 'You have hit your usage limit' }); return ''; },
+      out: { write() {} }, registryPath: join(dir, 'reg.json'), agentsFile, countPath: join(dir, 'tick.json'), epoch: 1, writer: { lock, lease, waitMs: 20 } }) });
+  assert.equal(viaTick.status, 'limited');
+  assert.equal(calls.filter(c => c === codexBin).length, 1);
+  assert.equal(runs(join(dir, 'tick.json')), 0);
 });

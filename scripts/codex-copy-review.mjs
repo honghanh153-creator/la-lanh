@@ -13,9 +13,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireLock } from './collab-lock.mjs';
 import { dispatch } from './collab-dispatch.mjs';
-import { agentMarker, assertAgentBody, clean, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
+import { agentMarker, assertAgentBody, clean, dayStatePath, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
-import { agentsPath, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
+import { agentsPath, cancelCall, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
+import { applyOnce, leaseHolds } from './collab-writer.mjs';
 import { isLimit } from './codex-review.mjs';
 import { calibrationExamples, judgeLogPath, recordJudgements, renderExamples } from './codex-copy-calibration.mjs';
 
@@ -238,7 +239,8 @@ function writeBatch(registry, body, date, branch, work, dir, run) {
 }
 
 export function main(argv, { run = execFileSync, out = process.stdout, registryPath = null, rejectedFile = registryPath ? null : rejectedPath,
-  savedFile = registryPath ? null : savedPath, judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {}, agentsFile = agentsPath() } = {}) {
+  savedFile = registryPath ? null : savedPath, judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {}, agentsFile = agentsPath(),
+  epoch = null, writer = {}, count = applyOnce, countPath = dayStatePath(at.date) } = {}) {
   const dryRun = argv.includes('--dry-run');
   const fakeAt = argv.indexOf('--fake-codex');
   // Review a pinned integration snapshot unless a test passes its own registry file.
@@ -264,9 +266,24 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     if (!pending.length) { out.write('no pending copy\n'); return { status: 'empty' }; }
     date = at.date;
     // #949 r1 (C4): the slot is reserved under the agents lock; a kept limit calls nothing.
+    // #949 r5 (count before call): the Codex call is counted in the day state through the host
+    // writer BEFORE it starts (R8: manual and scheduled runs share one cap). A busy or fenced writer
+    // stops here with no call and gives the reset probe back; a call that ran or failed stays counted.
+    let countKey = null;
+    const change = by => d => ({ ...d, codexRuns: Math.max(0, (d.codexRuns ?? 0) + by) });
     if (fakeAt < 0) {
       const slot = reserveCall('codex', { path: agentsFile });
       if (!slot.ok) { out.write(`codex limited: ${slot.reason}\n`); return { status: 'limited', reason: slot.reason }; }
+      countKey = `codex-copy:${date}:${randomBytes(8).toString('hex')}`;
+      let counted = { status: 'busy' };
+      for (let i = 0; i < 3 && counted?.status === 'busy'; i++) counted = count(countPath, countKey, change(1), { waitMs: 20000, ...writer, epoch, fallback: { codexRuns: 0, failures: 0 } });
+      if (!['applied', 'duplicate'].includes(counted?.status)) {
+        cancelCall(slot, { path: agentsFile });
+        const fenced = counted?.status === 'fenced';
+        const reason = fenced ? 'mất lease điều phối; chưa gọi Codex' : 'chưa ghi được lượt Codex vào trạng thái ngày; chưa gọi Codex';
+        out.write(`${reason}\n`);
+        return { status: fenced ? 'fenced' : 'busy', reason };
+      }
       progress.codexRan = true;
     }
     let result;
@@ -277,7 +294,16 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     } catch (error) {
       // #949 r2 (N2, A1): limit and reset come from stdout, stderr and message together; a failure
       // that is not a limit leaves the agent state alone.
-      if (fakeAt < 0) noteCallResult('codex', { ...limitOf(error, isLimit), path: agentsFile });
+      if (fakeAt < 0) {
+        const seen = limitOf(error, isLimit);
+        noteCallResult('codex', { ...seen, path: agentsFile });
+        // A limit answer was not a run: its count is taken back under its own key (a busy writer
+        // keeps one count too many, the safe side of the cap). Any other failure stays counted.
+        if (seen.limited) {
+          count(countPath, `${countKey}:limit`, change(-1), { waitMs: 20000, ...writer, epoch, fallback: { codexRuns: 0, failures: 0 } });
+          progress.codexLimited = true;
+        }
+      }
       throw error;
     }
     if (fakeAt < 0) noteCallResult('codex', { ok: true, path: agentsFile });
@@ -297,6 +323,8 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     out.write('no copy approved in this batch\n'); return { status: 'no-approvals', registry: next, body };
   }
   if (!base) throw new Error('publishing needs the integration snapshot (no --registry file)');
+  // A coordinator that lost the lease publishes nothing; the saved decisions stay for the next round.
+  if (!leaseHolds(epoch, writer.lease)) { out.write('lease lost; batch not published\n'); return { status: 'fenced', reason: 'mất lease điều phối; chưa mở PR lô câu chữ' }; }
   const url = openBatchPr(next, body, date, base, run, at, gate);
   if (savedFile) dropSaved(savedFile);
   out.write(`${url}\n`);
@@ -307,15 +335,21 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
 // time). Busy means nothing started; the tick retries on its next run.
 // `codex` says whether this run spent a Codex call, so the tick counts the daily cap honestly,
 // also when the run failed after Codex answered.
-export function runCopyBatch({ lock = () => { mkdirSync(stateDir, { recursive: true }); return acquireLock(join(stateDir, 'review.lock'), { staleMs: 45 * 60000 }); },
-  run = progress => main([], { out: { write: () => {} }, progress }) } = {}) {
+// #949 r5: `epoch`/`writer` fence the count and the publish to the tick's coordinator lease.
+export function runCopyBatch({ epoch = null, writer = {}, lock = () => { mkdirSync(stateDir, { recursive: true }); return acquireLock(join(stateDir, 'review.lock'), { staleMs: 45 * 60000 }); },
+  run = progress => main([], { out: { write: () => {} }, progress, epoch, writer }) } = {}) {
   const release = lock();
   if (!release) return { status: 'busy' };
   const progress = {};
   try {
     const result = run(progress);
     return { status: result.status, codex: Boolean(progress.codexRan), ...(result.url ? { url: result.url } : {}) };
-  } catch (error) { return { status: 'error', codex: Boolean(progress.codexRan), reason: failReason(error) }; }
+  } catch (error) {
+    // A Codex limit is a known wait (its reset time is kept), not a failure: the tick retries later
+    // without spending an attempt or alerting.
+    if (progress.codexLimited) return { status: 'limited', codex: true, reason: failReason(error) };
+    return { status: 'error', codex: Boolean(progress.codexRan), reason: failReason(error) };
+  }
   finally { release(); }
 }
 

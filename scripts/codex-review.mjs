@@ -14,8 +14,8 @@ import { applyPolicy, isBlocking, ownerHolds, validateOutput } from './collab-re
 import { answerStillHolds, coveredKinds, sealedAnswers } from './collab-owner-answer.mjs';
 import { isMain } from './is-main.mjs';
 import { auditReserve } from './collab-audit.mjs';
-import { agentsPath, implementerOf, mayApprove, noteCallResult, parseResetAt, reserveCall, waitIndependent } from './collab-agents.mjs';
-import { applyOnce } from './collab-writer.mjs';
+import { agentsPath, cancelCall, implementerOf, mayApprove, noteCallResult, parseResetAt, reserveCall, waitIndependent } from './collab-agents.mjs';
+import { applyOnce, leaseHolds } from './collab-writer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const promptPath = join(here, '..', 'docs', 'operations', 'codex-review-prompt.md');
@@ -252,23 +252,33 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // #949 r1 (C4): the availability check and the probe note are one step under the agents lock.
   const slot = reserveCall('codex', { path: agentsFile, nowMs: nowMs() });
   if (!slot.ok) return { status: slot.status, reason: `${waitIndependent}: ${slot.reason}` };
+  // #949 r5 (count before call): the run is counted through the host writer BEFORE Codex starts,
+  // keyed by its stamp, so a retry never counts it twice. A busy or fenced writer stops here with no
+  // Codex call and gives the reset probe back; nothing writes around the lock or the lease.
+  const runKey = `codex-run:${stamp}`;
+  const change = by => d => ({ ...day, ...d, codexRuns: Math.max(0, (d.codexRuns ?? 0) + by) });
+  let counted = { status: 'busy' };
+  for (let i = 0; i < 3 && counted.status === 'busy'; i++) counted = applyOnce(dayPath, runKey, change(1), { waitMs: 20000, ...writer, epoch, fallback: day });
+  if (!['applied', 'duplicate'].includes(counted.status)) {
+    cancelCall(slot, { path: agentsFile });
+    return counted.status === 'fenced'
+      ? { status: 'fenced', reason: 'mất lease điều phối; chưa gọi Codex' }
+      : { status: 'busy', reason: 'chưa ghi được lượt Codex vào trạng thái ngày (khóa đang bận); chưa gọi Codex' };
+  }
   onCodexStart();
   const result = runCodex({ dir, prompt, outPath, timeoutMs: auto ? Math.min(30 * 60000, untilCutoff) : 30 * 60000, run });
-  if (result.status === 'limit') { noteCallResult('codex', { limited: true, reason: result.error, untilMs: result.untilMs, path: agentsFile, nowMs: nowMs() }); return { status: 'limit', reason: result.error }; }
-  // #949 r2 (A1): only a run that finished says Codex is back; an error keeps the probe's backoff.
-  noteCallResult('codex', { ok: result.status === 'ok', path: agentsFile, nowMs: nowMs() });
-  // C2: the run is counted through the host writer; its stamp is the key, so a retry never counts
-  // it twice. There is no write around the lock: a busy lock is retried, and a count that still
-  // does not land stops the verdict. A coordinator fenced out of the lease posts nothing; the Codex
-  // run still happened, so it is counted (locked, unfenced: a fact, not a coordinator decision).
-  const bump = d => ({ ...day, ...d, codexRuns: (d.codexRuns ?? 0) + 1 });
-  let counted = { status: 'busy' };
-  for (let i = 0; i < 3 && counted.status === 'busy'; i++) counted = applyOnce(dayPath, `codex-run:${stamp}`, bump, { ...writer, epoch, fallback: day, waitMs: 20000 });
-  if (counted.status === 'fenced') {
-    applyOnce(dayPath, `codex-run:${stamp}`, bump, { ...writer, epoch: null, fallback: day, waitMs: 60000 });
-    return { status: 'fenced', reason: 'mất lease điều phối trong lúc Codex đọc; không đăng verdict' };
+  if (result.status === 'limit') {
+    noteCallResult('codex', { limited: true, reason: result.error, untilMs: result.untilMs, path: agentsFile, nowMs: nowMs() });
+    // A limit answer was not a run: its count is taken back under its own key. A busy or fenced
+    // writer keeps one count too many, the safe side of the cap.
+    applyOnce(dayPath, `${runKey}:limit`, change(-1), { waitMs: 20000, ...writer, epoch, fallback: day });
+    return { status: 'limit', reason: result.error };
   }
-  if (counted.status === 'busy') throw new Error('Codex run not counted (writer lock busy); verdict not posted.');
+  // #949 r2 (A1): only a run that finished says Codex is back; an error keeps the probe's backoff.
+  // A failed run stays counted: Codex was called.
+  noteCallResult('codex', { ok: result.status === 'ok', path: agentsFile, nowMs: nowMs() });
+  // A coordinator fenced out of the lease while Codex read posts nothing.
+  if (!leaseHolds(epoch, writer.lease)) return { status: 'fenced', reason: 'mất lease điều phối trong lúc Codex đọc; không đăng verdict' };
   if (result.status !== 'ok') return { status: 'error', reason: result.error };
   // The verdict must describe what Codex actually read.
   if (git(['rev-parse', 'HEAD'], dir, run, left) !== head) throw new Error('Review clone moved while Codex was reading; verdict not posted.');

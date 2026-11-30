@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, readAgents, recordStop, releaseLease, reserveCall, reviewPlan, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
 import { readJson, writeJson } from './collab-trust.mjs';
+import { applyOnce } from './collab-writer.mjs';
 
 const T0 = Date.UTC(2026, 10, 28, 3, 0);
 const subsets = [['claude'], ['codex'], ['anti'], ['claude', 'codex'], ['claude', 'anti'], ['codex', 'anti'], ['claude', 'codex', 'anti']];
@@ -115,17 +116,19 @@ test('lease: the file round trip (acquire, release, stop record) on the host', (
   const path = join(dir(), 'lease.json');
   assert.equal(acquireLease({ me: 'claude', jobId: 'j1', available: ['claude'], path, nowMs: T0 }).action, 'acquire');
   assert.equal(acquireLease({ me: 'claude', jobId: 'j1', available: ['claude'], path, nowMs: T0 + 1 }).action, 'renew');
-  assert.equal(releaseLease({ me: 'codex', jobId: 'j1', path }), false, 'only the holder releases');
+  assert.equal(releaseLease({ me: 'codex', jobId: 'j1', epoch: 1, path }), false, 'only the holder releases');
   assert.equal(acquireLease({ me: 'codex', jobId: 'j2', available: ['codex'], path, nowMs: T0 + 2 * leaseMs }).action, 'wait', 'this process is alive: no proof');
-  assert.ok(recordStop({ jobId: 'j1', path }));
+  assert.equal(recordStop({ jobId: 'j1', epoch: 2, path }), false, 'a stop record names the epoch it saw');
+  assert.ok(recordStop({ jobId: 'j1', epoch: 1, path }));
   const t = acquireLease({ me: 'codex', jobId: 'j2', available: ['codex'], path, nowMs: T0 + 2 * leaseMs });
   assert.equal(t.action, 'takeover');
   assert.equal(readJson(path).holder, 'codex');
-  assert.ok(releaseLease({ me: 'codex', jobId: 'j2', path }));
+  assert.equal(releaseLease({ me: 'codex', jobId: 'j2', path }), false, 'a release without the epoch is refused');
+  assert.ok(releaseLease({ me: 'codex', jobId: 'j2', epoch: 2, path }));
   assert.equal(readJson(path).released, true);
 });
 
-test('tick lease (#948 b): every round renews with its own pid; a new coordinator takes over only after the old round ended', () => {
+test('tick lease (#948 b, #949 r5): the next round takes over with a new epoch after the old round ended; a new coordinator too', () => {
   const path = join(dir(), 'lease.json');
   const live = new Set([101]);
   const alive = pid => live.has(pid);
@@ -135,9 +138,10 @@ test('tick lease (#948 b): every round renews with its own pid; a new coordinato
   assert.equal(first.lease.jobId, tickJobId('h'));
   live.delete(101); live.add(102);
   const second = round(102, ['claude', 'codex'], T0 + 600000);
-  assert.equal(second.action, 'renew', 'the same job on the next round renews, it does not wait on itself');
-  assert.equal(readJson(path).pid, 102, 'the renew records the running round');
-  assert.equal(readJson(path).epoch, 1);
+  assert.equal(second.action, 'takeover', 'the same job in a new process is a new owner, not a renew');
+  assert.equal(second.reason, 'pid-gone');
+  assert.equal(readJson(path).pid, 102, 'the lease records the running round');
+  assert.equal(readJson(path).epoch, 2, 'a new process gets a new epoch');
   // Claude is limited while round 102 is still running: Codex waits (no proof yet).
   assert.equal(round(103, ['codex'], T0 + 700000).action, 'wait');
   live.delete(102);
@@ -145,8 +149,48 @@ test('tick lease (#948 b): every round renews with its own pid; a new coordinato
   assert.equal(handover.action, 'takeover');
   assert.equal(handover.reason, 'pid-gone');
   assert.equal(readJson(path).holder, 'codex');
-  assert.equal(readJson(path).epoch, 2);
+  assert.equal(readJson(path).epoch, 3);
   assert.equal(round(104, [], T0 + 1300000).action, 'wait', 'no agent available: nobody coordinates');
+});
+
+// #949 r5 (Codex R1 P1, 30.11): renew matched only holder and jobId, then wrote the new PID over
+// the old one. Two live tick processes (a tick lock reclaimed after 90 minutes) kept epoch 1 and
+// both passed the writer fence; the old one could also release the new lease.
+test('lease identity (#949 r5): same process renews; another live process waits; a dead one is replaced with a new epoch; the old context cannot release or write', () => {
+  const path = join(dir(), 'lease.json');
+  const writes = join(dir(), 'day.json');
+  const live = new Set([101, 102]);
+  const alive = pid => live.has(pid);
+  const ask = (pid, token, nowMs) => tickLease({ available: ['claude', 'codex'], nowMs, path, alive, host: 'h', pid, token });
+  const first = ask(101, 'tok-a', T0);
+  assert.equal(first.action, 'acquire');
+  assert.equal(first.lease.epoch, 1);
+  // Control 1: the same process renews and keeps its epoch.
+  const again = ask(101, 'tok-a', T0 + 60000);
+  assert.equal(again.action, 'renew');
+  assert.equal(readJson(path).epoch, 1);
+  // Control 2: a different live process with the same holder and job waits; nothing is written.
+  const overlap = ask(102, 'tok-b', T0 + 120000);
+  assert.equal(overlap.action, 'wait');
+  assert.match(overlap.reason, /vẫn đang chạy/);
+  assert.deepEqual({ pid: readJson(path).pid, epoch: readJson(path).epoch }, { pid: 101, epoch: 1 });
+  // A reused PID with another token is another process too.
+  assert.equal(ask(101, 'tok-c', T0 + 130000).action, 'wait');
+  // Control 3: once the old process is gone, the next one takes over with a new epoch.
+  live.delete(101);
+  const next = ask(102, 'tok-b', T0 + 180000);
+  assert.deepEqual({ action: next.action, reason: next.reason, epoch: next.lease.epoch }, { action: 'takeover', reason: 'pid-gone', epoch: 2 });
+  // Control 4: the old context's release, stop record and fenced write are refused.
+  const old = { me: 'claude', jobId: tickJobId('h'), path, pid: 101, host: 'h', token: 'tok-a' };
+  assert.equal(releaseLease({ ...old, epoch: 1 }), false, 'old epoch');
+  assert.equal(releaseLease({ ...old, epoch: 2 }), false, 'new epoch, old process');
+  assert.equal(recordStop({ jobId: tickJobId('h'), epoch: 1, path }), false);
+  const writerLock = join(dir(), 'writer.lock');
+  assert.equal(applyOnce(writes, 'old-round', d => ({ ...d, n: 1 }), { epoch: 1, lease: path, lock: writerLock }).status, 'fenced');
+  assert.equal(applyOnce(writes, 'new-round', d => ({ ...d, n: 2 }), { epoch: 2, lease: path, lock: writerLock }).status, 'applied');
+  assert.equal(readJson(writes).n, 2);
+  assert.equal(readJson(path).released, false);
+  assert.ok(releaseLease({ me: 'claude', jobId: tickJobId('h'), path, pid: 102, host: 'h', token: 'tok-b', epoch: 2 }), 'the holder releases its own epoch');
 });
 
 test('agents r2 (A1): only a usable answer brings an agent back; a failed probe keeps its backoff; off stays off', () => {

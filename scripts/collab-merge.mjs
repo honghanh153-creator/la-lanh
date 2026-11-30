@@ -6,6 +6,7 @@ import { agentMarker, clean, dayStatePath, fixForwardIssue, integration, isOwnPr
 import { afterDecision, disputeView } from './collab-disagree.mjs';
 import { isMain } from './is-main.mjs';
 import { mergeAllowed, releaseReservation, withMergeLock } from './collab-reservation.mjs';
+import { applyOnce } from './collab-writer.mjs';
 
 // Merge-queue rules (P1-A/P1-B, 12.11.2026): the latest signed PASS must be for the live tip of
 // collab/integration, and the latest signed APPROVE must be for the head and still valid for that tip
@@ -39,10 +40,13 @@ export function mergeGate(pr, { baseFiles, disputes = disputeView() } = {}) {
 
 // Every merge, by the tick or by the direct command, lands in the day's list, so owner notes and
 // the digest count it.
-export function recordMerged(pr, date = vnNow().date) {
-  const path = dayStatePath(date);
-  const day = readJson(path, { codexRuns: 0, failures: 0 });
-  writeJson(path, { ...day, mergedToday: [...(day.mergedToday ?? []).filter(m => m.number !== pr.number), { number: pr.number, title: pr.title }] });
+// #949 r5: the day file is written only through the host writer lock, so a Codex count that lands
+// at the same moment is not overwritten. No lease epoch: a merge that already happened on GitHub is
+// a fact for whichever coordinator holds the lease. A busy lock leaves the list one entry short.
+export function recordMerged(pr, date = vnNow().date, { write = applyOnce } = {}) {
+  const result = write(dayStatePath(date), `merged:${pr.number}`, day => ({ ...day, mergedToday: [...(day.mergedToday ?? []).filter(m => m.number !== pr.number), { number: pr.number, title: pr.title }] }),
+    { fallback: { codexRuns: 0, failures: 0 }, waitMs: 20000 });
+  return result?.status;
 }
 
 // Incident 18.11.2026: every merge, from the tick, a direct call or a driver, runs under one merge

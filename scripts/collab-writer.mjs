@@ -33,6 +33,14 @@ export function fencedWrite(path, mutate, { epoch = null, lease = leasePath(), l
   });
 }
 
+// Whether the coordinator lease still has this epoch (#949 r5): a caller that did slow work
+// (a Codex call) checks it before it publishes. No epoch means an unfenced caller.
+export function leaseHolds(epoch, lease) {
+  if (epoch === null || epoch === undefined) return true;
+  const current = readJson(lease ?? leasePath(), null);
+  return Boolean(current) && current.epoch === epoch && !current.released;
+}
+
 // Returns { status: 'applied' | 'duplicate' | 'fenced' | 'busy', value }: fencedWrite plus an
 // idempotency key kept inside the same file.
 export function applyOnce(path, key, mutate, { epoch = null, lease = leasePath(), lock = writerLockPath(), nowMs = Date.now(), waitMs = 10000, fallback = {} } = {}) {
