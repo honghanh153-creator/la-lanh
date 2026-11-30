@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { checkPrep, dayList, drainAt, drainState, mergedLimit, label7w, mergedItems, pickPlan, plannedEntry, prepRefs, quotaIssues, serious, startBlock, uiHold, workUnits } from './collab-quota.mjs';
 import { writeJson } from './collab-trust.mjs';
 import { renderProgress, workProgress } from './collab-work.mjs';
-import { planList } from './collab-turn.mjs';
+import { planList, recordList } from './collab-turn.mjs';
 
 // Turns arrive priority-sorted (ops → content → privacy → feature); 7-week work is feature.
 const turn = (number, { area = 'ops', turn = 'claude-check', item = null } = {}) => ({ number, title: `pr ${number}`, area, turn, item, source: 'AC', userSees: 'x' });
@@ -245,4 +245,24 @@ test('drain: at 15 open PRs no new issue-only item starts; in-progress PRs, inci
   assert.equal(calm.find(u => u.item === 101).ready, true);
   assert.equal(drainState(open(14)).on, false);
   assert.equal(drainState(null).on, false);
+});
+
+// #978 follow-up (R7: incidents and safety work go first). A safety issue or PR goes first and apart,
+// like a serious incident, also while the open queue drains: 15 ordinary PRs must not take every seat
+// while it waits. An incident marked severity:P2 or lower stays drain-exempt but is not urgent.
+// Case shape from Anti's host check of #978 (anti978-producer-20261129); this code is Claude's.
+test('R7 follow-up: a standalone safety issue and a safety PR go first and apart while 15 ordinary PRs fill the seats; a P2 incident does not', () => {
+  const prs = [...Array.from({ length: 15 }, (_, i) => prOf(i + 1)), prOf(16, ['safety'])];
+  const turns = prs.map(p => turn(p.number));
+  const issues = [task(1001, ['safety', 'area:ops']), task(1002, ['incident', 'severity:P2'])];
+  const units = workUnits({ turns, prs, issues });
+  assert.equal(units.find(u => u.item === 1001).ready, true, 'the drain lets the safety issue start');
+  assert.equal(units.find(u => u.item === 1002).ready, true, 'the P2 incident is still drain-exempt');
+  assert.equal(units.find(u => u.item === 1002).incident, false, 'but not urgent');
+  const list = pickPlan(units);
+  assert.deepEqual(list.incidents.map(u => u.key), ['pr:16', 'item:1001'], 'safety work goes first, outside the five seats');
+  assert.deepEqual(keys(list), ['pr:1', 'pr:2', 'pr:3', 'pr:4', 'pr:5']);
+  const record = recordList(list);
+  assert.deepEqual(record.incidentKeys, ['pr:16', 'item:1001'], 'the day state keeps them as first-in-line work');
+  assert.deepEqual(checkPrep(['pr:1', 'pr:2', 'pr:3'], units).incidents.map(u => u.key), ['pr:16', 'item:1001'], 'a morning list also carries them');
 });
