@@ -184,7 +184,9 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   const author = implementerOf(pr);
   if (!author) return { status: 'refused', reason: `${waitIndependent}: PR không ghi rõ agent thực hiện (dòng "Agent thực hiện" và tên branch phải khớp)` };
   if (!mayApprove('codex', author)) return { status: 'refused', reason: `${waitIndependent}: PR do ${author} làm, Codex không duyệt việc của chính mình` };
-  const turn = prTurn(pr);
+  // R2 deadlock (30.11.2026): this command only reads, so it may review a PR that carries
+  // needs-owner; the label and the merge gate stay as they are.
+  const turn = prTurn(pr, { purpose: 'review' });
   if (turn.turn !== 'codex-review') return { status: 'refused', reason: `lượt hiện tại là ${turn.turn}: ${turn.reason}` };
   const dayPath = dayStatePath(now.date);
   const day = readJson(dayPath, { codexRuns: 0, failures: 0 });
@@ -311,7 +313,8 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // stop defers, splits or closes work, never bypasses a blocking finding), and an incomplete review is
   // REQUEST_CHANGES for Claude to split the PR. needs-owner is only for the owner's four kinds, which
   // Codex names in owner_actions (A2): a merge hold adds needs-owner (the merge gate refuses it), a
-  // release hold for pending sensitive copy adds owner-release-check and lets the PR merge.
+  // release hold for sensitive copy (R2: always release, never merge) adds owner-release-check and
+  // lets the PR merge.
   // P1 on #591: the labels go on before the verdict is posted, so a failed label call never leaves a
   // usable APPROVE without its hold; it throws and nothing is posted. A label without a verdict only
   // holds more.
