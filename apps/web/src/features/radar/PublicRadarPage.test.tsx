@@ -114,7 +114,7 @@ describe("PublicRadarPage", () => {
     // The weekly box alone never enables the result, and the consent tick never ticks it.
     expect(box).not.toBeChecked();
     if (tick) await user.click(box);
-    await user.click(screen.getByRole("button", { name: /Đồng ý & xem kết quả/ }));
+    await user.click(screen.getByRole("button", { name: /Đồng ý & bật Radar/ }));
 
     await waitFor(() => expect(acceptRadarInviteWithDate).toHaveBeenCalledWith("request-1", expect.stringMatching(/^1996-07-\d{2}$/), "radar-pair-date-v1", kept));
   });
