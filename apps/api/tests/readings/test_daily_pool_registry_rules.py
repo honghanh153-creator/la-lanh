@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -151,6 +152,73 @@ def test_approved_rules_widen_the_needs_group_and_render_accepted_cards(
     need_before = sum("name-the-need" in issues for issues in before)
     need_after = sum("name-the-need" in issues for issues in after)
     assert need_after > need_before, (need_before, need_after)
+    assert sum(map(len, after)) > sum(map(len, before))
+
+
+def _group_days(
+    monkeypatch: pytest.MonkeyPatch,
+    group: set[str],
+    count: Callable[[set[str]], int] = bool,
+) -> tuple[int, int]:
+    """Days whose pool holds one of ``group``: all sentences pending, then all approved.
+
+    Both sides are explicit fixtures. Measuring "before" on the checked-in statuses would make
+    the two sides equal on the day the copy batch approves these entries (Codex P2 on #849 and
+    #851). ``count=len`` counts every group situation in a day instead of the day once.
+    """
+
+    _pending(monkeypatch)
+    before = [issues for chart in CHARTS for issues in _pool_issues(chart, 14)]
+    _approve_all(monkeypatch)
+    after = [issues for chart in CHARTS for issues in _pool_issues(chart, 14)]
+    return (
+        sum(count(group & issues) for issues in before),
+        sum(count(group & issues) for issues in after),
+    )
+
+
+def test_approved_rules_widen_the_self_judgment_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    before, after = _group_days(monkeypatch, {"comparison-loop", "perfect-before-start"})
+    assert after > before, (before, after)
+
+
+def test_approved_rules_widen_the_thin_overload_situations(monkeypatch: pytest.MonkeyPatch) -> None:
+    before, after = _group_days(monkeypatch, {"decision-fatigue", "capacity-before-agreement"})
+    assert after > before, (before, after)
+
+
+FRICTION = {"changed-plan", "defend-old-choice", "avoid-small-conflict"}
+
+
+def test_approved_rules_widen_the_friction_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    before, after = _group_days(monkeypatch, FRICTION, count=len)
+    assert after > before, (before, after)
+
+
+@pytest.mark.parametrize(
+    ("group", "count"),
+    [
+        ({"comparison-loop", "perfect-before-start"}, bool),
+        ({"decision-fatigue", "capacity-before-agreement"}, bool),
+        (FRICTION, len),
+    ],
+)
+def test_the_widening_measure_holds_once_the_copy_batch_has_approved_everything(
+    monkeypatch: pytest.MonkeyPatch, group: set[str], count: Callable[[set[str]], int]
+) -> None:
+    """The day every pair sentence is approved for real, the widening tests must stay green."""
+
+    _approve_all(monkeypatch)  # what the runtime sees after the copy batch approved them all
+    before, after = _group_days(monkeypatch, group, count)
+    assert after > before, (before, after)
+
+
+def test_approved_cooperative_rules_add_situations(monkeypatch: pytest.MonkeyPatch) -> None:
+    coop = [rule for rule in REGISTRY_PAIR_RULES if rule.kind == "coop"]
+    assert coop
+    before = [issues for chart in CHARTS for issues in _pool_issues(chart, 14)]
+    _approve_all(monkeypatch)
+    after = [issues for chart in CHARTS for issues in _pool_issues(chart, 14)]
     assert sum(map(len, after)) > sum(map(len, before))
 
 
