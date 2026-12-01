@@ -16,6 +16,17 @@ import { NightSky } from "../../shared/ui/NightSky";
 
 type RadarSection = NonNullable<RadarResult["sections"]>[number];
 
+// #800: basis_note and precision_note are server aliases and often carry the same sentence.
+// Show basis_note once; show precision_note only when it says something different.
+function RadarReadingNotes({ metadata }: { metadata: RadarResult["metadata"] }) {
+  const basis = metadata?.basis_note?.trim() ? metadata.basis_note : undefined;
+  const precision = metadata?.precision_note?.trim() && metadata.precision_note.trim() !== basis?.trim() ? metadata.precision_note : undefined;
+  return <>
+    {basis ? <small className="radar-reading-precision"><LockKey /> {basis}</small> : null}
+    {precision ? <small className="radar-reading-precision"><LockKey /> {precision}</small> : null}
+  </>;
+}
+
 function evidenceSourceLabel(source: RadarSection["evidence"][number]["source"]) {
   const labels: Record<string, string> = {
     synastry: "Giữa hai lá số",
@@ -220,7 +231,7 @@ export function RadarResultView({ result, onWithdraw, withdrawing = false, actio
         <p className="radar-tier__reason">{signature.summary}</p>
         <h1>{signature.headline}</h1>
         {result.metadata?.voice_label ? <small className="radar-reading-voice">Giọng đọc bạn chọn · {result.metadata.voice_label}</small> : null}
-        {result.metadata?.basis_note ? <small className="radar-reading-precision"><LockKey /> {result.metadata.basis_note}</small> : null}{result.metadata?.precision_note ? <small className="radar-reading-precision"><LockKey /> {result.metadata.precision_note}</small> : null}
+        <RadarReadingNotes metadata={result.metadata} />
       </section>
       {signature.areas?.length ? <ul aria-label="Từng mảng" className="radar-areas">{signature.areas.map((area) => <li className={`is-${area.level}`} key={area.key}>
         <span>{area.label}</span><strong>{area.level_label}</strong>
@@ -249,7 +260,7 @@ export function RadarResultView({ result, onWithdraw, withdrawing = false, actio
       <h1>{signature.headline}</h1>
       <p>{signature.summary}</p>
       {result.metadata?.voice_label ? <small className="radar-reading-voice">Giọng đọc bạn chọn · {result.metadata.voice_label}</small> : null}
-      {result.metadata?.basis_note ? <small className="radar-reading-precision"><LockKey /> {result.metadata.basis_note}</small> : null}{result.metadata?.precision_note ? <small className="radar-reading-precision"><LockKey /> {result.metadata.precision_note}</small> : null}
+      <RadarReadingNotes metadata={result.metadata} />
     </section>
 
     <section aria-labelledby="radar-map-title" className="radar-compatibility-map">
