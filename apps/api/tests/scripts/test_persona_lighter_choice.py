@@ -137,6 +137,11 @@ def _approve_lighter_pool(monkeypatch: pytest.MonkeyPatch) -> None:
                 date="2026-11-17",
                 digest=copy_digest(entry["text"]),
             )
+        elif entry["id"].startswith("lighter."):
+            # Other moods' offers stay pending here, whatever the registry approves (AC3).
+            for field in ("approver", "date", "digest"):
+                entry.pop(field, None)
+            entry["status"] = "pending"
     registry = parse_registry(data)
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
 
