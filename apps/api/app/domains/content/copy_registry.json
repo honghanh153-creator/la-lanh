@@ -14018,10 +14018,7 @@
    "id": "lighter.slow.automatic-caretaking.01",
    "category": "reading",
    "text": "Trước khi nhận giúp ai, đếm chậm đến mười rồi mới trả lời.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "93e2b89b4fd18b23fc74da28d205b6b595cd4e8da9803e52468b80cbcf45af4b"
+   "status": "pending"
   },
   {
    "id": "lighter.slow.decision-fatigue.01",
@@ -14063,10 +14060,7 @@
    "id": "lighter.slow.defend-old-choice.01",
    "category": "reading",
    "text": "Nghe người kia nói hết rồi mới trả lời, không ngắt lời.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "ff842a95f930e40b538568f8d092da7afbedc62fd47bcdde67c3bd28bcde6ef3"
+   "status": "pending"
   },
   {
    "id": "lighter.slow.capacity-before-agreement.01",
