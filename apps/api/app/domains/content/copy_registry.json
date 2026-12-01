@@ -10460,37 +10460,25 @@
    "id": "lighter.action.01",
    "category": "reading",
    "text": "Uống một cốc nước rồi ngồi yên hai phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "5d54c9aae4a17d49fd558b1c5d4897e0292a586c420f94f11578fbb75e6cb9e8"
+   "status": "pending"
   },
   {
    "id": "lighter.action.02",
    "category": "reading",
    "text": "Tắt điện thoại năm phút rồi nằm nghỉ.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "4f76f23e00efb850aa8074cebb12de1752072268089dd2bbc9335526b66f509d"
+   "status": "pending"
   },
   {
    "id": "lighter.action.03",
    "category": "reading",
    "text": "Tìm chỗ ngồi yên, nhắm mắt và thở chậm năm hơi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "2b283f8bbf71fccb0f804b2b5a502d20bfe646086cc301ef57848b77feab1d11"
+   "status": "pending"
   },
   {
    "id": "lighter.action.04",
    "category": "reading",
    "text": "Đi bộ một vòng quanh nhà rồi quay lại, không cầm điện thoại.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "b262c55bf4c48264ececdfe97207afac248e3eb2e75fb44b0dabbe86dbac9375"
+   "status": "pending"
   },
   {
    "id": "lighter.action.05",
@@ -10502,64 +10490,43 @@
    "id": "lighter.action.06",
    "category": "reading",
    "text": "Ghi một dòng: hôm nay việc gì làm bạn mệt nhất.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "85283f7ebe9452b83d989743794f57a8019283e7c282564484ff2f40df786615"
+   "status": "pending"
   },
   {
    "id": "lighter.action.07",
    "category": "reading",
    "text": "Nghỉ năm phút để ăn một món nhẹ, chưa xem điện thoại.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "e15ee36172c735031821fb60fa9c52e04fe1ccd2333d8165ca7e9b540ff07b59"
+   "status": "pending"
   },
   {
    "id": "lighter.action.08",
    "category": "reading",
    "text": "Nằm xuống năm phút, đặt điện thoại ở xa tầm tay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "f991cf6a4b9b56982b3e2361a9ab811d9b511a3dc903af5041fa76ce62de9b08"
+   "status": "pending"
   },
   {
    "id": "lighter.action.09",
    "category": "reading",
    "text": "Mở cửa sổ, đứng thở chậm một phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "697f916fa052559980e86a3d1af7c4b5e41d32be93ce5490b2265f311708b6b4"
+   "status": "pending"
   },
   {
    "id": "lighter.action.10",
    "category": "reading",
    "text": "Rửa mặt bằng nước ấm rồi ngồi nghỉ ba phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "4503332447e8e93215e5aeef7505e0c6f69dd3e25ecc03d0770a137a13acb64a"
+   "status": "pending"
   },
   {
    "id": "lighter.action.11",
    "category": "reading",
    "text": "Uống một cốc nước ấm, chờ năm phút rồi mới cầm điện thoại.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "2ead2960b11ea4a20007488e83dbeb17c28e80fb3fec4850d43eef69884e3fee"
+   "status": "pending"
   },
   {
    "id": "lighter.action.12",
    "category": "reading",
    "text": "Ngồi yên ba phút, giữ hai bàn chân chạm sàn và thở đều.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "3d2ad21b07a7c65695e05d372cd32a3610bfa28ca6e3c9821c15d4b3bb80f622"
+   "status": "pending"
   },
   {
    "id": "la.issue.missing-context.01.direct",
@@ -11285,19 +11252,13 @@
    "id": "lighter.issue.missing-context.01",
    "category": "reading",
    "text": "Chỗ chưa rõ cứ để đó, đứng dậy uống một cốc nước đã.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "a86ecfd0a82db57683cce4d93d435d4d73c148fc445bfebbf5e5895312163da8"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.missing-context.02",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: chỗ nào bạn đang chưa rõ.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "1f069f9f8f8350a35c5d2b9f4e84ce6ca5a3e2055110ab487f7f3c5da7612a6a"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.too-many-open-loops.01",
@@ -11309,10 +11270,7 @@
    "id": "lighter.issue.too-many-open-loops.02",
    "category": "reading",
    "text": "Ghi một dòng: việc nào đang ở trong đầu bạn nhiều nhất.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "4fb95756d6627c1b95483afad2a378725246b3672b53315d7ad969e0bc646608"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.changed-plan.01",
@@ -11342,19 +11300,13 @@
    "id": "lighter.issue.automatic-caretaking.01",
    "category": "reading",
    "text": "Uống một cốc nước cho mình trước, việc của người khác để sau.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "ac774a37b6434a7c90f9aa7d5b5bc5b9e81ef24f5cc4fbc46abeacbac6cb576a"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.automatic-caretaking.02",
    "category": "reading",
    "text": "Ngồi yên ba phút, chưa cần lo phần của ai.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "10e5d5d1bf212c8596fae22654e62e873be886c8cfe162237734d07fc05d4f4e"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.decision-fatigue.01",
@@ -11402,10 +11354,7 @@
    "id": "lighter.issue.avoid-small-conflict.02",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: chuyện gì đang làm bạn khó chịu.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "be4e33ad4a41476f09737eedc7e019cfc40c5701816b590828d27cd3186280ef"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.defend-old-choice.01",
@@ -11435,10 +11384,7 @@
    "id": "lighter.issue.quick-reply.01",
    "category": "reading",
    "text": "Úp điện thoại xuống bàn, thở chậm năm hơi rồi mới cầm lại.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "4a397771d2ac08c18ee799bda24c735e84b1c970d03a282127fc7efaad81a639"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.quick-reply.02",
@@ -11450,10 +11396,7 @@
    "id": "lighter.issue.repair-reply.01",
    "category": "reading",
    "text": "Lỡ lời rồi thì ngồi yên hai phút cho bớt nóng đã.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "d392b943f4b76e248fcfc2e94fe75101cde7c249b36e696c1bc450ff890d0e6d"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.repair-reply.02",
@@ -11477,19 +11420,13 @@
    "id": "lighter.issue.name-the-need.01",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: lúc này bạn đang cần gì.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "a3b05e29d94fbcab116d756962dfc9fb982d4a7a1930ec8aac49d8a30e36c5c0"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.name-the-need.02",
    "category": "reading",
    "text": "Ngồi yên ba phút, đặt tay lên bụng và thở đều.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "3409c8835ec2da4f09e9ec9c0b489ea2b7daaf60796696e5a5b5b6572f3b13fa"
+   "status": "pending"
   },
   {
    "id": "insight.everyday.sun.aries",
@@ -11537,10 +11474,7 @@
    "id": "insight.everyday.sun.virgo",
    "category": "reading",
    "text": "Bạn hay thấy ổn hơn khi làm xong một việc cụ thể, dù chỉ là việc nhỏ.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "6ae39d517628d7c10fc61ea8557267c93a5747f77fbb1fc4f6f92fbfafbfa5de"
+   "status": "pending"
   },
   {
    "id": "insight.everyday.sun.libra",
@@ -11738,10 +11672,7 @@
    "id": "insight.everyday.mercury.virgo",
    "category": "reading",
    "text": "Bạn hay ghi chú, lập danh sách và để ý những chi tiết người khác bỏ qua.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "e8106b7fb29e68d4403f30167ad84a761254b6d9f38ddecceb13ca06b1ffd757"
+   "status": "pending"
   },
   {
    "id": "insight.everyday.mercury.libra",
