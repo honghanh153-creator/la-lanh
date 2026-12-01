@@ -14003,10 +14003,7 @@
    "id": "lighter.slow.changed-plan.01",
    "category": "reading",
    "text": "Đợi năm phút rồi mới báo đổi kế hoạch cho người khác.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "10dacccc9cc3840d5548add6556c1d5f9a6f0247f7232a9a9d8e4e7607b5f617"
+   "status": "pending"
   },
   {
    "id": "lighter.slow.comparison-loop.01",
@@ -14042,10 +14039,7 @@
    "id": "lighter.slow.group-pressure.01",
    "category": "reading",
    "text": "Chưa trả lời nhóm vội, đợi năm phút rồi mới gõ.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "8f1dc68cabbf568d54def3cb8d791214938dd900524dfafd996d2e429f466fc9"
+   "status": "pending"
   },
   {
    "id": "lighter.slow.avoid-small-conflict.01",
