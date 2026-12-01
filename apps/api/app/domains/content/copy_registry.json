@@ -10448,37 +10448,25 @@
    "id": "lighter.action.01",
    "category": "reading",
    "text": "Uống một cốc nước rồi ngồi yên hai phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "5d54c9aae4a17d49fd558b1c5d4897e0292a586c420f94f11578fbb75e6cb9e8"
+   "status": "pending"
   },
   {
    "id": "lighter.action.02",
    "category": "reading",
    "text": "Tắt điện thoại năm phút rồi nằm nghỉ.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "4f76f23e00efb850aa8074cebb12de1752072268089dd2bbc9335526b66f509d"
+   "status": "pending"
   },
   {
    "id": "lighter.action.03",
    "category": "reading",
    "text": "Tìm chỗ ngồi yên, nhắm mắt và thở chậm năm hơi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "2b283f8bbf71fccb0f804b2b5a502d20bfe646086cc301ef57848b77feab1d11"
+   "status": "pending"
   },
   {
    "id": "lighter.action.04",
    "category": "reading",
    "text": "Đi bộ một vòng quanh nhà rồi quay lại, không cầm điện thoại.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "b262c55bf4c48264ececdfe97207afac248e3eb2e75fb44b0dabbe86dbac9375"
+   "status": "pending"
   },
   {
    "id": "lighter.action.05",
@@ -10490,64 +10478,43 @@
    "id": "lighter.action.06",
    "category": "reading",
    "text": "Ghi một dòng: hôm nay việc gì làm bạn mệt nhất.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "85283f7ebe9452b83d989743794f57a8019283e7c282564484ff2f40df786615"
+   "status": "pending"
   },
   {
    "id": "lighter.action.07",
    "category": "reading",
    "text": "Nghỉ năm phút để ăn một món nhẹ, chưa xem điện thoại.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "e15ee36172c735031821fb60fa9c52e04fe1ccd2333d8165ca7e9b540ff07b59"
+   "status": "pending"
   },
   {
    "id": "lighter.action.08",
    "category": "reading",
    "text": "Nằm xuống năm phút, đặt điện thoại ở xa tầm tay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "f991cf6a4b9b56982b3e2361a9ab811d9b511a3dc903af5041fa76ce62de9b08"
+   "status": "pending"
   },
   {
    "id": "lighter.action.09",
    "category": "reading",
    "text": "Mở cửa sổ, đứng thở chậm một phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "697f916fa052559980e86a3d1af7c4b5e41d32be93ce5490b2265f311708b6b4"
+   "status": "pending"
   },
   {
    "id": "lighter.action.10",
    "category": "reading",
    "text": "Rửa mặt bằng nước ấm rồi ngồi nghỉ ba phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "4503332447e8e93215e5aeef7505e0c6f69dd3e25ecc03d0770a137a13acb64a"
+   "status": "pending"
   },
   {
    "id": "lighter.action.11",
    "category": "reading",
    "text": "Uống một cốc nước ấm, chờ năm phút rồi mới cầm điện thoại.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "2ead2960b11ea4a20007488e83dbeb17c28e80fb3fec4850d43eef69884e3fee"
+   "status": "pending"
   },
   {
    "id": "lighter.action.12",
    "category": "reading",
    "text": "Ngồi yên ba phút, giữ hai bàn chân chạm sàn và thở đều.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "3d2ad21b07a7c65695e05d372cd32a3610bfa28ca6e3c9821c15d4b3bb80f622"
+   "status": "pending"
   },
   {
    "id": "la.issue.missing-context.01.direct",
@@ -11306,37 +11273,25 @@
    "id": "lighter.issue.changed-plan.01",
    "category": "reading",
    "text": "Kế hoạch đổi rồi thì nghỉ ba phút đã, chưa cần xếp lại ngay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "9c2e5c6a1d7bd822c11b2ce1f614b49ac60810f58bee975e83272d2cef7f5fd2"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.changed-plan.02",
    "category": "reading",
    "text": "Đi vài bước rồi nghỉ, chưa cần tính tới lịch mới.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "314543a0392acae8ca461ed75a629ca2b4b7934b2a1fa01f8fc56b4f5d535827"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.comparison-loop.01",
    "category": "reading",
    "text": "Tắt điện thoại ba phút, nhìn ra cửa sổ thay vì xem bài của người khác.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "7828dc7663c8c3d4765c90d5321a1c8f061475d1497f1b062ca7c33be50f33b0"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.comparison-loop.02",
    "category": "reading",
    "text": "Ghi một dòng: hôm nay bạn đã làm được việc gì.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "c4aedeca3101fcb10bdbd3b341a7edb54b717a65189780eaa29990790803db54"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.automatic-caretaking.01",
@@ -11366,10 +11321,7 @@
    "id": "lighter.issue.decision-fatigue.02",
    "category": "reading",
    "text": "Nhắm mắt một phút, chưa cần chọn gì lúc này.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "e8c55bedfd54d172a5945d24ed945fdab073bb942d792070ac75ceecf701978b"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.perfect-before-start.01",
@@ -11387,19 +11339,13 @@
    "id": "lighter.issue.group-pressure.01",
    "category": "reading",
    "text": "Ra khỏi chỗ đông người, đứng thở chậm một phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "75f3bd38b1cb7cc695188dc55aae981a4104b7d3367004312aeaaac1843c8c37"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.group-pressure.02",
    "category": "reading",
    "text": "Tắt điện thoại năm phút rồi ngồi yên một mình, chuyện của nhóm để sau.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "ad4977d3639e6d13a78eb411755e48d02b1569d7f675f865cecdbf665bed8173"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.avoid-small-conflict.01",
@@ -11420,10 +11366,7 @@
    "id": "lighter.issue.defend-old-choice.01",
    "category": "reading",
    "text": "Chưa cần chứng minh mình đúng, uống một ngụm nước và thở chậm.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "4e3d29ded132edab442c62addec24d9a886d6e033724de3d6035261f60b99203"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.defend-old-choice.02",
@@ -11435,19 +11378,13 @@
    "id": "lighter.issue.capacity-before-agreement.01",
    "category": "reading",
    "text": "Tắt điện thoại năm phút, chưa cần gật đầu với ai lúc này.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "a414bee5824c18b8215106b00d334e3b3c4f7a9ac80273896646e354f8a9eaa7"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.capacity-before-agreement.02",
    "category": "reading",
    "text": "Nằm xuống ba phút trước khi nghĩ tới lời mời đó.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "4cce812365a3fb6bad913bfbabb0d8422ac15c727486f2dbff0863b4bf61b9d8"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.quick-reply.01",
