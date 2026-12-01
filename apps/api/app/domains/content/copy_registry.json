@@ -13982,6 +13982,162 @@
    "digest": "e1604387ef771bba4339ca7aa2ec7a5798ac3989da5f302c0484367317f8bd35"
   },
   {
+   "id": "month.ui.entry",
+   "category": "reading",
+   "text": "Hỏi về tháng này",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.intro",
+   "category": "reading",
+   "text": "Chọn một chuyện bạn đang lo. Lá trả lời theo lá số của bạn và các hành tinh trong tháng.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.topic_heading",
+   "category": "reading",
+   "text": "Bạn muốn hỏi chuyện gì?",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_theme",
+   "category": "reading",
+   "text": "Tháng này của bạn ở chuyện này",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_act",
+   "category": "reading",
+   "text": "Có thể làm ngay",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_say",
+   "category": "reading",
+   "text": "Có thể nói",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.window_button",
+   "category": "reading",
+   "text": "Xem lúc nào dễ hơn",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.window_label",
+   "category": "reading",
+   "text": "Khoảng dễ hơn",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.window_none",
+   "category": "reading",
+   "text": "Tháng này Lá chưa thấy khoảng nào dễ hơn hẳn. Bạn cứ làm lúc nào thấy tiện.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.save",
+   "category": "reading",
+   "text": "Lưu",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.saved",
+   "category": "reading",
+   "text": "Đã lưu",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.saved_heading",
+   "category": "reading",
+   "text": "Câu đã lưu",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.saved_empty",
+   "category": "reading",
+   "text": "Bạn chưa lưu câu nào.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.delete",
+   "category": "reading",
+   "text": "Xóa",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.change_topic",
+   "category": "reading",
+   "text": "Chọn mảng khác",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.try_label",
+   "category": "reading",
+   "text": "Thử",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.reminder_toggle",
+   "category": "reading",
+   "text": "Nhắc mình đầu tuần trên Trang chủ",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.reminder_home",
+   "category": "reading",
+   "text": "Đầu tuần rồi. Xem tháng này của bạn trong Khám phá.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.error",
+   "category": "reading",
+   "text": "Lá chưa trả lời được lúc này. Bạn thử lại sau nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.answer_changed",
+   "category": "reading",
+   "text": "Câu trả lời vừa đổi. Bạn đọc lại rồi bấm Lưu nếu vẫn muốn giữ.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.load_error",
+   "category": "reading",
+   "text": "Chưa tải được. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.delete_error",
+   "category": "reading",
+   "text": "Chưa xóa được. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.retry",
+   "category": "reading",
+   "text": "Thử lại",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.preset_heading",
+   "category": "reading",
+   "text": "Hoặc chọn một câu hỏi có sẵn",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_tip",
+   "category": "reading",
+   "text": "Với câu này",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.more_presets",
+   "category": "reading",
+   "text": "Câu hỏi khác về chuyện này",
+   "status": "pending"
+  },
+  {
    "id": "lighter.slow.missing-context.01",
    "category": "reading",
    "text": "Đọc lại tin nhắn một lần nữa thật chậm, trước khi đoán ý người gửi.",
