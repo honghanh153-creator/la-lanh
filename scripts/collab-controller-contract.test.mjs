@@ -181,6 +181,22 @@ test('NIGHT-1: recording an order refuses bad input and stores a valid one for n
   assert.equal(nightWindow({ nowMs: vn('2026-12-02T00:05:00+07:00') }).byOrder, true);
 });
 
+// Codex auto-2 #1015: clean() appended a truncation marker before the empty check, so 601 spaces passed.
+test('owner words: long blank or control-only input is no wording, at the cap or in an overnight order', () => {
+  const blank = ' '.repeat(601);
+  const controls = `\u0001${' '.repeat(700)}\u0007`;
+  assert.equal(ownerWords(blank), '');
+  assert.equal(ownerWords(controls), '');
+  assert.equal(ownerWords(`${' '.repeat(700)}--pr 7`), '');
+  assert.equal(ownerWords('a'.repeat(700)), `${'a'.repeat(600)} [...truncated]`);
+  const day = freshDay({ codexRuns: 79 });
+  assert.equal(countCodexRun({ key: 'blank', date: day.date, overCap: blank }).status, 'refused');
+  assert.equal(day.read().codexRuns, 79);
+  const now = vn('2026-12-02T00:05:00+07:00');
+  assert.equal(orderActive({ ...order, quote: blank }, now), false);
+  assert.equal(recordOvernightOrder({ quote: blank, from: order.from, until: order.until, nowMs: vn('2026-12-01T21:15:00+07:00') }).status, 'refused');
+});
+
 test('CLI: hand-over reads JSON on stdin and exits 1 when the move is not allowed', () => {
   const r = spawnSync(process.execPath, [join(here, 'collab-controller-contract.mjs'), 'hand-over'], {
     input: JSON.stringify({ task: { id: 'fixture', holder: 'claude', generation: 1 } }), env: { ...process.env, LA_LANH_COLLAB_HOME: home }, encoding: 'utf8',

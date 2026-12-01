@@ -28,9 +28,10 @@ import { applyOnce, fencedWrite, opsKeep } from './collab-writer.mjs';
 const keepOps = (ops, key, at) => Object.fromEntries(Object.entries({ ...ops, [key]: at }).sort((a, b) => a[1] - b[1]).slice(-opsKeep));
 
 // Owner words for an over-cap run or an overnight order: text only, trimmed, never another option.
+// Checked before shortening: clean() adds a truncation marker, so long blank input must not pass.
 export function ownerWords(raw) {
-  const text = clean(String(raw ?? ''), 600).trim();
-  return !text || text.startsWith('--') ? '' : text;
+  const text = clean(String(raw ?? ''), Infinity).trim();
+  return !text || text.startsWith('--') ? '' : clean(text, 600);
 }
 
 // R8-1 + STATE-1. `key`: one idempotency key per run (a retry of the same run is "duplicate").
