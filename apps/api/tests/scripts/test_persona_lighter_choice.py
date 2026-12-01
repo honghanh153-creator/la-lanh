@@ -137,6 +137,24 @@ def _approve_lighter_pool(monkeypatch: pytest.MonkeyPatch) -> None:
                 date="2026-11-17",
                 digest=copy_digest(entry["text"]),
             )
+        elif entry["id"].startswith("lighter."):
+            # Other moods' offers stay pending here, whatever the registry approves (AC3).
+            for field in ("approver", "date", "digest"):
+                entry.pop(field, None)
+            entry["status"] = "pending"
+    registry = parse_registry(data)
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+
+
+def _no_lighter_sentence_approved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The checked-in registry with every lighter sentence pending (in memory only)."""
+
+    data = json.loads(copy_approval.REGISTRY_PATH.read_text(encoding="utf-8"))
+    for entry in data["entries"]:
+        if entry["id"].startswith("lighter."):
+            for field in ("approver", "date", "digest"):
+                entry.pop(field, None)
+            entry["status"] = "pending"
     registry = parse_registry(data)
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
 
@@ -183,6 +201,8 @@ def test_no_lighter_offer_leaves_the_run_as_before(
 ) -> None:
     """While no lighter sentence is served the rows keep the shape of the committed baselines."""
 
+    # Pinned in memory, so approving a lighter sentence in the registry cannot change this run.
+    _no_lighter_sentence_approved(monkeypatch)
     monkeypatch.setattr(lighter_action, "LIGHTER_CATALOG", ())
     persona = _persona_with_most_low_days("date_only")
     rows = persona_sim.run_persona(persona, f"sqlite+aiosqlite:///{tmp_path}/personas.db", {})

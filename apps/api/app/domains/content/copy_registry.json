@@ -1,10 +1,14 @@
 {
+ "version": "copy-registry/v1",
  "entries": [
   {
    "id": "rewrite.headline.automatic-caretaking.01.direct",
    "category": "reading",
    "text": "Bạn vẫn nhận giúp thêm dù lịch hôm nay đã kín.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "be182ee0eb1e16b24cf3d0b6f81af1942e87806f711c131f34c459f9bc19b1d4"
   },
   {
    "id": "rewrite.headline.automatic-caretaking.01.roast",
@@ -16,7 +20,10 @@
    "id": "rewrite.headline.automatic-caretaking.02.direct",
    "category": "reading",
    "text": "Bạn giúp thêm một việc, việc của mình lại để sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "6bf4deebc7afbdac3f5e69684dcfd85191962aed910b004adf0be6a4264c14af"
   },
   {
    "id": "rewrite.headline.automatic-caretaking.02.roast",
@@ -28,7 +35,10 @@
    "id": "rewrite.headline.decision-fatigue.01.direct",
    "category": "reading",
    "text": "Bạn muốn chọn thật đúng nên chọn mãi chưa xong.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e29a7de054fb5f07908619509b32b5e9d07bd4980842efb8854892f0c3c1b4c6"
   },
   {
    "id": "rewrite.headline.decision-fatigue.01.roast",
@@ -40,7 +50,10 @@
    "id": "rewrite.headline.decision-fatigue.02.direct",
    "category": "reading",
    "text": "Lựa chọn còn nhiều, bạn chưa gạch bớt cái nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "23fa9e69f601db3648308c37ca1783d89bf03824aaed3f712755b4984f5d5be8"
   },
   {
    "id": "rewrite.headline.decision-fatigue.02.roast",
@@ -52,7 +65,10 @@
    "id": "rewrite.headline.name-the-need.01.direct",
    "category": "reading",
    "text": "Bạn kể khó khăn, chưa nói muốn được giúp gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "5150be1db602309d136baaec7190029fdd0d14dd4ee61069ada7bc0cbdc71b0e"
   },
   {
    "id": "rewrite.headline.name-the-need.01.roast",
@@ -11224,13 +11240,19 @@
    "id": "lighter.issue.missing-context.01",
    "category": "reading",
    "text": "Chỗ chưa rõ cứ để đó, đứng dậy uống một cốc nước đã.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a86ecfd0a82db57683cce4d93d435d4d73c148fc445bfebbf5e5895312163da8"
   },
   {
    "id": "lighter.issue.missing-context.02",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: chỗ nào bạn đang chưa rõ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "1f069f9f8f8350a35c5d2b9f4e84ce6ca5a3e2055110ab487f7f3c5da7612a6a"
   },
   {
    "id": "lighter.issue.too-many-open-loops.01",
@@ -11242,7 +11264,10 @@
    "id": "lighter.issue.too-many-open-loops.02",
    "category": "reading",
    "text": "Ghi một dòng: việc nào đang ở trong đầu bạn nhiều nhất.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "4fb95756d6627c1b95483afad2a378725246b3672b53315d7ad969e0bc646608"
   },
   {
    "id": "lighter.issue.changed-plan.01",
@@ -11272,13 +11297,19 @@
    "id": "lighter.issue.automatic-caretaking.01",
    "category": "reading",
    "text": "Uống một cốc nước cho mình trước, việc của người khác để sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "ac774a37b6434a7c90f9aa7d5b5bc5b9e81ef24f5cc4fbc46abeacbac6cb576a"
   },
   {
    "id": "lighter.issue.automatic-caretaking.02",
    "category": "reading",
    "text": "Ngồi yên ba phút, chưa cần lo phần của ai.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "10e5d5d1bf212c8596fae22654e62e873be886c8cfe162237734d07fc05d4f4e"
   },
   {
    "id": "lighter.issue.decision-fatigue.01",
@@ -11326,7 +11357,10 @@
    "id": "lighter.issue.avoid-small-conflict.02",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: chuyện gì đang làm bạn khó chịu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "be4e33ad4a41476f09737eedc7e019cfc40c5701816b590828d27cd3186280ef"
   },
   {
    "id": "lighter.issue.defend-old-choice.01",
@@ -11356,7 +11390,10 @@
    "id": "lighter.issue.quick-reply.01",
    "category": "reading",
    "text": "Úp điện thoại xuống bàn, thở chậm năm hơi rồi mới cầm lại.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "4a397771d2ac08c18ee799bda24c735e84b1c970d03a282127fc7efaad81a639"
   },
   {
    "id": "lighter.issue.quick-reply.02",
@@ -11368,7 +11405,10 @@
    "id": "lighter.issue.repair-reply.01",
    "category": "reading",
    "text": "Lỡ lời rồi thì ngồi yên hai phút cho bớt nóng đã.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d392b943f4b76e248fcfc2e94fe75101cde7c249b36e696c1bc450ff890d0e6d"
   },
   {
    "id": "lighter.issue.repair-reply.02",
@@ -11392,31 +11432,46 @@
    "id": "lighter.issue.name-the-need.01",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: lúc này bạn đang cần gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a3b05e29d94fbcab116d756962dfc9fb982d4a7a1930ec8aac49d8a30e36c5c0"
   },
   {
    "id": "lighter.issue.name-the-need.02",
    "category": "reading",
    "text": "Ngồi yên ba phút, đặt tay lên bụng và thở đều.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "3409c8835ec2da4f09e9ec9c0b489ea2b7daaf60796696e5a5b5b6572f3b13fa"
   },
   {
    "id": "insight.everyday.sun.aries",
    "category": "reading",
    "text": "Khi muốn làm gì, bạn hay bắt tay ngay rồi mới tính chi tiết sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "fb744ee417c35bc48277208a8b25eb9059238942122c530e94e9258257241084"
   },
   {
    "id": "insight.everyday.sun.taurus",
    "category": "reading",
    "text": "Bạn hay chọn một hướng chắc chắn rồi đi đều, không thích bị giục đổi giữa chừng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "c021a9a10ca62fffe10fd1034e25fe47f6cb04fee1c5e04837ad1b5429aa660f"
   },
   {
    "id": "insight.everyday.sun.gemini",
    "category": "reading",
    "text": "Bạn hay làm nhiều việc nhỏ cùng lúc và thấy vui khi được học thêm điều mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "3bc7a7d251401a439706065d7d549d99a0f90c113d0cc6846af05e3ce4806a1b"
   },
   {
    "id": "insight.everyday.sun.cancer",
@@ -11428,25 +11483,37 @@
    "id": "insight.everyday.sun.leo",
    "category": "reading",
    "text": "Bạn hay muốn việc mình làm có dấu ấn riêng và được người khác nhìn thấy.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "03172fc1469d39a3c089b4e97f0b13e74cd108fce10094ad98477b671d884e53"
   },
   {
    "id": "insight.everyday.sun.virgo",
    "category": "reading",
    "text": "Bạn hay thấy ổn hơn khi làm xong một việc cụ thể, dù chỉ là việc nhỏ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "6ae39d517628d7c10fc61ea8557267c93a5747f77fbb1fc4f6f92fbfafbfa5de"
   },
   {
    "id": "insight.everyday.sun.libra",
    "category": "reading",
    "text": "Bạn hay hỏi ý người khác trước khi chọn hướng đi cho mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "64c149752c6e2c66106a90253c15145a8879b973e034e9fb3b1ef40872bcdf07"
   },
   {
    "id": "insight.everyday.sun.scorpio",
    "category": "reading",
    "text": "Bạn hay dồn sức vào ít việc nhưng làm tới cùng, và không thích kể nhiều.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "7278573e60b16f01e130a3e5bf49f6492ffb46ea57f767e7aafa17d3b22bedea"
   },
   {
    "id": "insight.everyday.sun.sagittarius",
@@ -11464,25 +11531,37 @@
    "id": "insight.everyday.sun.aquarius",
    "category": "reading",
    "text": "Bạn hay làm theo cách riêng, kể cả khi số đông đang chọn cách khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "39aae723ed7c2c97ce6f03c1562eef777e1ac2ed27a8d95133b89953e3b6fa2a"
   },
   {
    "id": "insight.everyday.sun.pisces",
    "category": "reading",
    "text": "Bạn hay làm tốt nhất khi việc đó có ích cho ai đó, không chỉ vì được giao.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d2041a5fd7e9df59c8f6054b8a1545c307c45498ce299e99d4b2baee3cb17852"
   },
   {
    "id": "insight.everyday.moon.aries",
    "category": "reading",
    "text": "Khi buồn hay bực, bạn hay nói ra ngay và cũng nguôi khá nhanh.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "4ca90a95e87def7d86f76321d2ce4da7270032434cf685e86b1271d8753e75c0"
   },
   {
    "id": "insight.everyday.moon.taurus",
    "category": "reading",
    "text": "Sau một ngày mệt, bạn hay cần ăn ngon, ngủ đủ và ở chỗ quen.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "9470e1f602f8f0ab0870cdd7a85a5b71a9dfa0f1f874c6daf474736dbedd0d69"
   },
   {
    "id": "insight.everyday.moon.gemini",
@@ -11494,43 +11573,64 @@
    "id": "insight.everyday.moon.cancer",
    "category": "reading",
    "text": "Khi buồn, bạn hay tìm về người thân hoặc một góc quen để thấy yên tâm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "5edd78b2264190ea20f91e98413c5c2d015a733af914903d1335a3b46281c502"
   },
   {
    "id": "insight.everyday.moon.leo",
    "category": "reading",
    "text": "Khi buồn, bạn hay cần một lời hỏi han hoặc một cái ôm từ người mình quý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "41868c3bec94e4918bac3438e4d161d4bc6515f216e2bb02f03eed8b6f4c8520"
   },
   {
    "id": "insight.everyday.moon.virgo",
    "category": "reading",
    "text": "Khi lo, bạn hay dọn dẹp hoặc làm một việc tay chân để bình tĩnh lại.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "5618451a79ee53bae69c3cd7e66b3dac076b2a847dc7a1aa7f63d1522aac380d"
   },
   {
    "id": "insight.everyday.moon.libra",
    "category": "reading",
    "text": "Khi không vui, bạn hay cố giữ không khí dễ chịu cho mọi người trước.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "9812fa626580a78a19158a6619b390fdcf56288807c76280c17bbbb2aa2a319e"
   },
   {
    "id": "insight.everyday.moon.scorpio",
    "category": "reading",
    "text": "Khi bị tổn thương, bạn hay giữ kín và chỉ kể với rất ít người.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "40ba6ebb46fefbafcd82696ce3dd0c2efdb403c4841204cd201b82e5b9ba27fb"
   },
   {
    "id": "insight.everyday.moon.sagittarius",
    "category": "reading",
    "text": "Khi buồn, bạn hay ra ngoài, đi đâu đó hoặc đổi chỗ ngồi cho nhẹ đầu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e33b20b8d04cd5e2ba8be0af183a09a63c2ef6e0b568df9a2ffe69534e6bd3d9"
   },
   {
    "id": "insight.everyday.moon.capricorn",
    "category": "reading",
    "text": "Khi mệt, bạn hay cố làm cho xong việc rồi mới cho mình nghỉ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "2bc8736f6900a300ed75be7c5ff493c34753cb57a625f8e701c82fbdfd43b564"
   },
   {
    "id": "insight.everyday.moon.aquarius",
@@ -11542,25 +11642,37 @@
    "id": "insight.everyday.moon.pisces",
    "category": "reading",
    "text": "Bạn hay buồn theo khi người bên cạnh buồn, dù chuyện không phải của mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "c59032c843cba6f04d4a6dbe965a31e75e232c59911960af99e640724e1cbd02"
   },
   {
    "id": "insight.everyday.mercury.aries",
    "category": "reading",
    "text": "Khi nói chuyện, bạn hay vào thẳng ý chính và trả lời khá nhanh.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "2fd3538307c816b944d069fdeb38595e86c3ef0a12ef9b133ba09d58b493a9f5"
   },
   {
    "id": "insight.everyday.mercury.taurus",
    "category": "reading",
    "text": "Bạn hay nghĩ kỹ trước khi nói và nhớ lâu điều mình đã hiểu chắc.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "ed133373b4b7624d5e5f638231a2b0e2d1c907134b2fabdc860a2c4d8dca5c99"
   },
   {
    "id": "insight.everyday.mercury.gemini",
    "category": "reading",
    "text": "Bạn hay hỏi nhiều, đọc nhiều và nối các ý khác nhau rất nhanh.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "55dfa25e82fc3882020c0ea48221a30b97d335e5ee98f7632fcc4e79eac36acb"
   },
   {
    "id": "insight.everyday.mercury.cancer",
@@ -11572,109 +11684,163 @@
    "id": "insight.everyday.mercury.leo",
    "category": "reading",
    "text": "Khi kể chuyện, bạn hay kể sinh động và muốn người nghe thật sự chú ý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "90455be1beba05220e8bd6ff55ad7eb5b9b01eac54e10a4ad7435f56e42324b4"
   },
   {
    "id": "insight.everyday.mercury.virgo",
    "category": "reading",
    "text": "Bạn hay ghi chú, lập danh sách và để ý những chi tiết người khác bỏ qua.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e8106b7fb29e68d4403f30167ad84a761254b6d9f38ddecceb13ca06b1ffd757"
   },
   {
    "id": "insight.everyday.mercury.libra",
    "category": "reading",
    "text": "Khi trao đổi, bạn hay cân nhắc cả hai phía trước khi nói ý mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "82a55885d390b2aab2d4a3f1aedc2c5449551a2f3c0e0393e79dbe44120d53e1"
   },
   {
    "id": "insight.everyday.mercury.scorpio",
    "category": "reading",
    "text": "Bạn hay nghe nhiều hơn nói và hỏi đúng chỗ người khác đang né.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "5580c313dd3a923310f5f6c31bf5e40511b9548742b9883bfd88d90450075f9f"
   },
   {
    "id": "insight.everyday.mercury.sagittarius",
    "category": "reading",
    "text": "Bạn hay nói thẳng điều mình tin và thích bàn chuyện lớn hơn chuyện vặt.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d27c3c8c9c65c4d14c621c0234da038bab180a9e2e423110539ef9393f44a52d"
   },
   {
    "id": "insight.everyday.mercury.capricorn",
    "category": "reading",
    "text": "Bạn hay nói ngắn, rõ, và chỉ nói khi đã nghĩ xong.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "9f9b6fe04ec48e9a61cc87aaf1ed3fb590d4f4f8b2f49f0bc1c15db9fd3fe427"
   },
   {
    "id": "insight.everyday.mercury.aquarius",
    "category": "reading",
    "text": "Bạn hay nghĩ khác số đông và thích hỏi: sao không làm theo cách khác?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "ea9c768d2f076613c8e10ac2cfb208c4074b444abc479be32a159d4aeb8e64c5"
   },
   {
    "id": "insight.everyday.mercury.pisces",
    "category": "reading",
    "text": "Bạn hay hiểu ý người khác qua giọng nói, nét mặt hơn là qua từng chữ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d7aee171413ae14a9bc89c550707b2d5b4425a7bd7e930eca75648497893a93d"
   },
   {
    "id": "insight.everyday.venus.aries",
    "category": "reading",
    "text": "Khi quý ai, bạn hay chủ động rủ rê và thể hiện ra khá rõ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "c4f84f9f2149e5469399667127e3b9622abf4a3e654303f5f4035d79d47cf95c"
   },
   {
    "id": "insight.everyday.venus.taurus",
    "category": "reading",
    "text": "Bạn hay thể hiện tình cảm bằng việc cụ thể: một bữa ăn, một món quà, một lần đưa đón.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "fd84c06fcfc15ee7e2753dabeb0b2464b0948a0ea667373c2aff48a1a1e00e56"
   },
   {
    "id": "insight.everyday.venus.gemini",
    "category": "reading",
    "text": "Bạn hay quý người nói chuyện hợp và giữ liên lạc bằng những tin nhắn vui.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "fb09897fc97997d7edad3524fd41a60db1c07ee727261703e4aba7da54c19f7f"
   },
   {
    "id": "insight.everyday.venus.cancer",
    "category": "reading",
    "text": "Bạn hay chăm người mình thương bằng những việc nhỏ hằng ngày.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "54ec908f04373056dab25f9e7058c931363420168b8e68ba68fdb46a809b36bd"
   },
   {
    "id": "insight.everyday.venus.leo",
    "category": "reading",
    "text": "Bạn hay muốn được khen, được để ý, và cũng hào phóng khen người khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d9233142cd620edfd388c4fab2cedb48645f398bffae3964358e3b01200369bd"
   },
   {
    "id": "insight.everyday.venus.virgo",
    "category": "reading",
    "text": "Bạn hay thể hiện tình cảm bằng cách giúp một việc cụ thể đúng lúc người kia cần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "622a5817fe655ba934bd13d1554e47e166c7cdac47ed26991e9fe302c3e8df61"
   },
   {
    "id": "insight.everyday.venus.libra",
    "category": "reading",
    "text": "Bạn hay quý những mối quan hệ có qua có lại và cư xử tử tế với nhau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "7418153b916b0a934b1d7fcab7668947c6865ef0e75fa73183b51fb2ff010c40"
   },
   {
    "id": "insight.everyday.venus.scorpio",
    "category": "reading",
    "text": "Bạn hay mở lòng chậm, nhưng khi đã tin thì gắn bó rất sâu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "87355c868876fd3db36ae5bdbd3860d3c1d94b61c252f8999f552e4f0c79081d"
   },
   {
    "id": "insight.everyday.venus.sagittarius",
    "category": "reading",
    "text": "Bạn hay quý người cho mình tự do và cùng mình thử điều mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "ea1891ab6f2fab1a560a56a9364da19e9c5bd2bd4ddc7128c75eb09ee0077b7e"
   },
   {
    "id": "insight.everyday.venus.capricorn",
    "category": "reading",
    "text": "Bạn hay thể hiện tình cảm bằng việc có mặt đều đặn và giữ lời hứa.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "6e7e3049a15394335acadb8cdb9885bbefa815462112b02898ee9d2391ddf0cb"
   },
   {
    "id": "insight.everyday.venus.aquarius",
@@ -11692,25 +11858,37 @@
    "id": "insight.everyday.mars.aries",
    "category": "reading",
    "text": "Khi muốn gì, bạn hay lao vào làm ngay và không ngại cạnh tranh.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "c1f08a9e87691c4da68db0c60cb3e09c004fab2e88ec10522c054f48ce9fb06c"
   },
   {
    "id": "insight.everyday.mars.taurus",
    "category": "reading",
    "text": "Bạn hay khởi động chậm, nhưng đã làm thì làm đều và bền.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "8d788724ac7b78e43261dfc809aa167c12397b9c45f4f1162b81bd2dc0277d07"
   },
   {
    "id": "insight.everyday.mars.gemini",
    "category": "reading",
    "text": "Bạn hay làm hăng theo từng đợt và làm tốt khi được đổi việc liên tục.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "293113fd940511e507213c4facc5737c448bee7b1ea991af9efaef5b4e907ffe"
   },
   {
    "id": "insight.everyday.mars.cancer",
    "category": "reading",
    "text": "Bạn hay mạnh mẽ nhất khi bảo vệ người nhà hoặc người mình thương.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e28e2c2acc97a5d01672d6c691a0142135d82cea47747f7f2488474715649bd7"
   },
   {
    "id": "insight.everyday.mars.leo",
@@ -11722,25 +11900,37 @@
    "id": "insight.everyday.mars.virgo",
    "category": "reading",
    "text": "Bạn hay làm việc chăm chỉ, cẩn thận và muốn mọi thứ đâu ra đó.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "985ea0b5d25d6b60d5eddc3fbfe641857b003abaad12bbdc490dcea7c608e009"
   },
   {
    "id": "insight.everyday.mars.libra",
    "category": "reading",
    "text": "Bạn hay tránh cãi nhau và muốn giải quyết bằng cách nói chuyện.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "89519f79afcd1272c5928765699135e409cdbb321021489b05ecb6d931e267e6"
   },
   {
    "id": "insight.everyday.mars.scorpio",
    "category": "reading",
    "text": "Khi đã muốn gì, bạn hay kiên trì rất lâu và ít khi bỏ cuộc.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "b336e11a0c6e0a0d9801ce17ead3f6eb96f79017b757ed93893712300a2f0b46"
   },
   {
    "id": "insight.everyday.mars.sagittarius",
    "category": "reading",
    "text": "Bạn hay hăng hái lúc bắt đầu và cần một mục tiêu đủ lớn để làm tiếp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "5933774985408a541788950949a6eda1eba2869f3b53f8efe5d7c2baa1797172"
   },
   {
    "id": "insight.everyday.mars.capricorn",
@@ -11752,13 +11942,19 @@
    "id": "insight.everyday.mars.aquarius",
    "category": "reading",
    "text": "Bạn hay hăng nhất khi được làm theo cách mình nghĩ ra.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "bf2eba420853d6ce36da05db00da928472336d496bb3bd28dea797b5e0fcac9d"
   },
   {
    "id": "insight.everyday.mars.pisces",
    "category": "reading",
    "text": "Bạn hay làm theo cảm hứng và có sức hơn khi việc đó giúp được ai đó.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a52f29f6d6e84e091a043f2ddafaa8a9e16c566b63498f43ecba14ef0ebab132"
   },
   {
    "id": "insight.everyday.jupiter.aries",
@@ -11770,13 +11966,19 @@
    "id": "insight.everyday.jupiter.taurus",
    "category": "reading",
    "text": "Bạn hay tin vào những gì tích góp dần, từ tiền bạc tới kỹ năng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "0a76bd792a3fcd341f89b9e70fe38a4c6f720c53e8a4a6edc6bbb83e8e669c36"
   },
   {
    "id": "insight.everyday.jupiter.gemini",
    "category": "reading",
    "text": "Bạn hay biết thêm nhiều điều nhờ học, đọc và quen thêm người mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "f4ac4be8a87bf215549a293347904e9b749e50d6c3192727e6ce8784eba64e48"
   },
   {
    "id": "insight.everyday.jupiter.cancer",
@@ -11794,7 +11996,10 @@
    "id": "insight.everyday.jupiter.virgo",
    "category": "reading",
    "text": "Bạn hay tiến bộ nhờ làm đi làm lại một việc tới khi thành thạo.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "6a30eab03791b2f9bd018da248c303abbb2ad565153805b9a20b9e969bcfae75"
   },
   {
    "id": "insight.everyday.jupiter.libra",
@@ -11818,25 +12023,37 @@
    "id": "insight.everyday.jupiter.capricorn",
    "category": "reading",
    "text": "Bạn hay tin vào kết quả đến từ kỷ luật và làm bền bỉ lâu dài.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "3829f2ca2d5c5f4452a4f0ab010dda6f522513389da584bcd114a15b1e943e89"
   },
   {
    "id": "insight.everyday.jupiter.aquarius",
    "category": "reading",
    "text": "Bạn hay có ý tưởng mới khi ở trong một nhóm cùng chí hướng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d748dbac85c3a05686a7f878880473c8eaaa2fd40122a15ef458a20ebf888a8d"
   },
   {
    "id": "insight.everyday.jupiter.pisces",
    "category": "reading",
    "text": "Bạn hay thấy nhẹ lòng khi giúp người khác hoặc làm việc có ý nghĩa.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e9c3731214e6275a580c0f4df32baff26864c022831365ff95dd556378309733"
   },
   {
    "id": "insight.watch.sun.aries",
    "category": "reading",
    "text": "Khi căng, bạn dễ quyết quá nhanh rồi mới thấy mình chưa hỏi đủ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "8011a76c229cef10d97effdea53187dcee7c93c6bc46f732fbf1bdfcbe772a45"
   },
   {
    "id": "insight.watch.sun.taurus",
@@ -11848,49 +12065,73 @@
    "id": "insight.watch.sun.gemini",
    "category": "reading",
    "text": "Khi căng, bạn dễ mở thêm việc mới thay vì làm xong việc đang dở.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "5bb4bfd0c6cb3a763867c6aa4e948aed1f47ad83ad0285882fbd6e21a6a954cc"
   },
   {
    "id": "insight.watch.sun.cancer",
    "category": "reading",
    "text": "Khi căng, bạn dễ lo cho mọi người trước mà quên việc của mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "bbc19c7520b7e998e2c2ca005ee48b66deedce44b88155f7005f672ccf651351"
   },
   {
    "id": "insight.watch.sun.leo",
    "category": "reading",
    "text": "Khi căng, bạn dễ buồn lâu nếu công sức của mình không ai nhắc tới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "9132cbddce77c9e87d0188825db6d2aee34b408966b6cd34d036feb5a0317222"
   },
   {
    "id": "insight.watch.sun.virgo",
    "category": "reading",
    "text": "Khi căng, bạn dễ sửa đi sửa lại một việc đã đủ tốt.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "2ea54aa2e84cc825cfb95c407958f7c2cba937033f295d5eaa36324c377404f3"
   },
   {
    "id": "insight.watch.sun.libra",
    "category": "reading",
    "text": "Khi căng, bạn dễ chờ người khác chọn hộ để khỏi phải quyết.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a61dc08ef6fcf6a18fdf3a8ad74f8cbbdf69ef3a833f878db8045df612760e5a"
   },
   {
    "id": "insight.watch.sun.scorpio",
    "category": "reading",
    "text": "Khi căng, bạn dễ ôm hết một mình và không nói ai biết mình đang mệt.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "bc1ad413488d047bbb4e4672e7436fa075c46a43ec18c69124de3e83a6d1a4a0"
   },
   {
    "id": "insight.watch.sun.sagittarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ bỏ ngang để tìm một hướng mới hấp dẫn hơn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "bc77dc82b1fb1e96d513ea8f2dff7ed3696a900122ef94c801a5126b3c2a2f02"
   },
   {
    "id": "insight.watch.sun.capricorn",
    "category": "reading",
    "text": "Khi căng, bạn dễ làm thêm giờ thay vì nói rằng mình đã quá tải.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "9a7e3619530909abe240a989a57eff7676bb1f2335375154043ff16e17c82070"
   },
   {
    "id": "insight.watch.sun.aquarius",
@@ -11908,13 +12149,19 @@
    "id": "insight.watch.moon.aries",
    "category": "reading",
    "text": "Khi căng, bạn dễ nói nặng lời rồi sau đó mới thấy tiếc.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "639071727464de11340276e4a4ce13e8493adf52930f3d9ea8a4e955152b863b"
   },
   {
    "id": "insight.watch.moon.taurus",
    "category": "reading",
    "text": "Khi căng, bạn dễ thu mình trong thói quen cũ và ngại đổi gì thêm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a6cdedd9dbe58ef2c3bd62a57483eef8b804609a92e9d0bcca23aacc3c1493bb"
   },
   {
    "id": "insight.watch.moon.gemini",
@@ -11926,43 +12173,64 @@
    "id": "insight.watch.moon.cancer",
    "category": "reading",
    "text": "Khi căng, bạn dễ tủi thân và chờ người khác tự nhận ra.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "809c4d5481a7ce5c4172e9f8a40305b48d3b5df8f1863d9ec0536dd30afdc997"
   },
   {
    "id": "insight.watch.moon.leo",
    "category": "reading",
    "text": "Khi căng, bạn dễ nghĩ mình không được quan tâm nếu không ai hỏi han.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "aa737bd895261a155201328706f425f2455db9eb3e0c8846c35d1e51d8cbeb2e"
   },
   {
    "id": "insight.watch.moon.virgo",
    "category": "reading",
    "text": "Khi căng, bạn dễ tự trách mình vì những lỗi rất nhỏ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d64ed664839c89b25e4bd0d63a3d06bb4763e57fe7e56fc02acd0b2abf1b2a9a"
   },
   {
    "id": "insight.watch.moon.libra",
    "category": "reading",
    "text": "Khi căng, bạn dễ nói “không sao” dù trong lòng vẫn còn khó chịu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e2714d2005cc14d16dc1761d220f9bbb48b66c08353b064927cb091d62944bd0"
   },
   {
    "id": "insight.watch.moon.scorpio",
    "category": "reading",
    "text": "Khi căng, bạn dễ nhớ mãi một câu nói làm mình đau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "698ea2466285b27ef3e6cd2817110df4665f533dd28793e54df92d4b2363a0a5"
   },
   {
    "id": "insight.watch.moon.sagittarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ né chuyện khó bằng cách bận rộn với việc khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "b30effbc42d3ad1439be76684a8b6b92d4d60752ca8655b4a4f313f37e3d3c8c"
   },
   {
    "id": "insight.watch.moon.capricorn",
    "category": "reading",
    "text": "Khi căng, bạn dễ gồng tiếp và chỉ thấy mệt khi đã quá sức.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "c2b88b183486d28eb733a5b047449dfc1041d2a672a581e7729684c20c360fdc"
   },
   {
    "id": "insight.watch.moon.aquarius",
@@ -11980,55 +12248,82 @@
    "id": "insight.watch.mercury.aries",
    "category": "reading",
    "text": "Khi căng, bạn dễ ngắt lời người khác hoặc trả lời trước khi nghe hết.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "86e7b6071c5a9d24a86682bbb25e83a202523924ae9fa3b920d4cba9589013a8"
   },
   {
    "id": "insight.watch.mercury.taurus",
    "category": "reading",
    "text": "Khi căng, bạn dễ giữ ý mình dù người kia đã đưa thêm thông tin.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "57a5d5faef36f945975ecca491861572509e07dea9a79c0f35a849e4f3627be7"
   },
   {
    "id": "insight.watch.mercury.gemini",
    "category": "reading",
    "text": "Khi căng, bạn dễ nói lan man và nhảy qua lại giữa nhiều chuyện.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "5b7218c767730aaeb5a31062bda4143fdfc3dfa2a39e4557566c4cffc2e956bb"
   },
   {
    "id": "insight.watch.mercury.cancer",
    "category": "reading",
    "text": "Khi căng, bạn dễ nghe một câu bình thường thành câu trách mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "12ea8c7824fab16b2ae10a5930d7952b9e2b9caed98f500e61121524808ad360"
   },
   {
    "id": "insight.watch.mercury.leo",
    "category": "reading",
    "text": "Khi căng, bạn dễ khó chịu nếu ý mình bị bỏ qua giữa đám đông.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a44efac5aac1979c95f9ea4ba990ae7b7febb095ddaf41a65d17ac87aef30004"
   },
   {
    "id": "insight.watch.mercury.virgo",
    "category": "reading",
    "text": "Khi căng, bạn dễ soi lỗi trong lời người khác và cả lời của mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "bddb797d8f372206f4766f6bb5fe9be35348181ebf2757ca6fe3a3e54ab72454"
   },
   {
    "id": "insight.watch.mercury.libra",
    "category": "reading",
    "text": "Khi căng, bạn dễ nói vòng vo để khỏi làm ai phật lòng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "ab3b4c7595ce5b71a3de51ea23d100a8ed31f18def2130dc6ad106bdb1d633f4"
   },
   {
    "id": "insight.watch.mercury.scorpio",
    "category": "reading",
    "text": "Khi căng, bạn dễ đoán ý xấu sau một tin nhắn ngắn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "2922f2757bd6a73424384378b40662abab30f73158b600a4d92953946f066a43"
   },
   {
    "id": "insight.watch.mercury.sagittarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ hứa nhanh hoặc nói quá lên so với điều mình làm được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "1b0ba278abe5fa92f86862ea5d8a7f4fb30903207abcd07819f667174ae382d7"
   },
   {
    "id": "insight.watch.mercury.capricorn",
@@ -12040,25 +12335,37 @@
    "id": "insight.watch.mercury.aquarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ tranh luận bằng lý lẽ mà bỏ qua cảm xúc người kia.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "8b9911c400206e03245bfeccb3418d30cc0dfdf84c43d0a6b454da33603a523d"
   },
   {
    "id": "insight.watch.mercury.pisces",
    "category": "reading",
    "text": "Khi căng, bạn dễ nói không rõ ý để tránh va chạm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "83cdf2972d46071b4efd9d6666cd9cc75fb24306c93fca72054e2ee138bd6734"
   },
   {
    "id": "insight.watch.venus.aries",
    "category": "reading",
    "text": "Khi căng, bạn dễ mất hứng nhanh nếu người kia trả lời chậm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "61a180bd2c561f97de3eeb7b1914c311e95739edc7409a159deca6c6a5d216e8"
   },
   {
    "id": "insight.watch.venus.taurus",
    "category": "reading",
    "text": "Khi căng, bạn dễ giữ chặt một mối quan hệ dù nó đã làm mình mệt.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "108e6953aa1e5bf205f836e4380c7b97ed83ea5b8e34d9c2198215e127e5be08"
   },
   {
    "id": "insight.watch.venus.gemini",
@@ -12070,13 +12377,19 @@
    "id": "insight.watch.venus.cancer",
    "category": "reading",
    "text": "Khi căng, bạn dễ cần người kia hỏi han nhiều hơn mà ngại nói ra.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "ac00c7f7a5f04a2fa349333c09976249c6ba4ad9b6a1278cd6a7876ab1ffb703"
   },
   {
    "id": "insight.watch.venus.leo",
    "category": "reading",
    "text": "Khi căng, bạn dễ giận dỗi khi người kia quên một dịp quan trọng với bạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "8f8f78cf16cb1d0a21e2f61065a6978b105e1227f052b5ffb22e3a9ae9a3efd6"
   },
   {
    "id": "insight.watch.venus.virgo",
@@ -12088,13 +12401,19 @@
    "id": "insight.watch.venus.libra",
    "category": "reading",
    "text": "Khi căng, bạn dễ chiều ý người kia rồi quên mình cũng có mong muốn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "b90bd3bff8aedeae81d010a2abff289a01a4c41ef5f35da8efa1c1e1bbc54fe8"
   },
   {
    "id": "insight.watch.venus.scorpio",
    "category": "reading",
    "text": "Khi căng, bạn dễ thử lòng người kia thay vì hỏi thẳng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "2dff00b6c9a2e359191f447449ded3e16a42bc49c68fcfc1f24aeec526d61b4c"
   },
   {
    "id": "insight.watch.venus.sagittarius",
@@ -12106,7 +12425,10 @@
    "id": "insight.watch.venus.capricorn",
    "category": "reading",
    "text": "Khi căng, bạn dễ giữ khoảng cách và ngại nói rằng mình cần được quan tâm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "abde30c734ac7d86676e21139efb06c49ff9328d11384cab54a52d1645451645"
   },
   {
    "id": "insight.watch.venus.aquarius",
@@ -12124,7 +12446,10 @@
    "id": "insight.watch.mars.aries",
    "category": "reading",
    "text": "Khi căng, bạn dễ nóng và nói ra điều chưa kịp nghĩ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "fce1dd95007cfd699fa5c0684e085a65a45ba1f66c2bf659b5d5c7bd23b243be"
   },
   {
    "id": "insight.watch.mars.taurus",
@@ -12136,7 +12461,10 @@
    "id": "insight.watch.mars.gemini",
    "category": "reading",
    "text": "Khi căng, bạn dễ bỏ dở nhiều việc cùng lúc.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "3f78801060205fb0e869d0d70a98678c0a1e66b7d5d3d5fee16f9bd953e6699d"
   },
   {
    "id": "insight.watch.mars.cancer",
@@ -12148,121 +12476,181 @@
    "id": "insight.watch.mars.leo",
    "category": "reading",
    "text": "Khi căng, bạn dễ tự ái nếu bị chỉnh trước mặt người khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "b65b52a1f5b9e29aa97c43c695d9ca5c2d81a5c4a495dcd5568dd9c9378e1d0c"
   },
   {
    "id": "insight.watch.mars.virgo",
    "category": "reading",
    "text": "Khi căng, bạn dễ ôm hết việc vì thấy người khác làm chưa kỹ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "1f775aa54568076fbb64861dbc48971ef2bedd1a5a0fc0aea4820f72d004eec5"
   },
   {
    "id": "insight.watch.mars.libra",
    "category": "reading",
    "text": "Khi căng, bạn dễ nói đồng ý rồi trong lòng vẫn bực.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "da8f2615f6d2510abb50ad76ff0902ecc3c94a9cae71269f8a7637d1a5a8cb19"
   },
   {
    "id": "insight.watch.mars.scorpio",
    "category": "reading",
    "text": "Khi căng, bạn dễ giữ cơn giận trong lòng rất lâu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "29a6f79bd72e35be982916c0d7ba0d9848428118c36f321c859b00e6af0c72c1"
   },
   {
    "id": "insight.watch.mars.sagittarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ hấp tấp hoặc nhận quá nhiều việc.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "9c36d8784ad3f6067e191fedf835fb70beb0d4e5f2206bd5135aabc65923efab"
   },
   {
    "id": "insight.watch.mars.capricorn",
    "category": "reading",
    "text": "Khi căng, bạn dễ làm quá sức và khắt khe với chính mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e3413b7c502cbcf8678269b31386a5802022cda1e3f27921f10d6a7edbc17f94"
   },
   {
    "id": "insight.watch.mars.aquarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ làm ngược lại chỉ vì không thích bị bảo phải làm gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "00c40e101e09833f170b26239b5f8b713422b9efb77604cfb56ec210a488dd41"
   },
   {
    "id": "insight.watch.mars.pisces",
    "category": "reading",
    "text": "Khi căng, bạn dễ trì hoãn và đợi tới phút chót mới làm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "33b7e5f00e91442baa8144e79046c8c4025e0a7bcb1f54d00a76fba772b89dcd"
   },
   {
    "id": "insight.watch.jupiter.aries",
    "category": "reading",
    "text": "Khi căng, bạn dễ nhận một cơ hội quá vội mà chưa xem kỹ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "7030df0255b53f3f49cb226c0c6a7d7757416ec5b7b50961f13b3b5f6d6215eb"
   },
   {
    "id": "insight.watch.jupiter.taurus",
    "category": "reading",
    "text": "Khi căng, bạn dễ nghĩ phải có đủ mọi thứ mới thấy yên tâm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "31a2429d7a7e2c9c76a22492daf5e889f90e661affca56837e30f9ce03d64f19"
   },
   {
    "id": "insight.watch.jupiter.gemini",
    "category": "reading",
    "text": "Khi căng, bạn dễ học nhiều thứ một lúc mà không đi sâu được cái nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "be4a50fb9211678f1b71d71a61715b9c861f3d09f2bd0f629bb3901bed95aea5"
   },
   {
    "id": "insight.watch.jupiter.cancer",
    "category": "reading",
    "text": "Khi căng, bạn dễ ngại rời khỏi chỗ quen dù có cơ hội tốt.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "da142270ea673f5a026f48491ff7cd32370097f2590fd8276314692cc8c9d42e"
   },
   {
    "id": "insight.watch.jupiter.leo",
    "category": "reading",
    "text": "Khi căng, bạn dễ hứa nhiều hơn sức mình để giữ hình ảnh.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "91255732ae45baada7bd1d9862879333992d79b3c77d7a6f3e2179e26cf62f8c"
   },
   {
    "id": "insight.watch.jupiter.virgo",
    "category": "reading",
    "text": "Khi căng, bạn dễ chờ thật hoàn hảo rồi mới dám bắt đầu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "b1e57d0ddfea98fdf10c6ad0507a828bff42cc93a7dada685d2b5c041e4e3215"
   },
   {
    "id": "insight.watch.jupiter.libra",
    "category": "reading",
    "text": "Khi căng, bạn dễ nhận lời quá nhiều người để không ai buồn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "dfdd55a222e32e3e88037f9922abb683809ed95d734bbe3d608082a49735f632"
   },
   {
    "id": "insight.watch.jupiter.scorpio",
    "category": "reading",
    "text": "Khi căng, bạn dễ nghi ngờ một cơ hội tốt vì sợ bị lừa.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "75e6829a2c5ed2dfa425c029609ebe3cba6c874cd78928e700df98b20a17f398"
   },
   {
    "id": "insight.watch.jupiter.sagittarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ ôm quá nhiều kế hoạch mà chưa xong cái nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "f0450afccded521cfec2a22048bf7d1202d5e68c1e03ab744129202be6bc395b"
   },
   {
    "id": "insight.watch.jupiter.capricorn",
    "category": "reading",
    "text": "Khi căng, bạn dễ nghĩ phải thật vất vả mới xứng đáng có kết quả.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d949f233481d763f7721411dbe46a48aa7e394bf90fb7fd5e38e5b4bcc56c96e"
   },
   {
    "id": "insight.watch.jupiter.aquarius",
    "category": "reading",
    "text": "Khi căng, bạn dễ bỏ qua lời khuyên vì muốn làm theo cách riêng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d0b553f6a06274f8e3f98159bc8d27edd0079370dc946130176deb771859fe44"
   },
   {
    "id": "insight.watch.jupiter.pisces",
    "category": "reading",
    "text": "Khi căng, bạn dễ tin người quá nhanh hoặc giúp quá sức mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "c0beebb5e198e0657a01f2e86246bbea2b5efa57a78675b7d7e190de771ef633"
   },
   {
    "id": "month.theme.work.sun",
@@ -12274,13 +12662,19 @@
    "id": "month.act.work.sun",
    "category": "reading",
    "text": "Viết ba dòng về việc bạn đã làm xong gần đây và gửi cho người cần biết.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "322845a0071dac1d40f1d693e4664ac7714c40b948b8bfb38f47924968e37890"
   },
   {
    "id": "month.say.work.sun",
    "category": "reading",
    "text": "Phần này mình đã làm xong, tháng tới mình muốn nhận thêm phần kia.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "135ff65cbddff8fa2134588805853e3e625a278c2e989f2cd1aece0d57772e30"
   },
   {
    "id": "month.theme.work.mercury",
@@ -12292,13 +12686,19 @@
    "id": "month.act.work.mercury",
    "category": "reading",
    "text": "Đọc lại một tin nhắn công việc quan trọng trước khi gửi, ghi rõ hạn và ai phụ trách.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "47d4ac3033f327fe8a66c3bee4cdb4a2a0d3e2284ae0cd8e5aaf42f78b434432"
   },
   {
    "id": "month.say.work.mercury",
    "category": "reading",
    "text": "Cho mình hỏi lại cho chắc: việc này cần xong trước hôm nào, và ai duyệt?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "863324a77bf617fbfd508ed81cd13a614bc7b7eec83d5667213cc6b55e5eabf7"
   },
   {
    "id": "month.theme.work.venus",
@@ -12310,13 +12710,19 @@
    "id": "month.act.work.venus",
    "category": "reading",
    "text": "Nhắn cảm ơn một đồng nghiệp đã giúp bạn, nói rõ họ giúp việc gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "9fcb5c46a0fc708aaf18dca3cc5fefdeefa1674953f60780c2ef5b1eea32f1b6"
   },
   {
    "id": "month.say.work.venus",
    "category": "reading",
    "text": "Cảm ơn bạn hôm trước đã gỡ giúp phần đó, nhờ vậy mình kịp hạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "53018473339d326f34fe2ac9802af456834df740130b423a031348383ee648f6"
   },
   {
    "id": "month.theme.work.mars",
@@ -12328,13 +12734,19 @@
    "id": "month.act.work.mars",
    "category": "reading",
    "text": "Chọn một việc đang dở, tách ra một bước làm được trong 30 phút và làm luôn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "61557f0792d169b7ae3c0cec0b51c748c19cdb330c932812fe71a1ac6a1f1279"
   },
   {
    "id": "month.say.work.mars",
    "category": "reading",
    "text": "Mình muốn xong phần này trước cuối tuần, bạn thấy chỗ nào cần kiểm thêm không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "3478f26afd627504d2a42b72fb61246aa0001ca0b7a2621d682af26e2fc18417"
   },
   {
    "id": "month.theme.work.jupiter",
@@ -12346,13 +12758,19 @@
    "id": "month.act.work.jupiter",
    "category": "reading",
    "text": "Ghi ra một việc bạn muốn được thử ở chỗ làm và hỏi người phụ trách cần chuẩn bị gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "833c6fd61b39252ff6386670f143930576cefde17000fe78b57de380df0f8fae"
   },
   {
    "id": "month.say.work.jupiter",
    "category": "reading",
    "text": "Mình muốn thử làm phần này, mình cần chuẩn bị gì để được giao?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e4be450bc0249966a3cdbd5613145a76a4f2eab2a22f6c5cc4420533621d590d"
   },
   {
    "id": "month.theme.work.saturn",
@@ -12364,13 +12782,19 @@
    "id": "month.act.work.saturn",
    "category": "reading",
    "text": "Ghi ra các việc bạn đang ôm, chọn một việc nhờ người khác hoặc xin dời hạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e60b2ada6df7252305c5c38ea314e66c59e94feeb87d34964ddfb3cc29fd71c9"
   },
   {
    "id": "month.say.work.saturn",
    "category": "reading",
    "text": "Mình đang có ba việc cùng hạn, bạn muốn mình làm việc nào trước?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "552e45e84cdc343a3b4612357cd235c6dc62942b7e9f7d3ae8eb1ca91ba87068"
   },
   {
    "id": "month.theme.work.moon",
@@ -12382,13 +12806,19 @@
    "id": "month.act.work.moon",
    "category": "reading",
    "text": "Làm việc khó nhất vào lúc trong ngày bạn thấy tỉnh nhất.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "5f0bbb1e2ea7603b1bfbbea56b741b0fd3af6d79d4a7188e9f9b463e92e78d9e"
   },
   {
    "id": "month.say.work.moon",
    "category": "reading",
    "text": "Hôm nay mình hơi đuối, mình làm phần chính trước rồi báo lại sau nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "88de267ff4e7105349ff86239bd6953abe09ff8a8b5745fbd60140309d87c93b"
   },
   {
    "id": "month.theme.money.sun",
@@ -12400,7 +12830,10 @@
    "id": "month.act.money.sun",
    "category": "reading",
    "text": "Ghi ra số tiền đang có và các khoản phải trả từ giờ tới cuối tháng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "bf9ec97c1f816df081973530cdb2dfcbafa17b15f732f34fb0c83112d01c25b7"
   },
   {
    "id": "month.say.money.sun",
@@ -12418,13 +12851,19 @@
    "id": "month.act.money.mercury",
    "category": "reading",
    "text": "Đọc lại một hóa đơn hoặc tin chuyển khoản gần đây, kiểm lại số tiền.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "34fd6e9819d63c49e89075a4592161d8b8cde4d5cc31575aef3ed450e50a6fd2"
   },
   {
    "id": "month.say.money.mercury",
    "category": "reading",
    "text": "Cho mình hỏi lại: khoản này đã gồm hết phí chưa?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "ec94d98097b9ed1befd8319e1cc6d59ce0cd608a66c44e57488f544ece22e463"
   },
   {
    "id": "month.theme.money.venus",
@@ -12442,7 +12881,10 @@
    "id": "month.say.money.venus",
    "category": "reading",
    "text": "Món này mình thích, để mình về xem lại tiền rồi quyết.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "23b6a04ee98e641bc7265b9d9e6cf87215792a66d9ef7ce296c1ef679a1626b5"
   },
   {
    "id": "month.theme.money.mars",
@@ -12454,13 +12896,19 @@
    "id": "month.act.money.mars",
    "category": "reading",
    "text": "Với khoản nào trên mức bạn tự đặt, chờ 24 giờ rồi mới trả tiền.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "4f90722205c332bfd717ca9b51c771784a0aa08632ea0a3340d2e29a4f4ef1be"
   },
   {
    "id": "month.say.money.mars",
    "category": "reading",
    "text": "Cho mình suy nghĩ tới mai rồi báo lại nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "799d89856c6f3722190818b8b16c361d07abfd0f7eb7f08ec7eeca55136ffae2"
   },
   {
    "id": "month.theme.money.jupiter",
@@ -12472,13 +12920,19 @@
    "id": "month.act.money.jupiter",
    "category": "reading",
    "text": "Ghi ra một cách kiếm thêm mà bạn làm được ngay với thời gian đang có.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "a8f5d89a8176887b40913b4c93b8e020bc3839529d937cb2421b787da9e75dfc"
   },
   {
    "id": "month.say.money.jupiter",
    "category": "reading",
    "text": "Mình nhận thêm phần việc này được không, và trả công thế nào?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e004a7436be892254ce08f14d757eaa9469ce7e4a12173bda6f9389da083c5be"
   },
   {
    "id": "month.theme.money.saturn",
@@ -12490,13 +12944,19 @@
    "id": "month.act.money.saturn",
    "category": "reading",
    "text": "Chia các khoản tháng này thành hai cột, bắt buộc và bớt được, rồi gạch một khoản ở cột sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "5d2cc0d1ff27b4263cfce8fe7cc443ea5cf4aa07ee7178695073313f7292fd27"
   },
   {
    "id": "month.say.money.saturn",
    "category": "reading",
    "text": "Tháng này mình đang bớt chi, lần này mình xin không tham gia nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "3cfd1b364e3dc76dc2d451f4cf2b34cf8fdaf94081d97e6f3806ec015d15bac0"
   },
   {
    "id": "month.theme.money.moon",
@@ -12508,13 +12968,19 @@
    "id": "month.act.money.moon",
    "category": "reading",
    "text": "Khi muốn mua lúc đang mệt, ghi món đó vào danh sách và xem lại sau hai ngày.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "a41d70f8b2308c4465df022ae3f29793e8dc56152249e9ad206c9f95decc5e81"
   },
   {
    "id": "month.say.money.moon",
    "category": "reading",
    "text": "Mình đang mệt nên chưa quyết, để mình xem lại sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "cf666ee521d3188779b7af2b2dab056b38d1831ed0221eea87abdd610ebdecbd"
   },
   {
    "id": "month.theme.love.sun",
@@ -12526,13 +12992,19 @@
    "id": "month.act.love.sun",
    "category": "reading",
    "text": "Viết ra một điều bạn muốn có trong mối quan hệ này, bằng một câu ngắn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "5b5e957a0249cadbe3b8c8d4e551879e2d5b3c1d1c64ca6a121c0bcb4d86a592"
   },
   {
    "id": "month.say.love.sun",
    "category": "reading",
    "text": "Mình muốn tụi mình gặp nhau đều hơn, bạn thấy sao?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "0b8c7535798bbb1799196602bfea5876297a64a437eb4a3a09bd7819d68fcb6f"
   },
   {
    "id": "month.theme.love.mercury",
@@ -12544,13 +13016,19 @@
    "id": "month.act.love.mercury",
    "category": "reading",
    "text": "Chuyện quan trọng thì hẹn gọi điện hoặc gặp nhau, đừng chỉ nhắn tin.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "8fb6167fc304b6bc41dae7a7fc6d7217c7375b9401eb6cb536752219155fab79"
   },
   {
    "id": "month.say.love.mercury",
    "category": "reading",
    "text": "Chuyện này mình muốn nói trực tiếp, tối nay bạn gọi được không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "0fdb40595f4267e6c3c7367d1e4ef138677147947c4c9fc4457a81c064868062"
   },
   {
    "id": "month.theme.love.venus",
@@ -12562,13 +13040,19 @@
    "id": "month.act.love.venus",
    "category": "reading",
    "text": "Rủ người bạn quý làm một việc nhỏ cùng nhau, như đi ăn hay đi dạo.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "6806e46d72d44e9b06ac0848b2c7fc506c630ea3159bf94722a4e6b586d015bf"
   },
   {
    "id": "month.say.love.venus",
    "category": "reading",
    "text": "Cuối tuần này mình đi ăn món bạn thích nhé?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "5a12a9a4e7e8025f88760d12e98c4c3c96a03ed8eccb3ca6e4b15f3fe152f1fc"
   },
   {
    "id": "month.theme.love.mars",
@@ -12580,13 +13064,19 @@
    "id": "month.act.love.mars",
    "category": "reading",
    "text": "Khi thấy mình bắt đầu nóng, xin dừng 15 phút rồi mới nói tiếp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "a37e47d78b28d4bd46f647a10811fb1be67118e57bb34e0c25d32ffa7353ca4b"
   },
   {
    "id": "month.say.love.mars",
    "category": "reading",
    "text": "Mình đang hơi nóng, cho mình 15 phút rồi mình nói tiếp nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "bd4509b39245ab0f2f81dd647e0cee981b685f2c21e35632ef665888b30091de"
   },
   {
    "id": "month.theme.love.jupiter",
@@ -12598,13 +13088,19 @@
    "id": "month.act.love.jupiter",
    "category": "reading",
    "text": "Nhận lời một buổi gặp mặt, hoặc rủ người ấy tới một chỗ hai người chưa đi bao giờ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "c9fe4e5f623a497875100f7098bca434b1ce0254af66daa2fe623d56c44cedba"
   },
   {
    "id": "month.say.love.jupiter",
    "category": "reading",
    "text": "Chỗ này mình chưa thử bao giờ, bạn đi cùng mình không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "bea072752913643566adf4ec15d660f27c31468c2096948b1a521ec0fb6c7e63"
   },
   {
    "id": "month.theme.love.saturn",
@@ -12616,13 +13112,19 @@
    "id": "month.act.love.saturn",
    "category": "reading",
    "text": "Chọn một chuyện hai người hay né, hẹn một lúc yên tĩnh để nói.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "d59e3178ea62426d37c807521b79da36250f6bf372096e67432fe67f3cac4bc3"
   },
   {
    "id": "month.say.love.saturn",
    "category": "reading",
    "text": "Mình muốn nói nghiêm túc một chuyện, khi nào bạn rảnh mình nói nhé?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "c5145fbf005c215f1cd4df805ffe826d5598e36c4b9ba5f1208ce189a738f094"
   },
   {
    "id": "month.theme.love.moon",
@@ -12634,13 +13136,19 @@
    "id": "month.act.love.moon",
    "category": "reading",
    "text": "Nói ra một điều nhỏ bạn cần khi buồn, như một cuộc gọi hay một cái ôm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "9eb18ae0aa3ad19b89fefe981b7fe707bc9bee34e394cc64e3be29362bb07a43"
   },
   {
    "id": "month.say.love.moon",
    "category": "reading",
    "text": "Hôm nay mình hơi buồn, bạn gọi cho mình một chút được không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "4fb67c3144463d58400615b27774b6b1d1068f1721c17dd6e50daf98d9c68619"
   },
   {
    "id": "month.theme.family.sun",
@@ -12652,13 +13160,19 @@
    "id": "month.act.family.sun",
    "category": "reading",
    "text": "Chọn một chuyện bạn đã quyết, nói với người nhà bằng một câu ngắn kèm lý do.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "d3b938a7e013005e643ed400e9a9b7c42b4b054fa9cbfee41bd88315a9f42078"
   },
   {
    "id": "month.say.family.sun",
    "category": "reading",
    "text": "Mình đã nghĩ kỹ chuyện này rồi, mọi người nghe mình nói hết đã nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "75add477716c620a7ed653580887b51734880af1d89c53febfb216f7ac92fb72"
   },
   {
    "id": "month.theme.family.mercury",
@@ -12670,13 +13184,19 @@
    "id": "month.act.family.mercury",
    "category": "reading",
    "text": "Gọi về nhà lúc cả hai bên đều rảnh, hỏi thăm người kia trước khi kể chuyện của mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e0503428f4b48300df729d0eddf33f8d6238339ba67382902eb4e2d0b819c68e"
   },
   {
    "id": "month.say.family.mercury",
    "category": "reading",
    "text": "Dạo này nhà mình thế nào? Mình gọi hỏi thăm chút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "9b960a84687be62b5473e993cf729e8e7b2ca0b265376e2586aabdc140861079"
   },
   {
    "id": "month.theme.family.venus",
@@ -12688,13 +13208,19 @@
    "id": "month.act.family.venus",
    "category": "reading",
    "text": "Rủ người nhà ăn chung một bữa, hoặc gửi một món nhỏ kèm lời nhắn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "df0d07522a5654f43e04fd71eaf6d1fb5cd893ba1df1dfea9f40a9f31ba9c4e0"
   },
   {
    "id": "month.say.family.venus",
    "category": "reading",
    "text": "Mình gửi chút quà, cả nhà dùng cho vui nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "57f058a8057bbb816f9a6a3a6871eb49b5f3f2270a60bd9f78f8a08cad725ed3"
   },
   {
    "id": "month.theme.family.mars",
@@ -12706,13 +13232,19 @@
    "id": "month.act.family.mars",
    "category": "reading",
    "text": "Khi câu chuyện bắt đầu to tiếng, xin dừng và hẹn nói lại vào lúc khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "fccb1b22ed3b956a7af638b9e7af4a15df3f5fe24b1cf6d5149279370fb8dfe4"
   },
   {
    "id": "month.say.family.mars",
    "category": "reading",
    "text": "Giờ ai cũng đang mệt, mình nói lại chuyện này sau bữa tối nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "ad3dd6d9da890afadb5bfaced8cdbe6f0f606df7df9f7b2bfc80590b22427f51"
   },
   {
    "id": "month.theme.family.jupiter",
@@ -12724,13 +13256,19 @@
    "id": "month.act.family.jupiter",
    "category": "reading",
    "text": "Hẹn một buổi gọi video hoặc về thăm, chọn trước một chuyện vui để kể.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "29a36655d8de803f739cf9b359e53b405cd90387c0178c17f40c1b6d8b4f9985"
   },
   {
    "id": "month.say.family.jupiter",
    "category": "reading",
    "text": "Cuối tuần này cả nhà gọi video một chút nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "a33619d94599279b875728cf40ac9b8acce1eb0fc61a7eb93cb9264669a08b41"
   },
   {
    "id": "month.theme.family.saturn",
@@ -12742,13 +13280,19 @@
    "id": "month.act.family.saturn",
    "category": "reading",
    "text": "Ghi ra các việc nhà bạn đang gánh, chọn một việc nhờ người khác cùng làm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "af3b02b650ecd49d6f3b8b13debaf84ff2b018c9102a44b1202f2ed3664f852c"
   },
   {
    "id": "month.say.family.saturn",
    "category": "reading",
    "text": "Việc này một mình mình lo không xuể, mình chia nhau mỗi người một phần nhé?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "eca4a42e00422e29619dc397f2936ba3c808f5ddba84cfc84c54105b58df5c89"
   },
   {
    "id": "month.theme.family.moon",
@@ -12760,13 +13304,19 @@
    "id": "month.act.family.moon",
    "category": "reading",
    "text": "Gọi cho một người trong nhà mà bạn thấy dễ nói chuyện nhất.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "6dafc7b1342f60fe9b8afd5205200ef634901c28fade861d377c7c0d5ffae58c"
   },
   {
    "id": "month.say.family.moon",
    "category": "reading",
    "text": "Mình nhớ nhà, gọi nói chuyện chút thôi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "d168fab8666ba345ab8856084d81a170936840126fd9b89f5f9830ff17dd6b49"
   },
   {
    "id": "month.theme.study.sun",
@@ -12778,13 +13328,19 @@
    "id": "month.act.study.sun",
    "category": "reading",
    "text": "Chọn một môn hoặc một bài quan trọng nhất tháng này và ghi ra vì sao nó quan trọng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "27213a4319c75d12b479043cd356f8f7c786761f9b25cccddad7a2e8a685a988"
   },
   {
    "id": "month.say.study.sun",
    "category": "reading",
    "text": "Mình muốn làm tốt phần này, bạn góp ý giúp mình chỗ nào cần sửa nhé?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "0bbe505f19836bfb9650e5eabcf7f750adfaac888514f904bad5796610d8257f"
   },
   {
    "id": "month.theme.study.mercury",
@@ -12796,13 +13352,19 @@
    "id": "month.act.study.mercury",
    "category": "reading",
    "text": "Ghi ra một chỗ bạn chưa hiểu và hỏi thầy cô hoặc bạn học ngay trong tuần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "458ce728ce56988df7d75533864944cb1a2e34db622fcc028ac609d99ab8b440"
   },
   {
    "id": "month.say.study.mercury",
    "category": "reading",
    "text": "Em chưa rõ phần này, thầy cô cho em thêm một ví dụ được không ạ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "5d23e2ac9e4044986482302e87b9d014f32308953aafba88087fadc08f64649e"
   },
   {
    "id": "month.theme.study.venus",
@@ -12814,13 +13376,19 @@
    "id": "month.act.study.venus",
    "category": "reading",
    "text": "Rủ một người bạn ôn chung một buổi, hoặc dọn gọn góc học của bạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "39f9a6180cd4c083a9daf1ceecd29897a8398887bd023713d345940fa8e201ec"
   },
   {
    "id": "month.say.study.venus",
    "category": "reading",
    "text": "Tối nay mình ôn chung một tiếng nhé, mỗi đứa giảng một phần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "aa326e62b860b7e16ecc18dc7ac8bfcfa0a1582f1bb545cfe43f6f2f438c641f"
   },
   {
    "id": "month.theme.study.mars",
@@ -12832,13 +13400,19 @@
    "id": "month.act.study.mars",
    "category": "reading",
    "text": "Chia bài lớn nhất thành các phần 30 phút và làm phần đầu tiên hôm nay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "c44c4b6b71bfeedaca474948b3576b8877e5f0447370f3adbda96c123243a7f3"
   },
   {
    "id": "month.say.study.mars",
    "category": "reading",
    "text": "Phần này mình làm, phần kia bạn làm, tối mai mình ghép lại nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "a6f6d485924327b388d8c6bb42af931fb1dbb3e463bc06ae08e18afb2dec3993"
   },
   {
    "id": "month.theme.study.jupiter",
@@ -12850,13 +13424,19 @@
    "id": "month.act.study.jupiter",
    "category": "reading",
    "text": "Dành 20 phút tìm hiểu một khóa học hoặc một hướng bạn quan tâm, ghi lại một điều cần hỏi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "69b4db30cea4f8284c2153d7027224f858ec1a1ed60f699eadc539997e2cc67f"
   },
   {
    "id": "month.say.study.jupiter",
    "category": "reading",
    "text": "Em muốn tìm hiểu thêm hướng này, thầy cô gợi ý giúp em nên bắt đầu từ đâu ạ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "0e5d6f98efe5ac09cb4b2e60ec8e1d7d58f9e815ebdf21a22383dba134085499"
   },
   {
    "id": "month.theme.study.saturn",
@@ -12868,13 +13448,19 @@
    "id": "month.act.study.saturn",
    "category": "reading",
    "text": "Lập lịch ôn cho hai tuần tới, mỗi ngày một phần nhỏ, rồi dán ở chỗ dễ thấy.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "a4d9e012e3904b7f44926f5a5e87bd7868fb811d7d0ff61eaa3ebc9fbe4d5941"
   },
   {
    "id": "month.say.study.saturn",
    "category": "reading",
    "text": "Tối nay mình học tới chín giờ, xong mình trả lời bạn nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "774da67451c8977e1a74da88981ca643c0f584ff42c241a5a8609bc507fc3fe3"
   },
   {
    "id": "month.theme.study.moon",
@@ -12886,13 +13472,19 @@
    "id": "month.act.study.moon",
    "category": "reading",
    "text": "Hôm nào thấy đuối, chỉ cần ôn 15 phút phần dễ nhất.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "8fb91db98a1e2edfe463bfd8b4fd234d3bac12234b7920e09192873d1feda264"
   },
   {
    "id": "month.say.study.moon",
    "category": "reading",
    "text": "Hôm nay mình hơi mệt, mình ôn nhẹ rồi nghỉ sớm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "2d0bfa25012b45d56f7b1ebf285b408aba51e7cabf4ab6668fb4fab5a551f0f1"
   },
   {
    "id": "month.theme.mind.sun",
@@ -12904,13 +13496,19 @@
    "id": "month.act.mind.sun",
    "category": "reading",
    "text": "Dành 20 phút trong tuần cho một việc chỉ để bạn vui, không vì ai.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "16c43ced5a986fa9d4ca63b18c87d3952fd4b426a5be683ef6d51874903b6d14"
   },
   {
    "id": "month.say.mind.sun",
    "category": "reading",
    "text": "Tối nay mình có việc riêng, mai mình trả lời nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "9bc71037b42345f8a12d7fecedbf6e651b87a7919f7eb61511fa59d0f7d31f40"
   },
   {
    "id": "month.theme.mind.mercury",
@@ -12922,13 +13520,19 @@
    "id": "month.act.mind.mercury",
    "category": "reading",
    "text": "Viết ra điều đang làm bạn nghĩ nhiều, rồi ghi một bước nhỏ bạn làm được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "10704660c686bc9b2122e04d5b9fd2e9279855ecfa33953022c4279abe1af792"
   },
   {
    "id": "month.say.mind.mercury",
    "category": "reading",
    "text": "Dạo này mình nghĩ nhiều quá, mình kể bạn nghe chút được không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "1cea171d5777dedcc74846702478124972411e04fa11df99100aae8ae89c93f4"
   },
   {
    "id": "month.theme.mind.venus",
@@ -12940,13 +13544,19 @@
    "id": "month.act.mind.venus",
    "category": "reading",
    "text": "Làm một việc nhỏ khiến bạn dễ chịu mà không phải tiêu nhiều tiền.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "fc44580d37b2336332cdfb169a43db8020ebc26a9677af9dd49cdd03b121409f"
   },
   {
    "id": "month.say.mind.venus",
    "category": "reading",
    "text": "Mình muốn đi dạo một chút, bạn đi cùng không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "8a7b5a0791407c8dfb5bf02ebd95e459bc88680f6443f7981a52d6509413594f"
   },
   {
    "id": "month.theme.mind.mars",
@@ -12958,13 +13568,19 @@
    "id": "month.act.mind.mars",
    "category": "reading",
    "text": "Khi thấy bực, đi bộ nhanh hoặc vận động 15 phút trước khi trả lời ai.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "21c2bc414bd228be3d3cdd1145cf96611b1af014a93de4bda99220edac397318"
   },
   {
    "id": "month.say.mind.mars",
    "category": "reading",
    "text": "Mình đang bực, để mình bình tĩnh rồi nói chuyện sau nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "f3caefa5228c8bea4962c38ac3ffb0fbbfc41db98086636ac8d72ec867130cb9"
   },
   {
    "id": "month.theme.mind.jupiter",
@@ -12976,13 +13592,19 @@
    "id": "month.act.mind.jupiter",
    "category": "reading",
    "text": "Kể chuyện đang làm bạn lo cho một người bạn tin, hỏi họ nhìn từ ngoài thấy thế nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "bc6a72fe168b4c1d2a1911ad0737b7ac368e51e1ce51ee3945f390e5fc177e01"
   },
   {
    "id": "month.say.mind.jupiter",
    "category": "reading",
    "text": "Mình kể bạn nghe chuyện này, bạn nhìn từ ngoài thấy thế nào?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "cf811449484c8bd9b7e6756cee8760cc24b9f76040a96323cb954e80025c35f6"
   },
   {
    "id": "month.theme.mind.saturn",
@@ -12994,13 +13616,19 @@
    "id": "month.act.mind.saturn",
    "category": "reading",
    "text": "Chọn một buổi trong tuần không nhận thêm việc gì, chỉ để nghỉ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "02ed84160f4e116d958f491edb1d3f4ca685a9b6b28420f989da35c3a1c08498"
   },
   {
    "id": "month.say.mind.saturn",
    "category": "reading",
    "text": "Tuần này mình kín lịch rồi, mình hẹn lại dịp khác nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "b86e87b2e54b444caf33d144a43fb0fb2064411bf22df92529d14c75c7260d76"
   },
   {
    "id": "month.theme.mind.moon",
@@ -13012,7 +13640,10 @@
    "id": "month.act.mind.moon",
    "category": "reading",
    "text": "Mỗi tối ghi một dòng: hôm nay mình thấy thế nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "4b5ad47fa19097b464e0e540737cc8ef35052777bbe49d3b7409af1b3ad3cf6a"
   },
   {
    "id": "month.say.mind.moon",
@@ -13024,7 +13655,10 @@
    "id": "month.line.disclaimer",
    "category": "reading",
    "text": "Đây là một góc nhìn để bạn tự quyết, không phải điều chắc chắn sẽ xảy ra.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "bb8e4a0bba052b134be539fc3b10aebf6ec6efe5bb27f3700e5b4c992194ce4f"
   },
   {
    "id": "month.line.window",
@@ -13036,67 +13670,100 @@
    "id": "month.preset.work.hard_talk.ask",
    "category": "reading",
    "text": "Làm sao nói chuyện khó với sếp?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "5052a6f732846bfaa02f020f8b0a1692a8f28b28bc42785a881729f7f09c211c"
   },
   {
    "id": "month.preset.work.hard_talk.tip",
    "category": "reading",
    "text": "Hẹn sếp một lúc riêng, nói một chuyện chính và nói rõ bạn cần sếp giúp gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "44d3e5bb2d9727b7ea2ab0dc74b22ce17bd5b881dc6f03101f1dd1211db3c4dd"
   },
   {
    "id": "month.preset.work.too_much.ask",
    "category": "reading",
    "text": "Việc dồn nhiều quá, nên làm việc nào trước?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "3360777dd5180d5ab244319f50d26ef417bd7d4395071b17369a7d5e5d13ea8f"
   },
   {
    "id": "month.preset.work.too_much.tip",
    "category": "reading",
    "text": "Viết hết việc ra giấy, khoanh ba việc gấp nhất rồi làm việc nhỏ nhất trước.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "b62ba5314af1896c0d7911b770874544df01464123f510234415197069e72f98"
   },
   {
    "id": "month.preset.work.shifts.ask",
    "category": "reading",
    "text": "Tăng ca, đổi ca liên tục, giữ sức thế nào?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "10664ec6e7f451d37498de460e09dba05d8f25871128f7c02dcacf290c2ca850"
   },
   {
    "id": "month.preset.work.shifts.tip",
    "category": "reading",
    "text": "Giữ giờ ngủ đều nhất có thể, ăn bữa chính trước ca và để sẵn chai nước bên cạnh.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "3039a8633649e439c0b3932d70136a717d9c23ec30d82e86016458ad7619178f"
   },
   {
    "id": "month.preset.money.month_end.ask",
    "category": "reading",
    "text": "Cuối tháng hết tiền, xoay sao cho đỡ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e65aab9c619e49bf4a0c137151cd9250b134c3068c6fc695381e6061d71bf1ad"
   },
   {
    "id": "month.preset.money.month_end.tip",
    "category": "reading",
    "text": "Ghi số tiền còn lại, chia đều cho số ngày tới lúc có tiền và lo tiền ăn trước.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "26f57de00c34e9b300b255dd56a7f87a80463f9e7e7847bc7407f2e32dbd85e2"
   },
   {
    "id": "month.preset.money.ask_back.ask",
    "category": "reading",
    "text": "Nhắc người khác trả tiền sao cho khỏi mất lòng?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "8e042a771a7bd620b38a68e6e1ee7bbc42c303a4bbaf5525fccc18958b07a83b"
   },
   {
    "id": "month.preset.money.ask_back.tip",
    "category": "reading",
    "text": "Nhắn ngắn, nói rõ số tiền và hẹn một ngày trả. Hỏi lại tiền của mình thì không cần xin lỗi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "9e19e9afbf4a0b487c15c65aa691526f0a4f0ae6ed6c8e821bc26e497243775e"
   },
   {
    "id": "month.preset.money.say_no.ask",
    "category": "reading",
    "text": "Bạn rủ đi ăn mà mình đang kẹt tiền, từ chối sao?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "79c174d4bb87ecc8823cbdd26decf8444a241dfef06001fb4ed83a8579f50709"
   },
   {
    "id": "month.preset.money.say_no.tip",
@@ -13108,73 +13775,109 @@
    "id": "month.preset.love.closer.ask",
    "category": "reading",
    "text": "Làm sao để hai người gần nhau hơn?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "b8ca8b08f90bdbfe32edbbb3412c326749da98d5b1c407fd73b5260708541174"
   },
   {
    "id": "month.preset.love.closer.tip",
    "category": "reading",
    "text": "Mỗi tối dành mười lăm phút cất điện thoại, hỏi người kia hôm nay có chuyện gì vui.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "c942f6bf5c05fc02f956a413f2995604d478e7eefdd1d9062603b4e847ba363b"
   },
   {
    "id": "month.preset.love.say_tired.ask",
    "category": "reading",
    "text": "Nói với người thương là mình mệt sao cho khỏi cãi?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "a76b8108c93e6630f7df6f8c2dc9241470c9d8b96a36306a34f18c73e077936b"
   },
   {
    "id": "month.preset.love.say_tired.tip",
    "category": "reading",
    "text": "Nói về mình trước, như \"Dạo này mình mệt\", rồi nói một việc cụ thể bạn muốn người kia phụ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "d88f314038ba8085aee5ceba492d974a5316a626714d51a26165b1e0905ef2b8"
   },
   {
    "id": "month.preset.love.far.ask",
    "category": "reading",
    "text": "Người thương ở xa, ít nhắn, mình nên nói gì?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "3997b2ba606bdb2c8679292909bcd13a760003f9ad13a0e24e7fec9cde6cf63e"
   },
   {
    "id": "month.preset.love.far.tip",
    "category": "reading",
    "text": "Hỏi nhẹ dạo này người kia bận gì, rồi hẹn một giờ gọi nhau cố định mỗi tuần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "ad07b64f62d5fe49091162dd503f4bed866166be4ce5a3d9a62bd37f036d9367"
   },
   {
    "id": "month.preset.family.parents_ask.ask",
    "category": "reading",
    "text": "Bố mẹ hỏi chuyện điểm, việc làm, trả lời sao?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "53b48e4ada74b991953d431685551633edcd3ee71b462115c55d97c9b951828a"
   },
   {
    "id": "month.preset.family.parents_ask.tip",
    "category": "reading",
    "text": "Kể một việc bạn đang làm được, rồi nói bước tiếp theo của bạn trong một câu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "acb0f300f438e2ede5a5cd6f16da4cefc3fac70ce64c99138bfaa8fd3f14a6db"
   },
   {
    "id": "month.preset.family.my_path.ask",
    "category": "reading",
    "text": "Nói với bố mẹ về con đường mình chọn thế nào?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "de75d3cdd4494656ede8110856195978eb74eae1e296218e5f1eab108b8daec1"
   },
   {
    "id": "month.preset.family.my_path.tip",
    "category": "reading",
    "text": "Chuẩn bị ba ý: bạn chọn gì, vì sao, bạn tự lo được phần nào. Nói lúc cả nhà đang rảnh.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "8fe9ff26e9e8461b0e70860dce4ec08ac0cb6a2f9cd5d64934cfb9e77f806bda"
   },
   {
    "id": "month.preset.family.compare.ask",
    "category": "reading",
    "text": "Bố mẹ hay so mình với người khác, nói sao?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "87c9aaa840fc8b34d427108e82c7e4cb70d2e2d4bf71089d799b2e2c8c517a1c"
   },
   {
    "id": "month.preset.family.compare.tip",
    "category": "reading",
    "text": "Nói nhẹ nhàng rằng bị so làm bạn nản, rồi kể bố mẹ nghe bạn đang cố gắng chuyện gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "32c4e045cfe7fca46801f71e96532f9546ca55f8402eb11d790d86751552f36f"
   },
   {
    "id": "month.preset.study.many_exams.ask",
@@ -13186,13 +13889,19 @@
    "id": "month.preset.study.many_exams.tip",
    "category": "reading",
    "text": "Xếp môn thi trước lên đầu, mỗi buổi ôn một môn chính và dành mười phút xem lại môn khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "cf83e95db5449045181acb16bbf5266f32038abd88db41b7722fc3f162e528db"
   },
   {
    "id": "month.preset.study.exam_energy.ask",
    "category": "reading",
    "text": "Mùa thi mệt quá, giữ sức thế nào?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "95ae678d4a40633fa04bb09e229142d43f5da1556b67110a60d71b17148eb45e"
   },
   {
    "id": "month.preset.study.exam_energy.tip",
@@ -13204,61 +13913,247 @@
    "id": "month.preset.study.start_project.ask",
    "category": "reading",
    "text": "Đồ án chưa có ý, bắt đầu từ đâu?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "7d4dcc21c40bb5872f034be322b593fd693ccf6695ad74f65bad22f7a4f41e77"
   },
   {
    "id": "month.preset.study.start_project.tip",
    "category": "reading",
    "text": "Xem lại ba bài mẫu bạn thích, ghi điều bạn thích ở mỗi bài, rồi chọn một hướng làm thử.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e2faaf06f836d553dc19ef163ae3d1ba385df01f121df5d712151a2044e11e21"
   },
   {
    "id": "month.preset.mind.homesick.ask",
    "category": "reading",
    "text": "Nhớ nhà quá, làm gì cho đỡ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e8c4a1c661bf899f053d4d1c4915b07528a01a5498240ba61542aaff89bff6df"
   },
   {
    "id": "month.preset.mind.homesick.tip",
    "category": "reading",
    "text": "Gọi video cho nhà mười phút, rồi ra ngoài đi bộ hoặc nấu một món quen ở nhà.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "17f87cf30b6e9441860c942edf75f532dd3f0ee75eab8b9bb13f4d0ff063ed21"
   },
   {
    "id": "month.preset.mind.sleep.ask",
    "category": "reading",
    "text": "Thức khuya hoài, làm sao ngủ sớm hơn?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "5acded50bb2053a11df62118396cbe0d86fd44616596a112da5d4778ecfdcb76"
   },
   {
    "id": "month.preset.mind.sleep.tip",
    "category": "reading",
    "text": "Tối nay để điện thoại xa giường trước giờ ngủ nửa tiếng. Sớm hơn hôm qua một chút là được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "9d2d7a5c2a6b807adfa5cd0e15ee60ccbbc6c464c699db9233377f645cbef152"
   },
   {
    "id": "month.preset.mind.heavy.ask",
    "category": "reading",
    "text": "Mấy hôm nay nặng lòng, làm gì cho nhẹ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "01878a60fc9f0b358122966d7183a7a555ffcaf52a5522a37bc7dd4ebd7c1ec3"
   },
   {
    "id": "month.preset.mind.heavy.tip",
    "category": "reading",
    "text": "Viết ra điều đang làm bạn nặng lòng, kể cho một người bạn tin, và đi ngủ sớm một tối.",
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "e1604387ef771bba4339ca7aa2ec7a5798ac3989da5f302c0484367317f8bd35"
+  },
+  {
+   "id": "month.ui.entry",
+   "category": "reading",
+   "text": "Hỏi về tháng này",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.intro",
+   "category": "reading",
+   "text": "Chọn một chuyện bạn đang lo. Lá trả lời theo lá số của bạn và các hành tinh trong tháng.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.topic_heading",
+   "category": "reading",
+   "text": "Bạn muốn hỏi chuyện gì?",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_theme",
+   "category": "reading",
+   "text": "Tháng này của bạn ở chuyện này",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_act",
+   "category": "reading",
+   "text": "Có thể làm ngay",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_say",
+   "category": "reading",
+   "text": "Có thể nói",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.window_button",
+   "category": "reading",
+   "text": "Xem lúc nào dễ hơn",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.window_label",
+   "category": "reading",
+   "text": "Khoảng dễ hơn",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.window_none",
+   "category": "reading",
+   "text": "Tháng này Lá chưa thấy khoảng nào dễ hơn hẳn. Bạn cứ làm lúc nào thấy tiện.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.save",
+   "category": "reading",
+   "text": "Lưu",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.saved",
+   "category": "reading",
+   "text": "Đã lưu",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.saved_heading",
+   "category": "reading",
+   "text": "Câu đã lưu",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.saved_empty",
+   "category": "reading",
+   "text": "Bạn chưa lưu câu nào.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.delete",
+   "category": "reading",
+   "text": "Xóa",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.change_topic",
+   "category": "reading",
+   "text": "Chọn mảng khác",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.try_label",
+   "category": "reading",
+   "text": "Thử",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.reminder_toggle",
+   "category": "reading",
+   "text": "Nhắc mình đầu tuần trên Trang chủ",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.reminder_home",
+   "category": "reading",
+   "text": "Đầu tuần rồi. Xem tháng này của bạn trong Khám phá.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.error",
+   "category": "reading",
+   "text": "Lá chưa trả lời được lúc này. Bạn thử lại sau nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.answer_changed",
+   "category": "reading",
+   "text": "Câu trả lời vừa đổi. Bạn đọc lại rồi bấm Lưu nếu vẫn muốn giữ.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.load_error",
+   "category": "reading",
+   "text": "Chưa tải được. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.delete_error",
+   "category": "reading",
+   "text": "Chưa xóa được. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.retry",
+   "category": "reading",
+   "text": "Thử lại",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.preset_heading",
+   "category": "reading",
+   "text": "Hoặc chọn một câu hỏi có sẵn",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.part_tip",
+   "category": "reading",
+   "text": "Với câu này",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.more_presets",
+   "category": "reading",
+   "text": "Câu hỏi khác về chuyện này",
    "status": "pending"
   },
   {
    "id": "lighter.slow.missing-context.01",
    "category": "reading",
    "text": "Đọc lại tin nhắn một lần nữa thật chậm, trước khi đoán ý người gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "f4c60b6ac8ef3a113133a6288416c45eccfd02a4774041797812b914aeb0ac89"
   },
   {
    "id": "lighter.slow.too-many-open-loops.01",
    "category": "reading",
    "text": "Ngồi yên một phút rồi mới mở thêm việc mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "151a984066dd9ee4817e3fe9a0d698e5255ba523628119f6b7358f8e1e3264ee"
   },
   {
    "id": "lighter.slow.changed-plan.01",
@@ -13282,13 +14177,19 @@
    "id": "lighter.slow.decision-fatigue.01",
    "category": "reading",
    "text": "Ghi quyết định đó ra giấy, đợi năm phút rồi mới chọn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "04190eb3e03808a175ed29b0556871dc33a1cca57696732937546c3c93aa2fe3"
   },
   {
    "id": "lighter.slow.perfect-before-start.01",
    "category": "reading",
    "text": "Đọc lại bản nháp một lần thật chậm, không sửa chữ nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "21916c3dfbb9dd9de92ca260a9566ea744ff21483f8be30f1a7b8d09fc113472"
   },
   {
    "id": "lighter.slow.group-pressure.01",
@@ -13300,7 +14201,10 @@
    "id": "lighter.slow.avoid-small-conflict.01",
    "category": "reading",
    "text": "Thở chậm năm hơi trước khi nói điều làm bạn khó chịu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "31afa05bb20d2dd9b32589bdc372bbef5e590f1ddcf76fe0f60f883f9340d73b"
   },
   {
    "id": "lighter.slow.defend-old-choice.01",
@@ -13312,13 +14216,19 @@
    "id": "lighter.slow.capacity-before-agreement.01",
    "category": "reading",
    "text": "Khi có người nhờ, hẹn trả lời sau năm phút thay vì nhận ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "1c2cb68745d8410c3f616ad786ab46384ac3b730ad36f58fdbaf0fb7e54ce7c0"
   },
   {
    "id": "lighter.slow.quick-reply.01",
    "category": "reading",
    "text": "Đợi mười phút rồi mới gửi câu trả lời đang gõ dở.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-01",
+   "digest": "4ee400394a61b1fb3e8c84fca26d56998912baed3621f4f24a1b5c08ce22214b"
   },
   {
    "id": "lighter.slow.repair-reply.01",
@@ -13594,6 +14504,12 @@
    "id": "situation.pair.moon-venus.tense",
    "category": "reading",
    "text": "Bạn dễ chiều ý người khác rồi quên hỏi mình đang cần gì.",
+   "status": "pending"
+  },
+  {
+   "id": "tarot.core.general.swords-7",
+   "category": "reading",
+   "text": "có một điều chưa được nói rõ, và nói ra có thể giúp chuyện nhẹ hơn",
    "status": "pending"
   },
   {
@@ -14118,6 +15034,5 @@
    "text": "Không muốn thì bạn cứ đóng trang. Lá không báo cho người mời là bạn đã mở link.",
    "status": "pending"
   }
- ],
- "version": "copy-registry/v1"
+ ]
 }
