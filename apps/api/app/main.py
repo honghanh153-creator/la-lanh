@@ -47,6 +47,7 @@ from app.domains.identity.service import OwnerIdentityService
 from app.domains.la_chung.service import LaChungService
 from app.domains.matching.postgres import PostgresMatchingRepository
 from app.domains.matching.service import MatchingService
+from app.domains.month_answer.saved import PostgresSavedMonthAnswers
 from app.domains.mood.postgres import PostgresMoodRepository
 from app.domains.mood.service import MoodService
 from app.domains.radar.service import RadarService
@@ -291,6 +292,9 @@ def create_app(
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
                 )
             )
+            app.state.saved_month_answers = PostgresSavedMonthAnswers(
+                database.sessions, envelope, erasure_journal
+            )
             app.state.saved_note_service = SavedNoteService(
                 PostgresSavedNoteRepository(database.sessions, envelope, erasure_journal),
                 daily_service,
@@ -314,6 +318,8 @@ def create_app(
                         resolved_settings.guest_hash_key.get_secret_value().encode()
                     ),
                     daily_variety_from=resolved_settings.daily_variety_from,
+                    daily_topic_schedule_from=resolved_settings.daily_topic_schedule_from,
+                    daily_date_only_sky_from=resolved_settings.daily_date_only_sky_from,
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
                 )
         try:

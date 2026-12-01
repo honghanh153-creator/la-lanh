@@ -13,7 +13,7 @@
 // Windows: 23:00–23:29 judges day D provisionally; the first tick 00:00–09:59 of D+1 finalizes D.
 // Usage: node scripts/collab-audit-night.mjs --date YYYY-MM-DD [--final] [--no-post]
 //        node scripts/collab-audit-night.mjs --baseline 2026-11-11..2026-11-13 [--no-post]   (L23)
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -24,6 +24,8 @@ import { groupExec } from './collab-heal.mjs';
 import { auditReserve, collectFacts, keepDayM4, dayRange, experimentDir, logsStart, readOutputs, receipt, unmeasured, withJudgement } from './collab-audit.mjs';
 import { agentMarker, assertAgentBody, clean, codexDailyCap, dayCap, dayStatePath, integration, makeGh, readJson, repo, reviewState, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
+import { agentsPath, cancelCall, noteCallResult, parseResetAt, reserveCall } from './collab-agents.mjs';
+import { applyOnce } from './collab-writer.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const root = join(here, '..');
@@ -285,7 +287,7 @@ export function runAuditCodex(prompt, { run = groupExec, timeoutMs = 20 * 60000 
       '--output-schema', schemaPath, '-o', outPath, '--color', 'never', '-'], { input: prompt, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
     const text = `${error.stdout ?? ''}\n${error.stderr ?? ''}\n${error.message ?? ''}`;
-    return { status: isLimit(text) ? 'limit' : 'error', error: clean(text.trim().split('\n').slice(-3).join(' '), 300) };
+    return { status: isLimit(text) ? 'limit' : 'error', error: clean(text.trim().split('\n').slice(-3).join(' '), 300), untilMs: parseResetAt(text) };
   }
   try { return { status: 'ok', out: JSON.parse(readFileSync(outPath, 'utf8')) }; }
   catch (error) { return { status: 'error', error: `kết quả Codex không đọc được: ${reason(error)}` }; }
@@ -356,7 +358,7 @@ const defaultLock = () => { mkdirSync(stateDir, { recursive: true }); return acq
 // The tick's entry. Returns { status } and never throws for an expected stop.
 export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditWindow(now), dir = experimentDir, lock = defaultLock,
   codex = prompt => runAuditCodex(prompt), outputs = () => readOutputs(), lessons = null, disagreements = null, issue = null, post = true,
-  clock = () => new Date(), cap = codexDailyCap, purpose = 'audit', recordFound = recordFoundDefault } = {}) {
+  clock = () => new Date(), cap = codexDailyCap, purpose = 'audit', recordFound = recordFoundDefault, agentsFile = agentsPath(), newInvocation = randomUUID, save = saveRecord, count = applyOnce } = {}) {
   if (!window) return { status: 'idle' };
   const { date, final } = window;
   const existing = readRecord(date, dir);
@@ -382,6 +384,7 @@ export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditW
     const outs = (() => { try { return outputs(); } catch (error) { outsError = error; return null; } })();
     let record = existing;
     let ran = false;
+    let codexFailed = false;
     if (!attempted || (final && !existing.final)) {
       const facts = collectFacts({ date, gh, now, outputs: () => { if (outsError) throw outsError; return outs; }, day: () => dayState, lessons: lessons ? () => lessons(date) : null, disagreements });
       facts.final = final;
@@ -399,18 +402,36 @@ export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditW
         // An owner grant for the day raises every cap by the same amount (the reserve stays).
         else if ((counts.codexRuns ?? 0) >= cap + dayCap(counts) - codexDailyCap) judgement = { final, retry: true, inputDigest: digest, judgedAt: clock().toISOString(), missing: `hết lượt Codex (${counts.codexRuns ?? 0}/${dayCap(counts)}${cap < codexDailyCap ? `, ${codexDailyCap - cap} lượt giữ cho soát đêm` : ''})` };
         else {
+          // #949 r1 (C4): the slot is reserved under the agents lock; a kept limit calls nothing.
+          const slot = reserveCall('codex', { path: agentsFile, nowMs: clock().getTime() });
+          if (!slot.ok) return { status: 'limit', date, reason: slot.reason };
+          // #949 r2 (N1): every real call has its own id, so two calls on the same evidence (a retry after
+          // the record failed to save) are counted twice, as they were made twice.
+          // #949 r3 (N1 writer busy): the call is counted through the host writer BEFORE Codex starts.
+          // A busy writer stops here with no call, so a retry never makes a second call that only one
+          // count covers. A limit answer was not a run: its count is taken back under its own key.
+          const invocation = newInvocation();
+          const key = `audit:${purpose}:${date}:${digest}:${invocation}`;
+          const runs = purpose === 'baseline' ? 'baselineRuns' : countDay === date ? 'auditRuns' : null;
+          const change = by => fresh => ({ ...fresh, codexRuns: Math.max(0, (fresh.codexRuns ?? 0) + by), ...(runs ? { [runs]: Math.max(0, (fresh[runs] ?? 0) + by) } : {}) });
+          const counted = count(dayStatePath(countDay), key, change(1), { fallback: counts, waitMs: 60000 });
+          // #949 r4: no call is made, so the reset probe reserved above is given back (only if still ours).
+          if (!['applied', 'duplicate'].includes(counted?.status)) { cancelCall(slot, { path: agentsFile }); return { status: 'busy', date, reason: 'chưa ghi được lượt Codex vào trạng thái ngày; chưa gọi Codex' }; }
           const result = codex(buildPrompt(evidence));
-          if (result?.status === 'limit') return { status: 'limit', date };
+          noteCallResult('codex', { ok: result?.status === 'ok', limited: result?.status === 'limit', reason: result?.error ?? '', untilMs: result?.untilMs, slot, path: agentsFile, nowMs: clock().getTime() });
+          if (result?.status === 'limit') {
+            // Taking the count back may itself meet a busy writer; then the day keeps one count too many (the safe side of the cap).
+            count(dayStatePath(countDay), `${key}:limit`, change(-1), { fallback: counts, waitMs: 60000 });
+            return { status: 'limit', date };
+          }
           ran = true;
-          const fresh = readJson(dayStatePath(countDay), counts);
-          const tag = purpose === 'baseline' ? { baselineRuns: (fresh.baselineRuns ?? 0) + 1 } : countDay === date ? { auditRuns: (fresh.auditRuns ?? 0) + 1 } : {};
-          writeJson(dayStatePath(countDay), { ...fresh, codexRuns: (fresh.codexRuns ?? 0) + 1, ...tag });
+          codexFailed = result?.status !== 'ok';
           judgement = result?.status === 'ok'
             ? { final, inputDigest: digest, judgedAt: clock().toISOString(), result: validateJudgement(result.out, evidence), notes: clean(result.out?.notes, 300) }
             : { final, inputDigest: digest, judgedAt: clock().toISOString(), missing: `Codex lỗi: ${clean(result?.error, 200)}` };
         }
       }
-      record = saveRecord({ ...withJudgement(facts, judgement), posted: existing?.posted ?? null }, dir);
+      record = save({ ...withJudgement(facts, judgement), posted: existing?.posted ?? null }, dir);
       // #828: no one wrote disagreements down, so M8 stayed 0 although the audit found one on 19.11.
       // The final record writes what it found into the log, also when it reuses the 23:00 judgement;
       // recordFound is keyed, so a re-run adds nothing.
@@ -424,7 +445,8 @@ export function runNightAudit({ gh = makeGh(), now = new Date(), window = auditW
         record = saveRecord({ ...record, posted: { issue: target(), commentId, bodyDigest } }, dir);
       }
     }
-    return { status: ran ? 'judged' : 'updated', date, final: record.final };
+    // #858: the record is saved and posted either way, but a failed Codex run is not a good run.
+    return { status: ran ? 'judged' : 'updated', date, final: record.final, ...(codexFailed ? { codexError: true } : {}) };
   } catch (error) {
     return { status: 'error', date, reason: reason(error) };
   } finally { release(); }
