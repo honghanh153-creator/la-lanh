@@ -107,10 +107,7 @@
    "id": "daily.action.automatic-caretaking.04",
    "category": "reading",
    "text": "Hỏi người kia việc này có ai khác giúp được không, rồi mới nhận.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "58f7f639e7b2c59236738ae65c775293592dcecec3fecec0925076de012c5629"
+   "status": "pending"
   },
   {
    "id": "daily.action.automatic-caretaking.05",
@@ -251,19 +248,13 @@
    "id": "daily.action.avoid-small-conflict.01",
    "category": "reading",
    "text": "Hỏi lại việc cần xong lúc nào trước khi nhận.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "97c1d5bcbbbc62ec0ee6c3149f5f7cd19283941f617d7fddc8029fbb1ab0c173"
+   "status": "pending"
   },
   {
    "id": "daily.action.avoid-small-conflict.02",
    "category": "reading",
    "text": "Nhắn: Để mình xem lại rồi báo, thay vì nhận ngay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "ddcbd27e5d4e981a49787a89bed3c21690ab9790abbac23baba59b9cdd25e212"
+   "status": "pending"
   },
   {
    "id": "daily.action.avoid-small-conflict.03",
@@ -278,10 +269,7 @@
    "id": "daily.action.avoid-small-conflict.04",
    "category": "reading",
    "text": "Kiểm tra lịch tuần này trước khi nhận lời đi chơi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-22",
-   "digest": "5ccf335c20974d990e4f1b1484f5bbce31f189f0ee5fb388ee3666549fe5127f"
+   "status": "pending"
   },
   {
    "id": "daily.action.avoid-small-conflict.05",
@@ -11252,13 +11240,19 @@
    "id": "lighter.issue.missing-context.01",
    "category": "reading",
    "text": "Chỗ chưa rõ cứ để đó, đứng dậy uống một cốc nước đã.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a86ecfd0a82db57683cce4d93d435d4d73c148fc445bfebbf5e5895312163da8"
   },
   {
    "id": "lighter.issue.missing-context.02",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: chỗ nào bạn đang chưa rõ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "1f069f9f8f8350a35c5d2b9f4e84ce6ca5a3e2055110ab487f7f3c5da7612a6a"
   },
   {
    "id": "lighter.issue.too-many-open-loops.01",
@@ -11270,7 +11264,10 @@
    "id": "lighter.issue.too-many-open-loops.02",
    "category": "reading",
    "text": "Ghi một dòng: việc nào đang ở trong đầu bạn nhiều nhất.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "4fb95756d6627c1b95483afad2a378725246b3672b53315d7ad969e0bc646608"
   },
   {
    "id": "lighter.issue.changed-plan.01",
@@ -11300,13 +11297,19 @@
    "id": "lighter.issue.automatic-caretaking.01",
    "category": "reading",
    "text": "Uống một cốc nước cho mình trước, việc của người khác để sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "ac774a37b6434a7c90f9aa7d5b5bc5b9e81ef24f5cc4fbc46abeacbac6cb576a"
   },
   {
    "id": "lighter.issue.automatic-caretaking.02",
    "category": "reading",
    "text": "Ngồi yên ba phút, chưa cần lo phần của ai.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "10e5d5d1bf212c8596fae22654e62e873be886c8cfe162237734d07fc05d4f4e"
   },
   {
    "id": "lighter.issue.decision-fatigue.01",
@@ -11354,7 +11357,10 @@
    "id": "lighter.issue.avoid-small-conflict.02",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: chuyện gì đang làm bạn khó chịu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "be4e33ad4a41476f09737eedc7e019cfc40c5701816b590828d27cd3186280ef"
   },
   {
    "id": "lighter.issue.defend-old-choice.01",
@@ -11384,7 +11390,10 @@
    "id": "lighter.issue.quick-reply.01",
    "category": "reading",
    "text": "Úp điện thoại xuống bàn, thở chậm năm hơi rồi mới cầm lại.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "4a397771d2ac08c18ee799bda24c735e84b1c970d03a282127fc7efaad81a639"
   },
   {
    "id": "lighter.issue.quick-reply.02",
@@ -11396,7 +11405,10 @@
    "id": "lighter.issue.repair-reply.01",
    "category": "reading",
    "text": "Lỡ lời rồi thì ngồi yên hai phút cho bớt nóng đã.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "d392b943f4b76e248fcfc2e94fe75101cde7c249b36e696c1bc450ff890d0e6d"
   },
   {
    "id": "lighter.issue.repair-reply.02",
@@ -11420,13 +11432,19 @@
    "id": "lighter.issue.name-the-need.01",
    "category": "reading",
    "text": "Ghi một dòng cho riêng mình: lúc này bạn đang cần gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "a3b05e29d94fbcab116d756962dfc9fb982d4a7a1930ec8aac49d8a30e36c5c0"
   },
   {
    "id": "lighter.issue.name-the-need.02",
    "category": "reading",
    "text": "Ngồi yên ba phút, đặt tay lên bụng và thở đều.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "3409c8835ec2da4f09e9ec9c0b489ea2b7daaf60796696e5a5b5b6572f3b13fa"
   },
   {
    "id": "insight.everyday.sun.aries",
@@ -11474,7 +11492,10 @@
    "id": "insight.everyday.sun.virgo",
    "category": "reading",
    "text": "Bạn hay thấy ổn hơn khi làm xong một việc cụ thể, dù chỉ là việc nhỏ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "6ae39d517628d7c10fc61ea8557267c93a5747f77fbb1fc4f6f92fbfafbfa5de"
   },
   {
    "id": "insight.everyday.sun.libra",
@@ -11672,7 +11693,10 @@
    "id": "insight.everyday.mercury.virgo",
    "category": "reading",
    "text": "Bạn hay ghi chú, lập danh sách và để ý những chi tiết người khác bỏ qua.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-11-22",
+   "digest": "e8106b7fb29e68d4403f30167ad84a761254b6d9f38ddecceb13ca06b1ffd757"
   },
   {
    "id": "insight.everyday.mercury.libra",
