@@ -19,7 +19,7 @@ Nguồn: bản chụp 2026-12-01 khung retro, lấy lúc 23:37, integration 4ac2
 
 Dòng "Sự cố đang mở" được rút gọn so với bản chụp (bản chụp liệt kê đủ 38 số); các dòng khác chép nguyên.
 
-Các số ở những mục dưới lấy từ: `logs/tick-2026-12-01.log`, `state/2026-12-01.json`, `collab-turn --report` (23:45), `gh pr list` (PR gộp và PR mở trong ngày), kết luận Codex trên các PR được đụng tới trong ngày, `queue.md` của autopilot, `git log origin/main`.
+Các số ở những mục dưới lấy từ: `logs/tick-2026-12-01.log`, `state/2026-12-01.json`, `collab-turn --report` (23:38), `gh pr list` (PR gộp và PR mở trong ngày), kết luận Codex trên các PR được đụng tới trong ngày, `queue.md` của autopilot, `git log origin/main`.
 
 ## 2. Kết quả trong ngày
 
