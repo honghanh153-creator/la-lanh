@@ -281,7 +281,9 @@ class RadarService:
         metadata = cast(dict[str, Any], projection.setdefault("metadata", {}))
         metadata["time_precision"] = chart_b.time_precision.value
         if basis == BASIS_DATE_ONLY:
-            pass  # the reading carries ``basis_note`` ("Dựa vào: ngày sinh của hai bạn.")
+            # The reading carries "Dựa vào: ngày sinh của hai bạn." in ``basis_note`` and, for
+            # web clients that only show ``precision_note``, in that field as well.
+            pass
         elif chart_b.time_precision.value == "unknown":
             # Plain words (radar-readable-v2): the closing line stays one fixed sentence, so the
             # time caveat lives only in this note next to the headline.
