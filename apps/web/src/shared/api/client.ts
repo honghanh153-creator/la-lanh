@@ -820,10 +820,15 @@ export function getMonthStatus(signal?: AbortSignal): Promise<MonthStatus> {
 }
 
 /** Ask about this month: a topic, optionally one of its preset questions. No typed text (AS1). */
-export function askMonth(input: { topic: MonthTopic; preset?: MonthPresetId | null }): Promise<MonthAnswerResult> {
+export function askMonth(
+  input: { topic: MonthTopic; preset?: MonthPresetId | null },
+  signal?: AbortSignal,
+): Promise<MonthAnswerResult> {
   const body = input.preset ? { topic: input.topic, preset: input.preset } : { topic: input.topic };
+  // Held by the chart quarantine gate (chartQuarantineGate.ts); the signal ends a held request.
   return request<MonthAnswerResult>("/month/answers", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", ...csrfHeader() },
     body: JSON.stringify(body),
   });

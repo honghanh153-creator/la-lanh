@@ -17,7 +17,19 @@ export function MonthOverviewCard() {
     retry: false,
   });
   const [reminder, setReminder] = useState(monthReminderOn);
-  if (!available || !overview.data) return null;
+  if (!available) return null;
+  // A failed load says so and offers another try instead of leaving an empty gap (Codex, PR #797).
+  if (overview.isError && !overview.isFetching) {
+    return (
+      <section className="month-overview">
+        <p className="month-error" role="alert">
+          {monthCopy("month.ui.load_error")}{" "}
+          <button onClick={() => void overview.refetch()} type="button">{monthCopy("month.ui.retry")}</button>
+        </p>
+      </section>
+    );
+  }
+  if (!overview.data) return null;
   const monthNumber = Number(overview.data.month.split("-")[1]);
 
   return (

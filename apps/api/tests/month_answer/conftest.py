@@ -37,11 +37,17 @@ def _approved(entry: CopyEntry) -> CopyEntry:
 def approve_month(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     """Serve the pending month sentences as if Codex had approved them."""
 
-    def apply() -> None:
+    def apply(*, pending: frozenset[str] = frozenset()) -> None:
         registry = dict(load_registry())
         for key, entry in registry.items():
-            if key.startswith("month."):
-                registry[key] = _approved(entry)
+            if not key.startswith("month."):
+                continue
+            # Pinned in memory, so a sentence approved in the registry cannot open the feature.
+            registry[key] = (
+                replace(entry, status="pending", approver=None, date=None, digest=None)
+                if key in pending
+                else _approved(entry)
+            )
         monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
 
     return apply

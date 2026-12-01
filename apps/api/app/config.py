@@ -104,11 +104,19 @@ class Settings(BaseSettings):
     # the last 7 days (recomputed, nothing stored). Unset keeps the top-3 rotation. A note already
     # opened for its scope is replayed unchanged; prefer a day after the release.
     daily_topic_schedule_from: date | None = Field(default=None, ge=date(2026, 1, 1))
+    # #841 follow-up (US-21 AC07): first date on which a birth-date-only Daily also reads today's
+    # whole-sign contacts to the Sun sign (public sky positions only). Needs the topic schedule.
+    daily_date_only_sky_from: date | None = Field(default=None, ge=date(2026, 1, 1))
     # #716: let date-only and approximate-time profiles keep the Daily note's action. It stores
     # kept actions and outcomes for people whose profile had none before, so it stays off until
     # the owner turns it on (R2 kind 4: new personal-data collection ships switched off). Off,
     # only an exact-time profile is offered the action and the server refuses the others.
     keep_action_all_profiles: bool = False
+    # Hợp gu AL1 (owner, 20.11.2026): the invite-first consent. On, the start screen leads with a
+    # one-field invite link and the self-attested tick may cover the other person's birth date
+    # alone. It also needs every privacy.radar.invite-first.* sentence approved by the owner in
+    # the copy registry; until then the service keeps these paths closed even when this is on.
+    radar_invite_first_consent: bool = False
 
     model_config = SettingsConfigDict(
         env_file=("../../.env", ".env"),

@@ -263,6 +263,7 @@ def create_app(
                 generation_prompt_version=OPENAI_REWRITE_PROMPT_VERSION,
                 content_rewrite_service=content_rewrite_service,
                 erasure_journal=erasure_journal,
+                invite_first_consent=resolved_settings.radar_invite_first_consent,
             )
             if app.state.birth_chart_service is not None and engine is not None
             else None
@@ -319,6 +320,7 @@ def create_app(
                     ),
                     daily_variety_from=resolved_settings.daily_variety_from,
                     daily_topic_schedule_from=resolved_settings.daily_topic_schedule_from,
+                    daily_date_only_sky_from=resolved_settings.daily_date_only_sky_from,
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
                 )
         try:
