@@ -8,7 +8,7 @@
 // STATE-1  That count is one read-modify-write under the host writer lock (collab-writer.mjs), with
 //       the cap check inside the lock, so no separate lock or stale read loses another writer's field.
 // LEASE-1  A task moves to another holder only with proof the current holder stopped: its PID is
-//       known and gone, or the holder wrote a stop record for this task and generation.
+//       confirmed gone, or the holder wrote a stop record for this task and generation (both valid).
 // NIGHT-1  Automatic work runs 06:50–23:35 (R9), and also inside a recorded overnight order that
 //       carries the owner's own words and lasts at most 24 hours.
 //
@@ -24,7 +24,6 @@ import { isMain } from './is-main.mjs';
 import { clean, cutoffMs, dayCap, dayStatePath, hhmmOf, lastStartAt, planOpensAt, readJson, stateDir, vnNow } from './collab-trust.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { applyOnce, fencedWrite, opsKeep } from './collab-writer.mjs';
-import { pidAlive as livePid } from './collab-lock.mjs';
 
 const keepOps = (ops, key, at) => Object.fromEntries(Object.entries({ ...ops, [key]: at }).sort((a, b) => a[1] - b[1]).slice(-opsKeep));
 
@@ -71,14 +70,33 @@ export function refundCodexRun({ key, date = vnNow().date, path = dayStatePath(d
 
 // LEASE-1. `task`: { id, holder, generation, pid? }. `stopRecords`: [{ taskId, holder, generation, at }]
 // written by the holder when it stopped. Returns { move, proof, reason }; never moves anything itself.
-export function handOverDecision({ task, stopRecords = [], pidAlive = livePid } = {}) {
+// Proof must be positive (Codex auto-1 on #1015): a generation is a non-negative integer on both the
+// task and the record (two missing generations are not a match), and a PID counts as gone only when
+// the probe confirms it (ESRCH). An out-of-range PID or any other probe error is "unknown": no move.
+export const maxPid = 2147483647;
+const isGeneration = g => Number.isSafeInteger(g) && g >= 0;
+// true: running; false: confirmed gone; null: cannot tell.
+export function probePid(pid) {
+  if (!Number.isInteger(pid) || pid <= 0 || pid > maxPid) return null;
+  try { process.kill(pid, 0); return true; } catch (error) {
+    if (error?.code === 'ESRCH') return false;
+    return error?.code === 'EPERM' ? true : null;
+  }
+}
+
+export function handOverDecision({ task, stopRecords = [], pidAlive = probePid } = {}) {
   if (!task?.id || !task?.holder) return { move: false, proof: null, reason: 'việc thiếu mã hoặc người giữ' };
-  const record = stopRecords.find(r => r?.taskId === task.id && r?.holder === task.holder && r?.generation === task.generation && Number.isFinite(Date.parse(r?.at)));
+  const record = isGeneration(task.generation)
+    ? stopRecords.find(r => r?.taskId === task.id && r?.holder === task.holder && isGeneration(r?.generation) && r.generation === task.generation && Number.isFinite(Date.parse(r?.at)))
+    : null;
   if (record) return { move: true, proof: { kind: 'stop-record', at: record.at }, reason: 'người giữ đã ghi dừng' };
   const pid = Number(task.pid);
-  if (!Number.isInteger(pid) || pid <= 0) return { move: false, proof: null, reason: 'chưa có bằng chứng người giữ đã dừng (không có PID, không có bản ghi dừng)' };
-  if (pidAlive(pid)) return { move: false, proof: null, reason: `người giữ còn chạy (PID ${pid})` };
-  return { move: true, proof: { kind: 'pid-gone', pid }, reason: `PID ${pid} đã dừng` };
+  if (!Number.isInteger(pid) || pid <= 0 || pid > maxPid) return { move: false, proof: null, reason: 'chưa có bằng chứng người giữ đã dừng (không có PID hợp lệ, không có bản ghi dừng khớp thế hệ)' };
+  let alive;
+  try { alive = pidAlive(pid); } catch { alive = null; }
+  if (alive === false) return { move: true, proof: { kind: 'pid-gone', pid }, reason: `PID ${pid} đã dừng` };
+  if (alive === true) return { move: false, proof: null, reason: `người giữ còn chạy (PID ${pid})` };
+  return { move: false, proof: null, reason: `không kiểm được PID ${pid}; chưa có bằng chứng người giữ đã dừng` };
 }
 
 // NIGHT-1. The recorded overnight order (owner's words, from, until) lives in the host state folder.

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const home = mkdtempSync(join(tmpdir(), 'la-lanh-contract-'));
 process.env.LA_LANH_COLLAB_HOME = home;
 const here = dirname(fileURLToPath(import.meta.url));
-const { countCodexRun, refundCodexRun, handOverDecision, nightWindow, orderActive, recordOvernightOrder, ownerWords, overnightOrderPath, main } = await import('./collab-controller-contract.mjs');
+const { countCodexRun, refundCodexRun, handOverDecision, probePid, nightWindow, orderActive, recordOvernightOrder, ownerWords, overnightOrderPath, main } = await import('./collab-controller-contract.mjs');
 const { writerLockPath } = await import('./collab-writer.mjs');
 const { dayStatePath } = await import('./collab-trust.mjs');
 
@@ -117,6 +117,26 @@ test('LEASE-1: no hand-over without proof the holder stopped', () => {
   assert.deepEqual([byRecord.move, byRecord.proof.kind], [true, 'stop-record']);
   const byPid = handOverDecision({ task: { ...task, pid: 4242 }, pidAlive: () => false });
   assert.deepEqual([byPid.move, byPid.proof.kind], [true, 'pid-gone']);
+});
+
+// Codex auto-1 on #1015: proof must be positive, not a match of two missing values or a probe error.
+test('LEASE-1: missing generations, out-of-range PIDs and probe errors are no proof', () => {
+  const at = '2026-12-01T21:00:00+07:00';
+  const alive = () => true;
+  const unversioned = { id: 'fixture', holder: 'claude' };
+  assert.equal(handOverDecision({ task: unversioned, stopRecords: [{ taskId: 'fixture', holder: 'claude', at }], pidAlive: alive }).move, false, 'undefined === undefined is not a generation match');
+  for (const g of [null, -1, 1.5, '1']) {
+    assert.equal(handOverDecision({ task: { ...unversioned, generation: g }, stopRecords: [{ taskId: 'fixture', holder: 'claude', generation: g, at }], pidAlive: alive }).move, false, `generation ${g}`);
+  }
+  assert.equal(handOverDecision({ task: { ...unversioned, generation: 0 }, stopRecords: [{ taskId: 'fixture', holder: 'claude', generation: 0, at }], pidAlive: alive }).move, true, 'generation 0 is valid');
+  // 4294967296 made process.kill throw a range error that the old probe read as "gone".
+  const huge = handOverDecision({ task: { ...unversioned, generation: 1, pid: 4294967296 } });
+  assert.equal(huge.move, false);
+  assert.equal(probePid(4294967296), null);
+  assert.equal(probePid(process.pid), true);
+  for (const probe of [() => null, () => undefined, () => { throw new RangeError('x'); }]) {
+    assert.equal(handOverDecision({ task: { ...unversioned, generation: 1, pid: 4242 }, pidAlive: probe }).move, false);
+  }
 });
 
 const vn = iso => Date.parse(iso);
