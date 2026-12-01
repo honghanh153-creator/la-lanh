@@ -1,6 +1,6 @@
 import { ArrowLeft, CalendarBlank, CheckCircle, Trash } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 
 import {
@@ -23,6 +23,11 @@ import "./month.css";
 
 import { MONTH_STATUS_KEY } from "./monthQueries";
 const SAVED_KEY = ["month-saved"] as const;
+const MONTH_ANSWER_KEY = ["month-answer"] as const;
+
+function answerChanged(error: unknown): boolean {
+  return error instanceof ApiProblem && error.code === "MONTH_ANSWER_CHANGED";
+}
 
 /** dd.mm, the app's usual short date. */
 function shortDate(iso: string): string {
@@ -39,12 +44,41 @@ type Ask = { topic: MonthTopic; preset?: MonthPresetId | null };
  */
 export function MonthAskPage() {
   const status = useQuery({ queryKey: MONTH_STATUS_KEY, queryFn: ({ signal }) => getMonthStatus(signal), retry: false });
-  const [answer, setAnswer] = useState<MonthAnswer | null>(null);
-
-  const ask = useMutation({
-    mutationFn: (input: Ask) => askMonth(input),
-    onSuccess: (result) => setAnswer(result.answer),
+  const queryClient = useQueryClient();
+  const asked = useRef<Ask | null>(null);
+  const [changed, setChanged] = useState(false);
+  // The answer lives in the query cache under a chart-derived key (clearChartDerivedData.ts), not
+  // in component state: a chart change empties it, cancels one on its way and asks again, and that
+  // request waits at the quarantine gate. Nothing is asked until the person taps.
+  const answerQuery = useQuery<MonthAnswer | null>({
+    queryKey: MONTH_ANSWER_KEY,
+    queryFn: async ({ signal }) => (asked.current ? (await askMonth(asked.current, signal)).answer : null),
+    initialData: null,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  const answer = answerQuery.data ?? null;
+  const asking = answerQuery.isFetching;
+  const ask = (input: Ask) => {
+    asked.current = input;
+    setChanged(false);
+    void answerQuery.refetch();
+  };
+  const again = () => {
+    asked.current = null;
+    setChanged(false);
+    void queryClient.cancelQueries({ queryKey: MONTH_ANSWER_KEY });
+    queryClient.setQueryData(MONTH_ANSWER_KEY, null);
+  };
+  // The server no longer has the answer behind this key (new month, new chart, new wording):
+  // show the current one and say so; the next "Lưu" tap saves what is on screen.
+  const refreshChanged = () => {
+    setChanged(true);
+    void answerQuery.refetch();
+  };
 
   if (status.isPending) return <main className="app-page month-page" aria-busy="true" />;
   if (!status.data?.available) return <Navigate replace to="/home" />;
@@ -69,9 +103,11 @@ export function MonthAskPage() {
         <MonthAnswerCard
           key={answer.answer_key}
           answer={answer}
-          asking={ask.isPending}
-          onAgain={() => setAnswer(null)}
-          onAsk={(input) => ask.mutate(input)}
+          asking={asking}
+          onAgain={again}
+          onAsk={ask}
+          onChanged={refreshChanged}
+          onSaved={() => setChanged(false)}
           presets={presets.filter((item) => item.topic === answer.topic && item.id !== answer.preset)}
         />
       ) : (
@@ -79,7 +115,7 @@ export function MonthAskPage() {
           <h2 id="month-topic-heading">{monthCopy("month.ui.topic_heading")}</h2>
           <div className="month-topics" role="group" aria-labelledby="month-topic-heading">
             {MONTH_TOPICS.map((item) => (
-              <button disabled={ask.isPending} key={item.key} onClick={() => ask.mutate({ topic: item.key })} type="button">
+              <button disabled={asking} key={item.key} onClick={() => ask({ topic: item.key })} type="button">
                 {item.label}
               </button>
             ))}
@@ -93,7 +129,7 @@ export function MonthAskPage() {
                 return (
                   <div className="month-preset-group" key={topic.key}>
                     <p className="eyebrow">{topic.label}</p>
-                    <PresetList asking={ask.isPending} items={group} onAsk={(input) => ask.mutate(input)} />
+                    <PresetList asking={asking} items={group} onAsk={ask} />
                   </div>
                 );
               })}
@@ -101,7 +137,8 @@ export function MonthAskPage() {
           ) : null}
         </section>
       )}
-      {ask.isError ? <p className="month-error" role="alert">{monthCopy("month.ui.error")}</p> : null}
+      {changed && !answerQuery.isError ? <p className="month-notice" role="status">{monthCopy("month.ui.answer_changed")}</p> : null}
+      {answerQuery.isError && !asking ? <p className="month-error" role="alert">{monthCopy("month.ui.error")}</p> : null}
 
       <SavedMonthAnswers />
     </main>
@@ -127,26 +164,42 @@ function MonthAnswerCard({
   asking,
   onAgain,
   onAsk,
+  onChanged,
+  onSaved,
   presets,
 }: {
   answer: MonthAnswer;
   asking: boolean;
   onAgain: () => void;
   onAsk: (input: Ask) => void;
+  onChanged: () => void;
+  onSaved: () => void;
   presets: MonthPreset[];
 }) {
   const queryClient = useQueryClient();
-  const [easier, setEasier] = useState<MonthWindow | null>(null);
+  const [wantWindow, setWantWindow] = useState(false);
   const [saved, setSaved] = useState(false);
-  const loadWindow = useMutation({
-    mutationFn: () => getMonthWindow(answer.topic),
-    onSuccess: setEasier,
+  // Chart-derived like the answer, so it sits in the same withdrawable cache (and behind the gate).
+  const windowQuery = useQuery<MonthWindow>({
+    queryKey: ["month-window", answer.answer_key],
+    queryFn: ({ signal }) => getMonthWindow(answer.topic, signal),
+    enabled: wantWindow,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  const easier = windowQuery.data ?? null;
   const save = useMutation({
     mutationFn: () => saveMonthAnswer(answer.topic, answer.answer_key),
     onSuccess: () => {
       setSaved(true);
+      onSaved();
       void queryClient.invalidateQueries({ queryKey: SAVED_KEY });
+    },
+    onError: (error) => {
+      if (answerChanged(error)) onChanged();
     },
   });
 
@@ -180,9 +233,19 @@ function MonthAnswerCard({
 
       {/* AK2: collapsed by default, fetched only on tap, never shown on Home. */}
       {easier === null ? (
-        <button className="month-window-button" disabled={loadWindow.isPending} onClick={() => loadWindow.mutate()} type="button">
-          <CalendarBlank aria-hidden="true" /> {monthCopy("month.ui.window_button")}
-        </button>
+        <>
+          <button
+            className="month-window-button"
+            disabled={windowQuery.isFetching}
+            onClick={() => (wantWindow ? void windowQuery.refetch() : setWantWindow(true))}
+            type="button"
+          >
+            <CalendarBlank aria-hidden="true" /> {monthCopy("month.ui.window_button")}
+          </button>
+          {windowQuery.isError && !windowQuery.isFetching
+            ? <p className="month-error" role="alert">{monthCopy("month.ui.load_error")}</p>
+            : null}
+        </>
       ) : (
         <section className="month-window" aria-label={monthCopy("month.ui.window_label")}>
           {easier.found && easier.start && easier.end ? (
@@ -203,7 +266,8 @@ function MonthAnswerCard({
         </button>
         <button className="month-again" onClick={onAgain} type="button">{monthCopy("month.ui.change_topic")}</button>
       </div>
-      {save.isError && !(save.error instanceof ApiProblem && save.error.code === "MONTH_ANSWER_CHANGED")
+      {/* A changed answer is refreshed and announced by the page (onChanged), not shown as a failure. */}
+      {save.isError && !answerChanged(save.error)
         ? <p className="month-error" role="alert">{monthCopy("month.ui.error")}</p>
         : null}
 
@@ -235,7 +299,16 @@ function SavedMonthAnswers() {
   return (
     <details className="month-saved" onToggle={(event) => setOpen((event.target as HTMLDetailsElement).open)}>
       <summary>{monthCopy("month.ui.saved_heading")}</summary>
-      {saved.data && saved.data.length === 0 ? <p>{monthCopy("month.ui.saved_empty")}</p> : null}
+      {saved.isError && !saved.isFetching ? (
+        <p className="month-error" role="alert">
+          {monthCopy("month.ui.load_error")}{" "}
+          <button onClick={() => void saved.refetch()} type="button">{monthCopy("month.ui.retry")}</button>
+        </p>
+      ) : null}
+      {remove.isError && !remove.isPending
+        ? <p className="month-error" role="alert">{monthCopy("month.ui.delete_error")}</p>
+        : null}
+      {!saved.isError && saved.data && saved.data.length === 0 ? <p>{monthCopy("month.ui.saved_empty")}</p> : null}
       <ul>
         {saved.data?.map((item) => (
           <li key={item.id}>

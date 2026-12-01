@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ApiProblem,
   askMonth,
   deleteSavedMonthAnswer,
   getMonthOverview,
@@ -102,7 +103,7 @@ describe("Hỏi về tháng này (US-25)", () => {
     renderAt(<MonthAskPage />);
     await user.click(await screen.findByRole("button", { name: "Công việc" }));
 
-    expect(askMonth).toHaveBeenCalledWith({ topic: "work" });
+    expect(askMonth).toHaveBeenCalledWith({ topic: "work" }, expect.any(AbortSignal));
     expect(await screen.findByRole("heading", { name: "Tháng này của bạn ở chuyện này" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Có thể làm ngay" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Có thể nói" })).toBeInTheDocument();
@@ -128,7 +129,7 @@ describe("Hỏi về tháng này (US-25)", () => {
     expect(getMonthWindow).not.toHaveBeenCalled();
     expect(screen.queryByText(/24\.11/)).toBeNull();
     await user.click(screen.getByRole("button", { name: /Xem lúc nào dễ hơn/ }));
-    expect(getMonthWindow).toHaveBeenCalledWith("work");
+    expect(getMonthWindow).toHaveBeenCalledWith("work", expect.any(AbortSignal));
     expect(await screen.findByText(/24\.11 – 26\.11/)).toBeInTheDocument();
     expect(screen.getByText("Làm lúc nào cũng được; khoảng này chỉ dễ hơn một chút.")).toBeInTheDocument();
   });
@@ -172,7 +173,7 @@ describe("Hỏi về tháng này (US-25)", () => {
 
     await user.click(screen.getByRole("button", { name: "Làm sao nói chuyện khó với sếp?" }));
     await screen.findByRole("heading", { name: PRESET_ANSWER.question! });
-    expect(askMonth).toHaveBeenLastCalledWith({ topic: "work", preset: "work.hard_talk" });
+    expect(askMonth).toHaveBeenLastCalledWith({ topic: "work", preset: "work.hard_talk" }, expect.any(AbortSignal));
     expect(screen.queryByRole("button", { name: /Đã lưu/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Lưu" })).toBeEnabled();
     expect(saveMonthAnswer).toHaveBeenCalledTimes(1);
@@ -231,6 +232,76 @@ describe("Hỏi về tháng này (US-25)", () => {
     expect(deleteSavedMonthAnswer).toHaveBeenCalledWith("22222222-2222-2222-2222-222222222222");
   });
 
+  // Codex auto-2 on PR #797: a failed request must show, with a way to try again.
+  it("refreshes the answer when the server says it changed, and saves the new one on the next tap", async () => {
+    const user = userEvent.setup();
+    const fresh: MonthAnswer = { ...ANSWER, theme: "Câu mới của tháng.", answer_key: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+    vi.mocked(askMonth)
+      .mockResolvedValueOnce({ status: "answered", answer: ANSWER })
+      .mockResolvedValueOnce({ status: "answered", answer: fresh });
+    vi.mocked(saveMonthAnswer)
+      .mockRejectedValueOnce(new ApiProblem(409, "MONTH_ANSWER_CHANGED", "changed"))
+      .mockResolvedValueOnce({ id: "11111111-1111-1111-1111-111111111111", month: "2026-11", saved_at: "2026-11-20T05:00:00Z", answer: { ...fresh, answer_key: "" } });
+    renderAt(<MonthAskPage />);
+    await user.click(await screen.findByRole("button", { name: "Công việc" }));
+    await screen.findByText(ANSWER.theme);
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+
+    expect(await screen.findByText("Câu trả lời vừa đổi. Bạn đọc lại rồi bấm Lưu nếu vẫn muốn giữ.")).toBeInTheDocument();
+    expect(await screen.findByText(fresh.theme)).toBeInTheDocument();
+    expect(askMonth).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole("button", { name: "Lưu" }));
+    expect(saveMonthAnswer).toHaveBeenLastCalledWith("work", fresh.answer_key);
+    expect(await screen.findByRole("button", { name: /Đã lưu/ })).toBeDisabled();
+    expect(screen.queryByText(/Câu trả lời vừa đổi/)).toBeNull();
+  });
+
+  it("says so when the easier window cannot load, and loads it on the next tap", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getMonthWindow)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ found: false, start: null, end: null, basis: null, line: null });
+    renderAt(<MonthAskPage />);
+    await user.click(await screen.findByRole("button", { name: "Công việc" }));
+    await screen.findByText(ANSWER.theme);
+    await user.click(screen.getByRole("button", { name: /Xem lúc nào dễ hơn/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được. Bạn thử lại nhé.");
+    await user.click(screen.getByRole("button", { name: /Xem lúc nào dễ hơn/ }));
+    expect(await screen.findByText(/Tháng này Lá chưa thấy khoảng nào dễ hơn hẳn/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says so when the saved answers cannot load, with a retry", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listSavedMonthAnswers).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([]);
+    renderAt(<MonthAskPage />);
+    await screen.findByRole("button", { name: "Công việc" });
+    await user.click(screen.getByText("Câu đã lưu"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được. Bạn thử lại nhé.");
+    expect(screen.queryByText("Bạn chưa lưu câu nào.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("Bạn chưa lưu câu nào.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says so when a saved answer cannot be deleted, and keeps it listed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listSavedMonthAnswers).mockResolvedValue([
+      { id: "22222222-2222-2222-2222-222222222222", month: "2026-11", saved_at: "2026-11-20T05:00:00Z", answer: { ...ANSWER, answer_key: "" } },
+    ]);
+    vi.mocked(deleteSavedMonthAnswer).mockRejectedValueOnce(new Error("offline"));
+    renderAt(<MonthAskPage />);
+    await screen.findByRole("button", { name: "Công việc" });
+    await user.click(screen.getByText("Câu đã lưu"));
+    await user.click(await screen.findByRole("button", { name: /Xóa/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa xóa được. Bạn thử lại nhé.");
+    expect(screen.getByText(ANSWER.theme)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Xóa/ })).toBeEnabled();
+  });
+
   it("has no typed box: preset questions are listed under their topic instead", async () => {
     renderAt(<MonthAskPage />);
     await screen.findByRole("button", { name: "Công việc" });
@@ -247,7 +318,7 @@ describe("Hỏi về tháng này (US-25)", () => {
     renderAt(<MonthAskPage />);
     await user.click(await screen.findByRole("button", { name: "Làm sao nói chuyện khó với sếp?" }));
 
-    expect(askMonth).toHaveBeenCalledWith({ topic: "work", preset: "work.hard_talk" });
+    expect(askMonth).toHaveBeenCalledWith({ topic: "work", preset: "work.hard_talk" }, expect.any(AbortSignal));
     expect(await screen.findByRole("heading", { name: PRESET_ANSWER.question! })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Với câu này" })).toBeInTheDocument();
     expect(screen.getByText(PRESET_ANSWER.tip!)).toBeInTheDocument();
@@ -293,6 +364,17 @@ describe("Tháng này của bạn in Khám phá", () => {
     expect(reminder).not.toBeChecked();
     await user.click(reminder);
     await waitFor(() => expect(localStorage.getItem("la_lanh_month_weekly_reminder")).toBe("on"));
+  });
+
+  it("says so when the overview cannot load, with a retry", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getMonthOverview).mockRejectedValueOnce(new Error("offline"));
+    renderAt(<MonthOverviewCard />, "/insights");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được. Bạn thử lại nhé.");
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("heading", { name: "Tháng 11 của bạn" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("renders nothing while the feature is not available", async () => {

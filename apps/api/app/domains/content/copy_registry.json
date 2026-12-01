@@ -14096,6 +14096,30 @@
    "status": "pending"
   },
   {
+   "id": "month.ui.answer_changed",
+   "category": "reading",
+   "text": "Câu trả lời vừa đổi. Bạn đọc lại rồi bấm Lưu nếu vẫn muốn giữ.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.load_error",
+   "category": "reading",
+   "text": "Chưa tải được. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.delete_error",
+   "category": "reading",
+   "text": "Chưa xóa được. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "month.ui.retry",
+   "category": "reading",
+   "text": "Thử lại",
+   "status": "pending"
+  },
+  {
    "id": "month.ui.preset_heading",
    "category": "reading",
    "text": "Hoặc chọn một câu hỏi có sẵn",
