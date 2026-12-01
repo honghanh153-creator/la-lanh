@@ -14090,10 +14090,7 @@
    "id": "lighter.slow.specific-feedback.01",
    "category": "reading",
    "text": "Đọc lại lời góp ý một lần thật chậm, trước khi trả lời.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-01",
-   "digest": "24c609d9a3773739701c19aa4a10346ab9afc60ec4961481a6e1187b53b3593c"
+   "status": "pending"
   },
   {
    "id": "lighter.slow.name-the-need.01",
