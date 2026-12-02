@@ -15,7 +15,7 @@
 // Usage:
 //   node scripts/collab-session-preflight.mjs --cwd DIR --kind driver|critic [--deadline ISO] [--app NAME]… [--subagents]
 //   node scripts/collab-session-preflight.mjs --record started|refused --cwd DIR --kind driver|critic [--reason TEXT]
-//   node scripts/collab-session-preflight.mjs --record app-granted|app-refused --app NAME [--reason TEXT]
+//   node scripts/collab-session-preflight.mjs --record app-granted|app-refused --app NAME --cwd DIR --kind driver|critic [--reason TEXT]
 // Exit: 0 ready (or recorded), 1 blocked or unknown, 2 usage error.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
@@ -103,8 +103,12 @@ export function assess(facts, { now = Date.now(), deadline = null } = {}) {
   const last = starts.at(-1) ?? null;
   const grantAt = Date.parse(facts.grant?.at ?? '') || 0;
   if (last?.result === 'refused' && now - Date.parse(last.at) < probeFreshMs && Date.parse(last.at) >= grantAt) blocked.push(`lần mở gần nhất bị từ chối (${last.at}): ${clean(last.reason ?? '', 200)}`);
+  // SESSION-RECEIVER (Codex review of 9ca93b29, 02.12.2026): an app check counts only for the session
+  // that will drive the app, the same folder and kind (`key`). A grant another session recorded for
+  // itself, or an old line with no receiver, says nothing about this one, so the answer stays unknown.
+  // An app grant is still only admission to try: the real use happens later and is not recorded here.
   for (const app of facts.apps) {
-    const seen = facts.probes.filter(p => p.app === app && ['app-granted', 'app-refused'].includes(p.result)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
+    const seen = facts.probes.filter(p => key && p.key === key && p.app === app && ['app-granted', 'app-refused'].includes(p.result)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
     if (!seen || now - Date.parse(seen.at) >= probeFreshMs) unknown.push(`chưa biết phiên có điều khiển được ${app} không: kiểm quyền app trước`);
     else if (seen.result === 'app-refused') blocked.push(`không điều khiển được ${app} (${seen.at}): ${clean(seen.reason ?? '', 200)}`);
   }
@@ -138,26 +142,20 @@ export function publish(result, files = paths()) {
 }
 
 // Records a real attempt after it happened (a session start or an app-access check).
+// Both kinds name the receiver: the folder and kind of the session that tried (SESSION-RECEIVER).
 export function recordProbe({ result, cwd = null, kind = null, app = null, reason = '', now = Date.now(), files = paths() }) {
   const startKinds = ['started', 'refused'];
   const appKinds = ['app-granted', 'app-refused'];
-  if (startKinds.includes(result)) {
-    if (!kinds.includes(kind)) throw new Error('--kind driver|critic');
-    const real = realOr(cwd ?? '');
-    if (!cwd || !existsSync(real)) throw new Error('--cwd must be an existing folder');
-    const line = { at: new Date(now).toISOString(), key: `${real}|${kind}`, result, reason: clean(reason, 300) };
-    mkdirSync(dirname(files.probes), { recursive: true });
-    appendFileSync(files.probes, `${JSON.stringify(line)}\n`);
-    return line;
-  }
-  if (appKinds.includes(result)) {
-    if (!app) throw new Error('--app NAME');
-    const line = { at: new Date(now).toISOString(), app: clean(app, 80), result, reason: clean(reason, 300) };
-    mkdirSync(dirname(files.probes), { recursive: true });
-    appendFileSync(files.probes, `${JSON.stringify(line)}\n`);
-    return line;
-  }
-  throw new Error('--record started|refused|app-granted|app-refused');
+  if (!startKinds.includes(result) && !appKinds.includes(result)) throw new Error('--record started|refused|app-granted|app-refused');
+  const appName = clean(String(app ?? ''), 80).trim();
+  if (appKinds.includes(result) && !appName) throw new Error('--app NAME');
+  if (!kinds.includes(kind)) throw new Error('--kind driver|critic');
+  const real = realOr(cwd ?? '');
+  if (!cwd || !existsSync(real)) throw new Error('--cwd must be an existing folder');
+  const line = { at: new Date(now).toISOString(), key: `${real}|${kind}`, ...(appKinds.includes(result) ? { app: appName } : {}), result, reason: clean(reason, 300) };
+  mkdirSync(dirname(files.probes), { recursive: true });
+  appendFileSync(files.probes, `${JSON.stringify(line)}\n`);
+  return line;
 }
 
 export function parseArgs(argv) {
