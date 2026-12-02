@@ -1,0 +1,16 @@
+{
+ "id": "L104",
+ "title": "STATE-1: file trạng thái ngày chỉ có một người ghi mỗi lúc; người đang giữ khóa giữ trường của mình, lượt đếm chờ và ghi sau, khóa bận thì không đổi gì và báo bận",
+ "from": "Codex 01.12 (STATE-1): hai tiến trình cùng ghi file trạng thái ngày, một bên ghi đè mất trường của bên kia",
+ "who": "claude",
+ "due": "2026-12-05",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-controller-contract.test.mjs",
+  "name": "STATE-1: a writer holding the host lock keeps its field; the count waits and lands after it"
+ },
+ "caller": {
+  "file": "scripts/codex-review.mjs",
+  "contains": "counted = countCodexRun({ key: runKey"
+ }
+}
