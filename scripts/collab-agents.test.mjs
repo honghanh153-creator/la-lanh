@@ -1,11 +1,12 @@
 // Three-agent dispatch 28.11.2026, parts A and B: availability, one coordinator lease, sole agent.
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, readAgents, recordStop, releaseLease, reserveCall, reviewPlan, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
+import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, processHost, readAgents, readMachineId, recordStop, releaseLease, reserveCall, reviewPlan, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
 import { readJson, writeJson } from './collab-trust.mjs';
 import { applyOnce } from './collab-writer.mjs';
 
@@ -96,7 +97,7 @@ test('lease: handover only with proof the old job stopped; expired without proof
     assert.equal(t.reason, proof);
     assert.equal(t.lease.epoch, 2, 'every acquire raises the epoch');
   }
-  const otherHost = decideLease({ lease, me: 'codex', jobId: 'j2', pid: 12, host: 'other', available: ['codex'], nowMs: later, alive: () => false });
+  const otherHost = decideLease({ lease, me: 'codex', jobId: 'j2', pid: 12, host: 'other', machine: 'another-machine', available: ['codex'], nowMs: later, alive: () => false });
   assert.equal(otherHost.action, 'wait', 'a PID on another host proves nothing');
 });
 
@@ -361,4 +362,56 @@ test('agents r6: a paused live owner of the lease or agents lock is never taken 
   assert.equal(reserveCall('codex', { path: agents, nowMs: T0, ...fast }).ok, true);
   const source = read(new URL('./collab-agents.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /staleMs:\s*\d/, 'no age-based takeover of a state lock');
+});
+
+// 01.12 incident: the Mac's name changed in the middle of a tick round. The round acquired as one
+// host and its release (host read again) was refused, so the lease stayed held from 00:21 to 08:56.
+test('lease 01.12: a host rename mid-round does not strand the lease; the round still releases its own', () => {
+  const home = dir();
+  const preload = join(home, 'rename.cjs');
+  writeFileSync(preload, "const os = require('node:os'); os.hostname = () => (globalThis.__renamed ? 'host-b' : 'host-a'); require('node:module').syncBuiltinESMExports();\n");
+  const script = join(home, 'round.mjs');
+  const agents = new URL('./collab-agents.mjs', import.meta.url).href;
+  writeFileSync(script, `const { tickLease, releaseLease } = await import(${JSON.stringify(agents)});
+const path = ${JSON.stringify(join(home, 'lease.json'))};
+const held = tickLease({ available: ['claude'], path });
+globalThis.__renamed = true;
+const released = releaseLease({ me: held.lease.holder, jobId: held.lease.jobId, epoch: held.lease.epoch, path });
+console.log(JSON.stringify({ action: held.action, released }));
+`);
+  const out = spawnSync(process.execPath, ['--require', preload, script], { encoding: 'utf8', env: { ...process.env, LA_LANH_COLLAB_HOME: home } });
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(JSON.parse(out.stdout.trim().split('\n').pop()), { action: 'acquire', released: true });
+  const source = readFileSync(new URL('./collab-agents.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source.replace('export const processHost = hostname();', ''), /=\s*hostname\(\)/, 'no default reads the host name again at call time');
+});
+
+test('lease 01.12: a dead PID on this same machine under an older name is proof; another machine is not', () => {
+  const old = decideLease({ lease: null, me: 'claude', jobId: 'collab-tick@old', pid: 11, host: 'old', machine: 'm1', available: ['claude'], nowMs: T0, alive: () => true }).lease;
+  assert.equal(old.machine, 'm1', 'the lease records the hashed machine id');
+  const later = T0 + 2 * leaseMs;
+  const same = decideLease({ lease: old, me: 'claude', jobId: 'collab-tick@new', pid: 12, host: 'new', machine: 'm1', available: ['claude'], nowMs: later, alive: () => false });
+  assert.equal(same.action, 'takeover');
+  assert.equal(same.reason, 'pid-gone');
+  assert.equal(same.lease.epoch, 2);
+  const alive = decideLease({ lease: old, me: 'claude', jobId: 'collab-tick@new', pid: 12, host: 'new', machine: 'm1', available: ['claude'], nowMs: later, alive: () => true });
+  assert.equal(alive.action, 'wait', 'the old round still runs: no takeover');
+  for (const machine of ['m2', null]) {
+    const other = decideLease({ lease: old, me: 'claude', jobId: 'collab-tick@new', pid: 12, host: 'new', machine, available: ['claude'], nowMs: later, alive: () => false });
+    assert.equal(other.action, 'wait', `machine ${machine}: a PID elsewhere proves nothing`);
+  }
+  const legacy = { ...old, machine: undefined };
+  assert.equal(decideLease({ lease: legacy, me: 'claude', jobId: 'collab-tick@new', pid: 12, host: 'new', machine: null, available: ['claude'], nowMs: later, alive: () => false }).action, 'wait', 'two unknown ids are not the same machine');
+});
+
+test('lease 01.12: the machine id is read once, hashed, and null when unreadable', () => {
+  const uuid = '12345678-ABCD-4EF0-9876-0123456789AB';
+  const mac = readMachineId({ platform: 'darwin', run: () => `+-o J314sAP  <class IOPlatformExpertDevice>\n    "IOPlatformUUID" = "${uuid}"\n` });
+  assert.match(mac, /^[0-9a-f]{16}$/);
+  assert.ok(!mac.includes(uuid.slice(0, 8).toLowerCase()), 'the raw hardware id is not stored');
+  assert.equal(readMachineId({ platform: 'darwin', run: () => `"IOPlatformUUID" = "${uuid}"` }), mac, 'stable');
+  assert.match(readMachineId({ platform: 'linux', read: () => 'abc123\n' }), /^[0-9a-f]{16}$/);
+  assert.equal(readMachineId({ platform: 'darwin', run: () => { throw new Error('no ioreg'); } }), null);
+  assert.equal(readMachineId({ platform: 'linux', read: () => '' }), null);
+  assert.equal(typeof processHost, 'string');
 });

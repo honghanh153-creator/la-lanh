@@ -194,6 +194,9 @@ def test_alone_action_is_offered_only_next_to_a_contact_action(
     """AC1. The offer names which of the card's actions ask to reach someone."""
 
     _approve(monkeypatch, ALONE)
+    # Only the card's own action is on offer here, whatever mood copy the registry approves.
+    monkeypatch.setattr(student_support, "lighter_action_for", lambda *_: None)
+    monkeypatch.setattr(student_support, "mood_action_for", lambda *_: None)
     key = "psychology:missing-context"
     alone = ALONE[f"{ALONE_PREFIX}missing-context.01"].text
     contact = "Nhắn một câu hỏi về đúng chỗ bạn chưa hiểu."

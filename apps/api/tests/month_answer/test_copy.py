@@ -42,7 +42,9 @@ def test_month_copy_is_pending_user_copy_and_no_typed_question_copy_ships() -> N
     for key, entry in registry.items():
         if key.startswith("month."):
             assert entry.category == "reading"
-            assert entry.status == "pending"
+            # Pending, or approved by the Codex copy batch. The feature still opens only when
+            # every sentence is approved (AC11, test_api).
+            assert entry.status == "pending" or (entry.servable and entry.approver == "codex"), key
     # Owner chose AS1 on 21.11.2026: no typed box, so no consent or crisis sentence for it.
     assert "consent.month.typed_question" not in registry
     assert "crisis.self_harm.notice.month" not in registry

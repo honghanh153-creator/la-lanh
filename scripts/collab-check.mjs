@@ -9,6 +9,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bindReceipt, boundedTimeout, checkSeal, clean, cutoffAt, cutoffMs, hhmmOf, integration, isOwnPr, isSha, lastStartAt, makeGh, planOpensAt, repo, signReceipt, stateDir, vnNow } from './collab-trust.mjs';
+import { orderActive, readOvernightOrder } from './collab-controller-contract.mjs';
 import { withFileLock } from './collab-lock.mjs';
 import { mayTouch, readClaim, sessionId, withPrLock } from './collab-pr-claim.mjs';
 import { preflightFailure, readPreflight, recordPreflight, runPreflight } from './collab-preflight.mjs';
@@ -68,8 +69,11 @@ export const cleanupReserveMs = 15000;
 // After pnpm check: two git calls and one gh comment (fixed 60 s) must still fit before the Git/GitHub
 // cutoff, or the receipt is lost and the same head is checked again (#243).
 export const finalizeReserveMs = 2 * 60000;
-export function checkBudgetMs({ auto, clock = vnNow, nowMs = Date.now }) {
+export function checkBudgetMs({ auto, clock = vnNow, nowMs = Date.now, order = readOvernightOrder() }) {
   if (!auto) return 90 * 60000;
+  // NIGHT-1 (01.12.2026): inside a recorded overnight order with the owner's words, automatic checks
+  // run until the order ends; without one this is R9 unchanged.
+  if (orderActive(order, nowMs())) return Math.max(0, Math.min(90 * 60000, Date.parse(order.until) - nowMs()) - cleanupReserveMs);
   const t = clock();
   const minute = t.hour * 60 + t.minute;
   if (minute < planOpensAt || minute >= lastStartAt) return 0;
@@ -404,7 +408,7 @@ export function runCheckInClone(number, { gh = makeGh(), run = execFileSync, aut
   if (!isSha(pr.headRefOid)) throw new Error('PR head SHA unavailable.');
   // Never fetch, build or run a PR that is not the owner's own branch (fork or outside author).
   if (!isOwnPr(pr)) return { status: 'refused', reason: 'PR không phải của owner hoặc từ fork: không chạy code của nó' };
-  if (checkBudgetMs({ auto, clock }) <= 0) return { status: 'refused', reason: `ngoài giờ chạy tự động (sau ${hhmmOf(lastStartAt)})` };
+  if (checkBudgetMs({ auto, clock, nowMs: rest.nowMs ?? Date.now }) <= 0) return { status: 'refused', reason: `ngoài giờ chạy tự động (sau ${hhmmOf(lastStartAt)})` };
   const held = heldPreflight({ ...pr, number: pr.number ?? number }, rest.held);
   if (held) return held;
   const source = codexFixed(pr) ? 'ci' : rest.source ?? checkSource();
