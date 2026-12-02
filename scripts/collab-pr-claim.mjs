@@ -72,7 +72,10 @@ export function mayTouch(n, session = null) {
 
 const releaseLog = () => join(claimDir(), 'releases.jsonl');
 export function releasePr(n, { session = null, force = null, now = new Date() } = {}) {
-  const reason = clean(String(force ?? ''), 300).trim();
+  // Codex on #1015: strip and trim before shortening, so 301 spaces are no reason (shortening first
+  // left "[...truncated]", which read as a reason).
+  const stripped = clean(String(force ?? ''), Infinity).trim();
+  const reason = stripped ? clean(stripped, 300) : '';
   return withPrLock(n, () => {
     const held = readClaim(n);
     if (!held) return { ok: true, released: false };

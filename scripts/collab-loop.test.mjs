@@ -419,6 +419,9 @@ test('#611: a recorded owner answer covers its kinds on later reviews; a new kin
 
   // Recording refuses without the owner's words, a known kind or a short answer code.
   assert.equal(answers.recordAnswer(611, { kinds: 'cost_access', answer: 'Q1', quote: '', gh: fakeGh(state) }).status, 'refused');
+  // Codex on #1015: blank words longer than the cap, or a newline after it, are refused too.
+  assert.equal(answers.recordAnswer(611, { kinds: 'cost_access', answer: 'Q1', quote: ' '.repeat(1001), gh: fakeGh(state) }).status, 'refused');
+  assert.equal(answers.recordAnswer(611, { kinds: 'cost_access', answer: 'Q1', quote: `${'a'.repeat(1001)}\nb`, gh: fakeGh(state) }).status, 'refused');
   assert.equal(answers.recordAnswer(611, { kinds: 'roadmap', answer: 'Q1', quote: 'Q1', gh: fakeGh(state) }).status, 'refused');
   assert.equal(answers.recordAnswer(611, { kinds: 'cost_access', answer: 'Q1"x', quote: 'Q1', gh: fakeGh(state) }).status, 'refused');
 
@@ -1647,6 +1650,7 @@ test('one session per PR: an atomic local claim; another session is refused; onl
   assert.deepEqual([claims.mayTouch(901, 'lane-a').ok, claims.mayTouch(901, 'lane-b').ok, claims.mayTouch(901).ok], [true, false, false], 'the machine never holds a claim');
   assert.equal(claims.releasePr(901, { session: 'lane-b' }).reason, 'not-holder');
   assert.equal(claims.releasePr(901, { session: 'lane-b', force: '  ' }).reason, 'not-holder', 'a forced release needs a reason');
+  assert.equal(claims.releasePr(901, { session: 'lane-b', force: ' '.repeat(301) }).reason, 'not-holder', 'blank words past the cap are no reason (Codex on #1015)');
   assert.deepEqual(claims.releasePr(901, { session: 'lane-b', force: 'lane-a stopped; owner asked' }), { ok: true, released: true });
   assert.match(readFileSync(join(claims.claimDir(), 'releases.jsonl'), 'utf8'), /"pr":901,"holder":"lane-a","by":"lane-b","reason":"lane-a stopped; owner asked"/);
   assert.equal(claims.readClaim(901), null);
