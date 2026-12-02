@@ -13985,7 +13985,10 @@
    "id": "month.ui.entry",
    "category": "reading",
    "text": "Hỏi về tháng này",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "e4f356cb55d14962a9849cab404e54ea162897e427afb56e5716149b1dc438ea"
   },
   {
    "id": "month.ui.intro",
@@ -13997,7 +14000,10 @@
    "id": "month.ui.topic_heading",
    "category": "reading",
    "text": "Bạn muốn hỏi chuyện gì?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "50c59307b76a2ded0520453da08e522207b7f24c7484aea74eb11ffa81978a04"
   },
   {
    "id": "month.ui.part_theme",
@@ -14009,13 +14015,19 @@
    "id": "month.ui.part_act",
    "category": "reading",
    "text": "Có thể làm ngay",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "5576d9de4f62f3cc90da56409160889a1468b6ff8a53442b675fa7af6c592060"
   },
   {
    "id": "month.ui.part_say",
    "category": "reading",
    "text": "Có thể nói",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "d9e5a91cca7194bb7c0fcce05c96a50b1df078337a2ee75c309fe54a042ea70b"
   },
   {
    "id": "month.ui.window_button",
@@ -14039,31 +14051,46 @@
    "id": "month.ui.save",
    "category": "reading",
    "text": "Lưu",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "e91f26c04ae902feb4349638f8054d4465d77fe968d87aeacdcbb19193f83a31"
   },
   {
    "id": "month.ui.saved",
    "category": "reading",
    "text": "Đã lưu",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "6379aeba902241d67310cfc7b1b7d4fcdcd6e92e84ea8a228f60030eae10ea1d"
   },
   {
    "id": "month.ui.saved_heading",
    "category": "reading",
    "text": "Câu đã lưu",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "159dee6d635ae6e1269ae79be868282f47e143a3f4409ebf5c9bcaea75b05cb3"
   },
   {
    "id": "month.ui.saved_empty",
    "category": "reading",
    "text": "Bạn chưa lưu câu nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "65838f942d6ddf83979056222200863bda906b3fb6b99619282ee4c2a14d74a2"
   },
   {
    "id": "month.ui.delete",
    "category": "reading",
    "text": "Xóa",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "57435a5c84449ce3565abef7db178ea496803089b880d765fd379fa926312437"
   },
   {
    "id": "month.ui.change_topic",
@@ -14081,49 +14108,73 @@
    "id": "month.ui.reminder_toggle",
    "category": "reading",
    "text": "Nhắc mình đầu tuần trên Trang chủ",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "b289a902cde29c328d48d15cd96c50922cdc555a1495f03e5e1dd3c42cbd5699"
   },
   {
    "id": "month.ui.reminder_home",
    "category": "reading",
    "text": "Đầu tuần rồi. Xem tháng này của bạn trong Khám phá.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "4d63fded51b01f19d61c59aa9f1c2f5dfebf6be10963df93bd19bbec55c6a781"
   },
   {
    "id": "month.ui.error",
    "category": "reading",
    "text": "Lá chưa trả lời được lúc này. Bạn thử lại sau nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "a938037a5e6fe7b638dcab107517f065481bd8658f9ea99c81b91388121b2a3c"
   },
   {
    "id": "month.ui.answer_changed",
    "category": "reading",
    "text": "Câu trả lời vừa đổi. Bạn đọc lại rồi bấm Lưu nếu vẫn muốn giữ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "9878dd2a3c147599d174bdd4aea91d09655236c85240b120f72d449e5032ef91"
   },
   {
    "id": "month.ui.load_error",
    "category": "reading",
    "text": "Chưa tải được. Bạn thử lại nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "efaae0accab9b6002472175bc21f041ab7b9b6f9c2779dcb5fd0e5b1e4768ac4"
   },
   {
    "id": "month.ui.delete_error",
    "category": "reading",
    "text": "Chưa xóa được. Bạn thử lại nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "91cfd9bd01a2eda562827c5e4f2f00b265358bb2b0d52bae0959ed642d698f56"
   },
   {
    "id": "month.ui.retry",
    "category": "reading",
    "text": "Thử lại",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "c58d068c7e8848577ba9fa2a3997ead249c4059d1fe0a83d06be9f56c5376940"
   },
   {
    "id": "month.ui.preset_heading",
    "category": "reading",
    "text": "Hoặc chọn một câu hỏi có sẵn",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "2cdcc3c56353b5131d044208bead7fbc229810be8d871cf647f16f1b23f8bd81"
   },
   {
    "id": "month.ui.part_tip",
@@ -14135,7 +14186,10 @@
    "id": "month.ui.more_presets",
    "category": "reading",
    "text": "Câu hỏi khác về chuyện này",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-02",
+   "digest": "dd4a374091dd4f9fdcb847637515e6e783b0be667f8704e90f836aa457f72cf8"
   },
   {
    "id": "lighter.slow.missing-context.01",
