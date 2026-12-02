@@ -76,11 +76,38 @@ test('an app the session must drive is unknown until checked, and blocked when r
   assert.equal(r.minutesLeft, 120);
   assert.equal(r.late, false);
   assert.equal(assess({ ...base, apps: ['Anti'] }, { now, deadline: now + 20 * 60000 }).late, true);
-  const refused = { at: new Date(now - hour).toISOString(), app: 'Anti', result: 'app-refused', reason: 'no access' };
+  const refused = { at: new Date(now - hour).toISOString(), key: '/w|driver', app: 'Anti', result: 'app-refused', reason: 'no access' };
   assert.match(assess({ ...base, apps: ['Anti'], probes: [refused] }, { now }).blocked[0], /Anti/);
   const granted = { ...refused, result: 'app-granted', at: new Date(now - 30 * 60000).toISOString() };
   assert.equal(assess({ ...base, apps: ['Anti'], probes: [refused, granted] }, { now }).verdict, 'ready');
   assert.equal(assess({ ...base, apps: ['Anti'], probes: [{ ...granted, at: new Date(now - 25 * hour).toISOString() }] }, { now }).verdict, 'unknown', 'an old app check is stale');
+});
+
+// SESSION-RECEIVER (Codex review of 9ca93b29, 02.12.2026): the app grant was matched on the app alone,
+// so a grant recorded by one session made a different session look ready to drive the app.
+test('an app grant counts only for the receiver session that recorded it', () => {
+  const at = new Date(now - 30 * 60000).toISOString();
+  const sender = { at, key: '/sender|driver', app: 'Anti', result: 'app-granted', reason: '' };
+  const receiver = { ...base, kind: 'critic', apps: ['Anti'] };
+  assert.equal(assess({ ...receiver, probes: [sender] }, { now }).verdict, 'unknown', 'a grant of another folder does not authorize the receiver');
+  assert.equal(assess({ ...receiver, probes: [{ ...sender, key: '/w|driver' }] }, { now }).verdict, 'unknown', 'a grant of another kind in the same folder does not either');
+  assert.equal(assess({ ...receiver, probes: [{ at, app: 'Anti', result: 'app-granted' }] }, { now }).verdict, 'unknown', 'a line with no receiver is no evidence');
+  assert.equal(assess({ ...receiver, probes: [{ ...sender, key: '/w|critic', app: 'Other' }] }, { now }).verdict, 'unknown', 'a grant for another app does not either');
+  assert.equal(assess({ ...receiver, probes: [sender, { ...sender, key: '/w|critic' }] }, { now }).verdict, 'ready', 'the matching receiver and app may proceed');
+  assert.match(assess({ ...receiver, probes: [{ ...sender, key: '/w|critic', result: 'app-refused', reason: 'x' }, sender] }, { now }).blocked[0], /Anti/, 'a later grant to the sender does not lift the receiver refusal');
+
+  const { root, dir, files, config } = setup();
+  const other = join(root, 'other');
+  mkdirSync(other);
+  mkdirSync(join(files.grants, '..'), { recursive: true });
+  writeFileSync(config, JSON.stringify({ projects: { [root]: { hasTrustDialogAccepted: true } } }));
+  const gatherWith = opts => gather({ ...opts, claudeConfig: config, git: () => () => null });
+  writeFileSync(files.grants, JSON.stringify([{ folder: root, id: 'CA1', quote: 'ok', at: '2026-12-01T14:00:00Z' }]));
+  assert.equal(main(['--record', 'app-granted', '--app', 'Anti', '--cwd', other, '--kind', 'driver'], { now, files }).code, 0);
+  assert.equal(main(['--cwd', dir, '--kind', 'critic', '--app', 'Anti'], { now, files, gatherWith }).out.verdict, 'unknown');
+  assert.equal(main(['--cwd', other, '--kind', 'driver', '--app', 'Anti'], { now, files, gatherWith }).out.verdict, 'ready');
+  assert.equal(main(['--record', 'app-granted', '--app', 'Anti', '--cwd', dir, '--kind', 'critic'], { now, files }).out.key, `${dir}|critic`);
+  assert.equal(main(['--cwd', dir, '--kind', 'critic', '--app', 'Anti'], { now, files, gatherWith }).out.verdict, 'ready');
 });
 
 test('gather reads trust, grants and probes from files; the CLI records and publishes', () => {
@@ -128,6 +155,10 @@ test('arguments and records are validated', () => {
   assert.throws(() => recordProbe({ result: 'started', cwd: '/nope-preflight', kind: 'driver', files }), /existing folder/);
   assert.throws(() => recordProbe({ result: 'started', cwd: '/', kind: 'boss', files }), /driver\|critic/);
   assert.throws(() => recordProbe({ result: 'app-granted', files }), /--app/);
+  assert.throws(() => recordProbe({ result: 'app-granted', app: '   ', files }), /--app/);
+  assert.throws(() => recordProbe({ result: 'app-granted', app: 'Anti', now, files }), /--kind/, 'an app check names its receiver');
+  assert.throws(() => recordProbe({ result: 'app-granted', app: 'Anti', kind: 'critic', now, files }), /existing folder/);
   assert.throws(() => recordProbe({ result: 'maybe', files }), /--record/);
-  assert.equal(recordProbe({ result: 'app-granted', app: 'Anti', now, files }).app, 'Anti');
+  const line = recordProbe({ result: 'app-granted', app: 'Anti', cwd: '/', kind: 'critic', now, files });
+  assert.deepEqual([line.app, line.key], ['Anti', '/|critic']);
 });
