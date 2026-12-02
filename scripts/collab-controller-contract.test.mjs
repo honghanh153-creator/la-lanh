@@ -1,0 +1,218 @@
+// Each case mirrors one counterexample from Codex's controller audit (01.12.2026): the same input,
+// the guarantee the audit expected. Temporary state only; no model, network or real process signal.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const home = mkdtempSync(join(tmpdir(), 'la-lanh-contract-'));
+process.env.LA_LANH_COLLAB_HOME = home;
+const here = dirname(fileURLToPath(import.meta.url));
+const { countCodexRun, refundCodexRun, handOverDecision, probePid, nightWindow, orderActive, recordOvernightOrder, ownerWords, overnightOrderPath, main } = await import('./collab-controller-contract.mjs');
+const { writerLockPath } = await import('./collab-writer.mjs');
+const { dayStatePath } = await import('./collab-trust.mjs');
+
+let n = 0;
+const freshDay = content => {
+  const date = `2030-01-${String(++n).padStart(2, '0')}`;
+  const path = dayStatePath(date);
+  mkdirSync(dirname(path), { recursive: true });
+  if (content) writeFileSync(path, JSON.stringify(content));
+  return { date, path, read: () => JSON.parse(readFileSync(path, 'utf8')) };
+};
+
+test('R8-1: at the ordinary cap with no grant the run is refused and the count stays', () => {
+  // Codex case dispatch_enforces_existing_r8_cap_without_new_grant; old controller counted 80 -> 81.
+  const day = freshDay({ codexRuns: 79, failures: 0 });
+  const r = countCodexRun({ key: 'run-a', date: day.date });
+  assert.equal(r.status, 'refused');
+  assert.equal(r.cap, 79); // 80 minus the one run kept for the night audit
+  assert.equal(day.read().codexRuns, 79);
+  const at80 = freshDay({ codexRuns: 80, failures: 0 });
+  assert.equal(countCodexRun({ key: 'run-b', date: at80.date }).status, 'refused');
+  assert.equal(at80.read().codexRuns, 80);
+});
+
+test('R8-1: a legacy grant without base counts from 60, so 20 granted is still the fixed 80', () => {
+  // Codex static note: the controller read granted 20 + default 80 = 100; canonical dayCap is 80.
+  const day = freshDay({ codexRuns: 79, ownerExtraCodex: { granted: 20 } });
+  assert.equal(countCodexRun({ key: 'legacy', date: day.date }).status, 'refused');
+  const granted = freshDay({ codexRuns: 79, ownerExtraCodex: { granted: 20, base: 80 } });
+  const r = countCodexRun({ key: 'granted', date: granted.date });
+  assert.deepEqual([r.status, r.count, r.cap], ['counted', 80, 99]);
+});
+
+test('R8-1: only the owner\'s words go over the cap, they are logged, and automatic runs never do', () => {
+  const day = freshDay({ codexRuns: 79 });
+  assert.equal(countCodexRun({ key: 'x', date: day.date, overCap: '--pr 7' }).status, 'refused');
+  assert.equal(countCodexRun({ key: 'y', date: day.date, overCap: 'cho thêm', auto: true }).status, 'refused');
+  const r = countCodexRun({ key: 'z', date: day.date, overCap: '  cho thêm một lượt  ' });
+  assert.deepEqual([r.status, r.overCap, r.count], ['counted', true, 80]);
+  assert.equal(day.read().overCapLog.at(-1).quote, 'cho thêm một lượt');
+});
+
+test('R8-1: a retry with the same key counts once; a refund gives the count back once', () => {
+  const day = freshDay({ codexRuns: 5 });
+  assert.equal(countCodexRun({ key: 'k1', date: day.date }).status, 'counted');
+  assert.equal(countCodexRun({ key: 'k1', date: day.date }).status, 'duplicate');
+  assert.equal(day.read().codexRuns, 6);
+  assert.equal(refundCodexRun({ key: 'k1', date: day.date }).status, 'refunded');
+  assert.equal(refundCodexRun({ key: 'k1', date: day.date }).status, 'duplicate');
+  assert.equal(day.read().codexRuns, 5);
+  assert.equal(refundCodexRun({ key: 'never', date: day.date }).status, 'not-counted');
+  assert.equal(day.read().codexRuns, 5);
+});
+
+test('STATE-1: a writer holding the host lock keeps its field; the count waits and lands after it', async () => {
+  // Codex case separate_controller_lock_does_not_lose_canonical_state_updates: the sentinel was lost.
+  const day = freshDay({ codexRuns: 5, failures: 0 });
+  const lock = writerLockPath();
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    const { fencedWrite } = await import(${JSON.stringify(join(here, 'collab-writer.mjs'))});
+    fencedWrite(${JSON.stringify(day.path)}, cur => {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 600);
+      return { ...cur, canonicalWriterSentinel: 'must survive' };
+    });
+  `], { env: { ...process.env, LA_LANH_COLLAB_HOME: home }, stdio: 'inherit' });
+  const done = new Promise(resolve => child.on('exit', resolve));
+  for (let i = 0; i < 200 && !existsSync(lock); i++) await new Promise(r => setTimeout(r, 10));
+  assert.ok(existsSync(lock), 'child should hold the writer lock');
+  const r = countCodexRun({ key: 'during-lock', date: day.date, writer: { waitMs: 10000 } });
+  assert.equal(await done, 0);
+  assert.equal(r.status, 'counted');
+  assert.deepEqual([day.read().canonicalWriterSentinel, day.read().codexRuns], ['must survive', 6]);
+});
+
+test('STATE-1: a busy lock changes nothing and says busy', async () => {
+  const day = freshDay({ codexRuns: 5 });
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `
+    const { fencedWrite } = await import(${JSON.stringify(join(here, 'collab-writer.mjs'))});
+    fencedWrite(${JSON.stringify(day.path)}, cur => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 800); return cur; });
+  `], { env: { ...process.env, LA_LANH_COLLAB_HOME: home }, stdio: 'inherit' });
+  const done = new Promise(resolve => child.on('exit', resolve));
+  for (let i = 0; i < 200 && !existsSync(writerLockPath()); i++) await new Promise(r => setTimeout(r, 10));
+  const r = countCodexRun({ key: 'busy', date: day.date, writer: { waitMs: 50 } });
+  await done;
+  assert.equal(r.status, 'busy');
+  assert.equal(day.read().codexRuns, 5);
+});
+
+test('LEASE-1: no hand-over without proof the holder stopped', () => {
+  // Codex case no_handover_without_proof_previous_writer_stopped: task without PID moved to codex.
+  const task = { id: 'fixture', holder: 'claude', generation: 1 };
+  const alive = () => true;
+  assert.equal(handOverDecision({ task, pidAlive: alive }).move, false);
+  assert.equal(handOverDecision({ task: { ...task, pid: 4242 }, pidAlive: alive }).move, false);
+  // A stop record for another task, holder or generation is no proof.
+  for (const r of [{ taskId: 'other', holder: 'claude', generation: 1, at: '2026-12-01T21:00:00+07:00' },
+    { taskId: 'fixture', holder: 'codex', generation: 1, at: '2026-12-01T21:00:00+07:00' },
+    { taskId: 'fixture', holder: 'claude', generation: 0, at: '2026-12-01T21:00:00+07:00' },
+    { taskId: 'fixture', holder: 'claude', generation: 1, at: 'soon' }]) {
+    assert.equal(handOverDecision({ task, stopRecords: [r], pidAlive: alive }).move, false);
+  }
+  const byRecord = handOverDecision({ task, stopRecords: [{ taskId: 'fixture', holder: 'claude', generation: 1, at: '2026-12-01T21:00:00+07:00' }], pidAlive: alive });
+  assert.deepEqual([byRecord.move, byRecord.proof.kind], [true, 'stop-record']);
+  const byPid = handOverDecision({ task: { ...task, pid: 4242 }, pidAlive: () => false });
+  assert.deepEqual([byPid.move, byPid.proof.kind], [true, 'pid-gone']);
+});
+
+// Codex auto-1 on #1015: proof must be positive, not a match of two missing values or a probe error.
+test('LEASE-1: missing generations, out-of-range PIDs and probe errors are no proof', () => {
+  const at = '2026-12-01T21:00:00+07:00';
+  const alive = () => true;
+  const unversioned = { id: 'fixture', holder: 'claude' };
+  assert.equal(handOverDecision({ task: unversioned, stopRecords: [{ taskId: 'fixture', holder: 'claude', at }], pidAlive: alive }).move, false, 'undefined === undefined is not a generation match');
+  for (const g of [null, -1, 1.5, '1']) {
+    assert.equal(handOverDecision({ task: { ...unversioned, generation: g }, stopRecords: [{ taskId: 'fixture', holder: 'claude', generation: g, at }], pidAlive: alive }).move, false, `generation ${g}`);
+  }
+  assert.equal(handOverDecision({ task: { ...unversioned, generation: 0 }, stopRecords: [{ taskId: 'fixture', holder: 'claude', generation: 0, at }], pidAlive: alive }).move, true, 'generation 0 is valid');
+  // 4294967296 made process.kill throw a range error that the old probe read as "gone".
+  const huge = handOverDecision({ task: { ...unversioned, generation: 1, pid: 4294967296 } });
+  assert.equal(huge.move, false);
+  assert.equal(probePid(4294967296), null);
+  assert.equal(probePid(process.pid), true);
+  for (const probe of [() => null, () => undefined, () => { throw new RangeError('x'); }]) {
+    assert.equal(handOverDecision({ task: { ...unversioned, generation: 1, pid: 4242 }, pidAlive: probe }).move, false);
+  }
+});
+
+const vn = iso => Date.parse(iso);
+const order = { quote: 'tôi yêu cầu làm qua đêm mà', from: '2026-12-01T21:12:00+07:00', until: '2026-12-02T06:50:00+07:00' };
+
+test('NIGHT-1: with a recorded owner order, 00:05 is open; without it R9 holds', () => {
+  // Codex case direct_owner_overnight_order_does_not_hold_all_jobs: after_cutoff(00:05) was True.
+  const at0005 = vn('2026-12-02T00:05:00+07:00');
+  const w = nightWindow({ nowMs: at0005, order });
+  assert.deepEqual([w.open, w.byOrder, w.deadlineMs], [true, true, vn(order.until)]);
+  assert.equal(nightWindow({ nowMs: at0005, order: null }).open, false);
+  // 23:40 is past lastStartAt: closed without the order, open with it.
+  const at2340 = vn('2026-12-01T23:40:00+07:00');
+  assert.equal(nightWindow({ nowMs: at2340, order: null }).open, false);
+  assert.equal(nightWindow({ nowMs: at2340, order }).open, true);
+  // Daytime is unchanged: open until 23:59.
+  const day = nightWindow({ nowMs: vn('2026-12-01T11:00:00+07:00'), order: null });
+  assert.deepEqual([day.open, day.byOrder, day.deadlineMs], [true, false, vn('2026-12-01T23:59:00+07:00')]);
+  // After the order ends the window closes again.
+  assert.equal(nightWindow({ nowMs: vn('2026-12-02T06:49:00+07:00'), order }).open, true);
+  assert.equal(nightWindow({ nowMs: vn('2026-12-02T06:51:00+07:00'), order: { ...order, until: '2026-12-02T06:50:00+07:00', from: order.from } }).byOrder, false);
+});
+
+test('NIGHT-1: an order needs the owner\'s words and lasts at most 24 hours', () => {
+  const now = vn('2026-12-02T00:05:00+07:00');
+  assert.equal(orderActive({ ...order, quote: '' }, now), false);
+  assert.equal(orderActive({ ...order, quote: '--until x' }, now), false);
+  assert.equal(orderActive({ ...order, until: '2026-12-03T00:00:00+07:00' }, now), false);
+  assert.equal(orderActive({ ...order, from: '2026-12-02T01:00:00+07:00' }, now), false);
+  assert.equal(ownerWords('  a  '), 'a');
+});
+
+test('NIGHT-1: recording an order refuses bad input and stores a valid one for nightWindow', () => {
+  const now = vn('2026-12-01T21:15:00+07:00');
+  assert.equal(recordOvernightOrder({ quote: '', until: order.until, nowMs: now }).status, 'refused');
+  assert.equal(recordOvernightOrder({ quote: 'x', until: '2026-12-03T06:50:00+07:00', nowMs: now }).status, 'refused');
+  assert.equal(recordOvernightOrder({ quote: 'x', until: '2026-12-01T20:00:00+07:00', from: '2026-12-01T19:00:00+07:00', nowMs: now }).status, 'refused');
+  const r = recordOvernightOrder({ quote: order.quote, from: order.from, until: order.until, by: 'test', nowMs: now });
+  assert.equal(r.status, 'applied');
+  const stored = JSON.parse(readFileSync(overnightOrderPath(), 'utf8'));
+  assert.equal(stored.quote, order.quote);
+  assert.equal(nightWindow({ nowMs: vn('2026-12-02T00:05:00+07:00') }).byOrder, true);
+});
+
+// Codex auto-2 #1015: clean() appended a truncation marker before the empty check, so 601 spaces passed.
+test('owner words: long blank or control-only input is no wording, at the cap or in an overnight order', () => {
+  const blank = ' '.repeat(601);
+  const controls = `\u0001${' '.repeat(700)}\u0007`;
+  assert.equal(ownerWords(blank), '');
+  assert.equal(ownerWords(controls), '');
+  assert.equal(ownerWords(`${' '.repeat(700)}--pr 7`), '');
+  assert.equal(ownerWords('a'.repeat(700)), `${'a'.repeat(600)} [...truncated]`);
+  const day = freshDay({ codexRuns: 79 });
+  assert.equal(countCodexRun({ key: 'blank', date: day.date, overCap: blank }).status, 'refused');
+  assert.equal(day.read().codexRuns, 79);
+  const now = vn('2026-12-02T00:05:00+07:00');
+  assert.equal(orderActive({ ...order, quote: blank }, now), false);
+  assert.equal(recordOvernightOrder({ quote: blank, from: order.from, until: order.until, nowMs: vn('2026-12-01T21:15:00+07:00') }).status, 'refused');
+});
+
+test('CLI: hand-over reads JSON on stdin and exits 1 when the move is not allowed', () => {
+  const r = spawnSync(process.execPath, [join(here, 'collab-controller-contract.mjs'), 'hand-over'], {
+    input: JSON.stringify({ task: { id: 'fixture', holder: 'claude', generation: 1 } }), env: { ...process.env, LA_LANH_COLLAB_HOME: home }, encoding: 'utf8',
+  });
+  assert.equal(r.status, 1);
+  assert.equal(JSON.parse(r.stdout).move, false);
+  assert.equal(main(['nope']).usage, true);
+});
+
+test('NIGHT-1: the author check budget follows the order at 00:05 and stays R9 without it', async () => {
+  const { checkBudgetMs, cleanupReserveMs } = await import('./collab-check.mjs');
+  const nowMs = () => vn('2026-12-02T00:05:00+07:00');
+  const clock = () => ({ date: '2026-12-02', hour: 0, minute: 5 });
+  assert.equal(checkBudgetMs({ auto: true, clock, nowMs, order: null }), 0);
+  assert.equal(checkBudgetMs({ auto: true, clock, nowMs, order }), 90 * 60000 - cleanupReserveMs);
+  // Near the order's end the budget shrinks to the time left.
+  const late = () => vn('2026-12-02T06:30:00+07:00');
+  assert.equal(checkBudgetMs({ auto: true, clock: () => ({ date: '2026-12-02', hour: 6, minute: 30 }), nowMs: late, order }), 20 * 60000 - cleanupReserveMs);
+});
