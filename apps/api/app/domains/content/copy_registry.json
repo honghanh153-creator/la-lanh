@@ -1196,10 +1196,7 @@
    "id": "daily.action.defend-old-choice.09",
    "category": "reading",
    "text": "Chọn một cách khác để thử và ghi kết quả sau ba lần.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "5a5350e59474c5ee26eaa7fb96720095bc40a01d02b83322bc4aa5e6e4dd61f2"
+   "status": "pending"
   },
   {
    "id": "daily.action.defend-old-choice.10",
@@ -11648,37 +11645,25 @@
    "id": "lighter.issue.changed-plan.01",
    "category": "reading",
    "text": "Kế hoạch đổi rồi thì nghỉ ba phút đã, chưa cần xếp lại ngay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "9c2e5c6a1d7bd822c11b2ce1f614b49ac60810f58bee975e83272d2cef7f5fd2"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.changed-plan.02",
    "category": "reading",
    "text": "Đi vài bước rồi nghỉ, chưa cần tính tới lịch mới.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "314543a0392acae8ca461ed75a629ca2b4b7934b2a1fa01f8fc56b4f5d535827"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.comparison-loop.01",
    "category": "reading",
    "text": "Tắt điện thoại ba phút, nhìn ra cửa sổ thay vì xem bài của người khác.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "7828dc7663c8c3d4765c90d5321a1c8f061475d1497f1b062ca7c33be50f33b0"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.comparison-loop.02",
    "category": "reading",
    "text": "Ghi một dòng: hôm nay bạn đã làm được việc gì.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "c4aedeca3101fcb10bdbd3b341a7edb54b717a65189780eaa29990790803db54"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.automatic-caretaking.01",
@@ -11708,10 +11693,7 @@
    "id": "lighter.issue.decision-fatigue.02",
    "category": "reading",
    "text": "Nhắm mắt một phút, chưa cần chọn gì lúc này.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "e8c55bedfd54d172a5945d24ed945fdab073bb942d792070ac75ceecf701978b"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.perfect-before-start.01",
@@ -11729,19 +11711,13 @@
    "id": "lighter.issue.group-pressure.01",
    "category": "reading",
    "text": "Ra khỏi chỗ đông người, đứng thở chậm một phút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "75f3bd38b1cb7cc695188dc55aae981a4104b7d3367004312aeaaac1843c8c37"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.group-pressure.02",
    "category": "reading",
    "text": "Tắt điện thoại năm phút rồi ngồi yên một mình, chuyện của nhóm để sau.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "ad4977d3639e6d13a78eb411755e48d02b1569d7f675f865cecdbf665bed8173"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.avoid-small-conflict.01",
@@ -11762,10 +11738,7 @@
    "id": "lighter.issue.defend-old-choice.01",
    "category": "reading",
    "text": "Chưa cần chứng minh mình đúng, uống một ngụm nước và thở chậm.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "4e3d29ded132edab442c62addec24d9a886d6e033724de3d6035261f60b99203"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.defend-old-choice.02",
@@ -11777,19 +11750,13 @@
    "id": "lighter.issue.capacity-before-agreement.01",
    "category": "reading",
    "text": "Tắt điện thoại năm phút, chưa cần gật đầu với ai lúc này.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "a414bee5824c18b8215106b00d334e3b3c4f7a9ac80273896646e354f8a9eaa7"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.capacity-before-agreement.02",
    "category": "reading",
    "text": "Nằm xuống ba phút trước khi nghĩ tới lời mời đó.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-02",
-   "digest": "4cce812365a3fb6bad913bfbabb0d8422ac15c727486f2dbff0863b4bf61b9d8"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.quick-reply.01",
