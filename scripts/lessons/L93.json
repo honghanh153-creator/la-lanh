@@ -11,7 +11,7 @@
  },
  "caller": {
   "file": "scripts/codex-review.mjs",
-  "contains": "counted = applyOnce(dayPath, runKey, change(1)"
+  "contains": "counted = countCodexRun({ key: runKey"
  },
  "closedBy": {
   "pr": 949
