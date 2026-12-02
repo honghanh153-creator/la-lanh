@@ -1,0 +1,16 @@
+{
+ "id": "L102",
+ "title": "Máy đổi tên giữa một lượt tick không làm kẹt lease: tiến trình đọc tên máy một lần lúc chạy và giữ nguyên, lease ghi thêm mã máy đã băm để PID đã chết của chính máy này dưới tên cũ vẫn là bằng chứng dừng",
+ "from": "Sự cố 01.12: tick đứng chờ lease từ 00:21 tới 08:56 vì tên máy đổi giữa lượt 00:07",
+ "who": "claude",
+ "due": "2026-12-02",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-agents.test.mjs",
+  "name": "lease 01.12: a host rename mid-round does not strand the lease; the round still releases its own"
+ },
+ "caller": {
+  "file": "scripts/collab-agents.mjs",
+  "contains": "export function releaseLease({ me, jobId, epoch, path = leasePath(), nowMs = Date.now(), pid = process.pid, host = processHost,"
+ }
+}

@@ -583,6 +583,19 @@ test('L79: text-only fallback never runs branch tests on the host and records pe
   assert.equal(fallbackRuns(f.home).at(-1).testSource, 'ci');
 });
 
+test('P1 #899 (process inspection): no branch-controlled process starts on the host, so none can read the parent env', t => {
+  // Codex auto-8 @d15aa13: a branch test could run `ps axEww` and read the loop's environment.
+  // Since d369d7ec the writer is a tool-less text patch and tests are CI-only; this pins it.
+  const canary = 'synthetic-parent-env-canary-899';
+  process.env.FALLBACK_CANARY = canary; t.after(() => delete process.env.FALLBACK_CANARY);
+  const f = fake(); let context = null;
+  const out = runFallbackFix(turn, f.opts({ now: { date: '2026-11-30', hour: 15, minute: 0 }, nowMs: () => Date.parse('2026-11-30T15:00:00+07:00'), test: undefined, prepareWriter: c => { context = c; return { run: () => {}, cleanup: () => {} }; } }));
+  assert.equal(out.status, 'pushed'); assert.equal(out.tests, 'pending-ci');
+  assert.deepEqual([...new Set(f.calls.map(call => call.line.split(' ')[0]))], ['/usr/bin/git'], 'only host git runs: no ps, node, sh or sandbox-exec');
+  for (const call of f.calls) for (const arg of call.args) assert.ok(!String(arg).includes(canary) && !String(arg).includes(Buffer.from(canary).toString('base64')), 'the canary never reaches a command line');
+  assert.ok(context && !JSON.stringify(context).includes(canary), 'the writer context carries no parent env');
+});
+
 test('P1 #899: unavailable text-only writer stops before Codex reservation and stops retrying the same runtime', () => {
   const f = fake(); const before = trust.readJson(trust.dayStatePath('2026-11-22'), {});
   const out = runFallbackFix(turn, f.opts({ prepareWriter: () => { throw Object.assign(new Error('unsupported tool configuration'), { kind: 'runtime' }); }, exec: () => assert.fail('Codex must not run') }));

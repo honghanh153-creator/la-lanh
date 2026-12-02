@@ -146,7 +146,7 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 8. Áp chính sách; script **chỉ nâng** verdict, không hạ.
 9. Đăng comment PR: dòng đầu `Review verdict: … @ <SHA>`, `Reviewer: Codex (auto)`, bảng finding, SHA-256 của JSON, số vòng, đánh dấu ẩn `<!-- la-lanh-agent codex-auto-review sha=… p2=… base=… receipt=… -->` (dòng cuối; biên nhận cục bộ ghi trước khi đăng, §4.2).
 10. P2 không chặn → mở issue `fix-forward`, gắn link vào comment.
-11. **Từ 16.11.2026 (owner, gói 5 sửa luồng mục 1)** review không tự gắn `needs-owner` nữa: REQUEST_CHANGES ở vòng nào cũng về Claude sửa, author check, Codex review lại; review chưa đủ (PR quá lớn) là REQUEST_CHANGES để Claude tách PR. Dừng theo tỷ lệ (vòng sau dài thêm mà không còn lỗi chặn) là hoãn, tách hoặc đóng việc, không bao giờ bỏ qua một lỗi chặn. Bốn loại việc của owner do Codex ghi trong trường `owner_actions` của verdict (A2). Loại phải chờ owner trước merge thì gắn `needs-owner`, và cổng merge từ chối PR đó. Chữ privacy/consent/crisis/safety còn để cờ chờ duyệt thì gắn `owner-release-check`: PR vẫn merge được, nhưng phải chờ owner duyệt trước khi phát hành. Mỗi lần như vậy được ghi vào log review trên máy (`ownerActions`). **Từ 17.11.2026 (#611)** câu trả lời của owner được ghi trên PR bằng `node scripts/collab-owner-answer.mjs --record N --kinds <loại> --answer "<mã>" --quote "<lời owner nguyên văn>"`. Comment có dấu máy và biên nhận ký trên máy owner; biên nhận ký cả loại, mã và lời owner, nên bản chép hay bản sửa không được tính. Review sau không gắn lại nhãn cho loại đã trả lời, miễn là file của PR không đổi so với head lúc ghi; đồng bộ integration không làm mất câu trả lời. Loại chưa trả lời vẫn gắn nhãn. Verdict ghi "đã có câu trả lời của owner", log review ghi `answered`. Lệnh này chỉ gỡ `needs-owner` khi review cuối ở đúng head đã gắn nhãn, mọi loại giữ merge đã được trả lời, nhãn không bị đổi và owner không viết gì sau review đó. Chỉ ghi khi có lời owner nguyên văn, và chỉ cho loại owner đã trả lời. Câu trả lời là đồng ý; owner rút lại thì gắn lại nhãn. Luật cũ, giữ để tra: REQUEST_CHANGES tự động thứ 2 trên PR → gắn `needs-owner`. **Từ vòng thứ 3, Claude quyết** (owner 31.10.2026: "kể cả có ping pong qua lại nếu bạn đánh giá rất critical thì có thể sửa, và ảnh hưởng tới người dùng. còn không thì cứ dựa trên check list để quyết định cho việc review lần >=3. ko cần chờ tôi"):
+11. **Từ 16.11.2026 (owner, gói 5 sửa luồng mục 1)** review không tự gắn `needs-owner` nữa: REQUEST_CHANGES ở vòng nào cũng về Claude sửa, author check, Codex review lại; review chưa đủ (PR quá lớn) là REQUEST_CHANGES để Claude tách PR. Dừng theo tỷ lệ (vòng sau dài thêm mà không còn lỗi chặn) là hoãn, tách hoặc đóng việc, không bao giờ bỏ qua một lỗi chặn. Bốn loại việc của owner do Codex ghi trong trường `owner_actions` của verdict (A2). Loại phải chờ owner trước merge thì gắn `needs-owner`, và cổng merge từ chối PR đó. Chữ privacy/consent/crisis/safety thì gắn `owner-release-check`: PR vẫn merge được, nhưng phải chờ owner duyệt trước khi phát hành. **Từ 30.11.2026** loại này luôn là chờ phát hành, dù Codex ghi `blocks` là gì (R2); hành vi runtime không an toàn là lỗi chặn trong `findings`. Lệnh review (`codex-review.mjs`) chỉ đọc nên được review lại PR đang gắn `needs-owner`; nó không gỡ nhãn, tick vẫn giữ PR đó và cổng merge vẫn từ chối. Mỗi lần như vậy được ghi vào log review trên máy (`ownerActions`). **Từ 17.11.2026 (#611)** câu trả lời của owner được ghi trên PR bằng `node scripts/collab-owner-answer.mjs --record N --kinds <loại> --answer "<mã>" --quote "<lời owner nguyên văn>"`. Comment có dấu máy và biên nhận ký trên máy owner; biên nhận ký cả loại, mã và lời owner, nên bản chép hay bản sửa không được tính. Review sau không gắn lại nhãn cho loại đã trả lời, miễn là file của PR không đổi so với head lúc ghi; đồng bộ integration không làm mất câu trả lời. Loại chưa trả lời vẫn gắn nhãn. Verdict ghi "đã có câu trả lời của owner", log review ghi `answered`. Lệnh này chỉ gỡ `needs-owner` khi review cuối ở đúng head đã gắn nhãn, mọi loại giữ merge đã được trả lời, nhãn không bị đổi và owner không viết gì sau review đó. Chỉ ghi khi có lời owner nguyên văn, và chỉ cho loại owner đã trả lời. Câu trả lời là đồng ý; owner rút lại thì gắn lại nhãn. Luật cũ, giữ để tra: REQUEST_CHANGES tự động thứ 2 trên PR → gắn `needs-owner`. **Từ vòng thứ 3, Claude quyết** (owner 31.10.2026: "kể cả có ping pong qua lại nếu bạn đánh giá rất critical thì có thể sửa, và ảnh hưởng tới người dùng. còn không thì cứ dựa trên check list để quyết định cho việc review lần >=3. ko cần chờ tôi"):
     - phát hiện nghiêm trọng hoặc ảnh hưởng người dùng → Claude sửa, gỡ `needs-owner`, review lại, bao nhiêu vòng cũng được;
     - còn lại thì đi qua checklist Q1–Q5 (`decision-checklist.md`): cả năm câu "không" thì sửa và đi tiếp; có câu "có" (câu chữ mới, dữ liệu cá nhân, hướng sản phẩm) thì vẫn chờ owner;
     - quyết định ghi trên PR, kèm lý do gỡ nhãn.
@@ -155,7 +155,7 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
     - máy không đồng bộ PR đó với integration; PR chờ như PR không ở đầu hàng;
     - autopilot (id `autopilot`) không nhận việc sửa của PR đó;
     - lệnh check chạy tay của phiên khác cũng không đồng bộ PR đó.
-    Bản giữ không hết hạn theo thời gian, vì không có commit chưa chứng minh phiên đã dừng. Bản giữ chỉ hết khi phiên nhả (`--release N`), khi PR merge hoặc đóng (tick tự bỏ), hoặc khi có lệnh nhả ép kèm lý do (`--force-release N --reason "…"`, ghi vào `pr-claims/releases.jsonl`).
+    Bản giữ hết khi phiên nhả (`--release N`), khi PR merge hoặc đóng (tick tự bỏ), hoặc khi có lệnh nhả ép kèm lý do (`--force-release N --reason "…"`). Từ 28.11.2026 (L91) tick cũng tự nhả bản giữ bị bỏ quên: số đó là issue chứ không phải PR, hoặc bản giữ quá 3 giờ mà GitHub không thấy dấu hiệu của phiên kể từ lúc giữ (không commit mới trên head, không comment nhắc id phiên). Repo công khai nên chỉ comment của tài khoản chủ repo mới tính là dấu hiệu của phiên; comment của người ngoài và comment của máy (author check, verdict review) không tính, kể cả khi có nhắc id phiên. Thời gian một mình không đủ để nhả; đọc GitHub lỗi thì giữ nguyên. Phiên còn sống mà làm lâu chưa push thì chạy lại `--claim N` để gia hạn. Mọi lần nhả ghi lý do vào `pr-claims/releases.jsonl` và log của tick.
 11b. **Tối đa 2 việc nặng cùng lúc (owner 16.11.2026, gói 5 mục 3b).** Việc này làm theo hai bước, đúng như Codex phản biện.
     - **D1 (bước này):** mỗi chỗ chạy có tài nguyên riêng (`scripts/collab-heavy-slots.mjs`):
       - cổng e2e Playwright: 4173, hoặc 4273 cho chỗ thứ hai (`LA_LANH_E2E_PORT`); một việc chạy trong một chỗ không bao giờ dùng lại server mà nó không tự bật;
@@ -258,10 +258,63 @@ Mỗi lúc chỉ một review chạy (khóa `review.lock`), vì mọi review dù
 - **Dữ liệu:** chỉ code public; không dữ liệu người dùng. Log ở máy owner.
 - **Code chạy theo lịch:** launchd chạy script từ clone ops ở `origin/collab/integration` (chỉ code đã review).
 
+### 5.1 Lease điều phối, writer bận và cách gỡ vòng bị kẹt (từ 30.11.2026, #949)
+
+Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-lease-writer.md`. Bài học kiểm bằng máy: L93, L94, L95, L96, L97, L98, L99, L100.
+
+- **Chờ lease.** Mỗi lượt tick xin lease ở `~/.cache/la-lanh-collab/state/coordinator-lease.json`.
+  - Chỉ đúng tiến trình đang giữ mới gia hạn được (cùng agent, việc, máy, PID và mã tiến trình).
+  - Lượt sau là chủ mới. Từ vòng 6, mỗi lượt nhả lease của mình khi kết thúc, kể cả khi lỗi, nên lượt
+    sau nhận ngay với epoch mới. Lượt bị dừng ngang (không kịp nhả) thì lượt sau chờ khi tiến trình cũ
+    còn chạy, và nhận lease khi tiến trình đó đã mất. Lượt đã bị nhận thay giữa chừng không nhả được
+    lease của người nhận.
+  - Lượt không có lease thì chỉ đánh nhịp heartbeat (`lease-wait`), ghi `lease: wait (<lý do>)` vào log
+    tick, và không ghi state nào.
+  - Lease hết hạn mà chưa có bằng chứng lượt cũ đã dừng thì không ai nhận thay; mỗi lượt mở hoặc cập nhật
+    issue `ops-alert`.
+- **Writer bận.** Mọi ghi file ngày đi qua `state/writer.lock`, kể cả ghi PR đã merge. Không có lần ghi
+  nào vòng qua khóa. Epoch của lease chỉ được kiểm ở các lượt tick gọi; việc đêm và lượt chạy tay chỉ
+  qua khóa máy.
+  - Review Codex và lô câu chữ chờ tới 20 giây và thử 3 lần; soát đêm và người giả đêm chờ tới 60 giây.
+  - Vẫn bận thì trả `busy`, **0 lượt gọi Codex**, trả lại lượt thử, và lượt sau thử lại.
+  - Chỉ khóa của tiến trình đã chết (PID không còn) được nhận lại tự động. Khóa cũ mà tiến trình giữ
+    vẫn sống thì chờ, dù đã lâu bao nhiêu; khóa không đọc được PID cũng chờ (từ vòng 6). Khóa lease và
+    khóa trạng thái agent theo cùng luật: lease và lượt thử không bị hai tiến trình cùng ghi.
+  - PR đã merge mà writer bận lúc ghi, hoặc một bước sau merge lỗi: merge vẫn giữ nguyên, bản ghi chờ
+    nằm ở `state/merge-pending.json` (ghi ngay sau lệnh merge). Lần `collab-merge` sau ghi đúng một mục
+    vào ngày đó, không merge lại.
+- **Lượt Codex** được ghi vào `codexRuns` trước khi gọi.
+  - Gọi rồi lỗi vẫn tính một lượt.
+  - Codex báo hết lượt thì lượt đó được trả lại, và giờ thử lại được giữ trong `state/agents.json`.
+  - Kết quả chỉ được ghi vào `state/agents.json` khi còn đúng lượt đã xin: một kết quả thành công đến
+    muộn không xóa giờ chờ hết lượt mới hơn (vòng 6).
+  - Lô câu chữ kiểm trần ngày ngay trong lần ghi +1 có khóa (vòng 6). Review, soát đêm và người giả đêm
+    vẫn đọc trần trước rồi mới ghi +1.
+  - Mất lease trong lúc Codex đọc thì không đăng verdict hay PR lô câu chữ; lượt đó vẫn tính.
+- **Gỡ vòng bị kẹt** (log tick lặp `lease: wait` hoặc `busy` nhiều lượt, hoặc có `ops-alert` về lease):
+  1. `node scripts/collab-turn.mjs --report` và log tick: xem lý do chờ, ai đang giữ (`holder`, `pid`,
+     `host` trong file lease).
+  2. Cùng máy: `ps -p <pid>`. Tiến trình đã mất thì lượt sau tự nhận lease, không cần làm gì.
+  3. Tiến trình còn sống nhưng treo (lượt tick cũ quá 90 phút): dừng đúng tiến trình đó. Lượt sau nhận
+     lease với epoch mới. Tiến trình cũ, nếu còn chạy tiếp, không ghi được gì vì epoch đã khác.
+  4. `writer.lock`, `coordinator-lease.json.lock` hoặc `agents.json.lock` bận lâu: xem PID trong file khóa và làm như
+     bước 3. Không xóa tay khóa của tiến trình còn sống. Nếu PID đó là một chương trình khác hẳn (PID bị
+     dùng lại, thường sau khi khởi động lại máy), khóa là của tiến trình đã chết: xóa tay file khóa đó là
+     an toàn.
+  5. Lease từ máy khác: hiện chỉ Mac của owner chạy tick, nên chưa gặp. Chưa có lệnh ghi bản ghi dừng bằng
+     tay (C2 còn mở); khi gặp thì báo phiên điều phối, không sửa tay file lease.
+- **Chưa có** (không tính là đã xong):
+  - C1-runtime: giao việc code cho Codex hay Anti. Bị chặn bởi R8 và AC6/#955.
+  - C1: sự kiện bắt đầu, kết quả, hết lượt và dừng thật của Claude và Anti.
+  - C2: bản ghi việc bền do writer giữ, giữ chỗ 3 slot nguyên tử, claim PR qua writer, lệnh bản ghi
+    dừng.
+  - C3: gắn phiên hay job với head đã push.
+
 ## 6. Giới hạn đã biết
 
 - Codex read-only nên không tự chạy test; bằng chứng test là author check trên đúng SHA.
 - Mac phải bật; app Claude phải mở cho lượt Claude tự động.
+- Lease điều phối chỉ chuyển tự động trên cùng máy (PID đã mất); máy khác cần lease đã nhả hoặc bản ghi dừng (§5.1, C2 còn mở).
 - Review tự động không thay buổi review sâu lời văn/giọng Lá mỗi đợt.
 - Cùng tài khoản GitHub: "Codex (auto)" là ghi chú, không phải danh tính kiểm chứng được.
 - PR rất lớn (#93 ~14k dòng, #119 ~4,3k dòng) có thể vượt khả năng một lượt review; nếu Codex báo không review hết thì verdict là REQUEST_CHANGES để Claude tách PR (từ 16.11.2026; trước đó script gắn `needs-owner`).

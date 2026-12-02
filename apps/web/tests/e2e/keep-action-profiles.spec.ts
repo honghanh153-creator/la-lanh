@@ -121,6 +121,8 @@ class FakeServer {
         return { status: 200, json: { consented: false, feedback_count: 0, last_choice: null } };
       case "GET /v1/saved-notes":
         return { status: 200, json: [] };
+      case "GET /v1/month/status":
+        return { status: 200, json: { available: false, month: "2026-09", presets: [] } };
       case "GET /v1/birth-profile/supplement":
         return { status: 200, json: { profile_id: "profile-test", place_display_name: null, timezone_id: null, ...this.profile.supplement } };
       case "GET /v1/daily-note/experiment":
@@ -326,7 +328,7 @@ test("the tap-target check catches a covered control and a control under 44px (#
 
 for (const profile of PROFILES) {
   for (const width of [360, 390]) {
-    test(`${profile.kind} at ${width}px: keep, stop, replace, lose the network, record an outcome, reload (#688)`, async ({ page, browserName }) => {
+    test(`${profile.kind} at ${width}px: keep, stop, replace, lose the network, record an outcome, reload (#688)`, async ({ page, browserName }, testInfo) => {
       // #763: the "mobile-chromium" project is the iPhone 13 preset, which runs WebKit at 3x density.
       // On the Linux CI runner WebKit renders in software: this ~40-step flow (6 loads, 5 full-page
       // shots, two offline rounds) takes ~6 s on a Mac but often passed 30 s there, failing at whatever
@@ -337,7 +339,7 @@ for (const profile of PROFILES) {
       await server.attach(page);
       await page.setViewportSize({ width, height: 800 });
       // CSS size: at 3x density a full-page WebKit shot is 9x the pixels and the slowest step on CI.
-      const shot = (step: string) => page.screenshot({ path: resolve(OUT_DIR, `${profile.kind}-${width}-${step}.png`), fullPage: true, animations: "disabled", scale: "css" });
+      const shot = (step: string) => page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${profile.kind}-${width}-${step}.png`), fullPage: true, animations: "disabled", scale: "css" });
 
       // Keep the action on screen (the lighter one).
       await page.goto("/note/today");
