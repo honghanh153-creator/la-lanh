@@ -381,3 +381,31 @@ def test_date_only_attestation_when_switched_on(tmp_path: Path) -> None:
             client.post("/v1/radar/private-checks", headers=headers, json=with_place).status_code
             == 422
         )
+
+
+@pytest.mark.usefixtures("approved_sentences")
+@pytest.mark.parametrize(
+    "fuller_input",
+    [
+        {"birth_time_mode": "exact", "birth_time_local": "08:30", "place_id": "vn-hanoi"},
+        {"birth_time_mode": "unknown", "place_id": "vn-hanoi"},
+    ],
+)
+def test_date_only_attestation_does_not_cover_time_or_place(
+    tmp_path: Path, fuller_input: dict[str, str]
+) -> None:
+    """The v2 sentence attests the other person's birth date only, so it cannot carry more."""
+    with _client(tmp_path / "attest-scope.db", invite_first=True) as client:
+        headers = _guest(client, "radar-attest-scope-owner-1234", "1994-03-12")
+        body = {
+            "recipient_label": "Mèo",
+            "context": "crush",
+            "birth_date": "1996-07-21",
+            "consent_version": "radar-authorized-input-v2",
+            "authorization_attested": True,
+            **fuller_input,
+        }
+        refused = client.post("/v1/radar/private-checks", headers=headers, json=body)
+        assert refused.status_code == 422
+        with sqlite3.connect(tmp_path / "attest-scope.db") as database:
+            assert database.execute("SELECT COUNT(*) FROM radar_requests").fetchone() == (0,)

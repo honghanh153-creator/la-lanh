@@ -214,6 +214,9 @@ class RadarService:
             or not authorization_attested
             # AL1: the other person's date alone only under the new attestation (owner copy).
             or (date_only_input and consent_version != AUTHORIZED_DATE_INPUT_VERSION)
+            # That attestation covers a birth date and nothing more: time or place still
+            # need the fuller one.
+            or (not date_only_input and consent_version == AUTHORIZED_DATE_INPUT_VERSION)
             or (date_only_input and (birth_time_local is not None or place_id is not None))
             or (not date_only_input and place_id is None)
         ):

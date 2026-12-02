@@ -125,6 +125,13 @@ describe("RadarResultView · radar-readable-v2", () => {
     expect(screen.queryByRole("heading", { level: 2, name: "Điều cần để ý" })).not.toBeInTheDocument();
     expect(screen.getByText("· 72")).toBeInTheDocument();
   });
+  // AL1: a result read from both birth dates says what it rests on, next to the headline.
+  it("says when a reading rests on the two birth dates only", () => {
+    const dated = { ...readable, metadata: { ...readable.metadata!, basis: "date_only" as const, basis_note: "Dựa vào: ngày sinh của hai bạn." } };
+    render(<MemoryRouter><RadarResultView ownerView result={dated} /></MemoryRouter>);
+    expect(screen.getByText("Dựa vào: ngày sinh của hai bạn.")).toBeInTheDocument();
+  });
+
   it("keeps the perspective's own receipts inside Xem thêm (#138)", () => {
     const withOverlay: RadarResult = {
       ...readable,
@@ -146,5 +153,47 @@ describe("RadarResultView · radar-readable-v2", () => {
       .map((node) => node.textContent ?? "")
       .join(" ");
     expect(outside).not.toMatch(/Sao Kim|nhà 7/);
+  });
+});
+
+// #800: the server sends basis_note and precision_note as aliases; the same sentence shows once.
+describe("RadarResultView · date-only note shows once", () => {
+  const sentence = "Dựa vào: ngày sinh của hai bạn.";
+  const legacy: RadarResult = {
+    ...readable,
+    pair_signature: { ...readable.pair_signature!, tier: undefined },
+    compatibility_map: [{ key: "resonance", label: "Đồng điệu", value: 70, meaning: "Hai bạn dễ hiểu ý nhau." }],
+  };
+  const branches: Array<[string, RadarResult]> = [["readable-v2", readable], ["legacy v2", legacy]];
+  const withNotes = (base: RadarResult, notes: { basis_note?: string; precision_note?: string }): RadarResult => ({
+    ...base,
+    metadata: { ...base.metadata!, basis: "date_only" as const, ...notes },
+  });
+
+  it.each(branches)("%s: equal basis and precision notes render once", (_name, base) => {
+    const { container } = render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { basis_note: sentence, precision_note: sentence })} /></MemoryRouter>);
+    expect(screen.getAllByText(sentence)).toHaveLength(1);
+    expect(container.querySelectorAll(".radar-reading-precision")).toHaveLength(1);
+  });
+
+  it.each(branches)("%s: an older precision-only response still shows its note once", (_name, base) => {
+    render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { precision_note: sentence })} /></MemoryRouter>);
+    expect(screen.getAllByText(sentence)).toHaveLength(1);
+  });
+
+  it.each(branches)("%s: a basis-only response shows its note once", (_name, base) => {
+    render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { basis_note: sentence })} /></MemoryRouter>);
+    expect(screen.getAllByText(sentence)).toHaveLength(1);
+  });
+
+  it.each(branches)("%s: distinct notes both show, and no notes shows neither", (_name, base) => {
+    const other = "Giờ sinh chưa có nên phần cung mọc chưa tính.";
+    const { container, unmount } = render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { basis_note: sentence, precision_note: other })} /></MemoryRouter>);
+    expect(screen.getAllByText(sentence)).toHaveLength(1);
+    expect(screen.getAllByText(other)).toHaveLength(1);
+    expect(container.querySelectorAll(".radar-reading-precision")).toHaveLength(2);
+    unmount();
+    const bare = render(<MemoryRouter><RadarResultView ownerView result={base} /></MemoryRouter>);
+    expect(bare.container.querySelectorAll(".radar-reading-precision")).toHaveLength(0);
   });
 });
