@@ -66,6 +66,26 @@ test('R8-1: a retry with the same key counts once; a refund gives the count back
   assert.equal(day.read().codexRuns, 5);
 });
 
+// Codex review of 9ca93b29 (02.12.2026), R8-ACTUAL-DAY: prep that crossed midnight counted on the old day.
+test('R8-ACTUAL-DAY: the day is read inside the writer lock; the new day\'s cap decides and a refund goes back there', () => {
+  const old = freshDay({ codexRuns: 0, failures: 0 });
+  const full = freshDay({ codexRuns: 80, failures: 0, sentinel: 'kept' });
+  const seen = [];
+  const dayOf = () => { seen.push(existsSync(writerLockPath())); return full.date; };
+  const refused = countCodexRun({ key: 'midnight', dayOf });
+  assert.equal(refused.status, 'refused', 'the new day is at its cap');
+  assert.deepEqual(seen, [true], 'the day was read once, while the writer lock was held');
+  assert.equal(full.read().codexRuns, 80);
+  assert.equal(old.read().codexRuns, 0, 'nothing counted on the day prep started');
+  const open = freshDay({ codexRuns: 5, failures: 2 });
+  const counted = countCodexRun({ key: 'midnight-2', dayOf: () => open.date });
+  assert.deepEqual([counted.status, counted.date, counted.path], ['counted', open.date, open.path]);
+  assert.equal(refundCodexRun({ key: 'midnight-2', path: counted.path }).status, 'refunded');
+  assert.deepEqual([open.read().codexRuns, open.read().failures], [5, 2], 'refund on the reserved day; other fields kept');
+  assert.equal(refundCodexRun({ key: 'midnight-2', path: old.path }).status, 'not-counted', 'another day never counted this key');
+  assert.equal(old.read().codexRuns, 0);
+});
+
 test('STATE-1: a writer holding the host lock keeps its field; the count waits and lands after it', async () => {
   // Codex case separate_controller_lock_does_not_lose_canonical_state_updates: the sentinel was lost.
   const day = freshDay({ codexRuns: 5, failures: 0 });

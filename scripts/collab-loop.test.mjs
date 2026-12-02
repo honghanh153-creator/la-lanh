@@ -15,7 +15,10 @@ const { checksPerTick, ciFailAtHead, copyBatchAttempts, dropSet, fileBlocker, fi
 const preflightMod = await import('./collab-preflight.mjs');
 const { renderBoard } = await import('./collab-status.mjs');
 const { committedTurns, copyReview, planMax, planMin, planState, renderPlan } = await import('./collab-plan.mjs');
-const review = await import('./codex-review.mjs');
+const reviewModule = await import('./codex-review.mjs');
+// R8-ACTUAL-DAY (02.12.2026): the run is counted on the day the clock reads inside the locked write.
+// A fixture that fixes `now` means that day, so its clock reads `now` too unless it injects its own.
+const review = { ...reviewModule, runReview: (n, o = {}) => reviewModule.runReview(n, o.now && !o.clock ? { ...o, clock: () => o.now } : o) };
 const { mergeGate, runMerge } = await import('./collab-merge.mjs');
 const { ciCheck, clonePreflight, checkSource, heavyJobFree, checkBudgetMs, guardHits, guardTerms, prePushRanges, privateHits, readGuardTerms, isHeavy, machineBusy, withSystemPath, prepareAuthorClone, renderCheck, runCheck, runCheckInClone, runGroup, withCheckLock } = await import('./collab-check.mjs');
 
@@ -624,6 +627,32 @@ test('#571: a manual review stops at the same cap; only --over-cap with recorded
   // Under the cap a manual run needs nothing extra.
   trust.writeJson(trust.dayStatePath('2027-01-12'), { codexRuns: 0 });
   assert.equal(review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: fakeRun().run, readOut: () => approveOut, now: { ...now, date: '2027-01-12' } }).status, 'posted');
+});
+
+// Codex review of 9ca93b29 (02.12.2026), R8-ACTUAL-DAY: a review whose prep crossed midnight used the
+// day chosen before the fetch. The count now reads the clock inside the locked write.
+test('R8-ACTUAL-DAY: a review that crosses midnight during prep is capped and refunded on the new day', () => {
+  const approveOut = JSON.stringify(output());
+  const before = { date: '2027-02-01', hour: 23, minute: 58 };
+  const after = { date: '2027-02-02', hour: 0, minute: 1 };
+  trust.writeJson(trust.dayStatePath(before.date), { codexRuns: 3, failures: 0 });
+  trust.writeJson(trust.dayStatePath(after.date), { codexRuns: trust.dayCap({}), failures: 0 });
+  const runner = fakeRun();
+  const capped = review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: runner.run, readOut: () => approveOut, now: before, clock: () => after });
+  assert.equal(capped.status, 'refused');
+  assert.equal(runner.calls.filter(c => c[0] === review.codexBin).length, 0, 'no model call past the new day\'s cap');
+  assert.equal(trust.readJson(trust.dayStatePath(before.date), {}).codexRuns, 3, 'the old day is not charged');
+  assert.equal(trust.readJson(trust.dayStatePath(after.date), {}).codexRuns, trust.dayCap({}));
+  // A limit answer (Codex never started) gives the count back on the day it was taken.
+  const next = { date: '2027-02-04', hour: 0, minute: 2 };
+  trust.writeJson(trust.dayStatePath(next.date), { codexRuns: 5, failures: 1 });
+  const limited = fakeRun({ codex: () => { const e = new Error('fail'); e.stderr = 'You have hit your usage limit'; throw e; } });
+  assert.equal(review.runReview(7, { gh: fakeGh({ pr: pr({ comments: [check(A)] }) }), run: limited.run, now: { date: '2027-02-03', hour: 23, minute: 59 }, clock: () => next }).status, 'limit');
+  const day = trust.readJson(trust.dayStatePath(next.date), {});
+  assert.deepEqual([day.codexRuns, day.failures], [5, 1]);
+  const ops = Object.keys(day._ops ?? {});
+  assert.ok(ops.some(k => k.startsWith('codex-run:') && !k.endsWith(':refund')) && ops.some(k => k.endsWith(':refund')), 'count and refund both on the reserved day');
+  assert.equal(existsSync(trust.dayStatePath('2027-02-03')), false, 'the day prep started on was never written');
 });
 
 test('#586: --over-cap needs real words: a following option, blanks or control characters are no quote', () => {
