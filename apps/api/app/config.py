@@ -117,14 +117,18 @@ class Settings(BaseSettings):
     # (owner AQ1/AP2); it still needs the owner-approved privacy.radar.invite-first.* sentences.
     radar_invite_first_consent: bool = True
     # Hợp gu AL1 direction C: revocable links to a frozen share card. Owner AQ1 (21.11.2026)
-    # turned it on and AT1 (21.11.2026) approved the privacy-page line about card links, so it is
-    # on at release. The image card needs no switch.
-    radar_share_card_links: bool = True
+    # wants it on and AT1 (21.11.2026) approved the privacy-page line about card links. It stays
+    # off at release until the other enablement conditions in the data map ("Hợp gu share card
+    # delta": the consent decision, export, store answers) are met and the owner turns it on. The
+    # image card needs no switch.
+    radar_share_card_links: bool = False
     # Hợp gu AL1 direction C, "Hai bạn tuần này": keeping a pair stores the invited person's birth
-    # date (encrypted, at most 90 days), only when that person ticks their own box (owner AR1,
-    # 21.11.2026). Owner AV1 (21.11.2026) approved the replacements for the sentences that said
-    # the date is never stored, so it is on at release.
-    radar_weekly_pairs: bool = True
+    # date (encrypted, at most 90 days), which is new personal-data collection (R2 kind 4). Only
+    # that person's own box on the link page keeps one (owner AR1, 21.11.2026), and owner AV1
+    # (21.11.2026) approved the sentences. The other conditions recorded before enablement (spec
+    # §1e; data map "Hợp gu weekly pair delta": a request channel, export, impact assessment) are
+    # not met, so it stays off until they are done and the owner turns it on.
+    radar_weekly_pairs: bool = False
     # Owner AP2 (21.11.2026): no more "this person agreed" tick on any path; Hợp gu opens only when
     # the other person types their own birth date through the link. New self-attested private
     # checks are refused (410). Kept off, only so stored results stay readable and deletable until

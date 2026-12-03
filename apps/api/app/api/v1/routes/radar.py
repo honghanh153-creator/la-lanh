@@ -620,7 +620,8 @@ class RadarWeeklyResponse(BaseModel):
 
 @router.get("/radar/weekly", response_model=RadarWeeklyResponse)
 async def weekly_pairs(request: Request, response: Response) -> RadarWeeklyResponse | Response:
-    """ "Hai bạn tuần này": 404 while the feature is off or the owner has no session."""
+    """Every kept pair of this owner, so each can always be turned off; 404 without an owner
+    session. The week's lines are filled only while "Hai bạn tuần này" is on."""
 
     _safe_public(response)
     try:

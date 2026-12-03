@@ -156,10 +156,10 @@ def test_invite_first_serves_the_owner_approved_sentences(monkeypatch: pytest.Mo
 def test_release_defaults_follow_ap2_aq1_and_at1() -> None:
     settings = Settings(environment="test", radar_self_attested_checks=False)
     assert settings.radar_invite_first_consent is True
-    # Owner AT1 (21.11.2026) approved the privacy-page line for card links: on at release.
-    assert settings.radar_share_card_links is True
-    # Owner AV1 (21.11.2026) approved the replacements for the "not stored" sentences: weekly on.
-    assert settings.radar_weekly_pairs is True
+    # AT1 approved the privacy-page line; off until the data map's other conditions are met.
+    assert settings.radar_share_card_links is False
+    # Off until the enablement conditions of spec §1e and the data map are met (safe default).
+    assert settings.radar_weekly_pairs is False
     assert Settings.model_fields["radar_self_attested_checks"].default is False
 
 
@@ -232,6 +232,45 @@ def test_date_only_owner_is_sent_to_the_invite_while_switched_off(tmp_path: Path
             json={"recipient_label": "Mèo", "context": "family"},
         )
         assert invite.status_code == 200
+
+
+def test_existing_invite_shows_the_date_only_note_in_the_field_web_clients_read(
+    tmp_path: Path,
+) -> None:
+    """Switch off, existing invite: a recipient whose profile has only a birth date accepts.
+
+    The web clients in use show ``metadata.precision_note`` and nothing else, so the sentence
+    that says what the result rests on must be in that field for both people (#798 review).
+    """
+
+    note = "Dựa vào: ngày sinh của hai bạn."
+    with _client(tmp_path / "existing-invite.db") as owner:
+        headers = _guest(owner, "radar-note-owner-1234567890", "1994-03-12")
+        invite = owner.post(
+            "/v1/radar/requests",
+            headers=headers,
+            json={"recipient_label": "Mèo", "context": "friend"},
+        ).json()
+        token = invite["share_url"].rsplit("/", 1)[-1]
+
+        recipient = TestClient(owner.app, base_url=ORIGIN)
+        assert recipient.get(f"/v1/public/radar/{token}").status_code == 200
+        recipient_headers = _guest(recipient, "radar-note-recipient-12345", "1996-07-21")
+        accepted = recipient.post(
+            "/v1/public/radar/current/accept",
+            headers=recipient_headers,
+            json={"request_id": invite["id"], "consent_version": "radar-pair-v1"},
+        )
+        assert accepted.status_code == 200
+        assert accepted.json()["metadata"]["basis"] == "date_only"
+        assert accepted.json()["metadata"]["precision_note"] == note
+
+        reopened = recipient.get("/v1/public/radar/receipt")
+        assert reopened.status_code == 200
+        assert reopened.json()["metadata"]["precision_note"] == note
+        owner_view = owner.get(f"/v1/radar/results/{invite['id']}")
+        assert owner_view.status_code == 200
+        assert owner_view.json()["metadata"]["precision_note"] == note
 
 
 def test_switched_off_paths_stay_closed(tmp_path: Path) -> None:
@@ -398,7 +437,7 @@ def test_date_only_attestation_when_switched_on(tmp_path: Path) -> None:
         assert ok.status_code == 200
         assert ok.json()["metadata"]["basis"] == "date_only"
         assert ok.json()["metadata"]["basis_note"] == "Dựa vào: ngày sinh của hai bạn."
-        assert "precision_note" not in ok.json()["metadata"]
+        assert ok.json()["metadata"]["precision_note"] == "Dựa vào: ngày sinh của hai bạn."
         assert "1996" not in ok.text
         old_attestation = {**body, "consent_version": "radar-authorized-input-v1"}
         assert (
@@ -412,3 +451,31 @@ def test_date_only_attestation_when_switched_on(tmp_path: Path) -> None:
             client.post("/v1/radar/private-checks", headers=headers, json=with_place).status_code
             == 422
         )
+
+
+@pytest.mark.usefixtures("approved_sentences")
+@pytest.mark.parametrize(
+    "fuller_input",
+    [
+        {"birth_time_mode": "exact", "birth_time_local": "08:30", "place_id": "vn-hanoi"},
+        {"birth_time_mode": "unknown", "place_id": "vn-hanoi"},
+    ],
+)
+def test_date_only_attestation_does_not_cover_time_or_place(
+    tmp_path: Path, fuller_input: dict[str, str]
+) -> None:
+    """The v2 sentence attests the other person's birth date only, so it cannot carry more."""
+    with _client(tmp_path / "attest-scope.db", invite_first=True) as client:
+        headers = _guest(client, "radar-attest-scope-owner-1234", "1994-03-12")
+        body = {
+            "recipient_label": "Mèo",
+            "context": "crush",
+            "birth_date": "1996-07-21",
+            "consent_version": "radar-authorized-input-v2",
+            "authorization_attested": True,
+            **fuller_input,
+        }
+        refused = client.post("/v1/radar/private-checks", headers=headers, json=body)
+        assert refused.status_code == 422
+        with sqlite3.connect(tmp_path / "attest-scope.db") as database:
+            assert database.execute("SELECT COUNT(*) FROM radar_requests").fetchone() == (0,)

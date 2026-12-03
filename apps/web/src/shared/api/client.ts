@@ -508,6 +508,15 @@ export class ApiProblem extends Error {
   }
 }
 
+/**
+ * True only for a 4xx answer the server itself gave. SESSION_CHANGED is raised inside this client,
+ * also after a successful answer has been read, so it says nothing about what the server recorded.
+ * Lost connections, timeouts and 5xx are not refusals either.
+ */
+export function isAcknowledgedRefusal(error: unknown): error is ApiProblem {
+  return error instanceof ApiProblem && error.status >= 400 && error.status < 500 && error.code !== "SESSION_CHANGED";
+}
+
 export function isGuestSessionUnavailable(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const problem = error as { status?: unknown; code?: unknown };
@@ -851,10 +860,15 @@ export function getMonthStatus(signal?: AbortSignal): Promise<MonthStatus> {
 }
 
 /** Ask about this month: a topic, optionally one of its preset questions. No typed text (AS1). */
-export function askMonth(input: { topic: MonthTopic; preset?: MonthPresetId | null }): Promise<MonthAnswerResult> {
+export function askMonth(
+  input: { topic: MonthTopic; preset?: MonthPresetId | null },
+  signal?: AbortSignal,
+): Promise<MonthAnswerResult> {
   const body = input.preset ? { topic: input.topic, preset: input.preset } : { topic: input.topic };
+  // Held by the chart quarantine gate (chartQuarantineGate.ts); the signal ends a held request.
   return request<MonthAnswerResult>("/month/answers", {
     method: "POST",
+    signal,
     headers: { "Content-Type": "application/json", ...csrfHeader() },
     body: JSON.stringify(body),
   });

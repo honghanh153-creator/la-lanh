@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { acceptRadarInviteWithDate, getPublicRadarInvite, getRadarConsentOptions } from "../../shared/api/client";
+import { acceptRadarInviteWithDate, ApiProblem, getPublicRadarInvite, getRadarConsentOptions } from "../../shared/api/client";
 import { PublicRadarPage } from "./PublicRadarPage";
 
 vi.mock("../../shared/api/client", async (original) => {
@@ -24,8 +24,16 @@ const invite = {
 
 const WEEKLY_OPTIN = "Giữ ngày sinh của tôi, đã mã hoá, tối đa 90 ngày để hai bạn xem phần mỗi tuần. Tôi xoá được bất cứ lúc nào.";
 
-function renderInvite() {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+// Test stand-ins: the real sentences are owner-only and come from the server once approved.
+const ONE_FIELD = {
+  invite_first: true,
+  sentences: { "recipient-heading": "Tiêu đề.", "recipient-body": "Thân bài.", "recipient-consent": "Câu đồng ý.", "recipient-decline": "Câu từ chối." },
+  authorized_input_version: "radar-authorized-input-v2",
+  date_consent_version: "radar-pair-date-v1",
+};
+
+function renderInvite(queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return render(<QueryClientProvider client={queryClient}>
     <MemoryRouter initialEntries={["/radar/i/token"]}>
       <Routes><Route element={<PublicRadarPage />} path="/radar/i/:token" /><Route element={<p>receipt page</p>} path="/radar/receipt" /></Routes>
     </MemoryRouter>
@@ -117,6 +125,62 @@ describe("PublicRadarPage", () => {
     await user.click(screen.getByRole("button", { name: /Đồng ý & bật Radar/ }));
 
     await waitFor(() => expect(acceptRadarInviteWithDate).toHaveBeenCalledWith("request-1", expect.stringMatching(/^1996-07-\d{2}$/), "radar-pair-date-v1", kept));
+  });
+
+  it("clears the typed date and the consent tick when the link turns out to be another request", async () => {
+    vi.mocked(getPublicRadarInvite).mockResolvedValue(invite);
+    vi.mocked(getRadarConsentOptions).mockResolvedValue(ONE_FIELD);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user = userEvent.setup();
+    renderInvite(queryClient);
+
+    await user.type(await screen.findByLabelText("Ngày sinh của bạn — ngày"), "21");
+    await user.click(screen.getByRole("checkbox", { name: "Câu đồng ý." }));
+    expect(screen.getByRole("checkbox", { name: "Câu đồng ý." })).toBeChecked();
+
+    act(() => { queryClient.setQueryData(["public-radar", "token"], { ...invite, request_id: "request-2" }); });
+
+    await waitFor(() => expect(screen.getByRole("checkbox", { name: "Câu đồng ý." })).not.toBeChecked());
+    expect(screen.getByLabelText("Ngày sinh của bạn — ngày")).toHaveValue("");
+  });
+
+  async function submitOneField(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(await screen.findByLabelText("Ngày sinh của bạn — ngày"), "21");
+    await user.type(screen.getByLabelText("Ngày sinh của bạn — tháng"), "07");
+    await user.type(screen.getByLabelText("Ngày sinh của bạn — năm"), "1996");
+    await user.click(screen.getByRole("checkbox", { name: "Câu đồng ý." }));
+    await user.click(screen.getByRole("button", { name: /Đồng ý & bật Radar/ }));
+  }
+
+  it("does not claim nothing was recorded when the outcome of accepting is unknown", async () => {
+    vi.mocked(getPublicRadarInvite).mockResolvedValue(invite);
+    vi.mocked(getRadarConsentOptions).mockResolvedValue(ONE_FIELD);
+    vi.mocked(acceptRadarInviteWithDate).mockRejectedValue(new Error("network down"));
+    const user = userEvent.setup();
+    renderInvite();
+    await submitOneField(user);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Có thể lời đồng ý của bạn đã được ghi lại");
+    expect(alert).not.toHaveTextContent(/consent|chưa được ghi/i);
+
+    // Checking again reloads the link: a used link shows the page where the result can be withdrawn.
+    vi.mocked(getPublicRadarInvite).mockRejectedValue(new ApiProblem(404, "RADAR_NOT_FOUND", "gone"));
+    await user.click(screen.getByRole("button", { name: "Kiểm tra lại" }));
+    expect(await screen.findByRole("button", { name: "Rút chart khỏi kết quả" })).toBeInTheDocument();
+  });
+
+  it("says nothing was recorded only when the server refused the request", async () => {
+    vi.mocked(getPublicRadarInvite).mockResolvedValue(invite);
+    vi.mocked(getRadarConsentOptions).mockResolvedValue(ONE_FIELD);
+    vi.mocked(acceptRadarInviteWithDate).mockRejectedValue(new ApiProblem(404, "RADAR_NOT_FOUND", "gone"));
+    const user = userEvent.setup();
+    renderInvite();
+    await submitOneField(user);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Lời đồng ý của bạn chưa được ghi lại");
+    expect(alert).not.toHaveTextContent(/consent/i);
   });
 
   it("keeps the current invite page while the one-field invite is off", async () => {

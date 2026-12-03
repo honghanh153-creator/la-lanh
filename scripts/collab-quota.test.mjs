@@ -227,12 +227,12 @@ test('drain: at 15 open PRs no new issue-only item starts; in-progress PRs, inci
   assert.deepEqual(issues.map(i => i.number).sort(), [101, 960, 961, 962], 'the loader reads 7-week, incident and safety issues, nothing else');
   assert.equal(issues.find(i => i.number === 961).startBlock, null, 'the UI hold does not stop a safety issue');
   const busy = workUnits({ turns, prs: open(15), issues });
-  assert.equal(busy.find(u => u.item === 101).skip, 'đang dọn PR mở (15 ≥ 15)');
+  assert.equal(busy.find(u => u.item === 101).skip, 'đang dọn PR mở (15 PR máy làm tiếp được ≥ 15)');
   assert.equal(busy.find(u => u.item === 101).ready, false);
   assert.deepEqual(busy.filter(u => u.ready).map(u => u.key), ['pr:300', 'pr:301', 'item:960', 'item:962', 'item:961'], 'loader order: incidents, then safety');
   // The turn's plan list (its caller, collab-plan.mjs) carries the drain state next to the day's list.
   const list = planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => issues });
-  assert.deepEqual(list.drain, { on: true, open: 15, at: 15 });
+  assert.deepEqual(list.drain, { on: true, open: 15, at: 15, total: 15, held: 0 });
   assert.equal(planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => { throw new Error('x'); } }).drain.on, true, 'a failed label read still drains');
   assert.ok(!list.items.some(u => u.item === 101), 'no new item in the plan');
   assert.match(list.note, /#101 \(đang dọn PR mở/);
@@ -245,6 +245,26 @@ test('drain: at 15 open PRs no new issue-only item starts; in-progress PRs, inci
   assert.equal(calm.find(u => u.item === 101).ready, true);
   assert.equal(drainState(open(14)).on, false);
   assert.equal(drainState(null).on, false);
+});
+
+// CJ1 (owner 03.12.2026): only PRs the machine can work on count toward the drain. Drafts, PRs
+// labelled needs-owner and PRs stacked on another PR wait for someone else and do not hold new work.
+test('CJ1: drafts, needs-owner and stacked PRs do not count toward the drain; unknown base still counts', () => {
+  const base = { baseRefName: 'collab/integration' };
+  const work = Array.from({ length: 14 }, (_, i) => ({ ...prOf(400 + i), ...base }));
+  const held = [
+    { ...prOf(500), ...base, isDraft: true },
+    { ...prOf(501, ['needs-owner']), ...base },
+    { ...prOf(502), baseRefName: 'agent/claude/other' },
+  ];
+  const d = drainState([...work, ...held]);
+  assert.deepEqual(d, { on: false, open: 14, at: 15, total: 17, held: 3 });
+  const turns = [turn(400)];
+  const issues = [task(101, [label7w, 'area:content'])];
+  assert.equal(workUnits({ turns, prs: [...work, ...held], issues }).find(u => u.item === 101).ready, true, 'new work may start');
+  // One more workable PR reaches the mark; a PR with no base field counts (fail safe).
+  assert.equal(drainState([...work, ...held, prOf(503)]).on, true);
+  assert.equal(drainState([...work, { ...prOf(504), ...base, isDraft: false }]).on, true);
 });
 
 // #978 follow-up (R7: incidents and safety work go first). A safety issue or PR goes first and apart,

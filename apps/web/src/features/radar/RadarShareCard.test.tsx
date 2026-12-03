@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import { createRadarCard, getPublicRadarCard, getRadarConsentOptions, listRadarCards, type RadarResult } from "../../shared/api/client";
+import { ApiProblem, createRadarCard, getPublicRadarCard, getRadarConsentOptions, listRadarCards, type RadarResult } from "../../shared/api/client";
 import { RadarCardPage } from "./RadarCardPage";
 import { RadarShareCard } from "./RadarShareCard";
 
@@ -87,5 +87,27 @@ describe("RadarCardPage", () => {
     vi.mocked(getPublicRadarCard).mockRejectedValue(new Error("404"));
     renderPage();
     expect(await screen.findByRole("heading", { name: "Link này không còn mở được." })).toBeInTheDocument();
+  });
+
+  it("hides and drops a card it already showed once the server refuses the link", async () => {
+    vi.mocked(getPublicRadarCard).mockReset();
+    vi.mocked(getPublicRadarCard)
+      .mockResolvedValueOnce({ version: "radar-card-v1", context: "coworker", tier: "Dễ làm chung", line: "Hai bạn dễ chia việc.", initial: null })
+      .mockRejectedValue(new ApiProblem(404, "NOT_FOUND", "not found"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/radar/the/token"]}><Routes><Route element={<RadarCardPage />} path="/radar/the/:token" /></Routes></MemoryRouter></QueryClientProvider>);
+    expect((await screen.findByRole("img")).getAttribute("alt")).toContain("Dễ làm chung");
+
+    // The owner revokes the link elsewhere; the open page asks again and gets the not-found.
+    await act(() => client.refetchQueries({ queryKey: ["public-radar-card", "token"] }));
+    expect(await screen.findByRole("heading", { name: "Link này không còn mở được." })).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    await waitFor(() => expect(client.getQueryData(["public-radar-card", "token"])).toBeUndefined());
+
+    // It stays closed and does not ask again.
+    const calls = vi.mocked(getPublicRadarCard).mock.calls.length;
+    await act(() => client.refetchQueries({ queryKey: ["public-radar-card", "token"] }));
+    expect(vi.mocked(getPublicRadarCard).mock.calls.length).toBe(calls);
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });
