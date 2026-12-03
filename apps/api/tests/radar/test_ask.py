@@ -51,6 +51,14 @@ def approved(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.fixture
+def pending(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No ask line approved, whatever the live registry says, so a copy-approval batch that
+    approves the lines cannot turn these tests red."""
+
+    monkeypatch.setattr(ask, "approved_copy", lambda entry_id: None)
+
+
 def test_every_line_is_registered_pending_and_follows_the_rules() -> None:
     registry = load_registry()
     for entry_id in ask.registry_ids():
@@ -69,6 +77,7 @@ def test_every_line_is_registered_pending_and_follows_the_rules() -> None:
     ]
 
 
+@pytest.mark.usefixtures("pending")
 def test_nothing_shows_while_the_lines_are_pending() -> None:
     assert ask.questions_for(_reading("crush", communication="good")) == []
     with pytest.raises(KeyError):
@@ -177,6 +186,8 @@ def test_ask_is_owner_bound_and_answers_from_the_stored_result(
         assert created.status_code == 200
         request_id = created.json()["request_id"]
 
+        # Pending is forced here, not read from the live registry (approval must not break it).
+        monkeypatch.setattr(ask, "approved_copy", lambda entry_id: None)
         pending = client.get(f"/v1/radar/results/{request_id}/ask")
         assert pending.status_code == 200
         assert pending.json() == {"version": "radar-ask-v1", "questions": []}
