@@ -38,6 +38,36 @@ from app.domains.month_answer.presets import (
 ANSWER_VERSION = "month-answer-v3"
 PARTS = ("theme", "act", "say")
 LINE_IDS = ("month.line.disclaimer", "month.line.window")
+# Web labels (apps/web/src/features/month/monthCopy.ts mirrors them; a test keeps both equal).
+# The feature shows only when these are approved too, so no screen ever shows a pending label.
+UI_IDS = (
+    "month.ui.entry",
+    "month.ui.intro",
+    "month.ui.topic_heading",
+    "month.ui.preset_heading",
+    "month.ui.part_tip",
+    "month.ui.part_theme",
+    "month.ui.part_act",
+    "month.ui.part_say",
+    "month.ui.more_presets",
+    "month.ui.window_button",
+    "month.ui.window_label",
+    "month.ui.window_none",
+    "month.ui.save",
+    "month.ui.saved",
+    "month.ui.saved_heading",
+    "month.ui.saved_empty",
+    "month.ui.delete",
+    "month.ui.change_topic",
+    "month.ui.try_label",
+    "month.ui.reminder_toggle",
+    "month.ui.reminder_home",
+    "month.ui.error",
+    "month.ui.answer_changed",
+    "month.ui.load_error",
+    "month.ui.delete_error",
+    "month.ui.retry",
+)
 
 TOPIC_LABELS: dict[Topic, str] = {
     Topic.WORK: "Công việc",
@@ -129,6 +159,7 @@ def required_copy_ids() -> tuple[str, ...]:
     ids = [cid for topic in Topic for planet in ANSWER_PLANETS for cid in copy_ids(topic, planet)]
     ids += list(preset_copy_ids())
     ids += list(LINE_IDS)
+    ids += list(UI_IDS)
     return tuple(ids)
 
 

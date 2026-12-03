@@ -16,6 +16,14 @@ from app.domains.radar.readable import readable_violations
 from app.domains.radar.reading import build_radar_reading
 from tests.radar.test_reading import FORBIDDEN, JARGON, _bundle
 
+# "Both of you want/think/feel …" stated as fact also speaks for the absent person (Radar spec §1,
+# US-22 AC04). A conditional ("Khi cả hai cùng muốn …") stays allowed.
+BOTH_ASSERTED = tuple(
+    f"{subject} đều {verb}"
+    for subject in ("cả hai", "hai bạn", "hai người")
+    for verb in ("muốn", "nghĩ", "thích", "cảm thấy", "sẽ")
+)
+
 
 def _paths() -> set[str]:
     themes = set(radar.THEME_PLAIN)
@@ -42,6 +50,7 @@ def test_every_line_a_new_context_asks_for_is_registered(context: str) -> None:
         assert entry.category == "reading"
         low = entry.text.lower()
         assert not [term for term in FORBIDDEN if term in low], entry.text
+        assert not [term for term in BOTH_ASSERTED if term in low], entry.text
         assert not [term for term in JARGON if term in low], entry.text
 
 

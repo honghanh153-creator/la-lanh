@@ -71,6 +71,9 @@ export function RadarPrivateStartPage() {
   const ownerDateOnly = precision === "needs_birth_time";
   // A date-only owner's pair is read from both dates, so the other person's time and place are not asked.
   const fullerInput = inviteFirst ? Boolean(selectedPlace) && !ownerDateOnly : true;
+  // The date-only tick covers a birth date and nothing more; adding time or place asks again.
+  const dateOnlyAttestation = inviteFirst && !fullerInput;
+  useEffect(() => { setAttested(false); }, [dateOnlyAttestation]);
 
   const effectivePlaceQuery = debouncedPlaceQuery.length >= 2 ? debouncedPlaceQuery : "";
   const places = useQuery({
@@ -132,7 +135,7 @@ export function RadarPrivateStartPage() {
       place_id: dateOnly ? null : selectedPlace?.place_id ?? null,
       authorization_attested: attested,
       };
-      const consentVersion = inviteFirst ? consent.data?.authorized_input_version : undefined;
+      const consentVersion = dateOnly ? consent.data?.authorized_input_version : undefined;
       return createPrivateRadarCheck(input, retryKey.forDraft(input), consentVersion);
     },
     onSuccess: (result) => {
@@ -236,7 +239,7 @@ export function RadarPrivateStartPage() {
       {!inviteFirst || fullerInput ? <>
       <div className="radar-consent-note radar-transient-note"><LockKey /><p><strong>Ngày, giờ và nơi sinh không được lưu.</strong><br />Server chỉ giữ dữ liệu bạn có trong bộ nhớ để tính, rồi bỏ ngay. Kết quả rút gọn được mã hóa và chỉ giữ 24 giờ để bạn mở lại; sau đó tự xoá. Bạn có thể xoá sớm hơn.</p></div>
       </> : null}
-      {inviteFirst && sentences ? <div className="radar-attestation"><input aria-label={sentences["owner-attest-label"]} checked={attested} id="radar-permission" onChange={(event) => setAttested(event.target.checked)} type="checkbox" /><label htmlFor="radar-permission"><strong>{sentences["owner-attest-label"]}</strong><small>{sentences["owner-attest-help"]}</small></label></div> : <>
+      {dateOnlyAttestation && sentences ? <div className="radar-attestation"><input aria-label={sentences["owner-attest-label"]} checked={attested} id="radar-permission" onChange={(event) => setAttested(event.target.checked)} type="checkbox" /><label htmlFor="radar-permission"><strong>{sentences["owner-attest-label"]}</strong><small>{sentences["owner-attest-help"]}</small></label></div> : <>
       <div className="radar-attestation"><input aria-label="Xác nhận đã được phép dùng thông tin sinh" checked={attested} id="radar-permission" onChange={(event) => setAttested(event.target.checked)} type="checkbox" /><label htmlFor="radar-permission"><strong>Tôi xác nhận người này đã cho phép tôi dùng thông tin sinh của họ để xem Radar.</strong><small>Nếu chưa được phép, đừng nhập hộ. Bạn có thể mời họ tự nhập ở lựa chọn phía dưới.</small></label></div>
       </>}
       <button className="matching-primary" disabled={!complete || create.isPending || owner.isPending} type="submit">{create.isPending ? "Đang bắt hai tín hiệu…" : "Check kín ngay"}<ArrowRight /></button>
