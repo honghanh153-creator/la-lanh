@@ -1142,7 +1142,7 @@ test('owner 12.11: the plan picks 3–5 work items with a source and what the us
 test('plan: while 15+ PRs are open the plan says so and never asks for new backlog work (BT1 step 0)', () => {
   const list = { items: [], incidents: [], note: 'n', want: 0, available7w: 0, short7w: 0, drain: { on: true, open: 43, at: 15 } };
   const body = renderPlan({ date: '2026-11-29', hour: 6, minute: 50 }, [], { codexLeft: 12, list });
-  assert.match(body, /Đang dọn PR mở:\*\* 43 PR \(từ 15 trở lên\)/);
+  assert.match(body, /Đang dọn PR mở:\*\* 43 PR máy làm tiếp được \(từ 15 trở lên; không tính 0 PR chờ owner, nháp hoặc chờ PR khác\)/);
   assert.doesNotMatch(body, /chọn tiếp từ backlog/);
   assert.doesNotMatch(body, /làm tiếp việc `auto: yes`/);
   assert.match(body, /không mở việc mới cho tới khi còn dưới 15 PR/);
@@ -2331,7 +2331,7 @@ test('#978: with 15 open PRs the published queue offers no top-up; at 14 it does
   assert.equal(busy.topUpCount, 0);
   assert.deepEqual(busy.topUpLanes, []);
   assert.deepEqual(Object.values(busy.lanes).map(l => l.topUp), [false, false, false]);
-  assert.deepEqual(busy.drain, { on: true, open: 15, at: 15 });
+  assert.deepEqual(busy.drain, { on: true, open: 15, at: 15, total: 15, held: 0 });
   const calm = run(14);
   assert.equal(calm.topUp, true);
   assert.deepEqual(calm.topUpLanes, ['plan7w', 'daily', 'process']);
