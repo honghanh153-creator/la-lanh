@@ -42,6 +42,18 @@ Owner chọn AL1 sau thử 100 người giả (34–45/100 tới được kết 
 - **Trang xem thẻ:** khi máy chủ từ chối (404), trang ẩn thẻ đã hiện, bỏ bản đang giữ trong bộ nhớ và không hỏi lại.
 - **Bảng dữ liệu riêng tư và điều kiện bật link:** `docs/legal/store-privacy-data-map.md`, mục "Hợp gu share card delta".
 
+## 1e. "Hai bạn tuần này" (hướng C, nửa sau, AL1; tắt)
+
+- Giữ một cặp lâu hơn 24 giờ là thu dữ liệu cá nhân mới (R2 loại 4), nên chỉ mở khi `radar_weekly_pairs = true` **và** owner đã duyệt cả ba câu `privacy.radar.weekly.*`. Mặc định là **Không**.
+- Chủ chọn giữ ngay trên form check riêng (ô tick, mặc định không tick; `keep_weekly`), vì ngày sinh của người kia chỉ có trong request đó. Lá lưu **chỉ ngày sinh** của người kia (không giờ, không nơi) và tên gọi, đều mã hoá AES-GCM, cùng quan hệ; bảng `radar_weekly_pairs` (migration 0045, RLS). Tự hết hạn sau 90 ngày (bản nháp cho owner quyết), tối đa 5 cặp; "Tắt nhắc cặp này" xoá hẳn; xoá dữ liệu khách hoặc tài khoản xoá theo (FK cascade).
+- **Hết hạn là xoá thật:** cặp quá 90 ngày bị ẩn ngay, và job `cleanup_expired` (6 giờ một lần) xoá hẳn dòng đó cùng ngày sinh và tên gọi đã mã hoá. Job bỏ qua một chủ đang có send fence hoặc lượt sinh nội dung đang chạy, nên mỗi lần trùng lùi việc xoá một lượt 6 giờ (cùng luật với kết quả Radar, §6). "Xoá lịch sử" bằng tay không xoá cặp còn hạn; cặp có nút tắt riêng.
+- **Luôn xem và tắt được cặp đã giữ:** `GET /v1/radar/weekly` trả mọi cặp còn hạn của chủ (id, quan hệ, chữ cái đầu, hạn), kể cả khi công tắc đã đóng, câu đọc chưa duyệt hoặc lá số của chủ chưa đọc được; khi đó bốn dòng của thẻ để trống. Hôm nay hiện cặp với nút "Tắt nhắc cặp này" trong mọi trường hợp đó. `DELETE /v1/radar/weekly/{id}` không phụ thuộc công tắc. Không có phiên chủ thì 404.
+- **Sau khi khôi phục bản sao lưu:** tắt một cặp ghi một dòng `radar_weekly_pair_deleted` vào sổ xoá trong cùng giao dịch (HMAC của id dòng, không có ngày sinh hay tên); phát lại sổ xoá lại cặp đó trong bản khôi phục. Cặp hết hạn do job dọn chạy lại sau khôi phục (phương án C).
+- **Bảng dữ liệu riêng tư và điều kiện bật:** `docs/legal/store-privacy-data-map.md`, mục "Hợp gu weekly pair delta". Đây là ngoại lệ duy nhất của câu "ngày sinh người kia chỉ nằm trong bộ nhớ" ở §6 và §7, và chỉ có khi chủ tick giữ cặp.
+- **Đã đọc luật và nghị định (03.12.2026):** Luật 91/2025/QH15 Điều 9, 11 và Nghị định 356/2025/NĐ-CP Điều 6 coi đồng ý là việc của chính người có dữ liệu, phải kiểm chứng được; hai văn bản không có điều nào cho một người lớn đồng ý thay người lớn khác. Lời xác nhận của chủ vì vậy chưa phải là đồng ý của người kia. Điều kiện bật thêm: người kia tự đồng ý theo cách kiểm chứng được trước khi giữ ngày sinh (mặc định khuyên dùng), hoặc owner quyết một căn cứ khác và ghi lý do; có đường để người kia hỏi và xoá, theo hạn trả lời của Nghị định 356 Điều 5; hồ sơ đánh giá tác động được viết hoặc cập nhật. Chi tiết từng điều ở data map, mục "Law and decree review for the weekly pair". Đây là phần đọc văn bản của bên kỹ thuật, không phải đánh giá pháp lý.
+- Thẻ tuần (`radar-weekly-v1`, `GET /v1/radar/weekly`, owner-bound, no-store) tính từ trời giữa tuần (thứ Tư 12:00 giờ Việt Nam): Mặt Trời, Sao Thủy, Sao Kim, Sao Hỏa đang đi so với bốn điểm cá nhân trong lá số ngày sinh của hai người (orb 3°). Một điều dễ, một điều dễ vướng, một việc thử; không đoán sự kiện, không ghi ngày. Câu nằm trong registry (`radar.weekly.*`, chờ duyệt); khi chưa duyệt thì không có dòng nào của thẻ (cặp vẫn hiện để tắt).
+- Trên Hôm nay: chỉ chữ cái đầu của tên và quan hệ (bài thử 20.11: 3–4 người lo người khác cầm máy thấy cặp đôi).
+
 ## 2. Hai mode
 
 | Mode | Khi nào dùng | Ai nhập dữ liệu B | Kết quả | Dữ liệu B |
@@ -109,6 +121,8 @@ Inputs must not enter URL, localStorage/sessionStorage, analytics, logs, error t
 | Data | Storage | Retention | User control |
 |---|---|---|---|
 | Raw B DOB/time/place in private mode | Request memory only | One computation | No history/profile created |
+| B birth date in a kept weekly pair (§1e, off by default; only when A ticks "keep") | AES-GCM, pair-bound context; date only, never time or place | 90 days (draft, owner decides), then physical deletion by `cleanup_expired` | A turns the pair off (deleted at once, journaled); guest/account erasure |
+| Nickname of a kept weekly pair (§1e) | AES-GCM, pair-bound context; shown as an initial only | Same as the pair | Same as the pair |
 | Nickname | AES-GCM, request-bound context | Private check: 24 hours; consented invite: 30 days from acceptance | Owner delete |
 | Minimized Radar result | AES-GCM | Private check: 24 hours; consented invite: 30 days from acceptance | Owner delete |
 | Permission attestation | Version + timestamp | Same request lifetime | Deleted with result |
@@ -141,7 +155,7 @@ No contact upload, phone/email, GPS, current city, precise distance, IP fingerpr
 - Private result read/delete is owner-bound; guessed UUID returns the same not-found behavior.
 - Pydantic rejects extra fields; time/date/place use strict server validation.
 - Birthplace resolves from a local allow-list, so the query is not sent to a map provider.
-- Raw B birth input is passed directly to a transient chart calculation and is not written to DB, cache, event stream or application log.
+- Raw B birth input is passed directly to a transient chart calculation and is not written to DB, cache, event stream or application log. One exception, off by default: when A ticks "keep this pair" (§1e), B's birth date alone is stored encrypted in `radar_weekly_pairs`; it still never enters a cache, event stream or log.
 - Result projection excludes raw date/time/place/coordinates and any scalar compatibility number (`SHOW_TIER_SCORE = False`). The named tier comes only from traceable evidence contributions (the contacts it read are listed in the "Vì sao?" receipts) and is never used to rank people against each other.
 - Public invite trả về `request_id` không bí mật để bind đúng consent action với đúng lời mời đang hiển thị. Accept/decline phải gửi lại binding này; receipt withdrawal cũng phải gửi đúng `request_id`. Cookie và request binding lệch nhau bị từ chối để một tab cũ không thể tác động lên lời mời/kết quả vừa mở ở tab khác.
 - Web giữ expected `request_id` theo từng tab trong session storage; `/radar/continue` chỉ hiện consent khi expected ID trùng invitation cookie hiện tại. Không lưu token, ngày sinh, giờ sinh hoặc nơi sinh ở đây.
