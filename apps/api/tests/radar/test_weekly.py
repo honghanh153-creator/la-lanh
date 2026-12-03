@@ -159,7 +159,11 @@ def test_switched_off_keeps_nothing(tmp_path: Path) -> None:
             "/v1/radar/private-checks", headers=headers, json={**CHECK, "keep_weekly": True}
         )
         assert refused.status_code == 422
-        assert client.get("/v1/radar/weekly").status_code == 404
+        # The list answers an owner even while off (so a stored pair could be turned off); it
+        # is empty because nothing was kept.
+        listed = client.get("/v1/radar/weekly")
+        assert listed.status_code == 200 and listed.json()["items"] == []
+        assert TestClient(client.app, base_url=ORIGIN).get("/v1/radar/weekly").status_code == 404
         with sqlite3.connect(database) as connection:
             assert connection.execute("SELECT COUNT(*) FROM radar_weekly_pairs").fetchone()[0] == 0
 
@@ -220,6 +224,86 @@ def test_kept_pair_shows_an_initial_only_and_is_deletable(
         stranger = TestClient(client.app, base_url=ORIGIN)
         assert stranger.get("/v1/radar/weekly").status_code == 404
         assert client.delete(f"/v1/radar/weekly/{item['id']}", headers=headers).status_code == 204
+        assert client.get("/v1/radar/weekly").json()["items"] == []
+        with sqlite3.connect(database) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM radar_weekly_pairs").fetchone()[0] == 0
+
+
+def _open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The three opt-in sentences count as approved; the reading lines keep their real status."""
+
+    import app.api.v1.routes.radar as routes
+    import app.domains.radar.service as service_module
+
+    registry = load_registry()
+    sentences = {key: registry[f"privacy.radar.weekly.{key}"].text for key in weekly.PRIVACY_KEYS}
+    monkeypatch.setattr(service_module, "weekly_sentences", lambda: sentences)
+    monkeypatch.setattr(routes, "weekly_sentences", lambda: sentences)
+
+
+LINES = ("easy", "watch", "try_line", "quiet")
+
+
+def test_pair_stays_listed_and_deletable_while_reading_lines_are_pending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Opt-in sentences approved, reading lines still pending: a pair can be stored, so its
+    # owner must still see it and be able to delete it.
+    _open(monkeypatch)
+    database = tmp_path / "pending.db"
+    with _client(database, on=True) as client:
+        headers = _owner(client)
+        made = client.post(
+            "/v1/radar/private-checks", headers=headers, json={**CHECK, "keep_weekly": True}
+        )
+        assert made.status_code == 200
+        items = client.get("/v1/radar/weekly").json()["items"]
+        assert len(items) == 1 and items[0]["initial"] == "M."
+        assert all(items[0][line] is None for line in LINES)
+        assert (
+            client.delete(f"/v1/radar/weekly/{items[0]['id']}", headers=headers).status_code == 204
+        )
+        with sqlite3.connect(database) as connection:
+            assert connection.execute("SELECT COUNT(*) FROM radar_weekly_pairs").fetchone()[0] == 0
+
+
+@pytest.mark.usefixtures("approved")
+def test_pair_stays_listed_and_deletable_without_a_chart_or_with_the_switch_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.domains.birth.errors import BirthDomainError
+
+    _open(monkeypatch)
+    database = tmp_path / "closed.db"
+    with _client(database, on=True) as client:
+        headers = _owner(client)
+        made = client.post(
+            "/v1/radar/private-checks", headers=headers, json={**CHECK, "keep_weekly": True}
+        )
+        assert made.status_code == 200
+        service = cast(FastAPI, client.app).state.radar_service
+        first = client.get("/v1/radar/weekly").json()["items"]
+        assert len(first) == 1 and any(first[0][line] for line in LINES)
+
+        async def no_chart(*args: object, **kwargs: object) -> None:
+            raise BirthDomainError
+
+        with monkeypatch.context() as patch:
+            patch.setattr(service._birth, "date_only_chart_for", no_chart)
+            items = client.get("/v1/radar/weekly").json()["items"]
+            assert [item["id"] for item in items] == [first[0]["id"]]
+            assert all(items[0][line] is None for line in LINES)
+
+        monkeypatch.setattr(service, "_weekly_pairs", False)  # the switch is closed again
+        assert client.get("/v1/public/radar/consent-options").json()["weekly"] is False
+        items = client.get("/v1/radar/weekly").json()["items"]
+        assert [item["id"] for item in items] == [first[0]["id"]]
+        assert all(items[0][line] is None for line in LINES)
+        for raw in ("1996", "Mèo", "Hoang"):
+            assert raw not in client.get("/v1/radar/weekly").text
+        assert (
+            client.delete(f"/v1/radar/weekly/{first[0]['id']}", headers=headers).status_code == 204
+        )
         assert client.get("/v1/radar/weekly").json()["items"] == []
         with sqlite3.connect(database) as connection:
             assert connection.execute("SELECT COUNT(*) FROM radar_weekly_pairs").fetchone()[0] == 0

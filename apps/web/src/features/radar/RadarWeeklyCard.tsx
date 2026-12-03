@@ -7,21 +7,22 @@ import "./radarWeekly.css";
 
 /**
  * "Hai bạn tuần này" on Hôm nay (Hợp gu AL1 direction C, off by default). Shows only pairs the
- * owner chose to keep, by initial; turning one off deletes it. Renders nothing while the feature
- * is off, the lines are not approved, or there is no kept pair.
+ * owner chose to keep, by initial; turning one off deletes it. A kept pair is always listed with
+ * its "turn off" button, also while the feature is off or the week's lines are not available, so
+ * the stored pair can always be deleted. Renders nothing when there is no kept pair.
  */
 export function RadarWeeklyCard() {
   const queryClient = useQueryClient();
   const options = useQuery({ queryKey: ["radar-consent-options"], queryFn: ({ signal }) => getRadarConsentOptions(signal), retry: false, staleTime: 60_000 });
   const on = options.data?.weekly === true;
-  const weekly = useQuery({ queryKey: ["radar-weekly"], queryFn: ({ signal }) => getRadarWeekly(signal), enabled: on, retry: false, gcTime: 0 });
+  const weekly = useQuery({ queryKey: ["radar-weekly"], queryFn: ({ signal }) => getRadarWeekly(signal), retry: false, gcTime: 0 });
   const remove = useMutation({
     mutationFn: deleteRadarWeekly,
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ["radar-weekly"] }),
   });
   const items = weekly.data?.items ?? [];
-  const note = options.data?.weekly_sentences?.["home-note"];
-  if (!on || !items.length) return null;
+  const note = on ? options.data?.weekly_sentences?.["home-note"] : undefined;
+  if (!items.length) return null;
   return <section aria-labelledby="radar-weekly-heading" className="radar-weekly">
     <h2 id="radar-weekly-heading"><HeartStraight weight="fill" /> Hai bạn tuần này</h2>
     {items.map((item) => <article key={item.id}>

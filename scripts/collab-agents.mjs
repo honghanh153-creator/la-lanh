@@ -13,8 +13,9 @@
 // - Hand back: when a higher agent comes back, it asks; the holder releases at its next renew.
 // - A sole agent (B) may do, test and push work, never approve it. R1: Codex approves; Anti reviews
 //   only (part F) and never approves. With no independent approver available the PR waits.
-import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { hostname } from 'node:os';
 import { clean, readJson, stateDir, writeJson } from './collab-trust.mjs';
@@ -89,13 +90,32 @@ export const readAgents = ({ path = agentsPath() } = {}) => readJson(path, {});
 export const coordinatorFor = available => agentOrder.find(a => available.includes(a)) ?? null;
 const rank = agent => agentOrder.indexOf(agent);
 
-// Proof that the holder's job stopped. `alive` checks a PID on this host only; a lease from another
-// host needs a release or a stop record.
-export function stopProof(lease, { alive = pidAlive, host = hostname() } = {}) {
+// 01.12 incident (tick stalled 00:21–08:56): the Mac's name changed in the middle of a round. Every
+// default read hostname() again at call time, so the round that acquired as "A" tried to release as
+// "B", sameProcess said no, and the lease stayed held; the next rounds ran as "B" and a dead PID on
+// "A" was no proof. So a process reads its host once, at start, and keeps it; and the lease also
+// carries a hashed machine id, so a dead PID on this same machine under an older name is proof.
+export const processHost = hostname();
+// A stable id for this machine, hashed (the raw hardware id never leaves this process). macOS: the
+// platform UUID; elsewhere /etc/machine-id. Null when unreadable: then only the host name counts.
+export function readMachineId({ platform = process.platform, run = execFileSync, read = readFileSync } = {}) {
+  try {
+    const raw = platform === 'darwin'
+      ? /"IOPlatformUUID"\s*=\s*"([0-9A-Fa-f-]{36})"/.exec(run('/usr/sbin/ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice'], { encoding: 'utf8', timeout: 2000 }))?.[1]
+      : String(read('/etc/machine-id', 'utf8')).trim();
+    return raw ? createHash('sha256').update(`la-lanh-lease:${raw}`).digest('hex').slice(0, 16) : null;
+  } catch { return null; }
+}
+export const processMachine = readMachineId();
+
+// Proof that the holder's job stopped. `alive` checks a PID on this machine only (same host name, or
+// the same machine id under another name); a lease from another machine needs a release or a stop record.
+export function stopProof(lease, { alive = pidAlive, host = processHost, machine = processMachine } = {}) {
   if (!lease) return 'no-lease';
   if (lease.released) return 'released';
   if ((lease.stops ?? []).includes(lease.jobId)) return 'stop-record';
-  if (lease.host === host && Number.isInteger(lease.pid) && !alive(lease.pid)) return 'pid-gone';
+  const thisMachine = lease.host === host || (Boolean(machine) && lease.machine === machine);
+  if (thisMachine && Number.isInteger(lease.pid) && !alive(lease.pid)) return 'pid-gone';
   return null;
 }
 
@@ -114,9 +134,9 @@ export const sameProcess = (lease, { me, jobId, pid, host, token }) => Boolean(l
 // released and acquires at once. A round that did not release (killed, still running) is waited for
 // while its process lives and taken over with a new epoch once it is proven stopped; from then on
 // the old process's fenced writes and its release are refused.
-export function decideLease({ lease, me, jobId, pid = process.pid, host = hostname(), token = processToken, available, nowMs = Date.now(), alive = pidAlive }) {
+export function decideLease({ lease, me, jobId, pid = process.pid, host = processHost, machine = processMachine, token = processToken, available, nowMs = Date.now(), alive = pidAlive }) {
   const top = coordinatorFor(available);
-  const fresh = epoch => ({ holder: me, epoch, jobId, pid, host, token, acquiredAtMs: nowMs, renewedAtMs: nowMs, expiresAtMs: nowMs + leaseMs, released: false, stops: [] });
+  const fresh = epoch => ({ holder: me, epoch, jobId, pid, host, machine: machine ?? null, token, acquiredAtMs: nowMs, renewedAtMs: nowMs, expiresAtMs: nowMs + leaseMs, released: false, stops: [] });
   if (!available.includes(me)) return { action: 'wait', lease: null, reason: `${me} không sẵn sàng` };
   if (sameProcess(lease, { me, jobId, pid, host, token })) {
     // Hand back: a higher agent asked and is available again.
@@ -127,7 +147,7 @@ export function decideLease({ lease, me, jobId, pid = process.pid, host = hostna
   }
   if (top !== me) return { action: 'wait', lease: null, reason: `${top} đứng trước ${me}` };
   const epoch = (lease?.epoch ?? 0) + 1;
-  const proof = stopProof(lease, { alive, host });
+  const proof = stopProof(lease, { alive, host, machine });
   if (proof) return { action: lease ? 'takeover' : 'acquire', lease: fresh(epoch), reason: proof };
   // The holder is still running. Nobody takes over without stop proof; an expired lease raises the
   // alert on every branch (#949 r2 A3), including while a lower holder is asked to hand back.
@@ -142,11 +162,11 @@ export function decideLease({ lease, me, jobId, pid = process.pid, host = hostna
   return { action: 'wait', lease: null, reason: expired ? 'hết hạn nhưng chưa có bằng chứng việc cũ đã dừng' : held, alert };
 }
 
-export function acquireLease({ me, jobId, available, path = leasePath(), nowMs = Date.now(), alive = pidAlive, host = hostname(), pid = process.pid, token = processToken, lockWaitMs }) {
+export function acquireLease({ me, jobId, available, path = leasePath(), nowMs = Date.now(), alive = pidAlive, host = processHost, machine = processMachine, pid = process.pid, token = processToken, lockWaitMs }) {
   // A fresh host has no state folder yet; the tick asks for the lease before anything else writes there.
   mkdirSync(dirname(path), { recursive: true });
   return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: { action: 'wait', reason: 'lease đang được ghi' } }, () => {
-    const decision = decideLease({ lease: readJson(path, null), me, jobId, pid, host, token, available, nowMs, alive });
+    const decision = decideLease({ lease: readJson(path, null), me, jobId, pid, host, machine, token, available, nowMs, alive });
     if (decision.lease) writeJson(path, decision.lease);
     return decision;
   });
@@ -157,16 +177,16 @@ export function acquireLease({ me, jobId, available, path = leasePath(), nowMs =
 // releases its lease when it ends (#949 r6), so the next round takes over at once with a new epoch.
 // A round that ended without releasing is taken over once its process is gone, and waited for while
 // it still runs (a tick lock reclaimed after 90 minutes does not make two coordinators).
-export const tickJobId = (host = hostname()) => `collab-tick@${host}`;
-export function tickLease({ available, nowMs = Date.now(), path = leasePath(), alive = pidAlive, host = hostname(), pid = process.pid, token = processToken } = {}) {
+export const tickJobId = (host = processHost) => `collab-tick@${host}`;
+export function tickLease({ available, nowMs = Date.now(), path = leasePath(), alive = pidAlive, host = processHost, machine = processMachine, pid = process.pid, token = processToken } = {}) {
   const me = coordinatorFor(available);
   if (!me) return { action: 'wait', lease: null, reason: 'không agent nào sẵn sàng' };
-  return acquireLease({ me, jobId: tickJobId(host), available, path, nowMs, alive, host, pid, token });
+  return acquireLease({ me, jobId: tickJobId(host), available, path, nowMs, alive, host, machine, pid, token });
 }
 
 // The holder's clean exit, and a stop record written by whoever confirmed the job ended. Both name
 // the epoch they saw (#949 r5): a process whose lease was taken over cannot release or mark the new one.
-export function releaseLease({ me, jobId, epoch, path = leasePath(), nowMs = Date.now(), pid = process.pid, host = hostname(), token = processToken, lockWaitMs }) {
+export function releaseLease({ me, jobId, epoch, path = leasePath(), nowMs = Date.now(), pid = process.pid, host = processHost, token = processToken, lockWaitMs }) {
   return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: false }, () => {
     const lease = readJson(path, null);
     if (!Number.isInteger(epoch) || lease?.epoch !== epoch || !sameProcess(lease, { me, jobId, pid, host, token })) return false;

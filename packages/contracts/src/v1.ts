@@ -1431,7 +1431,8 @@ export interface paths {
         };
         /**
          * Weekly Pairs
-         * @description "Hai bạn tuần này": 404 while the feature is off or the owner has no session.
+         * @description Every kept pair of this owner, so each can always be turned off; 404 without an owner
+         *     session. The week's lines are filled only while "Hai bạn tuần này" is on.
          */
         get: operations["weekly_pairs_v1_radar_weekly_get"];
         put?: never;

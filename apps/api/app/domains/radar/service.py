@@ -259,6 +259,9 @@ class RadarService:
             or not authorization_attested
             # AL1: the other person's date alone only under the new attestation (owner copy).
             or (date_only_input and consent_version != AUTHORIZED_DATE_INPUT_VERSION)
+            # That attestation covers a birth date and nothing more: time or place still
+            # need the fuller one.
+            or (not date_only_input and consent_version == AUTHORIZED_DATE_INPUT_VERSION)
             or (date_only_input and (birth_time_local is not None or place_id is not None))
             or (not date_only_input and place_id is None)
         ):
@@ -327,7 +330,9 @@ class RadarService:
         metadata = cast(dict[str, Any], projection.setdefault("metadata", {}))
         metadata["time_precision"] = chart_b.time_precision.value
         if basis == BASIS_DATE_ONLY:
-            pass  # the reading carries ``basis_note`` ("Dựa vào: ngày sinh của hai bạn.")
+            # The reading carries "Dựa vào: ngày sinh của hai bạn." in ``basis_note`` and, for
+            # web clients that only show ``precision_note``, in that field as well.
+            pass
         elif chart_b.time_precision.value == "unknown":
             # Plain words (radar-readable-v2): the closing line stays one fixed sentence, so the
             # time caveat lives only in this note next to the headline.
@@ -887,12 +892,18 @@ class RadarService:
             return [card_view(card, current) for card in rows]
 
     async def revoke_card(self, principal_id: UUID, card_id: UUID) -> None:
+        current = datetime.now(UTC)
         async with self._sessions() as session, session.begin():
             card = await session.get(RadarShareCardRow, card_id, with_for_update=True)
             if card is None or card.principal_id != principal_id:
                 raise RadarUnavailable
             if card.revoked_at is None:
-                card.revoked_at = datetime.now(UTC)
+                card.revoked_at = current
+                # In the same transaction, so a restored backup cannot bring the link back.
+                if self._erasure_journal is not None:
+                    self._erasure_journal.record(
+                        session, ErasureKind.RADAR_CARD_REVOKED, card.id, current
+                    )
 
     async def card(self, token: str) -> dict[str, Any]:
         """The public view of a card link; the same not-found for every refusal."""
@@ -965,16 +976,39 @@ class RadarService:
             )
         )
 
+    async def _weekly_card(
+        self, pair: RadarWeeklyPairRow, monday: date
+    ) -> radar_weekly.WeeklyCard | None:
+        config = CalculationConfig.western_recommended()
+        other = date.fromisoformat(
+            self._envelope.decrypt(
+                pair.birth_date_ciphertext, context=f"radar-weekly-date:{pair.id}".encode()
+            ).decode()
+        )
+        try:
+            chart_a = await self._birth.date_only_chart_for(pair.owner_guest_id, config)
+        except BirthDomainError:
+            return None  # the owner's chart is not available now; the pair stays listed
+        chart_b = await self._birth.calculate_date_only_chart(
+            birth_date=other, config=config, require_adult=False
+        )
+        return radar_weekly.card_for(
+            radar_weekly.weekly_hits(self._engine, (chart_a, chart_b), monday), monday
+        )
+
     async def weekly(
         self, principal_id: UUID, *, today: date | None = None
     ) -> list[dict[str, Any]]:
-        """This week's card for each kept pair (initial only, never the nickname or date)."""
+        """Every kept pair of this owner (initial only, never the nickname or date).
 
-        if not self.weekly_enabled:
-            raise RadarUnavailable
+        The list does not depend on the card: a kept pair is always listed, so its owner can
+        always turn it off. The week's lines are added only while the feature is on, the lines
+        are approved and the owner's chart can be read; otherwise they are empty.
+        """
+
         current = datetime.now(UTC)
         monday = radar_weekly.week_start(today or current.astimezone(radar_weekly.VIETNAM).date())
-        config = CalculationConfig.western_recommended()
+        show_lines = self.weekly_enabled
         async with self._sessions() as session:
             rows = list(
                 await session.scalars(
@@ -988,23 +1022,7 @@ class RadarService:
             )
         items: list[dict[str, Any]] = []
         for pair in rows:
-            other = date.fromisoformat(
-                self._envelope.decrypt(
-                    pair.birth_date_ciphertext, context=f"radar-weekly-date:{pair.id}".encode()
-                ).decode()
-            )
-            try:
-                chart_a = await self._birth.date_only_chart_for(pair.owner_guest_id, config)
-            except BirthDomainError:
-                continue  # the owner's profile is gone; the pair goes with the guest data
-            chart_b = await self._birth.calculate_date_only_chart(
-                birth_date=other, config=config, require_adult=False
-            )
-            card = radar_weekly.card_for(
-                radar_weekly.weekly_hits(self._engine, (chart_a, chart_b), monday), monday
-            )
-            if card is None:
-                continue
+            card = await self._weekly_card(pair, monday) if show_lines else None
             label = self._envelope.decrypt(
                 pair.label_ciphertext, context=f"radar-weekly-label:{pair.id}".encode()
             ).decode()
@@ -1013,22 +1031,30 @@ class RadarService:
                     "id": str(pair.id),
                     "context": pair.context,
                     "initial": initial_of(label),
-                    "week_of": card.week_of.isoformat(),
-                    "easy": card.easy,
-                    "watch": card.watch,
-                    "try_line": card.try_line,
-                    "quiet": card.quiet,
+                    "week_of": monday.isoformat(),
+                    "easy": card.easy if card else None,
+                    "watch": card.watch if card else None,
+                    "try_line": card.try_line if card else None,
+                    "quiet": card.quiet if card else None,
                     "expires_at": pair.expires_at,
                 }
             )
         return items
 
     async def delete_weekly(self, principal_id: UUID, pair_id: UUID) -> None:
+        """Turning a pair off deletes it. Works whether or not the feature is on."""
+
+        current = datetime.now(UTC)
         async with self._sessions() as session, session.begin():
             pair = await session.get(RadarWeeklyPairRow, pair_id, with_for_update=True)
             if pair is None or pair.principal_id != principal_id:
                 raise RadarUnavailable
             await session.delete(pair)
+            # In the same transaction, so a restored backup cannot bring the pair back.
+            if self._erasure_journal is not None:
+                self._erasure_journal.record(
+                    session, ErasureKind.RADAR_WEEKLY_PAIR_DELETED, pair.id, current
+                )
 
     async def receipt_result(self, receipt: str) -> dict[str, Any]:
         current = datetime.now(UTC)
