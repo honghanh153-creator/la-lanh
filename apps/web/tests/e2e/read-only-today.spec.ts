@@ -65,6 +65,11 @@ function answer(key: string): { status: number; json: unknown } | null {
       return { status: 200, json: { profile_id: "profile-test", profile_level: 3, birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null, approx_window: null } };
     case "GET /v1/month/status":
       return { status: 200, json: { available: false, month: "2026-09", presets: [] } };
+    // Hôm nay always lists kept pairs, so a stored pair can be turned off; none here.
+    case "GET /v1/radar/weekly":
+      return { status: 200, json: { version: "radar-weekly-v1", items: [] } };
+    case "GET /v1/public/radar/consent-options":
+      return { status: 200, json: { invite_first: false, sentences: {}, authorized_input_version: "radar-authorized-input-v1", date_consent_version: "radar-pair-date-v1", card_links: false, weekly: false, weekly_sentences: {} } };
     default:
       return null;
   }

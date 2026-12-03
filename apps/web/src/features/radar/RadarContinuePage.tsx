@@ -9,6 +9,8 @@ import { BrandMark } from "../../shared/ui/BrandMark";
 import { ReadingDisclaimer } from "../../shared/ui/ReadingDisclaimer";
 import "../matching/matching.css";
 import "./radar.css";
+import { RadarAsk } from "./RadarAsk";
+import { RadarShareCard } from "./RadarShareCard";
 import { RadarFlowSteps } from "./RadarFlowSteps";
 import { useRadarAcceptOutcome } from "./radarAcceptOutcome";
 import { formatRadarExpiry, radarVoiceLabel, RADAR_CONTEXT_OPTIONS, RADAR_PENDING_REQUEST_KEY } from "./radarOptions";
@@ -238,6 +240,8 @@ export function RadarResultView({ result, onWithdraw, withdrawing = false, actio
         <p>{area.note}</p>
       </li>)}</ul> : null}
       <RadarReadable sections={sections} />
+      {ownerView && result.request_id ? <RadarAsk requestId={result.request_id} /> : null}
+      {ownerView && result.request_id ? <RadarShareCard result={result} /> : null}
       {ownerView ? <RadarTarotBridge /> : null}
       <ReadingDisclaimer>{result.disclaimer}</ReadingDisclaimer>
       {ownerView && result.mode === "private_check" ? <RadarPrivateRetentionNote expiresAt={result.expires_at} /> : null}
