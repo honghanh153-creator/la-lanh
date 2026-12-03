@@ -158,7 +158,8 @@ def test_release_defaults_follow_ap2_and_aq1() -> None:
     assert settings.radar_invite_first_consent is True
     # Off until the owner approves the privacy-page line for card links (safe default).
     assert settings.radar_share_card_links is False
-    assert settings.radar_weekly_pairs is True
+    # Off until the enablement conditions of spec §1e and the data map are met (safe default).
+    assert settings.radar_weekly_pairs is False
     assert Settings.model_fields["radar_self_attested_checks"].default is False
 
 

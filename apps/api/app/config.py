@@ -122,9 +122,12 @@ class Settings(BaseSettings):
     # switch.
     radar_share_card_links: bool = False
     # Hợp gu AL1 direction C, "Hai bạn tuần này": keeping a pair stores the other person's birth
-    # date (encrypted, at most 90 days). Owner AQ1 (21.11.2026) approved its three sentences and
-    # turned it on with the release.
-    radar_weekly_pairs: bool = True
+    # date (encrypted, at most 90 days), which is new personal-data collection (R2 kind 4). Owner
+    # AQ1 (21.11.2026) approved its three sentences and wants it on, but the conditions recorded
+    # before enablement (spec §1e; data map "Hợp gu weekly pair delta": the other person's own
+    # consent, a request channel, export, impact assessment) are not met and no screen can keep a
+    # pair now, so it stays off until they are done and the owner turns it on.
+    radar_weekly_pairs: bool = False
     # Owner AP2 (21.11.2026): no more "this person agreed" tick on any path; Hợp gu opens only when
     # the other person types their own birth date through the link. New self-attested private
     # checks are refused (410). Kept off, only so stored results stay readable and deletable until
