@@ -169,6 +169,7 @@ describe("RadarResultView · radar-readable-v2", () => {
 });
 
 // #800: the server sends basis_note and precision_note as aliases; the same sentence shows once.
+// The owner's readable view holds "Hỏi về hai bạn" (#804), which needs the query client.
 describe("RadarResultView · date-only note shows once", () => {
   const sentence = "Dựa vào: ngày sinh của hai bạn.";
   const legacy: RadarResult = {
@@ -183,29 +184,29 @@ describe("RadarResultView · date-only note shows once", () => {
   });
 
   it.each(branches)("%s: equal basis and precision notes render once", (_name, base) => {
-    const { container } = render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { basis_note: sentence, precision_note: sentence })} /></MemoryRouter>);
+    const { container } = render(<Providers><RadarResultView ownerView result={withNotes(base, { basis_note: sentence, precision_note: sentence })} /></Providers>);
     expect(screen.getAllByText(sentence)).toHaveLength(1);
     expect(container.querySelectorAll(".radar-reading-precision")).toHaveLength(1);
   });
 
   it.each(branches)("%s: an older precision-only response still shows its note once", (_name, base) => {
-    render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { precision_note: sentence })} /></MemoryRouter>);
+    render(<Providers><RadarResultView ownerView result={withNotes(base, { precision_note: sentence })} /></Providers>);
     expect(screen.getAllByText(sentence)).toHaveLength(1);
   });
 
   it.each(branches)("%s: a basis-only response shows its note once", (_name, base) => {
-    render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { basis_note: sentence })} /></MemoryRouter>);
+    render(<Providers><RadarResultView ownerView result={withNotes(base, { basis_note: sentence })} /></Providers>);
     expect(screen.getAllByText(sentence)).toHaveLength(1);
   });
 
   it.each(branches)("%s: distinct notes both show, and no notes shows neither", (_name, base) => {
     const other = "Giờ sinh chưa có nên phần cung mọc chưa tính.";
-    const { container, unmount } = render(<MemoryRouter><RadarResultView ownerView result={withNotes(base, { basis_note: sentence, precision_note: other })} /></MemoryRouter>);
+    const { container, unmount } = render(<Providers><RadarResultView ownerView result={withNotes(base, { basis_note: sentence, precision_note: other })} /></Providers>);
     expect(screen.getAllByText(sentence)).toHaveLength(1);
     expect(screen.getAllByText(other)).toHaveLength(1);
     expect(container.querySelectorAll(".radar-reading-precision")).toHaveLength(2);
     unmount();
-    const bare = render(<MemoryRouter><RadarResultView ownerView result={base} /></MemoryRouter>);
+    const bare = render(<Providers><RadarResultView ownerView result={base} /></Providers>);
     expect(bare.container.querySelectorAll(".radar-reading-precision")).toHaveLength(0);
   });
 });
