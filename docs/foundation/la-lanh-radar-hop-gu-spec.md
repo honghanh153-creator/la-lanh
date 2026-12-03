@@ -33,6 +33,15 @@ Owner chọn AL1 sau thử 100 người giả (34–45/100 tới được kết 
 - Mọi câu nằm trong registry (`radar.ask.*`) ở trạng thái chờ; một câu hỏi chỉ hiện khi mọi câu nó có thể hiện đã được duyệt. Web ẩn cả khối khi chưa có câu hỏi nào.
 - Không có "Lưu câu này" như bản mock: lưu là giữ dữ liệu sau 24 giờ; thay bằng "Chép câu này" trên máy.
 
+## 1d. Thẻ chia sẻ (hướng C, nửa đầu, AL1)
+
+- **Thẻ ảnh (bật):** vẽ trên máy người dùng bằng bộ vẽ thẻ có sẵn; có tên bậc, một câu (tiêu đề bản đọc), quan hệ và dòng đã duyệt "Không kèm ngày / giờ / nơi sinh". Mặc định **không** có tên; chỉ khi chủ tick "Hiện chữ cái đầu của tên" mới có chữ cái đầu ("Bạn × M."). Không gửi gì lên máy chủ.
+- **Link xem thẻ (tắt, `radar_share_card_links`):** `POST /v1/radar/results/{id}/cards` (owner, CSRF) tạo link `/radar/the/<token>` (token 256 bit, chỉ lưu HMAC); bản chụp (`radar-card-v1`: context, tier, line, initial) mã hoá AES-GCM, hạn = hạn kết quả, tối đa 5 link đang mở mỗi kết quả, thu hồi bằng `POST /v1/radar/cards/{id}/revoke`. Xoá kết quả, rút kết quả hoặc xoá dữ liệu khách đều xoá link (FK cascade và xoá trực tiếp). `GET /v1/public/radar/cards/{token}` trả `no-store`, `no-referrer`, `noindex`; mọi trường hợp từ chối là một 404. Web `/radar/the/*` có header tương tự trong `_headers`. Bảng `radar_share_cards` (migration 0044) bật RLS, thu quyền `anon`/`authenticated`.
+- Link là chia sẻ một bản tóm tắt về hai người cho bất kỳ ai cầm link, nên là thu dữ liệu/chia sẻ mới (R2 loại 4): làm sẵn và để tắt.
+- **Sau khi khôi phục bản sao lưu:** thu hồi link ghi một dòng `radar_card_revoked` vào sổ xoá trong cùng giao dịch; phát lại sổ giữ link đã thu hồi ở trạng thái thu hồi, và phát lại `radar_withdrawn` / `radar_deleted` xoá luôn các thẻ của kết quả đó trong bản khôi phục.
+- **Trang xem thẻ:** khi máy chủ từ chối (404), trang ẩn thẻ đã hiện, bỏ bản đang giữ trong bộ nhớ và không hỏi lại.
+- **Bảng dữ liệu riêng tư và điều kiện bật link:** `docs/legal/store-privacy-data-map.md`, mục "Hợp gu share card delta".
+
 ## 2. Hai mode
 
 | Mode | Khi nào dùng | Ai nhập dữ liệu B | Kết quả | Dữ liệu B |

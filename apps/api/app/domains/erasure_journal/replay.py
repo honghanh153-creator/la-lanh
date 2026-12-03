@@ -44,7 +44,7 @@ from app.domains.matching.postgres import PostgresMatchingRepository
 from app.domains.matching.tables import MatchingConsentRow, MatchingProfileRow
 from app.domains.month_answer.tables import SavedMonthAnswerRow
 from app.domains.radar.models import RadarStatus
-from app.domains.radar.tables import RadarRequestRow
+from app.domains.radar.tables import RadarRequestRow, RadarShareCardRow
 from app.domains.resonance.postgres import PostgresResonanceRepository
 from app.domains.saved.tables import SavedNoteRow
 from app.domains.share.tables import ShareArtifactRow
@@ -79,6 +79,7 @@ _ARTIFACT_IDS = {
     ErasureKind.HUMAN_TAROT_REQUEST_CANCELLED: HumanTarotRequestRow.id,
     ErasureKind.HUMAN_TAROT_REQUEST_CLEARED: HumanTarotRequestRow.id,
     ErasureKind.DEVICE_REVOKED: AccountDeviceRow.id,
+    ErasureKind.RADAR_CARD_REVOKED: RadarShareCardRow.id,
 }
 
 
@@ -305,7 +306,19 @@ async def _apply(
             await session.execute(
                 delete(ContentRewriteJobRow).where(ContentRewriteJobRow.radar_request_id == subject)
             )
+            # Card links first, so they are gone even where the cascade is not enforced.
+            await session.execute(
+                delete(RadarShareCardRow).where(RadarShareCardRow.request_id == subject)
+            )
             await session.execute(delete(RadarRequestRow).where(RadarRequestRow.id == subject))
+    elif kind is ErasureKind.RADAR_CARD_REVOKED:
+        async with sessions() as session, session.begin():
+            # Keeps an earlier revocation; a restored card link never becomes readable again.
+            await session.execute(
+                update(RadarShareCardRow)
+                .where(RadarShareCardRow.id == subject, RadarShareCardRow.revoked_at.is_(None))
+                .values(revoked_at=at)
+            )
     elif kind is ErasureKind.TAROT_SESSION_DELETED:
         async with sessions() as session, session.begin():
             await session.execute(
@@ -432,6 +445,10 @@ async def _apply(
         async with sessions() as session, session.begin():
             await session.execute(
                 delete(ContentRewriteJobRow).where(ContentRewriteJobRow.radar_request_id == subject)
+            )
+            # Like the live withdrawal: the restored card snapshots of this result go too.
+            await session.execute(
+                delete(RadarShareCardRow).where(RadarShareCardRow.request_id == subject)
             )
             await session.execute(
                 update(RadarRequestRow)
