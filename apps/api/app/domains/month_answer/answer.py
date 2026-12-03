@@ -63,6 +63,10 @@ UI_IDS = (
     "month.ui.reminder_toggle",
     "month.ui.reminder_home",
     "month.ui.error",
+    "month.ui.answer_changed",
+    "month.ui.load_error",
+    "month.ui.delete_error",
+    "month.ui.retry",
 )
 
 TOPIC_LABELS: dict[Topic, str] = {

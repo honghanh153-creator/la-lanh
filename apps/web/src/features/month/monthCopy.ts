@@ -26,6 +26,10 @@ export const MONTH_COPY = {
   "month.ui.reminder_toggle": "Nhắc mình đầu tuần trên Trang chủ",
   "month.ui.reminder_home": "Đầu tuần rồi. Xem tháng này của bạn trong Khám phá.",
   "month.ui.error": "Lá chưa trả lời được lúc này. Bạn thử lại sau nhé.",
+  "month.ui.answer_changed": "Câu trả lời vừa đổi. Bạn đọc lại rồi bấm Lưu nếu vẫn muốn giữ.",
+  "month.ui.load_error": "Chưa tải được. Bạn thử lại nhé.",
+  "month.ui.delete_error": "Chưa xóa được. Bạn thử lại nhé.",
+  "month.ui.retry": "Thử lại",
 } as const;
 
 export type MonthCopyId = keyof typeof MONTH_COPY;

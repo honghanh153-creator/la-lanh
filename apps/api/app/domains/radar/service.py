@@ -249,6 +249,9 @@ class RadarService:
             or not authorization_attested
             # AL1: the other person's date alone only under the new attestation (owner copy).
             or (date_only_input and consent_version != AUTHORIZED_DATE_INPUT_VERSION)
+            # That attestation covers a birth date and nothing more: time or place still
+            # need the fuller one.
+            or (not date_only_input and consent_version == AUTHORIZED_DATE_INPUT_VERSION)
             or (date_only_input and (birth_time_local is not None or place_id is not None))
             or (not date_only_input and place_id is None)
         ):
@@ -317,7 +320,9 @@ class RadarService:
         metadata = cast(dict[str, Any], projection.setdefault("metadata", {}))
         metadata["time_precision"] = chart_b.time_precision.value
         if basis == BASIS_DATE_ONLY:
-            pass  # the reading carries ``basis_note`` ("Dựa vào: ngày sinh của hai bạn.")
+            # The reading carries "Dựa vào: ngày sinh của hai bạn." in ``basis_note`` and, for
+            # web clients that only show ``precision_note``, in that field as well.
+            pass
         elif chart_b.time_precision.value == "unknown":
             # Plain words (radar-readable-v2): the closing line stays one fixed sentence, so the
             # time caveat lives only in this note next to the headline.
@@ -877,12 +882,18 @@ class RadarService:
             return [card_view(card, current) for card in rows]
 
     async def revoke_card(self, principal_id: UUID, card_id: UUID) -> None:
+        current = datetime.now(UTC)
         async with self._sessions() as session, session.begin():
             card = await session.get(RadarShareCardRow, card_id, with_for_update=True)
             if card is None or card.principal_id != principal_id:
                 raise RadarUnavailable
             if card.revoked_at is None:
-                card.revoked_at = datetime.now(UTC)
+                card.revoked_at = current
+                # In the same transaction, so a restored backup cannot bring the link back.
+                if self._erasure_journal is not None:
+                    self._erasure_journal.record(
+                        session, ErasureKind.RADAR_CARD_REVOKED, card.id, current
+                    )
 
     async def card(self, token: str) -> dict[str, Any]:
         """The public view of a card link; the same not-found for every refusal."""

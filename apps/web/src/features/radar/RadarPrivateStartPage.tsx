@@ -75,6 +75,9 @@ export function RadarPrivateStartPage() {
   const weeklyOn = Boolean(weeklySentences?.["optin-label"] && weeklySentences["optin-help"]);
   // A date-only owner's pair is read from both dates, so the other person's time and place are not asked.
   const fullerInput = inviteFirst ? Boolean(selectedPlace) && !ownerDateOnly : true;
+  // The date-only tick covers a birth date and nothing more; adding time or place asks again.
+  const dateOnlyAttestation = inviteFirst && !fullerInput;
+  useEffect(() => { setAttested(false); }, [dateOnlyAttestation]);
 
   const effectivePlaceQuery = debouncedPlaceQuery.length >= 2 ? debouncedPlaceQuery : "";
   const places = useQuery({
@@ -137,7 +140,7 @@ export function RadarPrivateStartPage() {
       authorization_attested: attested,
       ...(weeklyOn && keepWeekly ? { keep_weekly: true } : {}),
       };
-      const consentVersion = inviteFirst ? consent.data?.authorized_input_version : undefined;
+      const consentVersion = dateOnly ? consent.data?.authorized_input_version : undefined;
       return createPrivateRadarCheck(input, retryKey.forDraft(input), consentVersion);
     },
     onSuccess: (result) => {
@@ -241,7 +244,7 @@ export function RadarPrivateStartPage() {
       {!inviteFirst || fullerInput ? <>
       <div className="radar-consent-note radar-transient-note"><LockKey /><p><strong>Ngày, giờ và nơi sinh không được lưu.</strong><br />Server chỉ giữ dữ liệu bạn có trong bộ nhớ để tính, rồi bỏ ngay. Kết quả rút gọn được mã hóa và chỉ giữ 24 giờ để bạn mở lại; sau đó tự xoá. Bạn có thể xoá sớm hơn.</p></div>
       </> : null}
-      {inviteFirst && sentences ? <div className="radar-attestation"><input aria-label={sentences["owner-attest-label"]} checked={attested} id="radar-permission" onChange={(event) => setAttested(event.target.checked)} type="checkbox" /><label htmlFor="radar-permission"><strong>{sentences["owner-attest-label"]}</strong><small>{sentences["owner-attest-help"]}</small></label></div> : <>
+      {dateOnlyAttestation && sentences ? <div className="radar-attestation"><input aria-label={sentences["owner-attest-label"]} checked={attested} id="radar-permission" onChange={(event) => setAttested(event.target.checked)} type="checkbox" /><label htmlFor="radar-permission"><strong>{sentences["owner-attest-label"]}</strong><small>{sentences["owner-attest-help"]}</small></label></div> : <>
       <div className="radar-attestation"><input aria-label="Xác nhận đã được phép dùng thông tin sinh" checked={attested} id="radar-permission" onChange={(event) => setAttested(event.target.checked)} type="checkbox" /><label htmlFor="radar-permission"><strong>Tôi xác nhận người này đã cho phép tôi dùng thông tin sinh của họ để xem Radar.</strong><small>Nếu chưa được phép, đừng nhập hộ. Bạn có thể mời họ tự nhập ở lựa chọn phía dưới.</small></label></div>
       </>}
       {weeklyOn && weeklySentences ? <div className="radar-weekly-optin"><input aria-label={weeklySentences["optin-label"]} checked={keepWeekly} id="radar-weekly-optin" onChange={(event) => setKeepWeekly(event.target.checked)} type="checkbox" /><label htmlFor="radar-weekly-optin"><strong>{weeklySentences["optin-label"]}</strong><small>{weeklySentences["optin-help"]}</small></label></div> : null}
