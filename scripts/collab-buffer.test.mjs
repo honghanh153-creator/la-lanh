@@ -73,7 +73,7 @@ test('drain: with 15 open PRs no lane tops up, whatever room it has; below 15 th
   const busy = bufferStatus(open(15), [], { dir, nowMs: Date.parse('2026-11-29T03:00:00Z') });
   assert.deepEqual([busy.queue.topUp, busy.queue.topUpCount, busy.queue.topUpLanes], [false, 0, []]);
   assert.match(busy.lines[0], /chưa mở việc mới\.$/);
-  assert.match(busy.lines[3], /^Không làn nào mở việc mới: đang dọn PR mở \(15 ≥ 15\)/);
+  assert.match(busy.lines[3], /^Không làn nào mở việc mới: đang dọn PR mở \(15 PR máy làm tiếp được ≥ 15\)/);
   const calm = bufferStatus(open(14), [], { dir, nowMs: Date.parse('2026-11-29T03:10:00Z') });
   assert.deepEqual(calm.queue.topUpLanes, ['plan7w', 'daily', 'process']);
   assert.equal(calm.queue.drain.on, false);

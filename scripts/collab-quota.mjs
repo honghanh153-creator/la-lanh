@@ -53,9 +53,18 @@ export const mergedBase = 'collab/integration';
 // BT1 step 0 (owner 28.11.2026, 3-agent coordination): while `drainAt` or more PRs are open, the plan
 // holds only work already in progress (units with an open PR) plus incidents and safety issues. No
 // issue-only unit starts, so the open queue drains before new work opens.
+// CJ1 (owner 03.12.2026): the drain counts only the PRs the machine can work on. A draft, a PR
+// labelled needs-owner and a PR stacked on another PR (its base is not collab/integration) wait for
+// someone else, so they do not hold new work. A PR whose base is unknown still counts (fail safe).
 export const drainAt = 15;
-export const drainState = prs => { const open = Array.isArray(prs) ? prs.length : 0; return { on: open >= drainAt, open, at: drainAt }; };
-export const drainReason = d => `đang dọn PR mở (${d.open} ≥ ${d.at})`;
+export const drainHeld = pr => pr?.isDraft === true || names(pr?.labels).includes('needs-owner')
+  || (typeof pr?.baseRefName === 'string' && pr.baseRefName !== mergedBase);
+export const drainState = prs => {
+  const all = Array.isArray(prs) ? prs : [];
+  const open = all.filter(pr => !drainHeld(pr)).length;
+  return { on: open >= drainAt, open, at: drainAt, total: all.length, held: all.length - open };
+};
+export const drainReason = d => `đang dọn PR mở (${d.open} PR máy làm tiếp được ≥ ${d.at})`;
 // Codex r1 on #978: the exemption has to be reachable. Any incident (also `severity:P2`) and any issue
 // labelled `safety` is read by `quotaIssues` and is a unit in `workUnits`, with or without the 7-week label.
 export const safetyLabel = 'safety';
