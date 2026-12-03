@@ -1,9 +1,11 @@
+import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { claimPr, readClaims, releasePr } from './collab-pr-claim.mjs';
 import { buildView, collect, parseCover, parseExecutionNext, parseTime, publish, renderView, wakeRounds } from './collab-state-view.mjs';
 
 const now = Date.parse('2026-12-01T23:30:00+07:00');
@@ -156,7 +158,7 @@ test('collect only reads: every source file is byte-identical afterwards, and pu
   const before = digest(root);
   const sourcesBefore = digest(shared) + digest(audit) + readFileSync(decisionsFile, 'utf8');
   const gh = args => (args.includes('open') ? [pr(734, ['needs-owner']), pr(800, ['needs-owner'])] : [{ number: 797, state: 'MERGED' }, { number: 800, state: 'OPEN' }]);
-  const src = collect({ shared, auditDirs: [audit], decisionsFile, gh, claims: () => ({}), progressDir: join(root, 'none') });
+  const src = collect({ shared, auditDirs: [audit], decisionsFile, gh, claims: () => ({ ok: true, claims: {} }), progressDir: join(root, 'none') });
   assert.equal(digest(root), before);
   assert.equal(src.decisionsAt, Date.parse('2026-12-01T23:26:00+07:00'));
   const view = buildView(src, { now });
@@ -169,6 +171,35 @@ test('collect only reads: every source file is byte-identical afterwards, and pu
   assert.match(readFileSync(join(out, 'state-view.md'), 'utf8'), /Bảng tình trạng \(chỉ đọc\)/);
   // The sources outside the shadow folder are still untouched after publishing.
   assert.equal(digest(shared) + digest(audit) + readFileSync(decisionsFile, 'utf8'), sourcesBefore);
+});
+
+// CLAIM-UNKNOWN (Codex review of 9ca93b29, 02.12.2026): an unreadable claim folder read as "no claims".
+test('an unread claim folder is unknown with a warning; an empty read and a claim stay distinct', () => {
+  const denied = Object.assign(new Error('denied'), { code: 'EACCES' });
+  assert.deepEqual(readClaims({ list: () => { throw denied; } }), { ok: false, error: 'EACCES' });
+  assert.deepEqual(readClaims({ list: () => { throw Object.assign(new Error('none'), { code: 'ENOENT' }); } }), { ok: true, claims: {} }, 'no claim folder yet is a clean empty read');
+  assert.equal(claimPr(812, { session: 'local_view_test' }).ok, true);
+  assert.equal(readClaims().claims[812].session, 'local_view_test');
+  assert.equal(releasePr(812, { session: 'local_view_test' }).released, true);
+  assert.deepEqual(readClaims(), { ok: true, claims: {} });
+
+  const noGh = () => { throw new Error('offline'); };
+  const view = claims => buildView(collect({ gh: noGh, claims, progressDir: join(tmpdir(), 'none-state-view') }), { now });
+  const warned = v => v.findings.filter(f => f.kind === 'source' && /claim PR/.test(f.text)).map(f => f.text);
+  for (const [why, claims] of [['folder error', () => readClaims({ list: () => { throw denied; } })], ['reader throws', () => { throw denied; }], ['old empty object', () => ({})]]) {
+    const v = view(claims);
+    assert.equal(v.claims, null, why);
+    assert.equal(warned(v).length, 1, why);
+    assert.match(renderView(v), /claim: không rõ \(không đọc được\)/, why);
+  }
+  assert.match(warned(view(() => readClaims({ list: () => { throw denied; } })))[0], /EACCES/);
+  const empty = view(() => ({ ok: true, claims: {} }));
+  assert.deepEqual([empty.claims, warned(empty)], [[], []]);
+  assert.match(renderView(empty), /claim: không\n/);
+  const held = view(() => ({ ok: true, claims: { 812: { session: 'local_a' }, 813: { unreadable: true } } }));
+  assert.deepEqual([held.claims, warned(held)], [[812, 813], []]);
+  assert.match(renderView(held), /claim: #812, #813/);
+  assert.deepEqual(held.findings.filter(f => f.kind === 'claims' && f.severity === 'warn').map(f => f.pr), [813], 'an unreadable claim file is still a claim');
 });
 
 test('renderView shows every finding and the wake rounds', () => {

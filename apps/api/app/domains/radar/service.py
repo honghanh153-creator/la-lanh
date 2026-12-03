@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, and_, or_, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import load_only
 
@@ -23,6 +23,15 @@ from app.domains.content_rewrite.service import ContentRewriteService
 from app.domains.erasure_journal.journal import ErasureJournal, ErasureKind
 from app.domains.guest.tables import GuestSessionRow
 from app.domains.identity.tables import PrincipalRow
+from app.domains.radar import ask as radar_ask
+from app.domains.radar import weekly as radar_weekly
+from app.domains.radar.cards import (
+    MAX_CARDS_PER_RESULT,
+    RadarCardView,
+    card_snapshot,
+    card_view,
+    initial_of,
+)
 from app.domains.radar.consent_drafts import invite_first_sentences
 from app.domains.radar.models import (
     RadarAcceptResult,
@@ -38,7 +47,8 @@ from app.domains.radar.rewrite import (
     compile_radar_rewrite_request,
     radar_rewrite_owner,
 )
-from app.domains.radar.tables import RadarRequestRow
+from app.domains.radar.tables import RadarRequestRow, RadarShareCardRow, RadarWeeklyPairRow
+from app.domains.radar.weekly import weekly_sentences
 from app.domains.relationships.models import RelationshipVoice
 from app.infrastructure.crypto import EnvelopeCipher, SecretHasher
 
@@ -62,6 +72,11 @@ CONSENTED_RESULT_TTL = timedelta(days=30)
 # whole time A can (owner decision P09 D1, 22/10/2026; was 7 days).
 RECEIPT_TTL = CONSENTED_RESULT_TTL
 MAX_RETAINED_REQUESTS = 100
+# AL1 direction C (off by default): a kept pair lives 90 days unless deleted sooner (draft for the
+# owner's decision); at most five kept pairs per owner.
+WEEKLY_CONSENT_VERSION = "radar-weekly-v1"
+WEEKLY_PAIR_TTL = timedelta(days=90)
+MAX_WEEKLY_PAIRS = 5
 PAGE_SIZE = 20
 MAX_PAGE_SIZE = 50
 IDEMPOTENCY_PATTERN = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
@@ -82,6 +97,10 @@ class RadarInvalid(RadarError):
 
 class RadarChartRequired(RadarError):
     pass
+
+
+class RadarRetired(RadarError):
+    """Self-attested private checks are retired (owner AP2, 21.11.2026)."""
 
 
 class RadarLimitReached(RadarError):
@@ -106,6 +125,9 @@ class RadarService:
         generation_prompt_version: str = "surface-rewrite-v1",
         content_rewrite_service: ContentRewriteService | None = None,
         invite_first_consent: bool = False,
+        share_card_links: bool = False,
+        weekly_pairs: bool = False,
+        self_attested_checks: bool = False,
         erasure_journal: ErasureJournal | None = None,
     ) -> None:
         self._sessions = sessions
@@ -119,6 +141,22 @@ class RadarService:
         self._generation_prompt_version = generation_prompt_version
         self._content_rewrite_service = content_rewrite_service
         self._invite_first_consent = invite_first_consent
+        self._share_card_links = share_card_links
+        self._weekly_pairs = weekly_pairs
+        self._self_attested_checks = self_attested_checks
+
+    @property
+    def weekly_enabled(self) -> bool:
+        """AL1 direction C: keeping a pair for "Hai bạn tuần này". Needs the switch and the
+        owner's approval of the opt-in sentences; off by default."""
+
+        return self._weekly_pairs and weekly_sentences() is not None
+
+    @property
+    def share_card_links_enabled(self) -> bool:
+        """AL1 direction C: revocable links to a frozen card. Off until the owner turns it on."""
+
+        return self._share_card_links
 
     @property
     def invite_first_enabled(self) -> bool:
@@ -201,8 +239,15 @@ class RadarService:
         authorization_attested: bool,
         idempotency_key: str | None = None,
         now: datetime | None = None,
+        keep_weekly: bool = False,
     ) -> dict[str, Any]:
+        if not self._self_attested_checks:
+            # Owner AP2 (21.11.2026): no "this person agreed" tick on any path. A pair is read only
+            # when the other person types their own birth date through the link.
+            raise RadarRetired
         label = " ".join(recipient_label.split())
+        if keep_weekly and not self.weekly_enabled:
+            raise RadarInvalid
         date_only_input = birth_time_mode == DATE_ONLY_MODE
         accepted_versions = {AUTHORIZED_INPUT_VERSION}
         if self.invite_first_enabled:
@@ -214,6 +259,9 @@ class RadarService:
             or not authorization_attested
             # AL1: the other person's date alone only under the new attestation (owner copy).
             or (date_only_input and consent_version != AUTHORIZED_DATE_INPUT_VERSION)
+            # That attestation covers a birth date and nothing more: time or place still
+            # need the fuller one.
+            or (not date_only_input and consent_version == AUTHORIZED_DATE_INPUT_VERSION)
             or (date_only_input and (birth_time_local is not None or place_id is not None))
             or (not date_only_input and place_id is None)
         ):
@@ -236,6 +284,7 @@ class RadarService:
                 consent_version,
                 str(source.snapshot_id),
                 str(source.profile_revision),
+                keep_weekly,
             ],
         )
         async with self._creation_transaction(principal_id, owner_guest_id, current) as session:
@@ -335,6 +384,16 @@ class RadarService:
                 require_full=basis == BASIS_FULL,
             )
             session.add(row)
+            if keep_weekly:
+                await self._keep_weekly(
+                    session,
+                    principal_id=principal_id,
+                    owner_guest_id=owner_guest_id,
+                    context=context,
+                    label=label,
+                    birth_date=birth_date,
+                    now=current,
+                )
             await session.flush()
         await self._enqueue_rewrite(
             guest_id=owner_guest_id,
@@ -752,7 +811,250 @@ class RadarService:
             result["recipient_label"] = self._label(row)
             result["mode"] = row.mode
             result["expires_at"] = row.expires_at
+            result["context"] = row.context
             return result
+
+    async def ask_questions(self, principal_id: UUID, request_id: UUID) -> list[dict[str, str]]:
+        """ "Hỏi về hai bạn": the approved questions the owner's stored reading can answer."""
+
+        return radar_ask.questions_for(await self.result(principal_id, request_id))
+
+    async def ask(self, principal_id: UUID, request_id: UUID, question_id: str) -> dict[str, Any]:
+        """One answer, built only from the owner's stored reading (no new data, no AI)."""
+
+        reading = await self.result(principal_id, request_id)
+        try:
+            return radar_ask.answer(reading, question_id).as_dict()
+        except KeyError as error:
+            raise RadarUnavailable from error
+
+    async def create_card(
+        self, principal_id: UUID, request_id: UUID, *, show_initial: bool
+    ) -> tuple[RadarCardView, str]:
+        """A revocable link to a frozen card of the owner's live result (no birth data, no name;
+        at most an initial). It expires with the result and is removed with it."""
+
+        if not self._share_card_links:
+            raise RadarUnavailable
+        reading = await self.result(principal_id, request_id)
+        current = datetime.now(UTC)
+        token = secrets.token_urlsafe(32)
+        card_id = uuid4()
+        snapshot = card_snapshot(
+            reading, label=str(reading.get("recipient_label") or ""), show_initial=show_initial
+        )
+        async with self._sessions() as session, session.begin():
+            row = await session.get(RadarRequestRow, request_id, with_for_update=True)
+            if (
+                row is None
+                or row.principal_id != principal_id
+                or self._effective_status(row, current) is not RadarStatus.COMPLETED
+                or row.withdrawn_at is not None
+            ):
+                raise RadarUnavailable
+            active = await session.scalar(
+                select(func.count())
+                .select_from(RadarShareCardRow)
+                .where(
+                    RadarShareCardRow.request_id == request_id,
+                    RadarShareCardRow.revoked_at.is_(None),
+                )
+            )
+            if (active or 0) >= MAX_CARDS_PER_RESULT:
+                raise RadarLimitReached
+            card = RadarShareCardRow(
+                id=card_id,
+                request_id=request_id,
+                principal_id=principal_id,
+                token_hash=self._hasher.digest("radar-card", token),
+                snapshot_ciphertext=self._envelope.encrypt(
+                    json.dumps(snapshot, ensure_ascii=False).encode(),
+                    context=f"radar-card:{card_id}".encode(),
+                ),
+                created_at=current,
+                expires_at=row.expires_at,
+            )
+            session.add(card)
+            await session.flush()
+            return card_view(card, current), token
+
+    async def list_cards(self, principal_id: UUID, request_id: UUID) -> list[RadarCardView]:
+        current = datetime.now(UTC)
+        async with self._sessions() as session:
+            rows = await session.scalars(
+                select(RadarShareCardRow)
+                .where(
+                    RadarShareCardRow.request_id == request_id,
+                    RadarShareCardRow.principal_id == principal_id,
+                )
+                .order_by(RadarShareCardRow.created_at.desc())
+            )
+            return [card_view(card, current) for card in rows]
+
+    async def revoke_card(self, principal_id: UUID, card_id: UUID) -> None:
+        current = datetime.now(UTC)
+        async with self._sessions() as session, session.begin():
+            card = await session.get(RadarShareCardRow, card_id, with_for_update=True)
+            if card is None or card.principal_id != principal_id:
+                raise RadarUnavailable
+            if card.revoked_at is None:
+                card.revoked_at = current
+                # In the same transaction, so a restored backup cannot bring the link back.
+                if self._erasure_journal is not None:
+                    self._erasure_journal.record(
+                        session, ErasureKind.RADAR_CARD_REVOKED, card.id, current
+                    )
+
+    async def card(self, token: str) -> dict[str, Any]:
+        """The public view of a card link; the same not-found for every refusal."""
+
+        if not self._share_card_links or CAPABILITY_PATTERN.fullmatch(token) is None:
+            raise RadarUnavailable
+        current = datetime.now(UTC)
+        async with self._sessions() as session:
+            card = await session.scalar(
+                select(RadarShareCardRow).where(
+                    RadarShareCardRow.token_hash == self._hasher.digest("radar-card", token)
+                )
+            )
+            if card is None or card.revoked_at is not None or card.expires_at <= current:
+                raise RadarUnavailable
+            row = await session.get(RadarRequestRow, card.request_id)
+            if (
+                row is None
+                or self._effective_status(row, current) is not RadarStatus.COMPLETED
+                or row.withdrawn_at is not None
+            ):
+                raise RadarUnavailable
+            return cast(
+                dict[str, Any],
+                json.loads(
+                    self._envelope.decrypt(
+                        card.snapshot_ciphertext, context=f"radar-card:{card.id}".encode()
+                    )
+                ),
+            )
+
+    async def _keep_weekly(
+        self,
+        session: AsyncSession,
+        *,
+        principal_id: UUID,
+        owner_guest_id: UUID,
+        context: str,
+        label: str,
+        birth_date: date,
+        now: datetime,
+    ) -> None:
+        kept = await session.scalar(
+            select(func.count())
+            .select_from(RadarWeeklyPairRow)
+            .where(
+                RadarWeeklyPairRow.principal_id == principal_id,
+                RadarWeeklyPairRow.expires_at > now,
+            )
+        )
+        if (kept or 0) >= MAX_WEEKLY_PAIRS:
+            raise RadarLimitReached
+        pair_id = uuid4()
+        session.add(
+            RadarWeeklyPairRow(
+                id=pair_id,
+                principal_id=principal_id,
+                owner_guest_id=owner_guest_id,
+                context=context,
+                label_ciphertext=self._envelope.encrypt(
+                    label.encode(), context=f"radar-weekly-label:{pair_id}".encode()
+                ),
+                birth_date_ciphertext=self._envelope.encrypt(
+                    birth_date.isoformat().encode(),
+                    context=f"radar-weekly-date:{pair_id}".encode(),
+                ),
+                consent_version=WEEKLY_CONSENT_VERSION,
+                created_at=now,
+                expires_at=now + WEEKLY_PAIR_TTL,
+            )
+        )
+
+    async def _weekly_card(
+        self, pair: RadarWeeklyPairRow, monday: date
+    ) -> radar_weekly.WeeklyCard | None:
+        config = CalculationConfig.western_recommended()
+        other = date.fromisoformat(
+            self._envelope.decrypt(
+                pair.birth_date_ciphertext, context=f"radar-weekly-date:{pair.id}".encode()
+            ).decode()
+        )
+        try:
+            chart_a = await self._birth.date_only_chart_for(pair.owner_guest_id, config)
+        except BirthDomainError:
+            return None  # the owner's chart is not available now; the pair stays listed
+        chart_b = await self._birth.calculate_date_only_chart(
+            birth_date=other, config=config, require_adult=False
+        )
+        return radar_weekly.card_for(
+            radar_weekly.weekly_hits(self._engine, (chart_a, chart_b), monday), monday
+        )
+
+    async def weekly(
+        self, principal_id: UUID, *, today: date | None = None
+    ) -> list[dict[str, Any]]:
+        """Every kept pair of this owner (initial only, never the nickname or date).
+
+        The list does not depend on the card: a kept pair is always listed, so its owner can
+        always turn it off. The week's lines are added only while the feature is on, the lines
+        are approved and the owner's chart can be read; otherwise they are empty.
+        """
+
+        current = datetime.now(UTC)
+        monday = radar_weekly.week_start(today or current.astimezone(radar_weekly.VIETNAM).date())
+        show_lines = self.weekly_enabled
+        async with self._sessions() as session:
+            rows = list(
+                await session.scalars(
+                    select(RadarWeeklyPairRow)
+                    .where(
+                        RadarWeeklyPairRow.principal_id == principal_id,
+                        RadarWeeklyPairRow.expires_at > current,
+                    )
+                    .order_by(RadarWeeklyPairRow.created_at)
+                )
+            )
+        items: list[dict[str, Any]] = []
+        for pair in rows:
+            card = await self._weekly_card(pair, monday) if show_lines else None
+            label = self._envelope.decrypt(
+                pair.label_ciphertext, context=f"radar-weekly-label:{pair.id}".encode()
+            ).decode()
+            items.append(
+                {
+                    "id": str(pair.id),
+                    "context": pair.context,
+                    "initial": initial_of(label),
+                    "week_of": monday.isoformat(),
+                    "easy": card.easy if card else None,
+                    "watch": card.watch if card else None,
+                    "try_line": card.try_line if card else None,
+                    "quiet": card.quiet if card else None,
+                    "expires_at": pair.expires_at,
+                }
+            )
+        return items
+
+    async def delete_weekly(self, principal_id: UUID, pair_id: UUID) -> None:
+        """Turning a pair off deletes it. Works whether or not the feature is on."""
+
+        current = datetime.now(UTC)
+        async with self._sessions() as session, session.begin():
+            pair = await session.get(RadarWeeklyPairRow, pair_id, with_for_update=True)
+            if pair is None or pair.principal_id != principal_id:
+                raise RadarUnavailable
+            await session.delete(pair)
+            # In the same transaction, so a restored backup cannot bring the pair back.
+            if self._erasure_journal is not None:
+                self._erasure_journal.record(
+                    session, ErasureKind.RADAR_WEEKLY_PAIR_DELETED, pair.id, current
+                )
 
     async def receipt_result(self, receipt: str) -> dict[str, Any]:
         current = datetime.now(UTC)
@@ -894,6 +1196,9 @@ class RadarService:
                 self._erasure_journal.record(
                     session, ErasureKind.RADAR_DELETED, request_id, datetime.now(UTC)
                 )
+            await session.execute(
+                delete(RadarShareCardRow).where(RadarShareCardRow.request_id == request_id)
+            )
             await session.delete(row)
         await self._cancel_rewrites(request_id, owner_guest_id, recipient_guest_id)
         await drain_sends(self._sessions, sends)
@@ -951,6 +1256,9 @@ class RadarService:
             )
             row.status = RadarStatus.WITHDRAWN.value
             row.withdrawn_at = current
+            await session.execute(
+                delete(RadarShareCardRow).where(RadarShareCardRow.request_id == row.id)
+            )
             if self._erasure_journal is not None:
                 self._erasure_journal.record(session, ErasureKind.RADAR_WITHDRAWN, row.id, current)
             row.result_ciphertext = None

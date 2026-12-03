@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isMain } from './is-main.mjs';
-import { claimsByPr } from './collab-pr-claim.mjs';
+import { readClaims } from './collab-pr-claim.mjs';
 import { clean, readJson, repo, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 
 export const shadowDir = () => join(stateDir, 'shadow');
@@ -163,10 +163,14 @@ export function buildView(src, { now = Date.now() } = {}) {
     if (ackAt !== null && now - ackAt > supportOpenLimitMs) add('supportOpen', 'warn', `hàng chờ hỗ trợ: ${clean(id, 80)} đã nhận ${Math.round((now - ackAt) / 36e5)} giờ trước, chưa đóng`, { id });
   }
 
-  // Claims on PRs that are not open any more.
-  const claims = src.claims ?? {};
+  // Claims on PRs that are not open any more. CLAIM-UNKNOWN: only a clean read (an object, even an
+  // empty one) says which PRs are claimed; anything else is unknown, never "no claims".
+  const claimsRead = src.claims !== null && typeof src.claims === 'object' && !Array.isArray(src.claims) && !src.claimsError;
+  const claims = claimsRead ? src.claims : {};
+  if (!claimsRead) add('source', 'warn', `không đọc được claim PR${src.claimsError ? ` (${clean(src.claimsError, 80)})` : ''}: không biết PR nào đang có phiên giữ`);
   for (const [n, c] of Object.entries(claims)) {
-    if (prs && !open.has(Number(n))) add('claims', 'info', `claim #${n} (${clean(c?.session ?? '?', 64)}) trên PR không còn mở`, { pr: Number(n) });
+    if (c?.unreadable) add('claims', 'warn', `claim #${n} không đọc được: coi như PR đang có phiên giữ`, { pr: Number(n) });
+    else if (prs && !open.has(Number(n))) add('claims', 'info', `claim #${n} (${clean(c?.session ?? '?', 64)}) trên PR không còn mở`, { pr: Number(n) });
   }
 
   // Wake path (WAKE-1): the newest plan section needs a receipt within the wake limit.
@@ -188,7 +192,7 @@ export function buildView(src, { now = Date.now() } = {}) {
     readOnly: true,
     openPrs: prs ? prs.length : null,
     needsOwner: ownerPrs,
-    claims: Object.keys(claims).map(Number),
+    claims: claimsRead ? Object.keys(claims).map(Number) : null,
     sources,
     wake,
     findings,
@@ -208,7 +212,7 @@ export function renderView(view) {
   const lines = [
     `# Bảng tình trạng (chỉ đọc), ${vn.date} ${String(vn.hour).padStart(2, '0')}:${String(vn.minute).padStart(2, '0')}`,
     '',
-    `PR mở: ${view.openPrs ?? '?'} · needs-owner: ${view.needsOwner.map(n => `#${n}`).join(', ') || 'không'} · claim: ${view.claims.map(n => `#${n}`).join(', ') || 'không'}`,
+    `PR mở: ${view.openPrs ?? '?'} · needs-owner: ${view.needsOwner.map(n => `#${n}`).join(', ') || 'không'} · claim: ${view.claims === null ? 'không rõ (không đọc được)' : view.claims.map(n => `#${n}`).join(', ') || 'không'}`,
     '',
     '## Nguồn',
     ...view.sources.map(s => `- ${s.name}: ${s.state === 'fresh' ? 'mới' : s.state === 'stale' ? 'CŨ' : 'không rõ giờ'}${s.ageHours !== null ? ` (${s.ageHours} giờ)` : ''}`),
@@ -229,7 +233,7 @@ const readText = path => { try { return readFileSync(path, 'utf8'); } catch { re
 const listJson = (dir, pattern) => { try { return readdirSync(dir).filter(f => pattern.test(f)).map(f => ({ name: f, doc: readJson(join(dir, f), null) })).filter(x => x.doc); } catch { return []; } };
 
 // Reads every source. `gh(args)` returns parsed JSON or throws; a failed read leaves the source null.
-export function collect({ shared, auditDirs = [], decisionsFile = null, gh = defaultGh, claims = claimsByPr, progressDir = join(stateDir, 'state', 'progress') } = {}) {
+export function collect({ shared, auditDirs = [], decisionsFile = null, gh = defaultGh, claims = readClaims, progressDir = join(stateDir, 'state', 'progress') } = {}) {
   let openPrs = null;
   let prStates = {};
   try { openPrs = gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '200', '--json', 'number,title,labels,headRefOid,mergeable,updatedAt']); } catch {}
@@ -244,6 +248,10 @@ export function collect({ shared, auditDirs = [], decisionsFile = null, gh = def
     const m = /(\d{2})\.(\d{2})\.(\d{4})\s*\((\d{2}):(\d{2})\)/.exec(decisions.slice(0, 400));
     decisionsAt = m ? parseTime(`${m[3]}-${m[2]}-${m[1]}T${m[4]}:${m[5]}:00+07:00`) : (() => { try { return statSync(decisionsFile).mtimeMs; } catch { return null; } })();
   }
+  // CLAIM-UNKNOWN: `claims()` answers { ok, claims } or { ok: false, error }; a throw is an error too.
+  let claimRead;
+  try { claimRead = claims(); } catch (error) { claimRead = { ok: false, error: String(error?.code ?? 'error') }; }
+  const claimsOk = claimRead?.ok === true && claimRead.claims !== null && typeof claimRead.claims === 'object';
   const progress = [];
   try { for (const f of readdirSync(progressDir).filter(f => f.endsWith('.json'))) { const p = readJson(join(progressDir, f), null); if (p) progress.push({ key: basename(f, '.json'), ...p }); } } catch {}
   return {
@@ -256,7 +264,8 @@ export function collect({ shared, auditDirs = [], decisionsFile = null, gh = def
     directives: s ? listJson(s, /directive.*\.json$/) : [],
     acks: [s, ...auditDirs].filter(Boolean).flatMap(d => listJson(d, /ack.*\.json$/)),
     decisions, decisionsAt,
-    claims: (() => { try { return claims(); } catch { return {}; } })(),
+    claims: claimsOk ? claimRead.claims : null,
+    claimsError: claimsOk ? null : String(claimRead?.error ?? 'unreadable'),
     progress,
   };
 }

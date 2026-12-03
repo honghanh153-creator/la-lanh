@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Cookie, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Cookie, Depends, Header, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -11,6 +11,8 @@ from app.domains.guest.errors import CsrfRejected, GuestDomainError
 from app.domains.guest.service import GuestSessionService
 from app.domains.identity.models import OwnerIdentity
 from app.domains.identity.service import OwnerIdentityService, OwnerSessionUnavailable
+from app.domains.radar.ask import ASK_VERSION
+from app.domains.radar.cards import RadarCardView
 from app.domains.radar.consent_drafts import invite_first_sentences
 from app.domains.radar.models import RadarInviteView, RadarMode, RadarReceivedView, RadarStatus
 from app.domains.radar.service import (
@@ -24,8 +26,10 @@ from app.domains.radar.service import (
     RadarError,
     RadarInvalid,
     RadarLimitReached,
+    RadarRetired,
     RadarService,
 )
+from app.domains.radar.weekly import WEEKLY_VERSION, weekly_sentences
 from app.domains.relationships.models import RelationshipVoice
 from app.infrastructure.csrf import require_trusted_origin, trusted_origins
 from app.infrastructure.owner_session import resume_owner_for_guest
@@ -109,6 +113,8 @@ class RadarPrivateCheckRequest(BaseModel):
     place_id: str | None = Field(default=None, min_length=2, max_length=80)
     consent_version: str = Field(min_length=1, max_length=64)
     authorization_attested: bool
+    # AL1 direction C (off by default): keep this pair for "Hai bạn tuần này".
+    keep_weekly: bool = False
 
     @model_validator(mode="after")
     def validate_birth_time(self) -> "RadarPrivateCheckRequest":
@@ -172,6 +178,11 @@ class RadarConsentOptionsResponse(BaseModel):
 
     invite_first: bool
     sentences: dict[str, str] = Field(default_factory=dict)
+    # AL1 direction C: whether card links may be created (the image card needs no switch).
+    card_links: bool = False
+    # AL1 direction C: "Hai bạn tuần này" with its owner-approved opt-in sentences.
+    weekly: bool = False
+    weekly_sentences: dict[str, str] = Field(default_factory=dict)
     authorized_input_version: str
     date_consent_version: str
 
@@ -227,6 +238,8 @@ class RadarResultResponse(PublicRadarResultResponse):
     """Owner (A) views only: adds the label A set to manage the invite."""
 
     recipient_label: str | None = None
+    # The relationship A chose (AL1: five contexts); used by "Hỏi về hai bạn" and the card.
+    context: str | None = None
 
 
 def _service(request: Request) -> RadarService:
@@ -281,6 +294,8 @@ def _invite(view: RadarInviteView, share_url: str | None = None) -> RadarInviteR
 @router.post(
     "/radar/private-checks",
     response_model=RadarResultResponse,
+    # Owner AP2 (21.11.2026): retired; answers 410 RADAR_PRIVATE_CHECK_RETIRED.
+    deprecated=True,
     responses=RADAR_CREATE_ERRORS,
     dependencies=[Depends(crisis_guard("recipient_label"))],
 )
@@ -305,11 +320,23 @@ async def create_private_check(
             consent_version=body.consent_version,
             authorization_attested=body.authorization_attested,
             idempotency_key=idempotency_key,
+            keep_weekly=body.keep_weekly,
         )
     except OwnerSessionUnavailable:
         return Response(status_code=401)
     except GuestDomainError:
         return Response(status_code=403)
+    except RadarRetired:
+        return JSONResponse(
+            status_code=410,
+            content={
+                "type": "about:blank",
+                "title": "Private checks are retired",
+                "status": 410,
+                "code": "RADAR_PRIVATE_CHECK_RETIRED",
+            },
+            headers={"Cache-Control": "no-store"},
+        )
     except RadarChartRequired as error:
         return _creation_problem(error)
     except (RadarLimitReached, RadarConflict) as error:
@@ -412,6 +439,214 @@ async def owner_result(request_id: UUID, request: Request) -> RadarResultRespons
     except (OwnerSessionUnavailable, RadarError):
         return Response(status_code=404)
     return RadarResultResponse.model_validate(result)
+
+
+class RadarAskQuestion(BaseModel):
+    id: str
+    text: str
+
+
+class RadarAskQuestionsResponse(BaseModel):
+    version: str
+    questions: list[RadarAskQuestion]
+
+
+class RadarAskBasis(BaseModel):
+    theme: str
+    label: str | None = None
+    level_label: str
+    technical_note: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class RadarAskAnswerResponse(BaseModel):
+    version: str
+    question_id: str
+    question: str
+    say: str
+    why: str
+    try_today: str | None = None
+    can_send: str
+    refusal: bool
+    based_on: RadarAskBasis | None = None
+
+
+@router.get("/radar/results/{request_id}/ask", response_model=RadarAskQuestionsResponse)
+async def ask_questions(
+    request_id: UUID, request: Request, response: Response
+) -> RadarAskQuestionsResponse | Response:
+    """Hợp gu direction B: pre-written questions only, for the owner of a live result."""
+
+    _safe_public(response)
+    try:
+        owner = await _owner(request)
+        questions = await _service(request).ask_questions(owner.principal_id, request_id)
+    except (OwnerSessionUnavailable, RadarError):
+        return Response(status_code=404, headers=dict(response.headers))
+    return RadarAskQuestionsResponse(
+        version=ASK_VERSION, questions=[RadarAskQuestion(**item) for item in questions]
+    )
+
+
+@router.get("/radar/results/{request_id}/ask/{question_id}", response_model=RadarAskAnswerResponse)
+async def ask_answer(
+    request_id: UUID,
+    question_id: Annotated[str, Path(pattern=r"^[a-z]{1,16}$")],
+    request: Request,
+    response: Response,
+) -> RadarAskAnswerResponse | Response:
+    _safe_public(response)
+    try:
+        owner = await _owner(request)
+        found = await _service(request).ask(owner.principal_id, request_id, question_id)
+    except (OwnerSessionUnavailable, RadarError):
+        return Response(status_code=404, headers=dict(response.headers))
+    return RadarAskAnswerResponse.model_validate(found)
+
+
+class RadarCardCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Off by default: the card shows no name unless the owner asks for the first letter.
+    show_initial: bool = False
+
+
+class RadarCardResponse(BaseModel):
+    id: UUID
+    status: str
+    created_at: datetime
+    expires_at: datetime
+    share_url: str | None = None
+
+
+class PublicRadarCardResponse(BaseModel):
+    """A card as anyone with the link sees it: no birth data, no name beyond an initial."""
+
+    version: str
+    context: str
+    tier: str
+    line: str
+    initial: str | None = None
+
+
+def _card(view: RadarCardView, share_url: str | None = None) -> RadarCardResponse:
+    return RadarCardResponse(
+        id=view.id,
+        status=view.status,
+        created_at=view.created_at,
+        expires_at=view.expires_at,
+        share_url=share_url,
+    )
+
+
+@router.post("/radar/results/{request_id}/cards", response_model=RadarCardResponse)
+async def create_card(
+    request_id: UUID,
+    body: RadarCardCreateRequest,
+    request: Request,
+    response: Response,
+    csrf_token: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,
+) -> RadarCardResponse | Response:
+    """AL1 direction C: a revocable link to a frozen card. 404 while the switch is off."""
+
+    _safe_public(response)
+    try:
+        owner = await _owner_mutation(request, csrf_token)
+        view, token = await _service(request).create_card(
+            owner.principal_id, request_id, show_initial=body.show_initial
+        )
+    except OwnerSessionUnavailable:
+        return Response(status_code=401, headers=dict(response.headers))
+    except GuestDomainError:
+        return Response(status_code=403, headers=dict(response.headers))
+    except RadarLimitReached:
+        return Response(status_code=429, headers=dict(response.headers))
+    except RadarError:
+        return Response(status_code=404, headers=dict(response.headers))
+    return _card(view, f"/radar/the/{token}")
+
+
+@router.get("/radar/results/{request_id}/cards", response_model=list[RadarCardResponse])
+async def list_cards(
+    request_id: UUID, request: Request, response: Response
+) -> list[RadarCardResponse] | Response:
+    _safe_public(response)
+    try:
+        owner = await _owner(request)
+        views = await _service(request).list_cards(owner.principal_id, request_id)
+    except (OwnerSessionUnavailable, RadarError):
+        return Response(status_code=404, headers=dict(response.headers))
+    return [_card(view) for view in views]
+
+
+@router.post("/radar/cards/{card_id}/revoke", status_code=204)
+async def revoke_card(
+    card_id: UUID,
+    request: Request,
+    csrf_token: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,
+) -> Response:
+    try:
+        owner = await _owner_mutation(request, csrf_token)
+        await _service(request).revoke_card(owner.principal_id, card_id)
+    except OwnerSessionUnavailable:
+        return Response(status_code=401)
+    except GuestDomainError:
+        return Response(status_code=403)
+    except RadarError:
+        return Response(status_code=404)
+    return Response(status_code=204)
+
+
+class RadarWeeklyItem(BaseModel):
+    id: UUID
+    context: str
+    initial: str | None = None
+    week_of: date
+    easy: str | None = None
+    watch: str | None = None
+    try_line: str | None = None
+    quiet: str | None = None
+    expires_at: datetime
+
+
+class RadarWeeklyResponse(BaseModel):
+    version: str
+    items: list[RadarWeeklyItem]
+
+
+@router.get("/radar/weekly", response_model=RadarWeeklyResponse)
+async def weekly_pairs(request: Request, response: Response) -> RadarWeeklyResponse | Response:
+    """Every kept pair of this owner, so each can always be turned off; 404 without an owner
+    session. The week's lines are filled only while "Hai bạn tuần này" is on."""
+
+    _safe_public(response)
+    try:
+        owner = await _owner(request)
+        items = await _service(request).weekly(owner.principal_id)
+    except (OwnerSessionUnavailable, RadarError):
+        return Response(status_code=404, headers=dict(response.headers))
+    return RadarWeeklyResponse(
+        version=WEEKLY_VERSION, items=[RadarWeeklyItem.model_validate(item) for item in items]
+    )
+
+
+@router.delete("/radar/weekly/{pair_id}", status_code=204)
+async def delete_weekly_pair(
+    pair_id: UUID,
+    request: Request,
+    csrf_token: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,
+) -> Response:
+    """Turning a pair off deletes it, with the stored birth date."""
+
+    try:
+        owner = await _owner_mutation(request, csrf_token)
+        await _service(request).delete_weekly(owner.principal_id, pair_id)
+    except OwnerSessionUnavailable:
+        return Response(status_code=401)
+    except GuestDomainError:
+        return Response(status_code=403)
+    except RadarError:
+        return Response(status_code=404)
+    return Response(status_code=204)
 
 
 @router.delete("/radar/results/{request_id}", status_code=204)
@@ -633,6 +868,21 @@ async def accept_invite_with_date(
     )
 
 
+@public_router.get("/public/radar/cards/{token}", response_model=PublicRadarCardResponse)
+async def public_card(
+    token: str, request: Request, response: Response
+) -> PublicRadarCardResponse | Response:
+    """The card behind a link: no-store, no-referrer, noindex; one not-found for every refusal
+    (off, unknown, revoked, expired, result gone or withdrawn)."""
+
+    _safe_public(response)
+    try:
+        snapshot = await _service(request).card(token)
+    except RadarError:
+        return Response(status_code=404, headers=dict(response.headers))
+    return PublicRadarCardResponse.model_validate(snapshot)
+
+
 @public_router.get("/public/radar/consent-options", response_model=RadarConsentOptionsResponse)
 async def consent_options(request: Request, response: Response) -> RadarConsentOptionsResponse:
     """No personal data; tells the web which consent screens it may show (AL1)."""
@@ -641,6 +891,9 @@ async def consent_options(request: Request, response: Response) -> RadarConsentO
     service = _service(request)
     sentences = invite_first_sentences() if service.invite_first_enabled else None
     return RadarConsentOptionsResponse(
+        card_links=service.share_card_links_enabled,
+        weekly=service.weekly_enabled,
+        weekly_sentences=(weekly_sentences() or {}) if service.weekly_enabled else {},
         invite_first=sentences is not None,
         sentences=sentences or {},
         authorized_input_version=(

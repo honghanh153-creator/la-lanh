@@ -108,7 +108,7 @@ export function renderPlan(now, turns, { codexLeft, cap = codexDailyCap, gap = n
     ...(health.length ? ['', '**Tác vụ hẹn giờ:**', ...health] : []),
     '',
     ...quota,
-    ...(drain ? [`**Đang dọn PR mở:** ${drain.open} PR (từ ${drain.at} trở lên). Hôm nay không mở việc mới; chỉ làm việc đang dở, sự cố và an toàn.`, ''] : []),
+    ...(drain ? [`**Đang dọn PR mở:** ${drain.open} PR máy làm tiếp được (từ ${drain.at} trở lên; không tính ${drain.held ?? 0} PR chờ owner, nháp hoặc chờ PR khác). Hôm nay không mở việc mới; chỉ làm việc đang dở, sự cố và an toàn.`, ''] : []),
     `**Việc chọn hôm nay (${planMin}–${planMax} việc):**`,
     ...(items.length ? items : ['Chưa có việc nào sẵn sàng.']),
     ...(short > 0 && !drain ? [`Còn thiếu ${short} việc so với mức ${planMin}: Claude chọn tiếp từ backlog \`auto: yes\` khi có chỗ (mỗi lúc 1 việc đang làm + 1 việc đang review), và ghi nguồn / AC cùng dòng "Người dùng thấy gì" vào issue này.`] : []),

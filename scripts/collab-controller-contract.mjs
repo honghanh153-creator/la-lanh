@@ -35,12 +35,18 @@ export function ownerWords(raw) {
 }
 
 // R8-1 + STATE-1. `key`: one idempotency key per run (a retry of the same run is "duplicate").
-// Returns { status: 'counted' | 'duplicate' | 'refused' | 'busy' | 'fenced', count, cap, overCap }.
-export function countCodexRun({ key, overCap = '', auto = false, pr = null, date = vnNow().date, path = dayStatePath(date), nowMs = Date.now(), writer = {} } = {}) {
+// Returns { status: 'counted' | 'duplicate' | 'refused' | 'busy' | 'fenced', count, cap, overCap, date, path }.
+// R8-ACTUAL-DAY (Codex review of 9ca93b29, 02.12.2026): without an explicit `date` or `path`, the VN
+// day is read by `dayOf` inside the writer lock, so a run whose prep crossed midnight counts against
+// the new day's cap. The returned `path` is the reserved day; a refund must name it.
+export function countCodexRun({ key, overCap = '', auto = false, pr = null, date = null, path = null, dayOf = () => vnNow().date, nowMs = Date.now(), writer = {} } = {}) {
   if (!key) throw new Error('countCodexRun needs an idempotency key');
   const words = auto ? '' : ownerWords(overCap);
   let outcome = null;
-  const written = fencedWrite(path, cur => {
+  let reserved = path ?? (date ? dayStatePath(date) : null);
+  let reservedDate = date;
+  const target = reserved ?? (() => { reservedDate = dayOf(); reserved = dayStatePath(reservedDate); return reserved; });
+  const written = fencedWrite(target, cur => {
     const runs = Number(cur.codexRuns) || 0;
     const cap = dayCap(cur) - auditReserve;
     if (cur._ops?.[key]) { outcome = { status: 'duplicate', count: runs, cap, overCap: false }; return cur; }
@@ -54,10 +60,11 @@ export function countCodexRun({ key, overCap = '', auto = false, pr = null, date
       _ops: keepOps(cur._ops ?? {}, key, nowMs),
     };
   }, { ...writer, fallback: { codexRuns: 0, failures: 0 } });
-  return written.status === 'applied' ? outcome : { status: written.status, count: null, cap: null, overCap: false };
+  return written.status === 'applied' ? { ...outcome, date: reservedDate, path: reserved } : { status: written.status, count: null, cap: null, overCap: false };
 }
 
-// A run the provider refused before it started (a limit answer) gives its count back, once.
+// A run the provider refused before it started (a limit answer) gives its count back, once, to the
+// day it was counted on (`path` from countCodexRun); a key that day never counted is "not-counted".
 export function refundCodexRun({ key, date = vnNow().date, path = dayStatePath(date), nowMs = Date.now(), writer = {} } = {}) {
   if (!key) throw new Error('refundCodexRun needs the key the run was counted with');
   let counted = false;

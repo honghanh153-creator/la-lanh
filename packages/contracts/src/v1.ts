@@ -1014,6 +1014,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/radar/cards/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Card
+         * @description The card behind a link: no-store, no-referrer, noindex; one not-found for every refusal
+         *     (off, unknown, revoked, expired, result gone or withdrawn).
+         */
+        get: operations["public_card_v1_public_radar_cards__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/radar/consent-options": {
         parameters: {
             query?: never;
@@ -1182,6 +1203,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/radar/cards/{card_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Card */
+        post: operations["revoke_card_v1_radar_cards__card_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/radar/private-checks": {
         parameters: {
             query?: never;
@@ -1191,7 +1229,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create Private Check */
+        /**
+         * Create Private Check
+         * @deprecated
+         */
         post: operations["create_private_check_v1_radar_private_checks_post"];
         delete?: never;
         options?: never;
@@ -1318,6 +1359,105 @@ export interface paths {
         post?: never;
         /** Delete Owner Result */
         delete: operations["delete_owner_result_v1_radar_results__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/radar/results/{request_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ask Questions
+         * @description Hợp gu direction B: pre-written questions only, for the owner of a live result.
+         */
+        get: operations["ask_questions_v1_radar_results__request_id__ask_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/radar/results/{request_id}/ask/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ask Answer */
+        get: operations["ask_answer_v1_radar_results__request_id__ask__question_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/radar/results/{request_id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cards */
+        get: operations["list_cards_v1_radar_results__request_id__cards_get"];
+        put?: never;
+        /**
+         * Create Card
+         * @description AL1 direction C: a revocable link to a frozen card. 404 while the switch is off.
+         */
+        post: operations["create_card_v1_radar_results__request_id__cards_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/radar/weekly": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weekly Pairs
+         * @description Every kept pair of this owner, so each can always be turned off; 404 without an owner
+         *     session. The week's lines are filled only while "Hai bạn tuần này" is on.
+         */
+        get: operations["weekly_pairs_v1_radar_weekly_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/radar/weekly/{pair_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Weekly Pair
+         * @description Turning a pair off deletes it, with the stored birth date.
+         */
+        delete: operations["delete_weekly_pair_v1_radar_weekly__pair_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3607,6 +3747,22 @@ export interface components {
             /** Statements */
             statements: components["schemas"]["PublicStatementResponse"][];
         };
+        /**
+         * PublicRadarCardResponse
+         * @description A card as anyone with the link sees it: no birth data, no name beyond an initial.
+         */
+        PublicRadarCardResponse: {
+            /** Context */
+            context: string;
+            /** Initial */
+            initial?: string | null;
+            /** Line */
+            line: string;
+            /** Tier */
+            tier: string;
+            /** Version */
+            version: string;
+        };
         /** PublicRadarInviteResponse */
         PublicRadarInviteResponse: {
             /**
@@ -3711,6 +3867,53 @@ export interface components {
              */
             request_id: string;
         };
+        /** RadarAskAnswerResponse */
+        RadarAskAnswerResponse: {
+            based_on?: components["schemas"]["RadarAskBasis"] | null;
+            /** Can Send */
+            can_send: string;
+            /** Question */
+            question: string;
+            /** Question Id */
+            question_id: string;
+            /** Refusal */
+            refusal: boolean;
+            /** Say */
+            say: string;
+            /** Try Today */
+            try_today?: string | null;
+            /** Version */
+            version: string;
+            /** Why */
+            why: string;
+        };
+        /** RadarAskBasis */
+        RadarAskBasis: {
+            /** Evidence Ids */
+            evidence_ids?: string[];
+            /** Label */
+            label?: string | null;
+            /** Level Label */
+            level_label: string;
+            /** Technical Note */
+            technical_note?: string | null;
+            /** Theme */
+            theme: string;
+        };
+        /** RadarAskQuestion */
+        RadarAskQuestion: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+        };
+        /** RadarAskQuestionsResponse */
+        RadarAskQuestionsResponse: {
+            /** Questions */
+            questions: components["schemas"]["RadarAskQuestion"][];
+            /** Version */
+            version: string;
+        };
         /** RadarBoundActionRequest */
         RadarBoundActionRequest: {
             /**
@@ -3719,6 +3922,36 @@ export interface components {
              */
             request_id: string;
         };
+        /** RadarCardCreateRequest */
+        RadarCardCreateRequest: {
+            /**
+             * Show Initial
+             * @default false
+             */
+            show_initial: boolean;
+        };
+        /** RadarCardResponse */
+        RadarCardResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Share Url */
+            share_url?: string | null;
+            /** Status */
+            status: string;
+        };
         /**
          * RadarConsentOptionsResponse
          * @description Whether the invite-first consent screens are live, with their owner-approved sentences.
@@ -3726,12 +3959,26 @@ export interface components {
         RadarConsentOptionsResponse: {
             /** Authorized Input Version */
             authorized_input_version: string;
+            /**
+             * Card Links
+             * @default false
+             */
+            card_links: boolean;
             /** Date Consent Version */
             date_consent_version: string;
             /** Invite First */
             invite_first: boolean;
             /** Sentences */
             sentences?: {
+                [key: string]: string;
+            };
+            /**
+             * Weekly
+             * @default false
+             */
+            weekly: boolean;
+            /** Weekly Sentences */
+            weekly_sentences?: {
                 [key: string]: string;
             };
         };
@@ -3830,6 +4077,11 @@ export interface components {
              * @enum {string}
              */
             context: "crush" | "friend" | "partner" | "someone" | "coworker" | "family";
+            /**
+             * Keep Weekly
+             * @default false
+             */
+            keep_weekly: boolean;
             /** Place Id */
             place_id?: string | null;
             /** Recipient Label */
@@ -3875,6 +4127,8 @@ export interface components {
             compatibility_map?: {
                 [key: string]: unknown;
             }[];
+            /** Context */
+            context?: string | null;
             /** Dimensions */
             dimensions?: {
                 [key: string]: unknown;
@@ -3916,6 +4170,43 @@ export interface components {
          * @enum {string}
          */
         RadarStatus: "pending" | "completed" | "revoked" | "withdrawn" | "expired";
+        /** RadarWeeklyItem */
+        RadarWeeklyItem: {
+            /** Context */
+            context: string;
+            /** Easy */
+            easy?: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Initial */
+            initial?: string | null;
+            /** Quiet */
+            quiet?: string | null;
+            /** Try Line */
+            try_line?: string | null;
+            /** Watch */
+            watch?: string | null;
+            /**
+             * Week Of
+             * Format: date
+             */
+            week_of: string;
+        };
+        /** RadarWeeklyResponse */
+        RadarWeeklyResponse: {
+            /** Items */
+            items: components["schemas"]["RadarWeeklyItem"][];
+            /** Version */
+            version: string;
+        };
         /** ReadinessCheck */
         ReadinessCheck: {
             /** Blocking */
@@ -9228,6 +9519,37 @@ export interface operations {
             };
         };
     };
+    public_card_v1_public_radar_cards__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicRadarCardResponse"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
     consent_options_v1_public_radar_consent_options_get: {
         parameters: {
             query?: never;
@@ -9498,6 +9820,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicRadarInviteResponse"];
                 };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    revoke_card_v1_radar_cards__card_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Request input was rejected */
             422: {
@@ -9908,6 +10261,188 @@ export interface operations {
             };
             path: {
                 request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    ask_questions_v1_radar_results__request_id__ask_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarAskQuestionsResponse"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    ask_answer_v1_radar_results__request_id__ask__question_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarAskAnswerResponse"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    list_cards_v1_radar_results__request_id__cards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarCardResponse"][];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    create_card_v1_radar_results__request_id__cards_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadarCardCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarCardResponse"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    weekly_pairs_v1_radar_weekly_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarWeeklyResponse"];
+                };
+            };
+        };
+    };
+    delete_weekly_pair_v1_radar_weekly__pair_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                pair_id: string;
             };
             cookie?: never;
         };
