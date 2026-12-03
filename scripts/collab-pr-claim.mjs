@@ -72,7 +72,10 @@ export function mayTouch(n, session = null) {
 
 const releaseLog = () => join(claimDir(), 'releases.jsonl');
 export function releasePr(n, { session = null, force = null, now = new Date() } = {}) {
-  const reason = clean(String(force ?? ''), 300).trim();
+  // Codex on #1015: strip and trim before shortening, so 301 spaces are no reason (shortening first
+  // left "[...truncated]", which read as a reason).
+  const stripped = clean(String(force ?? ''), Infinity).trim();
+  const reason = stripped ? clean(stripped, 300) : '';
   return withPrLock(n, () => {
     const held = readClaim(n);
     if (!held) return { ok: true, released: false };
@@ -83,10 +86,21 @@ export function releasePr(n, { session = null, force = null, now = new Date() } 
   });
 }
 
+// CLAIM-UNKNOWN (Codex review of 9ca93b29, 02.12.2026): a reader that tells "no claims" from "claims
+// not read". A missing claim folder is a clean empty read (no claim was ever made); any other folder
+// error is `ok: false` with its code. A claim file that cannot be read stays a claim (`unreadable`).
+// claimsByPr keeps its old answer for the live loop (an unread folder reads as none); the shadow
+// state view uses readClaims.
+export function readClaims({ list = readdirSync } = {}) {
+  let names;
+  try { names = list(claimDir()).filter(f => /^pr-\d+\.json$/.test(f)); }
+  catch (error) { return error?.code === 'ENOENT' ? { ok: true, claims: {} } : { ok: false, error: clean(String(error?.code ?? error?.message ?? 'unreadable'), 80) }; }
+  return { ok: true, claims: Object.fromEntries(names.map(f => { const n = Number(/\d+/.exec(f)[0]); return [n, readClaim(n)]; })) };
+}
+
 export function claimsByPr() {
-  let names = [];
-  try { names = readdirSync(claimDir()).filter(f => /^pr-\d+\.json$/.test(f)); } catch { return {}; }
-  return Object.fromEntries(names.map(f => { const n = Number(/\d+/.exec(f)[0]); return [n, readClaim(n)]; }));
+  const read = readClaims();
+  return read.ok ? read.claims : {};
 }
 
 // L91 (28.11.2026): four claims of sessions that had ended held #947, #952, #904 and #951 all day;

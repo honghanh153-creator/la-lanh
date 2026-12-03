@@ -32,9 +32,12 @@ export function fencedWrite(path, mutate, { epoch = null, lease = leasePath(), l
       const current = readJson(lease, null);
       if (!current || current.epoch !== epoch || current.released) return { status: 'fenced', value: null };
     }
-    const value = mutate(readJson(path, fallback));
-    writeJson(path, value);
-    return { status: 'applied', value };
+    // R8-ACTUAL-DAY (02.12.2026): a function path is resolved here, under the lock, so a write that
+    // waited past midnight lands on the day it actually happened, not the day chosen before waiting.
+    const target = typeof path === 'function' ? path() : path;
+    const value = mutate(readJson(target, fallback));
+    writeJson(target, value);
+    return { status: 'applied', value, path: target };
   });
 }
 

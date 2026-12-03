@@ -956,6 +956,10 @@ def build_radar_reading(
         metadata = result["metadata"]
         metadata["basis"] = BASIS_DATE_ONLY
         metadata["basis_note"] = DATE_ONLY_BASIS_NOTE
+        # Web clients already in use show only ``precision_note`` next to the headline. A
+        # date-only pair can reach them through the existing invite, so the same sentence is
+        # served there too; otherwise both people would see the result without what it rests on.
+        metadata["precision_note"] = DATE_ONLY_BASIS_NOTE
         metadata["tier_calibration_version"] = TIER_CALIBRATION_DATE_ONLY_VERSION
     return result
 
