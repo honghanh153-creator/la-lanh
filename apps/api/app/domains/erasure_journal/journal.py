@@ -56,6 +56,9 @@ class ErasureKind(StrEnum):
     DEVICE_REVOKED = "device_revoked"
     # US-25: one saved month answer deleted by its owner, keyed by the row's own random id.
     SAVED_MONTH_ANSWER_REMOVED = "saved_month_answer_removed"
+    # Hợp gu share card: the owner revoked one card link, keyed by the card row's own random id,
+    # empty scope. Replay keeps the card revoked, so a restore never makes its link readable.
+    RADAR_CARD_REVOKED = "radar_card_revoked"
 
 
 class ErasureJournal:

@@ -95,6 +95,28 @@ Use the following as the draft answer source, then map to the current Play Conso
 - Both store disclosures must still include birth date/time and user-selected birthplace because server-side natal calculation receives them, including transient third-party input in private mode, even though Radar never shares those raw values.
 - Pair results are derived personal data and should be disclosed as linked product-personalization/app-functionality data, not tracking.
 
+### Hợp gu share card delta — AL1 direction C, 2026-12-03, link not enabled
+
+Two parts with different data handling. Spec: `docs/foundation/la-lanh-radar-hop-gu-spec.md` §1d.
+
+**Card image (on).** Drawn on the person's device from the result already on screen. Nothing is sent to or stored on the server, and no new field is collected. The image holds the tier name, one line of the reading, the relationship and, only when the owner ticks it, the first letter of the nickname. It never holds a birth date, time, place or name. Saving or sending the image is the person's own action outside the app. No change to the inventory or the store answers.
+
+**Card link (built, off: `radar_share_card_links = false`).** While the flag is off the create, list and public read paths answer 404, no row is written and nothing below is processed. Inventory before and after, for when it is on:
+
+| | Before this change | With the card link on |
+|---|---|---|
+| Stored | Radar row only (see above). | One `radar_share_cards` row per link: random id, result id, owner principal id, keyed HMAC of the link token (the token itself is never stored and is shown once), AES-GCM encrypted snapshot `radar-card-v1` {relationship context, tier name, one line of the reading, optional first letter of the nickname}, created/expiry/revoked times. |
+| New collected field | None. | None: the snapshot is copied from the stored pair result. The optional first letter comes from the nickname the owner already typed. |
+| Whose data | Owner (A) and the other person (B). | The same two people: the snapshot is a short relationship summary about both. It names neither, and carries no birth data. |
+| Recipients | Private mode: owner only. Invite mode: the invited pair. | Anyone who holds a link the owner made, until it is revoked or expires. This is a new disclosure by the owner's own action; no SDK, analytics or third-party processor receives it. |
+| Access control | Owner session; B by receipt, session or invite link. | Create, list and revoke need the owner's session and CSRF; the list never returns a token. Public read needs the 256-bit token; every refusal is the same 404; responses are `no-store`, `no-referrer`, `noindex`; tokens are not logged. RLS on, no grants to `anon`/`authenticated`. At most 5 live links per result. |
+| Retention | Private check 24 hours; invite result 30 days. | A link expires with its result and never outlives it. The row is deleted with the result (owner delete, B's withdrawal, expiry cleanup, guest or account erasure). A revoked link stops at once; its row, still holding the encrypted snapshot, stays until the result goes. |
+| Erasure after restore | Journal kinds `radar_deleted`, `radar_withdrawn`, `radar_invite_revoked`. | Revoking a link appends `radar_card_revoked` (keyed digest of the card row's own id, empty scope, time; no token or content) in the same transaction. Replay keeps a restored card revoked, and replaying `radar_withdrawn` or `radar_deleted` also deletes the restored card rows of that result. |
+| Consent | `radar-authorized-input-v1/v2` or `radar-pair-v1` / `radar-pair-date-v1`. | No separate consent exists yet for showing a pair summary to link holders. Whether B must agree first, and the sentence shown to the owner, are owner decisions (R2 kinds 3 and 4) and gate enablement. |
+| Access / export | Export lists A's own Radar side (nickname, context, status, dates); never result prose. | The owner sees each link's status and dates in the app. The data export does not list card links yet. Before the flag is turned on, the export must list each link's status and dates, as it does for other share links; the snapshot text stays out, like other Radar result prose. B has no view of A's links; B's withdrawal removes them all. |
+
+Store declarations: unchanged while the flag is off, because nothing is collected or disclosed. Turning the link on needs, first: the owner's decision; the consent decision above; the export change above; the Google Play Data Safety row for Radar to say that a card summary is shared only by a link the owner makes (as the Lá Chứng row does); a fresh check of the current Apple App Privacy and Google Play user-initiated-sharing rules from the official pages; and the matching privacy-policy sentence. These were not re-checked for this delta, since it enables nothing.
+
 ## Deferred Vòng Lá matching release delta
 
 - Matching is 18+ and must use the Play Console Restrict Minor Access control plus an in-app age gate appropriate to the final risk review. The existing birth-date validation alone is not represented as robust age assurance.

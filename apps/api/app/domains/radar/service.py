@@ -846,12 +846,18 @@ class RadarService:
             return [card_view(card, current) for card in rows]
 
     async def revoke_card(self, principal_id: UUID, card_id: UUID) -> None:
+        current = datetime.now(UTC)
         async with self._sessions() as session, session.begin():
             card = await session.get(RadarShareCardRow, card_id, with_for_update=True)
             if card is None or card.principal_id != principal_id:
                 raise RadarUnavailable
             if card.revoked_at is None:
-                card.revoked_at = datetime.now(UTC)
+                card.revoked_at = current
+                # In the same transaction, so a restored backup cannot bring the link back.
+                if self._erasure_journal is not None:
+                    self._erasure_journal.record(
+                        session, ErasureKind.RADAR_CARD_REVOKED, card.id, current
+                    )
 
     async def card(self, token: str) -> dict[str, Any]:
         """The public view of a card link; the same not-found for every refusal."""
