@@ -42,6 +42,8 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/v1/session/birth-profile-consent", async (route) => route.fulfill({ status: 204 }));
   // Hôm nay asks whether "Hai bạn tuần này" is on (Hợp gu C); off here.
   await page.route("**/v1/public/radar/consent-options", async (route) => route.fulfill({ status: 200, json: { invite_first: false, sentences: {}, authorized_input_version: "radar-authorized-input-v1", date_consent_version: "radar-pair-date-v1", card_links: false, weekly: false, weekly_sentences: {} } }));
+  // Hôm nay always lists kept pairs, so a stored pair can be turned off; none here.
+  await page.route("**/v1/radar/weekly", async (route) => route.fulfill({ status: 200, json: { version: "radar-weekly-v1", items: [] } }));
   // Reveal and Welcome read sign-in availability (sign-in is off in this build).
   await page.route("**/v1/account", async (route) => route.fulfill({ status: 200, json: {
     login_enabled: false, google_login_enabled: false, signed_in: false, masked_email: null, profile_expires_at: null,

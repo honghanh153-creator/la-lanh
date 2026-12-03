@@ -44,7 +44,7 @@ from app.domains.matching.postgres import PostgresMatchingRepository
 from app.domains.matching.tables import MatchingConsentRow, MatchingProfileRow
 from app.domains.month_answer.tables import SavedMonthAnswerRow
 from app.domains.radar.models import RadarStatus
-from app.domains.radar.tables import RadarRequestRow, RadarShareCardRow
+from app.domains.radar.tables import RadarRequestRow, RadarShareCardRow, RadarWeeklyPairRow
 from app.domains.resonance.postgres import PostgresResonanceRepository
 from app.domains.saved.tables import SavedNoteRow
 from app.domains.share.tables import ShareArtifactRow
@@ -80,6 +80,7 @@ _ARTIFACT_IDS = {
     ErasureKind.HUMAN_TAROT_REQUEST_CLEARED: HumanTarotRequestRow.id,
     ErasureKind.DEVICE_REVOKED: AccountDeviceRow.id,
     ErasureKind.RADAR_CARD_REVOKED: RadarShareCardRow.id,
+    ErasureKind.RADAR_WEEKLY_PAIR_DELETED: RadarWeeklyPairRow.id,
 }
 
 
@@ -318,6 +319,12 @@ async def _apply(
                 update(RadarShareCardRow)
                 .where(RadarShareCardRow.id == subject, RadarShareCardRow.revoked_at.is_(None))
                 .values(revoked_at=at)
+            )
+    elif kind is ErasureKind.RADAR_WEEKLY_PAIR_DELETED:
+        async with sessions() as session, session.begin():
+            # The restored pair goes again, with its encrypted birth date and nickname.
+            await session.execute(
+                delete(RadarWeeklyPairRow).where(RadarWeeklyPairRow.id == subject)
             )
     elif kind is ErasureKind.TAROT_SESSION_DELETED:
         async with sessions() as session, session.begin():

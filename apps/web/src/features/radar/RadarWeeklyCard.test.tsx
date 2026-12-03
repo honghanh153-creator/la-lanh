@@ -18,12 +18,32 @@ function renderCard() {
 }
 
 describe("RadarWeeklyCard (Hợp gu C, off by default)", () => {
-  it("renders nothing and asks for no pair while the feature is off", async () => {
+  it("renders nothing while the feature is off and no pair is kept", async () => {
     vi.mocked(getRadarConsentOptions).mockResolvedValue({ ...base, weekly: false });
+    vi.mocked(getRadarWeekly).mockResolvedValue({ version: "radar-weekly-v1", items: [] });
     const { container } = renderCard();
-    await waitFor(() => expect(getRadarConsentOptions).toHaveBeenCalled());
-    expect(getRadarWeekly).not.toHaveBeenCalled();
+    await waitFor(() => expect(getRadarWeekly).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing when the list cannot be read", async () => {
+    vi.mocked(getRadarConsentOptions).mockResolvedValue({ ...base, weekly: false });
+    vi.mocked(getRadarWeekly).mockRejectedValue(new Error("404"));
+    const { container } = renderCard();
+    await waitFor(() => expect(getRadarWeekly).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("keeps a stored pair deletable while the feature is off or its lines are missing", async () => {
+    vi.mocked(getRadarConsentOptions).mockResolvedValue({ ...base, weekly: false, weekly_sentences: {} });
+    vi.mocked(getRadarWeekly).mockResolvedValue({ version: "radar-weekly-v1", items: [{ id: "p-2", context: "friend", initial: "T.", week_of: "2026-11-16", easy: null, watch: null, try_line: null, quiet: null, expires_at: "2027-02-18T00:00:00Z" }] });
+    vi.mocked(deleteRadarWeekly).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderCard();
+
+    expect(await screen.findByText(/Bạn × T\./)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Tắt nhắc cặp Bạn × T." }));
+    expect(deleteRadarWeekly).toHaveBeenCalledWith("p-2", expect.anything());
   });
 
   it("shows a kept pair by initial only and turning it off deletes it", async () => {
