@@ -3307,3 +3307,16 @@ test('NIGHT-1 caller: a scheduled tick at 00:05 under the order works yesterday\
   const at2340 = run({ t: vnAt('2026-12-04', 23, 40), order: NIGHT_ORDER });
   assert.deepEqual([at2340.result.status, at2340.started], ['ran', [1]], '23:40 under the order: today\'s plan continues');
 });
+
+test('#1054 NIGHT-1: after midnight under the order the queue counts yesterday\'s seven-week picks in the plan7w lane', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  rmSync(leasePath(), { force: true });
+  const t = vnAt('2026-12-05', 0, 5);
+  trust.writeJson(trust.dayStatePath('2026-12-04'), { codexRuns: 0, planned7wKeys: ['pr:1'] });
+  const open = [pr({ number: 1, headRefName: 'agent/claude/x', comments: [check(A)] })];
+  const gh = { ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [dayPlan('2026-12-04')] } };
+  tick({ gh, clock: () => t, nowMs: () => t.ms, overnight: () => NIGHT_ORDER, merge: () => ({}), review: () => ({ status: 'error', reason: 'synthetic: keep the PR in review' }) });
+  const lanes = trust.readJson(join(trust.stateDir, 'claude-queue.json'), {}).lanes ?? {};
+  assert.deepEqual([lanes.plan7w?.inReview, lanes.process?.inReview], [1, 0], `PR 1 counted in plan7w: ${JSON.stringify(lanes)}`);
+  rmSync(trust.dayStatePath('2026-12-04'), { force: true });
+});
