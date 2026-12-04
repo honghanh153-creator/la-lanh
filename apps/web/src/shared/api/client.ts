@@ -237,8 +237,8 @@ export type RadarPrivateCheckInput = {
   birth_time_local: string | null;
   place_id: string | null;
   authorization_attested: boolean;
-  /** Hợp gu C (off by default): keep this pair for "Hai bạn tuần này". */
-  keep_weekly?: boolean;
+  /** Always false since owner AR1 (21.11.2026): only the invited person's own box keeps a pair. */
+  keep_weekly?: false;
 };
 /** Which Hợp gu consent screens are live (AL1), with their owner-approved sentences only. */
 export type RadarConsentOptions = {
@@ -250,7 +250,7 @@ export type RadarConsentOptions = {
   card_links?: boolean;
   /** Hợp gu C: "Hai bạn tuần này" and its owner-approved sentences (off by default). */
   weekly?: boolean;
-  weekly_sentences?: Partial<Record<"optin-label" | "optin-help" | "home-note", string>>;
+  weekly_sentences?: Partial<Record<"privacy-page" | "home-note" | "recipient-optin", string>>;
 };
 export type RadarWeeklyItem = { id: string; context: string; initial?: string | null; week_of: string; easy?: string | null; watch?: string | null; try_line?: string | null; quiet?: string | null; expires_at: string };
 /** A Hợp gu card link as its owner sees it; never the token once created. */
@@ -259,7 +259,7 @@ export type RadarCardLink = { id: string; status: "active" | "revoked" | "expire
 export type PublicRadarCard = { version: string; context: string; tier: string; line: string; initial?: string | null };
 export type RadarInviteFirstSentence =
   | "owner-invite-heading" | "owner-invite-body" | "owner-attest-label" | "owner-attest-help"
-  | "owner-date-only-storage" | "recipient-heading" | "recipient-body" | "recipient-consent" | "recipient-decline";
+  | "owner-date-only-storage" | "recipient-heading" | "recipient-body" | "recipient-body-no-box" | "recipient-consent" | "recipient-decline";
 /** What a link holder sees: never the private label the sender set (issue #95). */
 export type PublicRadarInvite = {
   request_id: string;
@@ -269,6 +269,8 @@ export type PublicRadarInvite = {
   consent_version: string;
   requires_exact_birth_profile: boolean;
   privacy_note: string;
+  /** Owner AR1 (21.11.2026): whether the link page may offer the "Hai bạn tuần này" box. */
+  weekly_offer?: boolean;
 };
 export type RadarResult = {
   /** Owner views only (AL1): the relationship the owner chose. */
@@ -1499,11 +1501,12 @@ export function getRadarConsentOptions(signal?: AbortSignal): Promise<RadarConse
 }
 
 /** AL1 one-field invite: B's own birth date and consent; only live when the server says so. */
-export function acceptRadarInviteWithDate(requestId: string, birthDate: string, consentVersion: string): Promise<RadarResult> {
+/** AL1 one-field invite. ``keepWeekly`` is the invited person's own "Hai bạn tuần này" box (owner AR1), unticked by default. */
+export function acceptRadarInviteWithDate(requestId: string, birthDate: string, consentVersion: string, keepWeekly = false): Promise<RadarResult> {
   return request<RadarResult>("/public/radar/current/accept-date", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ request_id: requestId, birth_date: birthDate, consent_version: consentVersion }),
+    body: JSON.stringify({ request_id: requestId, birth_date: birthDate, consent_version: consentVersion, keep_weekly: keepWeekly }),
   });
 }
 
