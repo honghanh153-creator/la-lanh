@@ -370,10 +370,17 @@ test('copy batch: a limit reset found only in stderr is kept; a network failure 
   const agentsFile = join(dir, 'agents.json');
   writeFileSync(join(dir, 'reg.json'), JSON.stringify(registry));
   const opts = (run) => ({ run, out: { write() {} }, registryPath: join(dir, 'reg.json'), agentsFile });
+  // The reset must lie ahead of the real clock: a fixed date (it was 04.12.2026 07:35) turned this
+  // test red for every PR once that moment passed. Codex prints Vietnam time (+07:00).
+  const reset = new Date(Math.ceil((Date.now() + 2 * 86400000) / 60000) * 60000);
+  const vn = new Date(reset.getTime() + 7 * 3600000);
+  const h = vn.getUTCHours();
+  const resetText = `${vn.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })} ${vn.getUTCDate()}th, ${vn.getUTCFullYear()} ${h % 12 || 12}:${String(vn.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  const resetIso = reset.toISOString();
   const fail = error => (bin, ...rest) => { if (bin === codexBin) throw error; return ''; };
   writeFileSync(agentsFile, JSON.stringify({ codex: { status: 'limited', untilMs: Date.now() - 1000 } }));
-  assert.throws(() => main([], opts(fail(Object.assign(new Error('Command failed: codex exec'), { stdout: '', stderr: 'ERROR: You have hit your usage limit. try again at Dec 4th, 2026 7:35 AM' })))));
-  assert.equal(JSON.parse(readFileSync(agentsFile, 'utf8')).codex.until, '2026-12-04T00:35:00.000Z');
+  assert.throws(() => main([], opts(fail(Object.assign(new Error('Command failed: codex exec'), { stdout: '', stderr: `ERROR: You have hit your usage limit. try again at ${resetText}` })))));
+  assert.equal(JSON.parse(readFileSync(agentsFile, 'utf8')).codex.until, resetIso);
   writeFileSync(agentsFile, JSON.stringify({ codex: { status: 'limited', untilMs: Date.now() - 1000 } }));
   assert.throws(() => main([], opts(fail(Object.assign(new Error('connect ECONNREFUSED'), { stderr: '' })))));
   const after = JSON.parse(readFileSync(agentsFile, 'utf8')).codex;
