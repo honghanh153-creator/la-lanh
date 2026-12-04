@@ -58,7 +58,7 @@ Người dùng sẽ thấy:
 - Thêm 279 câu Daily đã duyệt (328 → 607).
 - Chưa thấy: "Hỏi về tháng này", link thẻ, "Hai bạn tuần này", "Hỏi về hai bạn".
 
-Kiểm: `smoke.sh` đạt; `qa-public-smoke` 10/10 (có đường cũ trả 410 và lời mời một ô chạy hết); nút giữ AE1 với người chỉ có ngày sinh đạt; journey 22/22; ảnh 360 và 390 px của Hợp gu và trang riêng tư không tràn ngang (ảnh nằm trên máy owner). Claude review và Codex review: chờ lượt.
+Kiểm: `smoke.sh` đạt; `qa-public-smoke` 10/10 (có đường cũ trả 410 và lời mời một ô chạy hết); nút giữ AE1 với người chỉ có ngày sinh đạt; journey 22/22; ảnh 360 và 390 px của Hợp gu và trang riêng tư không tràn ngang (ảnh nằm trên máy owner). Claude review và Codex review: được phát hành, có việc sửa sau, không có P0/P1.
 
 ### 28.11.2026 — bản tuần `5518cca34786`
 

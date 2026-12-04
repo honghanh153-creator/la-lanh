@@ -48,16 +48,33 @@ Operator: Claude over SSH, synthetic identities only. Forward-only.
   - `PUT …/experiment` returns 200 with the same action;
   - `GET` shows the kept action; `DELETE` returns 204;
   - the guest was deleted (204).
-- Product journey (`qa-product-journey.mjs`, 390 px, synthetic person with date, time and place):
-  - 22/22 steps passed, 0 required failures, and the guest was deleted;
-  - content check: PASS;
-  - 0 server errors;
-  - two unexpected client 404s on `GET /v1/radar/weekly`. The weekly-pairs switch is off, and the page still renders, so this is a follow-up.
-- Screens at 360 and 390 px (headless Chromium, not the browser-pane profile; the images stay on the owner's machine):
-  - Hợp gu landing, the new invite start (name, 5 relation types, "Tạo link mời"), the old start route and the privacy page.
-  - No horizontal overflow at either width. Both guests were deleted through Profile.
-  - The invite start shows "Đang nối Radar với phiên chart hiện tại..." for about a second before the form appears.
-- Not checked: the "Tạo thẻ" image card (it needs an accepted invite), and the Claude/Codex journey reviews (pending).
+- Product journey, reviews and owner report: see "Product journey" below.
+
+## Product journey
+
+Production `8d682aabd435`, 04.12.2026, about 21:42 Vietnam time. `scripts/qa-product-journey.mjs` ran from the
+released checkout: Chromium at 390 px, one synthetic person with date, time and place, 22 steps.
+
+- **Result:** `required failed: 0; guest deleted: true`. All 22 steps passed, content check (report mode) PASS, no
+  server errors, no horizontal overflow. Unexpected client 4xx: two `404 GET /v1/radar/weekly` (the weekly-pairs
+  switch is off; nothing visible breaks).
+- Screens at 360 and 390 px (headless Chromium, not the browser-pane profile; images stay on the owner's machine):
+  Hợp gu landing, the new invite start (name, 5 relation types, "Tạo link mời"), the old start route and the privacy
+  page; no horizontal overflow; both guests deleted through Profile. The invite start and the old route show a
+  loading line for about a second; the old route settles on a page that only offers "Gửi link mời" (8 s shot).
+- Claude review: a Claude subagent looked at `journey.json`, the run log and the 360/390 shots (old start, invite,
+  landing, privacy, reveal, share link, radar). `VERDICT: GO-WITH-FOLLOWUPS`. No P0/P1. P2/P3: jargon on Hợp gu
+  pages ("Radar", "chart", "check kín"); privacy rows still named "Lời mời Radar"; the client should skip
+  `/v1/radar/weekly` while the switch is off; small tap targets ("Để sau" 40×40, the privacy link on the birth step).
+- Codex review: `codex exec -s read-only` on copies of the journey JSON, screenshots, run log and 360/390 shots only
+  (synthetic data, no owner files), about 21:58; counted in the day's R8 ledger. `VERDICT: GO-WITH-FOLLOWUPS`. No
+  P0/P1. P2: the invite explanation on the old route is near-white on a pale panel; empty-history text has poor
+  contrast. P3: technical words ("chart", "nakshatra", "drishti", "check"); English "Chill" and the Tarot card name;
+  "Một bậc có tên" on the landing is unclear. Old route confirmed to resolve, not stuck.
+- Owner report: sent to the owner from the coordinator session right after the checks (about 21:47), with the invite
+  screenshot.
+- Not shown: the "Tạo thẻ" image card and invite completion in the browser (the API path is covered by
+  `qa-public-smoke`).
 
 ## Known
 
