@@ -17,7 +17,7 @@ Yêu cầu gốc: US-03 AC12 và mục 21 (DoD delta: network, URL, history, log
 | Mood | một lựa chọn cố định | Home |
 | Câu hỏi Tarot | một từ bịa | màn Tarot |
 | Chữ gõ vào lớp an toàn | một từ bịa, kèm câu mà lớp an toàn chặn | màn Tarot (API trả 422) |
-| Tên gọi (biệt danh) của người khác | một từ bịa | màn Radar riêng tư (`/radar/start`), cùng ngày, giờ, nơi sinh giả như trên |
+| Tên gọi (biệt danh) của người khác | một từ bịa | màn mời Hợp gu (`/radar/invite`); chủ không còn nhập ngày, giờ, nơi sinh thay người kia |
 | Cookie phiên và mã CSRF | đọc lúc chạy | mọi màn |
 
 3. Tìm các dấu đó, ở mọi cách viết (có dấu, không dấu, mã hoá URL một hoặc hai lần, chữ hoa), trong:
