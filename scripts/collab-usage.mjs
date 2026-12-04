@@ -3,8 +3,10 @@
 // when Claude is nearly used up ("chuyển qua codex khi claude gần hết. giữ 5% claude để duy trì nếu cần").
 // - Weekly %: the autopilot scheduled task writes {"percent","at"} to state/claude-usage.json each run
 //   (from the desktop app's "Weekly · all models" number). The loop cannot read that number itself.
-// - Mode: below 85% normal, 85–94% saving (Claude only for incident or safety work), 95% or more
-//   fallback (Claude-fix turns go to Codex; 5% stays in reserve). A reading older than 3 hours is
+// - Mode (owner 03.12, 14-day plan: 70% / 80% / 95%): below 70% normal; 70–84% critical (Claude only
+//   for the critical path: incidents, safety, approved merges, the plan's critical items, LMS signing,
+//   reports; the 80% owner notice is sent by the autopilot task); 85–94% saving (Claude only for
+//   incident or safety work), 95% or more fallback (Claude-fix turns go to Codex; 5% stays in reserve). A reading older than 3 hours is
 //   unknown: the last mode is kept, never a guess.
 // - Today's share per project: local transcripts (~/.claude/projects) priced at the public per-model
 //   API prices. Only a share is shown on the public board (no amounts, R14); other projects are one
@@ -17,6 +19,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 
+export const criticalAt = 70;
 export const savingAt = 85;
 export const fallbackAt = 95;
 export const staleMs = 3 * 3600 * 1000;
@@ -32,10 +35,10 @@ export const projectsRoot = (user = homedir()) => join(user, '.claude', 'project
 export const scanFlagPath = (home = stateDir) => join(home, 'state', 'claude-usage-scan-on');
 export const scanEnabled = (home = stateDir) => existsSync(scanFlagPath(home));
 
-export const MODES = { normal: 'bình thường', saving: 'tiết kiệm', fallback: 'chuyển sang Codex' };
+export const MODES = { normal: 'bình thường', critical: 'chỉ việc chính', saving: 'tiết kiệm', fallback: 'chuyển sang Codex' };
 export function modeFor(percent) {
   if (!Number.isFinite(percent)) return null;
-  return percent >= fallbackAt ? 'fallback' : percent >= savingAt ? 'saving' : 'normal';
+  return percent >= fallbackAt ? 'fallback' : percent >= savingAt ? 'saving' : percent >= criticalAt ? 'critical' : 'normal';
 }
 
 // The current mode, from the latest reading. Writes the mode file only on a fresh reading, so a stale
@@ -178,6 +181,7 @@ export function usageHealth(usage) {
   if (!usage.fresh) out.push(`⚠️ Số lượt Claude ${usage.at ? 'cũ hơn 3 giờ' : 'chưa có'}: giữ chế độ ${MODES[usage.mode]}. Tác vụ autopilot ghi số mỗi lượt chạy.`);
   // Codex #893 round 2: a kept mode has no current percent; never show "null%".
   const used = usage.fresh && Number.isFinite(usage.percent) ? `Claude đã dùng ${usage.percent}% tuần` : 'Theo số cuối đã biết';
+  if (usage.mode === 'critical') out.push(`⚠️ ${used}: chỉ dùng Claude cho việc chính (sự cố, an toàn, việc kế hoạch đến hạn, LMS, báo cáo).`);
   if (usage.mode === 'saving') out.push(`⚠️ ${used}: chỉ dùng Claude cho sự cố và việc an toàn.`);
   if (usage.mode === 'fallback') out.push(`⚠️ ${used}: lượt sửa của Claude chuyển sang Codex, giữ 5% cho việc gấp.`);
   return out;
@@ -195,7 +199,7 @@ export function paceWatch({ usage, alert, home = stateDir }) {
   if (!over) return null;
   const sent = readJson(join(home, 'state', 'claude-pace-alert.json'), {});
   if (sent.day === over.day) return null;
-  alert(`Hôm nay Claude đã dùng thêm ${Math.round(over.gained)}% giới hạn tuần (tuần đang ở ${usage.percent}%). Nhịp đều là ${Math.round(100 / 7)}% mỗi ngày; mức báo là ${Math.round(paceLimit)}%. Từ ${savingAt}% vòng chỉ dùng Claude cho sự cố, từ ${fallbackAt}% chuyển việc sửa sang Codex.`);
+  alert(`Hôm nay Claude đã dùng thêm ${Math.round(over.gained)}% giới hạn tuần (tuần đang ở ${usage.percent}%). Nhịp đều là ${Math.round(100 / 7)}% mỗi ngày; mức báo là ${Math.round(paceLimit)}%. Từ ${criticalAt}% vòng chỉ dùng Claude cho việc chính, từ ${savingAt}% chỉ cho sự cố, từ ${fallbackAt}% chuyển việc sửa sang Codex.`);
   writeJson(join(home, 'state', 'claude-pace-alert.json'), { day: over.day, gained: over.gained });
   return over;
 }
