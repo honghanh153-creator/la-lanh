@@ -34,20 +34,31 @@ Kiểm: smoke.sh, qa-public-smoke, journey, ảnh 360/390.
 
 ## Chưa phát hành
 
-Đã merge vào `collab/integration` sau ứng viên `a3a12222` của lần 28.11 (đầu nhánh lúc ghi: `db913b80`, 28.11.2026).
-
-| PR | Nội dung | Người dùng thấy gì |
-|---|---|---|
-| #851 | Daily: thêm chủ đề "va chạm" cho 4 tiếp xúc căng | Chưa thấy: câu còn chờ duyệt |
-| #849 | Daily: thêm chủ đề "quá tải" cho 3 tiếp xúc căng của Hỏa tinh | Chưa thấy: câu còn chờ duyệt |
-| #860 | Quy trình: mỗi bài học phải đỏ trước, xanh sau | Không (chỉ máy kiểm) |
-| #944 | Tài liệu: nhìn lại vòng tự động 27.11 | Không |
-| #943 | Tài liệu: nhìn lại vòng tự động 26.11 | Không |
-
-Đang chờ merge, cũng không đổi app: #961 (biên nhận 28.11 và runbook), #962 (đưa `main` về lại `collab/integration`,
-diff rỗng).
+Đã merge vào `collab/integration` sau ứng viên `09ab4ddb` của lần 04.12. Làm mới danh sách này vào sáng thứ Sáu tới bằng
+lệnh ở trên. Đã biết: #734 (Lá nhớ câu cuối của từng việc), #830 (Hợp gu: câu riêng tư AV1, ô của người được mời),
+#1043 (sửa bài kiểm tự hết hạn), #1036, #1038 (quy trình, tài liệu).
 
 ## Đã phát hành
+
+### 04.12.2026 — bản tuần `8d682aabd435`
+
+| Mục | Giá trị |
+|---|---|
+| main / image | `8d682aabd43597c22b7aad7de106a7f72d068ae6` / `la-lanh:8d682aabd435` (`sha256:6bf30edfbb6c…`) |
+| Schema | `20261111_0042` → `20261120_0045` (0043, 0044, 0045: chỉ thêm bảng; đã diễn tập trên bản sao) |
+| Cờ đổi | Không. AE1 giữ bật. Hợp gu mời một ô bật theo mặc định của code (AQ1/AP2); link thẻ, cặp tuần, xem riêng tự xác nhận, bầu trời cho người chỉ có ngày sinh đều tắt |
+| PR | #1048: ứng viên `09ab4ddb` (main là tổ tiên, cây giống hệt ứng viên). Owner duyệt "Cm1" |
+| Quay lại | `la-lanh:5518cca34786` (bảng mới chỉ thêm, bản cũ không đọc). Chưa thử bản cũ với kết quả Hợp gu tạo qua link |
+| Biên nhận | [production-release-2026-12-04](../reviews/production-release-2026-12-04/receipt.md) |
+
+Người dùng sẽ thấy:
+- Hợp gu chỉ còn đường gửi link mời: người kia tự gõ ngày sinh của mình. Đường cũ đã đóng.
+- Người chỉ có ngày sinh dùng được Hợp gu. Có 5 kiểu quan hệ: Crush, Bạn bè, Đồng nghiệp, Người yêu, Gia đình.
+- Nút "Tạo thẻ" ở kết quả Hợp gu vẽ ảnh thẻ ngay trên máy.
+- Thêm 279 câu Daily đã duyệt (328 → 607).
+- Chưa thấy: "Hỏi về tháng này", link thẻ, "Hai bạn tuần này", "Hỏi về hai bạn".
+
+Kiểm: `smoke.sh` đạt; `qa-public-smoke` 10/10 (có đường cũ trả 410 và lời mời một ô chạy hết); nút giữ AE1 với người chỉ có ngày sinh đạt; journey 22/22; ảnh 360 và 390 px của Hợp gu và trang riêng tư không tràn ngang (ảnh nằm trên máy owner). Claude review và Codex review: được phát hành, có việc sửa sau, không có P0/P1.
 
 ### 28.11.2026 — bản tuần `5518cca34786`
 
