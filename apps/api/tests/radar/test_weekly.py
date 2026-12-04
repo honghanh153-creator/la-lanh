@@ -119,7 +119,8 @@ def test_av1_replacements_are_owner_approved_word_for_word() -> None:
     assert "không lưu lại và không gửi cho người mời" not in texts
     # AP2's "not stored" sentence may only come back for the page without B's box, under its own
     # id and pending until the owner approves it there (Codex auto-1 on #830).
-    holders = [entry for entry in registry.values() if "không lưu lại và không gửi cho người mời" in entry.text]
+    ap2_phrase = "không lưu lại và không gửi cho người mời"
+    holders = [entry for entry in registry.values() if ap2_phrase in entry.text]
     assert [(e.id, e.status, e.approver) for e in holders] == [
         ("privacy.radar.invite-first.recipient-body-no-box", "pending", None)
     ]

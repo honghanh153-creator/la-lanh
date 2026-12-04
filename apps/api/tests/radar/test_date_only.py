@@ -22,7 +22,7 @@ from app.config import Settings
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import CalculationConfig, ChartInput
 from app.domains.birth.service import date_only_reduction
-from app.domains.content.copy_approval import copy_digest, load_registry
+from app.domains.content.copy_approval import approved_copy, copy_digest, load_registry
 from app.domains.radar import consent_drafts
 from app.domains.radar import reading as radar
 from app.domains.radar.reading import build_radar_reading
@@ -174,11 +174,10 @@ def test_no_box_sentence_is_ap2_word_for_word_and_served_only_once_approved(
     sentences = consent_drafts.invite_first_sentences()
     assert sentences is not None and "recipient-body-no-box" not in sentences
     # Once approved it is served next to the required sentences, and its absence never closes them.
-    real = consent_drafts.approved_copy
     monkeypatch.setattr(
         consent_drafts,
         "approved_copy",
-        lambda entry_id: entry.text if entry_id == entry.id else real(entry_id),
+        lambda entry_id: entry.text if entry_id == entry.id else approved_copy(entry_id),
     )
     served = consent_drafts.invite_first_sentences()
     assert served is not None and served["recipient-body-no-box"] == entry.text
