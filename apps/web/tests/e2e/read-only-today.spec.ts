@@ -63,6 +63,13 @@ function answer(key: string): { status: number; json: unknown } | null {
       return { status: 200, json: [] };
     case "GET /v1/birth-profile/supplement":
       return { status: 200, json: { profile_id: "profile-test", profile_level: 3, birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null, approx_window: null } };
+    case "GET /v1/month/status":
+      return { status: 200, json: { available: false, month: "2026-09", presets: [] } };
+    // Hôm nay always lists kept pairs, so a stored pair can be turned off; none here.
+    case "GET /v1/radar/weekly":
+      return { status: 200, json: { version: "radar-weekly-v1", items: [] } };
+    case "GET /v1/public/radar/consent-options":
+      return { status: 200, json: { invite_first: false, sentences: {}, authorized_input_version: "radar-authorized-input-v1", date_consent_version: "radar-pair-date-v1", card_links: false, weekly: false, weekly_sentences: {} } };
     default:
       return null;
   }
@@ -114,13 +121,13 @@ async function expectFits(page: Page, width: number, label: string) {
 const stored = (page: Page) => page.evaluate(() => JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()]));
 
 for (const [name, path] of [["home", "/home"], ["note", "/note/today"]] as const) {
-  test(`${name}: "Hôm nay chỉ muốn đọc" folds the action box at 360 and 390px, from the keyboard, with nothing sent or stored (#700)`, async ({ page }) => {
+  test(`${name}: "Hôm nay chỉ muốn đọc" folds the action box at 360 and 390px, from the keyboard, with nothing sent or stored (#700)`, async ({ page }, testInfo) => {
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
       await expect(page.getByText(LIGHT, { exact: true })).toBeVisible();
       await expectFits(page, width, FOLD);
-      await page.screenshot({ path: resolve(OUT_DIR, `${name}-${width}-open.png`), fullPage: true, animations: "disabled", scale: "css" });
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${name}-${width}-open.png`), fullPage: true, animations: "disabled", scale: "css" });
 
       const url = page.url();
       const storedBefore = await stored(page);
@@ -137,7 +144,7 @@ for (const [name, path] of [["home", "/home"], ["note", "/note/today"]] as const
       await expect(page.getByText(OWN, { exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Giữ để thử hôm nay" })).toHaveCount(0);
       await expect(page.getByRole("heading", { name: HOOK })).toBeVisible();
-      await page.screenshot({ path: resolve(OUT_DIR, `${name}-${width}-folded.png`), fullPage: true, animations: "disabled", scale: "css" });
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${name}-${width}-folded.png`), fullPage: true, animations: "disabled", scale: "css" });
 
       // Enter again opens it as it was.
       await page.keyboard.press("Enter");

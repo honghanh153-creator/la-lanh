@@ -15,7 +15,29 @@ type Scenario = {
   onboarding: "none" | "birth_pending" | "completed";
   deepData: boolean;
   ownerClaim: "ok" | "needs_chart";
+  /** Hợp gu invite the other person opened; every accept gets `acceptStatus` (503 = no clear answer). */
+  radarInvite?: { requestId: string; oneField: boolean; acceptStatus: number };
 };
+
+const RADAR_PENDING_KEY = "la-lanh-radar-pending-request-id";
+const RADAR_REQUEST_ID = "request-screens-1";
+const RADAR_TOKEN = "screens-token";
+// Stand-ins, marked as such on screen: the real sentences are owner-only and come from the server once approved.
+const radarOneFieldOptions = {
+  invite_first: true,
+  sentences: {
+    "recipient-heading": "(Chữ thử) Tiêu đề lời mời.", "recipient-body": "(Chữ thử) Thân bài lời mời.",
+    "recipient-consent": "(Chữ thử) Câu đồng ý.", "recipient-decline": "(Chữ thử) Câu từ chối.",
+  },
+  authorized_input_version: "radar-authorized-input-v2", date_consent_version: "radar-pair-date-v1",
+};
+
+function radarInviteFixture(requestId: string) {
+  return {
+    request_id: requestId, context: "coworker", voice: "straight_warm", expires_at: "2026-12-30T00:00:00Z",
+    consent_version: "radar-pair-v1", requires_exact_birth_profile: false, privacy_note: "private",
+  };
+}
 
 const REVISION_ID = "00000000-0000-4000-8000-000000000010";
 const NOTE_ID = "note-test";
@@ -173,6 +195,20 @@ function answer(scenario: Scenario, method: string, path: string): Reply | null 
       return { status: 200, json: [] };
     case "GET /v1/birth-places/search":
       return { status: 200, json: [] };
+    case "GET /v1/public/radar/consent-options":
+      return scenario.radarInvite?.oneField
+        ? { status: 200, json: radarOneFieldOptions }
+        : { status: 200, json: { ...radarOneFieldOptions, invite_first: false, sentences: {} } };
+    case "GET /v1/public/radar/current":
+    case `GET /v1/public/radar/${RADAR_TOKEN}`:
+      return scenario.radarInvite
+        ? { status: 200, json: radarInviteFixture(scenario.radarInvite.requestId) }
+        : { status: 404, json: { code: "RADAR_INVITE_NOT_FOUND" } };
+    case "POST /v1/public/radar/current/accept":
+    case "POST /v1/public/radar/current/accept-date":
+      return scenario.radarInvite
+        ? { status: scenario.radarInvite.acceptStatus, json: { code: "SCREENS_NO_CLEAR_ANSWER" } }
+        : null;
     default:
       return null;
   }
@@ -204,7 +240,7 @@ async function shoot(page: Page, name: string, ready: Locator) {
 
 const signedIn: Scenario = { onboarding: "completed", deepData: false, ownerClaim: "needs_chart" };
 
-const screens: Array<{ name: string; scenario: Scenario; path: string; ready: (page: Page) => Locator; before?: (page: Page) => Promise<void> }> = [
+const screens: Array<{ name: string; scenario: Scenario; path: string; ready: (page: Page) => Locator; init?: (page: Page) => Promise<void>; before?: (page: Page) => Promise<void> }> = [
   {
     name: "01-welcome", path: "/welcome",
     scenario: { onboarding: "none", deepData: false, ownerClaim: "needs_chart" },
@@ -248,7 +284,8 @@ const screens: Array<{ name: string; scenario: Scenario; path: string; ready: (p
   },
   {
     name: "10-radar-start-full-form", path: "/radar/start", scenario: { ...signedIn, deepData: true, ownerClaim: "ok" },
-    ready: (page) => page.getByRole("button", { name: /Check kín ngay/ }),
+    // Owner AP2 (21.11.2026): no form; the hub leads to the invite.
+    ready: (page) => page.getByRole("link", { name: "Mời họ tự nhập" }),
   },
   {
     name: "11-card", path: "/card", scenario: signedIn,
@@ -285,11 +322,56 @@ const screens: Array<{ name: string; scenario: Scenario; path: string; ready: (p
       await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
     },
   },
+  {
+    // The tab remembers one invite and the server now answers with another: no consent button is offered.
+    name: "14-radar-continue-other-invite", path: "/radar/continue",
+    scenario: { ...signedIn, radarInvite: { requestId: "request-screens-2", oneField: false, acceptStatus: 503 } },
+    init: rememberRadarInvite,
+    ready: (page) => page.getByRole("heading", { name: "Đây là một lời mời khác." }),
+  },
+  {
+    // Accept ends without a clear answer (503): the page says the outcome is unknown and keeps the way to the received results.
+    name: "15-radar-continue-unknown-outcome", path: "/radar/continue",
+    scenario: { ...signedIn, radarInvite: { requestId: RADAR_REQUEST_ID, oneField: false, acceptStatus: 503 } },
+    init: rememberRadarInvite,
+    ready: (page) => page.getByText("Chưa rõ Radar đã tính xong hay chưa."),
+    before: async (page) => {
+      await page.getByRole("checkbox").check();
+      await page.getByRole("button", { name: "Đồng ý & bật Radar" }).click();
+      await expect(page.getByRole("link", { name: "Kết quả bạn đã nhận" })).toBeVisible();
+    },
+  },
+  {
+    // Same unknown outcome on the one-field invite. Its four sentences are stand-ins marked "(Chữ thử)".
+    name: "16-radar-invite-one-field-unknown-outcome", path: `/radar/i/${RADAR_TOKEN}`,
+    scenario: { ...signedIn, radarInvite: { requestId: RADAR_REQUEST_ID, oneField: true, acceptStatus: 503 } },
+    ready: (page) => page.getByText("Chưa rõ Radar đã tính xong hay chưa."),
+    before: async (page) => {
+      await page.getByLabel("Ngày sinh của bạn — ngày").fill("01");
+      await page.getByLabel("Ngày sinh của bạn — tháng").fill("01");
+      await page.getByLabel("Ngày sinh của bạn — năm").fill("1990");
+      await page.getByRole("checkbox").check();
+      await page.getByRole("button", { name: "Đồng ý & bật Radar" }).click();
+      await expect(page.getByRole("button", { name: "Kiểm tra lại" })).toBeVisible();
+    },
+  },
 ];
+
+// What the invite page does before sending the other person on to /radar/continue, in a tab that has
+// already checked its session. A tab with no stored session epoch clears the remembered invite on its
+// first session check, and /radar/continue then shows "Mở lại đúng link mời nhé." instead.
+async function rememberRadarInvite(page: Page) {
+  await page.addInitScript(([key, id]) => {
+    sessionStorage.setItem(key, id);
+    sessionStorage.setItem("la-lanh-session-epoch", "epoch-test");
+    document.cookie = "la_lanh_csrf=csrf-test; path=/";
+  }, [RADAR_PENDING_KEY, RADAR_REQUEST_ID]);
+}
 
 for (const screen of screens) {
   test(screen.name, async ({ page }) => {
     const unmocked = await mockApi(page, screen.scenario);
+    if (screen.init) await screen.init(page);
     await page.goto(screen.path);
     if (screen.before) await screen.before(page);
     await shoot(page, screen.name, screen.ready(page));

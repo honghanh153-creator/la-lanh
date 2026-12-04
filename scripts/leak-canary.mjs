@@ -229,6 +229,17 @@ async function journey(page) {
     await page.getByText("Chưa chọn").waitFor({ state: "detached", timeout: 20_000 });
     await page.waitForTimeout(3_000);
   });
+  // #691 AC1: the one place the app takes a name or nickname of a person. Since owner AP2 that is
+  // the invite form (/radar/invite); the other person types their own birth date through the link.
+  // The nickname is a made-up word.
+  await mark("Radar: tên gọi người khác", async () => {
+    await go("/radar/invite");
+    await page.getByLabel("Tên gọi của người ấy").fill(CANARY.nicknameMark);
+    const created = page.waitForResponse((response) => /\/radar\//.test(new URL(response.url()).pathname) && response.request().method() === "POST", { timeout: 30_000 });
+    await button(page, /Tạo link mời/).click();
+    await created;
+    await page.waitForTimeout(2_000);
+  });
   await mark("các màn đọc lại hồ sơ", async () => {
     for (const path of ["/insights", "/insights/current-sky", "/saved", "/profile"]) {
       await go(path);

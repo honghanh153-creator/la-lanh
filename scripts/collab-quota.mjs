@@ -12,8 +12,9 @@
 // - serious incidents (issue labelled `incident` without `severity:P2` or lower, or a PR doing such an issue)
 //   go first and are listed apart, outside the 3–5 count, so they never take a kept seat; overload
 //   is reported, not silently resolved.
-import { agentMarker, isTrusted, repo } from './collab-trust.mjs';
-import { issueCriteria, workRef } from './collab-work.mjs';
+import { join } from 'node:path';
+import { agentMarker, isTrusted, readJson, repo, stateDir } from './collab-trust.mjs';
+import { claimedCriteria, issueCriteria, workRef } from './collab-work.mjs';
 import { isMain } from './is-main.mjs';
 
 export const label7w = 'ke-hoach-7-tuan';
@@ -24,20 +25,131 @@ const names = labels => (labels ?? []).map(l => l?.name ?? l);
 // L60 (21.11.2026): hotfix #863 had `incident` without a severity, so the loop did not take it first
 // while collab/integration was red. An incident is serious unless it is explicitly marked lower
 // (`severity:P2` or below): a missing severity fails safe, first in line.
-export const serious = labels => { const n = names(labels); return n.includes('incident') && !n.some(x => /^severity:P[2-9]$/.test(x)); };
+// FIX-999 (review of #999, L92): with the PR's and the issue's labels read together, an explicit
+// `severity:P0`/`severity:P1` on either side wins over a known lower severity on the other, so a real
+// high incident is not demoted. A missing severity on one side never outweighs a P2 on the other (#996).
+// A severity label outside P0..P9 is unknown and ignored, so it fails safe like a missing one.
+const highSeverity = n => n.some(x => /^severity:P[01]$/.test(x));
+const lowSeverity = n => n.some(x => /^severity:P[2-9]$/.test(x));
+export const serious = labels => { const n = names(labels); return n.includes('incident') && (highSeverity(n) || !lowSeverity(n)); };
 
-// Open issues that matter to the quota: 7-week items and serious incidents. Throws on a failed read.
-export function quotaIssues(gh) {
+// Three-agent dispatch 28.11.2026, part D. Two reasons an open 7-week issue with no open PR must not
+// start new work by itself (they never hide an incident, and never touch a unit that has an open PR):
+// - a merged PR already names it (`Việc: #N`): #714 and #715 stayed open after #875/#876 merged, and
+//   the planner kept starting them again. Whatever is left needs a person to close the issue or open
+//   a follow-up, not a fresh start;
+// - the hold on new UI and features: while the owner has not approved the master UI (host file
+//   `state/ui-master-approval.json`, only its `status` is read), an issue-only unit starts only
+//   when it is labelled ops, content, privacy or process. Unlabelled counts as held (fail safe).
+export const uiApprovalPath = () => join(stateDir, 'state', 'ui-master-approval.json');
+export const uiHoldOpen = ['area:ops', 'area:content', 'area:privacy'];
+// A missing file means this host never set the hold; a file with any status other than approved holds.
+export function uiHold({ path = uiApprovalPath() } = {}) {
+  const s = readJson(path, null);
+  if (!s) return false;
+  return !/^approved/i.test(String(s.status ?? ''));
+}
+export const mergedBase = 'collab/integration';
+// BT1 step 0 (owner 28.11.2026, 3-agent coordination): while `drainAt` or more PRs are open, the plan
+// holds only work already in progress (units with an open PR) plus incidents and safety issues. No
+// issue-only unit starts, so the open queue drains before new work opens.
+// CJ1 (owner 03.12.2026): the drain counts only the PRs the machine can work on. A draft, a PR
+// labelled needs-owner and a PR stacked on another PR (its base is not collab/integration) wait for
+// someone else, so they do not hold new work. A PR whose base is unknown still counts (fail safe).
+export const drainAt = 15;
+export const drainHeld = pr => pr?.isDraft === true || names(pr?.labels).includes('needs-owner')
+  || (typeof pr?.baseRefName === 'string' && pr.baseRefName !== mergedBase);
+export const drainState = prs => {
+  const all = Array.isArray(prs) ? prs : [];
+  const open = all.filter(pr => !drainHeld(pr)).length;
+  return { on: open >= drainAt, open, at: drainAt, total: all.length, held: all.length - open };
+};
+export const drainReason = d => `đang dọn PR mở (${d.open} PR máy làm tiếp được ≥ ${d.at})`;
+// Codex r1 on #978: the exemption has to be reachable. Any incident (also `severity:P2`) and any issue
+// labelled `safety` is read by `quotaIssues` and is a unit in `workUnits`, with or without the 7-week label.
+export const safetyLabel = 'safety';
+export const drainExempt = labels => { const n = names(labels); return serious(labels) || n.includes('incident') || n.includes(safetyLabel); };
+// R7 (owner 16.11: incidents and safety work go first). #978 follow-up: a unit labelled `safety` (on
+// the PR or on its item issue) goes first and apart like a serious incident, also while the queue
+// drains; before, a standalone safety issue was admitted but 15 ordinary PRs took every seat. Being
+// drain-exempt is wider than being urgent: an incident marked `severity:P2` or lower is exempt only.
+export const urgent = labels => serious(labels) || names(labels).includes(safetyLabel);
+// #996 (L92): a PR's urgency reads its own labels and its item issue's labels together, as workUnits
+// does, so `incident` on one side and `severity:P2` on the other is a P2 incident, not urgent. Before,
+// the file gate and the lanes read each side alone and let such a PR hold a safety PR. `itemLabels`
+// maps each read item issue to its label names (the file gate and the lanes read it); unread facts
+// (null) give an empty map, so only the PR's own labels count.
+// `withItem` is that joined list; fileRank reads `incident` from it too, so a P2 incident ranks the same
+// whichever side carries the label.
+export const itemLabels = issues => new Map((issues ?? []).map(i => [i.number, names(i.labels)]));
+export const withItem = (prLabels, items, item) => [...names(prLabels), ...(items?.get(item) ?? [])];
+export const urgentWith = (prLabels, items, item) => urgent(withItem(prLabels, items, item));
+// The criteria a PR claims, ranges included ("#714 AC1–AC5" names AC1 to AC5).
+export function claimedIds(body) {
+  const ids = new Set(claimedCriteria(body));
+  const line = /Tiêu chí đạt\s*:\**\s*(.*)$/mu.exec(String(body ?? '').normalize('NFC'))?.[1] ?? '';
+  for (const m of line.matchAll(/\b(AC|TC)(\d+)\s*[–—-]\s*(?:AC|TC)?(\d+)\b/gu)) {
+    const [lo, hi] = [Number(m[2]), Number(m[3])];
+    if (hi >= lo && hi - lo < 50) for (let k = lo; k <= hi; k += 1) ids.add(`${m[1]}${k}`);
+  }
+  return ids;
+}
+// Item number → { pr: the first merged PR that names it, claimed: every criterion those PRs claim }.
+export function mergedItems(prs) {
+  const out = new Map();
+  if (!Array.isArray(prs)) throw new Error('danh sách PR đã merge không đọc được');
+  for (const p of [...prs].sort((a, b) => a.number - b.number)) {
+    const n = workRef(p.body);
+    if (!n) continue;
+    const e = out.get(n) ?? { pr: p.number, claimed: new Set() };
+    for (const id of claimedIds(p.body)) e.claimed.add(id);
+    out.set(n, e);
+  }
+  return out;
+}
+// Why an issue may not start by itself, or null.
+export function startBlock(issue, { merged = new Map(), hold = false, mergedKnown = true } = {}) {
+  const n = names(issue.labels);
+  if (serious(issue.labels)) return null;
+  if (!mergedKnown) return 'chưa đọc được PR đã merge';
+  const done = merged.get(issue.number);
+  if (done) {
+    const missing = issueCriteria(issue.body).filter(id => !done.claimed.has(id));
+    return missing.length ? `đã có PR #${done.pr} merge, còn ${missing.join(', ')} chưa có PR nhận; cần mở việc tiếp` : `đã có PR #${done.pr} merge, đủ tiêu chí; cần đóng issue`;
+  }
+  // The UI hold is about new screens and features; an incident or safety issue is neither.
+  if (hold && !drainExempt(issue.labels) && !n.some(l => uiHoldOpen.includes(l))) return 'đang giữ UI và tính năng mới';
+  return null;
+}
+
+// Open issues that matter to the quota: 7-week items and serious incidents. Throws on a failed issue
+// read. Each issue carries `startBlock` (part D); a failed merged-PR read blocks every non-incident start.
+// Codex r1 on #954: the merged history must be read whole (517 PRs on 28.11, past the old 300). A page
+// that reaches `mergedLimit` may hide older PRs, so it counts as unread (fail safe), never as complete.
+// `readMerged: false` skips that read for a caller that only keeps incidents, which it never blocks.
+export const mergedLimit = 5000;
+export function readMergedItems(gh, { limit = mergedLimit } = {}) {
+  const prs = gh.json(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', mergedBase, '--limit', String(limit), '--json', 'number,body']);
+  if (!Array.isArray(prs)) throw new Error('danh sách PR đã merge không đọc được');
+  if (prs.length >= limit) throw new Error(`có từ ${limit} PR đã merge, chưa đọc hết`);
+  return mergedItems(prs);
+}
+export function quotaIssues(gh, { hold = uiHold(), readMerged = true, limit = mergedLimit } = {}) {
   const read = label => gh.json(['issue', 'list', '--repo', repo, '--state', 'open', '--label', label, '--limit', '200', '--json', 'number,title,labels,body']);
   const byNumber = new Map();
-  for (const label of [label7w, 'incident']) for (const i of read(label) ?? []) byNumber.set(i.number, i);
-  return [...byNumber.values()];
+  for (const label of [label7w, 'incident', safetyLabel]) for (const i of read(label) ?? []) byNumber.set(i.number, i);
+  let merged = new Map();
+  let mergedKnown = true;
+  if (readMerged) { try { merged = readMergedItems(gh, { limit }); } catch { mergedKnown = false; } } else mergedKnown = false;
+  return [...byNumber.values()].map(i => ({ ...i, startBlock: startBlock(i, { merged, hold, mergedKnown }) }));
 }
 
 // Work units in priority order (turns are already sorted). One unit per `Việc: #N` (else per PR);
 // a unit is 7-week or an incident when any of its PRs or its item issue carries the label.
-// Issue-only units (7-week task issues with criteria, no open PR, not needs-owner) come after PRs.
+// Issue-only units (7-week task issues with criteria, no open PR, not needs-owner) come after PRs;
+// one with a `startBlock` (part D) is listed as not ready, with the reason, so it is never picked.
 export function workUnits({ turns, prs, issues }) {
+  const drain = drainState(prs);
   const prLabels = new Map((prs ?? []).map(p => [p.number, names(p.labels)]));
   const issueBy = new Map((issues ?? []).map(i => [i.number, i]));
   const units = new Map();
@@ -48,7 +160,7 @@ export function workUnits({ turns, prs, issues }) {
     u.prs.push(t.number);
     u.turns.push(t);
     u.plan7w ||= labels.includes(label7w);
-    u.incident ||= serious(labels.map(name => ({ name })));
+    u.incident ||= urgent(labels);
     units.set(key, u);
   }
   const out = [...units.values()].map(u => ({ ...u, ready: u.turns.some(t => t.turn !== 'hold') }));
@@ -56,8 +168,9 @@ export function workUnits({ turns, prs, issues }) {
   for (const i of issues ?? []) {
     const n = names(i.labels);
     if (named.has(i.number) || n.includes('needs-owner') || !issueCriteria(i.body).length) continue;
-    if (!n.includes(label7w) && !serious(i.labels)) continue;
-    out.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: serious(i.labels), area: 'feature', title: i.title, ready: true, start: true });
+    if (!n.includes(label7w) && !drainExempt(i.labels)) continue;
+    const block = i.startBlock ?? (drain.on && !drainExempt(i.labels) ? drainReason(drain) : null);
+    out.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: urgent(i.labels), area: 'feature', title: i.title, ready: !block, start: !block, ...(block ? { skip: block } : {}) });
   }
   return out;
 }
@@ -102,7 +215,7 @@ export function checkPrep(refs, units, { cap = planCap, need = min7w, min = plan
     const n = Number(m[2]);
     const u = m[1] === 'pr' ? units.find(x => x.prs.includes(n)) : units.find(x => x.item === n);
     if (!u) { reasons.push(`${ref} không có trong danh sách việc mở`); continue; }
-    if (!u.ready) { reasons.push(`${ref} đang giữ, chưa làm được`); continue; }
+    if (!u.ready) { reasons.push(`${ref} đang giữ${u.skip ? ` (${u.skip})` : ''}, chưa làm được`); continue; }
     if (picked.includes(u)) { reasons.push(`${ref} trùng việc ${u.key}`); continue; }
     picked.push(u);
   }
@@ -120,14 +233,22 @@ export function checkPrep(refs, units, { cap = planCap, need = min7w, min = plan
 }
 
 // The one list of the day: the morning list when it passes, else the machine's pick, with a note.
+// Part D: issues that may not start by themselves are named in the note, with the reason.
+export const skipNote = units => {
+  const skipped = units.filter(u => u.skip);
+  if (!skipped.length) return '';
+  const shown = skipped.slice(0, 5).map(u => `#${u.item} (${u.skip})`).join(', ');
+  return ` Không mở việc mới: ${shown}${skipped.length > 5 ? ` và ${skipped.length - 5} việc khác` : ''}.`;
+};
 export function dayList({ units, comments, date }) {
   const prep = prepRefs(comments, date);
+  const skipped = skipNote(units);
   if (prep) {
     const c = checkPrep(prep.refs, units);
-    if (c.ok) return { source: 'prep', note: 'Theo danh sách chuẩn bị buổi sáng.', ...c };
-    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.`, ...pickPlan(units) };
+    if (c.ok) return { source: 'prep', note: `Theo danh sách chuẩn bị buổi sáng.${skipped}`, ...c };
+    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.${skipped}`, ...pickPlan(units) };
   }
-  return { source: 'machine', note: 'Chưa có danh sách buổi sáng; máy chọn theo cùng luật.', ...pickPlan(units) };
+  return { source: 'machine', note: `Chưa có danh sách buổi sáng; máy chọn theo cùng luật.${skipped}`, ...pickPlan(units) };
 }
 
 // What is recorded in the day state (L11: fixed at plan time).
@@ -144,7 +265,8 @@ if (isMain(import.meta.url)) {
   try {
     const gh = makeGh();
     const prs = gh.openPrs();
-    const units = workUnits({ turns: turnsFor(prs, { baseFiles: gh.compareFiles }), prs, issues: quotaIssues(gh) });
+    const issues = quotaIssues(gh);
+    const units = workUnits({ turns: turnsFor(prs, { baseFiles: gh.compareFiles, issues }), prs, issues });
     const r = checkPrep(String(process.argv[at + 1] ?? '').split(',').filter(Boolean), units);
     process.stdout.write(`${JSON.stringify({ ok: r.ok, reasons: r.reasons, plan7w: r.items?.filter(u => u.plan7w).map(u => u.key), want: r.want })}\n`);
     process.exitCode = r.ok ? 0 : 3;
