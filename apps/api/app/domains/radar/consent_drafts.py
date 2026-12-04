@@ -30,9 +30,16 @@ SENTENCE_KEYS = (
     "recipient-decline",  # one-field invite page, leaving without answering (B)
 )
 
+# Served only once approved; the screens work without them. "recipient-body" (AV1) points at B's
+# own weekly box, so the page shows it only together with that box. "recipient-body-no-box" is
+# AP2 sentence 7 word for word ("not stored"), for the page without the box (switch off, sender
+# out of room, weekly sentences missing). It is pending under this id: the owner approves it here,
+# never a code default. Until then the page shows no explanation line rather than a wrong one.
+OPTIONAL_KEYS = ("recipient-body-no-box",)
+
 
 def invite_first_sentences() -> dict[str, str] | None:
-    """Every approved sentence by key, or None while any of them is still pending."""
+    """Every approved sentence by key, or None while any required one is still pending."""
 
     found: dict[str, str] = {}
     for key in SENTENCE_KEYS:
@@ -40,4 +47,8 @@ def invite_first_sentences() -> dict[str, str] | None:
         if text is None:
             return None
         found[key] = text
+    for key in OPTIONAL_KEYS:
+        text = approved_copy(f"{PREFIX}{key}")
+        if text is not None:
+            found[key] = text
     return found

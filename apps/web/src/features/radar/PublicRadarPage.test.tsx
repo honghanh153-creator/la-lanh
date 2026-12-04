@@ -94,6 +94,28 @@ describe("PublicRadarPage", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
   });
 
+  // Codex auto-1 on #830: the AV1 line ("Thân bài." here) points at the weekly box, so it never shows without that box.
+  // Without the box the page shows AP2's "not stored" line once approved under its own id ("Không lưu." here), else no line.
+  it.each([
+    ["the weekly switch is off", { weekly: false, weekly_sentences: {} }, true],
+    ["the sender has no room left", { weekly: true, weekly_sentences: { "recipient-optin": WEEKLY_OPTIN } }, false],
+    ["the box sentence is missing", { weekly: true, weekly_sentences: {} }, true],
+    ["the server has no weekly fields", {}, true],
+  ])("never shows the line about the box when %s", async (_, weekly, offer) => {
+    for (const noBox of [undefined, "Không lưu."]) {
+      vi.mocked(getPublicRadarInvite).mockResolvedValue({ ...invite, weekly_offer: offer });
+      const sentences = noBox ? { ...ONE_FIELD.sentences, "recipient-body-no-box": noBox } : ONE_FIELD.sentences;
+      vi.mocked(getRadarConsentOptions).mockResolvedValue({ ...ONE_FIELD, sentences, ...weekly });
+      const view = renderInvite();
+
+      expect(await screen.findByRole("heading", { name: "Tiêu đề." })).toBeInTheDocument();
+      expect(screen.queryByText("Thân bài.")).not.toBeInTheDocument();
+      if (noBox) expect(screen.getByText(noBox)).toBeInTheDocument();
+      expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+      view.unmount();
+    }
+  });
+
   // Owner AR1 (21.11.2026): the recipient's own weekly box, word for word, separate and unticked; only a tick keeps the date.
   it.each([
     [false, false],
@@ -102,7 +124,7 @@ describe("PublicRadarPage", () => {
     vi.mocked(getPublicRadarInvite).mockResolvedValue({ ...invite, weekly_offer: true });
     vi.mocked(getRadarConsentOptions).mockResolvedValue({
       invite_first: true,
-      sentences: { "recipient-heading": "Tiêu đề.", "recipient-body": "Thân bài.", "recipient-consent": "Câu đồng ý.", "recipient-decline": "Câu từ chối." },
+      sentences: { "recipient-heading": "Tiêu đề.", "recipient-body": "Thân bài.", "recipient-body-no-box": "Không lưu.", "recipient-consent": "Câu đồng ý.", "recipient-decline": "Câu từ chối." },
       authorized_input_version: "radar-authorized-input-v2",
       date_consent_version: "radar-pair-date-v1",
       weekly: true,
@@ -113,6 +135,9 @@ describe("PublicRadarPage", () => {
     renderInvite();
 
     const box = await screen.findByRole("checkbox", { name: WEEKLY_OPTIN });
+    // With the box on the page, the AV1 line that points at it shows, and the "not stored" line does not.
+    expect(screen.getByText("Thân bài.")).toBeInTheDocument();
+    expect(screen.queryByText("Không lưu.")).not.toBeInTheDocument();
     expect(box).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Câu đồng ý." })).not.toBeChecked();
     await user.type(screen.getByLabelText("Ngày sinh của bạn — ngày"), "21");

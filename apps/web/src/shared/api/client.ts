@@ -259,7 +259,7 @@ export type RadarCardLink = { id: string; status: "active" | "revoked" | "expire
 export type PublicRadarCard = { version: string; context: string; tier: string; line: string; initial?: string | null };
 export type RadarInviteFirstSentence =
   | "owner-invite-heading" | "owner-invite-body" | "owner-attest-label" | "owner-attest-help"
-  | "owner-date-only-storage" | "recipient-heading" | "recipient-body" | "recipient-consent" | "recipient-decline";
+  | "owner-date-only-storage" | "recipient-heading" | "recipient-body" | "recipient-body-no-box" | "recipient-consent" | "recipient-decline";
 /** What a link holder sees: never the private label the sender set (issue #95). */
 export type PublicRadarInvite = {
   request_id: string;

@@ -15098,6 +15098,12 @@
    "digest": "832cb14b8ec2f2e42f8fad57134fa4830c60e3147f0a0be3f033f96c59d25a3a"
   },
   {
+   "id": "privacy.radar.invite-first.recipient-body-no-box",
+   "category": "privacy",
+   "text": "Bạn chỉ cần nhập ngày sinh của mình. Lá dùng nó cho đúng lần xem này, không lưu lại và không gửi cho người mời.",
+   "status": "pending"
+  },
+  {
    "id": "privacy.radar.invite-first.recipient-consent",
    "category": "privacy",
    "text": "Tôi đồng ý dùng ngày sinh của mình để Lá xem lần này. Tôi và người mời cùng nhận bản đọc, giữ 30 ngày. Tôi rút lại được bất cứ lúc nào.",

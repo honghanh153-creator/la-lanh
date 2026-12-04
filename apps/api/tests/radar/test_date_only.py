@@ -22,7 +22,7 @@ from app.config import Settings
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import CalculationConfig, ChartInput
 from app.domains.birth.service import date_only_reduction
-from app.domains.content.copy_approval import load_registry
+from app.domains.content.copy_approval import copy_digest, load_registry
 from app.domains.radar import consent_drafts
 from app.domains.radar import reading as radar
 from app.domains.radar.reading import build_radar_reading
@@ -151,6 +151,37 @@ def test_invite_first_serves_the_owner_approved_sentences(monkeypatch: pytest.Mo
         assert (entry.status, entry.approver, entry.date) == ("approved", "owner", "2026-11-21")
     monkeypatch.setattr(consent_drafts, "approved_copy", lambda entry_id: None)
     assert consent_drafts.invite_first_sentences() is None
+
+
+def test_no_box_sentence_is_ap2_word_for_word_and_served_only_once_approved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex auto-1 on #830: AV1's line points at B's weekly box, so the page without that box
+    needs AP2 sentence 7 ("not stored"). It is the exact AP2 text (same digest as the 21.11
+    owner-approved entry), pending under its own id, and never served before the owner approves."""
+
+    entry = load_registry()[f"{consent_drafts.PREFIX}recipient-body-no-box"]
+    assert (entry.category, entry.status, entry.approver, entry.date, entry.digest) == (
+        "privacy",
+        "pending",
+        None,
+        None,
+        None,
+    )
+    assert copy_digest(entry.text) == (
+        "28edceb77199f3fdd0cbe94118fb9b1088917d78c213a6594280f96c65a1a507"
+    )
+    sentences = consent_drafts.invite_first_sentences()
+    assert sentences is not None and "recipient-body-no-box" not in sentences
+    # Once approved it is served next to the required sentences, and its absence never closes them.
+    real = consent_drafts.approved_copy
+    monkeypatch.setattr(
+        consent_drafts,
+        "approved_copy",
+        lambda entry_id: entry.text if entry_id == entry.id else real(entry_id),
+    )
+    served = consent_drafts.invite_first_sentences()
+    assert served is not None and served["recipient-body-no-box"] == entry.text
 
 
 def test_release_defaults_follow_ap2_aq1_and_at1() -> None:
