@@ -18,6 +18,7 @@ import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './col
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
 import { afterDecision, disputeView, settleDisputes } from './collab-disagree.mjs';
 import { isMain } from './is-main.mjs';
+import { secondReviewProblem } from './codex-fallback.mjs';
 import { activeReservation, followHead, releaseReservation, reserve } from './collab-reservation.mjs';
 import { cleanRelease, probeView } from './collab-merge-probe.mjs';
 
@@ -102,6 +103,8 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   // the label and never permits a merge. Every other purpose holds here as before.
   const ownerHeld = labels.includes('needs-owner');
   if (ownerHeld && purpose !== 'review') return out('hold', 'needs-owner');
+  // L68: held during Codex fallback; the tick removes the label when Claude is back.
+  if (labels.includes('cho-claude')) return out('hold', 'chờ Claude quay lại (chế độ chuyển sang Codex)');
   const deletion = deletionProblem(pr);
   if (deletion) return out('hold', deletion);
   // L25: an open dispute holds the PR; after a decision only a newer check and review count.
@@ -133,6 +136,9 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   if (!last || last.sha !== head) return out('codex-review', last ? `verdict cuối cho ${last.sha.slice(0, 7)}` : 'chưa có verdict');
   if (last.verdict === 'REQUEST_CHANGES') return out('claude-fix', 'REQUEST_CHANGES @ head');
   if (state.stale) return out('codex-review', `review lại: ${clean(state.stale, 200)}`);
+  // L69: a PR Codex fixed needs a second critic that is not Codex before it merges.
+  const second = secondReviewProblem(pr);
+  if (second) return out(second.turn, second.reason);
   return out('merge', 'APPROVE @ head');
 }
 
@@ -395,7 +401,7 @@ export function independentWait(agents, nowMs) {
   return { reason: `${waitIndependent}: Codex chưa dùng được${state.codex?.until ? ` tới ${state.codex.until}` : ''}`, until: state.codex?.until ?? null };
 }
 
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {} } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, fallback = null } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -750,6 +756,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         drain: buffer.drain ?? null,
         idleRuns,
       }), {});
+      // L68: in Codex fallback one claude-fix turn goes to Codex; outside it the hold labels come off.
+      if (fallback && !late()) {
+        try { const r = fallback({ turns: leftTurns, prs: left }); if (r) log(`fallback: ${JSON.stringify(r)}`); }
+        catch (error) { log(`fallback failed: ${clean(error.message, 200)}`); }
+      }
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {
         try {
           alert(`collab tick chạy không ${idleRuns} lượt liền (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): plan không còn PR nào để làm, ${buffer.drain?.on ? `${drainReason(buffer.drain)}: không bổ sung việc mới, Claude sửa tiếp PR đang mở` : 'cần bổ sung việc từ backlog'}`);
