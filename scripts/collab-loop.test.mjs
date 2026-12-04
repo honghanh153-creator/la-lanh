@@ -3073,7 +3073,7 @@ test('#949 r6 (F6): status and report read drops without writing state', () => {
   assert.deepEqual(drops.prs, [81]);
   const source = readFileSync(new URL('./collab-turn.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes('const drops = dropSet(plan, prs, null, readJson(dayStatePath('), 'planTurns passes no day path');
-  assert.ok(source.includes('replan({ gh, plan, dayPath, day, date: now.date, write })'), 'the tick replans with its fenced writer');
+  assert.ok(source.includes('replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write })'), 'the tick replans with its fenced writer');
   assert.ok(source.includes('if (error instanceof StateWriteError) throw error; log(`replan failed'), 'a write that did not land is not swallowed');
 });
 
@@ -3234,4 +3234,76 @@ test('review r6 (F3): the locked count keeps fields another writer changed or re
   assert.equal(after.codexRuns, 4, 'counted once');
   assert.equal(after.note, 'new', 'the stale field is not restored');
   assert.equal('drop' in after, false, 'a removed field is not brought back');
+});
+
+// ---- NIGHT-1 wiring (04.12.2026, Codex census night-callers-census-2255): the plan gate and the tick's
+// late, reservation and top-up paths follow the recorded owner overnight order; check and review already did.
+// Synthetic order and dates only; frozen clock with matching nowMs.
+const NIGHT_ORDER = { quote: 'Chạy đến 07:00 (lời giả trong test)', from: '2026-12-04T15:55:21.430Z', until: '2026-12-05T00:00:00.000Z' };
+const vnAt = (date, hour, minute) => ({ date, hour, minute, ms: Date.parse(`${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+07:00`) });
+const dayPlan = date => ({ authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `${trust.agentMarker} daily-plan date=${date} -->` });
+const ownerReply = (body, createdAt) => ({ authorAssociation: 'OWNER', createdAt, body });
+
+test('NIGHT-1 plan gate: without an order R9 is unchanged; with one the plan that ran continues, never a new plan, Giữ still holds', () => {
+  const p4 = dayPlan('2026-12-04');
+  const t2340 = vnAt('2026-12-04', 23, 40); const t0005 = vnAt('2026-12-05', 0, 5); const t0700 = vnAt('2026-12-05', 7, 0);
+  assert.equal(planState(t2340, [p4]).state, 'closed', '23:40 without order: closed');
+  assert.deepEqual([planState(t2340, [p4], { night: true }).state, planState(t2340, [p4], { night: true }).reason, planState(t2340, [p4], { night: true }).planDate], ['open', 'night-order', '2026-12-04']);
+  assert.equal(planState(t0005, [p4]).state, 'closed', '00:05 without order: closed');
+  assert.deepEqual([planState(t0005, [p4], { night: true }).state, planState(t0005, [p4], { night: true }).planDate], ['open', '2026-12-04'], '00:05: yesterday\'s plan continues');
+  assert.deepEqual([planState(t0005, [], { night: true }).state, planState(t0005, [], { night: true }).reason], ['closed', 'night-no-plan'], 'no plan to continue: closed, not not-made');
+  assert.equal(planState(t0005, [dayPlan('2026-12-05')], { night: true }).state, 'closed', 'a plan dated today is not yesterday\'s plan');
+  assert.equal(planState(t0005, [p4, ownerReply('Giữ', '2026-12-04T10:00:00Z')], { night: true }).state, 'held');
+  assert.equal(planState(t0005, [p4, ownerReply('Giữ', '2026-12-04T17:01:00Z')], { night: true }).state, 'held', 'a Giữ after midnight holds');
+  assert.deepEqual(planState(t0005, [p4, ownerReply('Bỏ #5', '2026-12-04T17:01:00Z')], { night: true }).dropped, [5]);
+  assert.equal(planState(t0700, [p4], { night: false }).state, 'not-made', '07:00: normal day, today\'s plan is made as usual');
+  assert.equal(planState(vnAt('2026-12-04', 15, 0), [p4], { night: true }).planDate, undefined, 'day hours are not changed by an order');
+});
+
+test('NIGHT-1 tick late: 23:40/00:05 open only with an active order; 06:59 refused (under 20 min left); 07:00 is normal R9; bad orders closed', async () => {
+  const { tickLate, orderStartReserveMs } = await import('./collab-turn.mjs');
+  const late = (t, order) => tickLate({ time: () => t, nowMs: t.ms, order });
+  const t2340 = vnAt('2026-12-04', 23, 40); const t0005 = vnAt('2026-12-05', 0, 5); const t0645 = vnAt('2026-12-05', 6, 45); const t0659 = vnAt('2026-12-05', 6, 59); const t0700 = vnAt('2026-12-05', 7, 0);
+  assert.equal(orderStartReserveMs, 20 * 60000);
+  assert.deepEqual([late(t2340, null), late(t2340, NIGHT_ORDER)], [true, false]);
+  assert.deepEqual([late(t0005, null), late(t0005, NIGHT_ORDER)], [true, false]);
+  assert.equal(late(vnAt('2026-12-05', 6, 39), NIGHT_ORDER), false, '21 min left: may start');
+  assert.deepEqual([late(t0645, NIGHT_ORDER), late(t0659, NIGHT_ORDER)], [true, true], 'under 20 min before the order ends: nothing new starts');
+  assert.equal(late(t0700, NIGHT_ORDER), false, '07:00: the order ended (end exclusive) and R9 day hours are open');
+  assert.equal(late(vnAt('2026-12-05', 8, 0), null), false, 'day hours without order unchanged');
+  for (const bad of [{ ...NIGHT_ORDER, quote: '' }, { ...NIGHT_ORDER, quote: '-- agent' }, { ...NIGHT_ORDER, from: '2026-12-05T00:00:00Z', until: '2026-12-05T06:00:00Z' }, { ...NIGHT_ORDER, until: '2026-12-04T16:00:00Z' }, { ...NIGHT_ORDER, until: '2026-12-06T00:00:00Z' }, { ...NIGHT_ORDER, from: 'x' }, {}])
+    assert.deepEqual([late(t2340, bad), late(t0005, bad)], [true, true], JSON.stringify(bad));
+});
+
+test('NIGHT-1 caller: a scheduled tick at 00:05 under the order works yesterday\'s plan once, counts quota on the actual day, makes no plan', async () => {
+  // Frozen night clock: a lease another test took at the real time must not stand in for this round.
+  const { leasePath } = await import('./collab-agents.mjs');
+  const p4 = dayPlan('2026-12-04');
+  const ghWith = (open, comments) => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments } });
+  const run = ({ t, order, comments = [p4], open = [pr({ number: 1, comments: [check(A)] })] }) => {
+    rmSync(leasePath(), { force: true });
+    const started = [];
+    const gh = ghWith(open, comments);
+    const result = tick({ gh, clock: () => t, nowMs: () => t.ms, overnight: () => order, merge: () => ({}), review: n => { started.push(n); return { status: 'posted' }; } });
+    return { result, started, comments: gh.calls.filter(c => c[0] === 'comment') };
+  };
+  const t0005 = vnAt('2026-12-05', 0, 5);
+  const without = run({ t: t0005, order: null });
+  assert.deepEqual([without.result.status, without.started], ['closed', []]);
+  const withOrder = run({ t: t0005, order: NIGHT_ORDER });
+  assert.deepEqual([withOrder.result.status, withOrder.started], ['ran', [1]], 'one review, no duplicate');
+  assert.equal(withOrder.comments.some(c => String(c[3]).includes('daily-plan date=2026-12-05')), false, 'no plan made at night');
+  const noPlan = run({ t: t0005, order: NIGHT_ORDER, comments: [] });
+  assert.deepEqual([noPlan.result.status, noPlan.started, noPlan.comments.length], ['closed', [], 0], 'nothing to continue: closed, no plan posted');
+  const held = run({ t: t0005, order: NIGHT_ORDER, comments: [p4, ownerReply('Giữ', '2026-12-04T17:01:00Z')] });
+  assert.deepEqual([held.result.status, held.started], ['held', []]);
+  // Quota on the actual day: today (05.12) at its cap stops the review; yesterday's file is not read for it.
+  trust.writeJson(trust.dayStatePath('2026-12-05'), { codexRuns: trust.dayCap({}) });
+  const capped = run({ t: vnAt('2026-12-05', 0, 15), order: NIGHT_ORDER });
+  assert.deepEqual(capped.started, [], 'actual day at cap: no review');
+  rmSync(trust.dayStatePath('2026-12-05'), { force: true });
+  const late = run({ t: vnAt('2026-12-05', 6, 45), order: NIGHT_ORDER, comments: [p4] });
+  assert.deepEqual(late.started, [], 'under 20 min before 07:00: no review starts');
+  const at2340 = run({ t: vnAt('2026-12-04', 23, 40), order: NIGHT_ORDER });
+  assert.deepEqual([at2340.result.status, at2340.started], ['ran', [1]], '23:40 under the order: today\'s plan continues');
 });
