@@ -1,6 +1,7 @@
 // launchd entry for the collab safety net: one tick (plan, owner gate, merges, Codex reviews).
 // Kept apart from collab-turn.mjs because codex-review.mjs imports collab-turn.mjs.
 import { execFileSync } from 'node:child_process';
+import { antiDispatchStep, readSwitch } from './collab-anti-dispatch.mjs';
 import { runReview } from './codex-review.mjs';
 import { dailyReceiptAudit, runMerge } from './collab-merge.mjs';
 import { ciCheck, heavyJobFree, runCheckInClone } from './collab-check.mjs';
@@ -72,6 +73,9 @@ export function runTick(gh = makeGh(), preflight = () => missingTools(), { run =
       try { incidentAlert(pr, result, text => opsAlert(gh, text, incidentPreflightSubject)); } catch {}
       return result;
     }, heavyFree: () => heavyJobFree(), board, check: (n, o) => runCheckInClone(n, { ...o, gh }), ciStatus: head => ciCheck(gh, head), review: (n, o) => runReview(n, { ...o, gh }), merge: n => runMerge(n, { gh }), alert: text => opsAlert(gh, text),
+    // #1075 r1: no transport is loaded here. The old Antigravity bridge is not an admitted route; a native
+    // adapter would come by its own reviewed PR. Until then every round is blocked with the gate named.
+    anti: (part, prs, o) => antiDispatchStep({ part, prs, switchOn: readSwitch(), transport: null, ...o }),
     watchdog: () => {
       try { alertMissed({ beats: readBeats(), issues: ghIssues(gh.raw) }); } catch {}
       // P1-B: once a day, any merge of the last 24 hours without signed evidence opens an ops alert.

@@ -3433,3 +3433,80 @@ test('ACK-1 caller: every tick sweeps the task clock with the live PR claims; an
     assert.ok(task.warned.pickup);
   } finally { rmSync(taskClockPath(), { force: true }); }
 });
+
+test('ANTI-A/C caller: the tick puts only Claude\'s fixes in Claude\'s queue; an Anti PR goes to Anti\'s part, blocked; an unknown writer is held; the read view shows each part', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { queueView } = await import('./collab-queue-view.mjs');
+  rmSync(leasePath(), { force: true });
+  const date = '2026-11-19';
+  const inFix = [check(A), owner(`Review verdict: REQUEST_CHANGES @ ${A}`)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/950-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), comments: inFix }),
+    pr({ number: 403, headRefName: 'agent/claude/y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Anti'), comments: inFix }),
+  ];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.items.map(i => i.number), [401], 'Claude\'s queue: only Claude\'s PR');
+  assert.deepEqual(queue.writers.anti.items.map(i => i.number), [402]);
+  assert.ok(queue.writers.anti.blocked, 'Anti\'s fix is blocked, not handed to Claude');
+  assert.deepEqual(queue.writers.unknown.items.map(i => i.number), [403], 'conflicting writer: held');
+  assert.deepEqual(queueView(queue, 'anti').items.map(i => i.number), [402]);
+  assert.deepEqual(queueView(queue, 'claude').items.map(i => i.number), [401]);
+  assert.ok(queueView(queue, 'anti').blocked);
+});
+
+test('ANTI-C caller: the tick hands Anti\'s part to the dispatch step; default gates block it by name; with the run gates present it opens one job for the Anti PR only, on the live head, with sealed findings', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep, gates } = await import('./collab-anti-dispatch.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), requestChanges(A)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/1071-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/a.md' }], comments: inFix }),
+  ];
+  const queue = () => JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  const { readClaim, releasePr } = await import('./collab-pr-claim.mjs');
+  const run = anti => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), ...(anti ? { anti } : {}) }); };
+  run(null);
+  assert.deepEqual(queue().writers.anti.dispatch, { status: 'off' }, 'no dispatch step wired: off');
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => A };
+  run((part, prs, o) => antiDispatchStep({ part, prs, ...o, ...fakeJob }));
+  assert.deepEqual(queue().writers.anti.dispatch.missing, [gates.switch, gates.adapter, gates.publish]);
+  assert.equal(opened.length, 0);
+  let headSeen = null;
+  run((part, prs, o) => { headSeen = o?.headOf; return antiDispatchStep({ part, prs, ...o, switchOn: true, transport: { start: () => '', read: () => null }, ...fakeJob }); });
+  assert.equal(typeof headSeen, 'function', 'the tick passes the live head reader');
+  assert.deepEqual(opened.map(o => [o.issue, o.slug]), [[402, 'fix-pr402']], JSON.stringify(queue().writers.anti));
+  assert.deepEqual(opened[0].scope, ['docs/product/a.md']);
+  assert.deepEqual(queue().items.map(i => i.number), [401]);
+  assert.equal(opened[0].base, A);
+  assert.match(opened[0].task, /Review verdict: REQUEST_CHANGES/);
+  assert.equal(readClaim(402)?.session, 'anti-dispatch', 'the dispatcher holds the Anti PR');
+  releasePr(402, { session: 'anti-dispatch' });
+});
+
+test('ANTI-C caller P1-B: the tick hands the dispatch step its closing window and its lease epoch; after 23:35 no Anti job starts', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep } = await import('./collab-anti-dispatch.mjs');
+  const { readClaim } = await import('./collab-pr-claim.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), requestChanges(A)];
+  const open = [pr({ number: 403, headRefName: 'agent/anti/1071-y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/b.md' }], comments: inFix })];
+  const seen = [];
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => A, switchOn: true, transport: { start: () => '', read: () => null } };
+  const run = (hour, minute) => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), anti: (part, prs, o) => { seen.push({ late: o.late, epoch: o.epoch }); return antiDispatchStep({ part, prs, ...o, ...fakeJob }); } }); };
+  run(11, 5);
+  assert.equal(seen.at(-1).late, false, 'the open window reaches the dispatch step as not late');
+  assert.ok(Number.isInteger(seen.at(-1).epoch), 'the round\'s lease epoch reaches the dispatch step');
+  assert.deepEqual(opened.map(o => o.issue), [403]);
+  const { releasePr } = await import('./collab-pr-claim.mjs');
+  releasePr(403, { session: 'anti-dispatch' });
+  // After 23:35 the round either stops before the step or hands it late: no claim, no new job.
+  const calls = seen.length;
+  run(23, 40);
+  assert.ok(seen.length === calls || seen.at(-1).late === true, JSON.stringify(seen.at(-1)));
+  assert.deepEqual([opened.length, readClaim(403)], [1, null], 'no claim and no job after 23:35');
+});
