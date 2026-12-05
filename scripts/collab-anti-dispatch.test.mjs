@@ -233,3 +233,48 @@ test('ANTI-C integration: the PR head moves after Anti is asked: the host does n
   assert.equal(plainGit(repo, ['branch', '--list', 'agent/anti/*']).includes('1602'), true, 'the job branch is kept (never deleted) but holds no new commit');
   assert.equal(plainGit(repo, ['rev-parse', 'agent/anti/1602-fix-pr1602']).trim(), head);
 });
+
+test('ANTI-C fetch (root finding on 70acc3a0): the pinned fetch allows only https from the pinned URL into its own ref; a wrong origin or a URL rewrite refuses before any fetch', async () => {
+  const { fetchPrHead, fetchRef, pinnedRemote } = await import('./collab-anti-dispatch.mjs');
+  const { repo } = await import('./collab-trust.mjs');
+  assert.equal(pinnedRemote, `https://github.com/${repo}.git`);
+  const { repo: dir, head } = synthRepo('x\n');
+  // The bug: trustedGit forbids every protocol, so a plain fetch through it can never work.
+  const bare = mkdtempSync(join(tmpdir(), 'anti-dispatch-bare-'));
+  plainGit(bare, ['init', '-q', '--bare']);
+  assert.throws(() => trustedGit(['fetch', '-q', `file://${bare}`], { cwd: dir }), 'protocol.allow=never blocks the old default');
+  const seen = [];
+  const record = (fake = {}) => (args, o) => {
+    seen.push(args);
+    if (args.includes('fetch')) { plainGit(dir, ['update-ref', fetchRef(1071), head]); return ''; }
+    if (fake[args[0]]) return fake[args[0]](args, o);
+    return trustedGit(args, o);
+  };
+  // Wrong origin: refused before any fetch.
+  plainGit(dir, ['remote', 'add', 'origin', 'https://example.invalid/other.git']);
+  seen.length = 0;
+  assert.throws(() => fetchPrHead(dir, 1071, { git: record() }), /origin/);
+  assert.equal(seen.some(a => a.includes('fetch')), false);
+  // Pinned origin, but a URL rewrite in the repo config: refused before any fetch.
+  plainGit(dir, ['remote', 'set-url', 'origin', pinnedRemote]);
+  plainGit(dir, ['config', `url.https://example.invalid/.insteadOf`, 'https://github.com/']);
+  seen.length = 0;
+  assert.throws(() => fetchPrHead(dir, 1071, { git: record() }), /origin|insteadOf/);
+  assert.equal(seen.some(a => a.includes('fetch')), false);
+  plainGit(dir, ['config', '--unset', `url.https://example.invalid/.insteadOf`]);
+  plainGit(dir, ['config', `url.https://example.invalid/.pushInsteadOf`, 'https://github.com/']);
+  seen.length = 0;
+  assert.throws(() => fetchPrHead(dir, 1071, { git: record() }), /insteadOf/, 'a push rewrite is refused too');
+  assert.equal(seen.some(a => a.includes('fetch')), false);
+  plainGit(dir, ['config', '--unset', `url.https://example.invalid/.pushInsteadOf`]);
+  // Clean: one fetch from the pinned URL, https only, credentials blanked, only its own ref; returns the SHA.
+  seen.length = 0;
+  assert.equal(fetchPrHead(dir, 1071, { git: record() }), head);
+  const fetch = seen.find(a => a.includes('fetch'));
+  assert.deepEqual(fetch, ['-c', 'protocol.https.allow=always', '-c', 'credential.helper=', 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', pinnedRemote, `+refs/pull/1071/head:${fetchRef(1071)}`]);
+  assert.equal(fetch.filter(x => /^protocol\./.test(x)).length, 1, 'no other protocol is opened');
+  assert.throws(() => fetchPrHead(dir, 0, { git: record() }));
+  // The dispatcher uses it by default.
+  const src = readFileSync(new URL('./collab-anti-dispatch.mjs', import.meta.url), 'utf8');
+  assert.match(src, /fetchHead = \(root, n\) => fetchPrHead\(root, n\)/);
+});

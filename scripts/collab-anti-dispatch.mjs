@@ -32,7 +32,7 @@ import { implementerOf } from './collab-agents.mjs';
 import { openJob, readJob, stepJob, taskChars } from './collab-anti-job.mjs';
 import { trustedGit } from './collab-anti-patch.mjs';
 import { claimPr, readClaim, releasePr } from './collab-pr-claim.mjs';
-import { clean, parseVerdictSeal, readJson, sealValid, stateDir, trustedComments } from './collab-trust.mjs';
+import { clean, parseVerdictSeal, readJson, repo, sealValid, stateDir, trustedComments } from './collab-trust.mjs';
 
 export const dispatchSession = 'anti-dispatch';
 export const switchPath = (home = stateDir) => join(home, 'state', 'anti-dispatch.json');
@@ -93,6 +93,25 @@ export function antiFixBrief(item, pr, { valid } = {}) {
   return { ok: true, issue: item.number, slug: `fix-pr${item.number}`, scope: files, task, base: item.head };
 }
 
+// The PR head fetch (#1075 root finding: trustedGit sets protocol.allow=never, so the old default could
+// never fetch over HTTPS). Narrow and pinned: the clone's origin must be exactly this repository and no
+// URL rewrite (insteadOf) may be configured; the fetch names the pinned URL itself (not a remote name),
+// allows only https for this one call, blanks credential helpers, writes only its own ref, and returns
+// the SHA it got. Nothing else is opened: no other protocol, remote or refspec.
+export const pinnedRemote = `https://github.com/${repo}.git`;
+export const fetchRef = n => `refs/la-lanh/anti-dispatch/pr-${n}`;
+export function fetchPrHead(root, n, { git = trustedGit } = {}) {
+  if (!Number.isInteger(n) || n < 1) throw new Error('số PR không hợp lệ');
+  const origin = git(['remote', 'get-url', 'origin'], { cwd: root }).trim();
+  if (origin !== pinnedRemote) throw new Error('origin không phải repo đã ghim');
+  let rewrites = '';
+  // `git config --get-regexp` exits 1 when nothing matches; any other failure is a refusal.
+  try { rewrites = git(['config', '--get-regexp', '^url\\..*\\.(insteadof|pushinsteadof)$'], { cwd: root }).trim(); } catch (error) { if (error?.status !== 1) throw new Error('không đọc được cấu hình repo'); }
+  if (rewrites) throw new Error('repo có cấu hình đổi URL (insteadOf)');
+  git(['-c', 'protocol.https.allow=always', '-c', 'credential.helper=', 'fetch', '-q', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', pinnedRemote, `+refs/pull/${n}/head:${fetchRef(n)}`], { cwd: root, timeout: 60000 });
+  return git(['rev-parse', '--verify', `${fetchRef(n)}^{commit}`], { cwd: root }).trim();
+}
+
 const ownClaim = n => readClaim(n)?.session === dispatchSession;
 const release = n => { try { return releasePr(n, { session: dispatchSession }); } catch { return { ok: false }; } };
 
@@ -102,11 +121,7 @@ const release = n => { try { return releasePr(n, { session: dispatchSession }); 
 export function antiDispatchStep({ part = [], prs = [], switchOn = false, transport = null, publication = false, home = stateDir,
   headOf = () => null, job = readJob, open = openJob, step = stepJob, claim = claimPr, valid,
   repoRoot = () => trustedGit(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }).trim(),
-  fetchHead = (root, n) => {
-    const ref = `refs/la-lanh/anti-dispatch/pr-${n}`;
-    trustedGit(['fetch', '-q', '--no-tags', 'origin', `+refs/pull/${n}/head:${ref}`], { cwd: root, timeout: 60000 });
-    return trustedGit(['rev-parse', '--verify', `${ref}^{commit}`], { cwd: root }).trim();
-  } } = {}) {
+  fetchHead = (root, n) => fetchPrHead(root, n) } = {}) {
   const missing = missingGates({ switchOn, transport, publication });
   if (missing.run.length) return { status: 'blocked', missing: [...missing.run, ...missing.publish], items: part.length };
   const liveHead = n => { try { const h = headOf(n); return isSha(h) ? h : null; } catch { return null; } };
