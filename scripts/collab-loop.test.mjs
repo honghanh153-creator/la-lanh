@@ -3433,3 +3433,56 @@ test('ACK-1 caller: every tick sweeps the task clock with the live PR claims; an
     assert.ok(task.warned.pickup);
   } finally { rmSync(taskClockPath(), { force: true }); }
 });
+
+test('CTRL-1 caller: the tick hands the round\'s facts to the control step once a round; an unchanged round makes no second Codex call; OFF without a capability receipt', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const { runControl } = await import('./collab-codex-control.mjs');
+  const date = '2026-11-19';
+  const path = join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+  const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+  trust.writeJson(taskClockPath(), { tasks: { 'CQ-3': { recipient: 'writer-1', dispatchedAt, pr: 392, events: [], warned: {} } } });
+  const codexCalls = [];
+  const control = (facts, o) => runControl(facts, { ...o, path, date, window: { open: true }, gate: () => ({ on: true }),
+    count: () => ({ status: 'counted', path: 'x' }), refund: () => ({}),
+    codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [{ ref: 'task:CQ-3', action: 'nudge', reason: 'Cần commit đầu.' }] } }; } });
+  const run = () => { rmSync(leasePath(), { force: true }); return tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), control }); };
+  try {
+    run();
+    const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+    assert.equal(queue.control?.status, 'ok', JSON.stringify(queue.control));
+    assert.deepEqual(queue.control.decisions.map(d => [d.ref, d.action]), [['task:CQ-3', 'nudge']]);
+    assert.equal(codexCalls.length, 1);
+    run();
+    const second = codexCalls.length;
+    run();
+    assert.equal(codexCalls.length, second, 'the same facts again: no new Codex call');
+    assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control.decisions.map(d => d.ref), ['task:CQ-3'], 'the decision stays in the queue on the idle round');
+    assert.ok(second <= 2, `at most one call per change of facts (${second})`);
+    // The tick's default control step (no capability receipt on this machine) is OFF and calls nothing.
+    rmSync(leasePath(), { force: true });
+    const before = codexCalls.length;
+    tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }),
+      control: (facts, o) => runControl(facts, { ...o, path, codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [] } }; } }) });
+    assert.equal(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control?.status, 'disabled');
+    assert.equal(codexCalls.length, before);
+  } finally { rmSync(taskClockPath(), { force: true }); }
+});
+
+test('CTRL-1 caller (Anti P2): once the night window is closing the tick hands the control step a closed window; in the day it does not', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2026-11-19';
+  const seen = [];
+  const control = (facts, o) => { seen.push(o.window ?? null); return { status: 'outside-hours', latest: [] }; };
+  for (const [hour, minute] of [[11, 5], [23, 40]]) {
+    rmSync(leasePath(), { force: true });
+    tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+  }
+  assert.equal(seen[0], null, 'day: the control step uses its own window');
+  // Closing: the tick either stops before the control step or hands it a closed window; never an open one.
+  assert.ok(seen.slice(1).every(w => w?.open === false), JSON.stringify(seen));
+  // tickLate is the same rule the caller reads (an order with less than orderStartReserveMs left is late too).
+  const { tickLate, orderStartReserveMs } = await import('./collab-turn.mjs');
+  assert.equal(orderStartReserveMs, 20 * 60000);
+  assert.equal(typeof tickLate, 'function');
+});

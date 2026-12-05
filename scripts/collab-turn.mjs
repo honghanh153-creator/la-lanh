@@ -17,7 +17,7 @@ import { withFileLock } from './collab-lock.mjs';
 import { agentStatus, availableAgents, implementerOf, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
-import { failFamily, retryRounds, sweepTaskClock } from './collab-task-clock.mjs';
+import { failFamily, retryRounds, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
 import { afterDecision, disputeView, settleDisputes } from './collab-disagree.mjs';
 import { isMain } from './is-main.mjs';
 import { activeReservation, followHead, releaseReservation, reserve } from './collab-reservation.mjs';
@@ -403,7 +403,7 @@ export function tickLate({ time = () => vnNow(), nowMs = Date.now(), order = rea
   const w = nightWindow({ clock: () => time(), nowMs, order });
   return !w.open || (w.byOrder && w.deadlineMs - nowMs < orderStartReserveMs);
 }
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, control = null } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -783,6 +783,20 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // C6: live jobs are the claimed PRs; the unclaimed backlog does not take developer slots.
       // BT1 step 0 (#978): admittedQueue carries the drain of the open PRs that are left.
       const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()) });
+      const stoppedNow = leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f, head: t.head ?? null, tip: t.tip ?? null }] : []; });
+      // 7-day plan step 2 (owner 05.12): the machine calls Codex once, short and read-only, only when
+      // this round has new facts that need a judgment (collab-codex-control.mjs). No facts, the same
+      // facts, outside hours or over its own budget: no call. Decisions go to the queue, not to writes.
+      let controlResult = null;
+      if (control) {
+        const headOf = n => gh.pr(n)?.headRefOid ?? null;
+        const taskOf = id => readJson(taskClockPath(), {}).tasks?.[id] ?? null;
+        // Anti P2 on #1073: no new control call once the night window is closing (tickLate, same rule as
+        // new starts); facts stay pending for the next open round.
+        const closing = late();
+        try { controlResult = control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }, { nowMs: nowMs(), log, headOf, taskOf, writer: { waitMs: 20000, ...fence, epoch }, ...(closing ? { window: { open: false } } : {}) }); }
+        catch (error) { log(`codex control: ${clean(error.message, 200)}`); }
+      }
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
@@ -799,7 +813,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         drain: buffer.drain ?? null,
         // ACK-1 / RETRY-1: this round's new overdue warnings and the PRs whose auto check is stopped.
         taskClock: clockWarnings,
-        retryStopped: leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f }] : []; }),
+        retryStopped: stoppedNow.map(({ pr, family }) => ({ pr, family })),
+        // Record-only: `delivered: false` until a reader delivers them; the latest stay through idle rounds.
+        control: controlResult ? { status: controlResult.status, decisions: controlResult.latest ?? [], delivered: false } : null,
         idleRuns,
       }), {});
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {

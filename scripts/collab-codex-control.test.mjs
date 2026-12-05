@@ -1,0 +1,426 @@
+import './collab-test-home.mjs';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { addDispatch, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { argvHash, callCodex, capability, codexBin, classifyRun, controlArgs, controlDailyMax, controlEnv, controlInputs, disabledFeatures, latestDecisions, renderPrompt, runControl, validDecisions } from './collab-codex-control.mjs';
+
+const t0 = Date.parse('2026-12-06T03:00:00Z');
+const date = '2026-12-06';
+const open = { open: true };
+const on = () => ({ on: true });
+const H1 = 'a'.repeat(40);
+const H2 = 'b'.repeat(40);
+const TIP = 'c'.repeat(40);
+const dispatchedAt = '2026-12-06T02:20:00.000Z';
+const overdue = { clockWarnings: [{ id: 'T1', stage: 'pickup', recipient: 'writer-1', dispatchedAt, text: 'free text is never sent' }] };
+const stopped = (head = H1) => ({ retryStopped: [{ pr: 975, family: 'ci:failure', head, tip: TIP }] });
+const fresh = () => join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+const live = { headOf: () => H1, taskOf: () => ({ dispatchedAt, status: 'open' }) };
+const fakes = () => {
+  const calls = { codex: [], count: [], refund: [] };
+  return {
+    calls,
+    gate: on,
+    ...live,
+    count: o => { calls.count.push(o.key); return { status: 'counted', path: 'day.json' }; },
+    refund: o => { calls.refund.push(o.key); return { status: 'refunded' }; },
+    codex: prompt => {
+      calls.codex.push(prompt);
+      const refs = [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]);
+      return { status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'nudge', reason: 'Người nhận cần có commit đầu.' })) } };
+    },
+  };
+};
+const go = (facts, f, extra = {}) => runControl(facts, { path: extra.path, nowMs: extra.nowMs ?? t0, date: extra.date ?? date, window: extra.window ?? open, ...f, ...extra });
+
+test('CTRL-1 item 1/5: OFF until a capability receipt names this exact argv, Codex version, executable and a tool-registry proof; OFF counts and calls nothing', () => {
+  const f = fakes();
+  const path = fresh();
+  const dir = mkdtempSync(join(tmpdir(), 'cap-'));
+  const receipt = join(dir, 'cap.json');
+  const real = () => capability({ path: receipt, version: 'codex-cli 9.9', executable: 'e'.repeat(64) });
+  const full = { argvHash: argvHash(), codexVersion: 'codex-cli 9.9', executablePath: codexBin, executableSha256: 'e'.repeat(64), toolRegistryProof: true };
+  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', 'no receipt: disabled');
+  for (const [field, value] of [['argvHash', 'other'], ['codexVersion', 'codex-cli 1.0'], ['executablePath', '/tmp/codex'], ['executableSha256', 'f'.repeat(64)], ['toolRegistryProof', false]]) {
+    writeFileSync(receipt, JSON.stringify({ ...full, [field]: value }));
+    assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', `receipt with another ${field}`);
+  }
+  assert.deepEqual([f.calls.count.length, f.calls.codex.length], [0, 0]);
+  writeFileSync(receipt, JSON.stringify(full));
+  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'ok', 'matching receipt: on');
+});
+
+test('CTRL-1 item 1 (r2): a real overdue warning seen while OFF stays pending and is sent when the consumer is turned on; warned is not reset', () => {
+  const t = Date.parse('2026-12-05T03:00:00Z');
+  mkdirSync(dirname(taskClockPath()), { recursive: true });
+  writeFileSync(taskClockPath(), JSON.stringify(addDispatch({ tasks: {} }, { id: 'R2-T', recipient: 'writer-9', at: new Date(t).toISOString() })));
+  const f = fakes();
+  const path = fresh();
+  const taskOf = id => JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks[id];
+  const off = go({ clockWarnings: sweepTaskClock({ nowMs: t + 31 * 60000 }) }, { ...f, taskOf, gate: () => ({ on: false }) }, { path, nowMs: t + 31 * 60000, date: '2026-12-05' });
+  assert.deepEqual([off.status, off.pending], ['disabled', 1]);
+  const second = sweepTaskClock({ nowMs: t + 41 * 60000 });
+  assert.deepEqual(second, [], 'the clock does not warn the same stage again');
+  const on = go({ clockWarnings: second }, { ...f, taskOf }, { path, nowMs: t + 41 * 60000, date: '2026-12-05' });
+  assert.equal(on.status, 'ok');
+  assert.deepEqual(on.decisions.map(d => d.ref), ['task:R2-T']);
+  assert.ok(JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks['R2-T'].warned.pickup, 'warned stays set');
+});
+
+test('CTRL-1 item 2 (r2): with the real ledger a refunded attempt is resumed under a new key after the cooldown; a refund that fails stays pending and is retried; a crash is abandoned and stays counted', async () => {
+  const { countCodexRun, refundCodexRun } = await import('./collab-controller-contract.mjs');
+  const ledger = p => JSON.parse(readFileSync(p, 'utf8')).codexRuns;
+  const now = Date.now();
+  const logs = [];
+  const base = { ...fakes(), count: countCodexRun, refund: refundCodexRun, log: l => logs.push(l) };
+  // Limit -> refunded -> cooldown -> resume: counted again (new attempt key), not "duplicate".
+  const path = fresh();
+  const limited = go(overdue, { ...base, codex: () => ({ status: 'limit', untilMs: now + 60000 }) }, { path, nowMs: now });
+  assert.deepEqual([limited.status, limited.refund], ['limit', 'refunded']);
+  const day = JSON.parse(readFileSync(path, 'utf8')).attempt.path;
+  assert.equal(ledger(day), 0, 'refunded');
+  assert.equal(go({}, base, { path, nowMs: now + 30000 }).status, 'cooldown');
+  const resumed = go({}, base, { path, nowMs: now + 61000 });
+  assert.equal(resumed.status, 'ok', JSON.stringify(resumed));
+  assert.equal(ledger(day), 1, 'the resumed attempt is counted once');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).attempt.n, 2);
+  // Refund throws: the attempt stays refund-pending, the log does not claim a refund, the next round retries it.
+  const p2 = fresh();
+  const before = ledger(day);
+  let fail = true;
+  const flaky = { ...base, refund: o => { if (fail) { fail = false; throw new Error('busy'); } return refundCodexRun(o); }, codex: () => ({ status: 'limit', untilMs: now + 60000 }) };
+  const r = go({ retryStopped: [{ pr: 7, family: 'exit:1', head: H1, tip: TIP }] }, flaky, { path: p2, nowMs: now });
+  assert.equal(r.refund, 'refund-pending');
+  assert.equal(ledger(day), before + 1, 'still counted: the refund did not land');
+  assert.ok(!logs.at(-1).includes('đã trả lại'), 'no false refund claim');
+  go({}, flaky, { path: p2, nowMs: now + 1000 });
+  assert.equal(JSON.parse(readFileSync(p2, 'utf8')).attempt.status, 'refunded');
+  assert.equal(ledger(day), before, 'the retried refund landed once');
+  // Crash during the call: the next round sees it in flight; after the timeout it is abandoned (still counted) and a new attempt runs.
+  const p3 = fresh();
+  const crashing = { ...base, codex: () => { throw new Error('process died'); } };
+  assert.throws(() => go({ retryStopped: [{ pr: 8, family: 'exit:1', head: H1, tip: TIP }] }, crashing, { path: p3, nowMs: now }));
+  const afterCrash = ledger(day);
+  assert.equal(go({ retryStopped: [{ pr: 8, family: 'exit:1', head: H1, tip: TIP }] }, base, { path: p3, nowMs: now + 60000 }).status, 'in-flight');
+  const later = go({ retryStopped: [{ pr: 8, family: 'exit:1', head: H1, tip: TIP }] }, base, { path: p3, nowMs: now + 14 * 60000 });
+  assert.equal(later.status, 'ok');
+  assert.equal(ledger(day), afterCrash + 1, 'the crashed attempt stays counted; the new one is counted once');
+});
+
+test('CTRL-1 item 4 (r2): the latest decisions stay visible to the reader on the idle rounds after them', () => {
+  const path = fresh();
+  const f = fakes();
+  assert.deepEqual(go(overdue, f, { path }).latest.map(d => d.ref), ['task:T1']);
+  const idle = go({}, f, { path, nowMs: t0 + 600000 });
+  assert.equal(idle.status, 'idle');
+  assert.deepEqual(idle.latest.map(d => [d.ref, d.delivered]), [['task:T1', false]]);
+});
+
+test('CTRL-1 item 1: the run ignores user config and rules, disables every tool family, inherits no shell env and passes no secrets', () => {
+  const args = controlArgs({ dir: '/x', outPath: '/x/o.json' });
+  for (const flag of ['--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check']) assert.ok(args.includes(flag), flag);
+  assert.deepEqual(args.slice(args.indexOf('-s'), args.indexOf('-s') + 2), ['-s', 'read-only']);
+  assert.ok(args.includes('shell_environment_policy.inherit="none"'));
+  for (const f of ['shell_tool', 'unified_exec', 'apps', 'plugins', 'computer_use', 'browser_use', 'hooks', 'multi_agent']) assert.ok(disabledFeatures.includes(f), f);
+  for (const f of disabledFeatures) assert.ok(args.indexOf(f) > 0 && args[args.indexOf(f) - 1] === '--disable' && args.indexOf(f) < args.indexOf('exec'), `${f} disabled as a global flag`);
+  assert.ok(!args.some(a => /danger|bypass|approve-for-me|--trust|--add-dir|workspace-write/.test(a)));
+  const env = controlEnv({ HOME: '/h', CODEX_HOME: '/h/.codex', GH_TOKEN: 'x', GITHUB_TOKEN: 'x', OPENAI_API_KEY: 'x', SSH_AUTH_SOCK: '/s', PATH: '/opt/bin' });
+  assert.deepEqual(Object.keys(env).sort(), ['CODEX_HOME', 'HOME', 'LANG', 'PATH']);
+  assert.equal(env.PATH, '/usr/bin:/bin:/usr/sbin:/sbin');
+  // The real call hands that env and an empty directory to the process.
+  let seen = null;
+  callCodex('p', { env: { HOME: '/h', GH_TOKEN: 'x' }, run: (cmd, argv, opts) => { seen = { argv, opts }; return { status: 0, stdout: '', stderr: '' }; } });
+  assert.deepEqual(Object.keys(seen.opts.env).sort(), ['HOME', 'LANG', 'PATH']);
+  assert.equal(seen.opts.cwd, seen.argv[seen.argv.indexOf('-C') + 1]);
+});
+
+test('CTRL-1 item 2: a limit is read from the exit and stderr only; "quota" in the answer with a schema failure is an ordinary failure and stays counted', () => {
+  assert.equal(classifyRun({ status: 1, stderr: 'error: output schema validation failed', outputWritten: false }), 'error');
+  assert.equal(classifyRun({ status: 1, stderr: 'rate limit: try again later; output schema', outputWritten: false }), 'error', 'a schema failure is never a limit');
+  assert.equal(classifyRun({ status: 1, stderr: 'You have hit your usage limit. Try again at Dec 6th, 2026 1:00 PM.', outputWritten: false }), 'limit');
+  assert.equal(classifyRun({ status: 1, stderr: 'usage limit', outputWritten: true }), 'error', 'a written answer means the run was used');
+  assert.equal(classifyRun({ status: 124, stderr: 'usage limit', outputWritten: false }), 'error', 'a timeout is not a limit');
+  // The counterexample end to end: stdout says quota, stderr is a schema error, exit 1.
+  const r = callCodex('p', { run: () => ({ status: 1, stdout: 'I cannot answer: quota reasons', stderr: 'error: output schema validation failed' }) });
+  assert.equal(r.status, 'error');
+  const f = fakes();
+  const path = fresh();
+  const res = go(overdue, { ...f, codex: () => callCodex('p', { run: () => ({ status: 1, stdout: 'quota', stderr: 'error: output schema validation failed' }) }) }, { path });
+  assert.equal(res.status, 'error');
+  assert.deepEqual([f.calls.count.length, f.calls.refund.length], [1, 0], 'counted and not refunded');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 1);
+});
+
+test('CTRL-1 item 2: a provider limit refunds, keeps the facts pending through the cooldown and sends them after it, even a one-shot warning', () => {
+  const f = fakes();
+  const path = fresh();
+  const limited = { ...f, codex: () => ({ status: 'limit', untilMs: t0 + 20 * 60000 }) };
+  assert.equal(go(overdue, limited, { path }).status, 'limit');
+  assert.deepEqual([f.calls.count.length, f.calls.refund.length], [1, 1]);
+  // The overdue warning is emitted once; the next rounds carry no facts, the warning stays pending.
+  assert.equal(go({}, f, { path, nowMs: t0 + 10 * 60000 }).status, 'cooldown');
+  assert.equal(f.calls.count.length, 1, 'no count during the cooldown');
+  const after = go({}, f, { path, nowMs: t0 + 21 * 60000 });
+  assert.equal(after.status, 'ok');
+  assert.deepEqual(after.decisions.map(d => d.ref), ['task:T1'], 'the pending warning was not lost');
+  assert.equal(go({}, f, { path, nowMs: t0 + 22 * 60000 }).status, 'idle', 'decided: nothing pending');
+});
+
+test('CTRL-1: no facts, no call; the same failed facts are not resent; budget and hours hold', () => {
+  const f = fakes();
+  const path = fresh();
+  assert.equal(go({ lanes: { plan7w: { inProgress: 1, inReview: 0 } } }, f, { path }).status, 'idle');
+  assert.deepEqual([f.calls.codex.length, f.calls.count.length], [0, 0]);
+  const failing = { ...f, codex: () => { f.calls.codex.push('x'); return { status: 'error', error: 'synthetic' }; } };
+  assert.equal(go(stopped(), failing, { path }).status, 'error');
+  assert.equal(go(stopped(), failing, { path, nowMs: t0 + 6e5 }).status, 'unchanged');
+  assert.equal(f.calls.codex.length, 1);
+  const p2 = fresh();
+  for (let i = 0; i < controlDailyMax; i++) assert.equal(go({ retryStopped: [{ pr: 1000 + i, family: 'exit:1', head: H1, tip: TIP }] }, { ...f, headOf: () => H1 }, { path: p2, nowMs: t0 + i }).status, 'ok');
+  assert.equal(go({ retryStopped: [{ pr: 2000, family: 'exit:1', head: H1, tip: TIP }] }, f, { path: p2, nowMs: t0 + 99 }).status, 'control-budget');
+  assert.equal(go({ retryStopped: [{ pr: 2000, family: 'exit:1', head: H1, tip: TIP }] }, f, { path: p2, nowMs: t0 + 86400000, date: '2026-12-07' }).status, 'ok', 'a new day has a new budget');
+  assert.equal(go(overdue, f, { path: fresh(), window: { open: false } }).status, 'outside-hours');
+});
+
+test('CTRL-1 item 3: each fact is pinned to its generation; a new head is a new fact; a decision whose head or task moved during the call is stale', () => {
+  const [a] = controlInputs(stopped(H1), { date });
+  const [b] = controlInputs(stopped(H2), { date });
+  assert.notEqual(a.key, b.key, 'same PR and family, new head: a new fact');
+  assert.equal(a.base, TIP.slice(0, 12));
+  const f = fakes();
+  const path = fresh();
+  assert.equal(go(stopped(H1), f, { path }).status, 'ok');
+  assert.equal(go(stopped(H1), f, { path, nowMs: t0 + 1 }).status, 'idle', 'decided at this head: no second call');
+  const moved = go(stopped(H2), { ...f, headOf: () => 'd'.repeat(40) }, { path, nowMs: t0 + 2 });
+  assert.equal(moved.status, 'ok');
+  assert.deepEqual([moved.decisions.length, moved.stale], [0, 1], 'the head moved again during the call: stale, not published');
+  const redispatched = go(overdue, { ...f, taskOf: () => ({ dispatchedAt: '2026-12-06T02:50:00.000Z' }) }, { path: fresh() });
+  assert.deepEqual([redispatched.decisions.length, redispatched.stale], [0, 1]);
+  const unreadable = go(overdue, { ...f, taskOf: () => { throw new Error('io'); } }, { path: fresh() });
+  assert.deepEqual([unreadable.decisions.length, unreadable.stale, unreadable.held], [0, 0, 1], 'a failed re-check is held for a re-check, not published (Anti P1-1)');
+});
+
+test('CTRL-1 item 4 and data: only machine codes reach Codex; unknown refs or actions are dropped; decisions are recorded as not delivered', () => {
+  const items = controlInputs({ ...overdue, ...stopped(), lanes: { plan7w: { inProgress: 0, inReview: 0 } } }, { date });
+  assert.deepEqual(items.map(i => i.kind), ['plan-lane-idle', 'retry-stopped', 'overdue']);
+  const prompt = renderPrompt(items);
+  assert.ok(!prompt.includes('free text is never sent'));
+  assert.ok(!prompt.includes('"key"'), 'the internal key is not sent');
+  const out = { decisions: [{ ref: 'task:T1', action: 'nudge', reason: 'ok' }, { ref: 'pr:1', action: 'nudge', reason: 'x' }, { ref: 'pr:975', action: 'merge', reason: 'x' }] };
+  assert.deepEqual(validDecisions(out, items).map(d => d.ref), ['task:T1']);
+  const path = fresh();
+  const r = go(overdue, fakes(), { path });
+  assert.deepEqual(r.decisions.map(d => [d.action, d.delivered]), [['nudge', false]]);
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1, ...live }).map(d => d.action), ['nudge']);
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1 }).map(d => d.action), ['nudge'], 'no reader: what the last round kept');
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1, taskOf: () => { throw new Error('io'); } }), [], 'a reader whose re-check fails sees nothing');
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 2 * 86400000, ...live }), []);
+});
+
+// Each r3 test has its own facts: the tests share one real ledger, and the same facts on the same day give the same key.
+const own = id => ({ clockWarnings: [{ ...overdue.clockWarnings[0], id }] });
+
+test('CTRL-1 r3 A: a refund that stays busy for many rounds, past the cooldown, blocks every new attempt and keeps its key; when it lands the budget comes back and the facts are sent', async () => {
+  const { countCodexRun } = await import('./collab-controller-contract.mjs');
+  const { refundCodexRun } = await import('./collab-controller-contract.mjs');
+  const now = t0;
+  const path = fresh();
+  let modelCalls = 0;
+  let busy = true;
+  const opts = { ...fakes(), count: countCodexRun, refund: o => (busy ? { status: 'busy' } : refundCodexRun(o)),
+    codex: () => { modelCalls++; return modelCalls === 1 ? { status: 'limit', untilMs: now + 60000 } : { status: 'ok', out: { decisions: [{ ref: 'task:T-r3a', action: 'wait', reason: 'x' }] } }; } };
+  const limited = go(own('T-r3a'), opts, { path, nowMs: now });
+  assert.deepEqual([limited.status, limited.refund], ['limit', 'refund-pending'], JSON.stringify(limited));
+  const first = JSON.parse(readFileSync(path, 'utf8')).attempt;
+  const day = first.path;
+  const runs = () => JSON.parse(readFileSync(day, 'utf8')).codexRuns;
+  const counted = runs();
+  for (const m of [1, 2, 5, 30, 90]) {
+    const r = go({}, opts, { path, nowMs: now + m * 60000 });
+    assert.equal(r.status, 'refund-pending', `minute ${m}`);
+    const a = JSON.parse(readFileSync(path, 'utf8')).attempt;
+    assert.deepEqual([a.key, a.path, a.status], [first.key, day, 'refund-pending'], 'the obligation is not overwritten');
+  }
+  assert.equal(modelCalls, 1, 'no new call while the refund is pending');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 1, 'the budget stays spent until the refund lands');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).pending.length, 1, 'the fact is still pending');
+  busy = false;
+  const landed = go({}, opts, { path, nowMs: now + 91 * 60000 });
+  assert.equal(landed.status, 'ok', 'refund landed, cooldown over: the pending fact is sent');
+  assert.equal(modelCalls, 2);
+  assert.equal(runs(), counted, 'ledger: the refunded run comes off, the new one goes on');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 1, 'local budget: refunded one given back, new one spent');
+});
+
+test('CTRL-1 r3 B: crashed or abandoned calls spend the control budget at count time; the thirteenth is held; a new day has a new budget', async () => {
+  const { countCodexRun, refundCodexRun } = await import('./collab-controller-contract.mjs');
+  const start = t0;
+  const path = fresh();
+  let modelCalls = 0;
+  const results = [];
+  const opts = { ...fakes(), count: countCodexRun, refund: refundCodexRun, codex: () => { modelCalls++; throw new Error('synthetic process crash'); } };
+  for (let i = 0; i < 13; i++) {
+    try { results.push(go(own('T-r3b'), opts, { path, nowMs: start + i * 14 * 60000, date: '2026-12-06' }).status); } catch { results.push('crashed'); }
+  }
+  assert.equal(modelCalls, 12, 'the thirteenth call is held by the 12/day control budget');
+  assert.equal(results.at(-1), 'control-budget');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 12);
+  let next = null;
+  try { next = go(own('T-r3b'), opts, { path, nowMs: start + 24 * 3600000, date: '2026-12-07' }).status; } catch { next = 'crashed'; }
+  assert.equal(next, 'crashed', 'the next day calls again');
+  assert.equal(modelCalls, 13);
+});
+
+test('CTRL-1 r4: a process that exits between the ledger count and the next write loses no control budget; an unknown count stays spent; a refused count gives the unit back', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const { countCodexRun } = await import('./collab-controller-contract.mjs');
+  const path = fresh();
+  // A real child process: the real runControl, the real ledger count, then process.exit inside count.
+  const child = join(dirname(path), 'crash-child.mjs');
+  const mod = new URL('./collab-codex-control.mjs', import.meta.url).href;
+  const contract = new URL('./collab-controller-contract.mjs', import.meta.url).href;
+  writeFileSync(child, `import { runControl } from ${JSON.stringify(mod)};
+import { countCodexRun } from ${JSON.stringify(contract)};
+const [path, nowMs, dispatchedAt] = [process.argv[2], Number(process.argv[3]), process.argv[4]];
+runControl({ clockWarnings: [{ id: 'T-r4', stage: 'pickup', recipient: 'writer-1', dispatchedAt }] }, { path, nowMs, date: '2026-12-06', window: { open: true }, gate: () => ({ on: true }),
+  taskOf: () => ({ dispatchedAt, status: 'open' }), count: o => { if (countCodexRun(o).status !== 'counted') process.exit(21); process.exit(19); }, codex: () => { throw new Error('must not reach the model'); } });
+process.exit(20);
+`);
+  const r = spawnSync(process.execPath, [child, path, String(t0), dispatchedAt], { encoding: 'utf8', env: process.env });
+  assert.equal(r.status, 19, `the child really exited at the count/write boundary: ${r.stderr}`);
+  const before = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual([before.attempt.status, before.count, before.date], ['reserving', 1, '2026-12-06'], 'the unit was spent with the reservation');
+  const resumed = go(own('T-r4'), { ...fakes(), count: countCodexRun }, { path, nowMs: t0 + 14 * 60000 });
+  assert.equal(resumed.status, 'ok', JSON.stringify(resumed));
+  const after = JSON.parse(readFileSync(path, 'utf8'));
+  assert.notEqual(after.attempt.key, before.attempt.key);
+  assert.equal(after.count, 2, 'the abandoned reservation and the resumed run both use the budget');
+  // A count that throws: unknown, the unit stays spent and the round says so.
+  const p2 = fresh();
+  const unknown = go(own('T-r4b'), { ...fakes(), count: () => { throw new Error('ledger lock lost'); } }, { path: p2 });
+  assert.equal(unknown.status, 'count-unknown');
+  assert.deepEqual([JSON.parse(readFileSync(p2, 'utf8')).count, JSON.parse(readFileSync(p2, 'utf8')).attempt.status], [1, 'count-unknown']);
+  // A ledger that answers "not counted" (cap, duplicate): the unit comes back.
+  const p3 = fresh();
+  const refused = go(own('T-r4c'), { ...fakes(), count: () => ({ status: 'over-cap' }) }, { path: p3 });
+  assert.equal(refused.status, 'count-over-cap');
+  assert.deepEqual([JSON.parse(readFileSync(p3, 'utf8')).count, JSON.parse(readFileSync(p3, 'utf8')).attempt.status], [0, 'not-counted']);
+});
+
+// Anti native review of c79c5cce (#1073): three P1 and three P2.
+test('CTRL-1 Anti P1-1: a head read that fails once holds the fact and its decision; the next healthy round publishes it; no new model call', () => {
+  const path = fresh();
+  let calls = 0;
+  let fail = true;
+  const f = { ...fakes(), headOf: () => { if (fail) throw new Error('gh timeout'); return H1; },
+    codex: prompt => { calls++; return { status: 'ok', out: { decisions: [{ ref: 'pr:975', action: 'keep-stopped', reason: 'Cần nguyên nhân gốc.' }] } }; } };
+  const first = go(stopped(H1), f, { path });
+  assert.deepEqual([first.status, first.held, first.decisions.length], ['ok', 1, 0]);
+  const st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(st.decided?.[st.held[0].item.key], undefined, 'not decided while unreadable');
+  fail = false;
+  const second = go(stopped(H1), f, { path, nowMs: t0 + 600000 });
+  assert.equal(second.status, 'idle', 'nothing new to send');
+  assert.deepEqual(second.latest.map(d => [d.ref, d.action]), [['pr:975', 'keep-stopped']], 'published after the healthy re-check');
+  assert.equal(calls, 1, 'no second model call just because a read failed');
+  // A confirmed move retires a held fact without publishing it.
+  const p2 = fresh();
+  let head = () => { throw new Error('io'); };
+  const g = { ...f, headOf: n => head(n) };
+  go(stopped(H1), g, { path: p2 });
+  head = () => H2;
+  const moved = go({}, g, { path: p2, nowMs: t0 + 600000 });
+  assert.deepEqual(moved.latest, []);
+  const st2 = JSON.parse(readFileSync(p2, 'utf8'));
+  assert.deepEqual([st2.held.length, st2.open.length], [0, 0]);
+});
+
+test('CTRL-1 Anti P1-2: an undelivered decision survives a later failure and a later unrelated success', () => {
+  const path = fresh();
+  const reply = refs => ({ status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'nudge', reason: 'Cần commit đầu.' })) } });
+  let next = () => reply(['task:T1']);
+  const f = { ...fakes(), codex: () => next() };
+  assert.equal(go(overdue, f, { path }).status, 'ok');
+  next = () => ({ status: 'error', error: 'x' });
+  const failed = go(stopped(H1), f, { path, nowMs: t0 + 600000 });
+  assert.equal(failed.status, 'error');
+  assert.deepEqual(failed.latest.map(d => d.ref), ['task:T1'], 'kept through a failed round');
+  next = () => reply(['lane:plan7w']);
+  const other = go({ lanes: { plan7w: { inProgress: 0, inReview: 0 } } }, f, { path, nowMs: t0 + 1200000 });
+  assert.equal(other.status, 'ok');
+  assert.deepEqual(other.latest.map(d => d.ref).sort(), ['lane:plan7w', 'task:T1'], 'kept through an unrelated success');
+  assert.deepEqual(go({}, f, { path, nowMs: t0 + 1800000 }).latest.map(d => d.ref).sort(), ['lane:plan7w', 'task:T1'], 'and through idle');
+  const key = JSON.parse(readFileSync(path, 'utf8')).open.find(o => o.ref === 'task:T1').key;
+  assert.match(key, /^task:T1@2026-12-06T02:20:00.000Z#pickup$/, 'pinned to the generation it decided');
+});
+
+test('CTRL-1 Anti P1-3: a newer generation of the same task replaces the old one; only it is sent and decided', () => {
+  const path = fresh();
+  const gen2 = '2026-12-06T02:50:00.000Z';
+  let prompts = [];
+  const f = { ...fakes(), taskOf: () => ({ dispatchedAt: gen2, status: 'open' }), codex: prompt => { prompts.push(prompt); const refs = [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]); return { status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'nudge', reason: 'x' })) } }; } };
+  // gen1 seen while OFF, then gen2 within the day; then turned on.
+  go(overdue, { ...f, gate: () => ({ on: false }) }, { path });
+  go({ clockWarnings: [{ ...overdue.clockWarnings[0], dispatchedAt: gen2 }] }, { ...f, gate: () => ({ on: false }) }, { path, nowMs: t0 + 600000 });
+  const pend = JSON.parse(readFileSync(path, 'utf8')).pending;
+  assert.deepEqual(pend.map(i => i.dispatchedAt), [gen2], 'only the newest generation is pending');
+  const r = go({}, f, { path, nowMs: t0 + 1200000 });
+  assert.deepEqual([r.status, r.decisions.length, r.stale], ['ok', 1, 0], 'the new generation is not filtered out by the old one');
+  assert.equal(prompts.length, 1);
+  assert.ok(prompts[0].includes(gen2) && !prompts[0].includes(dispatchedAt), 'only gen2 sent');
+  assert.equal(r.latest[0].key, `task:T1@${gen2}#pickup`);
+});
+
+test('CTRL-1 Anti P2 (fence, STATE1): a tick that loses the lease during the model turn changes no control state for any outcome; a stale epoch from the start writes nothing; the new holder resumes the facts', async () => {
+  const leaseDir = mkdtempSync(join(tmpdir(), 'control-lease-'));
+  const lease = join(leaseDir, 'lease.json');
+  const replies = {
+    ok: () => ({ status: 'ok', out: { decisions: [{ ref: 'task:T1', action: 'wait', reason: 'x' }] } }),
+    error: () => ({ status: 'error', error: 'x' }),
+    limit: () => ({ status: 'limit', untilMs: t0 + 60000 }),
+    invalid: () => ({ status: 'ok', out: { decisions: [] } }),
+  };
+  for (const [name, reply] of Object.entries(replies)) {
+    writeFileSync(lease, JSON.stringify({ epoch: 'old' }));
+    const path = fresh();
+    const f = fakes();
+    let before = null;
+    const r = go(overdue, { ...f, writer: { epoch: 'old', lease }, codex: () => { writeFileSync(lease, JSON.stringify({ epoch: 'new' })); before = readFileSync(path, 'utf8'); return reply(); } }, { path });
+    assert.equal(r.status, 'fenced', name);
+    assert.equal(readFileSync(path, 'utf8'), before, `${name}: the control file is byte for byte unchanged after the lease moved`);
+    assert.deepEqual(f.calls.refund, [], `${name}: no refund from a stale epoch`);
+    const st = JSON.parse(before);
+    assert.deepEqual([st.pending.length, st.attempt.status, st.count], [1, 'calling', 1], `${name}: facts, attempt and spent unit stay for the new holder`);
+    if (name === 'ok') {
+      // The new holder: the attempt is in flight, then abandoned (still counted), and the facts are sent.
+      const holder = { ...fakes(), writer: { epoch: 'new', lease } };
+      assert.equal(go({}, holder, { path, nowMs: t0 + 60000 }).status, 'in-flight');
+      const resumed = go({}, holder, { path, nowMs: t0 + 14 * 60000 });
+      assert.equal(resumed.status, 'ok');
+      assert.deepEqual(resumed.latest.map(d => d.ref), ['task:T1']);
+      assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 2);
+    }
+  }
+  // Stale from the start: not even the pending list is written.
+  writeFileSync(lease, JSON.stringify({ epoch: 'new' }));
+  const p0 = fresh();
+  const f0 = fakes();
+  assert.equal(go(overdue, { ...f0, writer: { epoch: 'old', lease } }, { path: p0 }).status, 'fenced');
+  assert.equal(existsSync(p0), false, 'nothing written');
+  assert.deepEqual([f0.calls.count, f0.calls.codex], [[], []]);
+  // Closing window: the caller passes { open: false }; no call.
+  const p2 = fresh();
+  const f = fakes();
+  assert.equal(go(overdue, f, { path: p2, window: { open: false } }).status, 'outside-hours');
+  assert.equal(f.calls.codex.length, 0);
+  // The reader re-checks: a task closed since is not shown.
+  const p3 = fresh();
+  go(overdue, fakes(), { path: p3 });
+  assert.equal(latestDecisions({ path: p3, nowMs: t0 + 1, ...live }).length, 1);
+  assert.equal(latestDecisions({ path: p3, nowMs: t0 + 1, headOf: live.headOf, taskOf: () => ({ dispatchedAt, status: 'done' }) }).length, 0);
+});
