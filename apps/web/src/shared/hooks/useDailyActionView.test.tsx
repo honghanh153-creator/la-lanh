@@ -5,8 +5,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { getCurrentMood, type MoodCheckIn, type MoodValue, type ReadingContent } from "../api/client";
 import { clearChartDerivedData } from "../storage/clearChartDerivedData";
-import { captureMoodIntent, PENDING_MOOD_TTL_MS } from "../storage/pendingMood";
-import { applySavedMood, DAILY_ACTION_VIEW_KEY, dailyActionViewKey, dailyMoodKey, dailyPendingMoodKey, dailyReadOnlyKey, newerMoodRow, readDailyMood, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "./useDailyActionView";
+import { acknowledgePendingMood, captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY, PENDING_MOOD_TTL_MS } from "../storage/pendingMood";
+import { applySavedMood, DAILY_ACTION_VIEW_KEY, dailyActionViewKey, dailyMoodKey, dailyPendingMoodKey, dailyReadOnlyKey, newerMoodRow, readDailyMood, readPendingMoodPick, resetDailyActionChoice, restorePendingMoodPick, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "./useDailyActionView";
 
 vi.mock("../api/client", async (original) => ({
   ...(await original<typeof import("../api/client")>()),
@@ -295,6 +295,94 @@ describe("the waiting pick (#674)", () => {
     await waitFor(() => expect(result.current).toBeNull());
     expect(readPendingMoodPick(client, NOTE_ID)).toBeNull();
     fetchSpy.mockRestore();
+  });
+
+  describe("after a reload (#674 part 2)", () => {
+    const stored = () => JSON.stringify({ ...localStorage, ...sessionStorage });
+    function failedSaveThenReload(mood: MoodValue, savedAt: number, noteId = NOTE_ID) {
+      sessionStorage.setItem(EPOCH_KEY, "epoch-reload");
+      onTestFinished(() => { sessionStorage.removeItem(EPOCH_KEY); clearPendingMood(); });
+      // What a failed or offline save leaves on the device (US-04 AC07). The memory is gone.
+      keepPendingMood(noteId, mood, at(savedAt));
+    }
+
+    it("puts the stored waiting pick back on screen, with the time it was first made", async () => {
+      const savedAt = Date.now() - 60_000;
+      failedSaveThenReload("Đuối", savedAt);
+      const before = stored();
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      const { client, result } = setupPick();
+      await waitFor(() => expect(result.current).toMatchObject({ mood: "Đuối", savedAt }));
+      // Read only: the stored entry is untouched (Home still sends it once), nothing is requested.
+      expect(stored()).toBe(before);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      fetchSpy.mockRestore();
+      // Home sending that same pick again is not a new pick.
+      expect(showPendingMoodPick(client, NOTE_ID, "Đuối", at(savedAt))).toBe("same");
+    });
+
+    it("drives the action view on a screen that never sends the pick (the note page)", async () => {
+      failedSaveThenReload("Đuối", Date.now() - 60_000);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+      const { result } = renderHook(() => useDailyActionView(NOTE_ID, reading, usePendingMoodPick(NOTE_ID)?.mood ?? null), { wrapper });
+      await waitFor(() => expect(result.current).toMatchObject({ lighterShown: true, canSwitch: true }));
+    });
+
+    it("restores nothing for another note, another session, an expired entry or one already replaced", async () => {
+      const now = Date.now();
+      failedSaveThenReload("Đuối", now - 60_000);
+      const idle = async () => { await act(async () => { await Promise.resolve(); }); };
+
+      const otherNote = setupPick(NEXT_NOTE_ID);
+      await idle();
+      expect(otherNote.result.current).toBeNull();
+
+      sessionStorage.setItem(EPOCH_KEY, "epoch-other");
+      const otherSession = setupPick();
+      await idle();
+      expect(otherSession.result.current).toBeNull();
+      expect(otherSession.client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeFalsy();
+      sessionStorage.setItem(EPOCH_KEY, "epoch-reload");
+
+      // A later pick was accepted (this tab before the reload, or another tab).
+      acknowledgePendingMood(NOTE_ID, at(now));
+      const replaced = setupPick();
+      await idle();
+      expect(replaced.result.current).toBeNull();
+
+      clearPendingMood();
+      localStorage.setItem(PENDING_MOOD_KEY, JSON.stringify({ session_epoch: "epoch-reload", note_id: NOTE_ID, mood: "Đuối", saved_at: now - PENDING_MOOD_TTL_MS }));
+      const expired = setupPick();
+      await idle();
+      expect(expired.result.current).toBeNull();
+      expect(expired.client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeFalsy();
+
+      localStorage.setItem(PENDING_MOOD_KEY, JSON.stringify({ session_epoch: "epoch-reload", note_id: NOTE_ID, mood: "Vui", saved_at: now }));
+      const unknownMood = setupPick();
+      await idle();
+      expect(unknownMood.result.current).toBeNull();
+    });
+
+    it("never takes the screen back from a later pick made in this session", async () => {
+      const now = Date.now();
+      failedSaveThenReload("Đuối", now - 60_000);
+      const { client, result } = setupPick();
+      await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+      act(() => { showPendingMoodPick(client, NOTE_ID, "Rực", at(now)); });
+      await waitFor(() => expect(result.current?.mood).toBe("Rực"));
+      act(() => { restorePendingMoodPick(client, NOTE_ID); });
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current?.mood).toBe("Rực");
+    });
+
+    it("is not restored once the device's stored copy is cleared", async () => {
+      failedSaveThenReload("Đuối", Date.now() - 60_000);
+      clearPendingMood();
+      const { result } = setupPick();
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current).toBeNull();
+    });
   });
 
   it("goes with the action view on a history clear (same key family)", () => {
