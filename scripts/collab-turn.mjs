@@ -592,11 +592,27 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // stands, only the holder may be merged, from any area; a holder that left the queue or was
       // pushed to by someone else is released first.
       const waitingTurns = ['claude-check', 'codex-review', 'merge'];
+      // RETRY-1 (unified plan 05.12, §4): three failed rounds of one family stop the automatic check
+      // of this PR; a new commit, a new day or an ACK does not reset it (collab-task-clock.mjs).
+      // Codex r1 on #1066: read once per PR and tick, and applied before integration is reserved. A
+      // stopped PR is not checked, so it neither takes nor keeps the reservation: holding it would
+      // leave every other PR unsynced and refuse their merges for the whole window.
+      const stopSeen = new Map();
+      const retryStopped = t => {
+        if (t?.turn !== 'claude-check') return null;
+        if (!stopSeen.has(t.number)) {
+          let family = null;
+          try { family = rounds.stopped(t.number); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
+          stopSeen.set(t.number, family ?? null);
+        }
+        return stopSeen.get(t.number);
+      };
       let held = reservations.active(nowMs());
       if (held) {
         const t = live.find(x => x.number === held.pr);
         const why = !t ? 'không còn trong hàng' : !waitingTurns.includes(t.turn) ? `rời hàng (${t.turn})`
-          : t.head && t.head !== held.head ? 'head đổi ngoài tick' : null;
+          : t.head && t.head !== held.head ? 'head đổi ngoài tick'
+          : retryStopped(t) ? `ngắt tự thử (${retryStopped(t)})` : null;
         if (why) { reservations.release(held.pr, why); log(`reservation #${held.pr} released: ${why}`); held = null; }
         else work = [t, ...work.filter(x => x !== t)];
       }
@@ -635,7 +651,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       let front = held && live.find(x => x.number === held.pr && ['claude-check', 'codex-review'].includes(x.turn) && mayTouch(x.number).ok)?.number || null;
       // No new reservation from lastStartAt (23:35), or under an order too close to its end: nothing new starts, so nothing should wait.
       if (!held && !tickLate({ time: () => now, nowMs: nowMs(), order: orderNow() })) {
-        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok)) {
+        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok && !retryStopped(x))) {
           const r = reservations.reserve(t.number, t.head, { nowMs: nowMs(), tip: mergedNow.size ? liveTip(t.number) : t.tip });
           if (r.refused) { log(`reservation #${t.number} refused: ${r.refused}`); continue; }
           if (r.reservation?.pr === t.number) { front = t.number; log(`reservation #${t.number} until ${new Date(r.reservation.expiresAtMs).toISOString()}`); }
@@ -656,11 +672,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       };
       for (const t of work.filter(t => t.turn === 'claude-check')) {
         if (late() || checks >= checksPerTick || nowMs() - startedMs > drainMinutes * 60000) break;
-        // RETRY-1 (unified plan 05.12, §4): three failed rounds of one family stop the automatic check
-        // of this PR; a new commit, a new day or an ACK does not reset it (collab-task-clock.mjs).
-        let stopped = null;
-        try { stopped = rounds.stopped(t.number); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
-        if (stopped) continue;
+        if (retryStopped(t)) continue;
         const pre = preflight(t.number);
         if (pre?.status === 'FAIL') { recordPreflight(t.number, t.head, { ...pre, bodyHash: pre.bodyHash ?? t.bodyHash }); done.push({ pr: t.number, preflight: pre }); markRechecked(t, 'preflight'); continue; }
         if (checks > 0 && !heavyFree()) break;

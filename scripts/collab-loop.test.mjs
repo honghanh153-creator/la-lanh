@@ -1573,6 +1573,41 @@ test('reservation: the front reserves before its sync, a reserved PR stays the o
   assert.deepEqual(d.log[0], ['release', 60, 'head đổi ngoài tick']);
 });
 
+// Codex r1 on #1066 (RETRY-1): a PR whose automatic check is stopped is never checked, so it must
+// not hold integration either. Holding it gave every other PR sync:false and refused their merges.
+test('reservation: a PR whose auto check is stopped (RETRY-1) neither takes nor keeps the integration reservation', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2026-11-16';
+  const open = Array.from({ length: 3 }, (_, i) => pr({ number: 60 + i, createdAt: `2026-11-0${i + 1}T00:00:00Z` }));
+  const rounds = { stopped: n => (n === 60 ? 'ci:failure' : null), record: () => ({ rounds: 1, stopped: false, newlyStopped: false }) };
+  const fake = (start = null) => {
+    let held = start;
+    const log = [];
+    return { log, reservations: {
+      active: () => held,
+      reserve: (n, head) => { log.push(['reserve', n]); held = { pr: n, head, expiresAtMs: Date.now() + 3600000 }; return { reservation: held }; },
+      follow: (n, head) => { log.push(['follow', n, head]); held = { ...held, head }; return held; },
+      release: (n, why) => { log.push(['release', n, why]); held = null; return true; },
+    } };
+  };
+  // No reservation: the stopped front (60) is passed over; 61 reserves and is the one synced.
+  rmSync(leasePath(), { force: true });
+  const a = fake();
+  const calls = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), reservations: a.reservations, rounds,
+    check: (n, o) => { calls.push([n, o.sync]); return { status: 'ci-pending' }; } });
+  assert.deepEqual(a.log, [['reserve', 61]]);
+  assert.deepEqual(calls, [[61, true], [62, false]]);
+  // 60 held the reservation when its check stopped: it is released and the next PR reserves.
+  rmSync(leasePath(), { force: true });
+  const b = fake({ pr: 60, head: open[0].headRefOid, expiresAtMs: Date.now() + 3600000 });
+  const order = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 15 }, merge: () => ({}), review: () => ({ status: 'posted' }), reservations: b.reservations, rounds,
+    check: (n, o) => { order.push([n, o.sync]); return { status: 'ci-pending' }; } });
+  assert.deepEqual(b.log, [['release', 60, 'ngắt tự thử (ci:failure)'], ['reserve', 61]]);
+  assert.deepEqual(order, [[61, true], [62, false]]);
+});
+
 // L50 (incident 18.11.2026, Codex P1s on #736): the incident through the runtime callers. The real
 // tick and the real runMerge: integration is reserved for a ready PR in another area while two
 // ready PRs lead the active area. Only the holder is merged; the others get no merge call; the

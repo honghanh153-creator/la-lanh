@@ -99,6 +99,22 @@ test('RETRY-1: resume lets exactly one more round run and keeps the total', () =
   assert.deepEqual([r.rounds, r.stopped], [4, true], 'the next failure of the family stops it again; nothing was reset');
 });
 
+test('RETRY-1: after a resume the same head failing again spends the one extra attempt (Codex r1 on #1066)', () => {
+  let s = {};
+  for (const id of ['a', 'b', 'c']) s = recordRound(s, 8, 'exit:1', { id }).state;
+  s = resumeOnce(s, 8, 'exit:1', { reason: 'root cause: flaky port; repro in test X' });
+  assert.equal(stoppedFamily(s, 8), null, 'one more attempt may run');
+  let r = recordRound(s, 8, 'exit:1', { id: 'c' }); s = r.state;
+  assert.deepEqual([r.rounds, r.stopped, r.newlyStopped], [3, true, true], 'the unchanged head failed again: stopped, and still three rounds');
+  assert.equal(stoppedFamily(s, 8), 'exit:1');
+  r = recordRound(s, 8, 'exit:1', { id: 'c' }); s = r.state;
+  assert.deepEqual([r.stopped, r.newlyStopped], [true, false], 'stays stopped, warned once');
+  // A second resume gives one attempt again, and a new head spends it the same way.
+  s = resumeOnce(s, 8, 'exit:1', { reason: 'root cause 2: port still taken; repro in test Y' });
+  r = recordRound(s, 8, 'exit:1', { id: 'd' }); s = r.state;
+  assert.deepEqual([r.rounds, r.stopped], [4, true]);
+});
+
 test('RETRY-1: failure family comes from the check result, not from the head or the files', () => {
   assert.equal(failFamily({ status: 'FAIL', ci: 'failure' }), 'ci:failure');
   assert.equal(failFamily({ status: 'FAIL', guard: ['x'] }), 'guard');

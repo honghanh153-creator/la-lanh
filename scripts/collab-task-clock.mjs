@@ -120,11 +120,14 @@ export function recordRound(state, key, family, { id, nowMs = Date.now() } = {})
   const k = String(key);
   const prev = state?.[k] ?? { firstSeenAt: new Date(nowMs).toISOString(), families: {} };
   const fam = prev.families?.[family] ?? { ids: [], allowed: 0, stoppedAt: null };
-  if (fam.ids.includes(id)) return { state, entry: prev, rounds: fam.ids.length, stopped: Boolean(fam.stoppedAt), newlyStopped: false };
-  const ids = [...fam.ids, id];
-  const over = ids.length >= retryStopAt + (fam.allowed ?? 0);
+  // Codex r1 on #1066: a resume gives one more attempt, not one more head. The attempt is spent by
+  // the next failure of the family even when the head did not change (the round count stays, as the
+  // same head is one round), so an unchanged head cannot fail again and again after a resume.
+  if (fam.ids.includes(id) && !fam.resumePending) return { state, entry: prev, rounds: fam.ids.length, stopped: Boolean(fam.stoppedAt), newlyStopped: false };
+  const ids = fam.ids.includes(id) ? fam.ids : [...fam.ids, id];
+  const over = Boolean(fam.resumePending) || ids.length >= retryStopAt + (fam.allowed ?? 0);
   const stoppedAt = over ? (fam.stoppedAt ?? new Date(nowMs).toISOString()) : null;
-  const entry = { ...prev, lastAt: new Date(nowMs).toISOString(), families: { ...prev.families, [family]: { ...fam, ids, stoppedAt } } };
+  const entry = { ...prev, lastAt: new Date(nowMs).toISOString(), families: { ...prev.families, [family]: { ...fam, ids, stoppedAt, resumePending: false } } };
   return { state: { ...state, [k]: entry }, entry, rounds: ids.length, stopped: Boolean(stoppedAt), newlyStopped: Boolean(stoppedAt) && !fam.stoppedAt };
 }
 
@@ -142,7 +145,7 @@ export function resumeOnce(state, key, family, { reason, nowMs = Date.now() } = 
   if (!fam?.stoppedAt) throw new Error('việc này không bị ngắt tự thử ở họ lỗi đó');
   if (String(reason ?? '').trim().length < 10) throw new Error('cần ghi nguyên nhân và ca tái hiện trước khi cho thử thêm');
   const resumes = [...(fam.resumes ?? []), { at: new Date(nowMs).toISOString(), reason: clean(reason, 300) }];
-  return { ...state, [k]: { ...state[k], families: { ...state[k].families, [family]: { ...fam, allowed: fam.ids.length - retryStopAt + 1, stoppedAt: null, resumes } } } };
+  return { ...state, [k]: { ...state[k], families: { ...state[k].families, [family]: { ...fam, allowed: fam.ids.length - retryStopAt + 1, stoppedAt: null, resumePending: true, resumes } } } };
 }
 
 const locked = (path, fn, busy = { status: 'busy' }) => withFileLock(`${path}.lock`, { staleMs: 60000, waitMs: 10000, busy }, fn);
