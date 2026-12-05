@@ -45,11 +45,13 @@ export const laneOf = (pr, plan7wPrs = []) => (labelled(pr, label7w) || labelled
 // the 7-week slot as a paused draft and no plan item could start.
 export const pausedLabel = statusLabels.paused[0];
 export const isPaused = (pr, claimed = new Set()) => (pr.isDraft || labelled(pr, pausedLabel)) && !claimed.has(String(pr.number));
+// The one set of PRs both counts read: the lane WIP (wipCount) and the host admission (liveJobs).
+// Codex auto-1 on #1066: admission once counted paused PRs the lanes skipped (review 2/2, no top-up).
+export const countedWork = (prs = [], claimed = []) => { const held = new Set(claimed.map(String)); return prs.filter(pr => agentWork(pr) && !isPaused(pr, held)); };
 export function wipCount(prs = [], turns = [], { plan7wPrs = [], claimed = [] } = {}) {
   const next = new Map(turns.map(t => [t.number, t.turn]));
   const count = list => { const inReview = list.filter(pr => !pr.isDraft && machine.has(next.get(pr.number))).length; return { inProgress: list.length - inReview, inReview }; };
-  const held = new Set(claimed.map(String));
-  const work = prs.filter(pr => agentWork(pr) && !isPaused(pr, held));
+  const work = countedWork(prs, claimed);
   return { ...count(work), lanes: Object.fromEntries(lanes.map(lane => [lane, count(work.filter(pr => laneOf(pr, plan7wPrs) === lane))])) };
 }
 
@@ -98,7 +100,7 @@ const laneName = { plan7w: 'Làn kế hoạch 7 tuần', daily: 'Làn Daily (th�
 export function liveJobs(prs = [], turns = [], claimed = []) {
   const next = new Map(turns.map(t => [t.number, t.turn]));
   const held = new Set(claimed.map(Number));
-  const work = prs.filter(agentWork);
+  const work = countedWork(prs, claimed);
   const reviewing = pr => !pr.isDraft && machine.has(next.get(pr.number));
   return { inProgress: work.filter(pr => held.has(pr.number) && !reviewing(pr)).length, inReview: work.filter(reviewing).length };
 }

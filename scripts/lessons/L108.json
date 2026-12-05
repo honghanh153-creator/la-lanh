@@ -11,6 +11,10 @@
  },
  "caller": {
   "file": "scripts/collab-buffer.mjs",
-  "contains": "const work = prs.filter(pr => agentWork(pr) && !isPaused(pr, held));"
+  "contains": "export const countedWork = (prs = [], claimed = []) =>"
+ },
+ "progress": {
+  "done": "PR #1066 (chưa merge): lane WIP (wipCount) và host admission (liveJobs) dùng chung countedWork, PR tạm dừng không có claim sống không chiếm suất; hạn nhận việc 30/60 phút; bộ đếm thử lại theo PR và họ lỗi, resume chỉ một lượt, PR bị ngắt không giữ integration. Test: PAUSE-1, PAUSE-1 admission, ACK-1, RETRY-1 và hai test gọi trong tick, đỏ trên base, xanh trên nhánh.",
+  "remaining": "Chưa merge vào collab/integration. Còn cần: merge qua cổng thường, rồi một tick thật cho thấy làn 7 tuần được nhả suất (#975 tạm dừng không còn chiếm 1/1) và việc đầu hàng được mở. Chưa có PR đóng bài học."
  }
 }

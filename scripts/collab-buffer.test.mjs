@@ -179,3 +179,21 @@ test('PAUSE-1: a paused PR (draft or st: tạm dừng) with no live claim does n
   assert.equal(paused.isDraft, true);
   assert.deepEqual(paused.labels.map(l => l.name), ['ke-hoach-7-tuan', 'st: tạm dừng']);
 });
+
+// Codex auto-1 on #1066 (P2): the host admission (liveJobs) must use the same paused rule as the lane
+// counts. Two unclaimed, non-draft PRs with the paused label and machine turns showed review 0 in the
+// lanes but review 2/2 in admission, which turned every top-up off.
+test('PAUSE-1 admission: paused PRs with machine turns take no host review slot; a live claim still counts', () => {
+  const paused = n => pr(n, { labels: [{ name: 'st: tạm dừng' }] });
+  const prs = [paused(981), paused(982)];
+  const turns = [{ number: 981, turn: 'codex-review' }, { number: 982, turn: 'merge' }];
+  const queue = admittedQueue(prs, turns, { claimed: [] });
+  assert.deepEqual([queue.inProgress, queue.inReview], [0, 0], 'lane counts: nothing in progress or review');
+  assert.deepEqual(liveJobs(prs, turns, []), { inProgress: 0, inReview: 0 }, 'admission counts the same way');
+  assert.deepEqual(queue.backpressure, [], 'admission does not report review 2/2');
+  assert.equal(queue.topUp, true, 'top-up is allowed');
+  // A session holding a live claim on a paused PR is working it: admission counts it again.
+  const held = admittedQueue([paused(983)], [{ number: 983, turn: 'claude-fix' }], { claimed: ['983'] });
+  assert.equal(held.liveJobs, 1, 'a real live claim still counts as a live job');
+  assert.equal(held.lanes.process.inProgress, 1);
+});
