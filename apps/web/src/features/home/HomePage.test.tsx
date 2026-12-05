@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
@@ -695,7 +695,7 @@ describe("HomePage rich reading", () => {
     expect(screen.queryByText(vibe.sections.micro_action) !== null).toBe(!lighterAfter);
   });
 
-  it("keeps the card's own action while a Đuối pick is unsaved, even when a slow mood read lands meanwhile (review auto-4)", async () => {
+  it("shows the lighter action the moment Đuối is picked, before the save is answered, and a slow older mood read does not take it back (#674)", async () => {
     const user = userEvent.setup();
     const withLighter = { ...vibe, lighter_action: { action: "Uống một ly nước rồi ngồi yên hai phút.", weight: "light" as const, experiment: null } };
     let landRead!: (value: MoodRow) => void;
@@ -714,30 +714,58 @@ describe("HomePage rich reading", () => {
     await user.click(await screen.findByRole("button", { name: "Chọn cảm giác hôm nay" }));
     await user.click(screen.getByRole("button", { name: /Đuối/ }));
     await screen.findByRole("button", { name: "Cảm giác hôm nay: Đuối" });
-    const ordinary = () => {
-      expect(screen.getByText(vibe.sections.micro_action)).toBeInTheDocument();
-      expect(screen.queryByText(withLighter.lighter_action.action)).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Xem việc/ })).not.toBeInTheDocument();
+    const lighter = () => {
+      expect(screen.getByText(withLighter.lighter_action.action)).toBeInTheDocument();
+      expect(screen.queryByText(vibe.sections.micro_action)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Xem việc ban đầu" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
     };
-    ordinary();
+    // Nothing has been answered yet: neither the first mood read nor the save.
+    expect(checkInMood).toHaveBeenCalledTimes(1);
+    lighter();
 
     // The slow read lands with the older saved mood while the save is still pending.
     await act(async () => { landRead(before); await new Promise((resolve) => setTimeout(resolve, 30)); });
-    ordinary();
-    expect(screen.getByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
+    lighter();
 
-    // Only the confirmed save, read back from the server, brings the lighter action.
-    await act(async () => { landSave(); await Promise.resolve(); });
+    // The save is answered: the saved mood takes over from the waiting pick, with the same action.
+    await act(async () => { landSave(); await new Promise((resolve) => setTimeout(resolve, 30)); });
+    lighter();
+    // The pick lived in memory only: the mood is in no device storage.
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("Đuối");
+  });
+
+  it("keeps the action the reader switched to while the save was pending (#674)", async () => {
+    const user = userEvent.setup();
+    const withLighter = { ...vibe, lighter_action: { action: "Uống một ly nước rồi ngồi yên hai phút.", weight: "light" as const, experiment: null } };
+    let landSave!: () => void;
+    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(withLighter)));
+    vi.mocked(checkInMood).mockImplementationOnce((noteId, mood) => {
+      const saved = moodServer.save(noteId, mood);
+      return new Promise((resolve) => { landSave = () => resolve(saved); });
+    });
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Chọn cảm giác hôm nay" }));
+    await user.click(screen.getByRole("button", { name: /Đuối/ }));
     expect(await screen.findByText(withLighter.lighter_action.action)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Xem việc ban đầu" })).toBeInTheDocument();
+
+    // The reader goes back to the card's own action before the save is answered.
+    await user.click(screen.getByRole("button", { name: "Xem việc ban đầu" }));
+    expect(await screen.findByRole("button", { name: "Xem việc nhẹ hơn" })).toBeInTheDocument();
+    await act(async () => { landSave(); await new Promise((resolve) => setTimeout(resolve, 30)); });
+
+    // The answer must not flip the box back to the lighter action.
     expect(screen.getByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem việc nhẹ hơn" })).toBeInTheDocument();
+    expect(screen.getByText(vibe.sections.micro_action)).toBeInTheDocument();
+    expect(screen.queryByText(withLighter.lighter_action.action)).not.toBeInTheDocument();
   });
 
   it.each([
     { saved: "Chill", pick: "Đuối" },
     { saved: null, pick: "Đuối" },
     { saved: "Đuối", pick: "Chill" },
-  ] as const)("never shows the lighter action for a pick that failed to save: saved $saved, picked $pick (review auto-4)", async ({ saved, pick }) => {
+  ] as const)("a pick that failed to save stays on screen with its own action: saved $saved, picked $pick (#674)", async ({ saved, pick }) => {
     const user = userEvent.setup();
     const withLighter = { ...vibe, lighter_action: { action: "Uống một ly nước rồi ngồi yên hai phút.", weight: "light" as const, experiment: null } };
     vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(withLighter)));
@@ -749,11 +777,14 @@ describe("HomePage rich reading", () => {
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(pick) }));
     expect((await screen.findAllByText("Đã giữ cảm xúc trên máy. Lá Lành sẽ đồng bộ khi có mạng.")).length).toBeGreaterThan(0);
 
-    // The control keeps the pick (it will be sent again); the action waits for a saved mood.
+    // The control keeps the pick (it will be sent again) and the action follows the pick, not the
+    // older saved mood.
+    const lighter = pick === "Đuối";
     expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${pick}` })).toBeInTheDocument();
-    expect(screen.getByText(vibe.sections.micro_action)).toBeInTheDocument();
-    expect(screen.queryByText(withLighter.lighter_action.action)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Xem việc/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(withLighter.lighter_action.action) !== null).toBe(lighter);
+    expect(screen.queryByText(vibe.sections.micro_action) !== null).toBe(!lighter);
+    expect(screen.queryByRole("button", { name: "Xem việc ban đầu" }) !== null).toBe(lighter);
+    expect(screen.queryByRole("button", { name: "Xem việc nhẹ hơn" })).not.toBeInTheDocument();
   });
 
   describe("async paths of the lighter action (#627 audit)", () => {
@@ -764,6 +795,13 @@ describe("HomePage rich reading", () => {
       expect(screen.queryByText(withLighter.lighter_action.action)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Xem việc/ })).not.toBeInTheDocument();
     };
+    const expectLighter = () => {
+      expect(screen.getByText(withLighter.lighter_action.action)).toBeInTheDocument();
+      expect(screen.queryByText(vibe.sections.micro_action)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Xem việc ban đầu" })).toBeInTheDocument();
+    };
+    /** The action follows the mood on screen: the waiting pick if any, else the saved mood (#674). */
+    const expectActionFor = (shown: "Đuối" | "Chill") => (shown === "Đuối" ? expectLighter() : expectOrdinary());
     /** The next save is held: `succeed` commits it on the server and answers, `fail` rejects it. */
     function holdNextSave() {
       const held: { succeed: () => void; fail: () => void; commit: () => MoodRow } = { succeed: () => {}, fail: () => {}, commit: () => { throw new Error("no save yet"); } };
@@ -795,14 +833,17 @@ describe("HomePage rich reading", () => {
     /** Lets the page finish reacting: the cache changes a tick before the page re-renders. */
     const settled = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
 
-    it("refetch while a save is pending: the saved mood read again does not bring the lighter action for the unsaved pick", async () => {
+    it("refetch while a save is pending: the older saved mood read again does not take the lighter action away from the waiting pick", async () => {
       const { client, settle } = await pickWithPendingSave("Chill", "Đuối");
-      expectOrdinary();
+      expectLighter();
       await act(async () => { await client.invalidateQueries({ queryKey: ["daily-note-mood"] }); });
       await settled();
-      expectOrdinary();
+      expect(client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe("Chill");
+      expectLighter();
       await act(async () => { settle.succeed(); await Promise.resolve(); });
-      expect(await screen.findByText(withLighter.lighter_action.action)).toBeInTheDocument();
+      await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe("Đuối"));
+      await settled();
+      expectLighter();
     });
 
     it("refetch while a save away from Đuối is pending: the card's own action stays until the save settles", async () => {
@@ -835,25 +876,47 @@ describe("HomePage rich reading", () => {
       await waitFor(() => expect(client.getQueryData<{ id: string }>(["daily-note-mood", baseNoteId])?.id).toBe(savedElsewhere.id));
       await settled();
 
-      // The new row is the saved mood now, but the pick here is still unsaved: the control keeps
-      // the pick and the card keeps its own action, even though the saved mood may be Đuối.
+      // The new row is the saved mood now, but the pick here still waits: the control and the
+      // action both keep the pick, whatever the saved mood is.
       expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${pick}` })).toBeInTheDocument();
-      expectOrdinary();
+      expectActionFor(pick);
 
       if (outcome === "fails") {
         await act(async () => { settle.fail(); await Promise.resolve(); });
         expect((await screen.findAllByText("Đã giữ cảm xúc trên máy. Lá Lành sẽ đồng bộ khi có mạng.")).length).toBeGreaterThan(0);
         await settled();
         expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${pick}` })).toBeInTheDocument();
-        expectOrdinary();
+        expectActionFor(pick);
         return;
       }
       await act(async () => { settle.succeed(); await Promise.resolve(); });
       await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe(pick));
       await settled();
       expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${pick}` })).toBeInTheDocument();
-      if (pick === "Đuối") expect(await screen.findByText(withLighter.lighter_action.action)).toBeInTheDocument();
-      else expectOrdinary();
+      expectActionFor(pick);
+    });
+
+    // #674 rule 4b: the save here was written before another tab's save, and its answer arrives
+    // after this tab has already read the newer row. The answer is rejected by the ordering rule,
+    // so the pick stops waiting and the newer saved mood shows.
+    it.each([
+      { pick: "Đuối", elsewhere: "Chill" },
+      { pick: "Chill", elsewhere: "Đuối" },
+    ] as const)("a waiting $pick pick whose answer is older than the row saved elsewhere ($elsewhere) gives way to it", async ({ pick, elsewhere }) => {
+      const { client, settle } = await pickWithPendingSave(null, pick);
+      settle.commit();
+      const savedElsewhere = moodServer.save(baseNoteId, elsewhere);
+      await act(async () => { await client.invalidateQueries({ queryKey: ["daily-note-mood"] }); });
+      await waitFor(() => expect(client.getQueryData<{ id: string }>(["daily-note-mood", baseNoteId])?.id).toBe(savedElsewhere.id));
+      await settled();
+      expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${pick}` })).toBeInTheDocument();
+      expectActionFor(pick);
+
+      await act(async () => { settle.succeed(); await Promise.resolve(); });
+      expect(await screen.findByRole("button", { name: `Cảm giác hôm nay: ${elsewhere}` })).toBeInTheDocument();
+      await settled();
+      expect(client.getQueryData<{ id: string }>(["daily-note-mood", baseNoteId])?.id).toBe(savedElsewhere.id);
+      expectActionFor(elsewhere);
     });
 
     it("day change while a save is pending, then it succeeds: yesterday's Đuối stays with yesterday's note", async () => {
@@ -919,18 +982,94 @@ describe("HomePage rich reading", () => {
       expect(screen.getByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
     });
 
-    it("unmount while a save is pending, then it fails: nothing shows the lighter action on return until a save succeeds", async () => {
+    it("leaving Home while a save is pending and coming back: the waiting pick and its lighter action are still on screen", async () => {
+      const { client, unmount } = await pickWithPendingSave("Chill", "Đuối");
+      expectLighter();
+      unmount();
+      reopenHome(client);
+      // The server still says Chill; the pick made before leaving is what shows.
+      expect(await screen.findByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
+      await settled();
+      expect(moodServer.read(baseNoteId)?.mood).toBe("Chill");
+      expectLighter();
+      expect(checkInMood).toHaveBeenCalledTimes(1);
+    });
+
+    it("unmount while a save is pending, then it fails: the pick keeps waiting and shows its lighter action on return", async () => {
       const { client, settle, unmount } = await pickWithPendingSave(null, "Đuối");
       unmount();
       await act(async () => { settle.fail(); await Promise.resolve(); });
       expect(moodServer.read(baseNoteId)).toBeNull();
 
-      // On return the pick may be sent again; while that is unsaved the card keeps its own action.
+      // On return the pick may be sent again; it shows with its own action meanwhile.
       vi.mocked(checkInMood).mockImplementation(() => new Promise(() => {}));
       reopenHome(client);
-      expect(await screen.findByText(vibe.sections.micro_action)).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
       await settled();
-      expectOrdinary();
+      expectLighter();
+    });
+
+    // #674: two picks on this device, the first one answered last. The later pick keeps the
+    // screen whichever way round the moods are.
+    it.each([
+      { first: "Đuối", second: "Chill" },
+      { first: "Chill", second: "Đuối" },
+    ] as const)("picked $first then $second, both saves pending, $first answered first: the later pick $second stays on screen", async ({ first, second }) => {
+      const { client, settle: saveA, unmount } = await pickWithPendingSave(null, first);
+      unmount();
+      // Picks are ordered by the time they were made; keep the two apart on a coarse clock.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      reopenHome(client);
+      const saveB = holdNextSave();
+      await pickMood(first, second);
+      expectActionFor(second);
+
+      // A is written and answered while B still waits; the read that follows is held back.
+      vi.mocked(getCurrentMood).mockImplementationOnce(() => new Promise(() => {}));
+      await act(async () => { saveA.succeed(); await Promise.resolve(); });
+      await settled();
+      expect(client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe(first);
+      expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${second}` })).toBeInTheDocument();
+      expectActionFor(second);
+
+      // B is answered: it was written last, so it is the saved mood too.
+      await act(async () => { saveB.succeed(); await Promise.resolve(); });
+      await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe(second));
+      await settled();
+      expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${second}` })).toBeInTheDocument();
+      expectActionFor(second);
+    });
+
+    it("no connection: Đuối shows the lighter action at once, still shows after leaving Home and coming back, and is sent exactly once when the connection returns", async () => {
+      // A waiting check-in is only kept on the device for a known session.
+      sessionStorage.setItem("la-lanh-session-epoch", "epoch-a");
+      onTestFinished(() => sessionStorage.removeItem("la-lanh-session-epoch"));
+      onlineManager.setOnline(false);
+      onTestFinished(() => onlineManager.setOnline(true));
+      vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(withLighter)));
+      // The note itself was opened while there was still a connection.
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: "always" } } });
+      const first = reopenHome(client);
+      await pickMood(null, "Đuối");
+      expectLighter();
+      expect(checkInMood).not.toHaveBeenCalled();
+      // The only copy outside memory is the existing waiting check-in entry.
+      expect(JSON.parse(localStorage.getItem("la-lanh-pending-mood-v1") ?? "null")).toMatchObject({ note_id: baseNoteId, mood: "Đuối" });
+
+      first.unmount();
+      reopenHome(client);
+      expect(await screen.findByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
+      await settled();
+      expectLighter();
+      expect(checkInMood).not.toHaveBeenCalled();
+
+      await act(async () => { onlineManager.setOnline(true); window.dispatchEvent(new Event("online")); await Promise.resolve(); });
+      await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe("Đuối"));
+      await settled();
+      expect(checkInMood).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem("la-lanh-pending-mood-v1")).toBeNull();
+      expect(screen.getByRole("button", { name: "Cảm giác hôm nay: Đuối" })).toBeInTheDocument();
+      expectLighter();
     });
 
     it("save succeeds but the read after it fails: the save's own answer is the saved mood", async () => {
@@ -991,8 +1130,10 @@ describe("HomePage rich reading", () => {
       // Save A (Chill) is held. Home is closed and reopened; save B (Đuối) is stored and answered.
       const { client, settle: saveA, unmount } = await pickWithPendingSave(null, "Chill");
       unmount();
+      await new Promise((resolve) => setTimeout(resolve, 5));
       reopenHome(client);
-      await pickMood(null, "Đuối");
+      // The Chill pick still waits, so the control shows it on return (#674).
+      await pickMood("Chill", "Đuối");
       expect(await screen.findByText(withLighter.lighter_action.action)).toBeInTheDocument();
 
       // Now A fails, in the callback of the Home that is no longer on screen.
@@ -1013,6 +1154,7 @@ describe("HomePage rich reading", () => {
       const { client, settle: saveA, unmount } = await pickWithPendingSave(null, first);
       saveA.commit();
       unmount();
+      await new Promise((resolve) => setTimeout(resolve, 5));
 
       // Back on Home: the server already has A. Save B is stored and answered straight away.
       reopenHome(client);
@@ -1044,6 +1186,7 @@ describe("HomePage rich reading", () => {
       const { client, settle: saveA, unmount } = await pickWithPendingSave(null, "Chill");
       saveA.commit();
       unmount();
+      await new Promise((resolve) => setTimeout(resolve, 5));
       reopenHome(client);
       await pickMood("Chill", "Đuối");
       expect(await screen.findByText(withLighter.lighter_action.action)).toBeInTheDocument();
@@ -1072,10 +1215,12 @@ describe("HomePage rich reading", () => {
       // Save A is requested; the server has not written it yet (it waits for its turn).
       const { client, settle: saveA, unmount } = await pickWithPendingSave(null, first);
       unmount();
+      await new Promise((resolve) => setTimeout(resolve, 5));
 
-      // Back on Home: the server has nothing yet. Save B is written and answered straight away.
+      // Back on Home: the server has nothing yet, and the first pick still waits, so the control
+      // shows it (#674). Save B is written and answered straight away.
       reopenHome(client);
-      await pickMood(null, second);
+      await pickMood(first, second);
       await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe(second));
       await settled();
       const writtenB = moodServer.read(baseNoteId)!;
