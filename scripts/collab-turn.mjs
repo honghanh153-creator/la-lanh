@@ -790,7 +790,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // (collab-anti-dispatch.mjs). DEFAULT OFF; the result names each gate still missing.
       let antiResult = null;
       if (anti) {
-        try { antiResult = anti(fixes.anti, left); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
+        try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
       }
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only

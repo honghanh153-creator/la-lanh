@@ -1,31 +1,49 @@
 // Bounded hand-over of Anti's fix items to Anti's own path (Anti review C, #1074, 05.12.2026).
 // The tick splits fix items by their real writer (partitionFixes); Anti's part is under
 // writers.anti in the one queue file. This step moves at most one of those items through the native
-// admitted path, collab-anti-job.mjs: open (the host makes its own worktree from the PR head and
+// admitted job path, collab-anti-job.mjs: open (the host makes its own worktree from the PR head and
 // sends Anti a text-only brief) → step (read the answer; the host applies the patch and commits it
 // on agent/anti/<pr>-fix-pr<pr>). One job at a time, one open or one step per round.
 // It never pushes, comments, labels or merges. Putting that commit on the PR needs a general
 // publication permission for Anti fixes, which does not exist (only #950 has its own), so an applied
 // job is held with that gate named, and no new job opens while it is held.
+//
+// Codex review of 3271c480 (#1075 r1):
+// 1. No loader. The tick passes no transport: the old Antigravity bridge (#894/#899) is not an
+//    admitted route and is never imported here or by the tick. A transport is only ever injected (tests,
+//    or a future native adapter admitted by its own PR); without one the round is `blocked`.
+// 2. One writer per PR (R10). Before anything is fetched the item must still be Anti's PR on the live
+//    head; the dispatcher then takes the PR's claim under its own session (`anti-dispatch`), refuses a
+//    PR another session holds, and pins the exact head: the live head is read again, the fetched head
+//    must be that head, and right before the host applies an answer (stepJob guard) the claim must
+//    still be its own and the live head still the job's base. A job that ends without a held commit
+//    releases the claim; a held commit keeps it until a person handles it.
+// 3. Findings only from a review verdict with a valid sealed receipt (collab-trust sealValid) on the
+//    exact live head and base. Association or comment text alone is never trusted. With no such
+//    REQUEST_CHANGES the item is blocked with that reason; nothing is invented or taken from an old head.
+//
 // DEFAULT OFF. Each gate is named when it is missing:
 //   switch  <stateDir>/state/anti-dispatch.json { "on": true }, written by a person, never by code;
-//   bridge  scripts/collab-antigravity.mjs on this checkout (PR #894/#899, owner: cost/access);
+//   adapter a native Anti adapter admitted by its own reviewed PR (none exists; the old bridge is not one);
 //   publish a general publication permission for Anti fixes (none yet).
-// With the switch or the bridge missing nothing is fetched, opened or read: the round reports
-// `blocked` with what is missing. It adds no queue and starts no CLI, RPC or agent by itself.
+// With the switch or the adapter missing nothing is claimed, fetched, opened or read.
 import { join } from 'node:path';
+import { implementerOf } from './collab-agents.mjs';
 import { openJob, readJob, stepJob, taskChars } from './collab-anti-job.mjs';
 import { trustedGit } from './collab-anti-patch.mjs';
-import { clean, readJson, stateDir } from './collab-trust.mjs';
+import { claimPr, readClaim, releasePr } from './collab-pr-claim.mjs';
+import { clean, parseVerdictSeal, readJson, sealValid, stateDir, trustedComments } from './collab-trust.mjs';
 
+export const dispatchSession = 'anti-dispatch';
 export const switchPath = (home = stateDir) => join(home, 'state', 'anti-dispatch.json');
 export const maxScopeFiles = 20;
 export const gates = {
   switch: 'bộ giao việc Anti đang tắt (mặc định; chỉ người bật bằng state/anti-dispatch.json)',
-  bridge: 'chưa có cầu nối Antigravity trên collab/integration (PR #894/#899 chờ owner: chi phí/quyền)',
+  adapter: 'chưa có adapter Anti gốc được duyệt qua PR riêng (cầu nối cũ #894/#899 không phải đường được nhận)',
   publish: 'chưa có quyền đăng chung bản sửa của Anti lên PR (quyền riêng chỉ cho #950); commit giữ trên nhánh việc',
 };
 const isSha = v => /^[0-9a-f]{40}$/.test(String(v ?? ''));
+const ended = new Set(['dropped', 'refused', 'invalid']);
 
 // On only for an object whose `on` is exactly true. Anything else (no file, unreadable, other value) is off.
 export function readSwitch(home = stateDir) {
@@ -36,57 +54,96 @@ export function readSwitch(home = stateDir) {
 // What is missing to open or read a job, and what is missing to publish its commit.
 export function missingGates({ switchOn = false, transport = null, publication = false } = {}) {
   return {
-    run: [...(switchOn ? [] : [gates.switch]), ...(transport ? [] : [gates.bridge])],
+    run: [...(switchOn ? [] : [gates.switch]), ...(transport ? [] : [gates.adapter])],
     publish: publication ? [] : [gates.publish],
   };
 }
 
-// The latest REQUEST_CHANGES text from a trusted comment, clipped; machine text only, no names.
-export function latestFindings(pr) {
-  const c = [...(pr?.comments ?? [])].reverse().find(x => x?.authorAssociation === 'OWNER' && /^Review verdict: REQUEST_CHANGES\b/.test(String(x.body ?? '')));
-  return c ? clean(String(c.body), 1400) : '';
+// The latest review verdict on the PR's exact live head and base, only with a valid sealed receipt.
+// Returns its text (clipped) when it is REQUEST_CHANGES, otherwise ''.
+export function latestFindings(pr, { valid = sealValid } = {}) {
+  if (!isSha(pr?.headRefOid) || !isSha(pr?.baseTipOid)) return '';
+  const sealed = trustedComments(pr.comments ?? []).filter(c => c.verdict?.sha === pr.headRefOid && (() => { try { return valid(c, pr.number); } catch { return false; } })());
+  const last = sealed.filter(c => parseVerdictSeal(c.body, c.verdict.sha)?.base === pr.baseTipOid).at(-1);
+  return last?.verdict?.verdict === 'REQUEST_CHANGES' ? clean(String(last.body), 1400) : '';
 }
 
-// The brief for one Anti fix item, or the reasons it cannot go out.
-export function antiFixBrief(item, pr) {
+// The brief for one Anti fix item on its live PR, or the reasons it cannot go out.
+export function antiFixBrief(item, pr, { valid } = {}) {
   const reasons = [];
   const files = [...new Set((item?.files ?? []).filter(f => typeof f === 'string' && f && !f.endsWith('/')))];
   if (!Number.isInteger(item?.number) || item.number < 1) reasons.push('thiếu số PR');
   if (!isSha(item?.head)) reasons.push('thiếu head đầy đủ của PR');
+  if (!pr) reasons.push('không thấy PR đang mở');
+  else {
+    if (pr.headRefOid !== item.head) reasons.push('head của PR đã đổi so với hàng chờ');
+    // Stricter than the queue split: work goes to Anti only when the body line and the branch both name Anti.
+    const both = implementerOf(pr) === 'anti' && implementerOf({ body: pr.body }) === 'anti' && implementerOf({ headRefName: pr.headRefName }) === 'anti';
+    if (item.writer !== 'anti' || !both) reasons.push('PR không rõ là của Anti (dòng Agent thực hiện và nhánh agent/anti/ phải cùng có và khớp)');
+  }
   if (!files.length) reasons.push('PR không có file để cho Anti xem');
   if (files.length > maxScopeFiles) reasons.push(`PR có ${files.length} file, quá ${maxScopeFiles}`);
   if (reasons.length) return { ok: false, reasons };
-  const findings = latestFindings(pr);
+  const findings = latestFindings(pr, valid ? { valid } : {});
+  if (!findings) return { ok: false, blocked: true, reasons: ['chưa có phản hồi REQUEST_CHANGES có biên nhận hợp lệ trên đúng head và base'] };
   const task = clean([
-    `Sửa PR #${item.number} (head ${item.head.slice(0, 12)}) theo phản hồi review mới nhất. Chỉ sửa các file được cho xem.`,
-    `Lý do máy ghi: ${clean(item.reason ?? '', 200)}`,
-    findings ? `Phản hồi review: ${findings}` : 'Không đọc được phản hồi review; chỉ sửa khi lý do đã rõ.',
+    `Sửa PR #${item.number} (head ${item.head.slice(0, 12)}) theo phản hồi review dưới đây. Chỉ sửa các file được cho xem.`,
+    `Phản hồi review: ${findings}`,
   ].join('\n'), taskChars);
   return { ok: true, issue: item.number, slug: `fix-pr${item.number}`, scope: files, task, base: item.head };
 }
 
-// One round. `part` is the tick's Anti fix items (full turns); `prs` the open PRs they come from.
-// Returns { status, missing?, ... }. Injected: job/open/step (collab-anti-job), fetchHead, repoRoot.
+const ownClaim = n => readClaim(n)?.session === dispatchSession;
+const release = n => { try { return releasePr(n, { session: dispatchSession }); } catch { return { ok: false }; } };
+
+// One round. `part` is the tick's Anti fix items (full turns); `prs` the open PRs they come from;
+// `headOf(n)` reads the live head (fail closed: missing, throwing or different means stale).
+// Injected: job/open/step (collab-anti-job), fetchHead (returns the fetched SHA), repoRoot, claim/valid.
 export function antiDispatchStep({ part = [], prs = [], switchOn = false, transport = null, publication = false, home = stateDir,
-  job = readJob, open = openJob, step = stepJob, repoRoot = () => trustedGit(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }).trim(),
-  fetchHead = (root, n) => trustedGit(['fetch', '-q', '--no-tags', 'origin', `refs/pull/${n}/head`], { cwd: root, timeout: 60000 }) } = {}) {
+  headOf = () => null, job = readJob, open = openJob, step = stepJob, claim = claimPr, valid,
+  repoRoot = () => trustedGit(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }).trim(),
+  fetchHead = (root, n) => {
+    const ref = `refs/la-lanh/anti-dispatch/pr-${n}`;
+    trustedGit(['fetch', '-q', '--no-tags', 'origin', `+refs/pull/${n}/head:${ref}`], { cwd: root, timeout: 60000 });
+    return trustedGit(['rev-parse', '--verify', `${ref}^{commit}`], { cwd: root }).trim();
+  } } = {}) {
   const missing = missingGates({ switchOn, transport, publication });
   if (missing.run.length) return { status: 'blocked', missing: [...missing.run, ...missing.publish], items: part.length };
+  const liveHead = n => { try { const h = headOf(n); return isSha(h) ? h : null; } catch { return null; } };
   const live = job(home);
   if (live?.status === 'applied') {
     // Held until a person publishes it or drops it: nothing new opens meanwhile (bounded: one job).
     return { status: 'held', job: `${live.issue}-${live.slug}`, branch: live.branch, commit: live.commit, missing: missing.publish };
   }
   if (live && ['asked', 'opening', 'unreadable', 'held-cleanup'].includes(live.status)) {
-    const r = step({ transport, home }) ?? { status: 'none' };
+    // Right before the host writes: still this dispatcher's claim, and the PR head is still the job's base.
+    const guard = j => {
+      const why = [];
+      if (!ownClaim(j.issue)) why.push(`không còn giữ claim PR #${j.issue}`);
+      if (liveHead(j.issue) !== j.base) why.push('head của PR đã đổi hoặc không đọc được');
+      return why;
+    };
+    const r = step({ transport, home, guard }) ?? { status: 'none' };
+    if (ended.has(r.status) && Number.isInteger(live.issue) && ownClaim(live.issue)) release(live.issue);
     return r.status === 'applied' ? { ...r, status: 'held', missing: missing.publish } : r;
   }
   const item = part[0];
   if (!item) return { status: 'idle' };
-  const brief = antiFixBrief(item, prs.find(p => p.number === item.number));
-  if (!brief.ok) return { status: 'refused', pr: item.number ?? null, reasons: brief.reasons };
+  const pr = prs.find(p => p.number === item.number) ?? null;
+  const brief = antiFixBrief(item, pr, valid ? { valid } : {});
+  if (!brief.ok) return { status: brief.blocked ? 'blocked' : 'refused', pr: item.number ?? null, reasons: brief.reasons, ...(brief.blocked ? { missing: brief.reasons } : {}) };
+  const n = item.number;
+  let taken;
+  try { taken = claim(n, { session: dispatchSession, branch: pr.headRefName ?? null }); } catch { taken = { ok: false, reason: 'claim-error' }; }
+  if (!taken?.ok) return { status: 'held-by-other', pr: n, holder: taken?.holder ?? null, reason: taken?.reason ?? 'claimed' };
+  const refuse = reasons => { release(n); return { status: 'refused', pr: n, reasons }; };
+  if (liveHead(n) !== item.head) return refuse(['head của PR đã đổi hoặc không đọc được']);
   const root = repoRoot();
-  try { fetchHead(root, item.number); } catch { return { status: 'refused', pr: item.number, reasons: ['không lấy được head của PR'] }; }
+  let fetched;
+  try { fetched = fetchHead(root, n); } catch { return refuse(['không lấy được head của PR']); }
+  if (fetched !== item.head) return refuse(['head lấy về khác head đã ghim']);
+  if (liveHead(n) !== item.head) return refuse(['head của PR đã đổi trong lúc lấy về']);
   const r = open({ issue: brief.issue, slug: brief.slug, scope: brief.scope, task: brief.task, base: brief.base, repoRoot: root, transport, home });
-  return { ...r, pr: item.number };
+  if (r?.status !== 'started') release(n);
+  return { ...r, pr: n };
 }
