@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { getCurrentMood, type MoodCheckIn, type MoodValue, type ReadingContent } from "../api/client";
 import { clearChartDerivedData } from "../storage/clearChartDerivedData";
-import { applySavedMood, dailyActionViewKey, dailyMoodKey, dailyReadOnlyKey, newerMoodRow, readDailyMood, resetDailyActionChoice, useDailyActionView, useReadOnlyToday } from "./useDailyActionView";
+import { captureMoodIntent, PENDING_MOOD_TTL_MS } from "../storage/pendingMood";
+import { applySavedMood, DAILY_ACTION_VIEW_KEY, dailyActionViewKey, dailyMoodKey, dailyPendingMoodKey, dailyReadOnlyKey, newerMoodRow, readDailyMood, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "./useDailyActionView";
 
 vi.mock("../api/client", async (original) => ({
   ...(await original<typeof import("../api/client")>()),
@@ -120,6 +121,132 @@ describe("useDailyActionView (#627)", () => {
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("Đuối");
     await act(async () => { await clearChartDerivedData(client); });
     await waitFor(() => expect(result.current.lighterShown).toBe(true));
+  });
+});
+
+describe("the waiting pick (#674)", () => {
+  const NEXT_NOTE_ID = "00000000-0000-4000-8000-000000000002";
+  const EPOCH_KEY = "la-lanh-session-epoch";
+  const at = (savedAt: number) => captureMoodIntent(savedAt);
+
+  function setupPick(noteId = NOTE_ID) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const hook = renderHook(({ id }: { id: string }) => usePendingMoodPick(id), { wrapper, initialProps: { id: noteId } });
+    return { client, wrapper, ...hook };
+  }
+
+  it("is on screen from the moment it is picked, and is shared by every screen of the same note", async () => {
+    const { client, wrapper, result } = setupPick();
+    expect(result.current).toBeNull();
+    const now = Date.now();
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Đuối", at(now))).toBe("new"); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    const otherScreen = renderHook(() => usePendingMoodPick(NOTE_ID), { wrapper });
+    expect(otherScreen.result.current?.mood).toBe("Đuối");
+    expect(readPendingMoodPick(client, NOTE_ID)?.mood).toBe("Đuối");
+  });
+
+  it("orders picks by the time they were made: a later pick wins, an older one never comes back", async () => {
+    const { client, result } = setupPick();
+    const now = Date.now();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 20)); });
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Rực", at(now - 10))).toBe("new"); });
+    await waitFor(() => expect(result.current?.mood).toBe("Rực"));
+    // The older pick is sent again, answers late or fails late: nothing changes.
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 20))).toBe("older"); });
+    act(() => { settlePendingMoodPick(client, NOTE_ID, at(now - 20)); });
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current?.mood).toBe("Rực");
+    // The same pick being sent again is not a new pick.
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Rực", at(now - 10))).toBe("same"); });
+  });
+
+  it("stops waiting when its own save, or a later one, is answered", async () => {
+    const { client, result } = setupPick();
+    const now = Date.now();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 20)); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    act(() => { settlePendingMoodPick(client, NOTE_ID, at(now - 20)); });
+    await waitFor(() => expect(result.current).toBeNull());
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 10)); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    act(() => { settlePendingMoodPick(client, NOTE_ID, at(now)); });
+    await waitFor(() => expect(result.current).toBeNull());
+  });
+
+  it("belongs to one note: yesterday's pick does not follow the next day's note (US-04 AC12)", async () => {
+    const { client, result, rerender } = setupPick();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now())); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    rerender({ id: NEXT_NOTE_ID });
+    expect(result.current).toBeNull();
+    expect(readPendingMoodPick(client, NEXT_NOTE_ID)).toBeNull();
+  });
+
+  it("counts only for the session that made it and only for 24 hours from the pick", () => {
+    sessionStorage.setItem(EPOCH_KEY, "epoch-a");
+    onTestFinished(() => sessionStorage.removeItem(EPOCH_KEY));
+    const client = new QueryClient();
+    const now = Date.now();
+    showPendingMoodPick(client, NOTE_ID, "Đuối", at(now));
+    expect(readPendingMoodPick(client, NOTE_ID)?.mood).toBe("Đuối");
+    // Another session on this device never sees it.
+    sessionStorage.setItem(EPOCH_KEY, "epoch-b");
+    expect(readPendingMoodPick(client, NOTE_ID)).toBeNull();
+    sessionStorage.setItem(EPOCH_KEY, "epoch-a");
+    expect(readPendingMoodPick(client, NOTE_ID)?.mood).toBe("Đuối");
+
+    // A pick first made 24 hours ago is no longer sent, so it is no longer shown; a pick stamped
+    // in the future is not trusted either.
+    const old = new QueryClient();
+    showPendingMoodPick(old, NOTE_ID, "Đuối", at(now - PENDING_MOOD_TTL_MS));
+    expect(readPendingMoodPick(old, NOTE_ID)).toBeNull();
+    showPendingMoodPick(old, NOTE_ID, "Đuối", at(now + 60_000));
+    expect(readPendingMoodPick(old, NOTE_ID)).toBeNull();
+  });
+
+  it("lives in memory only: no storage, no request, kept across a blanket refetch, gone when chart-derived data is cleared", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const stored = () => JSON.stringify({ ...localStorage, ...sessionStorage });
+    const before = stored();
+    const { client, result } = setupPick();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now())); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+
+    expect(stored()).toBe(before);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // It is never written into the saved-mood query, which holds server rows only.
+    expect(client.getQueryData(dailyMoodKey(NOTE_ID))).toBeUndefined();
+    await act(async () => { await client.invalidateQueries(); });
+    expect(result.current?.mood).toBe("Đuối");
+
+    await act(async () => { await clearChartDerivedData(client); });
+    await waitFor(() => expect(result.current).toBeNull());
+    expect(readPendingMoodPick(client, NOTE_ID)).toBeNull();
+    fetchSpy.mockRestore();
+  });
+
+  it("goes with the action view on a history clear (same key family)", () => {
+    const client = new QueryClient();
+    showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+    expect(dailyPendingMoodKey(NOTE_ID)[0]).toBe(DAILY_ACTION_VIEW_KEY);
+    // The profile page's history clear removes every query of this family.
+    client.removeQueries({ queryKey: [DAILY_ACTION_VIEW_KEY] });
+    expect(readPendingMoodPick(client, NOTE_ID)).toBeNull();
+  });
+
+  it("drives the action view: the lighter action shows for a waiting Đuối pick over an older saved mood", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    applySavedMood(client, { id: "row-saved", daily_note_id: NOTE_ID, mood: "Chill", checked_in_at: "2026-09-07T10:00:00Z" });
+    showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+    const { result } = renderHook(() => {
+      const pick = usePendingMoodPick(NOTE_ID);
+      const saved = client.getQueryData<MoodCheckIn | null>(dailyMoodKey(NOTE_ID))?.mood ?? null;
+      return useDailyActionView(NOTE_ID, reading, pick?.mood ?? saved);
+    }, { wrapper });
+    expect(result.current).toMatchObject({ lighterShown: true, canSwitch: true });
   });
 });
 

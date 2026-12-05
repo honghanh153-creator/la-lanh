@@ -31,7 +31,7 @@ import {
 import { MONTH_STATUS_KEY } from "../month/monthQueries";
 import { monthCopy } from "../month/monthCopy";
 import { isMondayInVietnam, monthReminderOn } from "../month/monthReminder";
-import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, resetDailyActionChoice, useDailyActionView, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { currentSessionEpoch, sessionGeneration } from "../../shared/session/sessionIdentity";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
@@ -154,17 +154,16 @@ export function HomePage() {
   //   save) goes through one ordering rule, `newerMoodRow`: it is applied only if it is not older,
   //   by the server's own time, than the row already applied. Answers arriving out of order (a
   //   slow save from before Home was reopened, a slow read) therefore cannot put an older mood back.
-  // - the unsaved pick: a mood picked here whose save is pending or failed, with its note id.
-  // The control shows the unsaved pick while there is one, otherwise the saved mood. A Home left
-  // open past midnight gets the next day's note; both are keyed by note, so yesterday's mood does
-  // not follow it (US-04 AC12).
-  const [unsavedPick, setUnsavedPick] = useState<{ noteId: string; value: MoodValue } | null>(null);
+  // - the waiting pick: a mood picked for this note whose save is pending or failed. It is shared
+  //   in memory with the note page and outlives this screen (#674, `PendingMoodPick`).
+  // The control and the suggested action both show the waiting pick while there is one, otherwise
+  // the saved mood, so picking "Đuối" shows the lighter action at once, also with no connection.
+  // A Home left open past midnight gets the next day's note; both are keyed by note, so
+  // yesterday's mood does not follow it (US-04 AC12).
+  const waitingPick = usePendingMoodPick(note?.id);
   const savedMood = moodQuery.data?.mood ?? null;
-  const unsavedMood = unsavedPick && unsavedPick.noteId === note?.id ? unsavedPick.value : null;
-  const mood = unsavedMood ?? savedMood;
-  // The lighter action follows the saved mood only (#627): never while a pick for this note is
-  // unsaved, whatever the saved mood is at that moment.
-  const actionView = useDailyActionView(note?.id, activeReading, unsavedMood ? null : savedMood);
+  const mood = waitingPick?.mood ?? savedMood;
+  const actionView = useDailyActionView(note?.id, activeReading, mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with the note page, in memory only.
   const readOnlyToday = useReadOnlyToday(note?.id);
   const moonLabel = useMemo(() => moonPhase().label, []);
@@ -277,7 +276,14 @@ export function HomePage() {
     onMutate: ({ mood: value, intent }) => {
       const previous = mood;
       // An older replay never takes the screen back from a newer pick (Codex #449).
-      const newest = intent.savedAt >= latestMoodAt.current;
+      // The shared waiting pick holds the same rule across a Home that was closed and reopened.
+      const shown = note && intent.savedAt >= latestMoodAt.current
+        ? showPendingMoodPick(queryClient, note.id, value, intent)
+        : "older";
+      const newest = shown !== "older";
+      // A newly picked mood starts from its own default action, at the moment it is picked. A
+      // pick that is only being sent again keeps the action the reader chose meanwhile (#674).
+      if (note && shown === "new") resetDailyActionChoice(queryClient, note.id);
       if (note) {
         // Offline, this request pauses in memory and onError never runs, so a reload before
         // reconnecting would lose both this choice and the older one retired below (Codex auto-3
@@ -285,7 +291,6 @@ export function HomePage() {
         // in flight, and a success acknowledges it. Online, nothing changes.
         if (!onlineManager.isOnline()) keepPendingMood(note.id, value, intent);
         retireOlderPendingMood(note.id, intent);
-        if (newest) setUnsavedPick({ noteId: note.id, value });
         // A mood read already on its way is older than this pick; drop it.
         void queryClient.cancelQueries({ queryKey: dailyMoodKey(note.id) });
       }
@@ -311,19 +316,24 @@ export function HomePage() {
       // save answered first, or another tab's save was read meanwhile), this answer changes
       // nothing. Then read the mood again: that replaces any read still on its way (which started
       // before this answer and could carry "no mood" from before the save) with a fresh one.
+      const waiting = readPendingMoodPick(queryClient, payload.daily_note_id);
       const accepted = applySavedMood(queryClient, payload);
       void queryClient.invalidateQueries({ queryKey: dailyMoodKey(payload.daily_note_id) });
-      // A rejected (older) answer changed nothing, so it must not undo the reader's own choice of
-      // which action to see either.
-      if (accepted) resetDailyActionChoice(queryClient, payload.daily_note_id);
-      // An older pick answering while a newer one on this screen still waits must not clear that
-      // newer pick or replace its message (Codex #449).
+      // With no pick waiting, the screen follows the saved row, so an accepted answer that changes
+      // it starts from that mood's default action. While a pick waits, the screen keeps showing the
+      // pick and its action was already reset when it was picked. A rejected (older) answer changed
+      // nothing, so it must not undo the reader's own choice of which action to see either.
+      if (accepted && !waiting) resetDailyActionChoice(queryClient, payload.daily_note_id);
+      // Answered: this pick (and any older one) stops waiting and the saved mood shows. If the
+      // answer was rejected because a newer row is already applied (another tab saved meanwhile),
+      // that newer saved mood shows. A later pick on this device keeps waiting (Codex #449).
+      settlePendingMoodPick(queryClient, payload.daily_note_id, intent);
+      // An older pick answering late must not replace the message of a newer one.
       if (intent.savedAt < latestMoodAt.current) return;
-      // Saved: the pick for that note is no longer unsaved; the control reads the saved mood.
-      setUnsavedPick((current) => (current?.noteId === payload.daily_note_id ? null : current));
       setMessage(laMoodReaction(payload.mood, vibe));
     },
     onError: (_error, { mood: value, intent }, context) => {
+      // The pick keeps waiting and stays on screen, with its action; it is sent again later.
       if (context?.noteId) keepPendingMood(context.noteId, value, intent);
       if (intent.savedAt < latestMoodAt.current) return;
       setMessage("Đã giữ cảm xúc trên máy. Lá Lành sẽ đồng bộ khi có mạng.");
