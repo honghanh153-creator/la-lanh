@@ -1,6 +1,6 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { addDispatch, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
 import { tmpdir } from 'node:os';
@@ -376,17 +376,43 @@ test('CTRL-1 Anti P1-3: a newer generation of the same task replaces the old one
   assert.equal(r.latest[0].key, `task:T1@${gen2}#pickup`);
 });
 
-test('CTRL-1 Anti P2: a round that lost the lease during the call publishes nothing and keeps its facts; a closing night window makes no new call; the reader hides a closed task', async () => {
-  const { leasePath } = await import('./collab-agents.mjs');
-  mkdirSync(dirname(leasePath()), { recursive: true });
-  writeFileSync(leasePath(), JSON.stringify({ epoch: 'e2' }));
-  const path = fresh();
-  const fenced = go(overdue, { ...fakes(), writer: { epoch: 'e1' } }, { path });
-  assert.equal(fenced.status, 'fenced');
-  const st = JSON.parse(readFileSync(path, 'utf8'));
-  assert.deepEqual([st.pending.length, Object.keys(st.decided ?? {}).length, (st.open ?? []).length], [1, 0, 0]);
-  const held = go(overdue, { ...fakes(), writer: { epoch: 'e2' } }, { path, nowMs: t0 + 600000 });
-  assert.equal(held.status, 'ok', 'the lease holder sends them');
+test('CTRL-1 Anti P2 (fence, STATE1): a tick that loses the lease during the model turn changes no control state for any outcome; a stale epoch from the start writes nothing; the new holder resumes the facts', async () => {
+  const leaseDir = mkdtempSync(join(tmpdir(), 'control-lease-'));
+  const lease = join(leaseDir, 'lease.json');
+  const replies = {
+    ok: () => ({ status: 'ok', out: { decisions: [{ ref: 'task:T1', action: 'wait', reason: 'x' }] } }),
+    error: () => ({ status: 'error', error: 'x' }),
+    limit: () => ({ status: 'limit', untilMs: t0 + 60000 }),
+    invalid: () => ({ status: 'ok', out: { decisions: [] } }),
+  };
+  for (const [name, reply] of Object.entries(replies)) {
+    writeFileSync(lease, JSON.stringify({ epoch: 'old' }));
+    const path = fresh();
+    const f = fakes();
+    let before = null;
+    const r = go(overdue, { ...f, writer: { epoch: 'old', lease }, codex: () => { writeFileSync(lease, JSON.stringify({ epoch: 'new' })); before = readFileSync(path, 'utf8'); return reply(); } }, { path });
+    assert.equal(r.status, 'fenced', name);
+    assert.equal(readFileSync(path, 'utf8'), before, `${name}: the control file is byte for byte unchanged after the lease moved`);
+    assert.deepEqual(f.calls.refund, [], `${name}: no refund from a stale epoch`);
+    const st = JSON.parse(before);
+    assert.deepEqual([st.pending.length, st.attempt.status, st.count], [1, 'calling', 1], `${name}: facts, attempt and spent unit stay for the new holder`);
+    if (name === 'ok') {
+      // The new holder: the attempt is in flight, then abandoned (still counted), and the facts are sent.
+      const holder = { ...fakes(), writer: { epoch: 'new', lease } };
+      assert.equal(go({}, holder, { path, nowMs: t0 + 60000 }).status, 'in-flight');
+      const resumed = go({}, holder, { path, nowMs: t0 + 14 * 60000 });
+      assert.equal(resumed.status, 'ok');
+      assert.deepEqual(resumed.latest.map(d => d.ref), ['task:T1']);
+      assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 2);
+    }
+  }
+  // Stale from the start: not even the pending list is written.
+  writeFileSync(lease, JSON.stringify({ epoch: 'new' }));
+  const p0 = fresh();
+  const f0 = fakes();
+  assert.equal(go(overdue, { ...f0, writer: { epoch: 'old', lease } }, { path: p0 }).status, 'fenced');
+  assert.equal(existsSync(p0), false, 'nothing written');
+  assert.deepEqual([f0.calls.count, f0.calls.codex], [[], []]);
   // Closing window: the caller passes { open: false }; no call.
   const p2 = fresh();
   const f = fakes();

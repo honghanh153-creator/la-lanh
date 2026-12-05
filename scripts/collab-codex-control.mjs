@@ -41,7 +41,11 @@ import { withFileLock } from './collab-lock.mjs';
 import { clean, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { countCodexRun, nightWindow, refundCodexRun } from './collab-controller-contract.mjs';
 import { runGroup } from './collab-heal.mjs';
-import { leaseHolds } from './collab-writer.mjs';
+import { fencedWrite, leaseHolds } from './collab-writer.mjs';
+
+// A control-state write that a stale coordinator epoch (or a busy writer lock) refused: the round
+// stops there and writes nothing more (Codex fence review of 94e5283e, STATE1).
+class RefusedWrite extends Error { constructor(status) { super(`control write ${status}`); this.status = status; } }
 import { parseResetAt } from './collab-agents.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -260,7 +264,11 @@ function reconcileAttempt(attempt, { refund, nowMs, writer, log }) {
 export function runControl(facts, { path = controlPath(), nowMs = Date.now(), date = vnNow(new Date(nowMs)).date, window = nightWindow({ nowMs }), gate = () => capability(),
   count = countCodexRun, refund = refundCodexRun, codex = callCodex, headOf, taskOf, log = () => {}, writer = {} } = {}) {
   const current = controlInputs(facts, { date });
-  const result = withFileLock(`${path}.lock`, { busy: { status: 'busy' }, staleMs: inFlightMs }, () => {
+  // Every write of the control state goes through fencedWrite under the writer lock: the epoch is
+  // checked and the file written in one step, so a tick that lost the lease changes nothing.
+  const fence = { epoch: writer.epoch ?? null, ...(writer.lease ? { lease: writer.lease } : {}), waitMs: writer.waitMs ?? 10000 };
+  const put = mutate => { const r = fencedWrite(path, cur => mutate(cur ?? {}), { ...fence, fallback: {} }); if (r?.status !== 'applied') throw new RefusedWrite(r?.status ?? 'busy'); };
+  const body = () => {
     const state = readJson(path, {});
     const decided = { ...(state.decided ?? {}) };
     // Facts held for a re-check (P1-1) and undelivered decisions (P1-2) are re-checked every round.
@@ -277,7 +285,7 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     }
     const open = keepOpen(opened.filter(o => !superseded(o.item) && live(o.item) !== 'moved'));
     const pending = mergePending(state.pending ?? [], current, { decided, skip: Object.fromEntries(held.map(h => [h.item.key, true])), nowMs });
-    const write = patch => { const cur = readJson(path, {}); writeJson(path, { ...cur, ...patch }); };
+    const write = patch => put(cur => ({ ...cur, ...patch }));
     const attempt = reconcileAttempt(state.attempt, { refund, nowMs, writer, log });
     const refundedNow = state.attempt?.status === 'refund-pending' && attempt?.status === 'refunded';
     write({ pending, held, open, decided: trimDecided(decided), ...(attempt ? { attempt } : {}), ...(refundedNow ? giveBack(state, attempt) : {}) });
@@ -300,8 +308,7 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     write({ attempts: Object.fromEntries([...Object.entries(state.attempts ?? {}).filter(([h]) => h !== hash), [hash, n]].slice(-50)), date, count: used + 1, attempt: { key, hash, n, status: 'reserving', at, date } });
     const finish = (status, extra = {}, patch = {}) => {
       const entry = { at, hash, attempt: n, status, items: pending.length, ...extra };
-      const cur = readJson(path, {});
-      writeJson(path, { ...cur, ...patch, last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) });
+      put(cur => ({ ...cur, ...patch, last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) }));
       return entry;
     };
     let counted = null;
@@ -320,6 +327,10 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     // The unit was spent with the reservation above; the attempt now records the ledger day.
     write({ attempt: { key, hash, n, status: 'calling', at, date, path: counted.path } });
     const run = codex(renderPrompt(pending));
+    // The model turn can take minutes. A tick that lost the lease meanwhile stops here, before any
+    // outcome, refund or write: pending, the attempt ("calling") and the spent unit stay as they were
+    // for the new holder (it sees the attempt in flight, then abandoned, and resumes the facts).
+    if (!leaseHolds(fence.epoch, writer.lease)) { log('codex control: mất lease trong lúc gọi; không ghi gì'); return { status: 'fenced', hash }; }
     if (run.status === 'limit') {
       const until = new Date(Number.isFinite(run.untilMs) && run.untilMs > nowMs ? run.untilMs : nowMs + limitCooldownMs).toISOString();
       const settled = reconcileAttempt({ key, hash, n, status: 'refund-pending', at, date, path: counted.path }, { refund, nowMs, writer, log });
@@ -330,13 +341,6 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     if (run.status !== 'ok') { finish('error', { error: run.error }, { attempt: { key, hash, n, status: 'spent', at, date } }); log(`codex control: lỗi (${run.error})`); return { status: 'error', hash }; }
     const decisions = validDecisions(run.out, pending);
     if (!decisions.length) { finish('invalid', {}, { attempt: { key, hash, n, status: 'spent', at, date } }); log('codex control: Codex không trả quyết định hợp lệ'); return { status: 'invalid', hash }; }
-    // Anti P2 on #1073: the model turn can take minutes. If this tick lost the coordinator lease
-    // meanwhile, nothing is published or decided: the facts stay pending for the holder.
-    if (!leaseHolds(writer.epoch ?? null, writer.lease)) {
-      finish('fenced', {}, { attempt: { key, hash, n, status: 'spent', at, date } });
-      log('codex control: mất lease trong lúc gọi; không ghi quyết định');
-      return { status: 'fenced', hash };
-    }
     // One decision per ref, applied to the newest generation of that ref (pending has one per ref).
     // current → decided and published; moved (confirmed) → decided, the decision is stale; unknown →
     // held with its decision for a re-check, neither decided nor sent again.
@@ -357,6 +361,13 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     finish('ok', { decisions: checked }, { decided: trimDecided(decided), pending: [], held: nextHeld.slice(-decidedKeep), open: keepOpen(nextOpen), attempt: { key, hash, n, status: 'spent', at, date } });
     for (const d of checked) log(`codex control: ${d.stale ? '(cũ, bỏ) ' : d.held ? '(chờ kiểm lại) ' : ''}${d.action} ${d.ref}: ${d.reason}`);
     return { status: 'ok', hash, decisions: published, stale: checked.filter(d => d.stale).length, held: checked.filter(d => d.held).length };
+  };
+  const result = withFileLock(`${path}.lock`, { busy: { status: 'busy' }, staleMs: inFlightMs }, () => {
+    try { return body(); } catch (error) {
+      if (!(error instanceof RefusedWrite)) throw error;
+      log(`codex control: không ghi (${error.status})`);
+      return { status: error.status === 'fenced' ? 'fenced' : 'write-busy' };
+    }
   });
   // Item 4: the reader always sees the undelivered decisions, also on the idle rounds after them.
   return { ...result, latest: latestDecisions({ path, nowMs, headOf, taskOf }) };
