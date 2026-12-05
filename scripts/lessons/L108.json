@@ -1,0 +1,16 @@
+{
+ "id": "L108",
+ "title": "PR tạm dừng không chiếm suất làn; hạn nhận việc tính theo người nhận thật; bộ đếm thử lại không bao giờ reset",
+ "from": "Sự cố 05.12: #975 (draft, st: tạm dừng) giữ suất làn 7 tuần nên 0/5 việc kế hoạch được mở; ACK điều phối bị coi là đã nhận việc; tuổi kẹt và số lần thử reset theo lastSeen/ngày mới (bản chốt hợp nhất 05.12, mục 4 và 7 hàng 2)",
+ "who": "claude",
+ "due": "2026-12-12",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "RETRY-1 caller: the tick counts failed author checks per PR across new heads and days, and stops the auto check at three rounds"
+ },
+ "caller": {
+  "file": "scripts/collab-buffer.mjs",
+  "contains": "const work = prs.filter(pr => agentWork(pr) && !isPaused(pr, held));"
+ }
+}

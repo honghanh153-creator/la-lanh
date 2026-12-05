@@ -3320,3 +3320,49 @@ test('#1054 NIGHT-1: after midnight under the order the queue counts yesterday\'
   assert.deepEqual([lanes.plan7w?.inReview, lanes.process?.inReview], [1, 0], `PR 1 counted in plan7w: ${JSON.stringify(lanes)}`);
   rmSync(trust.dayStatePath('2026-12-04'), { force: true });
 });
+
+test('RETRY-1 caller: the tick counts failed author checks per PR across new heads and days, and stops the auto check at three rounds', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { retryRounds } = await import('./collab-task-clock.mjs');
+  const rounds = retryRounds({ path: join(mkdtempSync(join(tmpdir(), 'rounds-')), 'retry-rounds.json') });
+  const calls = [];
+  const run = (head, date) => {
+    rmSync(leasePath(), { force: true });
+    const open = [pr({ number: 390, headRefName: 'agent/claude/x', headRefOid: head })];
+    return tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), rounds,
+      check: n => { calls.push(n); return { status: 'FAIL', ci: 'failure' }; } });
+  };
+  run('c'.repeat(40), '2026-11-19');
+  run('c'.repeat(40), '2026-11-19');
+  run('d'.repeat(40), '2026-11-20');
+  assert.equal(rounds.stopped(390), null, 'two rounds (the same head twice is one round): still retried');
+  const third = run('e'.repeat(40), '2026-11-20');
+  assert.deepEqual(third.done.filter(d => d.retryStopped).map(d => [d.pr, d.retryStopped.family, d.retryStopped.rounds]), [[390, 'ci:failure', 3]]);
+  assert.equal(rounds.stopped(390), 'ci:failure');
+  const before = calls.length;
+  run('f'.repeat(40), '2026-11-21');
+  assert.equal(calls.length, before, 'a new commit on a new day does not restart the stopped auto check');
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.retryStopped, [{ pr: 390, family: 'ci:failure' }]);
+});
+
+test('ACK-1 caller: every tick sweeps the task clock with the live PR claims; an overdue pickup is warned once', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const date = '2026-11-19';
+  const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+  trust.writeJson(taskClockPath(), { tasks: { 'CQ-2': { recipient: 'writer-1', dispatchedAt, pr: 391, events: [{ actor: 'coordinator', kind: 'ack', at: dispatchedAt }], warned: {} } } });
+  const logs = [];
+  const run = () => { rmSync(leasePath(), { force: true }); return tick({ gh: plannedGh([pr({ number: 391, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line) }); };
+  try {
+    run();
+    const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+    assert.deepEqual(queue.taskClock.map(w => [w.id, w.stage, w.recipient]), [['CQ-2', 'pickup', 'writer-1']]);
+    assert.equal(logs.filter(l => l.startsWith('task clock: việc CQ-2')).length, 1);
+    run();
+    assert.equal(logs.filter(l => l.startsWith('task clock: việc CQ-2')).length, 1, 'warned once, not every tick');
+    const task = JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks['CQ-2'];
+    assert.equal(task.recipient, 'writer-1', 'never reassigned');
+    assert.ok(task.warned.pickup);
+  } finally { rmSync(taskClockPath(), { force: true }); }
+});
