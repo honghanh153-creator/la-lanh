@@ -3486,3 +3486,27 @@ test('ANTI-C caller: the tick hands Anti\'s part to the dispatch step; default g
   assert.equal(readClaim(402)?.session, 'anti-dispatch', 'the dispatcher holds the Anti PR');
   releasePr(402, { session: 'anti-dispatch' });
 });
+
+test('ANTI-C caller P1-B: the tick hands the dispatch step its closing window and its lease epoch; after 23:35 no Anti job starts', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep } = await import('./collab-anti-dispatch.mjs');
+  const { readClaim } = await import('./collab-pr-claim.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), requestChanges(A)];
+  const open = [pr({ number: 403, headRefName: 'agent/anti/1071-y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/b.md' }], comments: inFix })];
+  const seen = [];
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => A, switchOn: true, transport: { start: () => '', read: () => null } };
+  const run = (hour, minute) => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), anti: (part, prs, o) => { seen.push({ late: o.late, epoch: o.epoch }); return antiDispatchStep({ part, prs, ...o, ...fakeJob }); } }); };
+  run(11, 5);
+  assert.equal(seen.at(-1).late, false, 'the open window reaches the dispatch step as not late');
+  assert.ok(Number.isInteger(seen.at(-1).epoch), 'the round\'s lease epoch reaches the dispatch step');
+  assert.deepEqual(opened.map(o => o.issue), [403]);
+  const { releasePr } = await import('./collab-pr-claim.mjs');
+  releasePr(403, { session: 'anti-dispatch' });
+  // After 23:35 the round either stops before the step or hands it late: no claim, no new job.
+  const calls = seen.length;
+  run(23, 40);
+  assert.ok(seen.length === calls || seen.at(-1).late === true, JSON.stringify(seen.at(-1)));
+  assert.deepEqual([opened.length, readClaim(403)], [1, null], 'no claim and no job after 23:35');
+});

@@ -15,7 +15,8 @@ export function queueView(queue, agent) {
   if (agent === 'claude') return { agent, at: queue.at ?? null, items: (queue.items ?? []).map(t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason })) };
   const part = queue.writers?.[agent];
   if (!part) return { agent, at: queue.at ?? null, items: [], note: 'hàng chờ chưa có phần cho agent này' };
-  return { agent, at: queue.at ?? null, items: part.items ?? [], ...(part.blocked ? { blocked: part.blocked } : {}), ...(part.held ? { held: part.held } : {}) };
+  // Anti interim review (P2-B): the dispatch result (status and missing gates) of this part is shown too.
+  return { agent, at: queue.at ?? null, items: part.items ?? [], ...(part.blocked ? { blocked: part.blocked } : {}), ...(part.held ? { held: part.held } : {}), ...(part.dispatch ? { dispatch: part.dispatch } : {}) };
 }
 
 if (isMain(import.meta.url)) {

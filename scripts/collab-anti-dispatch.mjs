@@ -32,6 +32,7 @@ import { implementerOf } from './collab-agents.mjs';
 import { openJob, readJob, stepJob, taskChars } from './collab-anti-job.mjs';
 import { trustedGit } from './collab-anti-patch.mjs';
 import { claimPr, readClaim, releasePr } from './collab-pr-claim.mjs';
+import { leaseHolds } from './collab-writer.mjs';
 import { clean, parseVerdictSeal, readJson, repo, sealValid, stateDir, trustedComments } from './collab-trust.mjs';
 
 export const dispatchSession = 'anti-dispatch';
@@ -117,13 +118,24 @@ const release = n => { try { return releasePr(n, { session: dispatchSession }); 
 
 // One round. `part` is the tick's Anti fix items (full turns); `prs` the open PRs they come from;
 // `headOf(n)` reads the live head (fail closed: missing, throwing or different means stale).
+// Anti interim review of 70acc3a0 (#1075):
+// - P1-A: every step after a claim runs under try/finally; the claim is released unless a job really
+//   started (only this dispatcher's own claim: releasePr refuses another holder's).
+// - P1-B: `late` (tickLate) stops new jobs only; a running job is still read and applied. `epoch` and
+//   `lease`: a tick that lost the coordinator lease changes nothing (no step, claim, fetch or open), and
+//   the lease is checked again at each boundary and in the pre-apply guard.
+// - P2-A: the queue is walked in order, at most maxTries items a round, until one job starts; an item
+//   that is blocked, refused or held by another session no longer stops the eligible ones after it.
 // Injected: job/open/step (collab-anti-job), fetchHead (returns the fetched SHA), repoRoot, claim/valid.
+export const maxTries = 5;
 export function antiDispatchStep({ part = [], prs = [], switchOn = false, transport = null, publication = false, home = stateDir,
-  headOf = () => null, job = readJob, open = openJob, step = stepJob, claim = claimPr, valid,
+  headOf = () => null, late = false, epoch = null, lease, job = readJob, open = openJob, step = stepJob, claim = claimPr, valid,
   repoRoot = () => trustedGit(['rev-parse', '--show-toplevel'], { cwd: process.cwd() }).trim(),
   fetchHead = (root, n) => fetchPrHead(root, n) } = {}) {
   const missing = missingGates({ switchOn, transport, publication });
   if (missing.run.length) return { status: 'blocked', missing: [...missing.run, ...missing.publish], items: part.length };
+  const leaseOk = () => { try { return leaseHolds(epoch, lease); } catch { return false; } };
+  if (!leaseOk()) return { status: 'fenced', items: part.length };
   const liveHead = n => { try { const h = headOf(n); return isSha(h) ? h : null; } catch { return null; } };
   const live = job(home);
   if (live?.status === 'applied') {
@@ -131,9 +143,11 @@ export function antiDispatchStep({ part = [], prs = [], switchOn = false, transp
     return { status: 'held', job: `${live.issue}-${live.slug}`, branch: live.branch, commit: live.commit, missing: missing.publish };
   }
   if (live && ['asked', 'opening', 'unreadable', 'held-cleanup'].includes(live.status)) {
-    // Right before the host writes: still this dispatcher's claim, and the PR head is still the job's base.
+    // A running job continues also when the window is closing. Right before the host writes: still the
+    // lease holder, still this dispatcher's claim, and the PR head is still the job's base.
     const guard = j => {
       const why = [];
+      if (!leaseOk()) why.push('mất lease điều phối');
       if (!ownClaim(j.issue)) why.push(`không còn giữ claim PR #${j.issue}`);
       if (liveHead(j.issue) !== j.base) why.push('head của PR đã đổi hoặc không đọc được');
       return why;
@@ -142,23 +156,38 @@ export function antiDispatchStep({ part = [], prs = [], switchOn = false, transp
     if (ended.has(r.status) && Number.isInteger(live.issue) && ownClaim(live.issue)) release(live.issue);
     return r.status === 'applied' ? { ...r, status: 'held', missing: missing.publish } : r;
   }
-  const item = part[0];
-  if (!item) return { status: 'idle' };
-  const pr = prs.find(p => p.number === item.number) ?? null;
-  const brief = antiFixBrief(item, pr, valid ? { valid } : {});
-  if (!brief.ok) return { status: brief.blocked ? 'blocked' : 'refused', pr: item.number ?? null, reasons: brief.reasons, ...(brief.blocked ? { missing: brief.reasons } : {}) };
-  const n = item.number;
-  let taken;
-  try { taken = claim(n, { session: dispatchSession, branch: pr.headRefName ?? null }); } catch { taken = { ok: false, reason: 'claim-error' }; }
-  if (!taken?.ok) return { status: 'held-by-other', pr: n, holder: taken?.holder ?? null, reason: taken?.reason ?? 'claimed' };
-  const refuse = reasons => { release(n); return { status: 'refused', pr: n, reasons }; };
-  if (liveHead(n) !== item.head) return refuse(['head của PR đã đổi hoặc không đọc được']);
-  const root = repoRoot();
-  let fetched;
-  try { fetched = fetchHead(root, n); } catch { return refuse(['không lấy được head của PR']); }
-  if (fetched !== item.head) return refuse(['head lấy về khác head đã ghim']);
-  if (liveHead(n) !== item.head) return refuse(['head của PR đã đổi trong lúc lấy về']);
-  const r = open({ issue: brief.issue, slug: brief.slug, scope: brief.scope, task: brief.task, base: brief.base, repoRoot: root, transport, home });
-  if (r?.status !== 'started') release(n);
-  return { ...r, pr: n };
+  if (!part.length) return { status: 'idle' };
+  if (late) return { status: 'late', items: part.length };
+  const skipped = [];
+  for (const item of part.slice(0, maxTries)) {
+    const pr = prs.find(p => p.number === item.number) ?? null;
+    const brief = antiFixBrief(item, pr, valid ? { valid } : {});
+    if (!brief.ok) { skipped.push({ status: brief.blocked ? 'blocked' : 'refused', pr: item.number ?? null, reasons: brief.reasons, ...(brief.blocked ? { missing: brief.reasons } : {}) }); continue; }
+    if (!leaseOk()) return { status: 'fenced', skipped };
+    const n = item.number;
+    let taken;
+    try { taken = claim(n, { session: dispatchSession, branch: pr.headRefName ?? null }); } catch { taken = { ok: false, reason: 'claim-error' }; }
+    if (!taken?.ok) { skipped.push({ status: 'held-by-other', pr: n, holder: taken?.holder ?? null, reason: taken?.reason ?? 'claimed' }); continue; }
+    let started = false;
+    try {
+      const refused = reasons => { skipped.push({ status: 'refused', pr: n, reasons }); };
+      if (liveHead(n) !== item.head) { refused(['head của PR đã đổi hoặc không đọc được']); continue; }
+      const root = repoRoot();
+      let fetched;
+      try { fetched = fetchHead(root, n); } catch { refused(['không lấy được head của PR']); continue; }
+      if (fetched !== item.head) { refused(['head lấy về khác head đã ghim']); continue; }
+      if (liveHead(n) !== item.head) { refused(['head của PR đã đổi trong lúc lấy về']); continue; }
+      if (!leaseOk()) return { status: 'fenced', pr: n, skipped };
+      // At most one open a round, started or not.
+      const r = open({ issue: brief.issue, slug: brief.slug, scope: brief.scope, task: brief.task, base: brief.base, repoRoot: root, transport, home });
+      started = r?.status === 'started';
+      return { ...r, pr: n, ...(skipped.length ? { skipped } : {}) };
+    } catch (error) {
+      return { status: 'error', pr: n, reason: clean(String(error?.message ?? error), 160), ...(skipped.length ? { skipped } : {}) };
+    } finally {
+      if (!started) release(n);
+    }
+  }
+  // Nothing started: the head of the queue explains why, the rest are listed.
+  return { ...skipped[0], skipped };
 }

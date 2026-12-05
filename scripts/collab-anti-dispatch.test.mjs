@@ -278,3 +278,83 @@ test('ANTI-C fetch (root finding on 70acc3a0): the pinned fetch allows only http
   const src = readFileSync(new URL('./collab-anti-dispatch.mjs', import.meta.url), 'utf8');
   assert.match(src, /fetchHead = \(root, n\) => fetchPrHead\(root, n\)/);
 });
+
+// Anti interim review of 70acc3a0 (#1075), checked on adf083ee.
+test('ANTI-C P1-A: a throw after the claim (repo root, open) releases this dispatcher\'s claim; another holder\'s claim is never released', () => {
+  for (const [n, extra] of [[1701, { repoRoot: () => { throw new Error('git: not a repository'); } }], [1702, { open: () => { throw new Error('io'); } }], [1703, { fetchHead: () => { throw new Error('net'); } }]]) {
+    const r = antiDispatchStep({ part: [item({ number: n })], prs: [livePr(n)], switchOn: true, transport, ...spy(extra) });
+    assert.ok(['error', 'refused'].includes(r.status), JSON.stringify(r));
+    assert.equal(readClaim(n), null, `#${n}: released`);
+  }
+  assert.ok(claimPr(1704, { session: 'other-native-writer' }).ok);
+  antiDispatchStep({ part: [item({ number: 1704 })], prs: [livePr(1704)], switchOn: true, transport, ...spy({ open: () => { throw new Error('io'); } }) });
+  assert.equal(readClaim(1704).session, 'other-native-writer', 'never released by the dispatcher');
+  releasePr(1704, { session: 'other-native-writer' });
+});
+
+test('ANTI-C P1-B: a closing window starts no new job but a running job still continues; a tick that lost the lease changes nothing', () => {
+  const s = spy();
+  const late = antiDispatchStep({ part: [item({ number: 1801 })], prs: [livePr(1801)], switchOn: true, transport, late: true, ...s });
+  assert.equal(late.status, 'late');
+  assert.deepEqual([s.calls.open.length, s.calls.fetch.length, readClaim(1801)], [0, 0, null]);
+  let stepped = 0;
+  const running = antiDispatchStep({ part: [item({ number: 1801 })], prs: [livePr(1801)], switchOn: true, transport, late: true, ...spy({ job: () => ({ status: 'asked', issue: 1802, base: H }), step: () => { stepped++; return { status: 'waiting' }; } }) });
+  assert.deepEqual([running.status, stepped], ['waiting', 1], 'a running job is not abandoned');
+  // Lost lease: the lease file names another epoch.
+  const leaseDir = mkdtempSync(join(tmpdir(), 'anti-lease-'));
+  const lease = join(leaseDir, 'lease.json');
+  writeFileSync(lease, JSON.stringify({ epoch: 'new' }));
+  const s2 = spy({ job: () => ({ status: 'asked', issue: 1803, base: H }), step: () => { stepped++; return { status: 'waiting' }; } });
+  const fenced = antiDispatchStep({ part: [item({ number: 1804 })], prs: [livePr(1804)], switchOn: true, transport, epoch: 'old', lease, ...s2 });
+  assert.equal(fenced.status, 'fenced');
+  assert.equal(stepped, 1, 'no step from a stale epoch');
+  const s3 = spy();
+  assert.equal(antiDispatchStep({ part: [item({ number: 1804 })], prs: [livePr(1804)], switchOn: true, transport, epoch: 'old', lease, ...s3 }).status, 'fenced');
+  assert.deepEqual([s3.calls.open.length, s3.calls.fetch.length, readClaim(1804)], [0, 0, null], 'no claim, fetch or open');
+  // The lease moves while fetching: no open, the claim is released.
+  writeFileSync(lease, JSON.stringify({ epoch: 'old' }));
+  const s4 = spy({ fetchHead: () => { writeFileSync(lease, JSON.stringify({ epoch: 'new' })); return H; } });
+  assert.equal(antiDispatchStep({ part: [item({ number: 1805 })], prs: [livePr(1805)], switchOn: true, transport, epoch: 'old', lease, ...s4 }).status, 'fenced');
+  assert.deepEqual([s4.calls.open.length, readClaim(1805)], [0, null]);
+  // The pre-apply guard refuses after the lease moved.
+  let guard = null;
+  writeFileSync(lease, JSON.stringify({ epoch: 'old' }));
+  assert.ok(claimPr(1806, { session: dispatchSession }).ok);
+  antiDispatchStep({ part: [], switchOn: true, transport, epoch: 'old', lease, ...spy({ job: () => ({ status: 'asked', issue: 1806, base: H }), step: o => { guard = o.guard; return { status: 'waiting' }; } }) });
+  assert.deepEqual(guard({ issue: 1806, base: H }), []);
+  writeFileSync(lease, JSON.stringify({ epoch: 'new' }));
+  assert.match(guard({ issue: 1806, base: H }).join(' '), /mất lease/);
+  free(1806);
+});
+
+test('ANTI-C P2-A: a blocked item at the head of the queue does not stop an eligible one after it; at most one job starts', () => {
+  const s = spy();
+  const unsealed = { authorAssociation: 'OWNER', url: 'https://github.com/synthetic/repo/pull/401#issuecomment-1', body: `Review verdict: REQUEST_CHANGES @ ${H}\nkhông biên nhận` };
+  const r = antiDispatchStep({ part: [item({ number: 1901 }), item({ number: 1902 }), item({ number: 1903 })], prs: [livePr(1901, { comments: [unsealed] }), livePr(1902), livePr(1903)], switchOn: true, transport, ...s });
+  assert.deepEqual([r.status, r.pr], ['started', 1902]);
+  assert.deepEqual(r.skipped.map(x => [x.pr, x.status]), [[1901, 'blocked']], 'the blocker is kept and named');
+  assert.deepEqual(s.calls.open.map(o => o.issue), [1902], 'one job, the first eligible');
+  assert.equal(readClaim(1901), null);
+  free(1902);
+  // Held by another session at the head: the next eligible item starts.
+  assert.ok(claimPr(1911, { session: 'other-native-writer' }).ok);
+  const s2 = spy();
+  const r2 = antiDispatchStep({ part: [item({ number: 1911 }), item({ number: 1912 })], prs: [livePr(1911), livePr(1912)], switchOn: true, transport, ...s2 });
+  assert.deepEqual([r2.status, r2.pr, r2.skipped[0].status], ['started', 1912, 'held-by-other']);
+  releasePr(1911, { session: 'other-native-writer' });
+  free(1912);
+  // Bounded: at most maxTries items are looked at in one round.
+  const many = Array.from({ length: 8 }, (_, i) => 1921 + i);
+  const s3 = spy();
+  const r3 = antiDispatchStep({ part: many.map(n => item({ number: n })), prs: many.map(n => livePr(n, { comments: [unsealed] })), switchOn: true, transport, ...s3 });
+  assert.equal(r3.status, 'blocked');
+  assert.equal(r3.skipped.length, 5);
+});
+
+test('ANTI-C P2-B: the Anti read view shows the dispatch status and missing gates of its own part', async () => {
+  const { queueView } = await import('./collab-queue-view.mjs');
+  const dispatch = { status: 'blocked', missing: [gates.switch, gates.adapter, gates.publish] };
+  const queue = { at: 'x', items: [], writers: { anti: { items: [{ number: 1071 }], blocked: 'b', dispatch }, codex: { items: [] } } };
+  assert.deepEqual(queueView(queue, 'anti').dispatch, dispatch);
+  assert.equal(queueView(queue, 'codex').dispatch, undefined, 'only the part that has one');
+});

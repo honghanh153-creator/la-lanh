@@ -790,7 +790,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // (collab-anti-dispatch.mjs). DEFAULT OFF; the result names each gate still missing.
       let antiResult = null;
       if (anti) {
-        try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
+        // Anti interim review of 70acc3a0 (P1-B): no new job once the night window is closing, and the
+        // coordinator epoch is checked at every boundary, so a tick that lost its lease changes nothing.
+        try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null, late: late(), epoch, ...(fence.lease ? { lease: fence.lease } : {}) }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
       }
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
