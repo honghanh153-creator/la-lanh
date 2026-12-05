@@ -14,7 +14,7 @@ import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees }
 import { syncStatusLabels } from './collab-labels.mjs';
 import { deletionProblem, sizeProblem, withRepeatNote } from './collab-size.mjs';
 import { withFileLock } from './collab-lock.mjs';
-import { agentStatus, availableAgents, implementerOf, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
+import { agentStatus, antiHostBlocked, availableAgents, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
 import { failFamily, retryRounds, sweepTaskClock } from './collab-task-clock.mjs';
@@ -783,10 +783,20 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // C6: live jobs are the claimed PRs; the unclaimed backlog does not take developer slots.
       // BT1 step 0 (#978): admittedQueue carries the drain of the open PRs that are left.
       const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()) });
+      // Anti review A/C (05.12): fix items split by their real writer; one queue file, one view each.
+      const fixes = partitionFixes(leftTurns.filter(t => t.turn === 'claude-fix'), left);
+      const brief = t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason, writer: t.writer });
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
-        at: new Date().toISOString(), plan: plan.state, area, items: leftTurns.filter(t => t.turn === 'claude-fix' && mayTouch(t.number, autopilotSession).ok),
+        at: new Date().toISOString(), plan: plan.state, area, items: fixes.claude.filter(t => mayTouch(t.number, autopilotSession).ok),
+        // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
+        // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
+        writers: {
+          anti: { items: fixes.anti.map(brief), blocked: fixes.anti.length ? antiHostBlocked : null },
+          codex: { items: fixes.codex.map(brief) },
+          unknown: { items: fixes.unknown.map(brief), held: 'không rõ agent thực hiện (dòng "Agent thực hiện" và nhánh agent/<tên>/ phải khớp): giữ, không giao Claude' },
+        },
         claimed: Object.entries(claimsByPr()).map(([n, c]) => ({ pr: Number(n), session: c?.session ?? null, since: c?.at ?? null })),
         // Plan top-up (owner 31.10.2026), WIP 1 + 1 since 12.11: Claude opens the next backlog task
         // only when nothing is in progress and review has room, and never from lastStartAt on.

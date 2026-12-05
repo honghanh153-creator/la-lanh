@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, processHost, readAgents, readMachineId, recordStop, releaseLease, reserveCall, reviewPlan, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
+import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, processHost, readAgents, readMachineId, recordStop, releaseLease, reserveCall, reviewPlan, partitionFixes, antiHostBlocked, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
 import { readJson, writeJson } from './collab-trust.mjs';
 import { applyOnce } from './collab-writer.mjs';
 
@@ -414,4 +414,26 @@ test('lease 01.12: the machine id is read once, hashed, and null when unreadable
   assert.equal(readMachineId({ platform: 'darwin', run: () => { throw new Error('no ioreg'); } }), null);
   assert.equal(readMachineId({ platform: 'linux', read: () => '' }), null);
   assert.equal(typeof processHost, 'string');
+});
+
+test('ANTI-A: fix items go to the real writer; unknown or conflicting writers are held, never defaulted to Claude', () => {
+  const turns = [1, 2, 3, 4, 5].map(number => ({ number, turn: 'claude-fix' }));
+  const prs = [
+    { number: 1, headRefName: 'agent/claude/a', body: 'Agent thực hiện: Claude' },
+    { number: 2, headRefName: 'agent/anti/950-x', body: 'Agent thực hiện: Antigravity (viết mã). Claude chỉ là host.' },
+    { number: 3, headRefName: 'agent/claude/b', body: 'Agent thực hiện: Anti' },
+    { number: 4, headRefName: 'feat/legacy', body: 'no implementer line' },
+    { number: 5, headRefName: 'agent/codex/951', body: 'Agent thực hiện: Codex' },
+  ];
+  const parts = partitionFixes(turns, prs);
+  assert.deepEqual(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, v.map(t => t.number)])), { claude: [1], anti: [2], codex: [5], unknown: [3, 4] });
+  assert.ok(antiHostBlocked.includes('#950'));
+});
+
+test('ANTI-B: mayWork follows the admitted tasks when given; approval stays independent', () => {
+  assert.deepEqual(reviewPlan({ author: 'anti', available: ['anti'], admitted: ['anti'] }).mayWork, ['anti'], 'Anti with an admitted task may work');
+  assert.deepEqual(reviewPlan({ author: 'anti', available: ['anti'], admitted: [] }).mayWork, [], 'no admitted task: no work');
+  assert.deepEqual(reviewPlan({ author: 'claude', available: ['claude', 'anti'], admitted: ['claude'] }).mayWork, ['claude']);
+  assert.equal(reviewPlan({ author: 'anti', available: ['anti', 'claude'], admitted: ['anti'] }).status, 'wait', 'neither Anti nor Claude approves: still waits for Codex');
+  assert.deepEqual(reviewPlan({ author: 'claude', available: ['anti'] }).mayWork, [], 'without admitted the legacy rule stands');
 });

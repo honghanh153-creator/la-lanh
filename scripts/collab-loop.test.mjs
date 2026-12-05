@@ -3433,3 +3433,25 @@ test('ACK-1 caller: every tick sweeps the task clock with the live PR claims; an
     assert.ok(task.warned.pickup);
   } finally { rmSync(taskClockPath(), { force: true }); }
 });
+
+test('ANTI-A/C caller: the tick puts only Claude\'s fixes in Claude\'s queue; an Anti PR goes to Anti\'s part, blocked; an unknown writer is held; the read view shows each part', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { queueView } = await import('./collab-queue-view.mjs');
+  rmSync(leasePath(), { force: true });
+  const date = '2026-11-19';
+  const inFix = [check(A), owner(`Review verdict: REQUEST_CHANGES @ ${A}`)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/950-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), comments: inFix }),
+    pr({ number: 403, headRefName: 'agent/claude/y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Anti'), comments: inFix }),
+  ];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.items.map(i => i.number), [401], 'Claude\'s queue: only Claude\'s PR');
+  assert.deepEqual(queue.writers.anti.items.map(i => i.number), [402]);
+  assert.ok(queue.writers.anti.blocked, 'Anti\'s fix is blocked, not handed to Claude');
+  assert.deepEqual(queue.writers.unknown.items.map(i => i.number), [403], 'conflicting writer: held');
+  assert.deepEqual(queueView(queue, 'anti').items.map(i => i.number), [402]);
+  assert.deepEqual(queueView(queue, 'claude').items.map(i => i.number), [401]);
+  assert.ok(queueView(queue, 'anti').blocked);
+});
