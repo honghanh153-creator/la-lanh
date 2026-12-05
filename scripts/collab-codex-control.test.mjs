@@ -272,3 +272,40 @@ test('CTRL-1 r3 B: crashed or abandoned calls spend the control budget at count 
   assert.equal(next, 'crashed', 'the next day calls again');
   assert.equal(modelCalls, 13);
 });
+
+test('CTRL-1 r4: a process that exits between the ledger count and the next write loses no control budget; an unknown count stays spent; a refused count gives the unit back', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const { countCodexRun } = await import('./collab-controller-contract.mjs');
+  const path = fresh();
+  // A real child process: the real runControl, the real ledger count, then process.exit inside count.
+  const child = join(dirname(path), 'crash-child.mjs');
+  const mod = new URL('./collab-codex-control.mjs', import.meta.url).href;
+  const contract = new URL('./collab-controller-contract.mjs', import.meta.url).href;
+  writeFileSync(child, `import { runControl } from ${JSON.stringify(mod)};
+import { countCodexRun } from ${JSON.stringify(contract)};
+const [path, nowMs, dispatchedAt] = [process.argv[2], Number(process.argv[3]), process.argv[4]];
+runControl({ clockWarnings: [{ id: 'T-r4', stage: 'pickup', recipient: 'writer-1', dispatchedAt }] }, { path, nowMs, date: '2026-12-06', window: { open: true }, gate: () => ({ on: true }),
+  taskOf: () => ({ dispatchedAt, status: 'open' }), count: o => { if (countCodexRun(o).status !== 'counted') process.exit(21); process.exit(19); }, codex: () => { throw new Error('must not reach the model'); } });
+process.exit(20);
+`);
+  const r = spawnSync(process.execPath, [child, path, String(t0), dispatchedAt], { encoding: 'utf8', env: process.env });
+  assert.equal(r.status, 19, `the child really exited at the count/write boundary: ${r.stderr}`);
+  const before = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual([before.attempt.status, before.count, before.date], ['reserving', 1, '2026-12-06'], 'the unit was spent with the reservation');
+  const resumed = go(own('T-r4'), { ...fakes(), count: countCodexRun }, { path, nowMs: t0 + 14 * 60000 });
+  assert.equal(resumed.status, 'ok', JSON.stringify(resumed));
+  const after = JSON.parse(readFileSync(path, 'utf8'));
+  assert.notEqual(after.attempt.key, before.attempt.key);
+  assert.equal(after.count, 2, 'the abandoned reservation and the resumed run both use the budget');
+  // A count that throws: unknown, the unit stays spent and the round says so.
+  const p2 = fresh();
+  const unknown = go(own('T-r4b'), { ...fakes(), count: () => { throw new Error('ledger lock lost'); } }, { path: p2 });
+  assert.equal(unknown.status, 'count-unknown');
+  assert.deepEqual([JSON.parse(readFileSync(p2, 'utf8')).count, JSON.parse(readFileSync(p2, 'utf8')).attempt.status], [1, 'count-unknown']);
+  // A ledger that answers "not counted" (cap, duplicate): the unit comes back.
+  const p3 = fresh();
+  const refused = go(own('T-r4c'), { ...fakes(), count: () => ({ status: 'over-cap' }) }, { path: p3 });
+  assert.equal(refused.status, 'count-over-cap');
+  assert.deepEqual([JSON.parse(readFileSync(p3, 'utf8')).count, JSON.parse(readFileSync(p3, 'utf8')).attempt.status], [0, 'not-counted']);
+});

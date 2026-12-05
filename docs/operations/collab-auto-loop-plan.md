@@ -225,7 +225,7 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 - Không có việc chờ thì không gọi.
 - Cùng bộ việc chờ mà lần trước gọi lỗi thì không gọi lại.
 - Chỉ gọi trong giờ R9.
-- Tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review. Lượt bị trừ ngay lúc đếm, trước khi gọi model, nên lượt sập hoặc bỏ dở vẫn tính; chỉ lượt trả thành công mới được trả lại một đơn vị của đúng ngày đó. Sang ngày mới thì có 12 lượt mới.
+- Tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review. Lượt bị trừ cùng lúc ghi giữ chỗ, trước khi sổ chuẩn đếm, nên tiến trình chết ở bất cứ điểm nào sau đó (kể cả giữa lúc sổ đã đếm và lần ghi kế tiếp) vẫn tính. Chỉ khi sổ trả lời là không đếm, hoặc trả lượt thành công, mới được trả lại một đơn vị của đúng ngày đó; đếm bị lỗi (không rõ) thì giữ là đã tiêu. Sang ngày mới thì có 12 lượt mới.
 
 **Hết lượt nhà cung cấp** chỉ được nhận khi đủ ba điều: mã thoát khác 0, stderr báo giới hạn, và chưa có câu trả lời. Khi đó máy trả lại lượt đếm, giữ việc chờ, và không gọi lại tới giờ hết hạn (mặc định 30 phút). Lỗi schema, hay chữ "quota" trong câu trả lời, vẫn tính lượt.
 

@@ -220,8 +220,10 @@ function stillCurrent(item, { headOf, taskOf }) {
 // reported as done; a call that never finished is "abandoned" after the timeout and stays counted.
 // Codex r3 on #1073: (A) while a refund is pending no new attempt starts, so the obligation (its key
 // and ledger path) is never overwritten, through any number of busy rounds and past the cooldown;
-// (B) the control budget (12 a day) is spent the moment the ledger counts the run, before the call,
-// so a crash or an abandoned call still uses it; only a refund that really landed gives it back.
+// (B) the control budget (12 a day) is spent with the reservation, in the same write, before the
+// ledger can count the run, so a crash at any point after it (also between the ledger count and the
+// next write) or an abandoned call still uses it. Only a ledger answer that it did not count, or a
+// refund that really landed, gives it back; a count that throws is unknown and stays spent.
 const inFlightMs = controlTimeoutMs + 5 * 60000;
 // A refund that landed gives back one unit of the control budget of the day the attempt counted on.
 const giveBack = (state, attempt) => (state.date && state.date === attempt.date ? { count: Math.max(0, (Number(state.count) || 0) - 1) } : {});
@@ -265,7 +267,9 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     const n = (Number(state.attempts?.[hash]) || 0) + 1;
     const key = `control:${date}:${hash.slice(0, 16)}:${n}`;
     const at = new Date(nowMs).toISOString();
-    write({ attempts: Object.fromEntries([...Object.entries(state.attempts ?? {}).filter(([h]) => h !== hash), [hash, n]].slice(-50)), attempt: { key, hash, n, status: 'reserving', at } });
+    // Codex review of afa182b6: the local unit is spent in the same write as the reservation, before
+    // the ledger can count, so a process that dies between the count and the next write loses nothing.
+    write({ attempts: Object.fromEntries([...Object.entries(state.attempts ?? {}).filter(([h]) => h !== hash), [hash, n]].slice(-50)), date, count: used + 1, attempt: { key, hash, n, status: 'reserving', at, date } });
     const finish = (status, extra = {}, patch = {}) => {
       const entry = { at, hash, attempt: n, status, items: pending.length, ...extra };
       const cur = readJson(path, {});
@@ -273,14 +277,20 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
       return entry;
     };
     let counted = null;
-    try { counted = count({ key, auto: true, nowMs, writer }); } catch (error) { counted = { status: 'error', reason: clean(error.message, 120) }; }
+    try { counted = count({ key, auto: true, nowMs, writer }); } catch (error) {
+      // Unknown whether the ledger counted: the unit stays spent (conservative), never "not-counted".
+      write({ attempt: { key, hash, n, status: 'count-unknown', at, date, reason: clean(error.message, 120) } });
+      log(`codex control: không rõ đã đếm chưa (${clean(error.message, 120)}); giữ lượt đã trừ`);
+      return { status: 'count-unknown', hash };
+    }
     if (counted?.status !== 'counted') {
-      write({ attempt: { key, hash, n, status: 'not-counted', at, reason: counted?.status ?? 'unknown' } });
+      // The ledger answered that it did not count: the reserved unit comes back.
+      write({ attempt: { key, hash, n, status: 'not-counted', at, date, reason: counted?.status ?? 'unknown' }, ...giveBack(readJson(path, {}), { date }) });
       log(`codex control: không gọi (${counted?.status ?? 'unknown'}${counted?.reason ? `: ${counted.reason}` : ''})`);
       return { status: `count-${counted?.status ?? 'unknown'}`, hash };
     }
-    // B: the control budget is spent now, with the ledger count, before the model is called.
-    write({ date, count: used + 1, attempt: { key, hash, n, status: 'calling', at, date, path: counted.path } });
+    // The unit was spent with the reservation above; the attempt now records the ledger day.
+    write({ attempt: { key, hash, n, status: 'calling', at, date, path: counted.path } });
     const run = codex(renderPrompt(pending));
     if (run.status === 'limit') {
       const until = new Date(Number.isFinite(run.untilMs) && run.untilMs > nowMs ? run.untilMs : nowMs + limitCooldownMs).toISOString();
