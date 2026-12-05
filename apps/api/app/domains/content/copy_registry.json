@@ -9149,13 +9149,19 @@
    "id": "daily.bundle.defend-old-choice.01.action",
    "category": "reading",
    "text": "Ghi tổng tiền sửa xe năm nay rồi hỏi giá xe khác để so cách nào đỡ tốn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "c412929c65a3a6e96dedec5aa7fed114dc6d6721aeb80bc37f55c192f46945a3"
   },
   {
    "id": "daily.bundle.defend-old-choice.01.headline",
    "category": "reading",
    "text": "Bạn sửa tiếp xe cũ dù tháng nào cũng hỏng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "efa97f7c2998953e6922a43dcd5c5aaa611f7995794714d84ddcb5f19e500642"
   },
   {
    "id": "daily.bundle.defend-old-choice.01.scene",
@@ -9167,13 +9173,19 @@
    "id": "daily.bundle.defend-old-choice.02.action",
    "category": "reading",
    "text": "Đổi cách viết phần mở đầu rồi gửi năm chỗ xem có ai gọi không.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "ff0b4f2da054cceac97a10ee44d84f01601f3e3d929808243f70dd6e64498f61"
   },
   {
    "id": "daily.bundle.defend-old-choice.02.headline",
    "category": "reading",
    "text": "Chưa ai gọi phỏng vấn, bạn vẫn gửi mẫu cũ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "e6e49b72174147f80a4c904b9bd97a6c932679f46bb94e1e5bbdf73b7959fb24"
   },
   {
    "id": "daily.bundle.defend-old-choice.02.scene",
@@ -9185,13 +9197,19 @@
    "id": "daily.bundle.defend-old-choice.03.action",
    "category": "reading",
    "text": "Đổi cách trình bày một trang theo góp ý rồi hỏi sếp thấy thế nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "c4041164f219fafc8145adcd2d64fe9466dec92a68d4b2b98ae28747984d0981"
   },
   {
    "id": "daily.bundle.defend-old-choice.03.headline",
    "category": "reading",
    "text": "Sếp góp ý, bạn vẫn làm báo cáo như cũ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "a2041b753cf0ebe198e951ff050e1b409b79106201d2ef748a051cee64a1a48a"
   },
   {
    "id": "daily.bundle.defend-old-choice.03.scene",
@@ -9209,7 +9227,10 @@
    "id": "daily.bundle.defend-old-choice.04.headline",
    "category": "reading",
    "text": "Bạn vẫn đi đường quen dù ngày nào cũng kẹt.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "ed40db9ba724c48fa04909a0e6f847869faa27dd43a4c9023783484e764605c1"
   },
   {
    "id": "daily.bundle.defend-old-choice.04.scene",
@@ -9227,7 +9248,10 @@
    "id": "daily.bundle.defend-old-choice.05.headline",
    "category": "reading",
    "text": "Người kia chê canh mặn, bạn giải thích ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "1679d5b83ec38978567b26635b5acd25af9e3b671e6a7d7bdd94f511c4b51eb9"
   },
   {
    "id": "daily.bundle.defend-old-choice.05.scene",
@@ -9239,13 +9263,19 @@
    "id": "daily.bundle.defend-old-choice.06.action",
    "category": "reading",
    "text": "Chọn một bảng nhỏ để nhập bằng phần mềm mới, rồi so số giờ với cách cũ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "a96658501abf794586026253a55a7c2ff2bf941071482d6eb5215819bdc5b7bd"
   },
   {
    "id": "daily.bundle.defend-old-choice.06.headline",
    "category": "reading",
    "text": "Bạn nhập tay cả chiều mà ngại phần mềm mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "1584fdca393d531f51207c6d271449ac62a0a1ac8e9c3db7b859770f3788f6bc"
   },
   {
    "id": "daily.bundle.defend-old-choice.06.scene",
@@ -9281,7 +9311,10 @@
    "id": "daily.bundle.defend-old-choice.08.headline",
    "category": "reading",
    "text": "Bạn vẫn học khóa không dùng được vì tiếc tiền.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "3313f05d78e52b35108412482661778fca9774a232cf253d088a59d4f5720485"
   },
   {
    "id": "daily.bundle.defend-old-choice.08.scene",
@@ -9299,7 +9332,10 @@
    "id": "daily.bundle.defend-old-choice.09.headline",
    "category": "reading",
    "text": "Bạn tập một bài ba tháng mà cân vẫn vậy.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "24371449a070dcb7778d7ebaca7dde0a88aeb43362e00189779c7e7b611b68ae"
   },
   {
    "id": "daily.bundle.defend-old-choice.09.scene",
@@ -9311,13 +9347,19 @@
    "id": "daily.bundle.defend-old-choice.10.action",
    "category": "reading",
    "text": "Đọc số liệu tiến độ rồi nói với nhóm một chỗ trong cách làm cần thay đổi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "00b216bf6f5f0458021ba2a2ce9b0c810277d2125eb8ca8ac78f3e5a47a14396"
   },
   {
    "id": "daily.bundle.defend-old-choice.10.headline",
    "category": "reading",
    "text": "Nhóm hỏi vì sao chậm, bạn bênh cách làm cũ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "48eec41928661c282f29d1f757f19736812961395afbea5e5d12da283a4cc17e"
   },
   {
    "id": "daily.bundle.defend-old-choice.10.scene",
@@ -9335,7 +9377,10 @@
    "id": "daily.bundle.defend-old-choice.11.headline",
    "category": "reading",
    "text": "Bạn vẫn nhập loại hàng cũ dù bán chậm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "ebaa532287b34615192c4da0f4a6528a3dddae1018dfa15fc907b8cd23334da1"
   },
   {
    "id": "daily.bundle.defend-old-choice.11.scene",
@@ -9347,13 +9392,19 @@
    "id": "daily.bundle.defend-old-choice.12.action",
    "category": "reading",
    "text": "Đổi cách học: mỗi tối nói to năm câu thay vì chép từ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "c8241f0c721ddc3c83b03a761c6d1412624dbbe4f52935796808b5b7803b2c17"
   },
   {
    "id": "daily.bundle.defend-old-choice.12.headline",
    "category": "reading",
    "text": "Chép từ nửa năm, bạn vẫn chưa nói thành câu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "f916d99f8f67921be94d6d6786dbb03d6f58cd10840c0a112a661bca8f9dafe2"
   },
   {
    "id": "daily.bundle.defend-old-choice.12.scene",
@@ -9365,13 +9416,19 @@
    "id": "daily.bundle.missing-context.01.action",
    "category": "reading",
    "text": "Hỏi sếp ngay trong tin nhắn đó: cần sửa phần nào ạ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "598c95ab5f1398f82d88cf2666e9a699aade2520d74e824823e4a4f41f7dc5e8"
   },
   {
    "id": "daily.bundle.missing-context.01.headline",
    "category": "reading",
    "text": "Sếp bảo làm lại, chưa nói sửa chỗ nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "8cf1f724a6c9555403e693365f0b5454c76b46b0d42ff4e8a4708f4d770e05f7"
   },
   {
    "id": "daily.bundle.missing-context.01.scene",
@@ -9383,13 +9440,19 @@
    "id": "daily.bundle.missing-context.02.action",
    "category": "reading",
    "text": "Nhắn hỏi người kia phần chưa rõ: mình gặp lúc mấy giờ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "087c4698b1359d8f180baac0616e69dd2dbbaf510591c99b05e6bcace1ec87b1"
   },
   {
    "id": "daily.bundle.missing-context.02.headline",
    "category": "reading",
    "text": "Bạn rủ đi ăn, người kia chỉ đáp: được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "3177cb1a763ced8585eef65e7442df688349225ac2ddd94d70fa667344e250ad"
   },
   {
    "id": "daily.bundle.missing-context.02.scene",
@@ -9401,13 +9464,19 @@
    "id": "daily.bundle.missing-context.03.action",
    "category": "reading",
    "text": "Hỏi trong nhóm đúng chỗ chưa rõ: họp ở phòng nào hay qua mạng?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "389e83e9b7b3286a2ba6f3f0c71e80423a5ddd1151baa4ff10b39a5ba342def0"
   },
   {
    "id": "daily.bundle.missing-context.03.headline",
    "category": "reading",
    "text": "Nhóm chốt giờ họp nhưng chưa ghi ở đâu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "cd23c54b132e76980bf5dcb9fd2e570ffbd326b450da4713b9da6fef3f1095e8"
   },
   {
    "id": "daily.bundle.missing-context.03.scene",
@@ -9419,13 +9488,19 @@
    "id": "daily.bundle.missing-context.04.action",
    "category": "reading",
    "text": "Nhắn hỏi mẹ phần chưa rõ: tối nay có việc gì cần con giúp không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "e11ad3fd3b751b40c525b6dac2fe6de81ebbf0c60e70f4c4220b4a850f7fa4ab"
   },
   {
    "id": "daily.bundle.missing-context.04.headline",
    "category": "reading",
    "text": "Mẹ dặn tối về sớm mà không nói vì sao.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "d66de025cceaa81b67fa14c25b9cfab902fd0186ad0d681e35a5e22bb6392a5f"
   },
   {
    "id": "daily.bundle.missing-context.04.scene",
@@ -9437,13 +9512,19 @@
    "id": "daily.bundle.missing-context.05.action",
    "category": "reading",
    "text": "Hỏi lớp trưởng chỗ chưa rõ trong tin nhắn: chương ba của cuốn nào?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "73a62531d404450ca8ce284c91ff683a0f8219b67dec2d1d0cb1d7472f6af2b8"
   },
   {
    "id": "daily.bundle.missing-context.05.headline",
    "category": "reading",
    "text": "Thầy giao đọc chương ba, không nói sách nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "a158163c4304193b5aed17898dff9c033616978ba2ccf9d1822e2aa02e04c9d2"
   },
   {
    "id": "daily.bundle.missing-context.05.scene",
@@ -9455,13 +9536,19 @@
    "id": "daily.bundle.missing-context.06.action",
    "category": "reading",
    "text": "Nhắn lại người gửi: anh đang đứng ở cổng nào ạ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "50aaab96b2cd9fa378232f67101d5a74dd324c231bdf8a83d8477974b46036d0"
   },
   {
    "id": "daily.bundle.missing-context.06.headline",
    "category": "reading",
    "text": "Người giao hàng nhắn đã tới, không nói chỗ nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "857b0caf886b5a7159894d801c1524a9cb81607732f3fc80718cf25e78d48c4f"
   },
   {
    "id": "daily.bundle.missing-context.06.scene",
@@ -9473,13 +9560,19 @@
    "id": "daily.bundle.missing-context.07.action",
    "category": "reading",
    "text": "Hỏi người gửi đúng tên tệp cần trước khi gửi đi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "de5706a749899a2884f437fe01634ea218122edbd7fd5fe7397d5873db164f0f"
   },
   {
    "id": "daily.bundle.missing-context.07.headline",
    "category": "reading",
    "text": "Đồng nghiệp xin tệp đó, bạn không chắc tệp nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "4b3d1d2a5e73577d11014c02f1ae0521340d87a4f40bcf250b67be211e367113"
   },
   {
    "id": "daily.bundle.missing-context.07.scene",
@@ -9497,7 +9590,10 @@
    "id": "daily.bundle.missing-context.08.headline",
    "category": "reading",
    "text": "Bạn thân chỉ hỏi: mai rảnh không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "85cebbbe4c9aa61fed24479fbb72236833d85e9f50e7fe2e151c533bf33a0291"
   },
   {
    "id": "daily.bundle.missing-context.08.scene",
@@ -9509,7 +9605,10 @@
    "id": "daily.bundle.missing-context.09.action",
    "category": "reading",
    "text": "Hỏi khách trong tin nhắn: phần nào chưa ổn nhất, màu hay chữ?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "02cee28e03a7d7d132835c972ba5bcca71bc7122a8bfe7c9e98eb2d09dbc6131"
   },
   {
    "id": "daily.bundle.missing-context.09.headline",
@@ -9521,19 +9620,28 @@
    "id": "daily.bundle.missing-context.09.scene",
    "category": "reading",
    "text": "Bạn ngồi sửa cả màu lẫn chữ, chỉ dựa vào một tin nhắn khách ghi chưa ổn lắm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "8d89ecfe607b028fdbde043f130019479e5c02439c4803d39942c03b2275d8b2"
   },
   {
    "id": "daily.bundle.missing-context.10.action",
    "category": "reading",
    "text": "Hỏi em một câu về tin nhắn đó: em muốn hỏi gì ở bài này?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "869e30aa39468fd7a04bb4f089a42a81104ad8533b01d79d8913d6d00c50b9c3"
   },
   {
    "id": "daily.bundle.missing-context.10.headline",
    "category": "reading",
    "text": "Em gửi một bài báo, không kèm câu nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "6e118629452b67780e908d46dadedd3e9eb057fb0585ade362cda39c1aee65ae"
   },
   {
    "id": "daily.bundle.missing-context.10.scene",
@@ -9545,13 +9653,19 @@
    "id": "daily.bundle.missing-context.11.action",
    "category": "reading",
    "text": "Hỏi trưởng nhóm trong tin nhắn nhóm: phần của mình là phần nào?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "7ca47735b020b35402212061950a70d49ce2f3d7929a0ff85adba4fa75f31a46"
   },
   {
    "id": "daily.bundle.missing-context.11.headline",
    "category": "reading",
    "text": "Nhóm bài tập chia việc mà chưa ghi tên ai.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "4905c7b02e69ed2ee6fda8c56e4cf6bdd419f71e2314b7b5b1dc7741d8b36726"
   },
   {
    "id": "daily.bundle.missing-context.11.scene",
@@ -9563,7 +9677,10 @@
    "id": "daily.bundle.missing-context.12.action",
    "category": "reading",
    "text": "Hỏi người gửi giờ cụ thể: khoảng mấy giờ anh tới?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "d2fa4aa712cd9828590da3156d3216e083ea263c189015e064c2bb99865030a1"
   },
   {
    "id": "daily.bundle.missing-context.12.headline",
@@ -9581,13 +9698,19 @@
    "id": "daily.bundle.too-many-open-loops.01.action",
    "category": "reading",
    "text": "Chọn bản gần xong nhất, viết cho xong và gửi đi rồi mới mở bản khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "84748b4fde57f63f10577b601af2054c22390e4b3570eca9f9766f6392a8fb0b"
   },
   {
    "id": "daily.bundle.too-many-open-loops.01.headline",
    "category": "reading",
    "text": "Ba bản báo cáo đều mở, chưa bản nào gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "c783d9a4b0712f61f80c67f01ded0fe61f7d196fdbefe9e8a63426db1e83a15d"
   },
   {
    "id": "daily.bundle.too-many-open-loops.01.scene",
@@ -9599,13 +9722,19 @@
    "id": "daily.bundle.too-many-open-loops.02.action",
    "category": "reading",
    "text": "Đặt hẹn giờ 20 phút, gấp xong chỗ quần áo còn lại rồi mới vào bếp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "d79816da0495cc54dd9ea4abfa3926e44f7381cef7bfff6b2c166458e833ff6e"
   },
   {
    "id": "daily.bundle.too-many-open-loops.02.headline",
    "category": "reading",
    "text": "Quần áo gấp dở, bạn đã vào bếp nấu cơm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "46bed5482e36acd8f42cfd60c43dca5c94cb1e572f877068597fd3d88426638c"
   },
   {
    "id": "daily.bundle.too-many-open-loops.02.scene",
@@ -9617,13 +9746,19 @@
    "id": "daily.bundle.too-many-open-loops.03.action",
    "category": "reading",
    "text": "Chọn hai thư gấp nhất, trả lời xong rồi mới làm tiếp bài thuyết trình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "81b7938eb8bd832f7f8a8e524bd6913a51f90a088de52e94b69b35515cf42539"
   },
   {
    "id": "daily.bundle.too-many-open-loops.03.headline",
    "category": "reading",
    "text": "Năm thư chờ trả lời, bạn soạn bài thuyết trình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "bc6b13d28a470f2e6b76946bee2ebd7c82da4e547ec6b4c46ef488c13e8f0570"
   },
   {
    "id": "daily.bundle.too-many-open-loops.03.scene",
@@ -9635,13 +9770,19 @@
    "id": "daily.bundle.too-many-open-loops.04.action",
    "category": "reading",
    "text": "Chọn một môn, làm xong một bài tập của môn đó rồi mới đổi môn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "d18d0f57e6f17b7fc1c9afb398f557729db7531e4379127c47a0fa057f2285e0"
   },
   {
    "id": "daily.bundle.too-many-open-loops.04.headline",
    "category": "reading",
    "text": "Bạn ôn ba môn, môn nào cũng mới vài trang.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "1f1339792f311f3540fd06938aaf8caf71770e94cfe88d517a966e53f3bb87d6"
   },
   {
    "id": "daily.bundle.too-many-open-loops.04.scene",
@@ -9653,13 +9794,19 @@
    "id": "daily.bundle.too-many-open-loops.05.action",
    "category": "reading",
    "text": "Chọn một tờ khai, điền xong và mang đi nộp trong hôm nay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "d5504e73d5fd4f382a25c60e063c067eeeae2189dca7baf6f9898257d461d4ac"
   },
   {
    "id": "daily.bundle.too-many-open-loops.05.headline",
    "category": "reading",
    "text": "Ba tờ khai cần nộp, chưa tờ nào điền xong.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "4f1c97a3a9e22b4b6d2fe8c417a7e23744b9cd29780cc33dbedeb4be4ee3f866"
   },
   {
    "id": "daily.bundle.too-many-open-loops.05.scene",
@@ -9671,13 +9818,19 @@
    "id": "daily.bundle.too-many-open-loops.06.action",
    "category": "reading",
    "text": "Đặt cuộn len mới vào tủ, tối nay đan tiếp chiếc khăn 20 phút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "3412f3b6855839f74f30fd3eb0e593f7f5ff9a93a44a1268449052b51a00d0fa"
   },
   {
    "id": "daily.bundle.too-many-open-loops.06.headline",
    "category": "reading",
    "text": "Khăn đan còn dở, bạn lại mua len đan áo.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "cff1c3a04a10eb938de9def04016f06af8af78da81057c3f34e3ac56377dd4c9"
   },
   {
    "id": "daily.bundle.too-many-open-loops.06.scene",
@@ -9695,25 +9848,37 @@
    "id": "daily.bundle.too-many-open-loops.07.headline",
    "category": "reading",
    "text": "Tủ bếp dọn dở, bạn chuyển sang lau sàn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "99826349074a7d30f03366a8e0b3cc55c8b165a6a7ea059026c64ea72b1c377e"
   },
   {
    "id": "daily.bundle.too-many-open-loops.07.scene",
    "category": "reading",
    "text": "Đồ trong tủ bếp còn bày dở trên bàn lúc bạn đi lấy cây lau sàn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "54c3036f724a8e293d64c5366725c3fb21642b3ade3d10bcc1e8f4e95a644f9f"
   },
   {
    "id": "daily.bundle.too-many-open-loops.08.action",
    "category": "reading",
    "text": "Chọn cuốn còn ít trang nhất, đọc xong rồi mới mở cuốn khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "5ac054c630d3a07b31498bf7eb0be861febf23eecb0ebd240d93282e18dcbfe5"
   },
   {
    "id": "daily.bundle.too-many-open-loops.08.headline",
    "category": "reading",
    "text": "Bốn cuốn sách đọc dở nằm cạnh giường.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "abcb1e742c1953c7b97b8d521cf7d3fe7592d6d5f8b2183aea5d828ac6b338d5"
   },
   {
    "id": "daily.bundle.too-many-open-loops.08.scene",
@@ -9725,13 +9890,19 @@
    "id": "daily.bundle.too-many-open-loops.09.action",
    "category": "reading",
    "text": "Nhắn đồng nghiệp hẹn sửa bài sau một tiếng, rồi làm xong một việc: điền hai cột còn thiếu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "fa6427081641bba7676b152cda710ce57d9a1a516be8f2bc68d9418de21754e2"
   },
   {
    "id": "daily.bundle.too-many-open-loops.09.headline",
    "category": "reading",
    "text": "Đồng nghiệp nhờ việc mới, bảng tính vẫn dở.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "c687103b40c186991b8866045470da78a08a101322903996dda4e185ab134844"
   },
   {
    "id": "daily.bundle.too-many-open-loops.09.scene",
@@ -9743,13 +9914,19 @@
    "id": "daily.bundle.too-many-open-loops.10.action",
    "category": "reading",
    "text": "Chọn một tin nhắn, viết nốt và bấm gửi rồi mới mở tin tiếp theo.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "749e3d6c3e338c1e8b58ed2df66f7a3607b2b28f45f573785c7a98e0d0f89e54"
   },
   {
    "id": "daily.bundle.too-many-open-loops.10.headline",
    "category": "reading",
    "text": "Ba tin nhắn gõ dở, chưa tin nào gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "b95badad4ae1a4655d178b5cedaa83207eeeca768ec1379e6c78fe2ac5ffd9cd"
   },
   {
    "id": "daily.bundle.too-many-open-loops.10.scene",
@@ -9803,7 +9980,10 @@
    "id": "daily.bundle.changed-plan.01.headline",
    "category": "reading",
    "text": "Nhóm bạn dời bữa tối sang 9 giờ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-05",
+   "digest": "d15fa4c6a2825bb232b2f4cdcc66ae231db55f7b77e6f1d9b37ee881cf9c0683"
   },
   {
    "id": "daily.bundle.changed-plan.01.scene",
