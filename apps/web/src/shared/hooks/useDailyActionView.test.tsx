@@ -231,7 +231,7 @@ describe("the waiting pick (#674)", () => {
 
     it("on a screen that stays open: the pick leaves the screen at the deadline, without a reload", () => {
       vi.useFakeTimers();
-      onTestFinished(() => vi.useRealTimers());
+      onTestFinished(() => { vi.useRealTimers(); });
       const { client, result } = setupPick();
       act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now())); });
       act(() => { vi.advanceTimersByTime(1); }); // React Query hands updates over on a timer.
@@ -243,7 +243,7 @@ describe("the waiting pick (#674)", () => {
 
     it("counts from the first pick: sending it again does not renew the deadline", () => {
       vi.useFakeTimers();
-      onTestFinished(() => vi.useRealTimers());
+      onTestFinished(() => { vi.useRealTimers(); });
       const HOUR = 60 * 60 * 1000;
       const client = keepForever();
       const first = at(Date.now());
@@ -263,7 +263,7 @@ describe("the waiting pick (#674)", () => {
 
     it("leaves a later pick alone when an earlier one reaches its deadline", () => {
       vi.useFakeTimers();
-      onTestFinished(() => vi.useRealTimers());
+      onTestFinished(() => { vi.useRealTimers(); });
       const HOUR = 60 * 60 * 1000;
       const client = keepForever();
       showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
