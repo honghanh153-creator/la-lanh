@@ -791,7 +791,10 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       if (control) {
         const headOf = n => gh.pr(n)?.headRefOid ?? null;
         const taskOf = id => readJson(taskClockPath(), {}).tasks?.[id] ?? null;
-        try { controlResult = control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }, { nowMs: nowMs(), log, headOf, taskOf, writer: { waitMs: 20000, ...fence, epoch } }); }
+        // Anti P2 on #1073: no new control call once the night window is closing (tickLate, same rule as
+        // new starts); facts stay pending for the next open round.
+        const closing = late();
+        try { controlResult = control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }, { nowMs: nowMs(), log, headOf, taskOf, writer: { waitMs: 20000, ...fence, epoch }, ...(closing ? { window: { open: false } } : {}) }); }
         catch (error) { log(`codex control: ${clean(error.message, 200)}`); }
       }
       write(join(stateDir, 'claude-queue.json'), () => ({

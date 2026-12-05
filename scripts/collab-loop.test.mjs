@@ -3468,3 +3468,21 @@ test('CTRL-1 caller: the tick hands the round\'s facts to the control step once 
     assert.equal(codexCalls.length, before);
   } finally { rmSync(taskClockPath(), { force: true }); }
 });
+
+test('CTRL-1 caller (Anti P2): once the night window is closing the tick hands the control step a closed window; in the day it does not', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2026-11-19';
+  const seen = [];
+  const control = (facts, o) => { seen.push(o.window ?? null); return { status: 'outside-hours', latest: [] }; };
+  for (const [hour, minute] of [[11, 5], [23, 40]]) {
+    rmSync(leasePath(), { force: true });
+    tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+  }
+  assert.equal(seen[0], null, 'day: the control step uses its own window');
+  // Closing: the tick either stops before the control step or hands it a closed window; never an open one.
+  assert.ok(seen.slice(1).every(w => w?.open === false), JSON.stringify(seen));
+  // tickLate is the same rule the caller reads (an order with less than orderStartReserveMs left is late too).
+  const { tickLate, orderStartReserveMs } = await import('./collab-turn.mjs');
+  assert.equal(orderStartReserveMs, 20 * 60000);
+  assert.equal(typeof tickLate, 'function');
+});

@@ -41,6 +41,7 @@ import { withFileLock } from './collab-lock.mjs';
 import { clean, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { countCodexRun, nightWindow, refundCodexRun } from './collab-controller-contract.mjs';
 import { runGroup } from './collab-heal.mjs';
+import { leaseHolds } from './collab-writer.mjs';
 import { parseResetAt } from './collab-agents.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -126,13 +127,22 @@ const sendable = items => items.map(({ firstSeenAt, ...item }) => item);
 export const inputHash = items => createHash('sha256').update(JSON.stringify(sendable(items))).digest('hex');
 
 // Pure: pending facts after this round. One-shot facts stay until decided (at most a day); standing
-// facts stay only while they are still true; decided keys never come back.
-export function mergePending(previous = [], current = [], { decided = {}, nowMs = Date.now() } = {}) {
+// facts stay only while they are still true; decided keys never come back; keys held for a re-check
+// (`skip`) are not sent again. Anti on #1073 (P1-3): one fact per ref, the newest generation wins
+// (an overdue task redispatched later replaces its older warning; the task clock is not touched).
+const generation = i => (i.kind === 'overdue' ? String(i.dispatchedAt ?? '') : String(i.firstSeenAt ?? ''));
+export function newestPerRef(items = []) {
+  const best = new Map();
+  for (const i of items) { const b = best.get(i.ref); if (!b || generation(i) > generation(b) || (generation(i) === generation(b) && i.key > b.key)) best.set(i.ref, i); }
+  return [...best.values()];
+}
+export function mergePending(previous = [], current = [], { decided = {}, skip = {}, nowMs = Date.now() } = {}) {
   const now = new Set(current.map(i => i.key));
-  const kept = previous.filter(i => !decided[i.key] && (i.kind === 'overdue' ? nowMs - Date.parse(i.firstSeenAt) < overdueKeepMs : now.has(i.key)));
+  const out = i => decided[i.key] || skip[i.key];
+  const kept = previous.filter(i => !out(i) && (i.kind === 'overdue' ? nowMs - Date.parse(i.firstSeenAt) < overdueKeepMs : now.has(i.key)));
   const have = new Set(kept.map(i => i.key));
-  const added = current.filter(i => !decided[i.key] && !have.has(i.key)).map(i => ({ ...i, firstSeenAt: new Date(nowMs).toISOString() }));
-  return [...kept, ...added].sort((a, b) => a.key.localeCompare(b.key));
+  const added = current.filter(i => !out(i) && !have.has(i.key)).map(i => ({ ...i, firstSeenAt: new Date(nowMs).toISOString() }));
+  return newestPerRef([...kept, ...added]).sort((a, b) => a.key.localeCompare(b.key));
 }
 
 // Pure: may this round call Codex? Returns { call, reason, hash }.
@@ -197,20 +207,25 @@ export function callCodex(prompt, { run = runGroup, timeoutMs = controlTimeoutMs
   return { status: kind, error: clean(stderr.trim().split('\n').slice(-3).join(' '), 300) || `exit ${result?.status}`, untilMs: kind === 'limit' ? parseResetAt(stderr) : null };
 }
 
-// Re-check one decided fact against the live state just before it is used.
-function stillCurrent(item, { headOf, taskOf }) {
-  // Fail-closed: no way to read the live state, or a read that failed, makes the decision stale.
+// Re-check one fact against the live state: 'current', 'moved' (confirmed: another head or generation,
+// or the task is done/cancelled) or 'unknown' (no reader, a read that failed, nothing returned).
+// Anti on #1073 (P1-1): only a confirmed move retires a fact; an unknown one is held and re-checked,
+// never decided and never sent to the model again just because a read failed.
+export function liveStatus(item, { headOf, taskOf } = {}) {
   if (item.kind === 'retry-stopped') {
     let head = null;
-    try { head = headOf ? headOf(Number(item.ref.slice(3))) : null; } catch {}
-    return Boolean(head) && short(head) === item.head;
+    try { head = headOf ? headOf(Number(item.ref.slice(3))) : null; } catch { return 'unknown'; }
+    if (!/^[0-9a-f]{40}$/.test(String(head ?? ''))) return 'unknown';
+    return short(head) === item.head ? 'current' : 'moved';
   }
   if (item.kind === 'overdue') {
     let task = null;
-    try { task = taskOf ? taskOf(item.ref.slice(5)) : null; } catch {}
-    return Boolean(task) && !['done', 'cancelled'].includes(task.status) && code(task.dispatchedAt) === item.dispatchedAt;
+    try { task = taskOf ? taskOf(item.ref.slice(5)) : null; } catch { return 'unknown'; }
+    if (!task || typeof task !== 'object') return 'unknown';
+    if (['done', 'cancelled'].includes(task.status) || code(task.dispatchedAt) !== item.dispatchedAt) return 'moved';
+    return 'current';
   }
-  return true;
+  return 'current';
 }
 
 // One durable attempt per call (Codex r2 on #1073, item 2). The canonical ledger keeps every key it
@@ -247,12 +262,25 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
   const current = controlInputs(facts, { date });
   const result = withFileLock(`${path}.lock`, { busy: { status: 'busy' }, staleMs: inFlightMs }, () => {
     const state = readJson(path, {});
-    const decided = state.decided ?? {};
-    const pending = mergePending(state.pending ?? [], current, { decided, nowMs });
+    const decided = { ...(state.decided ?? {}) };
+    // Facts held for a re-check (P1-1) and undelivered decisions (P1-2) are re-checked every round.
+    const live = item => liveStatus(item, { headOf, taskOf });
+    const freshest = newestPerRef([...current, ...(state.pending ?? [])]);
+    const superseded = item => freshest.some(f => f.ref === item.ref && f.key !== item.key && generation(f) > generation(item));
+    const held = [];
+    const opened = [...(state.open ?? [])].filter(o => nowMs - Date.parse(o.at) < overdueKeepMs);
+    for (const h of state.held ?? []) {
+      const st = superseded(h.item) ? 'moved' : live(h.item);
+      if (st === 'unknown' && nowMs - Date.parse(h.at) < overdueKeepMs) { held.push(h); continue; }
+      decided[h.item.key] = h.at;
+      if (st === 'current' && h.decision) opened.push({ ...h.decision, key: h.item.key, item: h.item, at: h.at, delivered: false });
+    }
+    const open = keepOpen(opened.filter(o => !superseded(o.item) && live(o.item) !== 'moved'));
+    const pending = mergePending(state.pending ?? [], current, { decided, skip: Object.fromEntries(held.map(h => [h.item.key, true])), nowMs });
     const write = patch => { const cur = readJson(path, {}); writeJson(path, { ...cur, ...patch }); };
     const attempt = reconcileAttempt(state.attempt, { refund, nowMs, writer, log });
     const refundedNow = state.attempt?.status === 'refund-pending' && attempt?.status === 'refunded';
-    write({ pending, ...(attempt ? { attempt } : {}), ...(refundedNow ? giveBack(state, attempt) : {}) });
+    write({ pending, held, open, decided: trimDecided(decided), ...(attempt ? { attempt } : {}), ...(refundedNow ? giveBack(state, attempt) : {}) });
     // The budget and the attempt numbers are read again after that write, so a unit given back
     // just now is not spent again from the stale copy.
     Object.assign(state, readJson(path, {}));
@@ -302,26 +330,57 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     if (run.status !== 'ok') { finish('error', { error: run.error }, { attempt: { key, hash, n, status: 'spent', at, date } }); log(`codex control: lỗi (${run.error})`); return { status: 'error', hash }; }
     const decisions = validDecisions(run.out, pending);
     if (!decisions.length) { finish('invalid', {}, { attempt: { key, hash, n, status: 'spent', at, date } }); log('codex control: Codex không trả quyết định hợp lệ'); return { status: 'invalid', hash }; }
-    const byRef = new Map();
-    for (const item of pending) byRef.set(item.ref, [...(byRef.get(item.ref) ?? []), item]);
-    const checked = decisions.map(d => ({ ...d, stale: !(byRef.get(d.ref) ?? []).every(item => stillCurrent(item, { headOf, taskOf })), delivered: false }));
-    const published = checked.filter(d => !d.stale);
-    // Every sent fact is decided now (an omitted one counts as "wait"); a stale one comes back only
-    // as a new fact with its new generation.
-    const nextDecided = Object.fromEntries(Object.entries({ ...decided, ...Object.fromEntries(pending.map(i => [i.key, at])) }).sort((a, b) => a[1].localeCompare(b[1])).slice(-decidedKeep));
-    finish('ok', { decisions: checked }, { decided: nextDecided, pending: [], attempt: { key, hash, n, status: 'spent', at, date } });
-    for (const d of checked) log(`codex control: ${d.stale ? '(cũ, bỏ) ' : ''}${d.action} ${d.ref}: ${d.reason}`);
-    return { status: 'ok', hash, decisions: published, stale: checked.length - published.length };
+    // Anti P2 on #1073: the model turn can take minutes. If this tick lost the coordinator lease
+    // meanwhile, nothing is published or decided: the facts stay pending for the holder.
+    if (!leaseHolds(writer.epoch ?? null, writer.lease)) {
+      finish('fenced', {}, { attempt: { key, hash, n, status: 'spent', at, date } });
+      log('codex control: mất lease trong lúc gọi; không ghi quyết định');
+      return { status: 'fenced', hash };
+    }
+    // One decision per ref, applied to the newest generation of that ref (pending has one per ref).
+    // current → decided and published; moved (confirmed) → decided, the decision is stale; unknown →
+    // held with its decision for a re-check, neither decided nor sent again.
+    const byRef = new Map(decisions.map(d => [d.ref, d]));
+    const nextHeld = [...held];
+    const nextOpen = [...open];
+    const checked = [];
+    for (const item of pending) {
+      const d = byRef.get(item.ref) ?? null;
+      const st = live(item);
+      if (st === 'unknown') { nextHeld.push({ item, decision: d, at }); if (d) checked.push({ ...d, key: item.key, stale: false, held: true, delivered: false }); continue; }
+      decided[item.key] = at;
+      if (!d) continue;
+      checked.push({ ...d, key: item.key, stale: st !== 'current', delivered: false });
+      if (st === 'current') nextOpen.push({ ...d, key: item.key, item, at, delivered: false });
+    }
+    const published = checked.filter(d => !d.stale && !d.held);
+    finish('ok', { decisions: checked }, { decided: trimDecided(decided), pending: [], held: nextHeld.slice(-decidedKeep), open: keepOpen(nextOpen), attempt: { key, hash, n, status: 'spent', at, date } });
+    for (const d of checked) log(`codex control: ${d.stale ? '(cũ, bỏ) ' : d.held ? '(chờ kiểm lại) ' : ''}${d.action} ${d.ref}: ${d.reason}`);
+    return { status: 'ok', hash, decisions: published, stale: checked.filter(d => d.stale).length, held: checked.filter(d => d.held).length };
   });
-  // Item 4: the reader always sees the latest published decisions, also on the idle rounds after them.
-  return { ...result, latest: latestDecisions({ path, nowMs }) };
+  // Item 4: the reader always sees the undelivered decisions, also on the idle rounds after them.
+  return { ...result, latest: latestDecisions({ path, nowMs, headOf, taskOf }) };
 }
 
-// The latest published decisions (empty when the last call is older than a day).
-export function latestDecisions({ path = controlPath(), nowMs = Date.now() } = {}) {
-  const last = readJson(path, {})?.last;
-  if (!last || last.status !== 'ok' || nowMs - Date.parse(last.at) > 24 * 3600000) return [];
-  return (last.decisions ?? []).filter(d => !d.stale);
+// Undelivered decisions are kept apart from last/history (Anti P1-2 on #1073): one per ref (the
+// newest), pinned to the key of the fact they decided, at most a day, at most openKeep.
+const openKeep = 50;
+function keepOpen(list) {
+  const byRef = new Map();
+  for (const o of list) { const b = byRef.get(o.ref); if (!b || String(o.at) >= String(b.at)) byRef.set(o.ref, o); }
+  return [...byRef.values()].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-openKeep);
+}
+const trimDecided = d => Object.fromEntries(Object.entries(d).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).slice(-decidedKeep));
+
+// The undelivered decisions a reader may act on, under a day old. Each round re-checks them and drops
+// the ones whose head moved or whose task closed. A reader that passes headOf/taskOf (the tick does)
+// gets them re-checked again at read time (Anti P2): only 'current' ones are shown; an unreadable
+// one stays stored for the next round. A reader without them sees what the last round kept.
+export function latestDecisions({ path = controlPath(), nowMs = Date.now(), headOf, taskOf } = {}) {
+  const open = readJson(path, {})?.open ?? [];
+  const check = headOf || taskOf;
+  return open.filter(o => nowMs - Date.parse(o.at) < overdueKeepMs && (!check || liveStatus(o.item ?? {}, { headOf, taskOf }) === 'current'))
+    .map(({ item, ...d }) => ({ ...d, delivered: false }));
 }
 
 // CLI: --status (default) prints the state and whether the consumer is on; --dry-run reads facts on stdin.
@@ -330,7 +389,7 @@ if (isMain(import.meta.url)) {
   if (args.includes('--dry-run')) {
     const facts = JSON.parse(readFileSync(0, 'utf8'));
     const state = readJson(controlPath(), {});
-    const pending = mergePending(state.pending ?? [], controlInputs(facts), { decided: state.decided ?? {} });
+    const pending = mergePending(state.pending ?? [], controlInputs(facts), { decided: state.decided ?? {}, skip: Object.fromEntries((state.held ?? []).map(h => [h.item.key, true])) });
     console.log(JSON.stringify({ capability: capability(), pending, decision: shouldCall(pending, { state, date: vnNow().date, window: nightWindow() }) }, null, 2));
   } else {
     console.log(JSON.stringify({ capability: capability(), argvHash: argvHash(), state: readJson(controlPath(), {}) }, null, 2));

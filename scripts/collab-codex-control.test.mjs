@@ -201,7 +201,7 @@ test('CTRL-1 item 3: each fact is pinned to its generation; a new head is a new 
   const redispatched = go(overdue, { ...f, taskOf: () => ({ dispatchedAt: '2026-12-06T02:50:00.000Z' }) }, { path: fresh() });
   assert.deepEqual([redispatched.decisions.length, redispatched.stale], [0, 1]);
   const unreadable = go(overdue, { ...f, taskOf: () => { throw new Error('io'); } }, { path: fresh() });
-  assert.equal(unreadable.stale, 1, 'a failed re-check is stale (fail-closed)');
+  assert.deepEqual([unreadable.decisions.length, unreadable.stale, unreadable.held], [0, 0, 1], 'a failed re-check is held for a re-check, not published (Anti P1-1)');
 });
 
 test('CTRL-1 item 4 and data: only machine codes reach Codex; unknown refs or actions are dropped; decisions are recorded as not delivered', () => {
@@ -215,8 +215,10 @@ test('CTRL-1 item 4 and data: only machine codes reach Codex; unknown refs or ac
   const path = fresh();
   const r = go(overdue, fakes(), { path });
   assert.deepEqual(r.decisions.map(d => [d.action, d.delivered]), [['nudge', false]]);
-  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1 }).map(d => d.action), ['nudge']);
-  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 2 * 86400000 }), []);
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1, ...live }).map(d => d.action), ['nudge']);
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1 }).map(d => d.action), ['nudge'], 'no reader: what the last round kept');
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1, taskOf: () => { throw new Error('io'); } }), [], 'a reader whose re-check fails sees nothing');
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 2 * 86400000, ...live }), []);
 });
 
 // Each r3 test has its own facts: the tests share one real ledger, and the same facts on the same day give the same key.
@@ -308,4 +310,91 @@ process.exit(20);
   const refused = go(own('T-r4c'), { ...fakes(), count: () => ({ status: 'over-cap' }) }, { path: p3 });
   assert.equal(refused.status, 'count-over-cap');
   assert.deepEqual([JSON.parse(readFileSync(p3, 'utf8')).count, JSON.parse(readFileSync(p3, 'utf8')).attempt.status], [0, 'not-counted']);
+});
+
+// Anti native review of c79c5cce (#1073): three P1 and three P2.
+test('CTRL-1 Anti P1-1: a head read that fails once holds the fact and its decision; the next healthy round publishes it; no new model call', () => {
+  const path = fresh();
+  let calls = 0;
+  let fail = true;
+  const f = { ...fakes(), headOf: () => { if (fail) throw new Error('gh timeout'); return H1; },
+    codex: prompt => { calls++; return { status: 'ok', out: { decisions: [{ ref: 'pr:975', action: 'keep-stopped', reason: 'Cần nguyên nhân gốc.' }] } }; } };
+  const first = go(stopped(H1), f, { path });
+  assert.deepEqual([first.status, first.held, first.decisions.length], ['ok', 1, 0]);
+  const st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(st.decided?.[st.held[0].item.key], undefined, 'not decided while unreadable');
+  fail = false;
+  const second = go(stopped(H1), f, { path, nowMs: t0 + 600000 });
+  assert.equal(second.status, 'idle', 'nothing new to send');
+  assert.deepEqual(second.latest.map(d => [d.ref, d.action]), [['pr:975', 'keep-stopped']], 'published after the healthy re-check');
+  assert.equal(calls, 1, 'no second model call just because a read failed');
+  // A confirmed move retires a held fact without publishing it.
+  const p2 = fresh();
+  let head = () => { throw new Error('io'); };
+  const g = { ...f, headOf: n => head(n) };
+  go(stopped(H1), g, { path: p2 });
+  head = () => H2;
+  const moved = go({}, g, { path: p2, nowMs: t0 + 600000 });
+  assert.deepEqual(moved.latest, []);
+  const st2 = JSON.parse(readFileSync(p2, 'utf8'));
+  assert.deepEqual([st2.held.length, st2.open.length], [0, 0]);
+});
+
+test('CTRL-1 Anti P1-2: an undelivered decision survives a later failure and a later unrelated success', () => {
+  const path = fresh();
+  const reply = refs => ({ status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'nudge', reason: 'Cần commit đầu.' })) } });
+  let next = () => reply(['task:T1']);
+  const f = { ...fakes(), codex: () => next() };
+  assert.equal(go(overdue, f, { path }).status, 'ok');
+  next = () => ({ status: 'error', error: 'x' });
+  const failed = go(stopped(H1), f, { path, nowMs: t0 + 600000 });
+  assert.equal(failed.status, 'error');
+  assert.deepEqual(failed.latest.map(d => d.ref), ['task:T1'], 'kept through a failed round');
+  next = () => reply(['lane:plan7w']);
+  const other = go({ lanes: { plan7w: { inProgress: 0, inReview: 0 } } }, f, { path, nowMs: t0 + 1200000 });
+  assert.equal(other.status, 'ok');
+  assert.deepEqual(other.latest.map(d => d.ref).sort(), ['lane:plan7w', 'task:T1'], 'kept through an unrelated success');
+  assert.deepEqual(go({}, f, { path, nowMs: t0 + 1800000 }).latest.map(d => d.ref).sort(), ['lane:plan7w', 'task:T1'], 'and through idle');
+  const key = JSON.parse(readFileSync(path, 'utf8')).open.find(o => o.ref === 'task:T1').key;
+  assert.match(key, /^task:T1@2026-12-06T02:20:00.000Z#pickup$/, 'pinned to the generation it decided');
+});
+
+test('CTRL-1 Anti P1-3: a newer generation of the same task replaces the old one; only it is sent and decided', () => {
+  const path = fresh();
+  const gen2 = '2026-12-06T02:50:00.000Z';
+  let prompts = [];
+  const f = { ...fakes(), taskOf: () => ({ dispatchedAt: gen2, status: 'open' }), codex: prompt => { prompts.push(prompt); const refs = [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]); return { status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'nudge', reason: 'x' })) } }; } };
+  // gen1 seen while OFF, then gen2 within the day; then turned on.
+  go(overdue, { ...f, gate: () => ({ on: false }) }, { path });
+  go({ clockWarnings: [{ ...overdue.clockWarnings[0], dispatchedAt: gen2 }] }, { ...f, gate: () => ({ on: false }) }, { path, nowMs: t0 + 600000 });
+  const pend = JSON.parse(readFileSync(path, 'utf8')).pending;
+  assert.deepEqual(pend.map(i => i.dispatchedAt), [gen2], 'only the newest generation is pending');
+  const r = go({}, f, { path, nowMs: t0 + 1200000 });
+  assert.deepEqual([r.status, r.decisions.length, r.stale], ['ok', 1, 0], 'the new generation is not filtered out by the old one');
+  assert.equal(prompts.length, 1);
+  assert.ok(prompts[0].includes(gen2) && !prompts[0].includes(dispatchedAt), 'only gen2 sent');
+  assert.equal(r.latest[0].key, `task:T1@${gen2}#pickup`);
+});
+
+test('CTRL-1 Anti P2: a round that lost the lease during the call publishes nothing and keeps its facts; a closing night window makes no new call; the reader hides a closed task', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  mkdirSync(dirname(leasePath()), { recursive: true });
+  writeFileSync(leasePath(), JSON.stringify({ epoch: 'e2' }));
+  const path = fresh();
+  const fenced = go(overdue, { ...fakes(), writer: { epoch: 'e1' } }, { path });
+  assert.equal(fenced.status, 'fenced');
+  const st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual([st.pending.length, Object.keys(st.decided ?? {}).length, (st.open ?? []).length], [1, 0, 0]);
+  const held = go(overdue, { ...fakes(), writer: { epoch: 'e2' } }, { path, nowMs: t0 + 600000 });
+  assert.equal(held.status, 'ok', 'the lease holder sends them');
+  // Closing window: the caller passes { open: false }; no call.
+  const p2 = fresh();
+  const f = fakes();
+  assert.equal(go(overdue, f, { path: p2, window: { open: false } }).status, 'outside-hours');
+  assert.equal(f.calls.codex.length, 0);
+  // The reader re-checks: a task closed since is not shown.
+  const p3 = fresh();
+  go(overdue, fakes(), { path: p3 });
+  assert.equal(latestDecisions({ path: p3, nowMs: t0 + 1, ...live }).length, 1);
+  assert.equal(latestDecisions({ path: p3, nowMs: t0 + 1, headOf: live.headOf, taskOf: () => ({ dispatchedAt, status: 'done' }) }).length, 0);
 });
