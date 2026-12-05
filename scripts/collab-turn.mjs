@@ -17,7 +17,7 @@ import { withFileLock } from './collab-lock.mjs';
 import { agentStatus, availableAgents, implementerOf, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
-import { failFamily, retryRounds, sweepTaskClock } from './collab-task-clock.mjs';
+import { failFamily, retryRounds, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
 import { afterDecision, disputeView, settleDisputes } from './collab-disagree.mjs';
 import { isMain } from './is-main.mjs';
 import { activeReservation, followHead, releaseReservation, reserve } from './collab-reservation.mjs';
@@ -783,13 +783,15 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // C6: live jobs are the claimed PRs; the unclaimed backlog does not take developer slots.
       // BT1 step 0 (#978): admittedQueue carries the drain of the open PRs that are left.
       const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()) });
-      const stoppedNow = leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f }] : []; });
+      const stoppedNow = leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f, head: t.head ?? null, tip: t.tip ?? null }] : []; });
       // 7-day plan step 2 (owner 05.12): the machine calls Codex once, short and read-only, only when
       // this round has new facts that need a judgment (collab-codex-control.mjs). No facts, the same
       // facts, outside hours or over its own budget: no call. Decisions go to the queue, not to writes.
       let controlResult = null;
       if (control) {
-        try { controlResult = control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }, { nowMs: nowMs(), log, writer: { waitMs: 20000, ...fence, epoch } }); }
+        const headOf = n => gh.pr(n)?.headRefOid ?? null;
+        const taskOf = id => readJson(taskClockPath(), {}).tasks?.[id] ?? null;
+        try { controlResult = control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }, { nowMs: nowMs(), log, headOf, taskOf, writer: { waitMs: 20000, ...fence, epoch } }); }
         catch (error) { log(`codex control: ${clean(error.message, 200)}`); }
       }
       write(join(stateDir, 'claude-queue.json'), () => ({
@@ -808,8 +810,8 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         drain: buffer.drain ?? null,
         // ACK-1 / RETRY-1: this round's new overdue warnings and the PRs whose auto check is stopped.
         taskClock: clockWarnings,
-        retryStopped: stoppedNow,
-        control: controlResult ? { status: controlResult.status, decisions: controlResult.decisions ?? [] } : null,
+        retryStopped: stoppedNow.map(({ pr, family }) => ({ pr, family })),
+        control: controlResult ? { status: controlResult.status, decisions: controlResult.decisions ?? [], delivered: false } : null,
         idleRuns,
       }), {});
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {

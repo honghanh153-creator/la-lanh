@@ -207,13 +207,31 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 - PR bị ngắt tự thử;
 - làn 7 tuần đang trống.
 
-Máy chỉ gọi Codex (chỉ đọc, `--ephemeral`, theo schema) khi bộ việc này **mới**:
-- không có việc nào thì không gọi;
-- cùng bộ việc đã gửi (kể cả lần gọi bị lỗi) thì không gọi lại;
-- chỉ gọi trong giờ R9;
-- tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review.
+**Mặc định TẮT.** Phần này chỉ bật khi có biên nhận kiểm năng lực `state/codex-control-capability.json` ghi đúng hash argv và phiên bản Codex sẽ chạy. Chưa có biên nhận thì không đếm lượt và không gọi Codex. Biên nhận đến từ một lần kiểm riêng, được duyệt riêng; PR này không ghi biên nhận.
 
-Quyết định chỉ là một trong năm loại: chờ, nhắc người nhận, xin kiểm bàn giao, giữ ngắt, việc cho owner. Quyết định được ghi vào `state/codex-control.json` và `claude-queue.json` (`control`). Máy không tự merge, gỡ nhãn, chuyển claim hay giao lại việc theo quyết định này; bàn giao vẫn cần bằng chứng LEASE-1.
+**Khi đã bật, mỗi lần chạy bị khóa:**
+- bỏ qua config và rules của người dùng;
+- tắt mọi nhóm công cụ: shell, exec, apps, plugins, MCP, trình duyệt, computer use, hooks, multi-agent, ảnh;
+- `shell_environment_policy.inherit="none"`;
+- môi trường chỉ gồm PATH, HOME, LANG, CODEX_HOME;
+- thư mục làm việc rỗng; chỉ đọc; `--ephemeral`.
+
+**Việc chờ:** mỗi việc gắn thế hệ (giờ giao việc, head/base của PR, ngày).
+- Cảnh báo chỉ báo một lần thì được giữ tới khi có quyết định.
+- Việc còn đúng (PR bị ngắt, làn trống) bị bỏ khi không còn đúng nữa.
+- Head mới là việc mới. Tổng số vòng thử lại không reset.
+
+**Khi nào gọi Codex:**
+- Không có việc chờ thì không gọi.
+- Cùng bộ việc chờ mà lần trước gọi lỗi thì không gọi lại.
+- Chỉ gọi trong giờ R9.
+- Tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review.
+
+**Hết lượt nhà cung cấp** chỉ được nhận khi đủ ba điều: mã thoát khác 0, stderr báo giới hạn, và chưa có câu trả lời. Khi đó máy trả lại lượt đếm, giữ việc chờ, và không gọi lại tới giờ hết hạn (mặc định 30 phút). Lỗi schema, hay chữ "quota" trong câu trả lời, vẫn tính lượt.
+
+**Kiểm lại trước khi dùng:** quyết định cho PR đã đổi head, hoặc cho việc đã được giao lại, bị đánh dấu cũ và không đưa ra. Không đọc được trạng thái để kiểm thì cũng coi là cũ.
+
+Quyết định chỉ là một trong năm loại: chờ, nhắc người nhận, xin kiểm bàn giao, giữ ngắt, việc cho owner. Quyết định được ghi vào `state/codex-control.json` và `claude-queue.json` (`control`, `delivered: false`). **Chưa có bên nào đưa quyết định tới người nhận**, nên đây chưa phải vận hành "chat đóng vẫn có người nhận trong 30 phút". Máy không tự merge, gỡ nhãn, chuyển claim hay giao lại việc theo quyết định này; bàn giao vẫn cần bằng chứng LEASE-1.
 
 Mỗi lúc chỉ một review chạy (khóa `review.lock`), vì mọi review dùng chung clone; review thứ hai trả `busy` và chờ lượt sau. Author check mới nhất cho head quyết định (FAIL sau PASS thì chặn). Khi `collab/integration` đi tiếp, PASS cũ hết hiệu lực và PR quay lại author check; APPROVE cũ chỉ hết hiệu lực khi base đổi trên file của PR (§4.2).
 

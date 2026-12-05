@@ -1,92 +1,151 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { controlDailyMax, controlInputs, latestDecisions, renderPrompt, runControl, shouldCall, validDecisions } from './collab-codex-control.mjs';
+import { argvHash, callCodex, capability, classifyRun, controlArgs, controlDailyMax, controlEnv, controlInputs, disabledFeatures, latestDecisions, renderPrompt, runControl, validDecisions } from './collab-codex-control.mjs';
 
 const t0 = Date.parse('2026-12-06T03:00:00Z');
 const date = '2026-12-06';
 const open = { open: true };
-const overdue = { clockWarnings: [{ id: 'T1', stage: 'pickup', recipient: 'writer-1', text: 'free text is never sent' }] };
+const on = () => ({ on: true });
+const H1 = 'a'.repeat(40);
+const H2 = 'b'.repeat(40);
+const TIP = 'c'.repeat(40);
+const dispatchedAt = '2026-12-06T02:20:00.000Z';
+const overdue = { clockWarnings: [{ id: 'T1', stage: 'pickup', recipient: 'writer-1', dispatchedAt, text: 'free text is never sent' }] };
+const stopped = (head = H1) => ({ retryStopped: [{ pr: 975, family: 'ci:failure', head, tip: TIP }] });
 const fresh = () => join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+const live = { headOf: () => H1, taskOf: () => ({ dispatchedAt, status: 'open' }) };
 const fakes = () => {
   const calls = { codex: [], count: [], refund: [] };
   return {
     calls,
+    gate: on,
+    ...live,
     count: o => { calls.count.push(o.key); return { status: 'counted', path: 'day.json' }; },
     refund: o => { calls.refund.push(o.key); return { status: 'refunded' }; },
-    codex: prompt => { calls.codex.push(prompt); const ref = /"ref": "([^"]+)"/.exec(prompt)?.[1]; return { status: 'ok', out: { decisions: [{ ref, action: 'nudge', reason: 'Người nhận cần mở nhánh và có commit đầu.' }] } }; },
+    codex: prompt => {
+      calls.codex.push(prompt);
+      const refs = [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]);
+      return { status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'nudge', reason: 'Người nhận cần có commit đầu.' })) } };
+    },
   };
 };
+const go = (facts, f, extra = {}) => runControl(facts, { path: extra.path, nowMs: extra.nowMs ?? t0, date: extra.date ?? date, window: extra.window ?? open, ...f, ...extra });
 
-test('CTRL-1: no new facts, no Codex call; a busy 7-week lane, an empty clock and no stopped PR cost nothing', () => {
+test('CTRL-1 item 1: OFF until a capability receipt names this exact argv and Codex version; OFF counts and calls nothing', () => {
   const f = fakes();
   const path = fresh();
-  const r = runControl({ lanes: { plan7w: { inProgress: 1, inReview: 0 } } }, { path, nowMs: t0, date, window: open, ...f });
-  assert.equal(r.status, 'idle');
-  assert.deepEqual([f.calls.codex.length, f.calls.count.length], [0, 0], 'an idle round neither calls nor counts');
+  const dir = mkdtempSync(join(tmpdir(), 'cap-'));
+  const receipt = join(dir, 'cap.json');
+  const real = () => capability({ path: receipt, version: 'codex-cli 9.9' });
+  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', 'no receipt: disabled');
+  writeFileSync(receipt, JSON.stringify({ argvHash: 'other', codexVersion: 'codex-cli 9.9' }));
+  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', 'receipt for another argv');
+  writeFileSync(receipt, JSON.stringify({ argvHash: argvHash(), codexVersion: 'codex-cli 1.0' }));
+  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', 'receipt for another Codex version');
+  assert.deepEqual([f.calls.count.length, f.calls.codex.length], [0, 0]);
+  writeFileSync(receipt, JSON.stringify({ argvHash: argvHash(), codexVersion: 'codex-cli 9.9' }));
+  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'ok', 'matching receipt: on');
 });
 
-test('CTRL-1: the same facts are sent once; a failed call is not retried on unchanged input', () => {
+test('CTRL-1 item 1: the run ignores user config and rules, disables every tool family, inherits no shell env and passes no secrets', () => {
+  const args = controlArgs({ dir: '/x', outPath: '/x/o.json' });
+  for (const flag of ['--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check']) assert.ok(args.includes(flag), flag);
+  assert.deepEqual(args.slice(args.indexOf('-s'), args.indexOf('-s') + 2), ['-s', 'read-only']);
+  assert.ok(args.includes('shell_environment_policy.inherit="none"'));
+  for (const f of ['shell_tool', 'unified_exec', 'apps', 'plugins', 'computer_use', 'browser_use', 'hooks', 'multi_agent']) assert.ok(disabledFeatures.includes(f), f);
+  for (const f of disabledFeatures) assert.ok(args.indexOf(f) > 0 && args[args.indexOf(f) - 1] === '--disable' && args.indexOf(f) < args.indexOf('exec'), `${f} disabled as a global flag`);
+  assert.ok(!args.some(a => /danger|bypass|approve-for-me|--trust|--add-dir|workspace-write/.test(a)));
+  const env = controlEnv({ HOME: '/h', CODEX_HOME: '/h/.codex', GH_TOKEN: 'x', GITHUB_TOKEN: 'x', OPENAI_API_KEY: 'x', SSH_AUTH_SOCK: '/s', PATH: '/opt/bin' });
+  assert.deepEqual(Object.keys(env).sort(), ['CODEX_HOME', 'HOME', 'LANG', 'PATH']);
+  assert.equal(env.PATH, '/usr/bin:/bin:/usr/sbin:/sbin');
+  // The real call hands that env and an empty directory to the process.
+  let seen = null;
+  callCodex('p', { env: { HOME: '/h', GH_TOKEN: 'x' }, run: (cmd, argv, opts) => { seen = { argv, opts }; return { status: 0, stdout: '', stderr: '' }; } });
+  assert.deepEqual(Object.keys(seen.opts.env).sort(), ['HOME', 'LANG', 'PATH']);
+  assert.equal(seen.opts.cwd, seen.argv[seen.argv.indexOf('-C') + 1]);
+});
+
+test('CTRL-1 item 2: a limit is read from the exit and stderr only; "quota" in the answer with a schema failure is an ordinary failure and stays counted', () => {
+  assert.equal(classifyRun({ status: 1, stderr: 'error: output schema validation failed', outputWritten: false }), 'error');
+  assert.equal(classifyRun({ status: 1, stderr: 'rate limit: try again later; output schema', outputWritten: false }), 'error', 'a schema failure is never a limit');
+  assert.equal(classifyRun({ status: 1, stderr: 'You have hit your usage limit. Try again at Dec 6th, 2026 1:00 PM.', outputWritten: false }), 'limit');
+  assert.equal(classifyRun({ status: 1, stderr: 'usage limit', outputWritten: true }), 'error', 'a written answer means the run was used');
+  assert.equal(classifyRun({ status: 124, stderr: 'usage limit', outputWritten: false }), 'error', 'a timeout is not a limit');
+  // The counterexample end to end: stdout says quota, stderr is a schema error, exit 1.
+  const r = callCodex('p', { run: () => ({ status: 1, stdout: 'I cannot answer: quota reasons', stderr: 'error: output schema validation failed' }) });
+  assert.equal(r.status, 'error');
   const f = fakes();
   const path = fresh();
-  const a = runControl(overdue, { path, nowMs: t0, date, window: open, ...f });
-  assert.equal(a.status, 'ok');
-  assert.deepEqual(a.decisions.map(d => [d.ref, d.action]), [['task:T1', 'nudge']]);
-  const b = runControl(overdue, { path, nowMs: t0 + 6e5, date, window: open, ...f });
-  assert.equal(b.status, 'unchanged');
-  assert.equal(f.calls.codex.length, 1, 'unchanged facts: one call only');
-  // A failing model on new facts is recorded and not called again for the same facts.
+  const res = go(overdue, { ...f, codex: () => callCodex('p', { run: () => ({ status: 1, stdout: 'quota', stderr: 'error: output schema validation failed' }) }) }, { path });
+  assert.equal(res.status, 'error');
+  assert.deepEqual([f.calls.count.length, f.calls.refund.length], [1, 0], 'counted and not refunded');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 1);
+});
+
+test('CTRL-1 item 2: a provider limit refunds, keeps the facts pending through the cooldown and sends them after it, even a one-shot warning', () => {
+  const f = fakes();
+  const path = fresh();
+  const limited = { ...f, codex: () => ({ status: 'limit', untilMs: t0 + 20 * 60000 }) };
+  assert.equal(go(overdue, limited, { path }).status, 'limit');
+  assert.deepEqual([f.calls.count.length, f.calls.refund.length], [1, 1]);
+  // The overdue warning is emitted once; the next rounds carry no facts, the warning stays pending.
+  assert.equal(go({}, f, { path, nowMs: t0 + 10 * 60000 }).status, 'cooldown');
+  assert.equal(f.calls.count.length, 1, 'no count during the cooldown');
+  const after = go({}, f, { path, nowMs: t0 + 21 * 60000 });
+  assert.equal(after.status, 'ok');
+  assert.deepEqual(after.decisions.map(d => d.ref), ['task:T1'], 'the pending warning was not lost');
+  assert.equal(go({}, f, { path, nowMs: t0 + 22 * 60000 }).status, 'idle', 'decided: nothing pending');
+});
+
+test('CTRL-1: no facts, no call; the same failed facts are not resent; budget and hours hold', () => {
+  const f = fakes();
+  const path = fresh();
+  assert.equal(go({ lanes: { plan7w: { inProgress: 1, inReview: 0 } } }, f, { path }).status, 'idle');
+  assert.deepEqual([f.calls.codex.length, f.calls.count.length], [0, 0]);
   const failing = { ...f, codex: () => { f.calls.codex.push('x'); return { status: 'error', error: 'synthetic' }; } };
-  const stopped = { retryStopped: [{ pr: 975, family: 'ci:failure' }] };
-  assert.equal(runControl(stopped, { path, nowMs: t0 + 12e5, date, window: open, ...failing }).status, 'error');
-  assert.equal(runControl(stopped, { path, nowMs: t0 + 18e5, date, window: open, ...failing }).status, 'unchanged');
-  assert.equal(f.calls.codex.length, 2);
+  assert.equal(go(stopped(), failing, { path }).status, 'error');
+  assert.equal(go(stopped(), failing, { path, nowMs: t0 + 6e5 }).status, 'unchanged');
+  assert.equal(f.calls.codex.length, 1);
+  const p2 = fresh();
+  for (let i = 0; i < controlDailyMax; i++) assert.equal(go({ retryStopped: [{ pr: 1000 + i, family: 'exit:1', head: H1, tip: TIP }] }, { ...f, headOf: () => H1 }, { path: p2, nowMs: t0 + i }).status, 'ok');
+  assert.equal(go({ retryStopped: [{ pr: 2000, family: 'exit:1', head: H1, tip: TIP }] }, f, { path: p2, nowMs: t0 + 99 }).status, 'control-budget');
+  assert.equal(go({ retryStopped: [{ pr: 2000, family: 'exit:1', head: H1, tip: TIP }] }, f, { path: p2, nowMs: t0 + 86400000, date: '2026-12-07' }).status, 'ok', 'a new day has a new budget');
+  assert.equal(go(overdue, f, { path: fresh(), window: { open: false } }).status, 'outside-hours');
 });
 
-test('CTRL-1: own daily budget inside the R8 cap, hours, and a provider limit refunds the count', () => {
+test('CTRL-1 item 3: each fact is pinned to its generation; a new head is a new fact; a decision whose head or task moved during the call is stale', () => {
+  const [a] = controlInputs(stopped(H1), { date });
+  const [b] = controlInputs(stopped(H2), { date });
+  assert.notEqual(a.key, b.key, 'same PR and family, new head: a new fact');
+  assert.equal(a.base, TIP.slice(0, 12));
   const f = fakes();
   const path = fresh();
-  for (let i = 0; i < controlDailyMax; i++) {
-    const facts = { retryStopped: [{ pr: 1000 + i, family: 'exit:1' }] };
-    assert.equal(runControl(facts, { path, nowMs: t0 + i, date, window: open, ...f }).status, 'ok');
-  }
-  assert.equal(runControl({ retryStopped: [{ pr: 2000, family: 'exit:1' }] }, { path, nowMs: t0 + 99, date, window: open, ...f }).status, 'control-budget');
-  assert.equal(f.calls.codex.length, controlDailyMax);
-  assert.equal(runControl({ retryStopped: [{ pr: 2001, family: 'exit:1' }] }, { path, nowMs: t0 + 86400000, date: '2026-12-07', window: open, ...f }).status, 'ok', 'a new day has a new budget');
-  assert.equal(runControl({ retryStopped: [{ pr: 2002, family: 'exit:1' }] }, { path: fresh(), nowMs: t0, date, window: { open: false }, ...f }).status, 'outside-hours');
-  // The R8 counter refuses (day cap reached): no call, and the facts stay unsent so a later round may try.
-  const capped = { ...f, count: () => ({ status: 'refused', reason: 'hết lượt' }) };
-  const p2 = fresh();
-  assert.equal(runControl(overdue, { path: p2, nowMs: t0, date, window: open, ...capped }).status, 'count-refused');
-  assert.equal(runControl(overdue, { path: p2, nowMs: t0 + 1, date, window: open, ...f }).status, 'ok');
-  // Provider limit: the counted run is given back.
-  const limited = { ...f, codex: () => ({ status: 'limit' }) };
-  const p3 = fresh();
-  assert.equal(runControl(overdue, { path: p3, nowMs: t0, date, window: open, ...limited }).status, 'limit');
-  assert.equal(f.calls.refund.length, 1);
+  assert.equal(go(stopped(H1), f, { path }).status, 'ok');
+  assert.equal(go(stopped(H1), f, { path, nowMs: t0 + 1 }).status, 'idle', 'decided at this head: no second call');
+  const moved = go(stopped(H2), { ...f, headOf: () => 'd'.repeat(40) }, { path, nowMs: t0 + 2 });
+  assert.equal(moved.status, 'ok');
+  assert.deepEqual([moved.decisions.length, moved.stale], [0, 1], 'the head moved again during the call: stale, not published');
+  const redispatched = go(overdue, { ...f, taskOf: () => ({ dispatchedAt: '2026-12-06T02:50:00.000Z' }) }, { path: fresh() });
+  assert.deepEqual([redispatched.decisions.length, redispatched.stale], [0, 1]);
+  const unreadable = go(overdue, { ...f, taskOf: () => { throw new Error('io'); } }, { path: fresh() });
+  assert.equal(unreadable.stale, 1, 'a failed re-check is stale (fail-closed)');
 });
 
-test('CTRL-1: only machine codes reach Codex; decisions on unknown refs or actions are dropped; nothing but the local file is written', () => {
-  const items = controlInputs({ ...overdue, retryStopped: [{ pr: '975', family: 'ci:failure' }], lanes: { plan7w: { inProgress: 0, inReview: 0 } } });
+test('CTRL-1 item 4 and data: only machine codes reach Codex; unknown refs or actions are dropped; decisions are recorded as not delivered', () => {
+  const items = controlInputs({ ...overdue, ...stopped(), lanes: { plan7w: { inProgress: 0, inReview: 0 } } }, { date });
   assert.deepEqual(items.map(i => i.kind), ['plan-lane-idle', 'retry-stopped', 'overdue']);
   const prompt = renderPrompt(items);
-  assert.ok(!prompt.includes('free text is never sent'), 'warning text is not sent');
-  assert.ok(prompt.includes('"ref": "task:T1"'));
-  assert.equal(shouldCall([], {}).reason, 'idle');
-  const out = { decisions: [
-    { ref: 'task:T1', action: 'nudge', reason: 'ok' },
-    { ref: 'pr:1', action: 'nudge', reason: 'ref was not sent' },
-    { ref: 'pr:975', action: 'merge', reason: 'not an allowed action' },
-  ] };
+  assert.ok(!prompt.includes('free text is never sent'));
+  assert.ok(!prompt.includes('"key"'), 'the internal key is not sent');
+  const out = { decisions: [{ ref: 'task:T1', action: 'nudge', reason: 'ok' }, { ref: 'pr:1', action: 'nudge', reason: 'x' }, { ref: 'pr:975', action: 'merge', reason: 'x' }] };
   assert.deepEqual(validDecisions(out, items).map(d => d.ref), ['task:T1']);
   const path = fresh();
-  runControl(overdue, { path, nowMs: t0, date, window: open, ...fakes() });
-  const saved = JSON.parse(readFileSync(path, 'utf8'));
-  assert.equal(saved.count, 1);
-  assert.equal(saved.last.status, 'ok');
+  const r = go(overdue, fakes(), { path });
+  assert.deepEqual(r.decisions.map(d => [d.action, d.delivered]), [['nudge', false]]);
   assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1 }).map(d => d.action), ['nudge']);
-  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 2 * 86400000 }), [], 'a day-old decision is not shown as current');
+  assert.deepEqual(latestDecisions({ path, nowMs: t0 + 2 * 86400000 }), []);
 });
