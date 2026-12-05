@@ -255,7 +255,9 @@ export function prePushRanges(input = '') {
 // one commit and removed in the next is still caught. `-m` adds a merge's diff against each parent
 // (a conflict resolution can introduce text neither side had); `--no-renames` shows a renamed file
 // as added; the separate `--name-only` pass catches paths with no content hunk at all (an empty
-// file, a rename-only change). quotePath off keeps Vietnamese paths readable. Fails closed: with
+// file, a rename-only change). quotePath off keeps Vietnamese paths readable. R14 incident 05.12:
+// each outgoing commit's author and committer name and email are scanned too (a private mailbox in
+// them is published with the commit); a hit names the field, never the value. Fails closed: with
 // terms set and no readable history, or an unreadable list, the scan blocks.
 export function privateHits(pr, git, terms, ranges = [[`origin/${integration}..HEAD`]]) {
   let list;
@@ -264,7 +266,7 @@ export function privateHits(pr, git, terms, ranges = [[`origin/${integration}..H
   try {
     const log = args => git(['-c', 'core.quotePath=false', 'log', '-m', '--no-renames', ...args]);
     const hits = ranges.flatMap(range => [
-      ...guardHits(list, { diff: log(['-p', '--no-color', '--unified=0', '--format=', ...range]), texts: { 'commit message': log(['--format=%B', ...range]) } }),
+      ...guardHits(list, { diff: log(['-p', '--no-color', '--unified=0', '--format=', ...range]), texts: { 'commit message': log(['--format=%B', ...range]), 'commit author/committer': log(['--format=%an%n%ae%n%cn%n%ce', ...range]) } }),
       ...log(['--name-only', '--format=', ...range]).split('\n').filter(path => path && guardHits(list, { texts: { x: path } }).length).map(path => redact(path, list)),
     ]);
     if (pr.title || pr.body) hits.push(...guardHits(list, { texts: { 'PR title/body': `${pr.title ?? ''}\n${pr.body ?? ''}` } }));
