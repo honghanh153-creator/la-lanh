@@ -218,7 +218,13 @@ function stillCurrent(item, { headOf, taskOf }) {
 // attempt is written before the count and updated after each step, so a crash or a failed refund
 // is seen by the next round: a refund that did not land stays "refund-pending" and is retried, never
 // reported as done; a call that never finished is "abandoned" after the timeout and stays counted.
+// Codex r3 on #1073: (A) while a refund is pending no new attempt starts, so the obligation (its key
+// and ledger path) is never overwritten, through any number of busy rounds and past the cooldown;
+// (B) the control budget (12 a day) is spent the moment the ledger counts the run, before the call,
+// so a crash or an abandoned call still uses it; only a refund that really landed gives it back.
 const inFlightMs = controlTimeoutMs + 5 * 60000;
+// A refund that landed gives back one unit of the control budget of the day the attempt counted on.
+const giveBack = (state, attempt) => (state.date && state.date === attempt.date ? { count: Math.max(0, (Number(state.count) || 0) - 1) } : {});
 function reconcileAttempt(attempt, { refund, nowMs, writer, log }) {
   if (!attempt) return attempt;
   if (attempt.status === 'refund-pending') {
@@ -243,10 +249,15 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     const pending = mergePending(state.pending ?? [], current, { decided, nowMs });
     const write = patch => { const cur = readJson(path, {}); writeJson(path, { ...cur, ...patch }); };
     const attempt = reconcileAttempt(state.attempt, { refund, nowMs, writer, log });
-    write({ pending, ...(attempt ? { attempt } : {}) });
+    const refundedNow = state.attempt?.status === 'refund-pending' && attempt?.status === 'refunded';
+    write({ pending, ...(attempt ? { attempt } : {}), ...(refundedNow ? giveBack(state, attempt) : {}) });
+    // The budget and the attempt numbers are read again after that write, so a unit given back
+    // just now is not spent again from the stale copy.
+    Object.assign(state, readJson(path, {}));
     const cap = gate();
     if (!cap?.on) return { status: 'disabled', reason: cap?.reason ?? 'chưa bật', pending: pending.length };
     if (attempt && ['reserving', 'calling'].includes(attempt.status)) return { status: 'in-flight', hash: attempt.hash };
+    if (attempt?.status === 'refund-pending') return { status: 'refund-pending', hash: attempt.hash, key: attempt.key };
     const decision = shouldCall(pending, { state, date, window, nowMs });
     if (!decision.call) return { status: decision.reason, hash: decision.hash };
     const { hash } = decision;
@@ -268,19 +279,19 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
       log(`codex control: không gọi (${counted?.status ?? 'unknown'}${counted?.reason ? `: ${counted.reason}` : ''})`);
       return { status: `count-${counted?.status ?? 'unknown'}`, hash };
     }
-    write({ attempt: { key, hash, n, status: 'calling', at, path: counted.path } });
-    const spent = { date, count: used + 1 };
+    // B: the control budget is spent now, with the ledger count, before the model is called.
+    write({ date, count: used + 1, attempt: { key, hash, n, status: 'calling', at, date, path: counted.path } });
     const run = codex(renderPrompt(pending));
     if (run.status === 'limit') {
       const until = new Date(Number.isFinite(run.untilMs) && run.untilMs > nowMs ? run.untilMs : nowMs + limitCooldownMs).toISOString();
-      const settled = reconcileAttempt({ key, hash, n, status: 'refund-pending', at, path: counted.path }, { refund, nowMs, writer, log });
-      finish('limit', { until, refund: settled.status }, { cooldownUntil: until, attempt: settled });
+      const settled = reconcileAttempt({ key, hash, n, status: 'refund-pending', at, date, path: counted.path }, { refund, nowMs, writer, log });
+      finish('limit', { until, refund: settled.status }, { cooldownUntil: until, attempt: settled, ...(settled.status === 'refunded' ? giveBack(readJson(path, {}), settled) : {}) });
       log(`codex control: nhà cung cấp hết lượt; ${settled.status === 'refunded' ? 'đã trả lại lượt đếm' : 'chưa trả được lượt đếm, sẽ thử lại'}; giữ ${pending.length} việc chờ tới ${until}`);
       return { status: 'limit', hash, until, refund: settled.status };
     }
-    if (run.status !== 'ok') { finish('error', { error: run.error }, { ...spent, attempt: { key, hash, n, status: 'spent', at } }); log(`codex control: lỗi (${run.error})`); return { status: 'error', hash }; }
+    if (run.status !== 'ok') { finish('error', { error: run.error }, { attempt: { key, hash, n, status: 'spent', at, date } }); log(`codex control: lỗi (${run.error})`); return { status: 'error', hash }; }
     const decisions = validDecisions(run.out, pending);
-    if (!decisions.length) { finish('invalid', {}, { ...spent, attempt: { key, hash, n, status: 'spent', at } }); log('codex control: Codex không trả quyết định hợp lệ'); return { status: 'invalid', hash }; }
+    if (!decisions.length) { finish('invalid', {}, { attempt: { key, hash, n, status: 'spent', at, date } }); log('codex control: Codex không trả quyết định hợp lệ'); return { status: 'invalid', hash }; }
     const byRef = new Map();
     for (const item of pending) byRef.set(item.ref, [...(byRef.get(item.ref) ?? []), item]);
     const checked = decisions.map(d => ({ ...d, stale: !(byRef.get(d.ref) ?? []).every(item => stillCurrent(item, { headOf, taskOf })), delivered: false }));
@@ -288,7 +299,7 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     // Every sent fact is decided now (an omitted one counts as "wait"); a stale one comes back only
     // as a new fact with its new generation.
     const nextDecided = Object.fromEntries(Object.entries({ ...decided, ...Object.fromEntries(pending.map(i => [i.key, at])) }).sort((a, b) => a[1].localeCompare(b[1])).slice(-decidedKeep));
-    finish('ok', { decisions: checked }, { ...spent, decided: nextDecided, pending: [], attempt: { key, hash, n, status: 'spent', at } });
+    finish('ok', { decisions: checked }, { decided: nextDecided, pending: [], attempt: { key, hash, n, status: 'spent', at, date } });
     for (const d of checked) log(`codex control: ${d.stale ? '(cũ, bỏ) ' : ''}${d.action} ${d.ref}: ${d.reason}`);
     return { status: 'ok', hash, decisions: published, stale: checked.length - published.length };
   });

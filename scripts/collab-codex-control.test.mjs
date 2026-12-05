@@ -218,3 +218,57 @@ test('CTRL-1 item 4 and data: only machine codes reach Codex; unknown refs or ac
   assert.deepEqual(latestDecisions({ path, nowMs: t0 + 1 }).map(d => d.action), ['nudge']);
   assert.deepEqual(latestDecisions({ path, nowMs: t0 + 2 * 86400000 }), []);
 });
+
+// Each r3 test has its own facts: the tests share one real ledger, and the same facts on the same day give the same key.
+const own = id => ({ clockWarnings: [{ ...overdue.clockWarnings[0], id }] });
+
+test('CTRL-1 r3 A: a refund that stays busy for many rounds, past the cooldown, blocks every new attempt and keeps its key; when it lands the budget comes back and the facts are sent', async () => {
+  const { countCodexRun } = await import('./collab-controller-contract.mjs');
+  const { refundCodexRun } = await import('./collab-controller-contract.mjs');
+  const now = t0;
+  const path = fresh();
+  let modelCalls = 0;
+  let busy = true;
+  const opts = { ...fakes(), count: countCodexRun, refund: o => (busy ? { status: 'busy' } : refundCodexRun(o)),
+    codex: () => { modelCalls++; return modelCalls === 1 ? { status: 'limit', untilMs: now + 60000 } : { status: 'ok', out: { decisions: [{ ref: 'task:T-r3a', action: 'wait', reason: 'x' }] } }; } };
+  const limited = go(own('T-r3a'), opts, { path, nowMs: now });
+  assert.deepEqual([limited.status, limited.refund], ['limit', 'refund-pending'], JSON.stringify(limited));
+  const first = JSON.parse(readFileSync(path, 'utf8')).attempt;
+  const day = first.path;
+  const runs = () => JSON.parse(readFileSync(day, 'utf8')).codexRuns;
+  const counted = runs();
+  for (const m of [1, 2, 5, 30, 90]) {
+    const r = go({}, opts, { path, nowMs: now + m * 60000 });
+    assert.equal(r.status, 'refund-pending', `minute ${m}`);
+    const a = JSON.parse(readFileSync(path, 'utf8')).attempt;
+    assert.deepEqual([a.key, a.path, a.status], [first.key, day, 'refund-pending'], 'the obligation is not overwritten');
+  }
+  assert.equal(modelCalls, 1, 'no new call while the refund is pending');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 1, 'the budget stays spent until the refund lands');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).pending.length, 1, 'the fact is still pending');
+  busy = false;
+  const landed = go({}, opts, { path, nowMs: now + 91 * 60000 });
+  assert.equal(landed.status, 'ok', 'refund landed, cooldown over: the pending fact is sent');
+  assert.equal(modelCalls, 2);
+  assert.equal(runs(), counted, 'ledger: the refunded run comes off, the new one goes on');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 1, 'local budget: refunded one given back, new one spent');
+});
+
+test('CTRL-1 r3 B: crashed or abandoned calls spend the control budget at count time; the thirteenth is held; a new day has a new budget', async () => {
+  const { countCodexRun, refundCodexRun } = await import('./collab-controller-contract.mjs');
+  const start = t0;
+  const path = fresh();
+  let modelCalls = 0;
+  const results = [];
+  const opts = { ...fakes(), count: countCodexRun, refund: refundCodexRun, codex: () => { modelCalls++; throw new Error('synthetic process crash'); } };
+  for (let i = 0; i < 13; i++) {
+    try { results.push(go(own('T-r3b'), opts, { path, nowMs: start + i * 14 * 60000, date: '2026-12-06' }).status); } catch { results.push('crashed'); }
+  }
+  assert.equal(modelCalls, 12, 'the thirteenth call is held by the 12/day control budget');
+  assert.equal(results.at(-1), 'control-budget');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).count, 12);
+  let next = null;
+  try { next = go(own('T-r3b'), opts, { path, nowMs: start + 24 * 3600000, date: '2026-12-07' }).status; } catch { next = 'crashed'; }
+  assert.equal(next, 'crashed', 'the next day calls again');
+  assert.equal(modelCalls, 13);
+});

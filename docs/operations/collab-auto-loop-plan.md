@@ -225,12 +225,12 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 - Không có việc chờ thì không gọi.
 - Cùng bộ việc chờ mà lần trước gọi lỗi thì không gọi lại.
 - Chỉ gọi trong giờ R9.
-- Tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review.
+- Tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review. Lượt bị trừ ngay lúc đếm, trước khi gọi model, nên lượt sập hoặc bỏ dở vẫn tính; chỉ lượt trả thành công mới được trả lại một đơn vị của đúng ngày đó. Sang ngày mới thì có 12 lượt mới.
 
 **Hết lượt nhà cung cấp** chỉ được nhận khi đủ ba điều: mã thoát khác 0, stderr báo giới hạn, và chưa có câu trả lời. Khi đó máy trả lại lượt đếm, giữ việc chờ, và không gọi lại tới giờ hết hạn (mặc định 30 phút). Lỗi schema, hay chữ "quota" trong câu trả lời, vẫn tính lượt.
 
 **Mỗi lần gọi là một lượt thử có khóa riêng** `control:<ngày>:<hash>:<n>`. Sổ đếm chuẩn giữ mọi khóa đã đếm, kể cả khóa đã trả lượt, nên lần gọi lại sau khi hết lượt phải dùng khóa mới. Lượt thử được ghi trước khi đếm và sau mỗi bước:
-- Trả lượt chưa thành công thì giữ trạng thái `refund-pending`, thử lại ở lượt sau, và không báo là đã trả.
+- Trả lượt chưa thành công thì giữ trạng thái `refund-pending`, thử lại ở lượt sau, và không báo là đã trả. Khi còn một lượt đang chờ trả thì không bắt đầu lượt mới, kể cả khi đã qua thời gian chờ; khóa và đường dẫn sổ của lượt đó được giữ nguyên tới khi trả xong.
 - Lần gọi bị dừng giữa chừng được coi là đang chạy cho tới khi hết giờ, sau đó là `abandoned` và vẫn tính lượt.
 
 **Kiểm lại trước khi dùng:** quyết định cho PR đã đổi head, hoặc cho việc đã được giao lại, bị đánh dấu cũ và không đưa ra. Không đọc được trạng thái để kiểm thì cũng coi là cũ.
