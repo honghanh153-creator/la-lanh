@@ -1008,6 +1008,38 @@ test('#198 r2: real git history — a merge resolution and a rename-only change 
   rmSync(dir, { recursive: true, force: true });
 });
 
+// R14 incident 05.12 (R17 fix): an unpublished commit carried a private mailbox in its author and
+// committer fields; the patch, message and path scans never read them. Synthetic placeholders only.
+test('GUARD-ID: commit author/committer name and email are scanned like the patch; the label never shows the value', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'guard-id-'));
+  const as = (who, mail, args) => String(execFileSync('/usr/bin/git', ['-c', `user.name=${who}`, '-c', `user.email=${mail}`, '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).trim();
+  const run = args => as('clean-bot', 'clean-bot@example.invalid', args);
+  const terms = () => guardTerms('private-term@example.invalid\nPrivate Placeholder Name');
+  writeFileSync(join(dir, 'a.txt'), 'base\n');
+  run(['init', '-q', '-b', 'main']); run(['add', '.']); run(['commit', '-qm', 'base']);
+  run(['update-ref', 'refs/remotes/origin/collab/integration', 'HEAD']);
+  const commitAs = (who, mail, env = {}) => { writeFileSync(join(dir, 'a.txt'), `base\n${Math.random()}\n`); run(['add', '.']); String(execFileSync('/usr/bin/git', ['-c', 'commit.gpgsign=false', 'commit', '-qm', 'change'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: who, GIT_AUTHOR_EMAIL: mail, GIT_COMMITTER_NAME: 'clean-bot', GIT_COMMITTER_EMAIL: 'clean-bot@example.invalid', ...env } })); };
+  commitAs('clean-bot', 'clean-bot@example.invalid');
+  assert.deepEqual(privateHits({}, run, terms), [], 'a clean identity passes');
+  commitAs('clean-bot', 'private-term@example.invalid');
+  assert.deepEqual(privateHits({}, run, terms), ['commit author/committer'], 'author email');
+  run(['reset', '-q', '--hard', 'HEAD~1']);
+  commitAs('Private Placeholder Name', 'clean-bot@example.invalid');
+  assert.deepEqual(privateHits({}, run, terms), ['commit author/committer'], 'author name');
+  run(['reset', '-q', '--hard', 'HEAD~1']);
+  commitAs('clean-bot', 'clean-bot@example.invalid', { GIT_COMMITTER_EMAIL: 'private-term@example.invalid' });
+  assert.deepEqual(privateHits({}, run, terms), ['commit author/committer'], 'committer email');
+  run(['reset', '-q', '--hard', 'HEAD~1']);
+  commitAs('clean-bot', 'clean-bot@example.invalid', { GIT_COMMITTER_NAME: 'Private Placeholder Name' });
+  const hits = privateHits({}, run, terms);
+  assert.deepEqual(hits, ['commit author/committer'], 'committer name');
+  assert.doesNotMatch(renderCheck({ head: A, status: 'FAIL', exitCode: 'guard', seconds: 0, date: 'd', guard: hits }), /private-term|placeholder name/i, 'the receipt names the field, never the value');
+  // Pre-push ranges are scanned the same way; a missing list still scans nothing (owner policy).
+  assert.deepEqual(privateHits({}, run, terms, [['HEAD', '--not', '--remotes=origin']]), ['commit author/committer']);
+  assert.deepEqual(privateHits({}, run, () => readGuardTerms(join(dir, 'absent.txt'))), [], 'no list: no guard');
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test('#198 r1: an unreadable guard list blocks instead of switching the guard off', () => {
   const dir = mkdtempSync(join(tmpdir(), 'guard-'));
   assert.deepEqual(readGuardTerms(join(dir, 'absent.txt')), [], 'no file: no guard');
