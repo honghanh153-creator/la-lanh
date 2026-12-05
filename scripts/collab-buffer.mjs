@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { drainReason, drainState, label7w } from './collab-quota.mjs';
 import { integration, isOwnPr, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { admit } from './collab-writer.mjs';
+import { statusLabels } from './collab-labels.mjs';
 
 // Owner 16.11.2026 (5-fix package item 5, "tại sao ko chạy song song?"): two lanes run in parallel,
 // the 7-week plan and the process work, each with its own WIP 1 + 1. Where they share the Codex review
@@ -38,10 +39,17 @@ export const laneOf = (pr, plan7wPrs = []) => (labelled(pr, label7w) || labelled
 // In review: the machine has the next move (check, review, merge). In progress: everything else
 // Claude still owns (a fix, a draft, a PR waiting on another PR's file). The totals stay as before
 // (the WIP metric reads them); `lanes` splits them.
-export function wipCount(prs = [], turns = [], { plan7wPrs = [] } = {}) {
+// PAUSE-1 (owner-accepted unified plan 05.12.2026, §4): a paused PR (a draft, or the `st: tạm dừng`
+// label the tick gives every draft) keeps its draft, label and holds but takes no doing or review
+// slot of its lane, unless a session holds a live claim on it (then it is being worked). #975 held
+// the 7-week slot as a paused draft and no plan item could start.
+export const pausedLabel = statusLabels.paused[0];
+export const isPaused = (pr, claimed = new Set()) => (pr.isDraft || labelled(pr, pausedLabel)) && !claimed.has(String(pr.number));
+export function wipCount(prs = [], turns = [], { plan7wPrs = [], claimed = [] } = {}) {
   const next = new Map(turns.map(t => [t.number, t.turn]));
   const count = list => { const inReview = list.filter(pr => !pr.isDraft && machine.has(next.get(pr.number))).length; return { inProgress: list.length - inReview, inReview }; };
-  const work = prs.filter(agentWork);
+  const held = new Set(claimed.map(String));
+  const work = prs.filter(pr => agentWork(pr) && !isPaused(pr, held));
   return { ...count(work), lanes: Object.fromEntries(lanes.map(lane => [lane, count(work.filter(pr => laneOf(pr, plan7wPrs) === lane))])) };
 }
 
@@ -109,7 +117,7 @@ export function admittedView(queue, { late = false, live = { inProgress: 0, inRe
 }
 // BT1 step 0 (#978): the drain of the open queue is part of the same admitted view. While it is on
 // queueTopUp opens no lane, so the host gate has nothing left to admit; `drain` says why.
-export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs }), { drain: drainState(prs) }), { late, live: liveJobs(prs, turns, claimed) });
+export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs, claimed }), { drain: drainState(prs) }), { late, live: liveJobs(prs, turns, claimed) });
 
 export function bufferStatus(prs, turns = [], options = {}) {
   const queue = admittedQueue(prs, turns, { plan7wPrs: options.plan7wPrs ?? [], late: options.late ?? false, claimed: options.claimed ?? [] });
