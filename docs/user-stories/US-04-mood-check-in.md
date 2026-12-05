@@ -154,9 +154,10 @@ flowchart TD
   - **Cập nhật 05.12.2026 (#674, owner chọn X2 ngày 17.11):** việc gợi ý trong ô "Thử một việc nhỏ" đi theo mood đang hiện trên nút mood, không chờ lưu xong. Mood đang hiện là lựa chọn vừa bấm còn chờ lưu (kể cả khi mất mạng hoặc lưu lỗi) nếu có, không thì là mood đã lưu. Vì vậy bấm "Đuối" là việc nhẹ hiện ngay (AC03), trên Home và trang note. Note và việc ban đầu của card không đổi; người dùng vẫn bấm "Xem việc ban đầu" được.
   - Thứ tự: giữa các lần bấm trên cùng máy, lần bấm sau thắng; câu trả lời hoặc lần gửi lại của lần bấm cũ không lấy lại màn hình. Giữa các câu trả lời của máy chủ, giữ nguyên luật so theo giờ máy chủ của #640. Lựa chọn chờ thôi hiện khi máy chủ trả lời lượt lưu của nó (hoặc của lần bấm mới hơn), khi quá 24 giờ, đổi phiên, xoá lịch sử hoặc xoá dữ liệu lá số. Nó thuộc về một note, nên không theo sang note ngày hôm sau (AC12).
   - Lựa chọn chờ chỉ nằm trong bộ nhớ của app; không thêm trường nào trên máy, không thêm request. Bản còn lại sau khi tải lại trang vẫn là bản chờ gửi của AC07.
+  - **Sau khi tải lại trang (#674 phần 2, 05.12.2026):** Home và trang note dựng lại lựa chọn chờ từ bản chờ gửi của AC07, chỉ đọc, theo đúng điều kiện của bản đó (đúng phiên, đúng note, chưa quá 24 giờ tính từ lần bấm đầu, chưa bị một lần bấm mới hơn đã lưu thay). Nút mood và việc nhẹ hiện lại ngay, không chờ gửi lại xong. Trang note không gửi gì; Home vẫn là nơi gửi lại đúng một lần. Giới hạn: khi mất mạng hẳn lúc tải lại, app chưa kiểm được phiên nên ẩn nội dung riêng tư ("Lá chưa bắt được sóng…"); việc nhẹ hiện lại khi phiên kiểm xong.
   - Giới hạn khi mất mạng hẳn: việc nhẹ hiện ngay trên màn đang mở (Home). Mở sang màn khác lúc đó thì app chưa kiểm lại được phiên nên ẩn nội dung riêng tư ("Lá chưa bắt được sóng…") cho tới khi có mạng; trang note hiện việc nhẹ sau khi có mạng lại. Khi có mạng mà lưu lỗi, cả Home và trang note đều hiện việc nhẹ theo lựa chọn đang chờ.
   - Bằng chứng trình duyệt (#1061): `apps/web/tests/e2e/duoi-offline.spec.ts` chạy hai luồng trên ở 360 và 390 px, có ảnh, kiểm mood chỉ được lưu đúng một lần.
-  - **Chưa xong (phần 2 của #674):** sau khi tải lại trang lúc mất mạng, nút mood và việc nhẹ chưa hiện lại cho tới khi có mạng.
+  - **Chưa xong:** chưa có e2e 360/390 px và ảnh cho bước tải lại trang.
 
 ## 9. Edge cases và solution
 

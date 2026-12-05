@@ -29,7 +29,8 @@ test('WIP counts open agent PRs: machine turns are in review, the rest are in pr
   const prs = [pr(1), pr(2), pr(3, { isDraft: true }), pr(4, { labels: [{ name: 'needs-owner' }] }), pr(5, { headRefName: 'feature/x' }), pr(6)];
   const turns = [{ number: 1, turn: 'codex-review' }, { number: 2, turn: 'claude-fix' }, { number: 3, turn: 'hold' }, { number: 4, turn: 'hold' }, { number: 5, turn: 'merge' }, { number: 6, turn: 'merge' }];
   const count = wipCount(prs, turns);
-  assert.deepEqual([count.inProgress, count.inReview], [2, 2], 'needs-owner waits on the owner and an owner branch is not agent work');
+  // PAUSE-1: the unclaimed draft #3 is paused and no longer counts as in progress.
+  assert.deepEqual([count.inProgress, count.inReview], [1, 2], 'needs-owner waits on the owner, an owner branch is not agent work, a paused draft takes no slot');
   assert.equal(readyBuffer(prs), 3, 'the old readiness count still skips draft and needs-owner');
 });
 
@@ -153,4 +154,46 @@ test('C6: a big unclaimed backlog does not fill the host gate; claimed PRs do', 
   const drained = admittedQueue(more, more.map(p => ({ number: p.number, turn: 'claude-fix' })), { claimed: [] });
   assert.deepEqual([drained.topUp, drained.topUpLanes, drained.lanes.plan7w.topUp, drained.drain.on], [false, [], false, true]);
   assert.deepEqual(drained.backpressure, [], 'the drain is not host backpressure');
+});
+
+// PAUSE-1 (owner-accepted unified plan 05.12, §4): a paused PR keeps its draft, its label and every
+// hold, but it does not take the doing or review slot of its lane. #975 (draft, `st: tạm dừng`, 7-week
+// label) held the 7-week slot, so none of the day's five plan items could start (#950 first in line).
+// A paused PR a session holds a live claim on is being worked, so it still counts.
+test('PAUSE-1: a paused PR (draft or st: tạm dừng) with no live claim does not take its lane slot', () => {
+  const plan = [{ name: 'ke-hoach-7-tuan' }];
+  const paused = pr(975, { isDraft: true, labels: [...plan, { name: 'st: tạm dừng' }], headRefName: 'agent/codex/951-crisis-guard-inventory' });
+  const turns = [{ number: 975, turn: 'hold', reason: 'draft' }];
+  const count = wipCount([paused], turns, { claimed: [] });
+  assert.deepEqual(count.lanes.plan7w, { inProgress: 0, inReview: 0 }, 'paused does not occupy 1/1');
+  assert.equal(queueTopUp(count).lanes.plan7w.topUp, true, 'the 7-week lane may open its first item');
+  const queue = admittedQueue([paused], turns, { plan7wPrs: [], claimed: [] });
+  assert.ok(queue.topUpLanes.includes('plan7w'), 'the tick’s admitted view opens the 7-week lane');
+  // Label alone (draft already lifted, label lagging one tick) is paused too; a non-draft with no label is work.
+  assert.equal(wipCount([pr(976, { labels: [...plan, { name: 'st: tạm dừng' }] })], [], {}).lanes.plan7w.inProgress, 0);
+  assert.equal(wipCount([pr(977, { labels: plan })], [], {}).lanes.plan7w.inProgress, 1);
+  // A live claim means a session is working the draft: it keeps the slot.
+  assert.equal(wipCount([paused], turns, { claimed: ['975'] }).lanes.plan7w.inProgress, 1);
+  assert.equal(admittedQueue([paused], turns, { claimed: ['975'] }).lanes.plan7w.topUp, false);
+  // Nothing is removed: the PR keeps its draft and labels (the count reads, it never edits).
+  assert.equal(paused.isDraft, true);
+  assert.deepEqual(paused.labels.map(l => l.name), ['ke-hoach-7-tuan', 'st: tạm dừng']);
+});
+
+// Codex auto-1 on #1066 (P2): the host admission (liveJobs) must use the same paused rule as the lane
+// counts. Two unclaimed, non-draft PRs with the paused label and machine turns showed review 0 in the
+// lanes but review 2/2 in admission, which turned every top-up off.
+test('PAUSE-1 admission: paused PRs with machine turns take no host review slot; a live claim still counts', () => {
+  const paused = n => pr(n, { labels: [{ name: 'st: tạm dừng' }] });
+  const prs = [paused(981), paused(982)];
+  const turns = [{ number: 981, turn: 'codex-review' }, { number: 982, turn: 'merge' }];
+  const queue = admittedQueue(prs, turns, { claimed: [] });
+  assert.deepEqual([queue.inProgress, queue.inReview], [0, 0], 'lane counts: nothing in progress or review');
+  assert.deepEqual(liveJobs(prs, turns, []), { inProgress: 0, inReview: 0 }, 'admission counts the same way');
+  assert.deepEqual(queue.backpressure, [], 'admission does not report review 2/2');
+  assert.equal(queue.topUp, true, 'top-up is allowed');
+  // A session holding a live claim on a paused PR is working it: admission counts it again.
+  const held = admittedQueue([paused(983)], [{ number: 983, turn: 'claude-fix' }], { claimed: ['983'] });
+  assert.equal(held.liveJobs, 1, 'a real live claim still counts as a live job');
+  assert.equal(held.lanes.process.inProgress, 1);
 });

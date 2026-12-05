@@ -116,9 +116,22 @@ export function takePendingMood<Mood extends string>(
   noteId: string,
   valid: (value: unknown) => value is Mood,
 ): { mood: Mood; intent: MoodIntent } | null {
+  const waiting = peekPendingMood(noteId, valid);
+  if (read()) remove();
+  return waiting;
+}
+
+/**
+ * The same answer as `takePendingMood`, without removing anything (#674): what a screen shows
+ * after a reload, before the choice is sent again. It only reads the entry that is already stored;
+ * it writes nothing and sends nothing.
+ */
+export function peekPendingMood<Mood extends string>(
+  noteId: string,
+  valid: (value: unknown) => value is Mood,
+): { mood: Mood; intent: MoodIntent } | null {
   const pending = read();
   if (!pending) return null;
-  remove();
   if (!live(pending, Date.now()) || pending.note_id !== noteId || !valid(pending.mood)
     || superseded(pending.session_epoch, noteId, Number(pending.saved_at))) return null;
   return { mood: pending.mood, intent: captureMoodIntent(Number(pending.saved_at)) };

@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { getCurrentMood, type MoodCheckIn, type MoodValue, type ReadingContent } from "../api/client";
 import { currentSessionEpoch, sessionGeneration } from "../session/sessionIdentity";
-import { PENDING_MOOD_TTL_MS, type MoodIntent } from "../storage/pendingMood";
+import { peekPendingMood, PENDING_MOOD_TTL_MS, type MoodIntent } from "../storage/pendingMood";
 
 /**
  * Which of the day's two actions the reader sees (#627).
@@ -149,7 +150,7 @@ export function useReadOnlyToday(noteId: string | undefined): ReadOnlyToday {
  * It is kept only in memory (the query cache), in the action view's key family, so Home and the
  * note page agree and every erase path that drops the action view drops it too. It adds no field to
  * device storage and no request: the copy that survives a reload is the existing `pendingMood`
- * entry. It is never written into the saved-mood query, so `newerMoodRow` keeps comparing server
+ * entry, and a screen puts it back from there (`restorePendingMoodPick`). It is never written into the saved-mood query, so `newerMoodRow` keeps comparing server
  * rows with server times only. It is emptied at its 24-hour deadline (`keepPickUntilDeadline`).
  *
  * Order between picks made on this device: the later pick (`savedAt`, the time it was first made)
@@ -228,10 +229,31 @@ export function settlePendingMoodPick(client: QueryClient, noteId: string, inten
   }
 }
 
+const MOOD_VALUES = { "Rực": true, "Chill": true, "Đuối": true, "Căng": true, "Lạc trôi": true } satisfies Record<MoodValue, true>;
+const isMoodValue = (value: unknown): value is MoodValue => typeof value === "string" && Object.hasOwn(MOOD_VALUES, value);
+
+/**
+ * After a reload the memory is empty, but a pick that was not saved yet is still in the stored
+ * `pendingMood` entry (US-04 AC07). This puts it back on screen for its note, under the entry's own
+ * conditions: same session, same note, inside its 24 hours, not replaced by a later accepted pick.
+ * It only reads that entry: nothing is written to storage, nothing is sent, and the entry stays for
+ * Home to send again. The pick keeps the time it was first made, so the ordering between picks and
+ * the 24-hour deadline are unchanged.
+ */
+export function restorePendingMoodPick(client: QueryClient, noteId: string): void {
+  const waiting = peekPendingMood(noteId, isMoodValue);
+  if (waiting) showPendingMoodPick(client, noteId, waiting.mood, waiting.intent);
+}
+
 /** The waiting pick of this note, or null. Home and the note page share it. */
 export function usePendingMoodPick(noteId: string | undefined): PendingMoodPick | null {
   const client = useQueryClient();
   const key = dailyPendingMoodKey(noteId);
+  // Every screen that shows the pick restores it, so the note page agrees with Home after a reload
+  // even though only Home sends the pick again.
+  useEffect(() => {
+    if (noteId) restorePendingMoodPick(client, noteId);
+  }, [client, noteId]);
   const { data } = useQuery({
     queryKey: key,
     // Nothing to fetch. A refetch (a blanket invalidate) keeps the pick; after a data wipe the
