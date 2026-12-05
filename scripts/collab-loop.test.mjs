@@ -3457,6 +3457,7 @@ test('CTRL-1 caller: the tick hands the round\'s facts to the control step once 
     const second = codexCalls.length;
     run();
     assert.equal(codexCalls.length, second, 'the same facts again: no new Codex call');
+    assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control.decisions.map(d => d.ref), ['task:CQ-3'], 'the decision stays in the queue on the idle round');
     assert.ok(second <= 2, `at most one call per change of facts (${second})`);
     // The tick's default control step (no capability receipt on this machine) is OFF and calls nothing.
     rmSync(leasePath(), { force: true });

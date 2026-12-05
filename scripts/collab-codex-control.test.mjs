@@ -1,10 +1,12 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { addDispatch, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { argvHash, callCodex, capability, classifyRun, controlArgs, controlDailyMax, controlEnv, controlInputs, disabledFeatures, latestDecisions, renderPrompt, runControl, validDecisions } from './collab-codex-control.mjs';
+import { argvHash, callCodex, capability, codexBin, classifyRun, controlArgs, controlDailyMax, controlEnv, controlInputs, disabledFeatures, latestDecisions, renderPrompt, runControl, validDecisions } from './collab-codex-control.mjs';
 
 const t0 = Date.parse('2026-12-06T03:00:00Z');
 const date = '2026-12-06';
@@ -35,20 +37,87 @@ const fakes = () => {
 };
 const go = (facts, f, extra = {}) => runControl(facts, { path: extra.path, nowMs: extra.nowMs ?? t0, date: extra.date ?? date, window: extra.window ?? open, ...f, ...extra });
 
-test('CTRL-1 item 1: OFF until a capability receipt names this exact argv and Codex version; OFF counts and calls nothing', () => {
+test('CTRL-1 item 1/5: OFF until a capability receipt names this exact argv, Codex version, executable and a tool-registry proof; OFF counts and calls nothing', () => {
   const f = fakes();
   const path = fresh();
   const dir = mkdtempSync(join(tmpdir(), 'cap-'));
   const receipt = join(dir, 'cap.json');
-  const real = () => capability({ path: receipt, version: 'codex-cli 9.9' });
+  const real = () => capability({ path: receipt, version: 'codex-cli 9.9', executable: 'e'.repeat(64) });
+  const full = { argvHash: argvHash(), codexVersion: 'codex-cli 9.9', executablePath: codexBin, executableSha256: 'e'.repeat(64), toolRegistryProof: true };
   assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', 'no receipt: disabled');
-  writeFileSync(receipt, JSON.stringify({ argvHash: 'other', codexVersion: 'codex-cli 9.9' }));
-  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', 'receipt for another argv');
-  writeFileSync(receipt, JSON.stringify({ argvHash: argvHash(), codexVersion: 'codex-cli 1.0' }));
-  assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', 'receipt for another Codex version');
+  for (const [field, value] of [['argvHash', 'other'], ['codexVersion', 'codex-cli 1.0'], ['executablePath', '/tmp/codex'], ['executableSha256', 'f'.repeat(64)], ['toolRegistryProof', false]]) {
+    writeFileSync(receipt, JSON.stringify({ ...full, [field]: value }));
+    assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'disabled', `receipt with another ${field}`);
+  }
   assert.deepEqual([f.calls.count.length, f.calls.codex.length], [0, 0]);
-  writeFileSync(receipt, JSON.stringify({ argvHash: argvHash(), codexVersion: 'codex-cli 9.9' }));
+  writeFileSync(receipt, JSON.stringify(full));
   assert.equal(go(overdue, { ...f, gate: real }, { path }).status, 'ok', 'matching receipt: on');
+});
+
+test('CTRL-1 item 1 (r2): a real overdue warning seen while OFF stays pending and is sent when the consumer is turned on; warned is not reset', () => {
+  const t = Date.parse('2026-12-05T03:00:00Z');
+  mkdirSync(dirname(taskClockPath()), { recursive: true });
+  writeFileSync(taskClockPath(), JSON.stringify(addDispatch({ tasks: {} }, { id: 'R2-T', recipient: 'writer-9', at: new Date(t).toISOString() })));
+  const f = fakes();
+  const path = fresh();
+  const taskOf = id => JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks[id];
+  const off = go({ clockWarnings: sweepTaskClock({ nowMs: t + 31 * 60000 }) }, { ...f, taskOf, gate: () => ({ on: false }) }, { path, nowMs: t + 31 * 60000, date: '2026-12-05' });
+  assert.deepEqual([off.status, off.pending], ['disabled', 1]);
+  const second = sweepTaskClock({ nowMs: t + 41 * 60000 });
+  assert.deepEqual(second, [], 'the clock does not warn the same stage again');
+  const on = go({ clockWarnings: second }, { ...f, taskOf }, { path, nowMs: t + 41 * 60000, date: '2026-12-05' });
+  assert.equal(on.status, 'ok');
+  assert.deepEqual(on.decisions.map(d => d.ref), ['task:R2-T']);
+  assert.ok(JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks['R2-T'].warned.pickup, 'warned stays set');
+});
+
+test('CTRL-1 item 2 (r2): with the real ledger a refunded attempt is resumed under a new key after the cooldown; a refund that fails stays pending and is retried; a crash is abandoned and stays counted', async () => {
+  const { countCodexRun, refundCodexRun } = await import('./collab-controller-contract.mjs');
+  const ledger = p => JSON.parse(readFileSync(p, 'utf8')).codexRuns;
+  const now = Date.now();
+  const logs = [];
+  const base = { ...fakes(), count: countCodexRun, refund: refundCodexRun, log: l => logs.push(l) };
+  // Limit -> refunded -> cooldown -> resume: counted again (new attempt key), not "duplicate".
+  const path = fresh();
+  const limited = go(overdue, { ...base, codex: () => ({ status: 'limit', untilMs: now + 60000 }) }, { path, nowMs: now });
+  assert.deepEqual([limited.status, limited.refund], ['limit', 'refunded']);
+  const day = JSON.parse(readFileSync(path, 'utf8')).attempt.path;
+  assert.equal(ledger(day), 0, 'refunded');
+  assert.equal(go({}, base, { path, nowMs: now + 30000 }).status, 'cooldown');
+  const resumed = go({}, base, { path, nowMs: now + 61000 });
+  assert.equal(resumed.status, 'ok', JSON.stringify(resumed));
+  assert.equal(ledger(day), 1, 'the resumed attempt is counted once');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).attempt.n, 2);
+  // Refund throws: the attempt stays refund-pending, the log does not claim a refund, the next round retries it.
+  const p2 = fresh();
+  const before = ledger(day);
+  let fail = true;
+  const flaky = { ...base, refund: o => { if (fail) { fail = false; throw new Error('busy'); } return refundCodexRun(o); }, codex: () => ({ status: 'limit', untilMs: now + 60000 }) };
+  const r = go({ retryStopped: [{ pr: 7, family: 'exit:1', head: H1, tip: TIP }] }, flaky, { path: p2, nowMs: now });
+  assert.equal(r.refund, 'refund-pending');
+  assert.equal(ledger(day), before + 1, 'still counted: the refund did not land');
+  assert.ok(!logs.at(-1).includes('đã trả lại'), 'no false refund claim');
+  go({}, flaky, { path: p2, nowMs: now + 1000 });
+  assert.equal(JSON.parse(readFileSync(p2, 'utf8')).attempt.status, 'refunded');
+  assert.equal(ledger(day), before, 'the retried refund landed once');
+  // Crash during the call: the next round sees it in flight; after the timeout it is abandoned (still counted) and a new attempt runs.
+  const p3 = fresh();
+  const crashing = { ...base, codex: () => { throw new Error('process died'); } };
+  assert.throws(() => go({ retryStopped: [{ pr: 8, family: 'exit:1', head: H1, tip: TIP }] }, crashing, { path: p3, nowMs: now }));
+  const afterCrash = ledger(day);
+  assert.equal(go({ retryStopped: [{ pr: 8, family: 'exit:1', head: H1, tip: TIP }] }, base, { path: p3, nowMs: now + 60000 }).status, 'in-flight');
+  const later = go({ retryStopped: [{ pr: 8, family: 'exit:1', head: H1, tip: TIP }] }, base, { path: p3, nowMs: now + 14 * 60000 });
+  assert.equal(later.status, 'ok');
+  assert.equal(ledger(day), afterCrash + 1, 'the crashed attempt stays counted; the new one is counted once');
+});
+
+test('CTRL-1 item 4 (r2): the latest decisions stay visible to the reader on the idle rounds after them', () => {
+  const path = fresh();
+  const f = fakes();
+  assert.deepEqual(go(overdue, f, { path }).latest.map(d => d.ref), ['task:T1']);
+  const idle = go({}, f, { path, nowMs: t0 + 600000 });
+  assert.equal(idle.status, 'idle');
+  assert.deepEqual(idle.latest.map(d => [d.ref, d.delivered]), [['task:T1', false]]);
 });
 
 test('CTRL-1 item 1: the run ignores user config and rules, disables every tool family, inherits no shell env and passes no secrets', () => {

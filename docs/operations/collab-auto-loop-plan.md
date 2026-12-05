@@ -207,7 +207,7 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 - PR bị ngắt tự thử;
 - làn 7 tuần đang trống.
 
-**Mặc định TẮT.** Phần này chỉ bật khi có biên nhận kiểm năng lực `state/codex-control-capability.json` ghi đúng hash argv và phiên bản Codex sẽ chạy. Chưa có biên nhận thì không đếm lượt và không gọi Codex. Biên nhận đến từ một lần kiểm riêng, được duyệt riêng; PR này không ghi biên nhận.
+**Mặc định TẮT.** Phần này chỉ bật khi có biên nhận kiểm năng lực `state/codex-control-capability.json`. Biên nhận phải ghi đúng: hash argv, phiên bản Codex, đường dẫn và sha256 của tệp chạy Codex, và `toolRegistryProof: true`. Chưa có biên nhận thì không đếm lượt và không gọi Codex, nhưng việc chờ vẫn được ghi lại: cảnh báo thấy lúc đang TẮT vẫn còn khi bật. `--disable` và `features list` không chứng minh được công cụ nào thật sự dùng được; `unified_exec` vẫn hiện bật. Vì vậy biên nhận phải đến từ một lần kiểm năng lực riêng, thống nhất với Codex điều phối trước khi bật. PR này không ghi biên nhận và không gọi model.
 
 **Khi đã bật, mỗi lần chạy bị khóa:**
 - bỏ qua config và rules của người dùng;
@@ -229,9 +229,13 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 
 **Hết lượt nhà cung cấp** chỉ được nhận khi đủ ba điều: mã thoát khác 0, stderr báo giới hạn, và chưa có câu trả lời. Khi đó máy trả lại lượt đếm, giữ việc chờ, và không gọi lại tới giờ hết hạn (mặc định 30 phút). Lỗi schema, hay chữ "quota" trong câu trả lời, vẫn tính lượt.
 
+**Mỗi lần gọi là một lượt thử có khóa riêng** `control:<ngày>:<hash>:<n>`. Sổ đếm chuẩn giữ mọi khóa đã đếm, kể cả khóa đã trả lượt, nên lần gọi lại sau khi hết lượt phải dùng khóa mới. Lượt thử được ghi trước khi đếm và sau mỗi bước:
+- Trả lượt chưa thành công thì giữ trạng thái `refund-pending`, thử lại ở lượt sau, và không báo là đã trả.
+- Lần gọi bị dừng giữa chừng được coi là đang chạy cho tới khi hết giờ, sau đó là `abandoned` và vẫn tính lượt.
+
 **Kiểm lại trước khi dùng:** quyết định cho PR đã đổi head, hoặc cho việc đã được giao lại, bị đánh dấu cũ và không đưa ra. Không đọc được trạng thái để kiểm thì cũng coi là cũ.
 
-Quyết định chỉ là một trong năm loại: chờ, nhắc người nhận, xin kiểm bàn giao, giữ ngắt, việc cho owner. Quyết định được ghi vào `state/codex-control.json` và `claude-queue.json` (`control`, `delivered: false`). **Chưa có bên nào đưa quyết định tới người nhận**, nên đây chưa phải vận hành "chat đóng vẫn có người nhận trong 30 phút". Máy không tự merge, gỡ nhãn, chuyển claim hay giao lại việc theo quyết định này; bàn giao vẫn cần bằng chứng LEASE-1.
+Quyết định chỉ là một trong năm loại: chờ, nhắc người nhận, xin kiểm bàn giao, giữ ngắt, việc cho owner. Quyết định được ghi vào `state/codex-control.json` và `claude-queue.json` (`control`, `delivered: false`). Quyết định mới nhất vẫn nằm trong hàng chờ ở các lượt rỗng sau đó. **Chưa có bên nào đưa quyết định tới người nhận**, nên đây chưa phải vận hành "chat đóng vẫn có người nhận trong 30 phút". Máy không tự merge, gỡ nhãn, chuyển claim hay giao lại việc theo quyết định này; bàn giao vẫn cần bằng chứng LEASE-1.
 
 Mỗi lúc chỉ một review chạy (khóa `review.lock`), vì mọi review dùng chung clone; review thứ hai trả `busy` và chờ lượt sau. Author check mới nhất cho head quyết định (FAIL sau PASS thì chặn). Khi `collab/integration` đi tiếp, PASS cũ hết hiệu lực và PR quay lại author check; APPROVE cũ chỉ hết hiệu lực khi base đổi trên file của PR (§4.2).
 

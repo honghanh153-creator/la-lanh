@@ -811,7 +811,8 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // ACK-1 / RETRY-1: this round's new overdue warnings and the PRs whose auto check is stopped.
         taskClock: clockWarnings,
         retryStopped: stoppedNow.map(({ pr, family }) => ({ pr, family })),
-        control: controlResult ? { status: controlResult.status, decisions: controlResult.decisions ?? [], delivered: false } : null,
+        // Record-only: `delivered: false` until a reader delivers them; the latest stay through idle rounds.
+        control: controlResult ? { status: controlResult.status, decisions: controlResult.latest ?? [], delivered: false } : null,
         idleRuns,
       }), {});
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {

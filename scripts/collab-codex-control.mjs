@@ -84,13 +84,22 @@ export function codexVersion(run = execFileSync) {
   try { return String(run(codexBin, ['--version'], { encoding: 'utf8', timeout: 20000 })).trim(); } catch { return null; }
 }
 
-// ON only with a capability receipt for this exact argv and Codex version (fail-closed).
-export function capability({ path = capabilityPath(), version = codexVersion } = {}) {
+// ON only with a capability receipt for this exact argv, Codex version and executable (fail-closed).
+// Codex r2 on #1073: `--disable` and `features list` do not prove the tool registry (a family such as
+// unified_exec still lists as on), so a receipt must come from a separate capability run that proves
+// tool access, coordinated with the root controller. This file never writes the receipt.
+export function executableHash(file = codexBin) {
+  try { return createHash('sha256').update(readFileSync(file)).digest('hex'); } catch { return null; }
+}
+export function capability({ path = capabilityPath(), version = codexVersion, executable = () => executableHash() } = {}) {
   const receipt = readJson(path, null);
   if (!receipt) return { on: false, reason: 'chưa có biên nhận kiểm năng lực' };
   if (receipt.argvHash !== argvHash()) return { on: false, reason: 'biên nhận cho argv khác' };
   const v = typeof version === 'function' ? version() : version;
   if (!v || receipt.codexVersion !== v) return { on: false, reason: 'biên nhận cho phiên bản Codex khác' };
+  const exe = typeof executable === 'function' ? executable() : executable;
+  if (!exe || receipt.executablePath !== codexBin || receipt.executableSha256 !== exe) return { on: false, reason: 'biên nhận cho tệp chạy Codex khác' };
+  if (receipt.toolRegistryProof !== true) return { on: false, reason: 'biên nhận chưa chứng minh danh sách công cụ' };
   return { on: true, reason: 'đã kiểm năng lực' };
 }
 
@@ -204,58 +213,87 @@ function stillCurrent(item, { headOf, taskOf }) {
   return true;
 }
 
-// One control step for a tick round. Returns { status, reason?, hash?, decisions? }.
+// One durable attempt per call (Codex r2 on #1073, item 2). The canonical ledger keeps every key it
+// counted, also after a refund, so a resumed call needs a new key: control:<date>:<hash16>:<n>. The
+// attempt is written before the count and updated after each step, so a crash or a failed refund
+// is seen by the next round: a refund that did not land stays "refund-pending" and is retried, never
+// reported as done; a call that never finished is "abandoned" after the timeout and stays counted.
+const inFlightMs = controlTimeoutMs + 5 * 60000;
+function reconcileAttempt(attempt, { refund, nowMs, writer, log }) {
+  if (!attempt) return attempt;
+  if (attempt.status === 'refund-pending') {
+    let r = null;
+    try { r = refund({ key: attempt.key, path: attempt.path, nowMs, writer }); } catch (error) { r = { status: 'error', error: clean(error.message, 120) }; }
+    if (['refunded', 'duplicate', 'not-counted'].includes(r?.status)) { log(`codex control: đã trả lại lượt ${attempt.key}`); return { ...attempt, status: 'refunded', refundedAt: new Date(nowMs).toISOString() }; }
+    return { ...attempt, refundTries: (attempt.refundTries ?? 0) + 1 };
+  }
+  if (['reserving', 'calling'].includes(attempt.status) && nowMs - Date.parse(attempt.at) > inFlightMs) return { ...attempt, status: 'abandoned' };
+  return attempt;
+}
+
+// One control step for a tick round. Returns { status, reason?, hash?, decisions?, latest }.
+// Facts are merged into the pending list on every round, also while the consumer is OFF (Codex r2,
+// item 1): a one-shot overdue warning seen while OFF is still pending when it is turned on.
 export function runControl(facts, { path = controlPath(), nowMs = Date.now(), date = vnNow(new Date(nowMs)).date, window = nightWindow({ nowMs }), gate = () => capability(),
   count = countCodexRun, refund = refundCodexRun, codex = callCodex, headOf, taskOf, log = () => {}, writer = {} } = {}) {
-  const cap = gate();
-  if (!cap?.on) return { status: 'disabled', reason: cap?.reason ?? 'chưa bật' };
   const current = controlInputs(facts, { date });
-  return withFileLock(`${path}.lock`, { busy: { status: 'busy' }, staleMs: controlTimeoutMs + 5 * 60000 }, () => {
+  const result = withFileLock(`${path}.lock`, { busy: { status: 'busy' }, staleMs: inFlightMs }, () => {
     const state = readJson(path, {});
     const decided = state.decided ?? {};
     const pending = mergePending(state.pending ?? [], current, { decided, nowMs });
-    const save = patch => { const cur = readJson(path, {}); writeJson(path, { ...cur, pending, ...patch }); };
-    save({});
+    const write = patch => { const cur = readJson(path, {}); writeJson(path, { ...cur, ...patch }); };
+    const attempt = reconcileAttempt(state.attempt, { refund, nowMs, writer, log });
+    write({ pending, ...(attempt ? { attempt } : {}) });
+    const cap = gate();
+    if (!cap?.on) return { status: 'disabled', reason: cap?.reason ?? 'chưa bật', pending: pending.length };
+    if (attempt && ['reserving', 'calling'].includes(attempt.status)) return { status: 'in-flight', hash: attempt.hash };
     const decision = shouldCall(pending, { state, date, window, nowMs });
     if (!decision.call) return { status: decision.reason, hash: decision.hash };
     const { hash } = decision;
     const used = state.date === date ? Number(state.count) || 0 : 0;
+    const n = (Number(state.attempts?.[hash]) || 0) + 1;
+    const key = `control:${date}:${hash.slice(0, 16)}:${n}`;
+    const at = new Date(nowMs).toISOString();
+    write({ attempts: Object.fromEntries([...Object.entries(state.attempts ?? {}).filter(([h]) => h !== hash), [hash, n]].slice(-50)), attempt: { key, hash, n, status: 'reserving', at } });
     const finish = (status, extra = {}, patch = {}) => {
-      const entry = { at: new Date(nowMs).toISOString(), hash, status, items: pending.length, ...extra };
+      const entry = { at, hash, attempt: n, status, items: pending.length, ...extra };
       const cur = readJson(path, {});
       writeJson(path, { ...cur, ...patch, last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) });
       return entry;
     };
-    const key = `control:${date}:${hash.slice(0, 16)}`;
-    const counted = count({ key, auto: true, nowMs, writer });
+    let counted = null;
+    try { counted = count({ key, auto: true, nowMs, writer }); } catch (error) { counted = { status: 'error', reason: clean(error.message, 120) }; }
     if (counted?.status !== 'counted') {
+      write({ attempt: { key, hash, n, status: 'not-counted', at, reason: counted?.status ?? 'unknown' } });
       log(`codex control: không gọi (${counted?.status ?? 'unknown'}${counted?.reason ? `: ${counted.reason}` : ''})`);
       return { status: `count-${counted?.status ?? 'unknown'}`, hash };
     }
+    write({ attempt: { key, hash, n, status: 'calling', at, path: counted.path } });
     const spent = { date, count: used + 1 };
-    const result = codex(renderPrompt(pending));
-    if (result.status === 'limit') {
-      try { refund({ key, path: counted.path, nowMs, writer }); } catch {}
-      const until = new Date(Number.isFinite(result.untilMs) && result.untilMs > nowMs ? result.untilMs : nowMs + limitCooldownMs).toISOString();
-      finish('limit', { until }, { cooldownUntil: until });
-      log(`codex control: nhà cung cấp hết lượt, trả lại lượt đếm, giữ ${pending.length} việc chờ tới ${until}`);
-      return { status: 'limit', hash, until };
+    const run = codex(renderPrompt(pending));
+    if (run.status === 'limit') {
+      const until = new Date(Number.isFinite(run.untilMs) && run.untilMs > nowMs ? run.untilMs : nowMs + limitCooldownMs).toISOString();
+      const settled = reconcileAttempt({ key, hash, n, status: 'refund-pending', at, path: counted.path }, { refund, nowMs, writer, log });
+      finish('limit', { until, refund: settled.status }, { cooldownUntil: until, attempt: settled });
+      log(`codex control: nhà cung cấp hết lượt; ${settled.status === 'refunded' ? 'đã trả lại lượt đếm' : 'chưa trả được lượt đếm, sẽ thử lại'}; giữ ${pending.length} việc chờ tới ${until}`);
+      return { status: 'limit', hash, until, refund: settled.status };
     }
-    if (result.status !== 'ok') { finish('error', { error: result.error }, spent); log(`codex control: lỗi (${result.error})`); return { status: 'error', hash }; }
-    const decisions = validDecisions(result.out, pending);
-    if (!decisions.length) { finish('invalid', {}, spent); log('codex control: Codex không trả quyết định hợp lệ'); return { status: 'invalid', hash }; }
+    if (run.status !== 'ok') { finish('error', { error: run.error }, { ...spent, attempt: { key, hash, n, status: 'spent', at } }); log(`codex control: lỗi (${run.error})`); return { status: 'error', hash }; }
+    const decisions = validDecisions(run.out, pending);
+    if (!decisions.length) { finish('invalid', {}, { ...spent, attempt: { key, hash, n, status: 'spent', at } }); log('codex control: Codex không trả quyết định hợp lệ'); return { status: 'invalid', hash }; }
     const byRef = new Map();
     for (const item of pending) byRef.set(item.ref, [...(byRef.get(item.ref) ?? []), item]);
     const checked = decisions.map(d => ({ ...d, stale: !(byRef.get(d.ref) ?? []).every(item => stillCurrent(item, { headOf, taskOf })), delivered: false }));
     const published = checked.filter(d => !d.stale);
     // Every sent fact is decided now (an omitted one counts as "wait"); a stale one comes back only
     // as a new fact with its new generation.
-    const nowIso = new Date(nowMs).toISOString();
-    const nextDecided = Object.fromEntries(Object.entries({ ...decided, ...Object.fromEntries(pending.map(i => [i.key, nowIso])) }).sort((a, b) => a[1].localeCompare(b[1])).slice(-decidedKeep));
-    finish('ok', { decisions: checked }, { ...spent, decided: nextDecided, pending: [] });
+    const nextDecided = Object.fromEntries(Object.entries({ ...decided, ...Object.fromEntries(pending.map(i => [i.key, at])) }).sort((a, b) => a[1].localeCompare(b[1])).slice(-decidedKeep));
+    finish('ok', { decisions: checked }, { ...spent, decided: nextDecided, pending: [], attempt: { key, hash, n, status: 'spent', at } });
     for (const d of checked) log(`codex control: ${d.stale ? '(cũ, bỏ) ' : ''}${d.action} ${d.ref}: ${d.reason}`);
     return { status: 'ok', hash, decisions: published, stale: checked.length - published.length };
   });
+  // Item 4: the reader always sees the latest published decisions, also on the idle rounds after them.
+  return { ...result, latest: latestDecisions({ path, nowMs }) };
 }
 
 // The latest published decisions (empty when the last call is older than a day).
