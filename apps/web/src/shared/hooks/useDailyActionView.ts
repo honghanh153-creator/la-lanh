@@ -150,7 +150,7 @@ export function useReadOnlyToday(noteId: string | undefined): ReadOnlyToday {
  * note page agree and every erase path that drops the action view drops it too. It adds no field to
  * device storage and no request: the copy that survives a reload is the existing `pendingMood`
  * entry. It is never written into the saved-mood query, so `newerMoodRow` keeps comparing server
- * rows with server times only.
+ * rows with server times only. It is emptied at its 24-hour deadline (`keepPickUntilDeadline`).
  *
  * Order between picks made on this device: the later pick (`savedAt`, the time it was first made)
  * wins. An older pick answering late, failing late or being sent again never takes the screen back.
@@ -172,6 +172,36 @@ export function readPendingMoodPick(client: QueryClient, noteId: string): Pendin
 }
 
 /**
+ * The pick leaves memory at its deadline (US-04 AC14): 24 hours from the time it was first made,
+ * the same deadline as the stored `pendingMood` entry. `livePick` only hides an old pick from a
+ * reader; the entry itself would stay for the whole app session (`SESSION_LIFETIME`), with its
+ * mood, time and session, on a device that keeps the app open (#1058 review).
+ *
+ * One timer per cache and note empties the entry at that deadline, whether or not a screen is
+ * open; a screen that is open shows the saved mood again at that moment. A pick whose time is not
+ * inside the 24 hours (already past, or stamped in the future) is not kept at all. The timer holds
+ * only the note id.
+ */
+const pickDeadlines = new WeakMap<QueryClient, Map<string, ReturnType<typeof setTimeout>>>();
+
+function keepPickUntilDeadline(client: QueryClient, noteId: string): void {
+  const timers = pickDeadlines.get(client) ?? new Map<string, ReturnType<typeof setTimeout>>();
+  pickDeadlines.set(client, timers);
+  clearTimeout(timers.get(noteId));
+  timers.delete(noteId);
+  const key = dailyPendingMoodKey(noteId);
+  const pick = client.getQueryData<PendingMoodPick | null>(key);
+  if (!pick) return;
+  const left = pick.savedAt + PENDING_MOOD_TTL_MS - Date.now();
+  if (left > 0 && left <= PENDING_MOOD_TTL_MS) {
+    // Checked again when it fires: a later pick, or a device clock that moved, gets its own wait.
+    timers.set(noteId, setTimeout(() => keepPickUntilDeadline(client, noteId), left));
+    return;
+  }
+  client.setQueryData<PendingMoodPick | null>(key, null);
+}
+
+/**
  * Puts a pick on screen for its note. "older": a later pick is already waiting, nothing changed.
  * "same": this very pick is already waiting (it is being sent again). "new": it is now the pick.
  */
@@ -181,6 +211,7 @@ export function showPendingMoodPick(client: QueryClient, noteId: string, mood: M
   if (current && current.savedAt === intent.savedAt && current.mood === mood) return "same";
   const pick: PendingMoodPick = { mood, savedAt: intent.savedAt, sessionEpoch: intent.sessionEpoch, generation: intent.generation };
   client.setQueryData<PendingMoodPick | null>(dailyPendingMoodKey(noteId), pick);
+  keepPickUntilDeadline(client, noteId);
   return "new";
 }
 
@@ -191,7 +222,10 @@ export function showPendingMoodPick(client: QueryClient, noteId: string, mood: M
 export function settlePendingMoodPick(client: QueryClient, noteId: string, intent: MoodIntent): void {
   const key = dailyPendingMoodKey(noteId);
   const current = client.getQueryData<PendingMoodPick | null>(key);
-  if (current && current.savedAt <= intent.savedAt) client.setQueryData<PendingMoodPick | null>(key, null);
+  if (current && current.savedAt <= intent.savedAt) {
+    client.setQueryData<PendingMoodPick | null>(key, null);
+    keepPickUntilDeadline(client, noteId); // Nothing waits any more: its timer stops.
+  }
 }
 
 /** The waiting pick of this note, or null. Home and the note page share it. */

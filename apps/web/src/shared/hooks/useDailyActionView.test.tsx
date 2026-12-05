@@ -204,6 +204,76 @@ describe("the waiting pick (#674)", () => {
     expect(readPendingMoodPick(old, NOTE_ID)).toBeNull();
     showPendingMoodPick(old, NOTE_ID, "Đuối", at(now + 60_000));
     expect(readPendingMoodPick(old, NOTE_ID)).toBeNull();
+    // Neither of them is kept in memory at all.
+    expect(old.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+  });
+
+  describe("is removed from memory at its 24-hour deadline (#1058 review, US-04 AC14)", () => {
+    const held = (client: QueryClient) => JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data));
+    // The cache itself never drops the entry (as under the screens' own `gcTime`), so only the
+    // deadline can remove it.
+    const keepForever = () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+
+    it("with no screen open: the mood, its time and its session leave the cache", () => {
+      vi.useFakeTimers();
+      sessionStorage.setItem(EPOCH_KEY, "epoch-kept");
+      onTestFinished(() => { sessionStorage.removeItem(EPOCH_KEY); vi.useRealTimers(); });
+      // A failed save, then the app stays open on another route: nothing reads the pick.
+      const client = keepForever();
+      showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+      vi.advanceTimersByTime(PENDING_MOOD_TTL_MS - 1);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toMatchObject({ mood: "Đuối" });
+      vi.advanceTimersByTime(1);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+      expect(held(client)).not.toContain("Đuối");
+      expect(held(client)).not.toContain("epoch-kept");
+    });
+
+    it("on a screen that stays open: the pick leaves the screen at the deadline, without a reload", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => vi.useRealTimers());
+      const { client, result } = setupPick();
+      act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now())); });
+      act(() => { vi.advanceTimersByTime(1); }); // React Query hands updates over on a timer.
+      expect(result.current?.mood).toBe("Đuối");
+      act(() => { vi.advanceTimersByTime(PENDING_MOOD_TTL_MS); });
+      expect(result.current).toBeNull();
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+    });
+
+    it("counts from the first pick: sending it again does not renew the deadline", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => vi.useRealTimers());
+      const HOUR = 60 * 60 * 1000;
+      const client = keepForever();
+      const first = at(Date.now());
+      showPendingMoodPick(client, NOTE_ID, "Đuối", first);
+      vi.advanceTimersByTime(23 * HOUR);
+      expect(showPendingMoodPick(client, NOTE_ID, "Đuối", first)).toBe("same");
+      vi.advanceTimersByTime(HOUR);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+      // A pick restored after a reload (a new cache) keeps the time it was first made, too.
+      const reloaded = keepForever();
+      showPendingMoodPick(reloaded, NOTE_ID, "Đuối", at(Date.now() - 23 * HOUR));
+      vi.advanceTimersByTime(HOUR - 1);
+      expect(reloaded.getQueryData(dailyPendingMoodKey(NOTE_ID))).toMatchObject({ mood: "Đuối" });
+      vi.advanceTimersByTime(1);
+      expect(reloaded.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+    });
+
+    it("leaves a later pick alone when an earlier one reaches its deadline", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => vi.useRealTimers());
+      const HOUR = 60 * 60 * 1000;
+      const client = keepForever();
+      showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+      vi.advanceTimersByTime(HOUR);
+      showPendingMoodPick(client, NOTE_ID, "Căng", at(Date.now()));
+      vi.advanceTimersByTime(23 * HOUR);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toMatchObject({ mood: "Căng" });
+      vi.advanceTimersByTime(HOUR);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+    });
   });
 
   it("lives in memory only: no storage, no request, kept across a blanket refetch, gone when chart-derived data is cleared", async () => {
