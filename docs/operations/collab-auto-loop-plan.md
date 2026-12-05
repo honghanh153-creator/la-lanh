@@ -282,6 +282,13 @@ Quyết định đầy đủ: `docs/decisions/2026-11-30-dieu-phoi-ba-agent-leas
      tay (C2 còn mở); khi gặp thì báo phiên điều phối, không sửa tay file lease.
 - **Chưa có** (không tính là đã xong):
   - C1-runtime: giao việc code cho Codex hay Anti. Bị chặn bởi R8 và AC6/#955.
+    Từ #1074 (05.12): việc sửa của PR Anti nằm ở `writers.anti` trong hàng chờ (xem bằng
+    `node scripts/collab-queue-view.mjs --agent anti`), không vào hàng của Claude. Tick có bước
+    `collab-anti-dispatch.mjs` đưa tối đa một việc qua đường việc Anti sẵn có (`collab-anti-job.mjs`:
+    worktree riêng từ head PR, chỉ đưa file của PR, host áp bản sửa và commit trên nhánh việc).
+    Mặc định TẮT; hàng chờ ghi rõ cổng còn thiếu: công tắc `state/anti-dispatch.json` (chỉ người
+    bật), cầu nối Antigravity (#894/#899 chờ owner), quyền đăng chung bản sửa Anti lên PR (chưa có).
+    Không push, không bình luận, không merge; commit đã áp giữ chỗ cho tới khi có người xử lý.
   - C1: sự kiện bắt đầu, kết quả, hết lượt và dừng thật của Claude và Anti.
   - C2: bản ghi việc bền do writer giữ, giữ chỗ 3 slot nguyên tử, claim PR qua writer, lệnh bản ghi
     dừng.

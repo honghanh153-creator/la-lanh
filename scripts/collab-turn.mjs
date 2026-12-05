@@ -403,7 +403,7 @@ export function tickLate({ time = () => vnNow(), nowMs = Date.now(), order = rea
   const w = nightWindow({ clock: () => time(), nowMs, order });
   return !w.open || (w.byOrder && w.deadlineMs - nowMs < orderStartReserveMs);
 }
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, anti = null } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -786,6 +786,12 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // Anti review A/C (05.12): fix items split by their real writer; one queue file, one view each.
       const fixes = partitionFixes(leftTurns.filter(t => t.turn === 'claude-fix'), left);
       const brief = t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason, writer: t.writer });
+      // Anti review C: at most one Anti fix goes through Anti's own job path per round
+      // (collab-anti-dispatch.mjs). DEFAULT OFF; the result names each gate still missing.
+      let antiResult = null;
+      if (anti) {
+        try { antiResult = anti(fixes.anti, left); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
+      }
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
@@ -793,7 +799,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
         // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
         writers: {
-          anti: { items: fixes.anti.map(brief), blocked: fixes.anti.length ? antiHostBlocked : null },
+          anti: { items: fixes.anti.map(brief), blocked: fixes.anti.length ? antiHostBlocked : null, dispatch: antiResult ?? { status: 'off' } },
           codex: { items: fixes.codex.map(brief) },
           unknown: { items: fixes.unknown.map(brief), held: 'không rõ agent thực hiện (dòng "Agent thực hiện" và nhánh agent/<tên>/ phải khớp): giữ, không giao Claude' },
         },

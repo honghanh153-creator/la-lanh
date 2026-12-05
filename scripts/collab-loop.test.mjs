@@ -3455,3 +3455,27 @@ test('ANTI-A/C caller: the tick puts only Claude\'s fixes in Claude\'s queue; an
   assert.deepEqual(queueView(queue, 'claude').items.map(i => i.number), [401]);
   assert.ok(queueView(queue, 'anti').blocked);
 });
+
+test('ANTI-C caller: the tick hands Anti\'s part to the dispatch step; default gates block it by name; with the run gates present it opens one job for the Anti PR only', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep, gates } = await import('./collab-anti-dispatch.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), owner(`Review verdict: REQUEST_CHANGES @ ${A}`)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/950-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/a.md' }], comments: inFix }),
+  ];
+  const queue = () => JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  const run = anti => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), ...(anti ? { anti } : {}) }); };
+  run(null);
+  assert.deepEqual(queue().writers.anti.dispatch, { status: 'off' }, 'no dispatch step wired: off');
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => {} };
+  run((part, prs) => antiDispatchStep({ part, prs, ...fakeJob }));
+  assert.deepEqual(queue().writers.anti.dispatch.missing, [gates.switch, gates.bridge, gates.publish]);
+  assert.equal(opened.length, 0);
+  run((part, prs) => antiDispatchStep({ part, prs, switchOn: true, transport: { start: () => '', read: () => null }, ...fakeJob }));
+  assert.deepEqual(opened.map(o => [o.issue, o.slug]), [[402, 'fix-pr402']], JSON.stringify(queue().writers.anti));
+  assert.deepEqual(opened[0].scope, ['docs/product/a.md']);
+  assert.deepEqual(queue().items.map(i => i.number), [401]);
+});
