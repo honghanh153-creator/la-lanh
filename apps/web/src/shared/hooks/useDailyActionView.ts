@@ -1,18 +1,20 @@
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { getCurrentMood, type MoodCheckIn, type MoodValue, type ReadingContent } from "../api/client";
+import { currentSessionEpoch, sessionGeneration } from "../session/sessionIdentity";
+import { PENDING_MOOD_TTL_MS, type MoodIntent } from "../storage/pendingMood";
 
 /**
  * Which of the day's two actions the reader sees (#627).
  *
- * The note and its own action never change (US-04 AC14). When the saved mood of the day is "Đuối"
- * and the reading carries a lighter action, this device shows the lighter one first and the reader
- * can switch back.
+ * The note and its own action never change (US-04 AC14). When the mood of the day is "Đuối" and
+ * the reading carries a lighter action, this device shows the lighter one first and the reader can
+ * switch back.
  *
- * The lighter action follows the saved mood only: the newest row the server has given this device
- * (see `newerMoodRow`). A mood that is still being saved, or that failed to save, never changes
- * the action. The only other thing kept here is the reader's press on the switch, in memory (the
- * query cache): never in storage, never sent anywhere.
+ * The mood of the day is the reader's waiting pick for this note if there is one (#674, see
+ * `PendingMoodPick`), otherwise the saved mood: the newest row the server has given this device
+ * (see `newerMoodRow`). The only other thing kept here is the reader's press on the switch. Both
+ * live in memory (the query cache): never in storage, never sent anywhere.
  */
 export const LIGHTER_MOOD: MoodValue = "Đuối";
 
@@ -136,6 +138,113 @@ export function useReadOnlyToday(noteId: string | undefined): ReadOnlyToday {
   };
 }
 
+/**
+ * The waiting pick (#674): a mood the reader picked for this note whose save has not been answered
+ * yet, or failed and waits to be sent again.
+ *
+ * What a screen shows is the waiting pick of the note if there is one, otherwise the saved mood.
+ * The mood control and the suggested action read that one value, so they never disagree, and the
+ * lighter action shows the moment "Đuối" is picked, also with no connection.
+ *
+ * It is kept only in memory (the query cache), in the action view's key family, so Home and the
+ * note page agree and every erase path that drops the action view drops it too. It adds no field to
+ * device storage and no request: the copy that survives a reload is the existing `pendingMood`
+ * entry. It is never written into the saved-mood query, so `newerMoodRow` keeps comparing server
+ * rows with server times only. It is emptied at its 24-hour deadline (`keepPickUntilDeadline`).
+ *
+ * Order between picks made on this device: the later pick (`savedAt`, the time it was first made)
+ * wins. An older pick answering late, failing late or being sent again never takes the screen back.
+ */
+export type PendingMoodPick = { mood: MoodValue; savedAt: number; sessionEpoch: string | null; generation: number };
+
+export const dailyPendingMoodKey = (noteId: string | undefined) => [DAILY_ACTION_VIEW_KEY, "pending-mood", noteId] as const;
+
+/** A pick counts only for the session that made it and for as long as it may still be sent. */
+function livePick(pick: PendingMoodPick | null | undefined, now = Date.now()): PendingMoodPick | null {
+  if (!pick) return null;
+  const age = now - pick.savedAt;
+  return pick.sessionEpoch === currentSessionEpoch() && pick.generation === sessionGeneration()
+    && age >= 0 && age < PENDING_MOOD_TTL_MS ? pick : null;
+}
+
+export function readPendingMoodPick(client: QueryClient, noteId: string): PendingMoodPick | null {
+  return livePick(client.getQueryData<PendingMoodPick | null>(dailyPendingMoodKey(noteId)));
+}
+
+/**
+ * The pick leaves memory at its deadline (US-04 AC14): 24 hours from the time it was first made,
+ * the same deadline as the stored `pendingMood` entry. `livePick` only hides an old pick from a
+ * reader; the entry itself would stay for the whole app session (`SESSION_LIFETIME`), with its
+ * mood, time and session, on a device that keeps the app open (#1058 review).
+ *
+ * One timer per cache and note empties the entry at that deadline, whether or not a screen is
+ * open; a screen that is open shows the saved mood again at that moment. A pick whose time is not
+ * inside the 24 hours (already past, or stamped in the future) is not kept at all. The timer holds
+ * only the note id.
+ */
+const pickDeadlines = new WeakMap<QueryClient, Map<string, ReturnType<typeof setTimeout>>>();
+
+function keepPickUntilDeadline(client: QueryClient, noteId: string): void {
+  const timers = pickDeadlines.get(client) ?? new Map<string, ReturnType<typeof setTimeout>>();
+  pickDeadlines.set(client, timers);
+  clearTimeout(timers.get(noteId));
+  timers.delete(noteId);
+  const key = dailyPendingMoodKey(noteId);
+  const pick = client.getQueryData<PendingMoodPick | null>(key);
+  if (!pick) return;
+  const left = pick.savedAt + PENDING_MOOD_TTL_MS - Date.now();
+  if (left > 0 && left <= PENDING_MOOD_TTL_MS) {
+    // Checked again when it fires: a later pick, or a device clock that moved, gets its own wait.
+    timers.set(noteId, setTimeout(() => keepPickUntilDeadline(client, noteId), left));
+    return;
+  }
+  client.setQueryData<PendingMoodPick | null>(key, null);
+}
+
+/**
+ * Puts a pick on screen for its note. "older": a later pick is already waiting, nothing changed.
+ * "same": this very pick is already waiting (it is being sent again). "new": it is now the pick.
+ */
+export function showPendingMoodPick(client: QueryClient, noteId: string, mood: MoodValue, intent: MoodIntent): "new" | "same" | "older" {
+  const current = readPendingMoodPick(client, noteId);
+  if (current && current.savedAt > intent.savedAt) return "older";
+  if (current && current.savedAt === intent.savedAt && current.mood === mood) return "same";
+  const pick: PendingMoodPick = { mood, savedAt: intent.savedAt, sessionEpoch: intent.sessionEpoch, generation: intent.generation };
+  client.setQueryData<PendingMoodPick | null>(dailyPendingMoodKey(noteId), pick);
+  keepPickUntilDeadline(client, noteId);
+  return "new";
+}
+
+/**
+ * The server answered the save made at `intent`: that pick, and any older one, stops waiting. The
+ * saved mood (whatever the ordering rule kept) is what shows next. A later pick keeps waiting.
+ */
+export function settlePendingMoodPick(client: QueryClient, noteId: string, intent: MoodIntent): void {
+  const key = dailyPendingMoodKey(noteId);
+  const current = client.getQueryData<PendingMoodPick | null>(key);
+  if (current && current.savedAt <= intent.savedAt) {
+    client.setQueryData<PendingMoodPick | null>(key, null);
+    keepPickUntilDeadline(client, noteId); // Nothing waits any more: its timer stops.
+  }
+}
+
+/** The waiting pick of this note, or null. Home and the note page share it. */
+export function usePendingMoodPick(noteId: string | undefined): PendingMoodPick | null {
+  const client = useQueryClient();
+  const key = dailyPendingMoodKey(noteId);
+  const { data } = useQuery({
+    queryKey: key,
+    // Nothing to fetch. A refetch (a blanket invalidate) keeps the pick; after a data wipe the
+    // entry is gone and there is simply no waiting pick.
+    queryFn: () => client.getQueryData<PendingMoodPick | null>(key) ?? null,
+    initialData: null,
+    staleTime: Infinity,
+    gcTime: SESSION_LIFETIME,
+    enabled: Boolean(noteId),
+  });
+  return noteId ? livePick(data) : null;
+}
+
 type DailyActionView = {
   /** Set only when the reader pressed the switch. */
   choice?: "original" | "lighter";
@@ -145,7 +254,7 @@ type DailyActionView = {
 
 const EMPTY: DailyActionView = {};
 
-/** A newly confirmed mood starts from its default action again. */
+/** A newly picked mood starts from its default action again. */
 export function resetDailyActionChoice(client: QueryClient, noteId: string): void {
   const view = client.getQueryData<DailyActionView>(dailyActionViewKey(noteId));
   if (view?.choice || view?.alone) {
@@ -176,11 +285,11 @@ export type DailyActionChoice = {
   switchAlone: () => void;
 };
 
-/** `confirmedMood` is the saved mood of this note; pass null while a check-in is unsaved. */
+/** `shownMood` is the mood on screen for this note: the waiting pick if any, else the saved mood. */
 export function useDailyActionView(
   noteId: string | undefined,
   reading: ReadingContent | null | undefined,
-  confirmedMood: MoodValue | null | undefined,
+  shownMood: MoodValue | null | undefined,
 ): DailyActionChoice {
   const client = useQueryClient();
   const key = dailyActionViewKey(noteId);
@@ -194,7 +303,7 @@ export function useDailyActionView(
     enabled: Boolean(noteId),
   });
   const view = data ?? EMPTY;
-  const mapping = confirmedMood ? MOOD_ALTERNATIVES[confirmedMood] : undefined;
+  const mapping = shownMood ? MOOD_ALTERNATIVES[shownMood] : undefined;
   const alternative = (mapping && reading?.[mapping.field]) || null;
   const canSwitch = Boolean(noteId && alternative);
   const lighterShown = canSwitch && view.choice !== "original";
