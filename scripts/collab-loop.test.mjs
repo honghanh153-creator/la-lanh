@@ -3433,3 +3433,30 @@ test('ACK-1 caller: every tick sweeps the task clock with the live PR claims; an
     assert.ok(task.warned.pickup);
   } finally { rmSync(taskClockPath(), { force: true }); }
 });
+
+test('CTRL-1 caller: the tick hands the round\'s facts to the control step once a round; an unchanged round makes no second Codex call', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const { runControl } = await import('./collab-codex-control.mjs');
+  const date = '2026-11-19';
+  const path = join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+  const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+  trust.writeJson(taskClockPath(), { tasks: { 'CQ-3': { recipient: 'writer-1', dispatchedAt, pr: 392, events: [], warned: {} } } });
+  const codexCalls = [];
+  const control = (facts, o) => runControl(facts, { ...o, path, date, window: { open: true },
+    count: () => ({ status: 'counted', path: 'x' }), refund: () => ({}),
+    codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [{ ref: 'task:CQ-3', action: 'nudge', reason: 'Cần commit đầu.' }] } }; } });
+  const run = () => { rmSync(leasePath(), { force: true }); return tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), control }); };
+  try {
+    run();
+    const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+    assert.equal(queue.control?.status, 'ok', JSON.stringify(queue.control));
+    assert.deepEqual(queue.control.decisions.map(d => [d.ref, d.action]), [['task:CQ-3', 'nudge']]);
+    assert.equal(codexCalls.length, 1);
+    run();
+    const second = codexCalls.length;
+    run();
+    assert.equal(codexCalls.length, second, 'the same facts again: no new Codex call');
+    assert.ok(second <= 2, `at most one call per change of facts (${second})`);
+  } finally { rmSync(taskClockPath(), { force: true }); }
+});

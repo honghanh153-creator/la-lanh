@@ -202,6 +202,19 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 
 `--tick`: chỉ làm việc trong **nhóm ưu tiên đang mở**: nhóm sớm nhất còn việc cho máy (author check, Codex review, merge). PR đang chờ Claude sửa không chặn máy; Claude vẫn sửa theo thứ tự nhóm (sửa 31.10.2026 sau 2 giờ đứng yên): PR quy trình trước, rồi content xong hết mới tới privacy, rồi tính năng mới. Tối đa 2 lượt Codex và 2 merge mỗi lần; giờ được đọc lại trước mỗi việc nên không bắt đầu việc mới từ 23:35 (trước 14.11.2026 là 23:30). Lượt Claude ghi vào `~/.cache/la-lanh-collab/claude-queue.json` cho autopilot.
 
+**Lượt Codex điều phối ngắn (kế hoạch 7 ngày owner duyệt 05.12.2026, bước 2; `collab-codex-control.mjs`).** Codex là đầu kiểm soát duy nhất, nhưng không chạy thành một luồng chat dài. Mỗi lượt tick, máy gom các việc cần quyết của lượt đó, mỗi việc chỉ ghi bằng mã:
+- giai đoạn quá hạn mới của đồng hồ việc;
+- PR bị ngắt tự thử;
+- làn 7 tuần đang trống.
+
+Máy chỉ gọi Codex (chỉ đọc, `--ephemeral`, theo schema) khi bộ việc này **mới**:
+- không có việc nào thì không gọi;
+- cùng bộ việc đã gửi (kể cả lần gọi bị lỗi) thì không gọi lại;
+- chỉ gọi trong giờ R9;
+- tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review.
+
+Quyết định chỉ là một trong năm loại: chờ, nhắc người nhận, xin kiểm bàn giao, giữ ngắt, việc cho owner. Quyết định được ghi vào `state/codex-control.json` và `claude-queue.json` (`control`). Máy không tự merge, gỡ nhãn, chuyển claim hay giao lại việc theo quyết định này; bàn giao vẫn cần bằng chứng LEASE-1.
+
 Mỗi lúc chỉ một review chạy (khóa `review.lock`), vì mọi review dùng chung clone; review thứ hai trả `busy` và chờ lượt sau. Author check mới nhất cho head quyết định (FAIL sau PASS thì chặn). Khi `collab/integration` đi tiếp, PASS cũ hết hiệu lực và PR quay lại author check; APPROVE cũ chỉ hết hiệu lực khi base đổi trên file của PR (§4.2).
 
 ## 5. An toàn
