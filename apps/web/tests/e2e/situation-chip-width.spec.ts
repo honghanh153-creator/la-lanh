@@ -216,7 +216,6 @@ test.describe("with the flag on in a throwaway build", () => {
     page.on("request", (request) => requests.push(`${request.method()} ${request.url()}`));
     await serveFlagOnBuild(page, dist);
     mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
-    const shot = (name: string) => resolve(OUT_DIR, testInfo.project.name, name);
 
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
@@ -225,7 +224,7 @@ test.describe("with the flag on in a throwaway build", () => {
       await expect(group).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expectFits(page, width);
-      await page.locator(".situation-chip").screenshot({ path: shot(`home-${width}-chip.png`), animations: "disabled", scale: "css" });
+      await page.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-chip.png`), animations: "disabled", scale: "css" });
       const before = { requests: requests.length, ...(await trace(page)) };
 
       // Keyboard: Enter and Space choose; one choice at a time; the story is announced politely.
@@ -239,7 +238,7 @@ test.describe("with the flag on in a throwaway build", () => {
         await expect(page.locator(".situation-chip [aria-live=polite] h3")).toBeVisible();
         await expectFits(page, width);
         if (index === 0) {
-          await page.locator(".situation-chip").screenshot({ path: shot(`home-${width}-chip-story.png`), animations: "disabled", scale: "css" });
+          await page.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-chip-story.png`), animations: "disabled", scale: "css" });
         }
       }
       await page.getByRole("button", { name: CLEAR_LABEL }).click();
