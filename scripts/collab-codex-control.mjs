@@ -189,8 +189,11 @@ export function shouldCall(pending, { state = {}, date, window = { open: true },
   // failed call carries nothing new, whatever its hash. A standing fact that goes away shifts the
   // batch to a new combination of the same failed facts; that is not a reason to call again. After a
   // successful call the remaining failed facts may go (the provider answers again).
+  // #1081: the episode is the failure history itself, not the last call's status. A provider limit
+  // neither records nor clears it, so a limit in the middle of an episode must not reopen the calls;
+  // only a valid answer (which clears `failedKeys`) or a fact never sent does.
   const failedKeys = state.failedKeys ?? {};
-  if (['error', 'invalid'].includes(state.last?.status) && pending.every(i => failedKeys[i.key])) return { call: false, reason: 'unchanged', hash };
+  if (pending.every(i => failedKeys[i.key])) return { call: false, reason: 'unchanged', hash };
   if (!window.open) return { call: false, reason: 'outside-hours', hash };
   const used = state.date === date ? Number(state.count) || 0 : 0;
   if (used >= controlDailyMax) return { call: false, reason: 'control-budget', hash };
