@@ -656,3 +656,52 @@ test('CTRL-1 outage (L110): one path through a controller outage: all unanswered
   st = JSON.parse(readFileSync(path, 'utf8'));
   assert.equal(st.count, 6, 'six calls, each counted once');
 });
+
+test('CTRL-1 episode (#1081, L111): a provider limit neither opens nor ends a failure episode; standing facts that leave during the cooldown start no call until a new fact or a healthy answer', () => {
+  const path = fresh();
+  const f = fakes();
+  const sent = [];
+  const refsOf = prompt => [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]);
+  const reply = r => prompt => { sent.push(refsOf(prompt)); return typeof r === 'function' ? r(refsOf(prompt)) : r; };
+  const error = reply({ status: 'error', error: 'synthetic outage' });
+  const limit = reply({ status: 'limit', untilMs: t0 + 20 * 6e4 });
+  const answer = reply(refs => ({ status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'wait', reason: 'Chờ thêm.' })) } }));
+  const step = (facts, codex, minutes) => go(facts, { ...f, codex }, { path, nowMs: t0 + minutes * 6e4 });
+  const many = { clockWarnings: Array.from({ length: 21 }, (_, n) => ({ ...overdue.clockWarnings[0], id: `E${String(n).padStart(2, '0')}` })) };
+  const stoppedA = stopped();
+  const stoppedAB = { retryStopped: [...stoppedA.retryStopped, { ...stoppedA.retryStopped[0], pr: 976 }] };
+  // 21 overdue facts and stopped PR A: two failed batches cover all 22 facts.
+  assert.equal(step({ ...many, ...stoppedA }, error, 0).status, 'error');
+  assert.equal(step(stoppedA, error, 1).status, 'error');
+  // Stopped PR B is new, so a call goes; the provider answers with a limit (neutral: no reply).
+  const limited = step(stoppedAB, limit, 2);
+  assert.equal(limited.status, 'limit');
+  // Both stopped PRs leave before the cooldown ends.
+  assert.equal(step({}, error, 3).status, 'cooldown');
+  // After the cooldown only already-failed facts remain, in a combination never sent: no call.
+  const after = step({}, error, 25);
+  assert.equal(after.status, 'unchanged', JSON.stringify(after));
+  assert.equal(step({}, error, 30).status, 'unchanged');
+  assert.equal(sent.length, 3, 'two failures and the limit; nothing after');
+  const st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(st.last.status, 'limit', 'the limit is still the last call');
+  assert.equal(Object.keys(st.failedKeys).length, 21, 'the episode keeps the 21 failed overdue facts');
+  // A new fact opens a call; the healthy answer ends the episode and the failed rest go again.
+  assert.equal(step(own('E99'), answer, 31).status, 'ok');
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).failedKeys, {});
+  assert.equal(step({}, answer, 32).status, 'ok');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).pending.length, 0);
+  assert.equal(sent.length, 5);
+});
+
+test('CTRL-1 episode (#1081): a provider limit with no failure episode holds nothing back; the same facts go again after the cooldown', () => {
+  const path = fresh();
+  const f = fakes();
+  let calls = 0;
+  const limit = () => { calls++; return { status: 'limit', untilMs: t0 + 20 * 6e4 }; };
+  const ok = prompt => { calls++; const refs = [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]); return { status: 'ok', out: { decisions: refs.map(ref => ({ ref, action: 'wait', reason: 'Chờ thêm.' })) } }; };
+  assert.equal(go(overdue, { ...f, codex: limit }, { path }).status, 'limit');
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).failedKeys ?? {}, {}, 'a limit records no failure');
+  assert.equal(go({}, { ...f, codex: ok }, { path, nowMs: t0 + 25 * 6e4 }).status, 'ok');
+  assert.equal(calls, 2);
+});
