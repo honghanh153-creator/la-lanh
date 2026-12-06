@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 from app.domains.content.copy_approval import OWNER_ONLY_CATEGORIES, copy_digest, load_registry
@@ -13,6 +16,14 @@ from app.domains.safety.crisis import (
     normalize,
 )
 from tests.safety.crisis_phrases import NEGATIVES, POSITIVES
+from tests.safety.test_crisis_accents import CRISIS_BOTH_WAYS, ORDINARY_WITH_ACCENTS
+
+DECISION_DOC = (
+    Path(__file__).resolve().parents[4]
+    / "docs"
+    / "decisions"
+    / "2026-11-15-crisis-guard-before-endpoints.md"
+)
 
 # The owner's exact sentence (chat, 14.11.2026; owner chose the sentence Codex proposed).
 OWNER_TEXT_14_11 = (
@@ -70,3 +81,27 @@ def test_notice_carries_no_phone_number_or_link() -> None:
     text = crisis_notice().text
     assert not any(char.isdigit() for char in text)
     assert "tel:" not in text and "http" not in text
+
+
+def test_decision_doc_counts_match_safety_datasets() -> None:
+    doc = DECISION_DOC.read_text(encoding="utf-8")
+
+    phrases_match = re.search(
+        r"`crisis_phrases\.py`:[^\n]*?(\d+)/(\d+)[^\n]*?`POSITIVES`"
+        r"[^\n]*?0/(\d+)[^\n]*?`NEGATIVES`",
+        doc,
+    )
+    assert phrases_match is not None, "decision doc must report crisis_phrases.py counts"
+    caught, positives_total, negatives_total = map(int, phrases_match.groups())
+    assert caught == positives_total == len(POSITIVES)
+    assert negatives_total == len(NEGATIVES)
+
+    accents_match = re.search(
+        r"`test_crisis_accents\.py`:[^\n]*?(\d+)/(\d+)[^\n]*?`CRISIS_BOTH_WAYS`"
+        r"[^\n]*?0/(\d+)[^\n]*?`ORDINARY_WITH_ACCENTS`",
+        doc,
+    )
+    assert accents_match is not None, "decision doc must report test_crisis_accents.py counts"
+    accents_caught, accents_total, ordinary_total = map(int, accents_match.groups())
+    assert accents_caught == accents_total == len(CRISIS_BOTH_WAYS)
+    assert ordinary_total == len(ORDINARY_WITH_ACCENTS)
