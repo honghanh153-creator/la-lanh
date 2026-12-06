@@ -208,3 +208,24 @@ def test_a_python_tag_outside_the_six_groups_goes_red() -> None:
         assert action_tags.python_gaps(PYTHON, {**action_tags.python_tags(), entry_id: shape}) == [
             f"{entry_id}: picture group must be one of the six"
         ]
+
+
+def test_a_copy_store_sentence_hides_only_the_same_issue_python_sentence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = load_registry()
+    issue = next(i for i in daily_psychology.DAILY_ISSUES if i.key == "missing-context")
+    text = issue.relationship_advice[0]
+    python_id = action_tags.python_action_id(issue.key, "relationship", text)
+    assert python_id in PYTHON
+    other = next(entry for key, entry in store.items() if normal_issue_of(key) == "quick-reply")
+
+    # The same words stored as another issue's action: the missing-context sentence still counts.
+    elsewhere = {**store, "daily.action.quick-reply.9999": replace(other, text=text)}
+    monkeypatch.setattr(action_tags, "load_registry", lambda: elsewhere)
+    assert python_id in action_tags.python_actions()
+
+    # Stored as a missing-context action: it is tagged there, so it leaves the Python list.
+    same = {**store, "daily.action.missing-context.9999": replace(other, text=text)}
+    monkeypatch.setattr(action_tags, "load_registry", lambda: same)
+    assert python_id not in action_tags.python_actions()

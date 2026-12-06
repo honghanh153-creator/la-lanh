@@ -124,14 +124,14 @@ def python_action_id(issue_key: str, pool: str, text: str) -> str:
 def python_actions() -> dict[str, str]:
     """``stable id -> sentence`` for every normal action Daily serves from Python lists.
 
-    A sentence whose wording is also a normal action in the copy store is tagged there, so it is
-    left out here.
+    A sentence whose wording is also a normal action of the same issue in the copy store is tagged
+    there, so it is left out here. The same words stored under another issue do not hide it.
     """
 
     from app.domains.readings.daily_psychology import DAILY_ISSUES
 
     in_store = {
-        copy_digest(entry.text)
+        (normal_issue_of(entry_id), copy_digest(entry.text))
         for entry_id, entry in load_registry().items()
         if normal_issue_of(entry_id) is not None
     }
@@ -139,7 +139,7 @@ def python_actions() -> dict[str, str]:
     for issue in DAILY_ISSUES:
         for pool, texts in (("advice", issue.advice), ("relationship", issue.relationship_advice)):
             for text in texts:
-                if copy_digest(text) not in in_store:
+                if (issue.key, copy_digest(text)) not in in_store:
                     found[python_action_id(issue.key, pool, text)] = text
     return found
 
