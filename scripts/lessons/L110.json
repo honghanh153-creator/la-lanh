@@ -1,0 +1,20 @@
+{
+ "id": "L110",
+ "title": "Lần gọi Codex điều phối bị lỗi không chặn việc mới, không gọi lặp khi không có gì mới, và hết chặn khi Codex trả lời lại được",
+ "from": "PR #1073 (06.12): năm vòng review và kiểm độc lập liên tiếp tìm lỗi cùng một họ (giao việc, lịch gọi, thử lại): lô lỗi 20 việc chặn việc thứ 21 và việc mới; lô đổi tổ hợp khi một việc đứng rời hàng nên gọi lại dù không có gì mới; câu trả lời hợp lệ không kết thúc lịch sử lỗi nên việc trong lô lỗi cũ bị giữ mãi. Gốc: chống gọi lặp gắn với hash lô vĩnh viễn thay vì với một đợt lỗi liên tiếp",
+ "who": "claude",
+ "due": "2026-12-13",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-codex-control.test.mjs",
+  "name": "CTRL-1 outage (L110): one path through a controller outage"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }"
+ },
+ "progress": {
+  "done": "Trên nhánh #1073 (chưa merge): lô tối đa 20 việc, việc chưa gửi đi trước việc đã lỗi (auto-4); sau một lần gọi lỗi, lô chỉ gồm việc đã lỗi thì không gọi (8254c592); câu trả lời hợp lệ, kể cả một phần, xóa lịch sử lỗi (5bbe6fdc). Test một đường đi qua cả đợt mất kết nối: không trả lời việc nào, tràn lô, lỗi lặp, tập con của lô lỗi, trả lời một phần, phục hồi phần còn lại, đợt lỗi mới.",
+  "remaining": "Chưa merge vào collab/integration. Đóng bài học chỉ sau khi merge và Codex xác nhận."
+ }
+}

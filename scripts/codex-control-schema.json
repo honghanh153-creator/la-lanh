@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decisions"],
+  "properties": {
+    "decisions": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "action", "reason"],
+        "properties": {
+          "ref": { "type": "string", "maxLength": 100 },
+          "action": { "type": "string", "enum": ["wait", "nudge", "handoff-check", "keep-stopped", "owner-item"] },
+          "reason": { "type": "string", "maxLength": 300 }
+        }
+      }
+    }
+  }
+}
