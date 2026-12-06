@@ -484,6 +484,49 @@ test('CTRL-1 auto-3 (1): a call carries at most 20 facts, the oldest first; 21 f
   assert.equal(callBatch([...young, old]).length, 20);
 });
 
+test('CTRL-1 auto-4: a failed or invalid batch of 20 does not block the 21st fact or a later one; nothing new means no call; every fact is sent and decided in the end', () => {
+  const ids = Array.from({ length: 21 }, (_, n) => `F${String(n).padStart(2, '0')}`);
+  const many = { clockWarnings: ids.map(id => ({ ...overdue.clockWarnings[0], id })) };
+  const refsOf = prompt => [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]);
+  const bad = { error: { status: 'error', error: 'synthetic' }, invalid: { status: 'ok', out: { decisions: [] } } };
+  for (const [name, reply] of Object.entries(bad)) {
+    const path = fresh();
+    const f = fakes();
+    const sent = [];
+    const failing = { ...f, codex: prompt => { sent.push(refsOf(prompt)); return reply; } };
+    assert.equal(go(many, failing, { path }).status, name);
+    assert.deepEqual([sent[0].length, sent[0].includes('task:F20')], [20, false], `${name}: the first call carries the oldest 20`);
+    // The 21st fact was never sent: it goes in the next call, ahead of the failed ones.
+    assert.equal(go({}, failing, { path, nowMs: t0 + 6e5 }).status, name);
+    assert.deepEqual([sent.length, sent[1].length, sent[1][0]], [2, 20, 'task:F20'], `${name}: the waiting fact is sent after the failed batch`);
+    // Every fact has been in a failed call and nothing is new: no call, also not the first batch again.
+    assert.equal(go({}, failing, { path, nowMs: t0 + 12e5 }).status, 'unchanged');
+    assert.equal(go({}, failing, { path, nowMs: t0 + 18e5 }).status, 'unchanged');
+    assert.equal(sent.length, 2, `${name}: no call without a new fact`);
+    // A 22nd fact arrives while 21 failed ones are pending: it is sent.
+    assert.equal(go(own('G00'), failing, { path, nowMs: t0 + 24e5 }).status, name);
+    assert.deepEqual([sent.length, sent[2].includes('task:G00')], [3, true], `${name}: a later fact is not blocked`);
+    assert.equal(go({}, failing, { path, nowMs: t0 + 30e5 }).status, 'unchanged');
+    // Codex answers again: a new fact opens a call, then the rest follows; all 23 are decided, none lost.
+    const first = go(own('G01'), f, { path, nowMs: t0 + 36e5 });
+    assert.deepEqual([first.status, first.decisions.length, first.waiting], ['ok', 20, 3]);
+    assert.equal(refsOf(f.calls.codex[0])[0], 'task:G01');
+    const rest = go({}, f, { path, nowMs: t0 + 42e5 });
+    assert.deepEqual([rest.status, rest.decisions.length], ['ok', 3]);
+    const st = JSON.parse(readFileSync(path, 'utf8'));
+    assert.deepEqual([st.pending.length, Object.keys(st.decided).length], [0, 23], `${name}: every fact was sent and decided`);
+    assert.equal(go({}, f, { path, nowMs: t0 + 48e5 }).status, 'idle');
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).failedKeys, {}, `${name}: failed marks go when their facts leave pending`);
+  }
+  // Pure: facts of a failed call go behind unsent facts, whatever their age.
+  const item = (id, at) => ({ ...controlInputs(own(id), { date })[0], firstSeenAt: at });
+  const olds = Array.from({ length: 20 }, (_, n) => item(`O${String(n).padStart(2, '0')}`, '2026-12-06T01:00:00.000Z'));
+  const late = item('N00', '2026-12-06T02:00:00.000Z');
+  const failedKeys = Object.fromEntries(olds.map(i => [i.key, 'x']));
+  assert.equal(callBatch([...olds, late])[0].ref, 'task:O00');
+  assert.deepEqual([callBatch([...olds, late], { failedKeys })[0].ref, callBatch([...olds, late], { failedKeys }).length], ['task:N00', 20]);
+});
+
 test('CTRL-1 auto-3 (2): inside one dispatch the artifact warning replaces the pickup warning, also while OFF; turning on sends the escalation', () => {
   assert.deepEqual(overdueStages, ['pickup', 'artifact']);
   const pickup = overdue.clockWarnings[0];

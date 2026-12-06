@@ -19,8 +19,9 @@
 //   stays pending after its round; a standing fact (a stopped PR, an idle lane) is dropped when it is
 //   no longer true. Each fact is pinned to its generation: the task's dispatch time, the PR head and
 //   base, the day. A new head is a new fact; the retry total is not reset (collab-task-clock owns it).
-// - No call without new facts. Nothing pending: no call. The same pending set whose last call failed
-//   is not sent again. Decided facts are never sent again.
+// - No call without new facts. Nothing pending: no call. A batch whose call failed is not sent again
+//   as it was, and its facts go behind the facts never sent, so a failed batch never blocks a waiting
+//   or new fact. Decided facts are never sent again.
 // - Own budget inside the day cap. At most `controlDailyMax` control turns a day, each counted by
 //   countCodexRun (R8: the same cap and night reserve as reviews). Hours: nightWindow (R9).
 // - Provider limit by channel and exit, not by any word anywhere (item 2). Only a non-zero exit whose
@@ -160,17 +161,30 @@ export function mergePending(previous = [], current = [], { decided = {}, skip =
 // Pure: the facts one call carries. The answer holds at most `controlBatchMax` decisions (the schema's
 // maxItems), so a call never carries more facts than it can answer; the oldest go first and the rest
 // stay pending for a later call (Codex auto-2/3 on #1073).
+// Codex auto-4 on #1073: a batch whose call failed (error or invalid reply) must not block the facts
+// behind it. Facts that were in a failed call (`failedKeys`) go after the facts never sent, so a
+// waiting or new fact is always in the next batch; the failed ones fill the rest, oldest first.
 export const controlBatchMax = 20;
-export function callBatch(pending = []) {
-  return [...pending].sort((a, b) => String(a.firstSeenAt ?? '').localeCompare(String(b.firstSeenAt ?? '')) || a.key.localeCompare(b.key)).slice(0, controlBatchMax);
+export function callBatch(pending = [], { failedKeys = {} } = {}) {
+  const failed = i => (failedKeys[i.key] ? 1 : 0);
+  return [...pending].sort((a, b) => failed(a) - failed(b) || String(a.firstSeenAt ?? '').localeCompare(String(b.firstSeenAt ?? '')) || a.key.localeCompare(b.key)).slice(0, controlBatchMax);
 }
 
-// Pure: may this round call Codex? Returns { call, reason, hash }.
+// Every batch whose call failed, not only the last one: with more than one batch of failed facts the
+// selection must not alternate between them and call again with nothing new.
+const failedKeep = 50;
+const failedHashes = state => new Set([...(state.failedBatches ?? []), ...(['error', 'invalid'].includes(state.last?.status) ? [state.last.hash] : [])]);
+const withFailed = (cur, hash, batch, at) => ({
+  failedBatches: [...(cur.failedBatches ?? []).filter(h => h !== hash), hash].slice(-failedKeep),
+  failedKeys: { ...(cur.failedKeys ?? {}), ...Object.fromEntries(batch.map(i => [i.key, at])) },
+});
+
+// Pure: may this round call Codex? `pending` is the batch one call would carry. Returns { call, reason, hash }.
 export function shouldCall(pending, { state = {}, date, window = { open: true }, nowMs = Date.now() } = {}) {
   if (!pending.length) return { call: false, reason: 'idle', hash: null };
   const hash = inputHash(pending);
   if (Date.parse(state.cooldownUntil ?? '') > nowMs) return { call: false, reason: 'cooldown', hash };
-  if (state.last?.hash === hash && ['error', 'invalid'].includes(state.last?.status)) return { call: false, reason: 'unchanged', hash };
+  if (failedHashes(state).has(hash)) return { call: false, reason: 'unchanged', hash };
   if (!window.open) return { call: false, reason: 'outside-hours', hash };
   const used = state.date === date ? Number(state.count) || 0 : 0;
   if (used >= controlDailyMax) return { call: false, reason: 'control-budget', hash };
@@ -319,7 +333,10 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     const write = patch => put(cur => ({ ...cur, ...patch }));
     const attempt = reconcileAttempt(state.attempt, { refund, nowMs, writer, log });
     const refundedNow = state.attempt?.status === 'refund-pending' && attempt?.status === 'refunded';
-    write({ pending, held, open, decided: trimDecided(decided), ...(attempt ? { attempt } : {}), ...(refundedNow ? giveBack(state, attempt) : {}) });
+    // A failed mark lives only as long as its fact is pending.
+    const pendingKeys = new Set(pending.map(i => i.key));
+    const failedKeys = Object.fromEntries(Object.entries(state.failedKeys ?? {}).filter(([k]) => pendingKeys.has(k)));
+    write({ pending, held, open, failedKeys, decided: trimDecided(decided), ...(attempt ? { attempt } : {}), ...(refundedNow ? giveBack(state, attempt) : {}) });
     // The budget and the attempt numbers are read again after that write, so a unit given back
     // just now is not spent again from the stale copy.
     Object.assign(state, readJson(path, {}));
@@ -328,8 +345,9 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     if (attempt && ['reserving', 'calling'].includes(attempt.status)) return { status: 'in-flight', hash: attempt.hash };
     if (attempt?.status === 'refund-pending') return { status: 'refund-pending', hash: attempt.hash, key: attempt.key };
     // One call carries at most controlBatchMax facts; the hash, the prompt and the answer are about
-    // that batch only. Facts outside it are untouched and wait for a later call.
-    const batch = callBatch(pending);
+    // that batch only. Facts outside it are untouched and wait for a later call. Facts of a failed
+    // call go last, so they never keep an unsent fact out of the batch (auto-4).
+    const batch = callBatch(pending, { failedKeys });
     const decision = shouldCall(batch, { state, date, window, nowMs });
     if (!decision.call) return { status: decision.reason, hash: decision.hash };
     const { hash } = decision;
@@ -342,7 +360,7 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     write({ attempts: Object.fromEntries([...Object.entries(state.attempts ?? {}).filter(([h]) => h !== hash), [hash, n]].slice(-50)), date, count: used + 1, attempt: { key, hash, n, status: 'reserving', at, date } });
     const finish = (status, extra = {}, patch = {}) => {
       const entry = { at, hash, attempt: n, status, items: batch.length, waiting: pending.length - batch.length, ...extra };
-      put(cur => ({ ...cur, ...patch, last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) }));
+      put(cur => ({ ...cur, ...patch, ...(['error', 'invalid'].includes(status) ? withFailed(cur, hash, batch, at) : {}), last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) }));
       return entry;
     };
     let counted = null;
@@ -442,7 +460,7 @@ if (isMain(import.meta.url)) {
     const facts = JSON.parse(readFileSync(0, 'utf8'));
     const state = readJson(controlPath(), {});
     const pending = mergePending(state.pending ?? [], controlInputs(facts), { decided: state.decided ?? {}, skip: Object.fromEntries((state.held ?? []).map(h => [h.item.key, true])) });
-    console.log(JSON.stringify({ capability: capability(), pending, decision: shouldCall(pending, { state, date: vnNow().date, window: nightWindow() }) }, null, 2));
+    console.log(JSON.stringify({ capability: capability(), pending, decision: shouldCall(callBatch(pending, { failedKeys: state.failedKeys ?? {} }), { state, date: vnNow().date, window: nightWindow() }) }, null, 2));
   } else {
     console.log(JSON.stringify({ capability: capability(), argvHash: argvHash(), state: readJson(controlPath(), {}) }, null, 2));
   }
