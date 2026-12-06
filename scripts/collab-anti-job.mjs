@@ -235,7 +235,7 @@ export function stepJob({ home = stateDir, lock = takeJobLock, ...rest }) {
   try { return stepLocked({ home, ...rest }); } finally { release(); }
 }
 
-function stepLocked({ transport, home, nowMs = Date.now(), git = trustedGit, preflight = preflightWorkspace, io, workspaceLock = takeWorkspaceLock }) {
+function stepLocked({ transport, home, nowMs = Date.now(), git = trustedGit, preflight = preflightWorkspace, io, workspaceLock = takeWorkspaceLock, guard = null }) {
   const job = readJob(home);
   if (job?.status === 'unreadable') return busy(heldReason(job));
   if (job?.status === 'opening') return recover(job, { git, home });
@@ -260,7 +260,16 @@ function stepLocked({ transport, home, nowMs = Date.now(), git = trustedGit, pre
   try { releaseWs = workspaceLock(job.dir); } catch { return drop(['worktree việc không còn']); }
   if (!releaseWs) return busy('worktree việc đang có tiến trình khác giữ');
   workspaceLocked = true;
-  try { return applyLocked({ job, checked, home, git, preflight, io, save, drop }); } finally { workspaceLocked = false; releaseWs(); }
+  try {
+    // A caller's last check right before the host writes (#1075 r1): e.g. it still holds the PR's claim
+    // and the PR head is still the job's base. Any reason, or a guard that throws, drops the job.
+    if (guard) {
+      let why;
+      try { why = guard(job); } catch { why = ['không kiểm được điều kiện trước khi áp']; }
+      if (!Array.isArray(why) || why.length) return drop(Array.isArray(why) ? why : ['không kiểm được điều kiện trước khi áp']);
+    }
+    return applyLocked({ job, checked, home, git, preflight, io, save, drop });
+  } finally { workspaceLocked = false; releaseWs(); }
 }
 
 function applyLocked({ job, checked, home, git, preflight, io, save, drop }) {
