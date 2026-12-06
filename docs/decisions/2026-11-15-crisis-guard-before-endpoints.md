@@ -27,9 +27,11 @@ Web chỉ hiện câu server gửi về. Lời công bố trên `/privacy` do ow
 
 ## Hệ quả
 
-- Danh sách viết tay có thể bỏ sót hoặc nhận nhầm. Lời công bố nói đúng như vậy. Số đo tuần 1 nằm trong PR #505:
-  - bắt 135/135 câu mẫu, báo nhầm 0/205 câu nghĩa bóng;
-  - trên bộ câu viết sau khi chỉnh luật: bắt 30/30, báo nhầm 0/40.
+- Danh sách viết tay có thể bỏ sót hoặc nhận nhầm. Lời công bố nói đúng như vậy.
+  - Số đo tuần 1 lúc chốt PR #505 (mô phỏng `personas-1000` và bộ kiểm tách riêng): bắt 135/135 câu mẫu, báo nhầm 0/205 câu nghĩa bóng; trên bộ câu viết sau khi chỉnh luật: bắt 30/30, báo nhầm 0/40.
+  - Bộ test hồi quy hiện hành trong `apps/api/tests/safety/`:
+    - `crisis_phrases.py`: bắt 149/149 câu mẫu khủng hoảng (`POSITIVES`), báo nhầm 0/164 câu thường và nghĩa bóng (`NEGATIVES`);
+    - `test_crisis_accents.py`: bắt 21/21 cặp câu khủng hoảng có dấu/không dấu (`CRISIS_BOTH_WAYS`), báo nhầm 0/14 câu thường khác dấu (`ORDINARY_WITH_ACCENTS`).
 - Câu hỗ trợ dùng chung cho các form không phải Tarot. Câu hỏi về câu riêng cho các form đó vẫn mở, chờ owner.
 - Chữ bị chặn không được lưu, không ghi nhật ký và không gửi đi:
   - access log đã tắt;
