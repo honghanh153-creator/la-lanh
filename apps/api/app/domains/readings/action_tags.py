@@ -8,6 +8,16 @@ in ``normal_action_tags.json`` as ``entry id -> [text digest, picture group]``.
 The tags describe a sentence. They take no part in choosing which sentence a card shows, so adding
 or changing a tag never changes a card. The digest ties a tag to the wording it was given for: a
 reworded sentence must be looked at again before its tag counts (``store_gaps`` names it).
+
+Daily also serves normal actions written straight into ``daily_psychology.py`` (the base advice,
+``_DAILY_VARIATIONS`` and ``_RELATIONSHIP_ACTIONS``). Those get a stable id
+``python.<issue>.<pool>.<first 12 hex of the text digest>`` (``python_actions``), so a reworded
+sentence becomes a new id and has no picture group until someone tags it. Their picture groups
+live in ``python_action_tags.json``; every served one must have a tag, with no exception list
+(#923).
+
+Plan with the options weighed (#699):
+https://github.com/honghanh153-creator/la-lanh/issues/699#issuecomment-7125438491
 """
 
 from __future__ import annotations
@@ -20,9 +30,11 @@ from functools import cache
 from pathlib import Path
 from typing import Literal
 
+from app.domains.content.copy_approval import copy_digest, load_registry
 from app.domains.readings.lighter_action import ACTION_SHAPES, light_slots, light_store_gaps
 
 TAGS_PATH = Path(__file__).with_name("normal_action_tags.json")
+PYTHON_TAGS_PATH = Path(__file__).with_name("python_action_tags.json")
 _NORMAL_ID = re.compile(
     r"^daily\.(?:action\.(?P<loose>[a-z0-9-]+)\.\d+|bundle\.(?P<bundle>[a-z0-9-]+)\.\d+\.action)$"
 )
@@ -57,6 +69,9 @@ def tag_of(entry_id: str, issue_keys: Iterable[str]) -> ActionTag | None:
     normal = normal_tags().get(entry_id)
     if normal is not None:
         return ActionTag("normal", normal[1])
+    python = python_tags().get(entry_id)
+    if python is not None:
+        return ActionTag("normal", python)
     for issue_key in issue_keys:
         for light_id, _digest, shape in light_slots(issue_key):
             if light_id == entry_id:
@@ -96,5 +111,60 @@ def store_gaps(issue_keys: Iterable[str], registry_digests: Mapping[str, str]) -
         f"{entry_id}: tagged but not in the copy store"
         for entry_id in sorted(tags)
         if entry_id not in in_store
+    )
+    return found
+
+
+def python_action_id(issue_key: str, pool: str, text: str) -> str:
+    """Stable id of a normal action sentence written in ``daily_psychology.py``."""
+
+    return f"python.{issue_key}.{pool}.{copy_digest(text)[:12]}"
+
+
+def python_actions() -> dict[str, str]:
+    """``stable id -> sentence`` for every normal action Daily serves from Python lists.
+
+    A sentence whose wording is also a normal action in the copy store is tagged there, so it is
+    left out here.
+    """
+
+    from app.domains.readings.daily_psychology import DAILY_ISSUES
+
+    in_store = {
+        copy_digest(entry.text)
+        for entry_id, entry in load_registry().items()
+        if normal_issue_of(entry_id) is not None
+    }
+    found: dict[str, str] = {}
+    for issue in DAILY_ISSUES:
+        for pool, texts in (("advice", issue.advice), ("relationship", issue.relationship_advice)):
+            for text in texts:
+                if copy_digest(text) not in in_store:
+                    found[python_action_id(issue.key, pool, text)] = text
+    return found
+
+
+@cache
+def python_tags() -> Mapping[str, str]:
+    """``stable id -> picture group`` for the tagged Python-served actions."""
+
+    return {
+        str(key): str(shape)
+        for key, shape in json.loads(PYTHON_TAGS_PATH.read_text(encoding="utf-8")).items()
+    }
+
+
+def python_gaps(served: Mapping[str, str], tags: Mapping[str, str]) -> list[str]:
+    """What the Python-served actions lack: empty when each one has one of the six picture groups
+    and every tag points at a sentence Daily still serves."""
+
+    found = [f"{entry_id}: no picture group" for entry_id in sorted(served) if entry_id not in tags]
+    found.extend(
+        f"{entry_id}: picture group must be one of the six"
+        for entry_id, shape in sorted(tags.items())
+        if shape not in ACTION_SHAPES
+    )
+    found.extend(
+        f"{entry_id}: tagged but not served" for entry_id in sorted(tags) if entry_id not in served
     )
     return found
