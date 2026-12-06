@@ -14,9 +14,10 @@ import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees }
 import { syncStatusLabels } from './collab-labels.mjs';
 import { deletionProblem, sizeProblem, withRepeatNote } from './collab-size.mjs';
 import { withFileLock } from './collab-lock.mjs';
-import { agentStatus, availableAgents, implementerOf, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
+import { agentStatus, antiHostBlocked, availableAgents, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
+import { failFamily, retryRounds, sweepTaskClock } from './collab-task-clock.mjs';
 import { afterDecision, disputeView, settleDisputes } from './collab-disagree.mjs';
 import { isMain } from './is-main.mjs';
 import { activeReservation, followHead, releaseReservation, reserve } from './collab-reservation.mjs';
@@ -402,7 +403,7 @@ export function tickLate({ time = () => vnNow(), nowMs = Date.now(), order = rea
   const w = nightWindow({ clock: () => time(), nowMs, order });
   return !w.open || (w.byOrder && w.deadlineMs - nowMs < orderStartReserveMs);
 }
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, anti = null } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -446,6 +447,12 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
     // under the host writer lock. A write that does not land (lease lost, lock busy) throws
     // StateWriteError and ends the round; nothing is written around the lock.
     const epoch = held.lease?.epoch ?? null;
+    // ACK-1 (owner-accepted unified plan 05.12, §4): every round, open or closed, sweeps the dispatched
+    // tasks: the actual recipient's pickup by 30 minutes and a useful artifact by 60. Each overdue stage
+    // is warned once and kept on the task record; nothing is reassigned and no claim is touched.
+    let clockWarnings = [];
+    try { const w = taskClock({ claims: claimsByPr(), nowMs: nowMs() }); clockWarnings = Array.isArray(w) ? w : []; } catch (error) { log(`task clock: ${clean(error.message, 200)}`); }
+    for (const w of clockWarnings) log(`task clock: ${w.text}`);
     const write = (path, mutate, fallback = day) => mustWrite(fencedWrite(path, mutate, { ...fence, epoch, fallback }), path);
     // #949 r5: a Codex run is counted by its caller (codex-review.mjs, codex-copy-review.mjs) before
     // the model is called, so the tick counts no run itself and never writes around the lease.
@@ -585,11 +592,27 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // stands, only the holder may be merged, from any area; a holder that left the queue or was
       // pushed to by someone else is released first.
       const waitingTurns = ['claude-check', 'codex-review', 'merge'];
+      // RETRY-1 (unified plan 05.12, §4): three failed rounds of one family stop the automatic check
+      // of this PR; a new commit, a new day or an ACK does not reset it (collab-task-clock.mjs).
+      // Codex r1 on #1066: read once per PR and tick, and applied before integration is reserved. A
+      // stopped PR is not checked, so it neither takes nor keeps the reservation: holding it would
+      // leave every other PR unsynced and refuse their merges for the whole window.
+      const stopSeen = new Map();
+      const retryStopped = t => {
+        if (t?.turn !== 'claude-check') return null;
+        if (!stopSeen.has(t.number)) {
+          let family = null;
+          try { family = rounds.stopped(t.number); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
+          stopSeen.set(t.number, family ?? null);
+        }
+        return stopSeen.get(t.number);
+      };
       let held = reservations.active(nowMs());
       if (held) {
         const t = live.find(x => x.number === held.pr);
         const why = !t ? 'không còn trong hàng' : !waitingTurns.includes(t.turn) ? `rời hàng (${t.turn})`
-          : t.head && t.head !== held.head ? 'head đổi ngoài tick' : null;
+          : t.head && t.head !== held.head ? 'head đổi ngoài tick'
+          : retryStopped(t) ? `ngắt tự thử (${retryStopped(t)})` : null;
         if (why) { reservations.release(held.pr, why); log(`reservation #${held.pr} released: ${why}`); held = null; }
         else work = [t, ...work.filter(x => x !== t)];
       }
@@ -628,7 +651,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       let front = held && live.find(x => x.number === held.pr && ['claude-check', 'codex-review'].includes(x.turn) && mayTouch(x.number).ok)?.number || null;
       // No new reservation from lastStartAt (23:35), or under an order too close to its end: nothing new starts, so nothing should wait.
       if (!held && !tickLate({ time: () => now, nowMs: nowMs(), order: orderNow() })) {
-        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok)) {
+        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok && !retryStopped(x))) {
           const r = reservations.reserve(t.number, t.head, { nowMs: nowMs(), tip: mergedNow.size ? liveTip(t.number) : t.tip });
           if (r.refused) { log(`reservation #${t.number} refused: ${r.refused}`); continue; }
           if (r.reservation?.pr === t.number) { front = t.number; log(`reservation #${t.number} until ${new Date(r.reservation.expiresAtMs).toISOString()}`); }
@@ -649,6 +672,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       };
       for (const t of work.filter(t => t.turn === 'claude-check')) {
         if (late() || checks >= checksPerTick || nowMs() - startedMs > drainMinutes * 60000) break;
+        if (retryStopped(t)) continue;
         const pre = preflight(t.number);
         if (pre?.status === 'FAIL') { recordPreflight(t.number, t.head, { ...pre, bodyHash: pre.bodyHash ?? t.bodyHash }); done.push({ pr: t.number, preflight: pre }); markRechecked(t, 'preflight'); continue; }
         if (checks > 0 && !heavyFree()) break;
@@ -660,6 +684,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         markRechecked(t, result?.status);
         if (result?.status === 'preflight') { recordPreflight(t.number, t.head, { status: 'FAIL', reasons: result.reasons ?? [], bodyHash: result.bodyHash ?? t.bodyHash }); checks -= 1; continue; }
         if (result?.status === 'PASS') checked.push(t);
+        if (result?.status === 'FAIL') {
+          let r = null;
+          try { r = rounds.record(t.number, failFamily(result), t.head); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
+          if (r?.newlyStopped) { log(`retry stopped #${t.number}: ${failFamily(result)} ${r.rounds} rounds`); done.push({ pr: t.number, retryStopped: { family: failFamily(result), rounds: r.rounds } }); }
+        }
         // ci-pending: this head's CI is still running; the next PR may already have its result.
         // synced: the front got a new head (CI runs on it); the PRs behind it still read their CI.
         // waiting: a PR behind the front is behind integration too; it is synced on its own turn.
@@ -754,10 +783,28 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // C6: live jobs are the claimed PRs; the unclaimed backlog does not take developer slots.
       // BT1 step 0 (#978): admittedQueue carries the drain of the open PRs that are left.
       const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()) });
+      // Anti review A/C (05.12): fix items split by their real writer; one queue file, one view each.
+      const fixes = partitionFixes(leftTurns.filter(t => t.turn === 'claude-fix'), left);
+      const brief = t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason, writer: t.writer });
+      // Anti review C: at most one Anti fix goes through Anti's own job path per round
+      // (collab-anti-dispatch.mjs). DEFAULT OFF; the result names each gate still missing.
+      let antiResult = null;
+      if (anti) {
+        // Anti interim review of 70acc3a0 (P1-B): no new job once the night window is closing, and the
+        // coordinator epoch is checked at every boundary, so a tick that lost its lease changes nothing.
+        try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null, late: late(), epoch, ...(fence.lease ? { lease: fence.lease } : {}) }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
+      }
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
-        at: new Date().toISOString(), plan: plan.state, area, items: leftTurns.filter(t => t.turn === 'claude-fix' && mayTouch(t.number, autopilotSession).ok),
+        at: new Date().toISOString(), plan: plan.state, area, items: fixes.claude.filter(t => mayTouch(t.number, autopilotSession).ok),
+        // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
+        // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
+        writers: {
+          anti: { items: fixes.anti.map(brief), blocked: fixes.anti.length ? antiHostBlocked : null, dispatch: antiResult ?? { status: 'off' } },
+          codex: { items: fixes.codex.map(brief) },
+          unknown: { items: fixes.unknown.map(brief), held: 'không rõ agent thực hiện (dòng "Agent thực hiện" và nhánh agent/<tên>/ phải khớp): giữ, không giao Claude' },
+        },
         claimed: Object.entries(claimsByPr()).map(([n, c]) => ({ pr: Number(n), session: c?.session ?? null, since: c?.at ?? null })),
         // Plan top-up (owner 31.10.2026), WIP 1 + 1 since 12.11: Claude opens the next backlog task
         // only when nothing is in progress and review has room, and never from lastStartAt on.
@@ -768,6 +815,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         topUpLanes: buffer.topUpLanes, lanes: buffer.lanes,
         // BT1 step 0: while the open queue drains, every top-up above is already off; the state says why.
         drain: buffer.drain ?? null,
+        // ACK-1 / RETRY-1: this round's new overdue warnings and the PRs whose auto check is stopped.
+        taskClock: clockWarnings,
+        retryStopped: leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f }] : []; }),
         idleRuns,
       }), {});
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {

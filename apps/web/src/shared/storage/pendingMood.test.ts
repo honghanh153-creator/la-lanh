@@ -6,6 +6,7 @@ import {
   captureMoodIntent,
   clearPendingMood,
   keepPendingMood,
+  peekPendingMood,
   PENDING_MOOD_KEY,
   PENDING_MOOD_TTL_MS,
   prunePendingMood,
@@ -98,6 +99,34 @@ describe("pending mood retry (P04)", () => {
     keepPendingMood("n", "calm", captureMoodIntent());
     prunePendingMood();
     expect(stored()?.mood).toBe("calm"); // a live entry stays
+  });
+
+  it("peek gives the same answer as take and leaves the entry in place (#674)", () => {
+    const first = captureMoodIntent();
+    keepPendingMood("note-a", "calm", first);
+    const before = localStorage.getItem(PENDING_MOOD_KEY);
+    const seen = peekPendingMood("note-a", isMood);
+    expect(seen).toMatchObject({ mood: "calm", intent: { savedAt: first.savedAt, sessionEpoch: "epoch-a" } });
+    expect(peekPendingMood("note-a", isMood)?.mood).toBe("calm");
+    expect(localStorage.getItem(PENDING_MOOD_KEY)).toBe(before);
+    // Another note, a mood this app does not know, another session: nothing to show, nothing removed.
+    expect(peekPendingMood("note-b", isMood)).toBeNull();
+    expect(peekPendingMood("note-a", (value): value is "tired" => value === "tired")).toBeNull();
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-b");
+    expect(peekPendingMood("note-a", isMood)).toBeNull();
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+    expect(localStorage.getItem(PENDING_MOOD_KEY)).toBe(before);
+    // A later pick was accepted meanwhile (another tab): the stored one is not shown.
+    vi.advanceTimersByTime(1000);
+    localStorage.setItem("la-lanh-pending-mood-ack-v1", JSON.stringify({ session_epoch: "epoch-a", note_id: "note-a", acked_at: Date.now() }));
+    expect(peekPendingMood("note-a", isMood)).toBeNull();
+    localStorage.removeItem("la-lanh-pending-mood-ack-v1");
+    // Past the first-capture deadline it is not shown either.
+    vi.advanceTimersByTime(PENDING_MOOD_TTL_MS);
+    expect(peekPendingMood("note-a", isMood)).toBeNull();
+    // Take still removes it, as before.
+    expect(takePendingMood("note-a", isMood)).toBeNull();
+    expect(stored()).toBeNull();
   });
 
   it("does not keep a mood without a session", () => {
