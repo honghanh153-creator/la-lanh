@@ -202,6 +202,43 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 
 `--tick`: chỉ làm việc trong **nhóm ưu tiên đang mở**: nhóm sớm nhất còn việc cho máy (author check, Codex review, merge). PR đang chờ Claude sửa không chặn máy; Claude vẫn sửa theo thứ tự nhóm (sửa 31.10.2026 sau 2 giờ đứng yên): PR quy trình trước, rồi content xong hết mới tới privacy, rồi tính năng mới. Tối đa 2 lượt Codex và 2 merge mỗi lần; giờ được đọc lại trước mỗi việc nên không bắt đầu việc mới từ 23:35 (trước 14.11.2026 là 23:30). Lượt Claude ghi vào `~/.cache/la-lanh-collab/claude-queue.json` cho autopilot.
 
+**Lượt Codex điều phối ngắn (kế hoạch 7 ngày owner duyệt 05.12.2026, bước 2; `collab-codex-control.mjs`).** Codex là đầu kiểm soát duy nhất, nhưng không chạy thành một luồng chat dài. Mỗi lượt tick, máy gom các việc cần quyết của lượt đó, mỗi việc chỉ ghi bằng mã:
+- giai đoạn quá hạn mới của đồng hồ việc;
+- PR bị ngắt tự thử;
+- làn 7 tuần đang trống.
+
+**Mặc định TẮT.** Phần này chỉ bật khi có biên nhận kiểm năng lực `state/codex-control-capability.json`. Biên nhận phải ghi đúng: hash argv, phiên bản Codex, đường dẫn và sha256 của tệp chạy Codex, và `toolRegistryProof: true`. Chưa có biên nhận thì không đếm lượt và không gọi Codex, nhưng việc chờ vẫn được ghi lại: cảnh báo thấy lúc đang TẮT vẫn còn khi bật. `--disable` và `features list` không chứng minh được công cụ nào thật sự dùng được; `unified_exec` vẫn hiện bật. Vì vậy biên nhận phải đến từ một lần kiểm năng lực riêng, thống nhất với Codex điều phối trước khi bật. PR này không ghi biên nhận và không gọi model.
+
+**Khi đã bật, mỗi lần chạy bị khóa:**
+- bỏ qua config và rules của người dùng;
+- tắt mọi nhóm công cụ: shell, exec, apps, plugins, MCP, trình duyệt, computer use, hooks, multi-agent, ảnh;
+- `shell_environment_policy.inherit="none"`;
+- môi trường chỉ gồm PATH, HOME, LANG, CODEX_HOME;
+- thư mục làm việc rỗng; chỉ đọc; `--ephemeral`.
+
+**Việc chờ:** mỗi việc gắn thế hệ (giờ giao việc, head/base của PR, ngày).
+- Cảnh báo chỉ báo một lần thì được giữ tới khi có quyết định.
+- Việc còn đúng (PR bị ngắt, làn trống) bị bỏ khi không còn đúng nữa.
+- Head mới là việc mới. Tổng số vòng thử lại không reset.
+
+**Khi nào gọi Codex:**
+- Không có việc chờ thì không gọi.
+- Cùng bộ việc chờ mà lần trước gọi lỗi thì không gọi lại.
+- Chỉ gọi trong giờ R9.
+- Tối đa `controlDailyMax` = 12 lượt/ngày, tính vào trần R8 qua `countCodexRun`, nên không lấn lượt review. Lượt bị trừ cùng lúc ghi giữ chỗ, trước khi sổ chuẩn đếm, nên tiến trình chết ở bất cứ điểm nào sau đó (kể cả giữa lúc sổ đã đếm và lần ghi kế tiếp) vẫn tính. Chỉ khi sổ trả lời là không đếm, hoặc trả lượt thành công, mới được trả lại một đơn vị của đúng ngày đó; đếm bị lỗi (không rõ) thì giữ là đã tiêu. Sang ngày mới thì có 12 lượt mới.
+
+**Hết lượt nhà cung cấp** chỉ được nhận khi đủ ba điều: mã thoát khác 0, stderr báo giới hạn, và chưa có câu trả lời. Khi đó máy trả lại lượt đếm, giữ việc chờ, và không gọi lại tới giờ hết hạn (mặc định 30 phút). Lỗi schema, hay chữ "quota" trong câu trả lời, vẫn tính lượt.
+
+**Mỗi lần gọi mang tối đa 20 việc**, việc cũ trước; phần còn lại chờ lần gọi sau. Lần gọi lỗi hoặc trả lời hỏng không chặn việc phía sau: việc chưa gửi lần nào đi trước, việc đã nằm trong lần gọi lỗi xếp sau. Sau một lần gọi lỗi, nếu mọi việc trong lần gọi kế đều đã nằm trong lần gọi lỗi thì không gọi, kể cả khi tổ hợp việc đổi (vd một PR hết kẹt và rời hàng). Có việc mới, hoặc Codex đã trả lời lại được, thì phần còn lại đi tiếp: một câu trả lời hợp lệ xóa lịch sử lỗi, kể cả khi nó chỉ trả lời một phần; lỗi mới thì ghi lại từ đầu.
+
+**Mỗi lần gọi là một lượt thử có khóa riêng** `control:<ngày>:<hash>:<n>`. Sổ đếm chuẩn giữ mọi khóa đã đếm, kể cả khóa đã trả lượt, nên lần gọi lại sau khi hết lượt phải dùng khóa mới. Lượt thử được ghi trước khi đếm và sau mỗi bước:
+- Trả lượt chưa thành công thì giữ trạng thái `refund-pending`, thử lại ở lượt sau, và không báo là đã trả. Khi còn một lượt đang chờ trả thì không bắt đầu lượt mới, kể cả khi đã qua thời gian chờ; khóa và đường dẫn sổ của lượt đó được giữ nguyên tới khi trả xong.
+- Lần gọi bị dừng giữa chừng được coi là đang chạy cho tới khi hết giờ, sau đó là `abandoned` và vẫn tính lượt.
+
+**Kiểm lại trước khi dùng:** quyết định cho PR đã đổi head, hoặc cho việc đã được giao lại, bị đánh dấu cũ và không đưa ra. Không đọc được trạng thái để kiểm thì cũng coi là cũ.
+
+Quyết định chỉ là một trong năm loại: chờ, nhắc người nhận, xin kiểm bàn giao, giữ ngắt, việc cho owner. Quyết định được ghi vào `state/codex-control.json` và `claude-queue.json` (`control`, `delivered: false`). Quyết định chưa giao được giữ riêng (`open`, mỗi ref một quyết định mới nhất, ghim theo thế hệ của việc, tối đa một ngày), không mất khi lượt sau lỗi hay quyết định việc khác. Mỗi lượt kiểm lại: head đã đổi hoặc việc đã xong thì bỏ; không đọc được thì giữ (`held`) để kiểm lại ở lượt sau, không coi là đã quyết và không gọi model lại chỉ vì đọc lỗi. Một việc được giao lại (thế hệ mới) thay thế cảnh báo cũ cùng ref. Trong cùng một lần giao, cảnh báo ở mốc sau (chưa có kết quả, 60 phút) thay cảnh báo ở mốc trước (chưa nhận, 30 phút), theo thứ tự mốc của đồng hồ việc. Mỗi lần gọi chỉ mang tối đa 20 việc (bằng số quyết định một câu trả lời chứa được), việc cũ đi trước; việc Codex chưa trả lời thì vẫn là việc chờ và được gửi lại, chỉ việc đã có quyết định hoặc đã kiểm là hết hiệu lực mới rời danh sách chờ. Cảnh báo quá hạn chỉ phát một lần, nên tick ghi nó vào việc chờ ngay sau khi quét đồng hồ, trước cổng plan (chỉ ghi, không gọi model): plan đang lập, đang chờ, đang giữ hay đã đóng thì cảnh báo vẫn còn khi plan mở. Mọi lần ghi trạng thái điều phối đi qua `fencedWrite` dưới khóa writer: lượt đã mất lease thì không ghi gì (kể cả việc chờ, lượt thử, lượt trả), và lượt gọi mất lease trong lúc chờ model dừng ngay sau khi model trả, trước mọi kết quả; việc chờ, lượt thử và đơn vị đã tiêu giữ nguyên cho bên giữ lease mới; khi khung đêm sắp đóng (`tickLate`) tick không gọi mới. **Chưa có bên nào đưa quyết định tới người nhận**, nên đây chưa phải vận hành "chat đóng vẫn có người nhận trong 30 phút". Máy không tự merge, gỡ nhãn, chuyển claim hay giao lại việc theo quyết định này; bàn giao vẫn cần bằng chứng LEASE-1.
+
 Mỗi lúc chỉ một review chạy (khóa `review.lock`), vì mọi review dùng chung clone; review thứ hai trả `busy` và chờ lượt sau. Author check mới nhất cho head quyết định (FAIL sau PASS thì chặn). Khi `collab/integration` đi tiếp, PASS cũ hết hiệu lực và PR quay lại author check; APPROVE cũ chỉ hết hiệu lực khi base đổi trên file của PR (§4.2).
 
 ## 5. An toàn
