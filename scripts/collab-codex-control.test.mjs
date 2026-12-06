@@ -595,3 +595,26 @@ test('CTRL-1 probe 06.12: once every pending fact has been in a failed call, a s
   assert.equal(go({}, f, { path, nowMs: t0 + 30e5 }).status, 'ok');
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).pending.length, 0);
 });
+
+test('CTRL-1 independent 06.12: a healthy partial answer ends the failure history, so a fact held by an old failed batch is sent again; a new failure is deduplicated again', () => {
+  for (const kind of ['error', 'invalid']) {
+    const path = fresh();
+    const f = fakes();
+    const sent = [];
+    const refsOf = prompt => [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]);
+    const failing = prompt => { sent.push(refsOf(prompt)); return kind === 'error' ? { status: 'error', error: 'synthetic' } : { status: 'ok', out: { decisions: [] } }; };
+    const only = ref => prompt => { sent.push(refsOf(prompt)); return { status: 'ok', out: { decisions: [{ ref, action: 'wait', reason: 'Chờ thêm.' }] } }; };
+    assert.equal(go(own('RA'), { ...f, codex: failing }, { path }).status, kind);
+    // A new fact: the call carries both; Codex answers only the new one.
+    const second = go(own('RB'), { ...f, codex: only('task:RB') }, { path, nowMs: t0 + 6e4 });
+    assert.deepEqual([second.status, second.unanswered], ['ok', 1], kind);
+    // Nothing new, Codex healthy: the unanswered fact goes again, even though its old batch failed.
+    const third = go({}, { ...f, codex: only('task:RA') }, { path, nowMs: t0 + 12e4 });
+    assert.equal(third.status, 'ok', `${kind}: ${JSON.stringify(third)}`);
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending, []);
+    // A later fact fails twice in a row: sent once, then held, not retried on every round.
+    assert.equal(go(own('RC'), { ...f, codex: failing }, { path, nowMs: t0 + 18e4 }).status, kind);
+    assert.equal(go({}, { ...f, codex: failing }, { path, nowMs: t0 + 24e4 }).status, 'unchanged');
+    assert.deepEqual(sent.map(s => s.join(',')), ['task:RA', 'task:RB,task:RA', 'task:RA', 'task:RC'], kind);
+  }
+});

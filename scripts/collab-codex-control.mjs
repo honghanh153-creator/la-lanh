@@ -366,7 +366,10 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     write({ attempts: Object.fromEntries([...Object.entries(state.attempts ?? {}).filter(([h]) => h !== hash), [hash, n]].slice(-50)), date, count: used + 1, attempt: { key, hash, n, status: 'reserving', at, date } });
     const finish = (status, extra = {}, patch = {}) => {
       const entry = { at, hash, attempt: n, status, items: batch.length, waiting: pending.length - batch.length, ...extra };
-      put(cur => ({ ...cur, ...patch, ...(['error', 'invalid'].includes(status) ? withFailed(cur, hash, batch, at) : {}), last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) }));
+      // A valid answer ends the failure history (independent check of 8254c592): Codex answers again,
+      // so facts held back by an earlier failed batch may go once more. A new failure records it again,
+      // so repeated failures stay deduplicated. A provider limit neither records nor clears it.
+      put(cur => ({ ...cur, ...patch, ...(['error', 'invalid'].includes(status) ? withFailed(cur, hash, batch, at) : status === 'ok' ? { failedBatches: [], failedKeys: {} } : {}), last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) }));
       return entry;
     };
     let counted = null;
