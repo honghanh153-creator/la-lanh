@@ -575,3 +575,23 @@ test('CTRL-1 auto-3 (3): persistOnly keeps a one-shot warning as pending with no
   go(overdue, f, { path, nowMs: t0 + 240000, persistOnly: true });
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending, [], 'a decided warning does not come back');
 });
+
+test('CTRL-1 probe 06.12: once every pending fact has been in a failed call, a standing fact that goes away starts no call; a new fact or a healthy answer still moves the rest', () => {
+  const path = fresh();
+  const f = fakes();
+  const sent = [];
+  const refsOf = prompt => [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]);
+  const failing = { ...f, codex: prompt => { sent.push(refsOf(prompt)); return { status: 'error', error: 'synthetic' }; } };
+  const many = { clockWarnings: Array.from({ length: 21 }, (_, n) => ({ ...overdue.clockWarnings[0], id: `S${String(n).padStart(2, '0')}` })) };
+  assert.equal(go({ ...many, ...stopped() }, failing, { path }).status, 'error');
+  assert.equal(go(stopped(), failing, { path, nowMs: t0 + 6e5 }).status, 'error');
+  assert.equal(go(stopped(), failing, { path, nowMs: t0 + 12e5 }).status, 'unchanged');
+  // The PR is no longer stuck: its standing fact leaves and the batch shifts. Nothing new: no call.
+  assert.equal(go({}, failing, { path, nowMs: t0 + 18e5 }).status, 'unchanged');
+  assert.equal(sent.length, 2, 'no call with nothing new');
+  // A new fact still opens a call, and once Codex answers the failed rest follows.
+  const first = go(own('S99'), f, { path, nowMs: t0 + 24e5 });
+  assert.deepEqual([first.status, first.waiting], ['ok', 2]);
+  assert.equal(go({}, f, { path, nowMs: t0 + 30e5 }).status, 'ok');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).pending.length, 0);
+});

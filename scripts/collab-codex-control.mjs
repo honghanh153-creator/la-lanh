@@ -185,6 +185,12 @@ export function shouldCall(pending, { state = {}, date, window = { open: true },
   const hash = inputHash(pending);
   if (Date.parse(state.cooldownUntil ?? '') > nowMs) return { call: false, reason: 'cooldown', hash };
   if (failedHashes(state).has(hash)) return { call: false, reason: 'unchanged', hash };
+  // Claude probe on 6e975f26: after a failed call, a batch made only of facts that were already in a
+  // failed call carries nothing new, whatever its hash. A standing fact that goes away shifts the
+  // batch to a new combination of the same failed facts; that is not a reason to call again. After a
+  // successful call the remaining failed facts may go (the provider answers again).
+  const failedKeys = state.failedKeys ?? {};
+  if (['error', 'invalid'].includes(state.last?.status) && pending.every(i => failedKeys[i.key])) return { call: false, reason: 'unchanged', hash };
   if (!window.open) return { call: false, reason: 'outside-hours', hash };
   const used = state.date === date ? Number(state.count) || 0 : 0;
   if (used >= controlDailyMax) return { call: false, reason: 'control-budget', hash };
