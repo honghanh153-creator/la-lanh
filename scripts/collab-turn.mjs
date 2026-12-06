@@ -453,6 +453,14 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
     let clockWarnings = [];
     try { const w = taskClock({ claims: claimsByPr(), nowMs: nowMs() }); clockWarnings = Array.isArray(w) ? w : []; } catch (error) { log(`task clock: ${clean(error.message, 200)}`); }
     for (const w of clockWarnings) log(`task clock: ${w.text}`);
+    // Codex auto-2/3 on #1073: the clock warns each stage once, and the control step runs only after
+    // the plan gate. A warning first seen on a round that leaves early (plan being made, waiting, held,
+    // closed, or any later early return) is handed to the control step here, record-only: it is kept
+    // as pending, and no model call starts. The open round sends it.
+    if (control && clockWarnings.length) {
+      try { control({ clockWarnings }, { nowMs: nowMs(), log, persistOnly: true, writer: { waitMs: 20000, ...fence, epoch } }); }
+      catch (error) { log(`codex control (giữ cảnh báo): ${clean(error.message, 200)}`); }
+    }
     const write = (path, mutate, fallback = day) => mustWrite(fencedWrite(path, mutate, { ...fence, epoch, fallback }), path);
     // #949 r5: a Codex run is counted by its caller (codex-review.mjs, codex-copy-review.mjs) before
     // the model is called, so the tick counts no run itself and never writes around the lease.

@@ -3469,6 +3469,49 @@ test('CTRL-1 caller: the tick hands the round\'s facts to the control step once 
   } finally { rmSync(taskClockPath(), { force: true }); }
 });
 
+// Codex auto-2/3 on #1073 (finding 3): the clock warns once; a round that leaves before the control
+// step (plan being made, held by the owner, closed) must still keep the warning for the open round.
+test('CTRL-1 caller (auto-3): a warning first seen while the plan is being made, held or closed is kept without a model call and sent when the plan opens', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const { runControl } = await import('./collab-codex-control.mjs');
+  const cases = [
+    ['plan-made', '2026-11-23', { hour: 8, minute: 52 }, () => []],
+    ['held', '2026-11-24', { hour: 11, minute: 5 }, date => [{ authorAssociation: 'OWNER', createdAt: `${date}T01:50:00Z`, body: `${trust.agentMarker} daily-plan date=${date} -->` }, { authorAssociation: 'OWNER', createdAt: `${date}T02:10:00Z`, body: 'Giữ' }]],
+    ['closed', '2026-11-25', { hour: 2, minute: 5 }, () => []],
+  ];
+  for (const [state, date, at, start] of cases) {
+    const id = `CQ-${state}`;
+    const path = join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+    const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+    trust.writeJson(taskClockPath(), { tasks: { [id]: { recipient: 'writer-1', dispatchedAt, pr: 393, events: [], warned: {} } } });
+    const codexCalls = [];
+    const calls = [];
+    const control = (facts, o) => { calls.push(Boolean(o.persistOnly)); return runControl(facts, { ...o, path, window: { open: true }, gate: () => ({ on: true }),
+      count: () => ({ status: 'counted', path: 'x' }), refund: () => ({}),
+      codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [{ ref: `task:${id}`, action: 'nudge', reason: 'Cần commit đầu.' }] } }; } }); };
+    const open = [pr({ number: 393, comments: [check(A)] })];
+    const comments = start(date);
+    const gh = { ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments },
+      comment: (kind, number, body) => { trust.assertAgentBody(body); comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:50:00Z`, body }); } };
+    try {
+      rmSync(leasePath(), { force: true });
+      const early = tick({ gh, now: { date, ...at }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+      assert.equal(early.status, state, `${state}: the round leaves at the plan gate`);
+      assert.deepEqual(calls, [true], `${state}: the only control call is the record-only one`);
+      assert.equal(codexCalls.length, 0, `${state}: no model call before the plan is open`);
+      assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending.map(i => i.ref), [`task:${id}`], `${state}: the warning is pending`);
+      assert.ok(JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks[id].warned.pickup, 'the clock will not warn this stage again');
+      // The plan is open on the next round: the clock gives no new warning, the kept one is sent.
+      rmSync(leasePath(), { force: true });
+      const later = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+      assert.equal(later.status, 'ran', JSON.stringify(later));
+      assert.equal(codexCalls.length, 1, `${state}: sent once the plan is open`);
+      assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control.decisions.map(d => d.ref), [`task:${id}`]);
+    } finally { rmSync(taskClockPath(), { force: true }); }
+  }
+});
+
 test('CTRL-1 caller (Anti P2): once the night window is closing the tick hands the control step a closed window; in the day it does not', async () => {
   const { leasePath } = await import('./collab-agents.mjs');
   const date = '2026-11-19';

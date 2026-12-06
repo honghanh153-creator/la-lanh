@@ -6,7 +6,7 @@ import { addDispatch, sweepTaskClock, taskClockPath } from './collab-task-clock.
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { argvHash, callCodex, capability, codexBin, classifyRun, controlArgs, controlDailyMax, controlEnv, controlInputs, disabledFeatures, latestDecisions, renderPrompt, runControl, validDecisions } from './collab-codex-control.mjs';
+import { argvHash, callCodex, callBatch, capability, codexBin, classifyRun, controlArgs, controlBatchMax, controlDailyMax, controlEnv, controlInputs, disabledFeatures, latestDecisions, mergePending, newestPerRef, overdueStages, renderPrompt, runControl, validDecisions } from './collab-codex-control.mjs';
 
 const t0 = Date.parse('2026-12-06T03:00:00Z');
 const date = '2026-12-06';
@@ -423,4 +423,112 @@ test('CTRL-1 Anti P2 (fence, STATE1): a tick that loses the lease during the mod
   go(overdue, fakes(), { path: p3 });
   assert.equal(latestDecisions({ path: p3, nowMs: t0 + 1, ...live }).length, 1);
   assert.equal(latestDecisions({ path: p3, nowMs: t0 + 1, headOf: live.headOf, taskOf: () => ({ dispatchedAt, status: 'done' }) }).length, 0);
+});
+
+// Codex auto-2 and auto-3 on #1073: three P1.
+test('CTRL-1 auto-3 (1): a partial reply retires only the answered fact; the unanswered one stays pending and is sent again; a held fact without a decision goes back to pending', () => {
+  const path = fresh();
+  const two = { clockWarnings: [overdue.clockWarnings[0], { ...overdue.clockWarnings[0], id: 'T2' }] };
+  const prompts = [];
+  let answer = ['task:T1'];
+  const f = { ...fakes(), codex: prompt => { prompts.push(prompt); return { status: 'ok', out: { decisions: answer.map(ref => ({ ref, action: 'nudge', reason: 'Cần commit đầu.' })) } }; } };
+  const first = go(two, f, { path });
+  assert.deepEqual([first.status, first.decisions.map(d => d.ref), first.unanswered], ['ok', ['task:T1'], 1]);
+  const st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual(st.pending.map(i => i.ref), ['task:T2'], 'the unanswered fact is still pending');
+  assert.deepEqual(Object.keys(st.decided), [`task:T1@${dispatchedAt}#pickup`], 'only the answered fact is decided');
+  answer = ['task:T2'];
+  const second = go({}, f, { path, nowMs: t0 + 600000 });
+  assert.deepEqual([second.status, second.decisions.map(d => d.ref)], ['ok', ['task:T2']]);
+  assert.ok(prompts[1].includes('task:T2') && !prompts[1].includes('task:T1'), 'only the unanswered fact is sent again');
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending, []);
+  assert.deepEqual(second.latest.map(d => d.ref).sort(), ['task:T1', 'task:T2']);
+  // An unanswered fact whose re-check fails is not held and not decided: it stays pending.
+  const p2 = fresh();
+  answer = ['task:T1'];
+  const unread = go(two, { ...f, taskOf: id => { if (id === 'T2') throw new Error('io'); return { dispatchedAt, status: 'open' }; } }, { path: p2 });
+  const s2 = JSON.parse(readFileSync(p2, 'utf8'));
+  assert.deepEqual([unread.held, s2.held.length, s2.pending.map(i => i.ref)], [0, 0, ['task:T2']]);
+  // An unanswered fact confirmed obsolete (task done) retires without a decision.
+  const p3 = fresh();
+  go(two, { ...f, taskOf: id => ({ dispatchedAt, status: id === 'T2' ? 'done' : 'open' }) }, { path: p3 });
+  const s3 = JSON.parse(readFileSync(p3, 'utf8'));
+  assert.deepEqual([s3.pending, Object.keys(s3.decided).length], [[], 2]);
+  // A held record without a decision (state written before this fix) goes back to pending, not to decided.
+  const p4 = fresh();
+  const [item] = controlInputs(own('LEG-1'), { date });
+  writeFileSync(p4, JSON.stringify({ held: [{ item: { ...item, firstSeenAt: new Date(t0).toISOString() }, decision: null, at: new Date(t0).toISOString() }], pending: [] }));
+  const back = go({}, { ...f, gate: () => ({ on: false }) }, { path: p4, nowMs: t0 + 60000 });
+  const s4 = JSON.parse(readFileSync(p4, 'utf8'));
+  assert.deepEqual([back.pending, s4.held.length, s4.pending.map(i => i.ref), Object.keys(s4.decided ?? {})], [1, 0, ['task:LEG-1'], []]);
+});
+
+test('CTRL-1 auto-3 (1): a call carries at most 20 facts, the oldest first; 21 facts are never recorded as 21 decided; the rest goes in the next call', () => {
+  const path = fresh();
+  const ids = Array.from({ length: 21 }, (_, n) => `B${String(n).padStart(2, '0')}`);
+  const many = { clockWarnings: ids.map(id => ({ ...overdue.clockWarnings[0], id })) };
+  const f = fakes();
+  const first = go(many, f, { path });
+  assert.equal(controlBatchMax, 20);
+  assert.deepEqual([first.status, first.decisions.length, first.waiting], ['ok', 20, 1]);
+  assert.equal((f.calls.codex[0].match(/"ref":/g) ?? []).length, 20, 'the prompt carries 20 facts');
+  const st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual([Object.keys(st.decided).length, st.pending.map(i => i.ref)], [20, ['task:B20']], 'the 21st is pending, not decided');
+  const second = go({}, f, { path, nowMs: t0 + 600000 });
+  assert.deepEqual([second.status, second.decisions.map(d => d.ref)], ['ok', ['task:B20']]);
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).pending.length, 0);
+  // The batch is the oldest facts, whatever their keys.
+  const old = { ...controlInputs(own('ZZ'), { date })[0], firstSeenAt: '2026-12-06T01:00:00.000Z' };
+  const young = Array.from({ length: 20 }, (_, n) => ({ ...controlInputs(own(`A${String(n).padStart(2, '0')}`), { date })[0], firstSeenAt: '2026-12-06T02:00:00.000Z' }));
+  assert.equal(callBatch([...young, old])[0].ref, 'task:ZZ');
+  assert.equal(callBatch([...young, old]).length, 20);
+});
+
+test('CTRL-1 auto-3 (2): inside one dispatch the artifact warning replaces the pickup warning, also while OFF; turning on sends the escalation', () => {
+  assert.deepEqual(overdueStages, ['pickup', 'artifact']);
+  const pickup = overdue.clockWarnings[0];
+  const artifact = { ...pickup, stage: 'artifact' };
+  const [p] = controlInputs({ clockWarnings: [pickup] }, { date });
+  const [a] = controlInputs({ clockWarnings: [artifact] }, { date });
+  assert.ok(p.key > a.key, 'the spelling of the keys would keep pickup');
+  assert.deepEqual(newestPerRef([p, a]).map(i => i.stage), ['artifact']);
+  assert.deepEqual(newestPerRef([a, p]).map(i => i.stage), ['artifact']);
+  assert.deepEqual(mergePending([{ ...p, firstSeenAt: new Date(t0).toISOString() }], [a], { nowMs: t0 + 30 * 60000 }).map(i => i.stage), ['artifact']);
+  // A newer dispatch still wins over a later stage of the old one.
+  const gen2 = { ...controlInputs({ clockWarnings: [{ ...pickup, dispatchedAt: '2026-12-06T02:50:00.000Z' }] }, { date })[0] };
+  assert.deepEqual(newestPerRef([a, gen2]).map(i => i.dispatchedAt), ['2026-12-06T02:50:00.000Z']);
+  // Through runControl: minute 31 pickup and minute 61 artifact while OFF, then ON.
+  const path = fresh();
+  const f = fakes();
+  const off = { ...f, gate: () => ({ on: false }) };
+  go({ clockWarnings: [pickup] }, off, { path, nowMs: t0 });
+  go({ clockWarnings: [artifact] }, off, { path, nowMs: t0 + 30 * 60000 });
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending.map(i => i.stage), ['artifact'], 'the escalation is what stays pending');
+  const r = go({}, f, { path, nowMs: t0 + 40 * 60000 });
+  assert.deepEqual([r.status, r.decisions.map(d => d.key)], ['ok', [`task:T1@${dispatchedAt}#artifact`]]);
+  assert.ok(f.calls.codex[0].includes('"stage": "artifact"') && !f.calls.codex[0].includes('"stage": "pickup"'));
+  // ON all along: pickup decided at minute 31; the artifact warning at minute 61 is a new fact and replaces the open decision.
+  const p2 = fresh();
+  const g = fakes();
+  go({ clockWarnings: [pickup] }, g, { path: p2, nowMs: t0 });
+  const later = go({ clockWarnings: [artifact] }, g, { path: p2, nowMs: t0 + 30 * 60000 });
+  assert.deepEqual([later.status, later.latest.map(d => d.key)], ['ok', [`task:T1@${dispatchedAt}#artifact`]]);
+});
+
+test('CTRL-1 auto-3 (3): persistOnly keeps a one-shot warning as pending with no gate, count, model call or live read, and leaves standing facts and decisions alone', () => {
+  const path = fresh();
+  const f = fakes();
+  const idle = { lanes: { plan7w: { inProgress: 0, inReview: 0 } } };
+  go(idle, { ...f, gate: () => ({ on: false }) }, { path });
+  const boom = () => { throw new Error('no read on this path'); };
+  const kept = go(overdue, { ...f, gate: boom, headOf: boom, taskOf: boom }, { path, nowMs: t0 + 60000, persistOnly: true });
+  assert.deepEqual([kept.status, kept.pending, 'latest' in kept], ['kept', 2, false]);
+  assert.deepEqual([f.calls.codex.length, f.calls.count.length], [0, 0]);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending.map(i => i.kind).sort(), ['overdue', 'plan-lane-idle'], 'the standing fact is not dropped by a warnings-only call');
+  go(overdue, { ...f, gate: boom, headOf: boom, taskOf: boom }, { path, nowMs: t0 + 120000, persistOnly: true });
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).pending.length, 2, 'the same warning is kept once');
+  const sent = go(idle, f, { path, nowMs: t0 + 180000 });
+  assert.deepEqual([sent.status, sent.decisions.map(d => d.ref).sort()], ['ok', ['lane:plan7w', 'task:T1']]);
+  go(overdue, f, { path, nowMs: t0 + 240000, persistOnly: true });
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending, [], 'a decided warning does not come back');
 });

@@ -134,19 +134,35 @@ export const inputHash = items => createHash('sha256').update(JSON.stringify(sen
 // facts stay only while they are still true; decided keys never come back; keys held for a re-check
 // (`skip`) are not sent again. Anti on #1073 (P1-3): one fact per ref, the newest generation wins
 // (an overdue task redispatched later replaces its older warning; the task clock is not touched).
+// Codex auto-2/3 on #1073: inside one dispatch the stages escalate in the task clock's own order
+// (pickup at 30 minutes, artifact at 60). The later stage replaces the earlier one for the same task
+// and dispatch; the order is this list, never the spelling of the key.
 const generation = i => (i.kind === 'overdue' ? String(i.dispatchedAt ?? '') : String(i.firstSeenAt ?? ''));
+export const overdueStages = ['pickup', 'artifact'];
+const stageRank = i => (i.kind === 'overdue' ? overdueStages.indexOf(i.stage) : -1);
+// True when fact `a` replaces fact `b` of the same ref: a newer generation, or a later stage of the same one.
+const supersedes = (a, b) => generation(a) > generation(b) || (generation(a) === generation(b) && stageRank(a) > stageRank(b));
 export function newestPerRef(items = []) {
   const best = new Map();
-  for (const i of items) { const b = best.get(i.ref); if (!b || generation(i) > generation(b) || (generation(i) === generation(b) && i.key > b.key)) best.set(i.ref, i); }
+  for (const i of items) { const b = best.get(i.ref); if (!b || supersedes(i, b) || (!supersedes(b, i) && i.key > b.key)) best.set(i.ref, i); }
   return [...best.values()];
 }
 export function mergePending(previous = [], current = [], { decided = {}, skip = {}, nowMs = Date.now() } = {}) {
   const now = new Set(current.map(i => i.key));
   const out = i => decided[i.key] || skip[i.key];
-  const kept = previous.filter(i => !out(i) && (i.kind === 'overdue' ? nowMs - Date.parse(i.firstSeenAt) < overdueKeepMs : now.has(i.key)));
+  const seen = new Set();
+  const kept = previous.filter(i => !out(i) && !seen.has(i.key) && seen.add(i.key) && (i.kind === 'overdue' ? nowMs - Date.parse(i.firstSeenAt) < overdueKeepMs : now.has(i.key)));
   const have = new Set(kept.map(i => i.key));
   const added = current.filter(i => !out(i) && !have.has(i.key)).map(i => ({ ...i, firstSeenAt: new Date(nowMs).toISOString() }));
   return newestPerRef([...kept, ...added]).sort((a, b) => a.key.localeCompare(b.key));
+}
+
+// Pure: the facts one call carries. The answer holds at most `controlBatchMax` decisions (the schema's
+// maxItems), so a call never carries more facts than it can answer; the oldest go first and the rest
+// stay pending for a later call (Codex auto-2/3 on #1073).
+export const controlBatchMax = 20;
+export function callBatch(pending = []) {
+  return [...pending].sort((a, b) => String(a.firstSeenAt ?? '').localeCompare(String(b.firstSeenAt ?? '')) || a.key.localeCompare(b.key)).slice(0, controlBatchMax);
 }
 
 // Pure: may this round call Codex? Returns { call, reason, hash }.
@@ -182,7 +198,7 @@ export function renderPrompt(items) {
 export function validDecisions(out, items) {
   const refs = new Set(items.map(i => i.ref));
   const list = Array.isArray(out?.decisions) ? out.decisions : [];
-  return list.filter(d => d && refs.has(d.ref) && controlActions.includes(d.action)).slice(0, 20)
+  return list.filter(d => d && refs.has(d.ref) && controlActions.includes(d.action)).slice(0, controlBatchMax)
     .map(d => ({ ref: d.ref, action: d.action, reason: clean(String(d.reason ?? ''), 300) }));
 }
 
@@ -262,7 +278,7 @@ function reconcileAttempt(attempt, { refund, nowMs, writer, log }) {
 // Facts are merged into the pending list on every round, also while the consumer is OFF (Codex r2,
 // item 1): a one-shot overdue warning seen while OFF is still pending when it is turned on.
 export function runControl(facts, { path = controlPath(), nowMs = Date.now(), date = vnNow(new Date(nowMs)).date, window = nightWindow({ nowMs }), gate = () => capability(),
-  count = countCodexRun, refund = refundCodexRun, codex = callCodex, headOf, taskOf, log = () => {}, writer = {} } = {}) {
+  count = countCodexRun, refund = refundCodexRun, codex = callCodex, headOf, taskOf, log = () => {}, writer = {}, persistOnly = false } = {}) {
   const current = controlInputs(facts, { date });
   // Every write of the control state goes through fencedWrite under the writer lock: the epoch is
   // checked and the file written in one step, so a tick that lost the lease changes nothing.
@@ -274,17 +290,32 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     // Facts held for a re-check (P1-1) and undelivered decisions (P1-2) are re-checked every round.
     const live = item => liveStatus(item, { headOf, taskOf });
     const freshest = newestPerRef([...current, ...(state.pending ?? [])]);
-    const superseded = item => freshest.some(f => f.ref === item.ref && f.key !== item.key && generation(f) > generation(item));
+    const superseded = item => freshest.some(f => f.ref === item.ref && f.key !== item.key && supersedes(f, item));
+    // Codex auto-2/3 on #1073 (finding 3): the tick calls this right after the task-clock sweep, before
+    // the plan gate, so a one-shot warning first seen while the plan is being made, held, waiting or
+    // closed is pending when the plan opens. It only adds the round's warnings to the pending list:
+    // no gate, no count, no model call, no GitHub read; standing facts and decisions are left alone.
+    if (persistOnly) {
+      const out = { ...decided, ...Object.fromEntries((state.held ?? []).map(h => [h.item.key, true])) };
+      const standing = (state.pending ?? []).filter(i => i.kind !== 'overdue');
+      const pending = mergePending(state.pending ?? [], [...current.filter(i => i.kind === 'overdue'), ...standing], { decided: out, nowMs });
+      put(cur => ({ ...cur, pending }));
+      return { status: 'kept', pending: pending.length };
+    }
     const held = [];
+    // Held facts that no decision covers go back to pending (finding 1): only an answer or a confirmed
+    // move retires a fact.
+    const returned = [];
     const opened = [...(state.open ?? [])].filter(o => nowMs - Date.parse(o.at) < overdueKeepMs);
     for (const h of state.held ?? []) {
       const st = superseded(h.item) ? 'moved' : live(h.item);
       if (st === 'unknown' && nowMs - Date.parse(h.at) < overdueKeepMs) { held.push(h); continue; }
+      if (!h.decision && st !== 'moved') { returned.push(h.item); continue; }
       decided[h.item.key] = h.at;
       if (st === 'current' && h.decision) opened.push({ ...h.decision, key: h.item.key, item: h.item, at: h.at, delivered: false });
     }
     const open = keepOpen(opened.filter(o => !superseded(o.item) && live(o.item) !== 'moved'));
-    const pending = mergePending(state.pending ?? [], current, { decided, skip: Object.fromEntries(held.map(h => [h.item.key, true])), nowMs });
+    const pending = mergePending([...(state.pending ?? []), ...returned], current, { decided, skip: Object.fromEntries(held.map(h => [h.item.key, true])), nowMs });
     const write = patch => put(cur => ({ ...cur, ...patch }));
     const attempt = reconcileAttempt(state.attempt, { refund, nowMs, writer, log });
     const refundedNow = state.attempt?.status === 'refund-pending' && attempt?.status === 'refunded';
@@ -296,7 +327,10 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     if (!cap?.on) return { status: 'disabled', reason: cap?.reason ?? 'chưa bật', pending: pending.length };
     if (attempt && ['reserving', 'calling'].includes(attempt.status)) return { status: 'in-flight', hash: attempt.hash };
     if (attempt?.status === 'refund-pending') return { status: 'refund-pending', hash: attempt.hash, key: attempt.key };
-    const decision = shouldCall(pending, { state, date, window, nowMs });
+    // One call carries at most controlBatchMax facts; the hash, the prompt and the answer are about
+    // that batch only. Facts outside it are untouched and wait for a later call.
+    const batch = callBatch(pending);
+    const decision = shouldCall(batch, { state, date, window, nowMs });
     if (!decision.call) return { status: decision.reason, hash: decision.hash };
     const { hash } = decision;
     const used = state.date === date ? Number(state.count) || 0 : 0;
@@ -307,7 +341,7 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     // the ledger can count, so a process that dies between the count and the next write loses nothing.
     write({ attempts: Object.fromEntries([...Object.entries(state.attempts ?? {}).filter(([h]) => h !== hash), [hash, n]].slice(-50)), date, count: used + 1, attempt: { key, hash, n, status: 'reserving', at, date } });
     const finish = (status, extra = {}, patch = {}) => {
-      const entry = { at, hash, attempt: n, status, items: pending.length, ...extra };
+      const entry = { at, hash, attempt: n, status, items: batch.length, waiting: pending.length - batch.length, ...extra };
       put(cur => ({ ...cur, ...patch, last: entry, history: [...(cur.history ?? []), entry].slice(-historyKeep) }));
       return entry;
     };
@@ -326,7 +360,7 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
     }
     // The unit was spent with the reservation above; the attempt now records the ledger day.
     write({ attempt: { key, hash, n, status: 'calling', at, date, path: counted.path } });
-    const run = codex(renderPrompt(pending));
+    const run = codex(renderPrompt(batch));
     // The model turn can take minutes. A tick that lost the lease meanwhile stops here, before any
     // outcome, refund or write: pending, the attempt ("calling") and the spent unit stay as they were
     // for the new holder (it sees the attempt in flight, then abandoned, and resumes the facts).
@@ -339,28 +373,34 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
       return { status: 'limit', hash, until, refund: settled.status };
     }
     if (run.status !== 'ok') { finish('error', { error: run.error }, { attempt: { key, hash, n, status: 'spent', at, date } }); log(`codex control: lỗi (${run.error})`); return { status: 'error', hash }; }
-    const decisions = validDecisions(run.out, pending);
+    const decisions = validDecisions(run.out, batch);
     if (!decisions.length) { finish('invalid', {}, { attempt: { key, hash, n, status: 'spent', at, date } }); log('codex control: Codex không trả quyết định hợp lệ'); return { status: 'invalid', hash }; }
     // One decision per ref, applied to the newest generation of that ref (pending has one per ref).
     // current → decided and published; moved (confirmed) → decided, the decision is stale; unknown →
     // held with its decision for a re-check, neither decided nor sent again.
+    // A fact the answer does not cover (a partial reply) stays pending and is sent again, unless the
+    // re-check confirms it is obsolete (finding 1). Only answered or confirmed-obsolete facts retire.
     const byRef = new Map(decisions.map(d => [d.ref, d]));
     const nextHeld = [...held];
     const nextOpen = [...open];
     const checked = [];
-    for (const item of pending) {
+    const settled = new Set();
+    let unanswered = 0;
+    for (const item of batch) {
       const d = byRef.get(item.ref) ?? null;
       const st = live(item);
-      if (st === 'unknown') { nextHeld.push({ item, decision: d, at }); if (d) checked.push({ ...d, key: item.key, stale: false, held: true, delivered: false }); continue; }
+      if (!d && st !== 'moved') { unanswered++; continue; }
+      settled.add(item.key);
+      if (st === 'unknown') { nextHeld.push({ item, decision: d, at }); checked.push({ ...d, key: item.key, stale: false, held: true, delivered: false }); continue; }
       decided[item.key] = at;
       if (!d) continue;
       checked.push({ ...d, key: item.key, stale: st !== 'current', delivered: false });
       if (st === 'current') nextOpen.push({ ...d, key: item.key, item, at, delivered: false });
     }
     const published = checked.filter(d => !d.stale && !d.held);
-    finish('ok', { decisions: checked }, { decided: trimDecided(decided), pending: [], held: nextHeld.slice(-decidedKeep), open: keepOpen(nextOpen), attempt: { key, hash, n, status: 'spent', at, date } });
+    finish('ok', { decisions: checked, unanswered }, { decided: trimDecided(decided), pending: pending.filter(i => !settled.has(i.key)), held: nextHeld.slice(-decidedKeep), open: keepOpen(nextOpen), attempt: { key, hash, n, status: 'spent', at, date } });
     for (const d of checked) log(`codex control: ${d.stale ? '(cũ, bỏ) ' : d.held ? '(chờ kiểm lại) ' : ''}${d.action} ${d.ref}: ${d.reason}`);
-    return { status: 'ok', hash, decisions: published, stale: checked.filter(d => d.stale).length, held: checked.filter(d => d.held).length };
+    return { status: 'ok', hash, decisions: published, stale: checked.filter(d => d.stale).length, held: checked.filter(d => d.held).length, unanswered, waiting: pending.length - batch.length };
   };
   const result = withFileLock(`${path}.lock`, { busy: { status: 'busy' }, staleMs: inFlightMs }, () => {
     try { return body(); } catch (error) {
@@ -369,6 +409,7 @@ export function runControl(facts, { path = controlPath(), nowMs = Date.now(), da
       return { status: error.status === 'fenced' ? 'fenced' : 'write-busy' };
     }
   });
+  if (persistOnly) return result;
   // Item 4: the reader always sees the undelivered decisions, also on the idle rounds after them.
   return { ...result, latest: latestDecisions({ path, nowMs, headOf, taskOf }) };
 }
