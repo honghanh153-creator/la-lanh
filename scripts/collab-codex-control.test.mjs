@@ -618,3 +618,41 @@ test('CTRL-1 independent 06.12: a healthy partial answer ends the failure histor
     assert.deepEqual(sent.map(s => s.join(',')), ['task:RA', 'task:RB,task:RA', 'task:RA', 'task:RC'], kind);
   }
 });
+
+test('CTRL-1 outage (L110): one path through a controller outage: all unanswered, overflow, repeated failure, a failed subset, a healthy partial answer, recovery of the rest, then a new outage', () => {
+  const path = fresh();
+  const f = fakes();
+  const sent = [];
+  const refsOf = prompt => [...prompt.matchAll(/"ref": "([^"]+)"/g)].map(m => m[1]);
+  const reply = r => prompt => { sent.push(refsOf(prompt)); return typeof r === 'function' ? r(refsOf(prompt)) : r; };
+  const error = reply({ status: 'error', error: 'synthetic outage' });
+  const answer = pick => reply(refs => ({ status: 'ok', out: { decisions: refs.filter(pick).map(ref => ({ ref, action: 'wait', reason: 'Chờ thêm.' })) } }));
+  const step = (facts, codex, minutes) => go(facts, { ...f, codex }, { path, nowMs: t0 + minutes * 6e4 });
+  const ids = Array.from({ length: 21 }, (_, n) => `O${String(n).padStart(2, '0')}`);
+  const many = { clockWarnings: ids.map(id => ({ ...overdue.clockWarnings[0], id })) };
+  // 1. All unanswered: a reply that answers none of the batch (only an unknown ref) is a failed call.
+  assert.equal(step({ ...many, ...stopped() }, reply({ status: 'ok', out: { decisions: [{ ref: 'task:NOT-SENT', action: 'wait', reason: 'x' }] } }), 0).status, 'invalid');
+  assert.equal(sent[0].length, 20, 'at most 20 facts per call');
+  // 2. Overflow: the fact left out goes first in the next call, ahead of the failed ones.
+  assert.equal(step(stopped(), error, 1).status, 'error');
+  assert.deepEqual([sent[0].includes('pr:975'), sent[1].slice(0, 2)], [true, ['task:O19', 'task:O20']], 'the two facts left out go first');
+  // 3. Repeated failure: every fact has failed and nothing is new: no call.
+  assert.equal(step(stopped(), error, 2).status, 'unchanged');
+  // 4. Failed subset: the standing fact leaves, the batch shifts, still nothing new: no call.
+  assert.equal(step({}, error, 3).status, 'unchanged');
+  assert.equal(sent.length, 2);
+  // 5. Healthy partial: a new fact opens a call; Codex answers only it. The failure history ends.
+  const partial = step(own('NEW'), answer(ref => ref === 'task:NEW'), 4);
+  assert.deepEqual([partial.status, partial.decisions.map(d => d.ref), partial.unanswered], ['ok', ['task:NEW'], 19]);
+  // 6. Recovery: with nothing new the rest goes, 20 then 1; every fact is decided, none lost.
+  assert.equal(step({}, answer(() => true), 5).status, 'ok');
+  assert.equal(step({}, answer(() => true), 6).status, 'ok');
+  let st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual([st.pending.length, Object.keys(st.decided).length, st.failedBatches, st.failedKeys], [0, 22, [], {}]);
+  // 7. A new outage: the new fact is sent once, then held until something new or a healthy answer.
+  assert.equal(step(own('LATE'), error, 7).status, 'error');
+  assert.equal(step({}, error, 8).status, 'unchanged');
+  assert.deepEqual(sent.map(s => s.length), [20, 20, 20, 20, 1, 1], 'outage 20, overflow 20, partial 20, recovery 20 + 1, new outage 1');
+  st = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(st.count, 6, 'six calls, each counted once');
+});
