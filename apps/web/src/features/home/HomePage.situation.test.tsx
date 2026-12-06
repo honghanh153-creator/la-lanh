@@ -1,0 +1,146 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as api from "../../shared/api/client";
+import { clearCachedDailyNote } from "../../shared/storage/noteCache";
+import { HomePage } from "./HomePage";
+import { SITUATION_CLEAR, SITUATION_LEGEND, SITUATIONS } from "./situation/situations";
+
+// #706: the real flag is off (situations.test.ts). This file turns it on only here, to check the
+// chip inside Home: what the page sends, stores, logs or changes when a reader uses it.
+const flag = vi.hoisted(() => ({ on: true }));
+vi.mock("./situation/flag", () => ({
+  get SITUATION_CHIP_ON() {
+    return flag.on;
+  },
+}));
+
+vi.mock("../../shared/api/client", async (original) => {
+  const actual = await original<typeof import("../../shared/api/client")>();
+  const mocked = Object.fromEntries(
+    Object.entries(actual).map(([name, value]) => [name, typeof value === "function" && /^[a-z]/.test(name) ? vi.fn() : value]),
+  );
+  return { ...mocked, ApiProblem: actual.ApiProblem };
+});
+
+const noteId = "00000000-0000-4000-8000-000000000001";
+const reading = {
+  revision_id: "00000000-0000-4000-8000-000000000010", source: "deterministic" as const, mode: "vibe_fallback" as const,
+  purpose: "daily_note" as const, tradition: "western" as const, precision: "unknown" as const,
+  sections: {
+    hook: "Chậm lại một nhịp.",
+    thesis: "Đây là một lớp đọc nhẹ từ ngày sinh.",
+    manifestation: "Ngoài đời có thể trông như một khoảng dừng trước khi trả lời.",
+    transit: null,
+    micro_action: "Chọn một câu cần nói rõ hôm nay.",
+  },
+  evidence: { title: "Căn cứ trong lá số", claims: ["Một dữ kiện đã duyệt"], framework_disclosure: "Chiêm tinh là một khung diễn giải." },
+  disclaimer: "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+  created_at: "2026-09-07T00:00:00Z",
+};
+const note: api.DailyNote = {
+  id: noteId, note_date: "2026-09-07",
+  title: "Legacy title", body: "Legacy body", full_body: "Legacy full body",
+  context_label: "Legacy context", content_version: "legacy-v1", persona_mode: "vibe",
+  persona_label: "Mềm", persona_version: "v1", source_level: "date_only_sun",
+  astrology_source_version: "2.10.03", fallback_used: false, fallback_reason: null,
+  created_at: "2026-09-07T00:00:00Z", awakening: null, sky_chapter: null,
+  reading_projection: {
+    scope_key: "a".repeat(64), active: reading, available_update: null,
+    aura_transition: { profile_readiness: "vibe", transition_id: null, acknowledged: false, unlock_layers: [] },
+  },
+};
+
+function renderHome() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { client, ...render(<QueryClientProvider client={client}><MemoryRouter><HomePage /></MemoryRouter></QueryClientProvider>) };
+}
+
+/** Every call the page made to the API, in one comparable value. */
+function apiCalls() {
+  return Object.entries(api)
+    .filter(([, value]) => vi.isMockFunction(value))
+    .map(([name, value]) => `${name}:${vi.mocked(value as () => unknown).mock.calls.length}`)
+    .join(",");
+}
+
+/** What a page can leave behind in the browser (#690). */
+function trace() {
+  return JSON.stringify({
+    storage: { ...localStorage, ...sessionStorage },
+    cookie: document.cookie,
+    url: window.location.href,
+    history: window.history.length,
+    title: document.title,
+  });
+}
+
+describe("#706 chip on Home", () => {
+  beforeEach(() => {
+    flag.on = true;
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    clearCachedDailyNote();
+    vi.mocked(api.getDailyNote).mockResolvedValue(note);
+    vi.mocked(api.getCurrentMood).mockResolvedValue(null);
+    vi.mocked(api.getCurrentDailyExperiment).mockResolvedValue(null);
+    vi.mocked(api.listSavedNotes).mockResolvedValue([]);
+    vi.mocked(api.getBirthSupplement).mockRejectedValue(new Error("not found"));
+    vi.mocked(api.getMonthStatus).mockResolvedValue({ available: false, month: "2026-09", presets: [] });
+    vi.mocked(api.getResonanceStatus).mockResolvedValue({ consented: false, feedback_count: 0, last_choice: null });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("is not on Home while the flag is off (AC2)", async () => {
+    flag.on = false;
+    renderHome();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    expect(screen.queryByRole("region", { name: SITUATION_LEGEND })).not.toBeInTheDocument();
+    for (const option of SITUATIONS) expect(screen.queryByRole("button", { name: option.label })).not.toBeInTheDocument();
+  });
+
+  it("changes nothing outside the page when a reader uses it: no request, storage, cache, link, title or log (AC1, #690)", async () => {
+    const user = userEvent.setup();
+    const { client } = renderHome();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    const chip = await screen.findByRole("region", { name: SITUATION_LEGEND });
+    // Let Home finish its own first requests, then measure only what the chip adds.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const callsBefore = apiCalls();
+    const traceBefore = trace();
+    const queriesBefore = client.getQueryCache().getAll().map((query) => JSON.stringify(query.queryKey)).sort();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level));
+
+    for (const option of SITUATIONS) {
+      await user.click(within(chip).getByRole("button", { name: option.label }));
+      expect(within(chip).getByRole("heading", { level: 3 })).toBeInTheDocument();
+    }
+    await user.click(within(chip).getByRole("button", { name: SITUATION_CLEAR }));
+
+    expect(apiCalls()).toBe(callsBefore);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(trace()).toBe(traceBefore);
+    // Nothing of the choice went into the shared query cache either.
+    const queriesAfter = client.getQueryCache().getAll().map((query) => JSON.stringify(query.queryKey)).sort();
+    expect(queriesAfter).toEqual(queriesBefore);
+    const cached = JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data));
+    for (const option of SITUATIONS) {
+      expect(cached).not.toContain(option.value);
+      expect(cached).not.toContain(option.label);
+    }
+    for (const spy of logs) {
+      for (const call of spy.mock.calls) {
+        const text = JSON.stringify(call);
+        for (const option of SITUATIONS) expect(text).not.toContain(option.value);
+      }
+    }
+  });
+});

@@ -1,0 +1,82 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { SituationChip } from "./SituationChip";
+import { dayNumberOf, SITUATION_CLEAR, SITUATION_LEGEND, SITUATION_STORIES, SITUATIONS } from "./situations";
+
+const day = dayNumberOf("2026-12-06");
+
+// Everything the page could leave behind (#690 surfaces that exist in a browser page).
+function trace() {
+  return JSON.stringify({
+    storage: { ...localStorage, ...sessionStorage },
+    cookie: document.cookie,
+    url: window.location.href,
+    history: window.history.length,
+    title: document.title,
+  });
+}
+
+describe("#706 SituationChip", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("is a named group of toggle buttons a screen reader can read (AC5)", () => {
+    render(<SituationChip dayNumber={day} />);
+    const region = screen.getByRole("region", { name: SITUATION_LEGEND });
+    const group = within(region).getByRole("group", { name: SITUATION_LEGEND });
+    const buttons = within(group).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual(SITUATIONS.map((option) => option.label));
+    for (const button of buttons) expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("button", { name: SITUATION_CLEAR })).not.toBeInTheDocument();
+  });
+
+  it("works from the keyboard: Tab, Enter and Space choose, the story is announced, Bỏ chọn returns focus (AC5)", async () => {
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    await user.tab();
+    const first = screen.getByRole("button", { name: SITUATIONS[0].label });
+    expect(first).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(first).toHaveAttribute("aria-pressed", "true");
+    const story = SITUATION_STORIES[SITUATIONS[0].value][day % 2];
+    expect(screen.getByRole("heading", { level: 3, name: story.headline })).toBeInTheDocument();
+    expect(screen.getByText(story.action).closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+
+    await user.tab();
+    const second = screen.getByRole("button", { name: SITUATIONS[1].label });
+    expect(second).toHaveFocus();
+    await user.keyboard(" ");
+    expect(second).toHaveAttribute("aria-pressed", "true");
+    expect(first).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+    expect(second).toHaveFocus();
+    expect(second).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+  });
+
+  it("keeps the choice only in the page: nothing is sent, stored, logged or put in the link (AC1, #690)", async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level));
+    const before = trace();
+    const { unmount } = render(<SituationChip dayNumber={day} />);
+
+    for (const option of SITUATIONS) await user.click(screen.getByRole("button", { name: option.label }));
+    await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    for (const spy of logs) expect(spy).not.toHaveBeenCalled();
+    expect(trace()).toBe(before);
+    // Nothing of the choice outlives the page: a new mount starts with nothing chosen.
+    unmount();
+    render(<SituationChip dayNumber={day} />);
+    for (const option of SITUATIONS) expect(screen.getByRole("button", { name: option.label })).toHaveAttribute("aria-pressed", "false");
+    expect(trace()).toBe(before);
+  });
+});
