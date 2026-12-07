@@ -33,7 +33,7 @@ from app.domains.readings.daily_psychology import (
 from app.domains.readings.daily_rotation import (
     BUNDLE_WINDOW_DAYS,
     LEGACY_BUNDLE_WINDOW_DAYS,
-    bundle_on_day,
+    bundle_ordinal_on_day,
 )
 from app.domains.readings.knowledge import full_frame
 from app.domains.readings.models import DailyMeaningBrief, SemanticArena
@@ -52,18 +52,18 @@ from tests.readings.test_daily_rotation import (
 ISSUES = tuple(issue.key for issue in DAILY_ISSUES)
 
 
-def legacy_bundle_date(situation: str, count: int, slot: int, after: date = START) -> date:
-    """First local date from ``after`` on which a plan without rotation serves bundle ``slot``
-    of ``situation`` (one exists in every ``LEGACY_BUNDLE_WINDOW_DAYS`` days)."""
+def legacy_bundle_date(situation: str, ordinal: int, after: date = START) -> date:
+    """First local date from ``after`` on which a plan without rotation gives the calendar day
+    to bundle number ``ordinal`` of ``situation`` (one in every ``LEGACY_BUNDLE_WINDOW_DAYS``)."""
 
     for offset in range(LEGACY_BUNDLE_WINDOW_DAYS):
         day = after + timedelta(days=offset)
-        found = bundle_on_day(
-            LEGACY_BUNDLE_SEED, situation, count, day.toordinal(), LEGACY_BUNDLE_WINDOW_DAYS
+        found = bundle_ordinal_on_day(
+            LEGACY_BUNDLE_SEED, situation, day.toordinal(), LEGACY_BUNDLE_WINDOW_DAYS
         )
-        if found == slot:
+        if found == ordinal:
             return day
-    raise AssertionError((situation, count, slot))
+    raise AssertionError((situation, ordinal))
 
 
 def _line(situation: str, number: str, part: str, *, approved: bool = True) -> dict[str, Any]:
@@ -139,7 +139,7 @@ def test_legacy_plan_without_variety_picks_a_bundle(monkeypatch: pytest.MonkeyPa
     _use(monkeypatch, _all_bundles())
     plan = _date_only_plan(None)
     situation = apply_daily_psychology(plan, full_frame(plan)).scene_key.split(":")[1]
-    day = legacy_bundle_date(situation, 3, 0)
+    day = legacy_bundle_date(situation, 1)
     plan = plan.model_copy(update={"editorial_seed": day.isoformat()})
     frame = apply_daily_psychology(plan, full_frame(plan))
     assert frame.scene_key.split(":")[1] == situation and ":bundle-" in frame.scene_key
@@ -277,7 +277,7 @@ async def test_persisted_note_survives_a_bundle_approval_restart(
 
     bundle = _gate_passing_bundle()
     # This test is about revision keys, not about which days a bundle takes: serve it every day.
-    monkeypatch.setattr(daily_psychology, "bundle_on_day", lambda *_args: 0)
+    monkeypatch.setattr(daily_psychology, "bundle_ordinal_on_day", lambda *_args: 1)
     _restart(monkeypatch, bundle)
     served = await _open(_service(repository, START), snapshot, START, hour=10)
     after = _stored(repository)

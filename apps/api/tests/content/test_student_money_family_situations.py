@@ -603,7 +603,8 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
     monkeypatch.setattr(daily_psychology, "eligible_daily_situations", lambda _plan: (supported,))
     lens = None if arena is SemanticArena.GENERAL else BackgroundLens(arena.value)
     # #1078: a bundle takes its own calendar days; render on one of this bundle's days.
-    seed = legacy_bundle_date(issue, 1, 0).isoformat()
+    number = bundle.rsplit(".", 1)[1]
+    seed = legacy_bundle_date(issue, int(number)).isoformat()
     plan = _date_only_plan(None).model_copy(
         update={"background_lens": lens, "editorial_seed": seed}
     )
@@ -623,7 +624,8 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
         assert ":bundle-" not in blueprint.scene_key
         assert candidate.micro_action in ISSUES[issue].relationship_advice
         assert candidate.hook != headline and candidate.micro_action != action
-        assert re.search(r"người kia|nhóm|một người", candidate.micro_action)
+        # A Relationships action, never one of the general pool (the two pools share no line).
+        assert candidate.micro_action not in ISSUES[issue].advice
         headline, action = candidate.hook, candidate.micro_action
         relationship_card = True
     else:
@@ -633,7 +635,7 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
             lead_scene(lead, scene) if lead else scene,
             action,
         )
-        assert blueprint.scene_key == blueprint.action_key == f"psychology:{issue}:bundle-0"
+        assert blueprint.scene_key == blueprint.action_key == f"psychology:{issue}:bundle-{number}"
     assert blueprint.daily_meaning.observation_question == ISSUES[issue].observation_question
     assert blueprint.daily_meaning.reader_takeaway == ISSUES[issue].takeaway
     assert blueprint.daily_meaning.core_meaning.endswith(ISSUES[issue].meaning)

@@ -159,30 +159,21 @@ BUNDLE_WINDOW_DAYS = 97
 LEGACY_BUNDLE_WINDOW_DAYS = 367
 
 
-def bundle_on_day(seed: str, situation: str, count: int, day: int, window: int) -> int | None:
-    """Which of ``count`` approved bundles of ``situation`` belongs to calendar ``day``, if any.
+def bundle_ordinal_on_day(seed: str, situation: str, day: int, window: int) -> int:
+    """The bundle ordinal (1..``window``) that owns calendar ``day`` for ``situation``.
 
-    The ``count`` bundles take ``count`` days spread evenly over each ``window`` days, in one fixed
-    per-person order and with a per-person phase. So a bundle comes back exactly every ``window``
-    days and never sooner, and every other day keeps the authored rotation unchanged. With more
-    bundles than days in the window, the extra bundles are never served.
+    One fixed per-person permutation of the whole window gives every ordinal exactly one day in
+    each ``window`` days. It does not depend on how many bundles are approved or on their order
+    (root on #1091): approving or withdrawing a bundle never moves another one, so a bundle comes
+    back exactly every ``window`` days and never sooner. The caller serves the bundle only when
+    that ordinal is approved; every other day keeps the authored rotation unchanged.
     """
 
-    if count < 1:
-        return None
     if window < 1:
         raise ValueError("a bundle window needs at least one day")
     if day < 0:
         raise ValueError("day must not be negative")
-    phase = int.from_bytes(
-        sha256(f"{seed}\x1fbundle-phase:{situation}".encode()).digest()[:8], "big"
-    )
-    position = (day - phase) % window
-    order = cycle_order(seed, f"bundle:{situation}", 0, count)
-    for rank in range(count):
-        if rank * window // count == position:
-            return order[rank]
-    return None
+    return cycle_order(seed, f"bundle:{situation}", 0, window)[day % window] + 1
 
 
 def top_k_slot(index: int, pool_size: int) -> int:

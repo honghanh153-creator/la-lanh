@@ -3,7 +3,8 @@
 Serving only bundles brought a whole card back after (bundles x days between appearances), 18 days
 for 9 bundles of a situation served every second day, against US-21 AC03 (90 days) and the 365-day
 promise of plans without rotation. A bundle now takes one calendar day of every window
-(``bundle_on_day``); every other day is the authored rotation, unchanged.
+(``bundle_ordinal_on_day``, keyed by the bundle's registry number); every other day is the
+authored rotation, unchanged.
 
 Synthetic sentences only; no personal data.
 """
@@ -22,9 +23,16 @@ import pytest
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import DateOnlySunResult, NatalChart, ZodiacSign
 from app.domains.content import copy_approval
-from app.domains.content.copy_approval import approved_bundles
+from app.domains.content.copy_approval import (
+    BUNDLE_MAX_ORDINAL,
+    BUNDLE_PARTS,
+    approved_bundle_ordinals,
+    approved_bundles,
+    load_registry,
+)
 from app.domains.readings import daily_psychology
 from app.domains.readings.application import ReadingApplicationService, ReadingContentRejected
+from app.domains.readings.daily_personalization import SupportedSituation
 from app.domains.readings.daily_psychology import (
     DAILY_ISSUES,
     DAILY_PSYCHOLOGY_MATRIX_VERSION,
@@ -35,7 +43,7 @@ from app.domains.readings.daily_psychology import (
 from app.domains.readings.daily_rotation import (
     BUNDLE_WINDOW_DAYS,
     LEGACY_BUNDLE_WINDOW_DAYS,
-    bundle_on_day,
+    bundle_ordinal_on_day,
     daily_variety_seed,
     day_index,
 )
@@ -54,7 +62,7 @@ from tests.readings.test_application import (
     _date_only_snapshot,
     _exact_snapshot,
 )
-from tests.readings.test_daily_bundles import _all_bundles, _use
+from tests.readings.test_daily_bundles import _all_bundles, _line, _use
 from tests.readings.test_daily_rotation import (
     GUEST,
     KEY,
@@ -175,43 +183,40 @@ def _compare(
 # ------------------------------------------------------------------ pure schedule
 
 
-@pytest.mark.parametrize("count", [1, 4, 9, 13])
 @pytest.mark.parametrize("window", [BUNDLE_WINDOW_DAYS, LEGACY_BUNDLE_WINDOW_DAYS])
-def test_every_bundle_takes_one_day_of_every_window(count: int, window: int) -> None:
+def test_every_bundle_ordinal_takes_one_day_of_every_window(window: int) -> None:
     seed = daily_variety_seed(KEY, OWNER_A, "catalog-x")
-    days = [bundle_on_day(seed, "quick-reply", count, day, window) for day in range(window * 4)]
+    days = [bundle_ordinal_on_day(seed, "quick-reply", day, window) for day in range(window * 4)]
     for start in range(0, len(days), window):
-        served = [slot for slot in days[start : start + window] if slot is not None]
-        assert sorted(served) == list(range(count))  # each bundle exactly once per window
-    for slot in range(count):
-        seen = [day for day, value in enumerate(days) if value == slot]
+        assert sorted(days[start : start + window]) == list(range(1, window + 1))
+    for ordinal in (1, 2, 9, 13, window):
+        seen = [day for day, value in enumerate(days) if value == ordinal]
         assert all(b - a == window for a, b in pairwise(seen))  # back exactly every window
-    seen = [day for day, value in enumerate(days) if value is not None]
-    assert all(b - a >= window // count for a, b in pairwise(seen))  # spread evenly
+    # Root on #1091: the permutation covers the whole window and ignores how many bundles are
+    # approved, so it has no count argument at all. It no longer spreads approved bundles evenly
+    # inside a window; each one still owns exactly one day of every window.
     # Per person and per situation: other readers get other days and another order. Compared
     # over the same days; a schedule that ignored the seed would make both lists equal.
     other = daily_variety_seed(KEY, OWNER_B, "catalog-x")
     span = range(len(days))
-    assert days != [bundle_on_day(other, "quick-reply", count, day, window) for day in span]
-    assert days != [bundle_on_day(seed, "repair-reply", count, day, window) for day in span]
+    assert days != [bundle_ordinal_on_day(other, "quick-reply", day, window) for day in span]
+    assert days != [bundle_ordinal_on_day(seed, "repair-reply", day, window) for day in span]
 
-    def seed_ignored(_seed: str, *rest: object) -> int | None:
-        return bundle_on_day("ignored", *rest)  # type: ignore[arg-type]
+    def seed_ignored(_seed: str, *rest: object) -> int:
+        return bundle_ordinal_on_day("ignored", *rest)  # type: ignore[arg-type]
 
-    mine = [seed_ignored(seed, "quick-reply", count, day, window) for day in span]
-    assert mine == [seed_ignored(other, "quick-reply", count, day, window) for day in span]
-    assert bundle_on_day(seed, "quick-reply", 0, 5, window) is None
+    mine = [seed_ignored(seed, "quick-reply", day, window) for day in span]
+    assert mine == [seed_ignored(other, "quick-reply", day, window) for day in span]
 
 
-def test_more_bundles_than_days_in_a_window_serves_each_day_and_never_sooner() -> None:
-    days = [bundle_on_day("ab" * 16, "quick-reply", 5, day, 3) for day in range(30)]
-    assert all(value is not None for value in days)
-    assert len(set(days[:3])) == 3 and len(set(days)) == 3  # the extra bundles are never served
-    assert days == days[:3] * 10
+def test_ordinals_past_the_window_never_get_a_day() -> None:
+    days = [bundle_ordinal_on_day("ab" * 16, "quick-reply", day, 3) for day in range(30)]
+    assert set(days) == {1, 2, 3} and days == days[:3] * 10
+    assert BUNDLE_MAX_ORDINAL == BUNDLE_WINDOW_DAYS  # every valid registry number has a day
     with pytest.raises(ValueError):
-        bundle_on_day("ab" * 16, "quick-reply", 2, -1, 97)
+        bundle_ordinal_on_day("ab" * 16, "quick-reply", -1, 97)
     with pytest.raises(ValueError):
-        bundle_on_day("ab" * 16, "quick-reply", 2, 1, 0)
+        bundle_ordinal_on_day("ab" * 16, "quick-reply", 1, 0)
 
 
 @pytest.mark.parametrize("count", [1, 4, 9, 13])
@@ -225,7 +230,7 @@ def test_a_situation_on_a_fixed_cycle_meets_every_bundle_once_in_k_windows(
 ) -> None:
     """Coverage bound fixed before running, independent of the planner (root on #1091). A
     situation served every k days (any phase) has E = window eligible days in any k * window
-    consecutive days, counted without ``bundle_on_day``. Each bundle owns one residue of the
+    consecutive days, counted without ``bundle_ordinal_on_day``. Each bundle owns one residue of the
     window (it comes back exactly every window), and k is prime to 97 and 367, so by the Chinese
     remainder theorem those E days hit every residue once: H = B and D = B. The bound covers
     this calendar span only; it does not promise N/N to a reader with fewer than B eligible days
@@ -237,12 +242,11 @@ def test_a_situation_on_a_fixed_cycle_meets_every_bundle_once_in_k_windows(
             for start in (0, 50, 1000):
                 eligible = [day for day in range(start, start + k * window) if day % k == phase]
                 assert len(eligible) == window  # E
-                hits = [
-                    slot
-                    for day in eligible
-                    if (slot := bundle_on_day(seed, "quick-reply", count, day, window)) is not None
+                ordinals = [
+                    bundle_ordinal_on_day(seed, "quick-reply", day, window) for day in eligible
                 ]
-                assert sorted(hits) == list(range(count)), (k, phase, start)  # H = D = B
+                hits = [ordinal for ordinal in ordinals if ordinal <= count]  # approved 01..count
+                assert sorted(hits) == list(range(1, count + 1)), (k, phase, start)  # H = D = B
 
 
 def test_fixed_cycle_bound_goes_red_when_the_window_shares_a_factor_with_the_cycle() -> None:
@@ -251,14 +255,99 @@ def test_fixed_cycle_bound_goes_red_when_the_window_shares_a_factor_with_the_cyc
 
     seed = daily_variety_seed(KEY, OWNER_A, "catalog-x")
     eligible = [day for day in range(2 * 96) if day % 2 == 0]
-    hits = {bundle_on_day(seed, "quick-reply", 9, day, 96) for day in eligible} - {None}
-    assert hits != set(range(9))
+    hits = {bundle_ordinal_on_day(seed, "quick-reply", day, 96) for day in eligible}
+    assert not hits >= set(range(1, 10))
+
+
+# ------------------------------------------------------------------ approval changes
+
+SITUATION = "quick-reply"
+
+
+def _shown_numbers(
+    plans: list[ReadingPlan], approved: set[str], monkeypatch: pytest.MonkeyPatch
+) -> list[str | None]:
+    """Through the real caller, with ``SITUATION`` served every day: the registry number of the
+    bundle shown each day (``None`` on an authored day)."""
+
+    _use(
+        monkeypatch, [_line(SITUATION, n, part) for n in sorted(approved) for part in BUNDLE_PARTS]
+    )
+    shown: list[str | None] = []
+    for plan in plans:
+        situation, key, card = _note(plan)
+        assert situation == SITUATION
+        shown.append(card[0].split(" bộ ", 1)[1].split(" ", 1)[0] if ":bundle-" in key else None)
+    return shown
+
+
+def _legacy_plans(days: int) -> list[ReadingPlan]:
+    source = DateOnlySunResult(
+        status="certain",
+        sign=ZodiacSign.CANCER,
+        candidates=(ZodiacSign.CANCER,),
+        provenance=_date_only_snapshot(GUEST, OWNER_A).result.provenance,
+    )
+    planner = ReadingPlanner()
+    return [
+        planner.plan(
+            source,
+            purpose=ReadingPurpose.DAILY_NOTE,
+            editorial_seed=(date(2027, 12, 1) + timedelta(days=offset)).isoformat(),
+        )
+        for offset in range(days)
+    ]
+
+
+@pytest.mark.parametrize(
+    "before,after,kept,legacy",
+    [
+        ({"01"}, {"01", "02"}, "01", False),  # one more bundle, after the kept one
+        ({"05"}, {"02", "05"}, "05", False),  # inserted before the kept one
+        ({"01", "02", "03"}, {"01", "03"}, "03", False),  # another one withdrawn
+        ({"01", "09"}, {"01", "04", "09"}, "09", False),  # sparse numbers
+        ({"05"}, {"02", "05"}, "05", True),  # plan without rotation
+    ],
+    ids=["count-grows", "insert-before", "withdraw-other", "sparse", "legacy"],
+)
+def test_approving_or_withdrawing_a_bundle_never_brings_an_unchanged_bundle_back_early(
+    before: set[str], after: set[str], kept: str, legacy: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Root on #1091: a bundle whose text did not change must keep its calendar days when other
+    bundles of its situation are approved or withdrawn. The approval may land on any day, so
+    every switch day of one window is tried; the bundle never comes back within 90 days (365 for
+    plans without rotation), and every day without a bundle stays the authored card."""
+
+    window, minimum = (LEGACY_BUNDLE_WINDOW_DAYS, 365) if legacy else (BUNDLE_WINDOW_DAYS, 90)
+    supported = SupportedSituation(
+        issue_key=SITUATION,
+        meaning="Câu thử nghĩa.",
+        factor_refs=(),
+        rule_key="schedule-fixture",
+        rank=(1, 0, 0),
+    )
+    monkeypatch.setattr(daily_psychology, "eligible_daily_situations", lambda _plan: (supported,))
+    days = 4 * window
+    plans = (
+        _legacy_plans(days)
+        if legacy
+        else _date_only(lambda day: _variety(OWNER_A, day), START, days=days)
+    )
+    old, new = (_shown_numbers(plans, numbers, monkeypatch) for numbers in (before, after))
+    early: list[tuple[int, int]] = []
+    for switch in range(window, 2 * window):
+        seen = [day for day in range(days) if (old if day < switch else new)[day] == kept]
+        assert any(day < switch for day in seen) and any(day >= switch for day in seen)
+        early.extend((switch, b - a) for a, b in pairwise(seen) if b - a < minimum)
+    assert not early, early[:5]
 
 
 # ------------------------------------------------------------------ real caller
 
 
-def _date_only(variety: Callable[[date], DailyVariety | None], start: date) -> list[ReadingPlan]:
+def _date_only(
+    variety: Callable[[date], DailyVariety | None], start: date, *, days: int = DAYS
+) -> list[ReadingPlan]:
     snapshot = _date_only_snapshot(GUEST, OWNER_A)
     planner = ReadingPlanner()
     return [
@@ -268,7 +357,7 @@ def _date_only(variety: Callable[[date], DailyVariety | None], start: date) -> l
             editorial_seed=(start + timedelta(days=offset)).isoformat(),
             daily_variety=variety(start + timedelta(days=offset)),
         )
-        for offset in range(DAYS)
+        for offset in range(days)
     ]
 
 
@@ -404,8 +493,8 @@ async def _service_plans(name: str, snapshot: Any) -> list[ReadingPlan]:
     """The plan of every day exactly as ``ReadingApplicationService.project`` builds it: rotation
     from the first day, the topic schedule from day 130 and the date-only sky from day 260. Topic
     history (the earlier days of the block, at most six), sky contacts and transits all come from
-    the service itself. Built once with an empty registry; a day the gates reject there (synthetic
-    registry) still has the plan the service built."""
+    the service itself. Built once with an empty registry, where every day must publish: a
+    rejected day raises ``ReadingContentRejected`` and fails the test."""
 
     if name not in _SERVICE_PLANS:
         repository = MemoryReadingRepository()
@@ -422,16 +511,13 @@ async def _service_plans(name: str, snapshot: Any) -> list[ReadingPlan]:
         plans = []
         for offset in range(DAYS):
             day = SERVICE_START + timedelta(days=offset)
-            try:
-                projection = await service.project(
-                    guest_id=GUEST,
-                    snapshot=snapshot,
-                    purpose=ReadingPurpose.DAILY_NOTE,
-                    requested_at=datetime.combine(day, time(2), UTC),
-                )
-            except ReadingContentRejected:
-                plans.append(recorder.plans[-1])
-                continue
+            # Root P2 on #1091: a rejected day is a failure here, never skipped.
+            projection = await service.project(
+                guest_id=GUEST,
+                snapshot=snapshot,
+                purpose=ReadingPurpose.DAILY_NOTE,
+                requested_at=datetime.combine(day, time(2), UTC),
+            )
             plans.append(recorder.plans[-1])
             served = next(
                 revision.evaluation.publishable_candidate
@@ -444,6 +530,21 @@ async def _service_plans(name: str, snapshot: Any) -> list[ReadingPlan]:
             assert _note(plans[-1])[2][2] == served.micro_action
         _SERVICE_PLANS[name] = plans
     return _SERVICE_PLANS[name]
+
+
+async def test_the_service_fixture_fails_on_a_rejected_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative control for the P2 above: a rejection inside the fixture surfaces."""
+
+    def reject(*_args: object, **_kwargs: object) -> None:
+        raise ReadingContentRejected
+
+    _use(monkeypatch, [])
+    monkeypatch.setattr(ReadingApplicationService, "_deterministic_revision", reject)
+    try:
+        with pytest.raises(ReadingContentRejected):
+            await _service_plans("control", _service_snapshot("pisces-a"))
+    finally:
+        _SERVICE_PLANS.pop("control", None)
 
 
 SERVICE_READERS = ("pisces-a", "aries-b", "libra-a", "libra-b", "natal")
@@ -463,7 +564,7 @@ async def test_production_service_plans_through_three_phases_add_no_new_violatio
     plans = await _service_plans(name, snapshot)
     with_bundles, rotation = _compare(monkeypatch, plans, count)
     debt = _assert_schedule(with_bundles, rotation, count)
-    # Bounds fixed before running: eligible days E come from the B0 run (no bundle_on_day), and
+    # Bounds fixed before running: eligible days E come from the B0 run (no bundle calendar), and
     # these plans carry no Relationships lens, so every day of a situation is eligible. Hits H
     # stay within E and no bundle shows more than once per window. No lower bound holds for a
     # reader whose situation days miss the calendar slots (measured, kept open in the PR).
@@ -480,10 +581,10 @@ async def test_production_service_plans_through_three_phases_add_no_new_violatio
     seed = daily_variety_seed(KEY, snapshot.profile_id, DAILY_PSYCHOLOGY_MATRIX_VERSION)
     for offset, (situation, key, _card) in enumerate(with_bundles):
         local_day = day_index(SERVICE_START + timedelta(days=offset))
-        slot = bundle_on_day(seed, situation, count, local_day, BUNDLE_WINDOW_DAYS)
-        assert (":bundle-" in key) == (slot is not None), (offset, key, slot)
-        if slot is not None:
-            assert key.endswith(f":bundle-{slot}"), (key, slot)
+        ordinal = bundle_ordinal_on_day(seed, situation, local_day, BUNDLE_WINDOW_DAYS)
+        assert (":bundle-" in key) == (ordinal <= count), (offset, key, ordinal)
+        if ordinal <= count:  # the synthetic bundles are numbered 01..count
+            assert key.endswith(f":bundle-{ordinal:02d}"), (key, ordinal)
 
 
 def test_violation_check_goes_red_on_a_new_pair(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -604,25 +705,20 @@ async def test_production_service_end_to_end_with_the_real_registry(
             zip(with_bundles, b0, strict=True)
         ):
             assert situation == authored[0]
-            bundles = approved_bundles(situation)
-            slot = (
-                bundle_on_day(
-                    seed,
-                    situation,
-                    len(bundles),
-                    day_index(SERVICE_START + timedelta(days=offset)),
-                    BUNDLE_WINDOW_DAYS,
-                )
-                if bundles
-                else None
+            bundles = approved_bundle_ordinals(situation)
+            ordinal = bundle_ordinal_on_day(
+                seed,
+                situation,
+                day_index(SERVICE_START + timedelta(days=offset)),
+                BUNDLE_WINDOW_DAYS,
             )
-            assert (":bundle-" in key) == (slot is not None), (offset, key)
-            if slot is None:
+            assert (":bundle-" in key) == (ordinal in bundles), (offset, key)
+            if ordinal not in bundles:
                 assert (situation, key, card) == authored
                 continue
             bundle_days += 1
-            assert key == f"psychology:{situation}:bundle-{slot}"
-            headline, scene, action = bundles[slot]
+            assert key == f"psychology:{situation}:bundle-{ordinal:02d}"
+            headline, scene, action = bundles[ordinal]
             assert (card[0], split_scene_lead(card[1])[1], card[2]) == (headline, scene, action)
         assert not _violations(with_bundles, 90) - _violations(b0, 90)
     assert bundle_days > 0
@@ -655,6 +751,32 @@ def test_approved_bundles_share_no_line_with_the_authored_rotation() -> None:
     assert _bundle_overlaps(approved_bundles) == []
 
 
+def _full_bundles(situation: str) -> tuple[Card, ...]:
+    """Every bundle of ``situation`` in the checked-in registry with all three parts, whatever
+    their status: what approval could later make servable."""
+
+    registry = load_registry()
+    prefix = f"daily.bundle.{situation}."
+    numbers = sorted(
+        {key[len(prefix) :].split(".")[0] for key in registry if key.startswith(prefix)}
+    )
+    found = []
+    for number in numbers:
+        parts = [registry.get(f"{prefix}{number}.{part}") for part in BUNDLE_PARTS]
+        if all(part is not None for part in parts):
+            found.append(tuple(part.text for part in parts if part is not None))
+    return tuple(found)  # type: ignore[arg-type]
+
+
+def test_pending_full_bundles_share_no_line_with_the_authored_rotation() -> None:
+    """Root P2 on #1091: approving a pending bundle later must not create a shared line either."""
+
+    assert sum(len(_full_bundles(issue.key)) for issue in DAILY_ISSUES) > len(
+        [b for issue in DAILY_ISSUES for b in approved_bundles(issue.key)]
+    )
+    assert _bundle_overlaps(_full_bundles) == []
+
+
 def test_bundle_overlap_check_goes_red_on_a_shared_line() -> None:
     issue = ISSUES["comparison-loop"]
     mutant = (issue.headlines[0], "Một cảnh mới chưa ai viết.", issue.advice[0])
@@ -663,8 +785,8 @@ def test_bundle_overlap_check_goes_red_on_a_shared_line() -> None:
 
 
 def test_no_situation_has_more_approved_bundles_than_days_in_a_window() -> None:
-    # bundle_on_day serves at most one bundle a day, so more than a window's worth would leave
-    # some never served; keep the invariant until a later design needs more.
+    # One ordinal a day, 01..97: more than a window's worth would leave some never served; the
+    # registry gate (``bundle_problems``) also refuses numbers past 97.
     for issue in DAILY_ISSUES:
         assert len(approved_bundles(issue.key)) <= BUNDLE_WINDOW_DAYS < LEGACY_BUNDLE_WINDOW_DAYS
 

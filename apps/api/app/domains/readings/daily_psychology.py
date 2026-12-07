@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 
 from app.domains.astro.models import TimePrecision, Tradition
-from app.domains.content.copy_approval import approved_bundles, approved_texts
+from app.domains.content.copy_approval import approved_bundle_ordinals, approved_texts
 from app.domains.readings.daily_personalization import (
     BODY_DOMAINS,
     CAPACITY_AT_WORK_MEANING,
@@ -29,7 +29,7 @@ from app.domains.readings.daily_rotation import (
     DAILY_TOP_K,
     LEGACY_BUNDLE_WINDOW_DAYS,
     axis_slot,
-    bundle_on_day,
+    bundle_ordinal_on_day,
     staircase_slots,
     top_k_slot,
 )
@@ -61,9 +61,11 @@ DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
 # fingerprint, so a stored note keeps its revision when the rule changes.
 DAILY_ROTATION_RULE = "date-only-staircase-by-appearance-v2"
-# How approved bundles share the days with that rotation (``bundle_on_day``). In the fingerprint
-# only while a bundle is approved, so a catalog without bundles keeps its revision.
-DAILY_BUNDLE_SCHEDULE_RULE = "bundle-days-97-legacy-367-relationships-keeps-advice-v1"
+# How approved bundles share the days with that rotation (``bundle_ordinal_on_day``). In the
+# fingerprint only while a bundle is approved, so a catalog without bundles keeps its revision.
+DAILY_BUNDLE_SCHEDULE_RULE = (
+    "bundle-ordinal-permutation-97-legacy-367-relationships-keeps-advice-v2"
+)
 # Plans without per-person rotation have no seed; one shared phase for them.
 LEGACY_BUNDLE_SEED = "legacy-editorial"
 
@@ -1121,7 +1123,11 @@ def daily_content_fingerprint() -> str:
     differently under the same revision.
     """
 
-    bundles = {issue.key: found for issue in DAILY_ISSUES if (found := approved_bundles(issue.key))}
+    bundles = {
+        issue.key: {f"{ordinal:02d}": bundle for ordinal, bundle in found.items()}
+        for issue in DAILY_ISSUES
+        if (found := approved_bundle_ordinals(issue.key))
+    }
     registry_pairs = approved_registry_pairs()
     sun_extras = approved_sun_extras()
     return sha256(
@@ -1309,10 +1315,11 @@ def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int 
     situation comes back every ``k`` days, ``k = min(len(pool), DAILY_TOP_K)``, and day ``d`` is
     its ``d // k``-th appearance. Headline, scene and action walk one fixed per-person order each
     by that count (``staircase_slots``; approved bundles take calendar days instead, see
-    ``bundle_on_day``), so a headline comes back only after every other one, ``n * k`` days later (6
-    headlines, 2 situations: 12 days), and a whole card only after every combination. Scenes and
-    actions take an extra step when the axes before them finish a period, so they are not promised
-    to show every line before one repeats; they only change between consecutive appearances.
+    ``bundle_ordinal_on_day``), so a headline comes back only after every other one, ``n * k``
+    days later (6 headlines, 2 situations: 12 days), and a whole card only after every
+    combination. Scenes and actions take an extra step when the axes before them finish a period,
+    so they are not promised to show every line before one repeats; they only change between
+    consecutive appearances.
     Walking reshuffled cycles by the calendar day (as before) let a situation served every second
     day meet only every second position of each cycle, so it repeated after about half its lines,
     often within a week.
@@ -1465,32 +1472,31 @@ def apply_daily_psychology(
     action_key = f"psychology:{issue.key}:{arena.value}-advice-{advice_slot}"
     # Owner 10.11: an approved bundle (headline, scene, action written together) is served whole,
     # never mixed with lines of the rotation above. #1078: bundles take their own days of the
-    # calendar (``bundle_on_day``) and every other day keeps the rotation above unchanged, so a
-    # whole card still never comes back within 90 days (365 for plans without rotation). Serving
+    # calendar (``bundle_ordinal_on_day``, keyed by the bundle's registry number, so approving or
+    # withdrawing another bundle never moves it) and every other day keeps the rotation above
+    # unchanged, so a whole card still never comes back within 90 days (365 for plans without
+    # rotation). Serving
     # only bundles brought a card back after (bundles x days between appearances): 18 days.
     # A reader who chose the Relationships lens keeps the actions written for the other person.
-    bundles = approved_bundles(issue.key)
+    bundles = approved_bundle_ordinals(issue.key)
     if arena is SemanticArena.RELATIONSHIPS and issue.relationship_advice:
-        bundles = ()
-    bundle_slot = (
+        bundles = {}
+    ordinal = (
         None
         if not bundles
-        else bundle_on_day(
+        else bundle_ordinal_on_day(
             LEGACY_BUNDLE_SEED,
             issue.key,
-            len(bundles),
             daily_editorial_value(plan.editorial_seed),
             LEGACY_BUNDLE_WINDOW_DAYS,
         )
         if variety is None
-        else bundle_on_day(
-            variety.seed, issue.key, len(bundles), variety.day_index, BUNDLE_WINDOW_DAYS
-        )
+        else bundle_ordinal_on_day(variety.seed, issue.key, variety.day_index, BUNDLE_WINDOW_DAYS)
     )
-    if bundle_slot is not None:
-        headline, scene, action = bundles[bundle_slot]
-        scene_key = f"psychology:{issue.key}:bundle-{bundle_slot}"
-        action_key = f"psychology:{issue.key}:bundle-{bundle_slot}"
+    if ordinal is not None and ordinal in bundles:
+        headline, scene, action = bundles[ordinal]
+        scene_key = f"psychology:{issue.key}:bundle-{ordinal:02d}"
+        action_key = f"psychology:{issue.key}:bundle-{ordinal:02d}"
     else:
         action = actions[advice_slot]
     scene_arena = (
