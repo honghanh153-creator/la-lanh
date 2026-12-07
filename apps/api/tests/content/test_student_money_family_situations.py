@@ -51,6 +51,7 @@ from app.domains.readings.daily_personalization import (
     eligible_daily_situations,
 )
 from app.domains.readings.daily_psychology import DAILY_ISSUES, lead_scene
+from app.domains.readings.daily_rotation import BUNDLE_WINDOW_DAYS
 from app.domains.readings.gates import has_observable_action
 from app.domains.readings.lighter_action import (
     ACTION_SHAPES,
@@ -81,6 +82,7 @@ from tests.content.test_daily_variants import (
     _check_scene,
     _check_scene_anchor,
 )
+from tests.readings.test_daily_bundles import legacy_bundle_date
 from tests.readings.test_daily_rotation import OWNER_A, START, _date_only_plan, _variety
 from tests.readings.test_voice import _content
 
@@ -571,9 +573,26 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
     )
     monkeypatch.setattr(daily_psychology, "eligible_daily_situations", lambda _plan: (supported,))
     lens = None if arena is SemanticArena.GENERAL else BackgroundLens(arena.value)
-    plan = _date_only_plan(None).model_copy(update={"background_lens": lens})
+    # #1078: a bundle takes its own calendar days; render on one of this bundle's days.
+    seed = legacy_bundle_date(issue, 1, 0).isoformat()
+    plan = _date_only_plan(None).model_copy(
+        update={"background_lens": lens, "editorial_seed": seed}
+    )
     candidate = DeterministicVietnameseRenderer().render(plan)
     headline, scene, action = (entries[f"{bundle}.{part}"].text for part in BUNDLE_PARTS)
+    if arena is SemanticArena.RELATIONSHIPS and ISSUES[issue].relationship_advice:
+        # Codex 07.12 on #1078 (B5): a reader who chose Relationships keeps the actions written
+        # for the other person; the bundle is not mixed with them and not served that day.
+        general = DeterministicVietnameseRenderer().render(
+            plan.model_copy(update={"background_lens": None})
+        )
+        assert (general.hook, general.micro_action) == (headline, action)
+        assert candidate.semantic_blueprint is not None
+        assert ":bundle-" not in candidate.semantic_blueprint.scene_key
+        assert candidate.micro_action in ISSUES[issue].relationship_advice
+        assert candidate.hook != headline and candidate.micro_action != action
+        assert re.search(r"người kia|nhóm|một người", candidate.micro_action)
+        return
     lead = daily_psychology._ARENA_LEADS.get(arena)
     assert (candidate.hook, candidate.manifestation, candidate.micro_action) == (
         headline,
@@ -689,15 +708,17 @@ def test_bundle_rotates_with_every_bundle_of_its_issue(
             daily_psychology, "eligible_daily_situations", lambda _plan: (supported,)
         )
     observed = []
-    cycle_start = START - timedelta(days=_variety(OWNER_A, START).day_index % cycle)
-    for day in range(cycle):
+    # #1078: the bundles take their own days of every BUNDLE_WINDOW_DAYS days; the other days keep
+    # the authored rotation. Over one window every bundle is served exactly once, whole.
+    bundles_served = []
+    for day in range(BUNDLE_WINDOW_DAYS):
         plan = template.model_copy(
             update={
                 "factors": (factor,),
                 "hero_factor_refs": (factor.id,),
                 "mode": PlanMode.FULL_SYNTHESIS,
                 "precision": TimePrecision.EXACT,
-                "daily_variety": _variety(OWNER_A, cycle_start + timedelta(days=day)),
+                "daily_variety": _variety(OWNER_A, START + timedelta(days=day)),
             }
         )
         if issue in PLACEMENTS:
@@ -706,5 +727,8 @@ def test_bundle_rotates_with_every_bundle_of_its_issue(
         observed.append((candidate.hook, candidate.manifestation, candidate.micro_action))
         assert candidate.semantic_blueprint is not None
         assert candidate.semantic_blueprint.mechanism_key == f"psychology:{issue}"
-    assert len(set(observed)) == cycle
-    assert set(observed) == expected
+        if ":bundle-" in candidate.semantic_blueprint.scene_key:
+            bundles_served.append(observed[-1])
+    assert len(bundles_served) == len(set(bundles_served)) == cycle
+    assert set(bundles_served) == expected
+    assert not (set(observed) - set(bundles_served)) & expected

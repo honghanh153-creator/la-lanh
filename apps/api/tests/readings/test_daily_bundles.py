@@ -6,7 +6,7 @@ Synthetic sentences only; no personal data.
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import pytest
@@ -20,14 +20,20 @@ from app.domains.content.copy_approval import (
     parse_registry,
 )
 from app.domains.content_rewrite.gates import evaluate_daily_rewrite
-from app.domains.readings import renderers
+from app.domains.readings import daily_psychology, renderers
 from app.domains.readings.companion import COMPANION_ISSUE_LINES
 from app.domains.readings.daily_psychology import (
     _ARENA_LEADS,
     DAILY_ISSUES,
+    LEGACY_BUNDLE_SEED,
     apply_daily_psychology,
     daily_content_fingerprint,
     lead_scene,
+)
+from app.domains.readings.daily_rotation import (
+    BUNDLE_WINDOW_DAYS,
+    LEGACY_BUNDLE_WINDOW_DAYS,
+    bundle_on_day,
 )
 from app.domains.readings.knowledge import full_frame
 from app.domains.readings.models import DailyMeaningBrief, SemanticArena
@@ -44,6 +50,20 @@ from tests.readings.test_daily_rotation import (
 )
 
 ISSUES = tuple(issue.key for issue in DAILY_ISSUES)
+
+
+def legacy_bundle_date(situation: str, count: int, slot: int, after: date = START) -> date:
+    """First local date from ``after`` on which a plan without rotation serves bundle ``slot``
+    of ``situation`` (one exists in every ``LEGACY_BUNDLE_WINDOW_DAYS`` days)."""
+
+    for offset in range(LEGACY_BUNDLE_WINDOW_DAYS):
+        day = after + timedelta(days=offset)
+        found = bundle_on_day(
+            LEGACY_BUNDLE_SEED, situation, count, day.toordinal(), LEGACY_BUNDLE_WINDOW_DAYS
+        )
+        if found == slot:
+            return day
+    raise AssertionError((situation, count, slot))
 
 
 def _line(situation: str, number: str, part: str, *, approved: bool = True) -> dict[str, Any]:
@@ -95,21 +115,34 @@ def test_no_bundles_keeps_todays_output(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_bundle_is_served_whole_and_deterministic(monkeypatch: pytest.MonkeyPatch) -> None:
+    # #1078: bundles take their own calendar days; every other day is today's rotation, unchanged.
+    _use(monkeypatch, [])
+    rotation = _notes(days=BUNDLE_WINDOW_DAYS)
     _use(monkeypatch, _all_bundles())
-    notes = _notes(days=30)
-    assert notes == _notes(days=30)
-    assert notes != _notes(OWNER_B, days=30)
-    for key, hook, scene, action in notes:
-        assert ":bundle-" in key
+    notes = _notes(days=BUNDLE_WINDOW_DAYS)
+    assert notes == _notes(days=BUNDLE_WINDOW_DAYS)
+    assert notes != _notes(OWNER_B, days=BUNDLE_WINDOW_DAYS)
+    served = [note for note in notes if ":bundle-" in note[0]]
+    assert served
+    for (key, hook, scene, action), before in zip(notes, rotation, strict=True):
+        if ":bundle-" not in key:
+            assert (key, hook, scene, action) == before
+            continue
         marker = hook.split(" bộ ", 1)[1]  # "<nn> của <situation>."
         assert marker in scene and action.endswith(marker)
         assert key.split(":")[1] in marker
+    # Within one window no bundle comes back.
+    assert len({note[1:] for note in served}) == len(served)
 
 
 def test_legacy_plan_without_variety_picks_a_bundle(monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch, _all_bundles())
     plan = _date_only_plan(None)
+    situation = apply_daily_psychology(plan, full_frame(plan)).scene_key.split(":")[1]
+    day = legacy_bundle_date(situation, 3, 0)
+    plan = plan.model_copy(update={"editorial_seed": day.isoformat()})
     frame = apply_daily_psychology(plan, full_frame(plan))
+    assert frame.scene_key.split(":")[1] == situation and ":bundle-" in frame.scene_key
     marker = frame.hook.split(" bộ ", 1)[1]
     assert frame.micro_action.endswith(marker) and marker in frame.manifestation
 
@@ -243,6 +276,8 @@ async def test_persisted_note_survives_a_bundle_approval_restart(
     original = deepcopy(repository.revisions[original_id])
 
     bundle = _gate_passing_bundle()
+    # This test is about revision keys, not about which days a bundle takes: serve it every day.
+    monkeypatch.setattr(daily_psychology, "bundle_on_day", lambda *_args: 0)
     _restart(monkeypatch, bundle)
     served = await _open(_service(repository, START), snapshot, START, hour=10)
     after = _stored(repository)
