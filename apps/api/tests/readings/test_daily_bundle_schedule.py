@@ -11,16 +11,20 @@ Synthetic sentences only; no personal data.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
+from typing import Any
 
 import pytest
 
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import DateOnlySunResult, NatalChart, ZodiacSign
 from app.domains.readings import daily_psychology
+from app.domains.readings.application import ReadingApplicationService, ReadingContentRejected
 from app.domains.readings.daily_psychology import (
     DAILY_ISSUES,
+    DAILY_PSYCHOLOGY_MATRIX_VERSION,
     apply_daily_psychology,
     daily_content_fingerprint,
 )
@@ -29,11 +33,22 @@ from app.domains.readings.daily_rotation import (
     LEGACY_BUNDLE_WINDOW_DAYS,
     bundle_on_day,
     daily_variety_seed,
+    day_index,
 )
 from app.domains.readings.knowledge import full_frame
-from app.domains.readings.models import BackgroundLens, DailyVariety, ReadingPlan, ReadingPurpose
+from app.domains.readings.models import (
+    BackgroundLens,
+    DailyVariety,
+    ReadingCandidate,
+    ReadingPlan,
+    ReadingPurpose,
+)
 from app.domains.readings.planner import ReadingPlanner
-from tests.readings.test_application import _date_only_snapshot, _exact_snapshot
+from tests.readings.test_application import (
+    MemoryReadingRepository,
+    _date_only_snapshot,
+    _exact_snapshot,
+)
 from tests.readings.test_daily_bundles import _all_bundles, _use
 from tests.readings.test_daily_rotation import GUEST, KEY, OWNER_A, OWNER_B, START, _variety
 
@@ -64,16 +79,44 @@ def _run(plans: list[ReadingPlan]) -> list[Note]:
     return [_note(plan) for plan in plans]
 
 
+Violation = tuple[str, int]  # (rule, the day that breaks it)
+
+
+def _violations(notes: list[Note], window: int) -> set[Violation]:
+    """Days that break a card rule: a whole card seen again within ``window`` days (US-21 AC03),
+    a situation's appearance sharing any axis with its previous one (AC02), and a day sharing more
+    than 60% of situation, title, scene and action with the day before (owner rule 21.10).
+
+    Keyed by the breaking day, not by the pair: when a bundle takes a day whose authored card also
+    came back inside the window, the later repeat is the same B0 debt with a farther first sight,
+    not a new failure (natal reader, 13 bundles: B0 shows one authored card on days 102, 192, 232
+    and 278; day 232 becomes a bundle day, and day 278 still repeats within 90 days).
+    """
+
+    found: set[Violation] = set()
+    last_seen: dict[Card, int] = {}
+    previous: dict[str, tuple[int, Card]] = {}
+    for day, (situation, _, card) in enumerate(notes):
+        if card in last_seen and day - last_seen[card] < window:
+            found.add(("whole-card", day))
+        last_seen[card] = day
+        if situation in previous:
+            _, earlier = previous[situation]
+            if any(a == b for a, b in zip(earlier, card, strict=True)):
+                found.add(("axis", day))
+        previous[situation] = (day, card)
+    for day, ((s1, _, c1), (s2, _, c2)) in enumerate(pairwise(notes)):
+        if ((s1 == s2) + sum(a == b for a, b in zip(c1, c2, strict=True))) / 4 > 0.6:
+            found.add(("adjacent", day + 1))
+    return found
+
+
 def _assert_schedule(
-    with_bundles: list[Note],
-    rotation: list[Note],
-    count: int,
-    *,
-    window: int = 90,
-    whole_cards_unique: bool = True,
-    axes_change: bool = True,
-) -> None:
-    """The contract, checked on the rendered text (not on counts)."""
+    with_bundles: list[Note], rotation: list[Note], count: int, *, window: int = 90
+) -> set[Violation]:
+    """The contract, checked on the rendered text (not on counts). Returns the violations the
+    authored rotation already has on this caller without any bundle (B0); bundles may add none.
+    Only a caller whose B0 set is empty meets AC02/AC03 outright, so tests claim that explicitly."""
 
     assert len(with_bundles) == len(rotation)
     served = 0
@@ -82,6 +125,7 @@ def _assert_schedule(
             # Every other day is the authored rotation, byte for byte.
             assert (situation, key, card) == authored
             continue
+        assert situation == authored[0]  # a bundle never changes the situation of the day
         served += 1
         hook, scene, action = card
         marker = hook.split(" bộ ", 1)[1]  # "<nn> của <situation>."
@@ -95,35 +139,10 @@ def _assert_schedule(
         if ":bundle-" in key:
             assert day - last_seen.get(card, -window) >= window, (card, day)
             last_seen[card] = day
-    if whole_cards_unique:
-        # No whole card (bundle or not) twice within the window (US-21 AC03).
-        for start in range(len(with_bundles) - window + 1):
-            cards = [card for _, _, card in with_bundles[start : start + window]]
-            assert len(set(cards)) == window, start
-
-    # Consecutive appearances of a situation differ on every axis (AC02), and two consecutive
-    # days share at most 60% of situation, title, scene and action (owner rule 21.10). Where the
-    # authored rotation alone already breaks either (``axes_change=False``: a switch, the natal
-    # axis cycles, plans without rotation), only two authored cards may break it, never a bundle.
-    def is_bundle(card: Card) -> bool:
-        return card in bundle_cards
-
-    bundle_cards = {card for _, key, card in with_bundles if ":bundle-" in key}
-    by_situation: dict[str, list[Card]] = {}
-    for situation, _, card in with_bundles:
-        by_situation.setdefault(situation, []).append(card)
-    for cards in by_situation.values():
-        for earlier, later in pairwise(cards):
-            if all(a != b for a, b in zip(earlier, later, strict=True)):
-                continue
-            assert not axes_change, (earlier, later)
-            assert not is_bundle(earlier) and not is_bundle(later), (earlier, later)
-    for (s1, _, c1), (s2, _, c2) in pairwise(with_bundles):
-        same = (s1 == s2) + sum(a == b for a, b in zip(c1, c2, strict=True))
-        if same / 4 <= 0.6:
-            continue
-        assert not axes_change, (c1, c2)
-        assert not is_bundle(c1) and not is_bundle(c2), (c1, c2)
+    debt = _violations(rotation, window)
+    new = _violations(with_bundles, window) - debt
+    assert not new, sorted(new)
+    return debt
 
 
 def _compare(
@@ -151,9 +170,18 @@ def test_every_bundle_takes_one_day_of_every_window(count: int, window: int) -> 
         assert all(b - a == window for a, b in pairwise(seen))  # back exactly every window
     seen = [day for day, value in enumerate(days) if value is not None]
     assert all(b - a >= window // count for a, b in pairwise(seen))  # spread evenly
-    # Per person and per situation: other readers get other days and another order.
+    # Per person and per situation: other readers get other days and another order. Compared
+    # over the same days; a schedule that ignored the seed would make both lists equal.
     other = daily_variety_seed(KEY, OWNER_B, "catalog-x")
-    assert days != [bundle_on_day(other, "quick-reply", count, day, window) for day in range(400)]
+    span = range(len(days))
+    assert days != [bundle_on_day(other, "quick-reply", count, day, window) for day in span]
+    assert days != [bundle_on_day(seed, "repair-reply", count, day, window) for day in span]
+
+    def seed_ignored(_seed: str, *rest: object) -> int | None:
+        return bundle_on_day("ignored", *rest)  # type: ignore[arg-type]
+
+    mine = [seed_ignored(seed, "quick-reply", count, day, window) for day in span]
+    assert mine == [seed_ignored(other, "quick-reply", count, day, window) for day in span]
     assert bundle_on_day(seed, "quick-reply", 0, 5, window) is None
 
 
@@ -192,7 +220,7 @@ def test_date_only_reader_meets_every_bundle_and_no_card_twice_in_90_days(
 ) -> None:
     plans = _date_only(lambda day: _variety(OWNER_A, day), start)
     with_bundles, rotation = _compare(monkeypatch, plans, count)
-    _assert_schedule(with_bundles, rotation, count)
+    assert _assert_schedule(with_bundles, rotation, count) == set()  # AC02/AC03 met outright
     # Every bundle of each situation the reader meets shows up within 400 days.
     for situation in {situation for situation, _, _ in with_bundles}:
         markers = {
@@ -222,9 +250,9 @@ def test_switching_the_topic_schedule_and_the_sky_on_never_brings_a_bundle_back_
 
     plans = _date_only(variety, start)
     with_bundles, rotation = _compare(monkeypatch, plans, count)
-    # Whole-card repeats of the authored rotation at a switch are measured on the rotation alone
-    # (they exist without bundles); bundles add none and keep their own 90 days.
-    _assert_schedule(with_bundles, rotation, count, whole_cards_unique=False, axes_change=False)
+    # At a switch the authored rotation alone can repeat a card or an axis (B0 debt, returned
+    # here and not claimed as AC03); bundles add no pair to it and keep their own 90 days.
+    _assert_schedule(with_bundles, rotation, count)
 
 
 @pytest.mark.parametrize("count", [1, 9, 13])
@@ -247,9 +275,9 @@ def test_full_chart_reader_through_the_planner_keeps_bundles_90_days_apart(
     ]
     with_bundles, rotation = _compare(monkeypatch, plans, count)
     # The authored natal rotation walks reshuffled cycles per axis by calendar day, so whole
-    # cards may already come back within 90 days without bundles (measured on the rotation
-    # alone); bundles keep their own 90 days and leave every other day unchanged.
-    _assert_schedule(with_bundles, rotation, count, whole_cards_unique=False, axes_change=False)
+    # cards and axes already come back without bundles (B0 debt, not claimed as AC03); bundles
+    # add no pair to it, keep their own 90 days and leave every other day unchanged.
+    assert _assert_schedule(with_bundles, rotation, count)  # the debt is real and measured
 
 
 @pytest.mark.parametrize("count", [1, 4, 9, 13])
@@ -272,8 +300,142 @@ def test_plan_without_rotation_keeps_365_distinct_cards(
         for offset in range(LEGACY_BUNDLE_WINDOW_DAYS)
     ]
     with_bundles, rotation = _compare(monkeypatch, plans, count)
-    # Plans without rotation promise 365 distinct cards, not the per-axis change of AC02.
-    _assert_schedule(with_bundles, rotation, count, window=365, axes_change=False)
+    # Plans without rotation promise 365 distinct cards; the per-axis change of AC02 is not their
+    # promise, so only the whole-card rule must hold outright, and bundles add no pair.
+    debt = _assert_schedule(with_bundles, rotation, count, window=365)
+    assert "whole-card" not in {rule for rule, _ in debt}
+
+
+# ------------------------------------------------------------------ production service
+
+
+class _RecordingRenderer:
+    """Keeps each plan the service hands to its renderer, then renders it unchanged."""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+        self.plans: list[ReadingPlan] = []
+
+    def render(self, plan: ReadingPlan) -> ReadingCandidate:
+        self.plans.append(plan)
+        return self.inner.render(plan)  # type: ignore[no-any-return]
+
+
+SERVICE_START = date(2026, 11, 1)
+TOPIC_FROM = SERVICE_START + timedelta(days=130)
+SKY_FROM = SERVICE_START + timedelta(days=260)
+_SERVICE_PLANS: dict[str, list[ReadingPlan]] = {}
+
+
+def _service_snapshot(name: str) -> Any:
+    if name == "natal":
+        return _exact_snapshot(GUEST, OWNER_A, NatalChartEngine())
+    sign, owner = name.split("-")
+    snapshot = _date_only_snapshot(GUEST, OWNER_A if owner == "a" else OWNER_B)
+    source = DateOnlySunResult(
+        status="certain",
+        sign=ZodiacSign(sign),
+        candidates=(ZodiacSign(sign),),
+        provenance=snapshot.result.provenance,
+    )
+    return replace(snapshot, result=source)
+
+
+async def _service_plans(name: str, snapshot: Any) -> list[ReadingPlan]:
+    """The plan of every day exactly as ``ReadingApplicationService.project`` builds it: rotation
+    from the first day, the topic schedule from day 130 and the date-only sky from day 260. Topic
+    history (the earlier days of the block, at most six), sky contacts and transits all come from
+    the service itself. Built once with an empty registry; a day the gates reject there (synthetic
+    registry) still has the plan the service built."""
+
+    if name not in _SERVICE_PLANS:
+        repository = MemoryReadingRepository()
+        service = ReadingApplicationService(
+            repository,
+            NatalChartEngine(),
+            daily_variety_key=KEY,
+            daily_variety_from=SERVICE_START,
+            daily_topic_schedule_from=TOPIC_FROM,
+            daily_date_only_sky_from=SKY_FROM,
+        )
+        recorder = _RecordingRenderer(service._renderer)
+        service._renderer = recorder  # type: ignore[assignment]
+        plans = []
+        for offset in range(DAYS):
+            day = SERVICE_START + timedelta(days=offset)
+            try:
+                projection = await service.project(
+                    guest_id=GUEST,
+                    snapshot=snapshot,
+                    purpose=ReadingPurpose.DAILY_NOTE,
+                    requested_at=datetime.combine(day, time(2), UTC),
+                )
+            except ReadingContentRejected:
+                plans.append(recorder.plans[-1])
+                continue
+            plans.append(recorder.plans[-1])
+            served = next(
+                revision.evaluation.publishable_candidate
+                for key, revision in repository.revisions.items()
+                if key[2] == projection.active.revision_id
+            )
+            assert served is not None and served.semantic_blueprint is not None
+            # The recorded plan is the one served: same situation and same card.
+            assert _note(plans[-1])[1] == served.semantic_blueprint.scene_key
+            assert _note(plans[-1])[2][2] == served.micro_action
+        _SERVICE_PLANS[name] = plans
+    return _SERVICE_PLANS[name]
+
+
+SERVICE_READERS = ("pisces-a", "aries-b", "libra-a", "libra-b", "natal")
+
+
+@pytest.mark.parametrize("count", [1, 9, 13])
+@pytest.mark.parametrize("name", SERVICE_READERS)
+async def test_production_service_plans_through_three_phases_add_no_new_violation(
+    name: str, count: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Codex QA on #1091: the switch is proven on the plans the production service builds, not on
+    a hand-made empty history. Readers: three Sun signs and both seeds date-only, and a full chart
+    with its transits; 400 days through top-3, the topic schedule and the date-only sky."""
+
+    _use(monkeypatch, [])
+    snapshot = _service_snapshot(name)
+    plans = await _service_plans(name, snapshot)
+    with_bundles, rotation = _compare(monkeypatch, plans, count)
+    debt = _assert_schedule(with_bundles, rotation, count)
+    if name == "natal":
+        assert debt  # B0 debt of the natal rotation exists and is not claimed as AC03
+    # Coverage is exactly the calendar bound: a bundle is served on a day if and only if its
+    # calendar slot falls on a day its situation is served; none is lost or added.
+    seed = daily_variety_seed(KEY, snapshot.profile_id, DAILY_PSYCHOLOGY_MATRIX_VERSION)
+    for offset, (situation, key, _card) in enumerate(with_bundles):
+        local_day = day_index(SERVICE_START + timedelta(days=offset))
+        slot = bundle_on_day(seed, situation, count, local_day, BUNDLE_WINDOW_DAYS)
+        assert (":bundle-" in key) == (slot is not None), (offset, key, slot)
+        if slot is not None:
+            assert key.endswith(f":bundle-{slot}"), (key, slot)
+
+
+def test_violation_check_goes_red_on_a_new_pair(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative controls: the old bundle-only selector brought a bundle back after 18 days, and an
+    authored card shown twice is a new whole-card pair; the checks above must catch both."""
+
+    plans = _date_only(lambda day: _variety(OWNER_A, day), START)
+    with_bundles, rotation = _compare(monkeypatch, plans, 4)
+    assert _violations(rotation, 90) == set()
+    first = next(day for day, (_, key, _) in enumerate(with_bundles) if ":bundle-" in key)
+    early = list(with_bundles)
+    early[first + 18] = (rotation[first + 18][0], *with_bundles[first][1:])
+    assert ("whole-card", first + 18) in _violations(early, 90)
+    with pytest.raises(AssertionError):
+        _assert_schedule(early, rotation, 4)
+    authored = list(with_bundles)
+    day = next(d for d in range(first + 1, len(rotation)) if ":bundle-" not in rotation[d][1])
+    authored[day + 30] = rotation[day]
+    assert ("whole-card", day + 30) in _violations(authored, 90) - _violations(rotation, 90)
+    with pytest.raises(AssertionError):
+        _assert_schedule(authored, rotation, 4)
 
 
 # ------------------------------------------------------------------ Relationships lens (B5)
