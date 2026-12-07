@@ -546,8 +546,21 @@ def _opens_with_read_or_send(text: str) -> bool:
     return not any(term in line for term in _READ_SEND_ABSTRACT)
 
 
+# #1078/#1091: the authoring gate also passes an action that opens with "Đổi". Only that verb,
+# accented, as the first word, in the concrete form "Đổi <something> thành <something>"; abstract
+# changes keep failing. "Dừng" and "bỏ" are not added: no served action uses them.
+_CHANGE_ACTION = re.compile(r"đổi\s+\S.*?\sthành\s+\S")
+
+
+def _opens_with_concrete_change(text: str) -> bool:
+    line = unicodedata.normalize("NFC", text).strip().casefold()
+    if _CHANGE_ACTION.match(line) is None:
+        return False
+    return not any(term in line for term in _READ_SEND_ABSTRACT)
+
+
 def has_observable_action(text: str) -> bool:
-    if _opens_with_read_or_send(text):
+    if _opens_with_read_or_send(text) or _opens_with_concrete_change(text):
         return True
     action_text = _fold(text)
     observable_action_verbs = (
