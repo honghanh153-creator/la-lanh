@@ -532,7 +532,23 @@ def scene_contains_advice(text: str) -> bool:
     return any(re.search(pattern, folded) for pattern in _SCENE_ADVICE_PATTERNS)
 
 
+# #1078: the authoring gate passes a Daily action that opens with "Đọc" or "Gửi".
+# Only these two verbs, written with their accents, as the first word; abstract
+# sending ("gửi gắm", "gửi niềm tin vào vũ trụ") is not an action.
+_READ_SEND_ACTION = re.compile(r"(?:đọc|gửi)(?=\s)")
+_READ_SEND_ABSTRACT = ("gửi gắm", "niềm tin", "năng lượng", "tín hiệu", "cầu may", "vũ trụ")
+
+
+def _opens_with_read_or_send(text: str) -> bool:
+    line = unicodedata.normalize("NFC", text).strip().casefold()
+    if _READ_SEND_ACTION.match(line) is None:
+        return False
+    return not any(term in line for term in _READ_SEND_ABSTRACT)
+
+
 def has_observable_action(text: str) -> bool:
+    if _opens_with_read_or_send(text):
+        return True
     action_text = _fold(text)
     observable_action_verbs = (
         "thu ",
