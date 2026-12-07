@@ -1348,11 +1348,8 @@
   {
    "id": "daily.action.group-pressure.07",
    "category": "reading",
-   "text": "Nói: Mình cần nghe giải thích thêm trước khi đồng ý.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-06",
-   "digest": "142fe2ee1f8e4cdb4aa7ad5c55e3eb10187edd22cdfe2c0767e4daecb4ef738f"
+   "text": "Nói: Mình cần nghe giải thích thêm ở phần này.",
+   "status": "pending"
   },
   {
    "id": "daily.action.group-pressure.08",
