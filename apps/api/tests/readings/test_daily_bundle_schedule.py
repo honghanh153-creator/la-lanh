@@ -10,6 +10,7 @@ Synthetic sentences only; no personal data.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -91,35 +92,40 @@ def _run(plans: list[ReadingPlan]) -> list[Note]:
     return [_note(plan) for plan in plans]
 
 
-Violation = tuple[str, int]  # (rule, the day that breaks it)
+# (rule, what breaks it, the day it breaks). "What" names the card or the axis value, so a new
+# failure on a different card is never hidden by a B0 failure that falls on the same day.
+Violation = tuple[str, tuple[object, ...], int]
+AXES = ("headline", "scene", "action")
 
 
 def _violations(notes: list[Note], window: int) -> set[Violation]:
-    """Days that break a card rule: a whole card seen again within ``window`` days (US-21 AC03),
-    a situation's appearance sharing any axis with its previous one (AC02), and a day sharing more
-    than 60% of situation, title, scene and action with the day before (owner rule 21.10).
+    """Every break of a card rule, keyed by what breaks and the day it breaks:
 
-    Keyed by the breaking day, not by the pair: when a bundle takes a day whose authored card also
-    came back inside the window, the later repeat is the same B0 debt with a farther first sight,
-    not a new failure (natal reader, 13 bundles: B0 shows one authored card on days 102, 192, 232
-    and 278; day 232 becomes a bundle day, and day 278 still repeats within 90 days).
+    - ``whole-card``: (card), the day a whole card is seen again within ``window`` days (AC03);
+    - ``axis``: (situation, axis, value), the day a situation's appearance repeats a value of its
+      previous appearance (AC02);
+    - ``adjacent``: (card before, card after), the day sharing more than 60% of situation, title,
+      scene and action with the day before (owner rule 21.10).
+
+    Natal reader, 13 bundles: B0 shows one authored card C on days 102, 192, 232 and 278, so B0
+    owes (C, 232) and (C, 278). Day 232 becomes a bundle day and only (C, 278) is left, inside B0.
     """
 
     found: set[Violation] = set()
     last_seen: dict[Card, int] = {}
-    previous: dict[str, tuple[int, Card]] = {}
+    previous: dict[str, Card] = {}
     for day, (situation, _, card) in enumerate(notes):
         if card in last_seen and day - last_seen[card] < window:
-            found.add(("whole-card", day))
+            found.add(("whole-card", (card,), day))
         last_seen[card] = day
         if situation in previous:
-            _, earlier = previous[situation]
-            if any(a == b for a, b in zip(earlier, card, strict=True)):
-                found.add(("axis", day))
-        previous[situation] = (day, card)
+            for axis, before, now in zip(AXES, previous[situation], card, strict=True):
+                if before == now:
+                    found.add(("axis", (situation, axis, now), day))
+        previous[situation] = card
     for day, ((s1, _, c1), (s2, _, c2)) in enumerate(pairwise(notes)):
         if ((s1 == s2) + sum(a == b for a, b in zip(c1, c2, strict=True))) / 4 > 0.6:
-            found.add(("adjacent", day + 1))
+            found.add(("adjacent", (c1, c2), day + 1))
     return found
 
 
@@ -206,6 +212,47 @@ def test_more_bundles_than_days_in_a_window_serves_each_day_and_never_sooner() -
         bundle_on_day("ab" * 16, "quick-reply", 2, -1, 97)
     with pytest.raises(ValueError):
         bundle_on_day("ab" * 16, "quick-reply", 2, 1, 0)
+
+
+@pytest.mark.parametrize("count", [1, 4, 9, 13])
+@pytest.mark.parametrize(
+    "window,cycles",
+    [(BUNDLE_WINDOW_DAYS, range(1, 7)), (LEGACY_BUNDLE_WINDOW_DAYS, range(2, 7))],
+    ids=["rotation", "legacy"],
+)
+def test_a_situation_on_a_fixed_cycle_meets_every_bundle_once_in_k_windows(
+    count: int, window: int, cycles: range
+) -> None:
+    """Coverage bound fixed before running, independent of the planner (root on #1091). A
+    situation served every k days (any phase) has E = window eligible days in any k * window
+    consecutive days, counted without ``bundle_on_day``. Each bundle owns one residue of the
+    window (it comes back exactly every window), and k is prime to 97 and 367, so by the Chinese
+    remainder theorem those E days hit every residue once: H = B and D = B. The bound covers
+    this calendar span only; it does not promise N/N to a reader with fewer than B eligible days
+    (planner-chosen situations are measured in the service test below)."""
+
+    seed = daily_variety_seed(KEY, OWNER_A, "catalog-x")
+    for k in cycles:
+        for phase in range(k):
+            for start in (0, 50, 1000):
+                eligible = [day for day in range(start, start + k * window) if day % k == phase]
+                assert len(eligible) == window  # E
+                hits = [
+                    slot
+                    for day in eligible
+                    if (slot := bundle_on_day(seed, "quick-reply", count, day, window)) is not None
+                ]
+                assert sorted(hits) == list(range(count)), (k, phase, start)  # H = D = B
+
+
+def test_fixed_cycle_bound_goes_red_when_the_window_shares_a_factor_with_the_cycle() -> None:
+    """Negative control: with a 96-day window a situation served every second day sees only
+    one parity of the window, so the bound above must fail for nine bundles."""
+
+    seed = daily_variety_seed(KEY, OWNER_A, "catalog-x")
+    eligible = [day for day in range(2 * 96) if day % 2 == 0]
+    hits = {bundle_on_day(seed, "quick-reply", 9, day, 96) for day in eligible} - {None}
+    assert hits != set(range(9))
 
 
 # ------------------------------------------------------------------ real caller
@@ -315,7 +362,7 @@ def test_plan_without_rotation_keeps_365_distinct_cards(
     # Plans without rotation promise 365 distinct cards; the per-axis change of AC02 is not their
     # promise, so only the whole-card rule must hold outright, and bundles add no pair.
     debt = _assert_schedule(with_bundles, rotation, count, window=365)
-    assert "whole-card" not in {rule for rule, _ in debt}
+    assert "whole-card" not in {rule for rule, _, _ in debt}
 
 
 # ------------------------------------------------------------------ production service
@@ -416,6 +463,16 @@ async def test_production_service_plans_through_three_phases_add_no_new_violatio
     plans = await _service_plans(name, snapshot)
     with_bundles, rotation = _compare(monkeypatch, plans, count)
     debt = _assert_schedule(with_bundles, rotation, count)
+    # Bounds fixed before running: eligible days E come from the B0 run (no bundle_on_day), and
+    # these plans carry no Relationships lens, so every day of a situation is eligible. Hits H
+    # stay within E and no bundle shows more than once per window. No lower bound holds for a
+    # reader whose situation days miss the calendar slots (measured, kept open in the PR).
+    assert all(plan.background_lens is None for plan in plans)
+    eligible = Counter(situation for situation, _, _ in rotation)
+    hits = Counter(situation for situation, key, _ in with_bundles if ":bundle-" in key)
+    shows = Counter((situation, key) for situation, key, _ in with_bundles if ":bundle-" in key)
+    assert all(hits[situation] <= eligible[situation] for situation in hits)
+    assert all(seen <= -(-DAYS // BUNDLE_WINDOW_DAYS) for seen in shows.values())
     if name == "natal":
         assert debt  # B0 debt of the natal rotation exists and is not claimed as AC03
     # Coverage is exactly the calendar bound: a bundle is served on a day if and only if its
@@ -439,15 +496,52 @@ def test_violation_check_goes_red_on_a_new_pair(monkeypatch: pytest.MonkeyPatch)
     first = next(day for day, (_, key, _) in enumerate(with_bundles) if ":bundle-" in key)
     early = list(with_bundles)
     early[first + 18] = (rotation[first + 18][0], *with_bundles[first][1:])
-    assert ("whole-card", first + 18) in _violations(early, 90)
+    assert ("whole-card", (with_bundles[first][2],), first + 18) in _violations(early, 90)
     with pytest.raises(AssertionError):
         _assert_schedule(early, rotation, 4)
     authored = list(with_bundles)
     day = next(d for d in range(first + 1, len(rotation)) if ":bundle-" not in rotation[d][1])
     authored[day + 30] = rotation[day]
-    assert ("whole-card", day + 30) in _violations(authored, 90) - _violations(rotation, 90)
+    assert ("whole-card", (rotation[day][2],), day + 30) in _violations(authored, 90) - _violations(
+        rotation, 90
+    )
     with pytest.raises(AssertionError):
         _assert_schedule(authored, rotation, 4)
+
+
+def _by_rule_and_day(found: set[Violation]) -> set[tuple[str, int]]:
+    """The old key, kept only to show what it hid."""
+
+    return {(rule, day) for rule, _what, day in found}
+
+
+def test_a_new_failure_on_another_card_the_same_day_as_b0_debt_is_caught() -> None:
+    """Root on #1091: B0 repeats card C on day d; a mutant repeats a different card D on day d.
+    Keyed by (rule, day) the mutant hid inside B0's debt; keyed by card it is a new failure. The
+    same for an axis: another value repeated on the day B0 repeats one."""
+
+    def card(name: str) -> Card:
+        return (f"{name} tiêu đề", f"{name} cảnh", f"{name} việc")
+
+    names = [f"t{n}" for n in range(12)]
+    b0: list[Note] = [("s", f"k{n}", card(name)) for n, name in enumerate(names)]
+    b0[10] = b0[2]  # B0 debt: card t2 again on day 10
+    mutant = list(b0)
+    mutant[10] = b0[3]  # day 10 now repeats another card, t3
+    debt, found = _violations(b0, 90), _violations(mutant, 90)
+    assert ("whole-card", (card("t2"),), 10) in debt
+    assert _by_rule_and_day({v for v in found if v[0] == "whole-card"}) <= _by_rule_and_day(debt)
+    assert ("whole-card", (card("t3"),), 10) in found - debt
+
+    # Axis: B0's day 5 repeats the scene of day 4; the mutant's day 5 repeats the action instead.
+    axis_b0 = [("s", f"k{n}", card(name)) for n, name in enumerate(names)]
+    axis_b0[5] = ("s", "k5", ("t5 tiêu đề", "t4 cảnh", "t5 việc"))
+    axis_mutant = list(axis_b0)
+    axis_mutant[5] = ("s", "k5", ("t5 tiêu đề", "t5 cảnh", "t4 việc"))
+    axis_debt, axis_found = _violations(axis_b0, 90), _violations(axis_mutant, 90)
+    assert ("axis", ("s", "scene", "t4 cảnh"), 5) in axis_debt
+    assert ("axis", 5) in _by_rule_and_day(axis_debt) & _by_rule_and_day(axis_found)
+    assert ("axis", ("s", "action", "t4 việc"), 5) in axis_found - axis_debt
 
 
 async def _published(snapshot: Any, registry: Any, monkeypatch: pytest.MonkeyPatch) -> list[Note]:

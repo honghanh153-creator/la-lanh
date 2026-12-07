@@ -138,6 +138,29 @@ def _keeps_way_out(text: str) -> bool:
     return not needs_contact(text) and not _PUSH_TO_SPEAK.search(text.lower())
 
 
+# Family context in a served line. Calibrated both ways on real data by
+# ``test_family_context_matches_the_family_stories_and_nothing_in_the_generic_pool``.
+_FAMILY_CONTEXT = re.compile(
+    r"gia đình|người nhà|nhà mình|bố mẹ|\bbố\b|\bmẹ\b|ông bà|họ hàng|anh chị em|kèm em"
+)
+
+
+def _family_safety_failures(
+    lines: tuple[str, ...], action: str, companion: str, lights: tuple[str, ...]
+) -> list[str]:
+    """#952 on the card actually served for the family situation. Its companion and light slots
+    keep the way out on every card. When a served line carries a family story, the action must
+    keep it too; a card with no family story keeps the action its lens chose (B5)."""
+
+    failures = [
+        f"companion or light: {text}" for text in (companion, *lights) if not _keeps_way_out(text)
+    ]
+    family_story = any(_FAMILY_CONTEXT.search(text.lower()) for text in (*lines, action))
+    if family_story and not _keeps_way_out(action):
+        failures.append(f"action on a family story: {action}")
+    return failures
+
+
 def _issue(bundle: str) -> str:
     return bundle.split(".")[2]
 
@@ -545,27 +568,10 @@ def test_gate_rejects_broken_light_catalog(failure: str, monkeypatch: pytest.Mon
         _assert_unlock(entries, monkeypatch)
 
 
-# Open for Codex root (#1091 QA, 07.12): B5 keeps the Relationships actions on a family-pressure
-# situation, and all eight of them ask the reader to contact the other person, so the card fails
-# the #952 way-out rule that the family bundle meets. The guard keeps running; strict xfail goes
-# red the moment either rule changes, so the decision cannot be skipped silently.
-_B5_FAMILY_WAY_OUT = (
-    "B5 Relationships action on a family-pressure situation fails the #952 way-out rule; "
-    "root decision pending"
-)
-
-
 @pytest.mark.parametrize(
     "bundle,arena,voice",
     [
-        pytest.param(
-            bundle,
-            arena,
-            voice,
-            marks=pytest.mark.xfail(reason=_B5_FAMILY_WAY_OUT, strict=True),
-        )
-        if bundle in FAMILY and arena is SemanticArena.RELATIONSHIPS
-        else (bundle, arena, voice)
+        (bundle, arena, voice)
         for bundle in BUNDLES
         for arena in (SemanticArena.GENERAL, *ISSUES[_issue(bundle)].arenas)
         for voice in ReadingVoice
@@ -670,10 +676,68 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
     assert report.passed is (not report.failure_codes)
     offered = {lighter_action_for(revision, blueprint.mechanism_key) for revision in REVISIONS}
     assert offered == {entries[key].text for key in _light_ids(bundle)}
-    if bundle in FAMILY:
-        # #952 review: the card as shown, companion included, keeps the way out in this voice.
-        for text in (action, shown.companion, *(entries[key].text for key in _light_ids(bundle))):
-            assert _keeps_way_out(text), (bundle, voice.value, text)
+    if issue == FAMILY_ISSUE:
+        # #952 on the card actually served (root on #1091): B5 keeps the Relationships action on
+        # a card without a family story; a served family story keeps the way out everywhere.
+        meaning = blueprint.daily_meaning
+        lines = tuple(
+            text
+            for text in (
+                shown.hook,
+                candidate.thesis,
+                shown.manifestation,
+                meaning.core_meaning,
+                meaning.reader_takeaway,
+                meaning.observation_question,
+            )
+            if text is not None
+        )
+        assert meaning.observation_question in lines  # the question is checked, never skipped
+        family_story = any(_FAMILY_CONTEXT.search(text.lower()) for text in (*lines, action))
+        assert family_story is (not relationship_card and bundle in FAMILY), (bundle, voice.value)
+        lights = tuple(entries[key].text for key in _light_ids(bundle))
+        assert _family_safety_failures(lines, action, shown.companion, lights) == [], (
+            bundle,
+            voice.value,
+        )
+
+
+def test_family_context_matches_the_family_stories_and_nothing_in_the_generic_pool() -> None:
+    entries = _pending_registry()
+    for bundle in FAMILY:
+        for part in ("headline", "scene", "action"):
+            assert _FAMILY_CONTEXT.search(entries[f"{bundle}.{part}"].text.lower()), (bundle, part)
+    issue = ISSUES[FAMILY_ISSUE]
+    generic = (
+        *issue.headlines,
+        *issue.scenes,
+        *issue.advice,
+        *issue.relationship_advice,
+        issue.meaning,
+        issue.takeaway,
+        issue.observation_question,
+        *(getattr(COMPANION_ISSUE_LINES[FAMILY_ISSUE].line, voice.value) for voice in ReadingVoice),
+    )
+    assert not [text for text in generic if _FAMILY_CONTEXT.search(text.lower())]
+
+
+def test_family_safety_check_goes_red_on_a_planted_unsafe_mixture() -> None:
+    """Negative controls for the conditional check: a family scene served with a Relationships
+    action that asks for contact, and a generic card whose companion asks for contact."""
+
+    entries = _pending_registry()
+    bundle = FAMILY[0]
+    lights = tuple(entries[key].text for key in _light_ids(bundle))
+    companion = COMPANION_ISSUE_LINES[FAMILY_ISSUE].line.direct
+    issue = ISSUES[FAMILY_ISSUE]
+    contact = next(text for text in issue.relationship_advice if not _keeps_way_out(text))
+    family_scene = entries[f"{bundle}.scene"].text
+    generic = (issue.headlines[0], issue.scenes[0])
+    assert _family_safety_failures(generic, contact, companion, lights) == []  # B5 card
+    assert _family_safety_failures((family_scene,), contact, companion, lights)
+    assert _family_safety_failures((*generic, family_scene), contact, companion, lights)
+    assert _family_safety_failures(generic, contact, contact, lights)
+    assert _family_safety_failures(generic, contact, companion, (*lights, contact))
 
 
 # Luna's gate requires the direct nudge; these authored roast lines use other wording and
