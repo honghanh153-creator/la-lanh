@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
 from app.domains.content.copy_approval import copy_digest, load_registry
-from app.domains.readings import action_tags, lighter_action
+from app.domains.readings import action_tags, daily_psychology, lighter_action
 from app.domains.readings.action_tags import (
     ActionTag,
     normal_issue_of,
@@ -120,3 +121,111 @@ def test_tag_file_is_sorted_and_names_each_sentence_once() -> None:
     assert len(keys) == len(set(keys)) == len(NORMAL)
     counts = Counter(shape for _digest, shape in normal_tags().values())
     assert set(counts) <= set(ACTION_SHAPES)
+
+
+# Normal actions written in daily_psychology.py, not in the copy store (#923).
+PYTHON = action_tags.python_actions()
+
+
+def test_every_python_served_action_in_every_pool_has_a_picture_group() -> None:
+    assert action_tags.python_gaps(PYTHON, action_tags.python_tags()) == []
+    assert set(action_tags.python_tags()) == set(PYTHON)
+    # Both pools of every issue are walked: base advice with its variations, and the
+    # relationship actions of the issues that have them.
+    pools = Counter(key.split(".")[2] for key in PYTHON)
+    assert {key.split(".")[1] for key in PYTHON} == set(ISSUE_KEYS)
+    assert pools == {"advice": 120, "relationship": 88}
+    for entry_id in PYTHON:
+        assert tag_of(entry_id, ISSUE_KEYS) == ActionTag(
+            "normal", action_tags.python_tags()[entry_id]
+        )
+
+
+def test_python_tag_file_is_sorted_and_names_each_sentence_once() -> None:
+    raw = action_tags.PYTHON_TAGS_PATH.read_text(encoding="utf-8")
+    keys = [line.split('"')[1] for line in raw.splitlines() if line.startswith(' "python.')]
+    assert keys == sorted(keys)
+    assert len(keys) == len(set(keys)) == len(PYTHON)
+
+
+def test_python_ids_follow_the_wording() -> None:
+    text = "Hỏi người kia muốn nói điều gì trước."
+    first = action_tags.python_action_id("missing-context", "relationship", text)
+    assert first.startswith("python.missing-context.relationship.")
+    assert len(first.split(".")[-1]) == 12
+    assert first == action_tags.python_action_id("missing-context", "relationship", text)
+    assert first != action_tags.python_action_id("missing-context", "relationship", text + " Thôi.")
+
+
+def _with_pool(
+    monkeypatch: pytest.MonkeyPatch, key: str, pool: str, texts: tuple[str, ...]
+) -> None:
+    def changed(issue: daily_psychology.DailyIssuePattern) -> daily_psychology.DailyIssuePattern:
+        if issue.key != key:
+            return issue
+        if pool == "advice":
+            return replace(issue, advice=texts)
+        return replace(issue, relationship_advice=texts)
+
+    issues = tuple(changed(issue) for issue in daily_psychology.DAILY_ISSUES)
+    monkeypatch.setattr(daily_psychology, "DAILY_ISSUES", issues)
+
+
+@pytest.mark.parametrize("pool", ["advice", "relationship_advice"])
+def test_planted_faults_in_a_real_pool_go_red(monkeypatch: pytest.MonkeyPatch, pool: str) -> None:
+    issue = next(i for i in daily_psychology.DAILY_ISSUES if i.key == "missing-context")
+    texts = getattr(issue, pool)
+    kind = "advice" if pool == "advice" else "relationship"
+    tags = action_tags.python_tags()
+    old = next(t for t in texts if action_tags.python_action_id(issue.key, kind, t) in PYTHON)
+    old_id = action_tags.python_action_id(issue.key, kind, old)
+
+    # A tag removed from a sentence Daily serves.
+    without = {key: shape for key, shape in tags.items() if key != old_id}
+    assert action_tags.python_gaps(PYTHON, without) == [f"{old_id}: no picture group"]
+
+    # The same sentence reworded: a new id with no tag, and the old tag points at nothing.
+    reworded = old + " Chỉ một câu."
+    new_id = action_tags.python_action_id(issue.key, kind, reworded)
+    _with_pool(monkeypatch, issue.key, pool, tuple(reworded if t == old else t for t in texts))
+    assert action_tags.python_gaps(action_tags.python_actions(), tags) == [
+        f"{new_id}: no picture group",
+        f"{old_id}: tagged but not served",
+    ]
+
+    # A new sentence added to the pool.
+    added = "Nhắn người kia một câu hỏi ngắn về chỗ chưa rõ nhất."
+    added_id = action_tags.python_action_id(issue.key, kind, added)
+    _with_pool(monkeypatch, issue.key, pool, (*texts, added))
+    assert action_tags.python_gaps(action_tags.python_actions(), tags) == [
+        f"{added_id}: no picture group"
+    ]
+
+
+def test_a_python_tag_outside_the_six_groups_goes_red() -> None:
+    entry_id = sorted(PYTHON)[0]
+    for shape in ("", "sleep"):
+        assert action_tags.python_gaps(PYTHON, {**action_tags.python_tags(), entry_id: shape}) == [
+            f"{entry_id}: picture group must be one of the six"
+        ]
+
+
+def test_a_copy_store_sentence_hides_only_the_same_issue_python_sentence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = load_registry()
+    issue = next(i for i in daily_psychology.DAILY_ISSUES if i.key == "missing-context")
+    text = issue.relationship_advice[0]
+    python_id = action_tags.python_action_id(issue.key, "relationship", text)
+    assert python_id in PYTHON
+    other = next(entry for key, entry in store.items() if normal_issue_of(key) == "quick-reply")
+
+    # The same words stored as another issue's action: the missing-context sentence still counts.
+    elsewhere = {**store, "daily.action.quick-reply.9999": replace(other, text=text)}
+    monkeypatch.setattr(action_tags, "load_registry", lambda: elsewhere)
+    assert python_id in action_tags.python_actions()
+
+    # Stored as a missing-context action: it is tagged there, so it leaves the Python list.
+    same = {**store, "daily.action.missing-context.9999": replace(other, text=text)}
+    monkeypatch.setattr(action_tags, "load_registry", lambda: same)
+    assert python_id not in action_tags.python_actions()
