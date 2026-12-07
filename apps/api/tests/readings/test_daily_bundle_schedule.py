@@ -20,6 +20,8 @@ import pytest
 
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import DateOnlySunResult, NatalChart, ZodiacSign
+from app.domains.content import copy_approval
+from app.domains.content.copy_approval import approved_bundles
 from app.domains.readings import daily_psychology
 from app.domains.readings.application import ReadingApplicationService, ReadingContentRejected
 from app.domains.readings.daily_psychology import (
@@ -27,6 +29,7 @@ from app.domains.readings.daily_psychology import (
     DAILY_PSYCHOLOGY_MATRIX_VERSION,
     apply_daily_psychology,
     daily_content_fingerprint,
+    split_scene_lead,
 )
 from app.domains.readings.daily_rotation import (
     BUNDLE_WINDOW_DAYS,
@@ -35,6 +38,7 @@ from app.domains.readings.daily_rotation import (
     daily_variety_seed,
     day_index,
 )
+from app.domains.readings.headline_rewrites import served_headline
 from app.domains.readings.knowledge import full_frame
 from app.domains.readings.models import (
     BackgroundLens,
@@ -50,7 +54,15 @@ from tests.readings.test_application import (
     _exact_snapshot,
 )
 from tests.readings.test_daily_bundles import _all_bundles, _use
-from tests.readings.test_daily_rotation import GUEST, KEY, OWNER_A, OWNER_B, START, _variety
+from tests.readings.test_daily_rotation import (
+    GUEST,
+    KEY,
+    OWNER_A,
+    OWNER_B,
+    START,
+    _snapshots,
+    _variety,
+)
 
 Card = tuple[str, str, str]
 Note = tuple[str, str, Card]  # (situation, scene key, card)
@@ -436,6 +448,131 @@ def test_violation_check_goes_red_on_a_new_pair(monkeypatch: pytest.MonkeyPatch)
     assert ("whole-card", day + 30) in _violations(authored, 90) - _violations(rotation, 90)
     with pytest.raises(AssertionError):
         _assert_schedule(authored, rotation, 4)
+
+
+async def _published(snapshot: Any, registry: Any, monkeypatch: pytest.MonkeyPatch) -> list[Note]:
+    """What the production service publishes over 400 days, nothing mocked but the registry it
+    reads: its own scheduler, topic history, sky contacts, transits, gates and bundle days."""
+
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+    repository = MemoryReadingRepository()
+    service = ReadingApplicationService(
+        repository,
+        NatalChartEngine(),
+        daily_variety_key=KEY,
+        daily_variety_from=SERVICE_START,
+        daily_topic_schedule_from=TOPIC_FROM,
+        daily_date_only_sky_from=SKY_FROM,
+    )
+    notes: list[Note] = []
+    for offset in range(DAYS):
+        projection = await service.project(
+            guest_id=GUEST,
+            snapshot=snapshot,
+            purpose=ReadingPurpose.DAILY_NOTE,
+            requested_at=datetime.combine(SERVICE_START + timedelta(days=offset), time(2), UTC),
+        )
+        served = next(
+            revision.evaluation.publishable_candidate
+            for key, revision in repository.revisions.items()
+            if key[2] == projection.active.revision_id
+        )
+        assert served is not None and served.semantic_blueprint is not None
+        blueprint = served.semantic_blueprint
+        notes.append(
+            (
+                blueprint.mechanism_key.split(":")[1],
+                blueprint.scene_key,
+                (served.hook, served.manifestation, served.micro_action),
+            )
+        )
+    return notes
+
+
+async def test_production_service_end_to_end_with_the_real_registry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Unmocked: the real registry (its approved bundles) against the same registry without any
+    bundle (B0), through the service, for synthetic full charts that meet comparison-loop. No day
+    is rejected; bundle days are whole approved bundles; every other day is B0; no new violation;
+    a bundle shows exactly on its calendar slot. Exposure is measured, not promised: a bundle
+    shows only when its calendar day meets a day of its situation (see the PR for the numbers)."""
+
+    real = copy_approval._runtime_registry()
+    without = {key: entry for key, entry in real.items() if not key.startswith("daily.bundle.")}
+    bundle_days = 0
+    for snapshot in _snapshots(7)[0::3]:
+        with_bundles = await _published(snapshot, real, monkeypatch)
+        b0 = await _published(snapshot, without, monkeypatch)
+        monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: real)
+        seed = daily_variety_seed(KEY, snapshot.profile_id, DAILY_PSYCHOLOGY_MATRIX_VERSION)
+        for offset, ((situation, key, card), authored) in enumerate(
+            zip(with_bundles, b0, strict=True)
+        ):
+            assert situation == authored[0]
+            bundles = approved_bundles(situation)
+            slot = (
+                bundle_on_day(
+                    seed,
+                    situation,
+                    len(bundles),
+                    day_index(SERVICE_START + timedelta(days=offset)),
+                    BUNDLE_WINDOW_DAYS,
+                )
+                if bundles
+                else None
+            )
+            assert (":bundle-" in key) == (slot is not None), (offset, key)
+            if slot is None:
+                assert (situation, key, card) == authored
+                continue
+            bundle_days += 1
+            assert key == f"psychology:{situation}:bundle-{slot}"
+            headline, scene, action = bundles[slot]
+            assert (card[0], split_scene_lead(card[1])[1], card[2]) == (headline, scene, action)
+        assert not _violations(with_bundles, 90) - _violations(b0, 90)
+    assert bundle_days > 0
+
+
+# ------------------------------------------------------------------ real registry
+
+
+def _bundle_overlaps(registry_bundles: Callable[[str], tuple[Card, ...]]) -> list[str]:
+    """Bundle lines that equal an authored line of their situation as served (headline after
+    ``served_headline``; scenes get the same arena lead on both paths, so they compare raw). One
+    shared line would let a bundle day and an authored day share an axis."""
+
+    found = []
+    for issue in DAILY_ISSUES:
+        headlines = {*issue.headlines, *map(served_headline, issue.headlines)}
+        actions = {*issue.advice, *issue.relationship_advice}
+        for number, (headline, scene, action) in enumerate(registry_bundles(issue.key)):
+            for part, line, pool in (
+                ("headline", headline, headlines),
+                ("scene", scene, set(issue.scenes)),
+                ("action", action, actions),
+            ):
+                if line in pool:
+                    found.append(f"{issue.key}:{number}:{part}")
+    return found
+
+
+def test_approved_bundles_share_no_line_with_the_authored_rotation() -> None:
+    assert _bundle_overlaps(approved_bundles) == []
+
+
+def test_bundle_overlap_check_goes_red_on_a_shared_line() -> None:
+    issue = ISSUES["comparison-loop"]
+    mutant = (issue.headlines[0], "Một cảnh mới chưa ai viết.", issue.advice[0])
+    found = _bundle_overlaps(lambda key: (mutant,) if key == issue.key else ())
+    assert found == ["comparison-loop:0:headline", "comparison-loop:0:action"]
+
+
+def test_no_situation_has_more_approved_bundles_than_days_in_a_window() -> None:
+    # bundle_on_day serves at most one bundle a day, so more than a window's worth would leave
+    # some never served; keep the invariant until a later design needs more.
+    for issue in DAILY_ISSUES:
+        assert len(approved_bundles(issue.key)) <= BUNDLE_WINDOW_DAYS < LEGACY_BUNDLE_WINDOW_DAYS
 
 
 # ------------------------------------------------------------------ Relationships lens (B5)
