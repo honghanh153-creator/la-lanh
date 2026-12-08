@@ -15476,6 +15476,42 @@
    "status": "pending"
   },
   {
+   "id": "web.chip.situation.legend",
+   "category": "reading",
+   "text": "Mình đang…",
+   "status": "pending"
+  },
+  {
+   "id": "web.chip.situation.job_search",
+   "category": "reading",
+   "text": "Đang tìm việc",
+   "status": "pending"
+  },
+  {
+   "id": "web.chip.situation.study_and_work",
+   "category": "reading",
+   "text": "Vừa học vừa làm",
+   "status": "pending"
+  },
+  {
+   "id": "web.chip.situation.money_tight",
+   "category": "reading",
+   "text": "Tiền đang eo hẹp",
+   "status": "pending"
+  },
+  {
+   "id": "web.chip.situation.family_pressure",
+   "category": "reading",
+   "text": "Áp lực từ gia đình",
+   "status": "pending"
+  },
+  {
+   "id": "web.chip.situation.clear",
+   "category": "reading",
+   "text": "Bỏ chọn",
+   "status": "pending"
+  },
+  {
    "id": "lighter.alone.missing-context.01",
    "category": "reading",
    "text": "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn, giữ cho riêng mình.",

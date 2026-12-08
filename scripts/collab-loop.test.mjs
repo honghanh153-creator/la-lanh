@@ -3433,3 +3433,176 @@ test('ACK-1 caller: every tick sweeps the task clock with the live PR claims; an
     assert.ok(task.warned.pickup);
   } finally { rmSync(taskClockPath(), { force: true }); }
 });
+
+test('CTRL-1 caller: the tick hands the round\'s facts to the control step once a round; an unchanged round makes no second Codex call; OFF without a capability receipt', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const { runControl } = await import('./collab-codex-control.mjs');
+  const date = '2026-11-19';
+  const path = join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+  const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+  trust.writeJson(taskClockPath(), { tasks: { 'CQ-3': { recipient: 'writer-1', dispatchedAt, pr: 392, events: [], warned: {} } } });
+  const codexCalls = [];
+  const control = (facts, o) => runControl(facts, { ...o, path, date, window: { open: true }, gate: () => ({ on: true }),
+    count: () => ({ status: 'counted', path: 'x' }), refund: () => ({}),
+    codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [{ ref: 'task:CQ-3', action: 'nudge', reason: 'Cần commit đầu.' }] } }; } });
+  const run = () => { rmSync(leasePath(), { force: true }); return tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), control }); };
+  try {
+    run();
+    const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+    assert.equal(queue.control?.status, 'ok', JSON.stringify(queue.control));
+    assert.deepEqual(queue.control.decisions.map(d => [d.ref, d.action]), [['task:CQ-3', 'nudge']]);
+    assert.equal(codexCalls.length, 1);
+    run();
+    const second = codexCalls.length;
+    run();
+    assert.equal(codexCalls.length, second, 'the same facts again: no new Codex call');
+    assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control.decisions.map(d => d.ref), ['task:CQ-3'], 'the decision stays in the queue on the idle round');
+    assert.ok(second <= 2, `at most one call per change of facts (${second})`);
+    // The tick's default control step (no capability receipt on this machine) is OFF and calls nothing.
+    rmSync(leasePath(), { force: true });
+    const before = codexCalls.length;
+    tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }),
+      control: (facts, o) => runControl(facts, { ...o, path, codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [] } }; } }) });
+    assert.equal(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control?.status, 'disabled');
+    assert.equal(codexCalls.length, before);
+  } finally { rmSync(taskClockPath(), { force: true }); }
+});
+
+// Codex auto-2/3 on #1073 (finding 3): the clock warns once; a round that leaves before the control
+// step (plan being made, held by the owner, closed) must still keep the warning for the open round.
+test('CTRL-1 caller (auto-3): a warning first seen while the plan is being made, held or closed is kept without a model call and sent when the plan opens', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const { runControl } = await import('./collab-codex-control.mjs');
+  const cases = [
+    ['plan-made', '2026-11-23', { hour: 8, minute: 52 }, () => []],
+    ['held', '2026-11-24', { hour: 11, minute: 5 }, date => [{ authorAssociation: 'OWNER', createdAt: `${date}T01:50:00Z`, body: `${trust.agentMarker} daily-plan date=${date} -->` }, { authorAssociation: 'OWNER', createdAt: `${date}T02:10:00Z`, body: 'Giữ' }]],
+    ['closed', '2026-11-25', { hour: 2, minute: 5 }, () => []],
+  ];
+  for (const [state, date, at, start] of cases) {
+    const id = `CQ-${state}`;
+    const path = join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+    const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+    trust.writeJson(taskClockPath(), { tasks: { [id]: { recipient: 'writer-1', dispatchedAt, pr: 393, events: [], warned: {} } } });
+    const codexCalls = [];
+    const calls = [];
+    const control = (facts, o) => { calls.push(Boolean(o.persistOnly)); return runControl(facts, { ...o, path, window: { open: true }, gate: () => ({ on: true }),
+      count: () => ({ status: 'counted', path: 'x' }), refund: () => ({}),
+      codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [{ ref: `task:${id}`, action: 'nudge', reason: 'Cần commit đầu.' }] } }; } }); };
+    const open = [pr({ number: 393, comments: [check(A)] })];
+    const comments = start(date);
+    const gh = { ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments },
+      comment: (kind, number, body) => { trust.assertAgentBody(body); comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:50:00Z`, body }); } };
+    try {
+      rmSync(leasePath(), { force: true });
+      const early = tick({ gh, now: { date, ...at }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+      assert.equal(early.status, state, `${state}: the round leaves at the plan gate`);
+      assert.deepEqual(calls, [true], `${state}: the only control call is the record-only one`);
+      assert.equal(codexCalls.length, 0, `${state}: no model call before the plan is open`);
+      assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending.map(i => i.ref), [`task:${id}`], `${state}: the warning is pending`);
+      assert.ok(JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks[id].warned.pickup, 'the clock will not warn this stage again');
+      // The plan is open on the next round: the clock gives no new warning, the kept one is sent.
+      rmSync(leasePath(), { force: true });
+      const later = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+      assert.equal(later.status, 'ran', JSON.stringify(later));
+      assert.equal(codexCalls.length, 1, `${state}: sent once the plan is open`);
+      assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control.decisions.map(d => d.ref), [`task:${id}`]);
+    } finally { rmSync(taskClockPath(), { force: true }); }
+  }
+});
+
+test('CTRL-1 caller (Anti P2): once the night window is closing the tick hands the control step a closed window; in the day it does not', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2026-11-19';
+  const seen = [];
+  const control = (facts, o) => { seen.push(o.window ?? null); return { status: 'outside-hours', latest: [] }; };
+  for (const [hour, minute] of [[11, 5], [23, 40]]) {
+    rmSync(leasePath(), { force: true });
+    tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+  }
+  assert.equal(seen[0], null, 'day: the control step uses its own window');
+  // Closing: the tick either stops before the control step or hands it a closed window; never an open one.
+  assert.ok(seen.slice(1).every(w => w?.open === false), JSON.stringify(seen));
+  // tickLate is the same rule the caller reads (an order with less than orderStartReserveMs left is late too).
+  const { tickLate, orderStartReserveMs } = await import('./collab-turn.mjs');
+  assert.equal(orderStartReserveMs, 20 * 60000);
+  assert.equal(typeof tickLate, 'function');
+});
+
+test('ANTI-A/C caller: the tick puts only Claude\'s fixes in Claude\'s queue; an Anti PR goes to Anti\'s part, blocked; an unknown writer is held; the read view shows each part', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { queueView } = await import('./collab-queue-view.mjs');
+  rmSync(leasePath(), { force: true });
+  const date = '2026-11-19';
+  const inFix = [check(A), owner(`Review verdict: REQUEST_CHANGES @ ${A}`)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/950-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), comments: inFix }),
+    pr({ number: 403, headRefName: 'agent/claude/y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Anti'), comments: inFix }),
+  ];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.items.map(i => i.number), [401], 'Claude\'s queue: only Claude\'s PR');
+  assert.deepEqual(queue.writers.anti.items.map(i => i.number), [402]);
+  assert.ok(queue.writers.anti.blocked, 'Anti\'s fix is blocked, not handed to Claude');
+  assert.deepEqual(queue.writers.unknown.items.map(i => i.number), [403], 'conflicting writer: held');
+  assert.deepEqual(queueView(queue, 'anti').items.map(i => i.number), [402]);
+  assert.deepEqual(queueView(queue, 'claude').items.map(i => i.number), [401]);
+  assert.ok(queueView(queue, 'anti').blocked);
+});
+
+test('ANTI-C caller: the tick hands Anti\'s part to the dispatch step; default gates block it by name; with the run gates present it opens one job for the Anti PR only, on the live head, with sealed findings', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep, gates } = await import('./collab-anti-dispatch.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), requestChanges(A)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/1071-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/a.md' }], comments: inFix }),
+  ];
+  const queue = () => JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  const { readClaim, releasePr } = await import('./collab-pr-claim.mjs');
+  const run = anti => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), ...(anti ? { anti } : {}) }); };
+  run(null);
+  assert.deepEqual(queue().writers.anti.dispatch, { status: 'off' }, 'no dispatch step wired: off');
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => A };
+  run((part, prs, o) => antiDispatchStep({ part, prs, ...o, ...fakeJob }));
+  assert.deepEqual(queue().writers.anti.dispatch.missing, [gates.switch, gates.adapter, gates.publish]);
+  assert.equal(opened.length, 0);
+  let headSeen = null;
+  run((part, prs, o) => { headSeen = o?.headOf; return antiDispatchStep({ part, prs, ...o, switchOn: true, transport: { start: () => '', read: () => null }, ...fakeJob }); });
+  assert.equal(typeof headSeen, 'function', 'the tick passes the live head reader');
+  assert.deepEqual(opened.map(o => [o.issue, o.slug]), [[402, 'fix-pr402']], JSON.stringify(queue().writers.anti));
+  assert.deepEqual(opened[0].scope, ['docs/product/a.md']);
+  assert.deepEqual(queue().items.map(i => i.number), [401]);
+  assert.equal(opened[0].base, A);
+  assert.match(opened[0].task, /Review verdict: REQUEST_CHANGES/);
+  assert.equal(readClaim(402)?.session, 'anti-dispatch', 'the dispatcher holds the Anti PR');
+  releasePr(402, { session: 'anti-dispatch' });
+});
+
+test('ANTI-C caller P1-B: the tick hands the dispatch step its closing window and its lease epoch; after 23:35 no Anti job starts', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep } = await import('./collab-anti-dispatch.mjs');
+  const { readClaim } = await import('./collab-pr-claim.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), requestChanges(A)];
+  const open = [pr({ number: 403, headRefName: 'agent/anti/1071-y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/b.md' }], comments: inFix })];
+  const seen = [];
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => A, switchOn: true, transport: { start: () => '', read: () => null } };
+  const run = (hour, minute) => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), anti: (part, prs, o) => { seen.push({ late: o.late, epoch: o.epoch }); return antiDispatchStep({ part, prs, ...o, ...fakeJob }); } }); };
+  run(11, 5);
+  assert.equal(seen.at(-1).late, false, 'the open window reaches the dispatch step as not late');
+  assert.ok(Number.isInteger(seen.at(-1).epoch), 'the round\'s lease epoch reaches the dispatch step');
+  assert.deepEqual(opened.map(o => o.issue), [403]);
+  const { releasePr } = await import('./collab-pr-claim.mjs');
+  releasePr(403, { session: 'anti-dispatch' });
+  // After 23:35 the round either stops before the step or hands it late: no claim, no new job.
+  const calls = seen.length;
+  run(23, 40);
+  assert.ok(seen.length === calls || seen.at(-1).late === true, JSON.stringify(seen.at(-1)));
+  assert.deepEqual([opened.length, readClaim(403)], [1, null], 'no claim and no job after 23:35');
+});

@@ -1,0 +1,253 @@
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { expect, test, type Page } from "@playwright/test";
+import { build, type Plugin } from "vite";
+
+// #1084 (fix-forward of #1080, task #706): the chip "Mình đang…" in the real browser at 360 and
+// 390 px. The chip ships OFF (situation/flag.ts) and this file never turns it on in the app: it
+// checks the real build has no chip, then makes its own throwaway build in test-results where only
+// the flag module reads `true`, serves it on a made-up origin through page.route, and checks the
+// chip there: 44px targets, no horizontal scroll, keyboard, and nothing sent, stored or put in the
+// link while it is used. Synthetic data only.
+const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const OUT_DIR = resolve(WEB_ROOT, "test-results/situation-chip");
+const FLAG_ON_ORIGIN = "http://situation-chip-on.e2e.invalid";
+const NOTE_ID = "note-test";
+const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
+// The longest sentence the contract allows (120 characters) must still wrap inside the card.
+const LIGHT = "Rót một ly nước, ngồi xuống ghế gần nhất, uống chậm từng ngụm và nhìn ra cửa sổ cho tới khi thấy vai mình thả lỏng hơn.";
+const SLOW = "Đợi mười phút rồi mới gửi câu trả lời đang gõ dở, trong lúc đó đặt điện thoại úp xuống bàn và thở chậm năm hơi thật sâu.";
+const CLEAR = "Viết ra giấy đúng một việc cần xong trước trưa hôm nay, gạch đầu dòng bước đầu tiên của nó rồi bắt tay làm bước đó ngay.";
+const cues = { observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
+// The saved mood the server returns in this test (Home then shows the lighter action, #701).
+const savedMood = "Đuối";
+
+const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const dailyNote = {
+  id: NOTE_ID, note_date: "2026-09-02", title: "Đừng biến mình thành deadline.",
+  body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.", full_body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",
+  context_label: "Bản cũ", content_version: "daily-note-v1", persona_mode: "aura", persona_label: "Mềm",
+  persona_version: "persona-v1", source_level: "full_chart", astrology_source_version: "2.10.03",
+  fallback_used: false, fallback_reason: null, awakening: null, sky_chapter: null,
+  created_at: "2026-09-02T00:00:00Z",
+  reading_projection: {
+    scope_key: "a".repeat(64), available_update: null,
+    aura_transition: { profile_readiness: "aura_ready", transition_id: "b".repeat(64), acknowledged: true, unlock_layers: ["multi_factor"] },
+    active: {
+      revision_id: "00000000-0000-4000-8000-000000000010", source: "deterministic",
+      mode: "full_synthesis", purpose: "daily_note", tradition: "western", precision: "exact",
+      sections: {
+        hook: "Đừng biến mình thành deadline.", thesis: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",
+        manifestation: "Ngoài đời có thể trông như việc bạn cố thêm một chút dù đã mệt.",
+        transit: null, micro_action: OWN,
+      },
+      experiment: { action_key: "d".repeat(64), action: OWN, ...cues },
+      lighter_action: { action: LIGHT, weight: "light", experiment: { action_key: "e".repeat(64), action: LIGHT, ...cues } },
+      slow_action: { action: SLOW, weight: "slow", experiment: { action_key: "f".repeat(64), action: SLOW, ...cues } },
+      clear_action: { action: CLEAR, weight: "clear", experiment: { action_key: "c".repeat(64), action: CLEAR, ...cues } },
+      evidence: { title: "Căn cứ trong lá số", claims: ["Ngày sinh đã cung cấp"], framework_disclosure: "Chiêm tinh là một khung diễn giải." },
+      disclaimer: "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.", created_at: "2026-09-02T00:00:00Z",
+    },
+  },
+};
+
+function answer(key: string): { status: number; json: unknown } | null {
+  switch (key) {
+    case "GET /v1/session":
+    case "POST /v1/session/renew":
+      return { status: 200, json: active };
+    case "GET /v1/daily-note":
+      return { status: 200, json: dailyNote };
+    case `GET /v1/daily-note/${NOTE_ID}/mood`:
+      return { status: 200, json: { id: "mood-test", daily_note_id: NOTE_ID, mood: savedMood, checked_in_at: "2026-09-02T01:00:00Z" } };
+    case "GET /v1/daily-note/resonance":
+      return { status: 200, json: { consented: false, feedback_count: 0, last_choice: null } };
+    case "GET /v1/daily-note/experiment":
+      return { status: 200, json: null };
+    case "GET /v1/saved-notes":
+      return { status: 200, json: [] };
+    // Hôm nay asks whether "Hai bạn tuần này" is on (Hợp gu C); off here.
+    case "GET /v1/public/radar/consent-options":
+      return { status: 200, json: { invite_first: false, sentences: {}, authorized_input_version: "radar-authorized-input-v1", date_consent_version: "radar-pair-date-v1", card_links: false, weekly: false, weekly_sentences: {} } };
+    // Hôm nay always lists kept pairs, so a stored pair can be turned off; none here.
+    case "GET /v1/radar/weekly":
+      return { status: 200, json: { version: "radar-weekly-v1", items: [] } };
+    case "GET /v1/month/status":
+      return { status: 200, json: { available: false, month: "2026-09", presets: [] } };
+    case "GET /v1/birth-profile/supplement":
+      return { status: 200, json: { profile_id: "profile-test", profile_level: 3, birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null, approx_window: null } };
+    default:
+      return null;
+  }
+}
+
+let unmocked: string[] = [];
+test.beforeEach(async ({ page }) => {
+  unmocked = [];
+  await page.route("**/v1/**", async (route) => {
+    const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
+    const reply = answer(key);
+    if (!reply) {
+      unmocked.push(key);
+      await route.fulfill({ status: 503, json: { code: "E2E_UNMOCKED", path: key } });
+      return;
+    }
+    await route.fulfill(reply);
+  });
+});
+test.afterEach(() => {
+  expect(unmocked, "API calls without a mock").toEqual([]);
+});
+
+const LEGEND = "Mình đang…";
+const LABELS = ["Đang tìm việc", "Vừa học vừa làm", "Tiền đang eo hẹp", "Áp lực từ gia đình"];
+const CLEAR_LABEL = "Bỏ chọn";
+
+/** Vite plugin for the throwaway build only: the flag module answers `true`. Counts its use. */
+function chipOnForThisTest(hits: { count: number }): Plugin {
+  return {
+    name: "e2e-situation-chip-on",
+    enforce: "pre",
+    load(id) {
+      if (!id.replace(/\\/g, "/").endsWith("/src/features/home/situation/flag.ts")) return null;
+      hits.count += 1;
+      return "export const SITUATION_CHIP_ON = true;\n";
+    },
+  };
+}
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+  ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json",
+  ".woff2": "font/woff2", ".woff": "font/woff",
+};
+
+/** Serves the throwaway build on FLAG_ON_ORIGIN (single-page app: unknown paths get index.html). */
+async function serveFlagOnBuild(page: Page, dist: string) {
+  await page.route(`${FLAG_ON_ORIGIN}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.startsWith("/v1/")) return route.fallback();
+    const file = join(dist, decodeURIComponent(pathname));
+    const found = file.startsWith(dist) && existsSync(file) && statSync(file).isFile() ? file : join(dist, "index.html");
+    await route.fulfill({ status: 200, contentType: TYPES[extname(found)] ?? "application/octet-stream", body: readFileSync(found) });
+  });
+}
+
+/** Everything a page could leave behind or send while the chip is used. */
+async function trace(page: Page) {
+  return {
+    url: page.url(),
+    title: await page.title(),
+    storage: await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie })),
+    history: await page.evaluate(() => window.history.length),
+  };
+}
+
+/**
+ * With the chip in the middle of the screen, each button and the open story stay inside the
+ * viewport, unclipped and not under the fixed tab bar, with 44px targets; no side scroll.
+ */
+async function expectFits(page: Page, width: number) {
+  const layout = await page.evaluate(() => {
+    const chip = document.querySelector(".situation-chip")!;
+    chip.scrollIntoView({ block: "center", behavior: "instant" });
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return {
+        text: el.textContent?.trim() ?? "", left: r.left, right: r.right, height: r.height,
+        clipped: el.scrollWidth > el.clientWidth, covered: !(hit && (hit === el || el.contains(hit))),
+      };
+    };
+    return {
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      vw: window.innerWidth,
+      chip: box(chip),
+      buttons: Array.from(chip.querySelectorAll("button")).map(box),
+      story: Array.from(chip.querySelectorAll(".situation-chip__story h3, .situation-chip__story p")).map(box),
+    };
+  });
+  expect(layout.overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
+  for (const item of [layout.chip, ...layout.buttons, ...layout.story]) {
+    expect(item.left, `"${item.text}" left edge at ${width}px`).toBeGreaterThanOrEqual(0);
+    expect(item.right, `"${item.text}" right edge at ${width}px`).toBeLessThanOrEqual(layout.vw);
+    expect(item.clipped, `"${item.text}" is not clipped at ${width}px`).toBe(false);
+  }
+  for (const button of layout.buttons) {
+    expect(button.height, `"${button.text}" is a 44px target at ${width}px`).toBeGreaterThanOrEqual(44);
+    expect(button.covered, `"${button.text}" is not under another element at ${width}px`).toBe(false);
+  }
+}
+
+test("the real build keeps the chip off at 360 and 390px (AC2)", async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/home");
+    await expect(page.getByRole("button", { name: "Đọc đầy đủ" }).or(page.getByRole("link", { name: "Đọc đầy đủ" })).first()).toBeVisible();
+    await expect(page.getByRole("group", { name: LEGEND })).toHaveCount(0);
+    for (const label of LABELS) await expect(page.getByRole("button", { name: label })).toHaveCount(0);
+  }
+});
+
+test.describe("with the flag on in a throwaway build", () => {
+  let dist = "";
+
+  // Playwright passes fixtures first; this hook uses none.
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(240_000);
+    dist = resolve(WEB_ROOT, "test-results/situation-chip-build", testInfo.project.name);
+    const hits = { count: 0 };
+    await build({
+      root: WEB_ROOT,
+      configFile: resolve(WEB_ROOT, "vite.config.ts"),
+      mode: "production",
+      logLevel: "error",
+      plugins: [chipOnForThisTest(hits)],
+      build: { outDir: dist, emptyOutDir: true },
+    });
+    expect(hits.count, "the throwaway build read the flag module").toBeGreaterThan(0);
+  });
+
+  test("the chip fits at 360 and 390px, works from the keyboard and sends, stores or links nothing (AC1, AC5, #690)", async ({ page }, testInfo) => {
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(`${request.method()} ${request.url()}`));
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      const group = page.getByRole("group", { name: LEGEND });
+      await expect(group).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectFits(page, width);
+      await page.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-chip.png`), animations: "disabled", scale: "css" });
+      const before = { requests: requests.length, ...(await trace(page)) };
+
+      // Keyboard: Enter and Space choose; one choice at a time; the story is announced politely.
+      for (let index = 0; index < LABELS.length; index += 1) {
+        const label = LABELS[index];
+        const button = group.getByRole("button", { name: label });
+        await button.focus();
+        await page.keyboard.press(index % 2 === 0 ? "Enter" : " ");
+        await expect(button).toHaveAttribute("aria-pressed", "true");
+        await expect(group.locator('[aria-pressed="true"]')).toHaveCount(1);
+        await expect(page.locator(".situation-chip [aria-live=polite] h3")).toBeVisible();
+        await expectFits(page, width);
+        if (index === 0) {
+          await page.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-chip-story.png`), animations: "disabled", scale: "css" });
+        }
+      }
+      await page.getByRole("button", { name: CLEAR_LABEL }).click();
+      await expect(group.getByRole("button", { name: LABELS[3] })).toBeFocused();
+      await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
+      await page.waitForTimeout(300);
+
+      expect(requests.slice(before.requests), `requests while the chip was used at ${width}px`).toEqual([]);
+      expect({ requests: requests.length, ...(await trace(page)) }, `url, title, storage and history at ${width}px`).toEqual(before);
+    }
+  });
+});

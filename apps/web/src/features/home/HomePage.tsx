@@ -73,6 +73,9 @@ import { NightNudgeNotice, WeekRecapNotice } from "./HomeRituals";
 import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
+import { SITUATION_CHIP_ON } from "./situation/flag";
+import { SituationChip } from "./situation/SituationChip";
+import { dayNumberOf } from "./situation/situations";
 
 const RITUAL_KEY = "la-lanh-daily-ritual-v1";
 const UNLOCK_SNOOZE_KEY = "la-lanh-birth-supplement-snooze-until";
@@ -501,6 +504,9 @@ export function HomePage() {
           </article>
         </section>
       )}
+
+      {/* #706: "Mình đang…" stays off until the owner approves its notice and copy (AC2). */}
+      {SITUATION_CHIP_ON ? <SituationChip dayNumber={dayNumberOf(note.note_date)} /> : null}
 
       {/* US-04 AC-GWT-01 / US-03 AC21: a secondary check-in after the Note, never before it. */}
       <section aria-labelledby="home-mood-title" className="home-mood-check">

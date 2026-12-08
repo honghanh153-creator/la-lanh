@@ -78,7 +78,7 @@ export function sweepTasks(store, { nowMs = Date.now(), claims = {} } = {}) {
       if (state[stage] !== 'overdue' || warned[stage]) continue;
       warned[stage] = new Date(nowMs).toISOString();
       const mins = Math.round((nowMs - ms(task.dispatchedAt)) / 60000);
-      warnings.push({ id, stage, recipient: task.recipient, text: stageText[stage]({ ...task, id }, mins) });
+      warnings.push({ id, stage, recipient: task.recipient, dispatchedAt: task.dispatchedAt, text: stageText[stage]({ ...task, id }, mins) });
     }
     next[id] = { ...task, warned, state };
   }
