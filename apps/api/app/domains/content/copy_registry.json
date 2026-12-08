@@ -10150,11 +10150,11 @@
   {
    "id": "daily.bundle.too-many-open-loops.09.scene",
    "category": "reading",
-   "text": "Bảng tính thiếu hai cột, đúng lúc đồng nghiệp nhờ sửa bài đăng và bạn làm ngay.",
+   "text": "Khi bảng tính thiếu hai cột, đồng nghiệp nhờ sửa bài đăng và bạn chuyển sang việc đó.",
    "status": "approved",
    "approver": "codex",
    "date": "2026-12-08",
-   "digest": "628e1e74fdd7f82d15c405de1b301ab740a890d670c05241a5f64e994719b579"
+   "digest": "7dc20f61728382bb8cc3f819bdca38af3ed957c065f59e7b61eb6a8b8d9a6c62"
   },
   {
    "id": "daily.bundle.too-many-open-loops.10.action",
