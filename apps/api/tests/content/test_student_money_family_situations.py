@@ -51,6 +51,7 @@ from app.domains.readings.daily_personalization import (
     eligible_daily_situations,
 )
 from app.domains.readings.daily_psychology import DAILY_ISSUES, lead_scene
+from app.domains.readings.daily_rotation import BUNDLE_WINDOW_DAYS
 from app.domains.readings.gates import has_observable_action
 from app.domains.readings.lighter_action import (
     ACTION_SHAPES,
@@ -72,7 +73,12 @@ from app.domains.readings.models import (
 )
 from app.domains.readings.renderers import DeterministicVietnameseRenderer
 from app.domains.readings.student_support import needs_contact
-from app.domains.readings.voice import DailySections, ReadingVoice, apply_content_voice
+from app.domains.readings.voice import (
+    DailySections,
+    ReadingVoice,
+    apply_content_voice,
+    roast_daily_sections,
+)
 from scripts.persona_metrics import light_by_rule
 from tests.content.test_daily_variants import (
     _check_action,
@@ -81,6 +87,8 @@ from tests.content.test_daily_variants import (
     _check_scene,
     _check_scene_anchor,
 )
+from tests.readings.test_daily_bundle_schedule import _violations
+from tests.readings.test_daily_bundles import legacy_bundle_date
 from tests.readings.test_daily_rotation import OWNER_A, START, _date_only_plan, _variety
 from tests.readings.test_voice import _content
 
@@ -128,6 +136,29 @@ _PUSH_TO_SPEAK = re.compile(r"từ chối|nói thật|nói thẳng|nói rõ|nói
 
 def _keeps_way_out(text: str) -> bool:
     return not needs_contact(text) and not _PUSH_TO_SPEAK.search(text.lower())
+
+
+# Family context in a served line. Calibrated both ways on real data by
+# ``test_family_context_matches_the_family_stories_and_nothing_in_the_generic_pool``.
+_FAMILY_CONTEXT = re.compile(
+    r"gia đình|người nhà|nhà mình|bố mẹ|\bbố\b|\bmẹ\b|ông bà|họ hàng|anh chị em|kèm em"
+)
+
+
+def _family_safety_failures(
+    lines: tuple[str, ...], action: str, companion: str, lights: tuple[str, ...]
+) -> list[str]:
+    """#952 on the card actually served for the family situation. Its companion and light slots
+    keep the way out on every card. When a served line carries a family story, the action must
+    keep it too; a card with no family story keeps the action its lens chose (B5)."""
+
+    failures = [
+        f"companion or light: {text}" for text in (companion, *lights) if not _keeps_way_out(text)
+    ]
+    family_story = any(_FAMILY_CONTEXT.search(text.lower()) for text in (*lines, action))
+    if family_story and not _keeps_way_out(action):
+        failures.append(f"action on a family story: {action}")
+    return failures
 
 
 def _issue(bundle: str) -> str:
@@ -571,18 +602,40 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
     )
     monkeypatch.setattr(daily_psychology, "eligible_daily_situations", lambda _plan: (supported,))
     lens = None if arena is SemanticArena.GENERAL else BackgroundLens(arena.value)
-    plan = _date_only_plan(None).model_copy(update={"background_lens": lens})
+    # #1078: a bundle takes its own calendar days; render on one of this bundle's days.
+    number = bundle.rsplit(".", 1)[1]
+    seed = legacy_bundle_date(issue, int(number)).isoformat()
+    plan = _date_only_plan(None).model_copy(
+        update={"background_lens": lens, "editorial_seed": seed}
+    )
     candidate = DeterministicVietnameseRenderer().render(plan)
     headline, scene, action = (entries[f"{bundle}.{part}"].text for part in BUNDLE_PARTS)
     lead = daily_psychology._ARENA_LEADS.get(arena)
-    assert (candidate.hook, candidate.manifestation, candidate.micro_action) == (
-        headline,
-        lead_scene(lead, scene) if lead else scene,
-        action,
-    )
     blueprint = candidate.semantic_blueprint
     assert blueprint is not None and blueprint.daily_meaning is not None
-    assert blueprint.scene_key == blueprint.action_key == f"psychology:{issue}:bundle-0"
+    if arena is SemanticArena.RELATIONSHIPS and ISSUES[issue].relationship_advice:
+        # Codex 07.12 on #1078 (B5): a reader who chose Relationships keeps the actions written
+        # for the other person; the bundle is not mixed with them and not served that day. Only
+        # the whole-bundle check differs: every guard below still runs on this real card.
+        general = DeterministicVietnameseRenderer().render(
+            plan.model_copy(update={"background_lens": None})
+        )
+        assert (general.hook, general.micro_action) == (headline, action)
+        assert ":bundle-" not in blueprint.scene_key
+        assert candidate.micro_action in ISSUES[issue].relationship_advice
+        assert candidate.hook != headline and candidate.micro_action != action
+        # A Relationships action, never one of the general pool (the two pools share no line).
+        assert candidate.micro_action not in ISSUES[issue].advice
+        headline, action = candidate.hook, candidate.micro_action
+        relationship_card = True
+    else:
+        relationship_card = False
+        assert (candidate.hook, candidate.manifestation, candidate.micro_action) == (
+            headline,
+            lead_scene(lead, scene) if lead else scene,
+            action,
+        )
+        assert blueprint.scene_key == blueprint.action_key == f"psychology:{issue}:bundle-{number}"
     assert blueprint.daily_meaning.observation_question == ISSUES[issue].observation_question
     assert blueprint.daily_meaning.reader_takeaway == ISSUES[issue].takeaway
     assert blueprint.daily_meaning.core_meaning.endswith(ISSUES[issue].meaning)
@@ -598,16 +651,22 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
         update={"sections": content.sections.model_copy(update={"companion": companion})}
     )
     shown = apply_content_voice(content, voice).sections
-    assert (shown.hook, shown.manifestation, shown.micro_action) == (
-        headline,
-        candidate.manifestation,
-        action,
-    )
+    expected_shown = (headline, candidate.manifestation, action)
+    if relationship_card and voice is ReadingVoice.ROAST:
+        # An authored card (unlike a bundle) has roast wording; it must be exactly voice.py's.
+        roasted = roast_daily_sections(
+            DailySections(candidate.hook, candidate.thesis, candidate.manifestation, action)
+        )
+        expected_shown = (roasted.hook, roasted.manifestation, roasted.micro_action)
+        assert expected_shown != (headline, candidate.manifestation, action)
+    assert (shown.hook, shown.manifestation, shown.micro_action) == expected_shown
     assert shown.companion == getattr(COMPANION_ISSUE_LINES[issue].line, voice.value)
     assert shown.companion is not None
+    # Authored roast headlines are served by voice.py without Luna's title budget (55 exceed it on
+    # 08f6); the production direct contract runs on the direct headline, which a bundle keeps.
     report = evaluate_daily_rewrite(
         {
-            "title": shown.hook,
+            "title": candidate.hook if relationship_card else shown.hook,
             "scene": shown.manifestation,
             "action": action,
             "companion": shown.companion,
@@ -619,10 +678,68 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
     assert report.passed is (not report.failure_codes)
     offered = {lighter_action_for(revision, blueprint.mechanism_key) for revision in REVISIONS}
     assert offered == {entries[key].text for key in _light_ids(bundle)}
-    if bundle in FAMILY:
-        # #952 review: the card as shown, companion included, keeps the way out in this voice.
-        for text in (action, shown.companion, *(entries[key].text for key in _light_ids(bundle))):
-            assert _keeps_way_out(text), (bundle, voice.value, text)
+    if issue == FAMILY_ISSUE:
+        # #952 on the card actually served (root on #1091): B5 keeps the Relationships action on
+        # a card without a family story; a served family story keeps the way out everywhere.
+        meaning = blueprint.daily_meaning
+        lines = tuple(
+            text
+            for text in (
+                shown.hook,
+                candidate.thesis,
+                shown.manifestation,
+                meaning.core_meaning,
+                meaning.reader_takeaway,
+                meaning.observation_question,
+            )
+            if text is not None
+        )
+        assert meaning.observation_question in lines  # the question is checked, never skipped
+        family_story = any(_FAMILY_CONTEXT.search(text.lower()) for text in (*lines, action))
+        assert family_story is (not relationship_card and bundle in FAMILY), (bundle, voice.value)
+        lights = tuple(entries[key].text for key in _light_ids(bundle))
+        assert _family_safety_failures(lines, action, shown.companion, lights) == [], (
+            bundle,
+            voice.value,
+        )
+
+
+def test_family_context_matches_the_family_stories_and_nothing_in_the_generic_pool() -> None:
+    entries = _pending_registry()
+    for bundle in FAMILY:
+        for part in ("headline", "scene", "action"):
+            assert _FAMILY_CONTEXT.search(entries[f"{bundle}.{part}"].text.lower()), (bundle, part)
+    issue = ISSUES[FAMILY_ISSUE]
+    generic = (
+        *issue.headlines,
+        *issue.scenes,
+        *issue.advice,
+        *issue.relationship_advice,
+        issue.meaning,
+        issue.takeaway,
+        issue.observation_question,
+        *(getattr(COMPANION_ISSUE_LINES[FAMILY_ISSUE].line, voice.value) for voice in ReadingVoice),
+    )
+    assert not [text for text in generic if _FAMILY_CONTEXT.search(text.lower())]
+
+
+def test_family_safety_check_goes_red_on_a_planted_unsafe_mixture() -> None:
+    """Negative controls for the conditional check: a family scene served with a Relationships
+    action that asks for contact, and a generic card whose companion asks for contact."""
+
+    entries = _pending_registry()
+    bundle = FAMILY[0]
+    lights = tuple(entries[key].text for key in _light_ids(bundle))
+    companion = COMPANION_ISSUE_LINES[FAMILY_ISSUE].line.direct
+    issue = ISSUES[FAMILY_ISSUE]
+    contact = next(text for text in issue.relationship_advice if not _keeps_way_out(text))
+    family_scene = entries[f"{bundle}.scene"].text
+    generic = (issue.headlines[0], issue.scenes[0])
+    assert _family_safety_failures(generic, contact, companion, lights) == []  # B5 card
+    assert _family_safety_failures((family_scene,), contact, companion, lights)
+    assert _family_safety_failures((*generic, family_scene), contact, companion, lights)
+    assert _family_safety_failures(generic, contact, contact, lights)
+    assert _family_safety_failures(generic, contact, companion, (*lights, contact))
 
 
 # Luna's gate requires the direct nudge; these authored roast lines use other wording and
@@ -689,22 +806,44 @@ def test_bundle_rotates_with_every_bundle_of_its_issue(
             daily_psychology, "eligible_daily_situations", lambda _plan: (supported,)
         )
     observed = []
-    cycle_start = START - timedelta(days=_variety(OWNER_A, START).day_index % cycle)
-    for day in range(cycle):
+    # #1078: the bundles take their own days of every BUNDLE_WINDOW_DAYS days; the other days keep
+    # the authored rotation. Over one window every bundle is served exactly once, whole.
+    bundles_served = []
+    plans = []
+    for day in range(BUNDLE_WINDOW_DAYS):
         plan = template.model_copy(
             update={
                 "factors": (factor,),
                 "hero_factor_refs": (factor.id,),
                 "mode": PlanMode.FULL_SYNTHESIS,
                 "precision": TimePrecision.EXACT,
-                "daily_variety": _variety(OWNER_A, cycle_start + timedelta(days=day)),
+                "daily_variety": _variety(OWNER_A, START + timedelta(days=day)),
             }
         )
         if issue in PLACEMENTS:
             assert {s.issue_key for s in eligible_daily_situations(plan)} == {issue}
+        plans.append(plan)
         candidate = DeterministicVietnameseRenderer().render(plan)
         observed.append((candidate.hook, candidate.manifestation, candidate.micro_action))
         assert candidate.semantic_blueprint is not None
         assert candidate.semantic_blueprint.mechanism_key == f"psychology:{issue}"
-    assert len(set(observed)) == cycle
-    assert set(observed) == expected
+        if ":bundle-" in candidate.semantic_blueprint.scene_key:
+            bundles_served.append(observed[-1])
+    assert len(bundles_served) == len(set(bundles_served)) == cycle
+    assert set(bundles_served) == expected
+    assert not (set(observed) - set(bundles_served)) & expected
+    # Whole-window check, served every day (k = 1, the densest case). This exact-chart caller's
+    # authored rotation already brings whole cards back inside 90 days without any bundle (B0,
+    # natal axis cycles; not claimed as AC03). With bundles: every other day is B0 byte for byte,
+    # and no day breaks a card rule that it does not already break in B0.
+    without = {k: e for k, e in entries.items() if not k.startswith(f"daily.bundle.{issue}.")}
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: without)
+    authored = [
+        (c.hook, c.manifestation, c.micro_action)
+        for c in map(DeterministicVietnameseRenderer().render, plans)
+    ]
+    for card, b0 in zip(observed, authored, strict=True):
+        assert card in expected or card == b0
+    notes = [(issue, "", card) for card in observed]
+    b0_notes = [(issue, "", card) for card in authored]
+    assert not _violations(notes, 90) - _violations(b0_notes, 90)

@@ -337,11 +337,14 @@ def approved_copy(entry_id: str) -> str | None:
 # Daily bundles (owner decision 10.11.2026): headline, scene and action written together as
 # ``daily.bundle.<situation>.<nn>.<part>`` and served only as a whole.
 BUNDLE_PREFIX = "daily.bundle."
+# A bundle number is its ordinal on the 97-day bundle calendar (``daily_rotation``), 01..97.
+BUNDLE_MAX_ORDINAL = 97
 BUNDLE_PARTS = ("headline", "scene", "action")
 
 
 def bundle_problems(entries: dict[str, CopyEntry]) -> list[str]:
-    """Every bundle id must be ``daily.bundle.<situation>.<nn>.<part>`` with all three parts."""
+    """Every bundle id must be ``daily.bundle.<situation>.<nn>.<part>`` with all three parts and
+    ``<nn>`` its calendar ordinal, two digits from 01 to ``BUNDLE_MAX_ORDINAL``."""
 
     groups: dict[str, set[str]] = {}
     found: list[str] = []
@@ -352,6 +355,9 @@ def bundle_problems(entries: dict[str, CopyEntry]) -> list[str]:
         if len(parts) != 3 or not all(parts) or parts[2] not in BUNDLE_PARTS:
             found.append(f"{key}: bundle id must be daily.bundle.<situation>.<nn>.<part>")
             continue
+        if bundle_ordinal(parts[1]) is None:
+            found.append(f"{key}: bundle number must be two digits from 01 to {BUNDLE_MAX_ORDINAL}")
+            continue
         groups.setdefault(f"{parts[0]}.{parts[1]}", set()).add(parts[2])
     for bundle, present in sorted(groups.items()):
         missing = [part for part in BUNDLE_PARTS if part not in present]
@@ -360,18 +366,41 @@ def bundle_problems(entries: dict[str, CopyEntry]) -> list[str]:
     return found
 
 
-def approved_bundles(situation: str) -> tuple[tuple[str, str, str], ...]:
-    """(headline, scene, action) bundles of ``situation`` whose three lines are all approved."""
+def bundle_ordinal(number: str) -> int | None:
+    """The canonical ordinal of a bundle number ``01``..``97``; ``None`` for anything else."""
+
+    if len(number) != 2 or not number.isascii() or not number.isdigit():
+        return None
+    ordinal = int(number)
+    return ordinal if 1 <= ordinal <= BUNDLE_MAX_ORDINAL else None
+
+
+def approved_bundle_ordinals(situation: str) -> dict[int, tuple[str, str, str]]:
+    """Whole approved bundles of ``situation`` keyed by their registry ordinal (``.05`` -> 5).
+
+    The ordinal is the bundle's identity on the calendar (#1078): approving or withdrawing another
+    bundle never renumbers it. A number outside ``01``..``97`` is never served (and is a registry
+    problem, see ``bundle_problems``); it is not remapped.
+    """
 
     registry = _runtime_registry()
     prefix = f"{BUNDLE_PREFIX}{situation}."
     numbers = sorted(
         {key[len(prefix) :].split(".")[0] for key in registry if key.startswith(prefix)}
     )
-    bundles: list[tuple[str, str, str]] = []
+    bundles: dict[int, tuple[str, str, str]] = {}
     for number in numbers:
+        ordinal = bundle_ordinal(number)
+        if ordinal is None:
+            continue
         found = [registry.get(f"{prefix}{number}.{part}") for part in BUNDLE_PARTS]
         lines = [line for line in found if line is not None and line.servable]
         if len(lines) == len(BUNDLE_PARTS):
-            bundles.append((lines[0].text, lines[1].text, lines[2].text))
-    return tuple(bundles)
+            bundles[ordinal] = (lines[0].text, lines[1].text, lines[2].text)
+    return bundles
+
+
+def approved_bundles(situation: str) -> tuple[tuple[str, str, str], ...]:
+    """(headline, scene, action) bundles of ``situation`` whose three lines are all approved."""
+
+    return tuple(approved_bundle_ordinals(situation).values())

@@ -150,6 +150,32 @@ def staircase_slots(seed: str, axes: Sequence[tuple[str, int]], step: int) -> tu
     return tuple(slots)
 
 
+# Approved bundles (#1078): a bundle may only be served on one calendar day of every window, so
+# the same bundle never comes back within the window, whatever the situation schedule does
+# (occurrence counts restart when the topic schedule or the date-only sky switches on; calendar
+# days do not). Both windows are primes, so they share no factor with any situation's return
+# period (2 to 6 days) and every bundle meets a day its situation is served.
+BUNDLE_WINDOW_DAYS = 97
+LEGACY_BUNDLE_WINDOW_DAYS = 367
+
+
+def bundle_ordinal_on_day(seed: str, situation: str, day: int, window: int) -> int:
+    """The bundle ordinal (1..``window``) that owns calendar ``day`` for ``situation``.
+
+    One fixed per-person permutation of the whole window gives every ordinal exactly one day in
+    each ``window`` days. It does not depend on how many bundles are approved or on their order
+    (root on #1091): approving or withdrawing a bundle never moves another one, so a bundle comes
+    back exactly every ``window`` days and never sooner. The caller serves the bundle only when
+    that ordinal is approved; every other day keeps the authored rotation unchanged.
+    """
+
+    if window < 1:
+        raise ValueError("a bundle window needs at least one day")
+    if day < 0:
+        raise ValueError("day must not be negative")
+    return cycle_order(seed, f"bundle:{situation}", 0, window)[day % window] + 1
+
+
 def top_k_slot(index: int, pool_size: int) -> int:
     return index % min(pool_size, DAILY_TOP_K) if pool_size else 0
 
