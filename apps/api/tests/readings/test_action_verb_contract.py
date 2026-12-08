@@ -101,3 +101,110 @@ def test_the_runtime_meaning_gate_uses_the_same_read_send_contract() -> None:
         assert mismatch not in _meaning_codes(plan, candidate, action)
     for action in NEGATIVE_CONTROLS:
         assert mismatch in _meaning_codes(plan, candidate, action)
+
+
+# ---------------------------------------------------------------- "Đổi … thành …" (#1078, #1091)
+# The authoring gate accepts an action that opens with "đổi"; the runtime check did not, so the
+# approved `daily.action.comparison-loop.15` was rejected once comparison-loop served its authored
+# rotation (census 07.12: 441 served actions, this one the only author-pass/runtime-fail line).
+# Only "Đổi" is added, accented, as the first word, in the concrete form "Đổi X thành Y"; "dừng"
+# and "bỏ" stay out (no served action uses them). Synthetic lines; each fails the legacy list.
+
+CHANGE_ACTIONS = (
+    "Đổi lời trách thành một câu hỏi.",
+    "Đổi danh sách việc thành ba việc nhỏ.",
+)
+
+CHANGE_NEGATIVE_CONTROLS = (
+    "Đổi năng lượng của ngày hôm nay thành niềm vui.",  # abstract
+    "Đổi tín hiệu xấu thành tốt.",  # abstract
+    "Đổi câu so sánh của bạn.",  # no "thành"
+    "Đổi thành công.",  # nothing changed into anything
+    "Hôm nay đổi câu so sánh thành câu hỏi.",  # not the first word
+    "Đổimới thành công.",  # not the word "đổi"
+    "Đỗi khi gió thành mưa.",  # lookalike
+    "Đôi khi gió thành mưa.",  # lookalike
+    "Đối diện gió thành mưa.",  # lookalike
+)
+
+
+@pytest.mark.parametrize("text", CHANGE_ACTIONS)
+def test_concrete_change_actions_are_observable(text: str) -> None:
+    assert has_observable_action(text)
+    assert has_observable_action(unicodedata.normalize("NFD", text))
+    assert has_observable_action(text.upper())
+    assert "action_not_observable" not in sentence_failures(_ADVICE, text)
+
+
+@pytest.mark.parametrize("text", CHANGE_NEGATIVE_CONTROLS)
+def test_abstract_unformed_or_lookalike_change_lines_still_fail(text: str) -> None:
+    assert not has_observable_action(text)
+    assert "action_not_observable" in sentence_failures(_ADVICE, text)
+
+
+def test_the_runtime_meaning_gate_uses_the_same_change_contract() -> None:
+    plan, candidate = _daily_plan_and_candidate()
+    mismatch = GateFailureCode.MEANING_ACTION_MISMATCH
+    for action in CHANGE_ACTIONS:
+        assert mismatch not in _meaning_codes(plan, candidate, action)
+    for action in CHANGE_NEGATIVE_CONTROLS:
+        assert mismatch in _meaning_codes(plan, candidate, action)
+
+
+def _served_actions() -> list[tuple[str, str, str]]:
+    from app.domains.content.copy_approval import approved_bundles
+    from app.domains.readings.daily_psychology import DAILY_ISSUES
+
+    served: list[tuple[str, str, str]] = []
+    for issue in DAILY_ISSUES:
+        for field, texts in (
+            ("advice", issue.advice),
+            ("relationship_advice", issue.relationship_advice),
+            ("bundle", tuple(bundle[2] for bundle in approved_bundles(issue.key))),
+        ):
+            served.extend((issue.key, field, text) for text in dict.fromkeys(texts))
+    return served
+
+
+def test_every_served_action_passes_the_authoring_and_the_runtime_contract() -> None:
+    """Durable guard: rebuilt from what the runtime can serve (every situation's general and
+    relationship actions and its approved bundle actions), never from a hand-written list."""
+
+    from app.domains.content_rewrite.gates import _ACTION_VERBS
+    from app.domains.content_rewrite.gates import _fold as author_fold
+
+    served = _served_actions()
+    assert len(served) >= 400  # 441 on 07.12; a shrinking census would hide failures
+    author_only = [
+        row
+        for row in served
+        if any(author_fold(row[2]).startswith(author_fold(v)) for v in _ACTION_VERBS)
+        and not has_observable_action(row[2])
+    ]
+    runtime_only = [
+        row
+        for row in served
+        if has_observable_action(row[2])
+        and not any(author_fold(row[2]).startswith(author_fold(v)) for v in _ACTION_VERBS)
+    ]
+    assert author_only == [] and runtime_only == []
+
+
+async def test_the_service_serves_the_approved_change_action_on_its_generic_day() -> None:
+    """Minimal actual caller: the production service, a synthetic full chart, the census test's
+    start. Before the change contract this day was rejected (`meaning_action_mismatch`)."""
+
+    from tests.readings.test_application import MemoryReadingRepository
+    from tests.readings.test_daily_rotation import START, _open, _served, _service, _snapshots
+
+    change = "Đổi câu so sánh thành câu hỏi: Mình học được gì từ người đó?"
+    snapshot = _snapshots(24)[3]
+    found = None
+    for offset in range(53, 53 + 120):  # 2026-12-12 onwards
+        day = START + timedelta(days=offset)
+        repository = MemoryReadingRepository()
+        projection = await _open(_service(repository, START), snapshot, day)
+        if _served(repository, projection).micro_action == change:
+            found = day
+            break
+    assert found is not None
