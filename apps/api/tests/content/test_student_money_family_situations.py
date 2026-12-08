@@ -253,15 +253,15 @@ def _assert_unlock(entries: dict[str, CopyEntry], monkeypatch: pytest.MonkeyPatc
         assert offered == expected, f"{bundle}: both light slots must pass runtime"
 
 
-def test_batch_is_pending_before_editorial_approval() -> None:
-    """AC3. Replace this pre-approval check only in the PR carrying the review receipt."""
+def test_reviewed_batch_has_complete_frozen_approvals() -> None:
+    """AC3. #1078 carries the review receipt for each whole group, including light slots."""
     entries = load_registry()
     for bundle in BUNDLES:
         for key in _keys(bundle):
             entry = entries[key]
-            assert entry.status == "pending", key
-            assert entry.approver is entry.date is entry.digest is None, key
-            assert not entry.servable, key
+            assert entry.status == "approved" and entry.servable, key
+            assert entry.approver == "codex" and entry.date, key
+            assert entry.digest == copy_digest(entry.text), key
 
 
 def test_inventory_required_fields_tags_and_light_slots() -> None:
@@ -398,7 +398,7 @@ def test_unlock_gate_on_checked_in_registry(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_unservable_parts_never_enter_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
-    entries = load_registry()
+    entries = _pending_registry()
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: entries)
     for bundle in BUNDLES:
         parts = [entries[f"{bundle}.{part}"] for part in BUNDLE_PARTS]

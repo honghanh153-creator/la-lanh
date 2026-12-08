@@ -88,15 +88,15 @@ ISSUES = {issue.key: issue for issue in DAILY_ISSUES}
 REVISIONS = tuple(UUID(int=n) for n in range(1, 65))
 
 
-def test_student_batch_is_pending_before_editorial_approval() -> None:
-    """Replace this pre-approval check only in the PR carrying the review receipt."""
+def test_reviewed_student_batch_has_complete_frozen_approvals() -> None:
+    """#1078 carries the group-A review receipt for all three parts and two light slots."""
     entries = load_registry()
     for bundle in STUDENT_BUNDLES:
         for key in (*(f"{bundle}.{part}" for part in BUNDLE_PARTS), *_light_ids(bundle)):
             entry = entries[key]
-            assert entry.status == "pending", key
-            assert entry.approver is entry.date is entry.digest is None, key
-            assert not entry.servable, key
+            assert entry.status == "approved" and entry.servable, key
+            assert entry.approver == "codex" and entry.date, key
+            assert entry.digest == copy_digest(entry.text), key
 
 
 def _issue(bundle: str) -> str:
@@ -211,7 +211,7 @@ def test_student_unlock_gate_on_checked_in_registry(monkeypatch: pytest.MonkeyPa
 
 
 def test_unservable_student_parts_never_enter_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
-    entries = load_registry()
+    entries = _pending_registry()
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: entries)
     for bundle in STUDENT_BUNDLES:
         parts = [entries[f"{bundle}.{part}"] for part in BUNDLE_PARTS]
