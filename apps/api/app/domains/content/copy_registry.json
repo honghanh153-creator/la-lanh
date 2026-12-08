@@ -463,11 +463,11 @@
   {
    "id": "daily.action.capacity-before-agreement.04",
    "category": "reading",
-   "text": "Nói rõ việc nào trong lịch của bạn sẽ lùi lại nếu nhận thêm.",
+   "text": "Nói rõ phần nào trong lịch của bạn sẽ phải lùi lại vì việc mới.",
    "status": "approved",
    "approver": "codex",
-   "date": "2026-12-06",
-   "digest": "3316c4482c3e9d63f06ae136859fa7c28c2328adcafd1f2d34d4bb345472b67b"
+   "date": "2026-12-08",
+   "digest": "4051556a458cf6b55ab96fb76fb844ce728406f4610027d38acf12cf7164e236"
   },
   {
    "id": "daily.action.capacity-before-agreement.05",
@@ -601,11 +601,11 @@
   {
    "id": "daily.action.capacity-before-agreement.22",
    "category": "reading",
-   "text": "Kiểm tra lịch ngày mai trước khi nhận thêm một việc.",
+   "text": "Kiểm tra lịch ngày mai xem còn trống giờ nào cho việc mới.",
    "status": "approved",
    "approver": "codex",
-   "date": "2026-12-06",
-   "digest": "138fc8a560f55e518bf7109d4e9ab52d9096eabb5d919fbc457cc0fe7cccec18"
+   "date": "2026-12-08",
+   "digest": "9d8afb57eded4300595abbf2da919de76e30f1f8b6f1335cc407ffc8fff6710c"
   },
   {
    "id": "daily.action.changed-plan.01",
@@ -1210,11 +1210,11 @@
   {
    "id": "daily.action.defend-old-choice.11",
    "category": "reading",
-   "text": "Viết lý do ban đầu bạn chọn cách này rồi xem lý do đó còn đúng không.",
+   "text": "Viết điều khiến bạn chọn cách này lúc đầu rồi xem điều đó còn đúng không.",
    "status": "approved",
    "approver": "codex",
-   "date": "2026-12-06",
-   "digest": "4d2729dbb5b2788d92549af9f7f6e99ec45b2e783ca72556a1467508477b8c50"
+   "date": "2026-12-08",
+   "digest": "619f4daea321077c74be2fe6273ab72fe7e836ca21a0877f8b5f85cefa7128e5"
   },
   {
    "id": "daily.action.defend-old-choice.12",
@@ -1349,7 +1349,10 @@
    "id": "daily.action.group-pressure.07",
    "category": "reading",
    "text": "Nói: Mình cần nghe giải thích thêm ở phần này.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "5d53172a94c523b0ac3eacd43e3d039f11416c937de291f412faef7fd5bbdb37"
   },
   {
    "id": "daily.action.group-pressure.08",
