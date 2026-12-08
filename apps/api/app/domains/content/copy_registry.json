@@ -12296,7 +12296,10 @@
    "id": "lighter.issue.decision-fatigue.01",
    "category": "reading",
    "text": "Hoãn việc chọn lại năm phút, đi rửa mặt đã.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "bdb1c14b41d1a63e1464e4a2c353fe9387a3ebb879bf112e7263cff0cf5014cf"
   },
   {
    "id": "lighter.issue.decision-fatigue.02",
@@ -12311,13 +12314,19 @@
    "id": "lighter.issue.perfect-before-start.01",
    "category": "reading",
    "text": "Để bản đang làm dở đó, duỗi vai và cổ một phút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "e828d6791fe2035c04559ce21b0fcd04223d291feb2f35f8a4e19867840a3c57"
   },
   {
    "id": "lighter.issue.perfect-before-start.02",
    "category": "reading",
    "text": "Gấp máy lại, thở chậm năm hơi, bản đó chưa cần đẹp ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "a287b8451080ab5d8a78523e0968b2b912e7e946953c963821c3030bccbb9e3e"
   },
   {
    "id": "lighter.issue.group-pressure.01",
@@ -12365,7 +12374,10 @@
    "id": "lighter.issue.defend-old-choice.02",
    "category": "reading",
    "text": "Ngồi yên hai phút rồi mới nghĩ tiếp chuyện cách cũ hay cách mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "0af45b2ca45a2ebaa948f0ea6cbbe10526d0fc641f79fbd02dd378910c61f341"
   },
   {
    "id": "lighter.issue.capacity-before-agreement.01",
@@ -15734,73 +15746,109 @@
    "id": "daily.bundle.perfect-before-start.13.headline",
    "category": "reading",
    "text": "Khi gần hạn nộp mà bạn vẫn sửa hồ sơ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "760390e95e09bcc73e7ba49f8eba12dd11efee60ca2dbbaa199da98931adabd0"
   },
   {
    "id": "daily.bundle.perfect-before-start.13.scene",
    "category": "reading",
    "text": "Khi hồ sơ trên máy đã đủ ý, bạn vẫn sửa mãi dù định gửi bạn xem giúp trước hạn nộp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "c12c90c2d74b18e650d1edad74767f2837d39ab4851dc42ce371ca0de667610d"
   },
   {
    "id": "daily.bundle.perfect-before-start.13.action",
    "category": "reading",
    "text": "Gửi bản hồ sơ hiện có cho người bạn định nhờ xem giúp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "784c4852c21abe46ff9c2950b292423ccf6b2a39aada3378f7587c2fa2093e16"
   },
   {
    "id": "daily.bundle.defend-old-choice.13.headline",
    "category": "reading",
    "text": "Khi hồ sơ gửi đi chưa có hồi âm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "000129d4fff58ba9b26e67ba9b523b6dfcd3d15cede7a6f384b335308c662d81"
   },
   {
    "id": "daily.bundle.defend-old-choice.13.scene",
    "category": "reading",
    "text": "Khi hồ sơ gửi vài nơi chưa có hồi âm, bạn vẫn giữ cách viết cũ vì tiếc công sửa.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "e42d786700fd15eecfc24ad4bf42df412c1b9256ac8d52c4875530f91f8c569a"
   },
   {
    "id": "daily.bundle.defend-old-choice.13.action",
    "category": "reading",
    "text": "Kiểm tra cách viết hồ sơ, chọn một chỗ sửa lại cho lần nộp tiếp theo.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "7a325750ae88695d54e750293c4167dc5df8e3a36b00d2f37480102a1cfcc39c"
   },
   {
    "id": "daily.bundle.changed-plan.13.headline",
    "category": "reading",
    "text": "Khi được đề nghị đổi ca trùng giờ học.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "b6c9c827aa4e6b358264ce31127ed2509fec3ce555bfc090b57312b0c726aed2"
   },
   {
    "id": "daily.bundle.changed-plan.13.scene",
    "category": "reading",
    "text": "Khi được đề nghị đổi ca làm trùng lịch học, bạn chưa biết hai bên sẽ chốt giờ nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "f14f373a3b89a6c8ec6fa46c070c11bd7b230d8d2e9248f23e1ed27a378915fa"
   },
   {
    "id": "daily.bundle.changed-plan.13.action",
    "category": "reading",
    "text": "Nói rõ giờ học cần giữ và đề xuất giờ khác để hai bên chốt ca mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "3dd3b8476b9cc539ca6d316f283f2e4b5b18b3cb01db5202a770cd44f1cdcc24"
   },
   {
    "id": "daily.bundle.decision-fatigue.13.headline",
    "category": "reading",
    "text": "Khi mệt sau ca, bài còn nhiều phần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "cd83622b0416153112a4349d3273fd111bed1aa9d2cd3245a319c2b9a02a8c8f"
   },
   {
    "id": "daily.bundle.decision-fatigue.13.scene",
    "category": "reading",
    "text": "Khi mệt sau ca làm, bạn phân vân chưa chọn được phần bài nào dù chưa cần quyết ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "b731a7ed935143586ce1768a5d0e1d6afe64a64954868f51f0668b88b257ebde"
   },
   {
    "id": "daily.bundle.decision-fatigue.13.action",
    "category": "reading",
    "text": "Chọn phần bài gần hạn nộp nhất để làm trước, gác lại các phần chưa gấp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "b5a3a30e1b5b982c76a774c0c2592d4b977156f9d3fca602c3c70b89aa48fb29"
   },
   {
    "id": "situation.pair.sun-uranus.tense",
@@ -16088,73 +16136,109 @@
    "id": "daily.bundle.comparison-loop.13.headline",
    "category": "reading",
    "text": "Khi người khác có máy mới, bạn thấy máy mình cũ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "30ac7e6ba4881cbc7244c2876f2f1961e409094462a83d7954b3b7945af9c3ab"
   },
   {
    "id": "daily.bundle.comparison-loop.13.scene",
    "category": "reading",
    "text": "Khi người khác trong lớp khoe máy tính mới, bạn thấy máy mình cũ dù nó vẫn đủ cho bài tập.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "af156f0c6b68ce9169a22267ce71d9467b76930d1a868be679826437e8ffcdcd"
   },
   {
    "id": "daily.bundle.comparison-loop.13.action",
    "category": "reading",
    "text": "Ghi hai bài tập bạn đã làm xong trên máy của mình tuần này.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "e3a1e593d582f6ea9f512c661cb2b78fa8dd447d084a9b3a7ab120d0a60454ea"
   },
   {
    "id": "daily.bundle.group-pressure.13.headline",
    "category": "reading",
    "text": "Khi nhóm lớp chốt đặt áo lớp, bạn vẫn chưa hiểu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "ef2a22f11c26181fcbca4d390a598b1846d8257a0d1b03c801b860f0b0faf0ec"
   },
   {
    "id": "daily.bundle.group-pressure.13.scene",
    "category": "reading",
    "text": "Khi mọi người trong nhóm lớp đồng ý đặt áo lớp rất nhanh, bạn chưa hiểu khoản này có bắt buộc không.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "2d3a7f9d1d0ff4f7a439dc95d956796d3f6c4d284e689e2c906bd9584005cfba"
   },
   {
    "id": "daily.bundle.group-pressure.13.action",
    "category": "reading",
    "text": "Hỏi lớp trưởng trong nhóm xem áo lớp có bắt buộc không và hạn chốt là khi nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "8f083ce886511d9927b467b05baaf408f514b015b5303545931c356d620ce0ff"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.13.headline",
    "category": "reading",
    "text": "Khi gia đình muốn bạn học thêm, bạn đã nhận lời.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "9ef5dc5aba396fd0eb8d199b6335e3de0c600254f70603b174126d88e8daa19f"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.13.scene",
    "category": "reading",
    "text": "Khi gia đình muốn bạn học thêm mỗi tối, bạn đã nhận lời cho êm dù lịch đã kín.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "a3f5d759aac103c59139ff5bc3c7b03383c4c23bb67178a46fbb2de8db026776"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.13.action",
    "category": "reading",
    "text": "Kiểm tra lịch tuần này xem tối nào đã kín, chưa cần hứa thêm gì với gia đình lúc này.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "80c2806de89f3d0372a0a8be26cc1a3826ca91d0b072ada89d2d0649c2f97ec8"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.14.headline",
    "category": "reading",
    "text": "Khi gia đình nhờ kèm em học giữa tuần thi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "e585a9a4a494d5b96754ac75e115f9a4d20ff9ca4d2c26c0ef42e2e425ad7f58"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.14.scene",
    "category": "reading",
    "text": "Khi gia đình nhờ bạn kèm em học mỗi tối tuần thi, bạn đã gật đầu dù bài mình còn dồn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "900e8163800f4a01d25e5e6b0a0f1bda7214bb3a78958161c9c7456e3d33290c"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.14.action",
    "category": "reading",
    "text": "Ghi vào lịch tối nào bạn còn thời gian kèm em, chưa cần hứa thêm với gia đình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-08",
+   "digest": "d3344998333d89c831d0f0de10d98ea396d6d8d41c22c1e9e1f193b306a8c064"
   },
   {
    "id": "privacy.radar.invite-first.owner-invite-heading",
