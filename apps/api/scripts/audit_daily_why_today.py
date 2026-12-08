@@ -1,9 +1,9 @@
 """Audit that every Daily "Vì sao hôm nay?" reason is real (B1b).
 
 Synthetic charts only (no user data, no provider calls). Relevance is graded by
-an oracle written from PAIR_RULES and the transit factor id, independent of the
-selector it audits. Fails on any shown transit the oracle rejects, any gate
-rejection, or any reason sentence with technical jargon.
+an oracle written from PAIR_RULES, the approved REGISTRY_PAIR_RULES and the transit
+factor id, independent of the selector it audits. Fails on any shown transit the
+oracle rejects, any gate rejection, or any reason sentence with technical jargon.
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from datetime import UTC, datetime, timedelta
 
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import CalculationConfig, ChartInput
-from app.domains.readings.daily_personalization import PAIR_RULES
+from app.domains.content.copy_approval import approved_copy
+from app.domains.readings.daily_personalization import PAIR_RULES, REGISTRY_PAIR_RULES
 from app.domains.readings.gates import evaluate_candidate
 from app.domains.readings.models import DailyTransitRole, FactorSource, ReadingPurpose
 from app.domains.readings.planner import ReadingPlanner
@@ -31,7 +32,24 @@ def oracle_issue(transit_id: str) -> str | None:
     body_a, aspect, body_b, phase = parts[1], parts[2], parts[4], parts[8]
     rule = next((rule for rule in PAIR_RULES if rule.bodies == {body_a, body_b}), None)
     if rule is None:
-        return None
+        # A registry rule (#841) counts only for its own kind and only once its sentence is
+        # approved. Read from the rule table and the copy registry, not from the selector.
+        kind = (
+            "tense"
+            if aspect in {"square", "opposition"}
+            else "coop"
+            if aspect in {"trine", "sextile"}
+            else "conj"
+        )
+        extra = next(
+            (
+                item
+                for item in REGISTRY_PAIR_RULES
+                if item.bodies == {body_a, body_b} and item.kind == kind
+            ),
+            None,
+        )
+        return extra.issue if extra and approved_copy(extra.copy_id) else None
     if aspect in {"square", "opposition"}:
         issue = rule.tension_issue
         return "repair-reply" if issue == "quick-reply" and phase == "separating" else issue
