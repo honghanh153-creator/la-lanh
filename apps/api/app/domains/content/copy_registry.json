@@ -16135,11 +16135,8 @@
   {
    "id": "situation.pair.moon-venus.tense",
    "category": "reading",
-   "text": "Bạn dễ chiều ý người khác rồi quên hỏi mình đang cần gì.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-08",
-   "digest": "5dfb4d70fcdeef64035f8c1de2423ffc1a98e8bb4c50cbb2e9d261b809eb6006"
+   "text": "Bạn hay chiều ý người khác rồi quên hỏi mình đang cần gì.",
+   "status": "pending"
   },
   {
    "id": "tarot.core.general.swords-7",

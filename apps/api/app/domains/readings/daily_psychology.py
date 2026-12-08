@@ -1084,7 +1084,7 @@ WHY_TODAY_GISTS: dict[str, str] = {
     "quick-reply": "chuyện bạn trả lời trước khi kịp hiểu rõ",
     "repair-reply": "chuyện bạn trả lời vội rồi mới thấy gắt",
     "specific-feedback": "chuyện bạn muốn nhận góp ý thật cụ thể",
-    "name-the-need": "chuyện bạn nói ra điều mình thật sự cần",
+    "name-the-need": "chuyện bạn nói điều mình cần",
 }
 if set(WHY_TODAY_GISTS) != {issue.key for issue in DAILY_ISSUES}:
     raise ValueError("Every Daily issue needs exactly one why-today gist")
