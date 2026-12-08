@@ -13,6 +13,7 @@ from uuid import UUID
 import pytest
 
 from app.domains.astro.models import DateOnlySunResult, ZodiacSign
+from app.domains.content.copy_approval import approved_bundle_ordinals
 from app.domains.readings import daily_psychology
 from app.domains.readings.daily_personalization import (
     PLACEMENT_ISSUES,
@@ -254,7 +255,7 @@ def test_a_situation_shows_all_its_headlines_before_one_comes_back(
         bundle_headlines = {
             bundle[0]
             for issue in _expected(sign)
-            for bundle in daily_psychology.approved_bundle_ordinals(issue).values()
+            for bundle in approved_bundle_ordinals(issue).values()
         }
         assert any(headline in bundle_headlines for _, _, headline, _ in cards)
         assert any(headline not in bundle_headlines for _, _, headline, _ in cards)

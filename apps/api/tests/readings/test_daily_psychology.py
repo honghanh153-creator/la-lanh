@@ -14,6 +14,7 @@ from app.domains.astro.models import (
     TransitPhase,
     ZodiacSign,
 )
+from app.domains.content.copy_approval import approved_bundle_ordinals
 from app.domains.content_rewrite.gates import evaluate_daily_rewrite
 from app.domains.readings import daily_psychology
 from app.domains.readings.companion import COMPANION_ISSUE_LINES, companion_issue_entry
@@ -353,7 +354,7 @@ def test_same_sun_different_relevant_mercury_changes_behavior_and_action(
         assert "bản nháp" in first[2].lower()
     else:
         # The reviewed scene/action must stay together when the same mechanism serves a bundle.
-        bundle = daily_psychology.approved_bundle_ordinals("perfect-before-start")[13]
+        bundle = approved_bundle_ordinals("perfect-before-start")[13]
         assert first[1:] == bundle
     assert "gửi" in first[3].lower()
     assert "việc" in second[2].lower() and "chọn" in second[3].lower()
