@@ -2,6 +2,8 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from itertools import product
 
+import pytest
+
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import (
     CalculationConfig,
@@ -12,7 +14,9 @@ from app.domains.astro.models import (
     TransitPhase,
     ZodiacSign,
 )
+from app.domains.content.copy_approval import approved_bundle_ordinals
 from app.domains.content_rewrite.gates import evaluate_daily_rewrite
+from app.domains.readings import daily_psychology
 from app.domains.readings.companion import COMPANION_ISSUE_LINES, companion_issue_entry
 from app.domains.readings.daily_personalization import eligible_daily_situations
 from app.domains.readings.daily_psychology import (
@@ -336,14 +340,26 @@ def _meaning(plan: ReadingPlan) -> tuple[str, str, str, str]:
     )
 
 
-def test_same_sun_different_relevant_mercury_changes_behavior_and_action() -> None:
+@pytest.mark.parametrize("catalog", ["generic", "mixed"])
+def test_same_sun_different_relevant_mercury_changes_behavior_and_action(
+    catalog: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if catalog == "generic":
+        monkeypatch.setattr(daily_psychology, "approved_bundle_ordinals", lambda _issue: {})
     sun = _placement("sun", "pisces")
     earth = _semantic_plan(_placement("mercury", "virgo", primary=True), sun)
     air = _semantic_plan(_placement("mercury", "gemini", primary=True), sun)
     first, second = _meaning(earth), _meaning(air)
-    assert "bản nháp" in first[2].lower() and "gửi" in first[3].lower()
+    if catalog == "generic":
+        assert "bản nháp" in first[2].lower()
+    else:
+        # The reviewed scene/action must stay together when the same mechanism serves a bundle.
+        bundle = approved_bundle_ordinals("perfect-before-start")[13]
+        assert first[1:] == bundle
+    assert "gửi" in first[3].lower()
     assert "việc" in second[2].lower() and "chọn" in second[3].lower()
-    assert first[0] != second[0] and first[2:] != second[2:]
+    assert first[0] != second[0]
+    assert first[2] != second[2] and first[3] != second[3]
 
 
 def _pair_plan(

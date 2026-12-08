@@ -13,6 +13,7 @@ from uuid import UUID
 import pytest
 
 from app.domains.astro.models import DateOnlySunResult, ZodiacSign
+from app.domains.content.copy_approval import approved_bundle_ordinals
 from app.domains.readings import daily_psychology
 from app.domains.readings.daily_personalization import (
     PLACEMENT_ISSUES,
@@ -235,16 +236,29 @@ def _full_cards(
 
 @pytest.mark.parametrize("schedule", [False, True])
 @pytest.mark.parametrize("sign", SIGNS)
+@pytest.mark.parametrize("catalog", ["generic", "mixed"])
 def test_a_situation_shows_all_its_headlines_before_one_comes_back(
-    sign: str, schedule: bool
+    sign: str, schedule: bool, catalog: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A situation served every k-th day walks one fixed headline order by appearance (d // k), so
     # any 6 appearances in a row show 6 different headlines. Scenes only change between consecutive
     # appearances (they take an extra staircase step at each headline period, Codex on #778).
     # By calendar day the situation met only every k-th position of each reshuffled cycle and
     # repeated a headline after about n / 2 appearances.
+    # #1091 preserves the six-headline generic cycle, while approved whole bundles have their
+    # own calendar days. Exercise both catalogs without imposing a six-period on mixed output.
+    if catalog == "generic":
+        monkeypatch.setattr(daily_psychology, "approved_bundle_ordinals", lambda _issue: {})
     k = len(_expected(sign))
     cards = _days_of_cards(sign, 6 * 3 * 3, schedule=schedule)
+    if catalog == "mixed":
+        bundle_headlines = {
+            bundle[0]
+            for issue in _expected(sign)
+            for bundle in approved_bundle_ordinals(issue).values()
+        }
+        assert any(headline in bundle_headlines for _, _, headline, _ in cards)
+        assert any(headline not in bundle_headlines for _, _, headline, _ in cards)
     by_issue: dict[str, list[tuple[int, str, str]]] = {}
     for index, issue, headline, scene in cards:
         by_issue.setdefault(issue, []).append((index // k, headline, scene))
@@ -255,8 +269,9 @@ def test_a_situation_shows_all_its_headlines_before_one_comes_back(
         headlines = [entry[1] for entry in seen]
         for start in range(len(headlines) - 6 + 1):
             assert len(set(headlines[start : start + 6])) == 6, (sign, issue)
-        # ...and exactly every 6 appearances the headlines start over in the same order.
-        assert all(headlines[i] == headlines[i + 6] for i in range(len(headlines) - 6))
+        # The unchanged generic catalog repeats after exactly six appearances.
+        if catalog == "generic":
+            assert all(headlines[i] == headlines[i + 6] for i in range(len(headlines) - 6))
         # Consecutive appearances differ on every axis (US-21 AC02).
         for (_, h1, s1), (_, h2, s2) in pairwise(seen):
             assert h1 != h2 and s1 != s2, (sign, issue)
