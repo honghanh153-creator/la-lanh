@@ -1,5 +1,6 @@
 """B1b: the Daily situation is chosen once and a transit is shown only as its real reason."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -15,6 +16,7 @@ from app.domains.astro.models import (
     TransitToNatalContact,
     TransitToNatalSnapshot,
 )
+from app.domains.content import copy_approval
 from app.domains.readings import application as application_module
 from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_personalization import PAIR_RULES
@@ -30,6 +32,7 @@ from app.domains.readings.models import (
 )
 from app.domains.readings.planner import ReadingPlanner
 from app.domains.readings.renderers import DeterministicVietnameseRenderer
+from scripts import audit_daily_why_today as why_today_audit
 from tests.readings.test_application import NOW, MemoryReadingRepository, _exact_snapshot
 
 _ENGINE = NatalChartEngine()
@@ -46,23 +49,67 @@ def _chart(index: int) -> NatalChart:
     )
 
 
-def _oracle_issue(transit_id: str) -> str | None:
-    """Independent re-implementation of what a transit's pair rule means.
+# The audit's oracle: written from the rule tables, the copy registry and the factor id only, so
+# neither the audit nor this file grades the selector with its own predicate.
+_oracle_issue = why_today_audit.oracle_issue
 
-    Written from PAIR_RULES and the factor id only, so the audit does not grade
-    the selector with its own predicate.
-    """
-    parts = transit_id.split(":")
-    body_a, aspect, body_b, phase = parts[1], parts[2], parts[4], parts[8]
-    rule = next((rule for rule in PAIR_RULES if rule.bodies == {body_a, body_b}), None)
-    if rule is None:
-        return None
-    if aspect in {"square", "opposition"}:
-        issue = rule.tension_issue
-        return "repair-reply" if issue == "quick-reply" and phase == "separating" else issue
-    if aspect in {"trine", "sextile"}:
-        return rule.cooperative_issue
-    return rule.conjunction_issue
+_MOON_VENUS = "situation.pair.moon-venus.tense"
+_MOON_SQUARE_VENUS = "transit:moon:square:natal:venus:orb:0.432:phase:approaching"
+
+
+def _use_pair_status(monkeypatch: pytest.MonkeyPatch, approved: frozenset[str]) -> None:
+    """The checked-in registry with every ``situation.pair.*`` sentence pending except
+    ``approved`` (explicit fixture, so a real approval never changes what these tests see)."""
+
+    registry = {}
+    for key, entry in copy_approval.load_registry().items():
+        if key.startswith("situation.pair."):
+            entry = (
+                replace(
+                    entry,
+                    status="approved",
+                    approver="codex",
+                    date="2026-12-08",
+                    digest=copy_approval.copy_digest(entry.text),
+                )
+                if key in approved
+                else replace(entry, status="pending", approver=None, date=None, digest=None)
+            )
+        registry[key] = entry
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+
+
+def test_the_oracle_accepts_a_registry_pair_rule_only_once_its_sentence_is_approved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert not any(rule.bodies == {"moon", "venus"} for rule in PAIR_RULES)
+    _use_pair_status(monkeypatch, frozenset())
+    assert _oracle_issue(_MOON_SQUARE_VENUS) is None
+    _use_pair_status(monkeypatch, frozenset({_MOON_VENUS}))
+    assert _oracle_issue(_MOON_SQUARE_VENUS) == "name-the-need"
+    # Only the rule's own kind: the tense rule says nothing about a trine or a conjunction.
+    assert _oracle_issue(_MOON_SQUARE_VENUS.replace("square", "trine")) is None
+    assert _oracle_issue(_MOON_SQUARE_VENUS.replace("square", "conjunction")) is None
+    # A pair with its own PAIR_RULES entry is read from that entry, as before.
+    assert _oracle_issue("transit:moon:square:natal:mars:orb:0.1:phase:separating") == (
+        "repair-reply"
+    )
+
+
+def test_the_why_today_audit_passes_with_a_registry_pair_sentence_approved(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """First real approval of a registry pair sentence (copy batch 2026-12-08): the selector shows
+    its transit as the reason, and the audit must grade it by the rule, not reject it."""
+
+    _use_pair_status(monkeypatch, frozenset({_MOON_VENUS}))
+    why_today_audit.main()
+    assert "oracle-relevant" in capsys.readouterr().out
+
+    # Control: the audit still fails when the oracle does not know the shown rule.
+    monkeypatch.setattr(why_today_audit, "REGISTRY_PAIR_RULES", ())
+    with pytest.raises(SystemExit, match="Daily why-today audit failed"):
+        why_today_audit.main()
 
 
 def _daily(chart: NatalChart, day: datetime) -> ReadingPlan:
