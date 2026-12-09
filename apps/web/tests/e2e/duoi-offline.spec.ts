@@ -10,6 +10,8 @@ import { expect, test, type Page } from "@playwright/test";
 //   with exactly one request and the note page shows the same action;
 // - connection but the save fails: Home and the note page both show the lighter action from the
 //   pick that still waits, and it is saved once when the server answers again.
+// #701 with the same rule (US-04 AC14): a "Căng" or "Lạc trôi" pick whose save failed shows its
+// own action (slow, or one clear step) on Home and the note page; "Rực" keeps the card's action.
 // Synthetic data only.
 const OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../test-results/duoi-offline");
 mkdirSync(OUT_DIR, { recursive: true });
@@ -17,6 +19,8 @@ mkdirSync(OUT_DIR, { recursive: true });
 const NOTE_ID = "note-test";
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 const LIGHT = "Rót một ly nước, ngồi xuống ghế gần nhất, uống chậm từng ngụm và nhìn ra cửa sổ cho tới khi thấy vai mình thả lỏng hơn.";
+const SLOW = "Đợi năm phút rồi mới gửi câu trả lời cho người vừa nhắn.";
+const CLEAR = "Viết ra một việc duy nhất cần xong trước trưa nay.";
 const SHOW_OWN = "Xem việc ban đầu";
 const HIDDEN_NOTICE = "Lá chưa bắt được sóng. Nội dung riêng tư đang được ẩn cho an toàn.";
 const cues = { observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
@@ -42,6 +46,8 @@ const dailyNote = {
       },
       experiment: { action_key: "d".repeat(64), action: OWN, ...cues },
       lighter_action: { action: LIGHT, weight: "light", experiment: { action_key: "e".repeat(64), action: LIGHT, ...cues } },
+      slow_action: { action: SLOW, weight: "slow", experiment: { action_key: "f".repeat(64), action: SLOW, ...cues } },
+      clear_action: { action: CLEAR, weight: "clear", experiment: { action_key: "c".repeat(64), action: CLEAR, ...cues } },
       evidence: { title: "Căn cứ trong lá số", claims: ["Ngày sinh đã cung cấp"], framework_disclosure: "Chiêm tinh là một khung diễn giải." },
       disclaimer: "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.", created_at: "2026-09-02T00:00:00Z",
     },
@@ -124,11 +130,11 @@ test.afterEach(() => {
   expect(unmocked, "API calls without a mock").toEqual([]);
 });
 
-/** The lighter action and its switch are on screen, inside the viewport, with a 44px target. */
-async function expectLighterShown(page: Page, width: number) {
+/** The mood's action (the lighter one unless named) and its switch are on screen, inside the viewport, with a 44px target. */
+async function expectLighterShown(page: Page, width: number, shown: string = LIGHT) {
   const button = page.getByRole("button", { name: SHOW_OWN });
   await expect(button).toBeVisible();
-  await expect(page.getByText(LIGHT, { exact: true })).toBeVisible();
+  await expect(page.getByText(shown, { exact: true })).toBeVisible();
   await expect(page.getByText(OWN, { exact: true })).toHaveCount(0);
   const layout = await page.evaluate(({ label, text }) => {
     const control = Array.from(document.querySelectorAll("button")).find((el) => el.textContent?.trim() === label)!;
@@ -138,7 +144,7 @@ async function expectLighterShown(page: Page, width: number) {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       vw: window.innerWidth, button: box(control), text: box(line),
     };
-  }, { label: SHOW_OWN, text: LIGHT });
+  }, { label: SHOW_OWN, text: shown });
   expect(layout.overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
   for (const [name, item] of [["switch", layout.button], ["action", layout.text]] as const) {
     expect(item.left, `${name} left edge at ${width}px`).toBeGreaterThanOrEqual(0);
@@ -236,5 +242,57 @@ for (const width of [360, 390]) {
     await page.waitForTimeout(600);
     expect(server.saves, "the mood is saved exactly once").toEqual(["Đuối"]);
     expect(server.attempts, "one failed try and one saved try").toBe(2);
+  });
+
+  for (const { mood, text, key } of [
+    { mood: "Căng", text: SLOW, key: "cang" },
+    { mood: "Lạc trôi", text: CLEAR, key: "lac-troi" },
+  ] as const) {
+    test(`${width}px: "${mood}" whose save failed shows its own action on Home and the note page, then saves once (#701)`, async ({ page }, testInfo) => {
+      const shot = (name: string) => page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${name}-${width}.png`), fullPage: true, animations: "disabled", scale: "css" });
+      await page.setViewportSize({ width, height: 800 });
+
+      server.failSaves = true;
+      await page.goto("/home");
+      await expect(page.getByText(OWN, { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Chọn cảm giác hôm nay" }).click();
+      await page.getByRole("button", { name: new RegExp(`^${mood}`) }).click();
+      await expect.poll(() => server.attempts).toBe(1);
+
+      await expect(page.getByRole("button", { name: `Cảm giác hôm nay: ${mood}` })).toBeVisible();
+      await expectLighterShown(page, width, text);
+      await shot(`home-${key}-save-failed`);
+
+      await page.getByRole("link", { name: "Đọc đầy đủ" }).click();
+      await expect(page.getByRole("button", { name: "Quay lại" })).toBeVisible();
+      await expectLighterShown(page, width, text);
+      expect(server.saved, "nothing is saved yet").toBeNull();
+      await shot(`note-${key}-save-failed`);
+
+      // The switch brings back the card's action; the note itself is unchanged.
+      await page.getByRole("button", { name: SHOW_OWN }).click();
+      await expect(page.getByText(OWN, { exact: true })).toBeVisible();
+      await expect(page.getByText(dailyNote.reading_projection.active.sections.hook, { exact: true }).first()).toBeVisible();
+
+      server.failSaves = false;
+      await page.getByRole("button", { name: "Quay lại" }).click();
+      await expect.poll(() => server.saves).toEqual([mood]);
+      await expect(page.getByRole("button", { name: `Cảm giác hôm nay: ${mood}` })).toBeVisible();
+      await page.waitForTimeout(600);
+      expect(server.attempts, "one failed try and one saved try").toBe(2);
+    });
+  }
+
+  test(`${width}px: "Rực" whose save failed keeps the card's own action (#701)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    server.failSaves = true;
+    await page.goto("/home");
+    await expect(page.getByText(OWN, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Chọn cảm giác hôm nay" }).click();
+    await page.getByRole("button", { name: /^Rực/ }).click();
+    await expect.poll(() => server.attempts).toBe(1);
+    await expect(page.getByRole("button", { name: "Cảm giác hôm nay: Rực" })).toBeVisible();
+    await expect(page.getByText(OWN, { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: SHOW_OWN })).toHaveCount(0);
   });
 }
