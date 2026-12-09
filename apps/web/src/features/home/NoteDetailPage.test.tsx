@@ -237,6 +237,34 @@ describe("NoteDetailPage rich reading", () => {
     expect(screen.queryByText(light.action)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["Căng", "slow_action", "slow", "Đợi năm phút rồi mới gửi câu trả lời.", "Xem việc chậm lại"],
+    ["Lạc trôi", "clear_action", "clear", "Viết ra một việc duy nhất cần xong trước trưa.", "Xem một bước rõ"],
+  ] as const)("shows the %s action for a pick still waiting to be saved, over an older saved mood (#701, US-04 AC14)", async (mood, field, weight, text, label) => {
+    const offer = { action_key: "f".repeat(64), action: text, observation: "Bạn thấy thế nào?", permission: "Không hợp thì bỏ qua." };
+    const withOffer: DailyNote = {
+      ...note,
+      reading_projection: {
+        ...note.reading_projection,
+        active: { ...note.reading_projection.active, [field]: { action: text, weight, experiment: offer } },
+      },
+    };
+    vi.mocked(getDailyNote).mockResolvedValue(withOffer);
+    vi.mocked(getCurrentMood).mockResolvedValue({ id: "00000000-0000-4000-8000-000000000094", daily_note_id: note.id, mood: "Chill", checked_in_at: "2026-09-07T00:00:00Z" });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    showPendingMoodPick(client, note.id, mood, captureMoodIntent());
+    const before = JSON.stringify({ ...localStorage, ...sessionStorage });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", note.id])?.mood).toBe("Chill"));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Xem việc ban đầu" }));
+    expect(screen.getByText(note.reading_projection.active.sections.micro_action)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).toBe(before);
+  });
+
   it("shows the lighter action after a reload, from the pick still waiting on the device (#674)", async () => {
     const light = { action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.", observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
     const withLighter: DailyNote = {
