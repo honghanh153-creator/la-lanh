@@ -44,10 +44,14 @@ export const serious = labels => { const n = names(labels); return n.includes('i
 export const uiApprovalPath = () => join(stateDir, 'state', 'ui-master-approval.json');
 export const uiHoldOpen = ['area:ops', 'area:content', 'area:privacy'];
 // A missing file means this host never set the hold; a file with any status other than approved holds.
+// The owner's approval of 28.11 was recorded as `owner_approved_for_integration`; reading only
+// `^approved` kept every feature issue held for eleven days after she approved. Approved means the
+// status is `approved` or `owner_approved`, alone or followed by `_<scope>`; anything else holds.
+export const uiApproved = status => /^(owner_)?approved(_|$)/i.test(String(status ?? ''));
 export function uiHold({ path = uiApprovalPath() } = {}) {
   const s = readJson(path, null);
   if (!s) return false;
-  return !/^approved/i.test(String(s.status ?? ''));
+  return !uiApproved(s.status);
 }
 export const mergedBase = 'collab/integration';
 // BT1 step 0 (owner 28.11.2026, 3-agent coordination): while `drainAt` or more PRs are open, the plan

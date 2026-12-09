@@ -194,6 +194,12 @@ test('planner: a failed merged-PR read blocks fresh starts, never incidents; the
   assert.equal(uiHold({ path }), true);
   writeJson(path, { status: 'approved' });
   assert.equal(uiHold({ path }), false);
+  writeJson(path, { status: 'owner_approved_for_integration' });
+  assert.equal(uiHold({ path }), false, 'the owner approval of 28.11 as recorded on the host releases the hold');
+  for (const status of ['owner_approval_pending', 'not_approved', 'approvedish', 'owner_rejected', '', null]) {
+    writeJson(path, { status });
+    assert.equal(uiHold({ path }), true, `status ${JSON.stringify(status)} still holds`);
+  }
 });
 
 test('planner: a merged-PR page that reaches the limit is unread, not complete (Codex r1 on #954)', () => {
