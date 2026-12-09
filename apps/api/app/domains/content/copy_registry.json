@@ -18051,6 +18051,96 @@
    "approver": "owner",
    "date": "2026-11-21",
    "digest": "8487d7ccf009ba09a8d9c12bf15f104dd6f6bead0b2c1ed67ffa04cf47d8ed18"
+  },
+  {
+   "id": "opener.v1.message.listen",
+   "category": "reading",
+   "text": "Bạn nghe mình kể một lát được không? Mình chưa cần lời khuyên. Bận thì để hôm khác nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.message.save-money",
+   "category": "reading",
+   "text": "Hôm nay mình không đi chơi để giữ tiền. Bạn cứ đi nhé, không cần đổi lịch vì mình.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.message.specific-help",
+   "category": "reading",
+   "text": "Bạn xem giúp mình đoạn mở bài được không? Không tiện thì thôi nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.message.quiet-friend",
+   "category": "reading",
+   "text": "Dạo này bạn thế nào? Muốn kể thì mình nghe. Chưa muốn nói cũng không sao.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.message.shift-rest",
+   "category": "reading",
+   "text": "Hôm nay em mệt, em xin nghỉ ca tối được không? Nếu chưa thu xếp được, anh chị báo em nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.no-recipient.choice",
+   "category": "reading",
+   "text": "Không có ai để gửi lúc này",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.context.student.label",
+   "category": "reading",
+   "text": "Mình đang đi học",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.no-recipient.student.body",
+   "category": "reading",
+   "text": "Ghi câu muốn hỏi vào vở. Chưa tìm được người để hỏi thì giữ lại cho lúc khác.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.context.worker.label",
+   "category": "reading",
+   "text": "Mình đang đi làm",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.no-recipient.worker.body",
+   "category": "reading",
+   "text": "Ghi việc cần giúp ra giấy. Bạn chọn làm một phần nhỏ trước, hoặc để đó rồi nghỉ.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.context.anyone.label",
+   "category": "reading",
+   "text": "Ai cũng dùng được",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.no-recipient.anyone.body",
+   "category": "reading",
+   "text": "Viết câu muốn nói ra giấy. Bạn chọn giữ riêng, sửa lại sau hoặc dừng ở đây.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.stop.label",
+   "category": "reading",
+   "text": "Dừng ở đây",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.family.safety-opt-out",
+   "category": "safety",
+   "text": "Nếu nói chuyện với nhà không an toàn với bạn, bỏ qua mục này.",
+   "status": "pending"
+  },
+  {
+   "id": "opener.v1.no-recipient.support.safety",
+   "category": "safety",
+   "text": "Bạn chưa cần gửi câu này cho ai. Khi muốn tìm hỗ trợ, bạn chọn người hoặc nơi mình thấy an toàn.",
+   "status": "pending"
   }
  ]
 }
