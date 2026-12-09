@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -6,7 +7,24 @@ import { describe, expect, it } from "vitest";
 import { SITUATION_CHIP_ON } from "./flag";
 import { dayNumberOf, SITUATION_COPY, SITUATION_STORIES, SITUATIONS, storyFor } from "./situations";
 
-type Entry = { id: string; text: string; category: string; status: string };
+type Entry = { id: string; text: string; category: string; status: string; approver?: string; date?: string; digest?: string };
+
+/**
+ * A chip label is either still waiting (no approval record) or approved with a record signed for
+ * exactly this sentence (digest = SHA-256 of the text, as apps/api copy_approval.copy_digest).
+ * Any other state is refused. Returns the reason, or null when the entry is acceptable.
+ */
+function approvalProblem(entry: Entry | undefined, label: string): string | null {
+  if (!entry) return "missing";
+  if (entry.status === "pending") {
+    return entry.approver || entry.date || entry.digest ? "pending entry carries an approval record" : null;
+  }
+  if (entry.status !== "approved") return `unknown status ${entry.status}`;
+  if (!entry.approver) return "approved without an approver";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? "")) return "approved without a date";
+  if (entry.digest !== createHash("sha256").update(label).digest("hex")) return "approval is not for this sentence";
+  return null;
+}
 
 const registry = JSON.parse(
   readFileSync(join(process.cwd(), "../api/app/domains/content/copy_registry.json"), "utf8"),
@@ -21,14 +39,35 @@ describe("#706 chip 'Mình đang…'", () => {
     expect(SITUATION_CHIP_ON).toBe(false);
   });
 
-  it("every chip label equals its registry sentence and waits for approval", () => {
+  it("every chip label equals its registry sentence, pending or approved for exactly that sentence", () => {
     for (const [id, text] of Object.entries(SITUATION_COPY)) {
       expect(byId.get(id)?.text, id).toBe(text);
       expect(byId.get(id)?.category, id).toBe("reading");
-      expect(byId.get(id)?.status, id).toBe("pending");
+      expect(approvalProblem(byId.get(id), text), id).toBeNull();
     }
     const registered = registry.entries.filter((entry) => entry.id.startsWith("web.chip.situation.")).map((entry) => entry.id);
     expect(registered.sort()).toEqual(Object.keys(SITUATION_COPY).sort());
+  });
+
+  it("refuses a forged, stale or half-written approval, and accepts both honest states", () => {
+    const label = "Đang tìm việc";
+    const digest = createHash("sha256").update(label).digest("hex");
+    const base = { id: "web.chip.situation.job_search", text: label, category: "reading" };
+    const approved = { ...base, status: "approved", approver: "codex", date: "2026-12-08", digest };
+
+    expect(approvalProblem({ ...base, status: "pending" }, label)).toBeNull();
+    expect(approvalProblem(approved, label)).toBeNull();
+
+    expect(approvalProblem(undefined, label)).toBe("missing");
+    expect(approvalProblem({ ...base, status: "approved" }, label)).toBe("approved without an approver");
+    expect(approvalProblem({ ...approved, date: undefined }, label)).toBe("approved without a date");
+    expect(approvalProblem({ ...approved, digest: undefined }, label)).toBe("approval is not for this sentence");
+    // An approval signed for another sentence never covers a reworded label.
+    expect(approvalProblem(approved, "Đang kiếm việc")).toBe("approval is not for this sentence");
+    expect(approvalProblem({ ...base, status: "pending", approver: "codex" }, label)).toBe(
+      "pending entry carries an approval record",
+    );
+    expect(approvalProblem({ ...base, status: "draft" }, label)).toBe("unknown status draft");
   });
 
   it("every story is a #704/#705 bundle, sentence for sentence", () => {
