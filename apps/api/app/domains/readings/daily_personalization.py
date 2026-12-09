@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.domains.astro.models import TimePrecision
+from app.domains.astro.models import TimePrecision, Tradition
 from app.domains.content.copy_approval import approved_copy
 from app.domains.readings.house_meanings import HOUSE_MEANINGS, many_doors
 from app.domains.readings.models import (
@@ -19,10 +19,11 @@ from app.domains.readings.models import (
     FactorRole,
     ReadingDomain,
     ReadingPlan,
+    ReadingPurpose,
     SemanticArena,
 )
 
-PERSONALIZATION_VERSION = "daily-semantic-eligibility-v6"
+PERSONALIZATION_VERSION = "daily-semantic-eligibility-v7"
 
 # Sun-only angles follow the existing sign catalog's distinct stresses, not a
 # numeric offset into unrelated situations. They remain general editorial lenses.
@@ -513,6 +514,34 @@ class SupportedSituation:
         return self.house.arenas if self.house else ()
 
 
+def _approximate_sun_angles(plan: ReadingPlan, factor: DerivedFactor) -> bool:
+    """Whether a certain Sun placement of an approximate-time Daily also opens the Sun sign's
+    modality and approved extra angles (#701 AC5, successor C).
+
+    An approximate Daily reads at most four time-stable placements, one situation each, so it
+    met at most four stories in 14 days. The Sun placement already in the plan names the sign as
+    surely as a birth date does, so it supports the same sign-level angles a date-only Daily
+    gets: nothing is added to the plan (no factor, no sky contact, no date-only factor), and the
+    lens filter, the chooser and the frozen selection are unchanged. Only with the topic schedule
+    on (the plan carries a topic history), Western, and a Sun placement with its own evidence.
+    """
+
+    variety = plan.daily_variety
+    return (
+        plan.precision is TimePrecision.APPROXIMATE
+        and plan.purpose is ReadingPurpose.DAILY_NOTE
+        and plan.tradition is Tradition.WESTERN
+        and variety is not None
+        and variety.topic_history is not None
+        and factor.kind is FactorKind.PLANET_PLACEMENT
+        and factor.subjects == ("sun",)
+        and factor.domain is BODY_DOMAINS["sun"]
+        and factor.confidence is FactorConfidence.HIGH
+        and factor.evidence_refs == (factor.id,)
+        and not factor.child_refs
+    )
+
+
 def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ...]:
     """Rank by role, supported interaction, then bounded strength, never ID entropy."""
     by_id = {factor.id: factor for factor in plan.factors}
@@ -578,6 +607,36 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
                 context,
             )
         )
+        if body == "sun" and _approximate_sun_angles(plan, factor):
+            # Successor C (#701): the same sign-level angles as a birth date alone, on the Sun
+            # placement already in the plan, ranked below its own situation. Only approved,
+            # well-formed sentences open an extra angle.
+            shown = {key}
+            modality_key = SUN_MODALITY_ISSUES[SIGN_MODALITIES[sign]]
+            if modality_key not in shown:
+                shown.add(modality_key)
+                situations.append(
+                    SupportedSituation(
+                        modality_key,
+                        PLACEMENT_MEANINGS[modality_key],
+                        (factor.id,),
+                        f"modality-sun-{sign}",
+                        (role_priority, 0, int(factor.strength * 4) - 1),
+                    )
+                )
+            for step, extra_key in enumerate(SUN_EXTRA_ISSUES.get(sign, ()), start=2):
+                sentence = approved_copy(f"situation.sun.{sign}.{extra_key}")
+                if sentence and extra_key not in shown:
+                    shown.add(extra_key)
+                    situations.append(
+                        SupportedSituation(
+                            extra_key,
+                            sentence,
+                            (factor.id,),
+                            f"extra-sun-{sign}-{extra_key}",
+                            (role_priority, 0, int(factor.strength * 4) - step),
+                        )
+                    )
         if factor.kind is FactorKind.DATE_ONLY_VIBE and plan.daily_variety is not None:
             # US-21 AC07: a birth date alone still supports the Sun's element, so a
             # date-only Daily has a second situation to rotate with. It rests on the
