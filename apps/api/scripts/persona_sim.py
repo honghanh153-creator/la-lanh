@@ -116,7 +116,7 @@ def _section(note: dict[str, Any], name: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
-# The saved mood's offer, as ``MOOD_ALTERNATIVES`` in useDailyActionView.ts (#627, #701).
+# The offer of the mood on screen, as ``MOOD_ALTERNATIVES`` in useDailyActionView.ts (#627, #701).
 MOOD_ALTERNATIVES: dict[str, str] = {
     "Đuối": "lighter_action",
     "Căng": "slow_action",
@@ -127,10 +127,12 @@ MOOD_ALTERNATIVES: dict[str, str] = {
 def shown_action(active: dict[str, Any], saved_mood: str | None) -> dict[str, Any]:
     """The small action on the persona's screen, chosen the way the web chooses it (#627, #701).
 
-    Same rule as ``useDailyActionView.ts`` / ``HomePage.tsx``: the saved mood's offer is shown
-    only when the reading carries it and the server confirmed that mood for this note: "Đuối"
-    the lighter action, "Căng" the slow one, "Lạc trôi" one clear step. Other moods, and a mood
-    that was not saved, never change the action. The persona does not press the switch. The kept
+    Same rule as ``useDailyActionView.ts`` / ``HomePage.tsx``: the offer of the mood on screen is
+    shown when the reading carries it: "Đuối" the lighter action, "Căng" the slow one, "Lạc trôi"
+    one clear step; "Rực" and "Chill" never change the action. On the web the mood on screen is the
+    pick still waiting to be saved if there is one, else the saved mood (US-04 AC14, 05.12, #674).
+    A persona's save is always answered before it reads the action, so here that mood is the saved
+    one (``saved_mood``). The persona does not press the switch. The kept
     action is the one on screen (``NoteDetailPage.tsx``), so its experiment comes back with it;
     an offer without one cannot be kept.
 

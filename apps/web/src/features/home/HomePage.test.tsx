@@ -1244,6 +1244,113 @@ describe("HomePage rich reading", () => {
     });
   });
 
+  // #701 with the current US-04 AC14 (05.12, #674): the action follows the mood on screen, which is
+  // the waiting pick while its save is unanswered or failed, not only the saved mood.
+  describe("Căng and Lạc trôi follow the mood on screen while the save waits (#701, US-04 AC14)", () => {
+    const SLOW = "Đợi năm phút rồi mới gửi câu trả lời.";
+    const CLEAR = "Viết ra một việc duy nhất cần xong trước trưa.";
+    const offers = {
+      ...vibe,
+      lighter_action: { action: "Uống một ly nước rồi ngồi yên hai phút.", weight: "light" as const, experiment: null },
+      slow_action: { action: SLOW, weight: "slow" as const, experiment: null },
+      clear_action: { action: CLEAR, weight: "clear" as const, experiment: null },
+    };
+    type Held = { succeed: () => void; fail: () => void };
+    /** Holds the next save until the test answers it. */
+    function holdNextSave(): Held {
+      const held: Held = { succeed: () => {}, fail: () => {} };
+      vi.mocked(checkInMood).mockImplementationOnce((noteId, mood) => new Promise((resolve, reject) => {
+        held.succeed = () => resolve(moodServer.save(noteId, mood));
+        held.fail = () => reject(new Error("offline"));
+      }));
+      return held;
+    }
+    async function pick(user: ReturnType<typeof userEvent.setup>, current: string | null, mood: string) {
+      await user.click(await screen.findByRole("button", { name: current ? `Cảm giác hôm nay: ${current}` : "Chọn cảm giác hôm nay" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(mood) }));
+      await screen.findByRole("button", { name: `Cảm giác hôm nay: ${mood}` });
+    }
+    const original = vibe.sections.micro_action;
+
+    it.each([
+      ["Căng", SLOW, "Xem việc chậm lại"],
+      ["Lạc trôi", CLEAR, "Xem một bước rõ"],
+    ] as const)("%s shows its action at once, keeps it when the save fails, and the switch brings back the card's action", async (mood, text, label) => {
+      const user = userEvent.setup();
+      vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(offers)));
+      const held = holdNextSave();
+      renderPage();
+      expect(await screen.findByText(original)).toBeInTheDocument();
+
+      await pick(user, null, mood);
+      // No answer from the server yet: the action already follows the pick.
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText(original)).not.toBeInTheDocument();
+      expect(screen.getByText(vibe.sections.hook)).toBeInTheDocument();
+
+      await act(async () => { held.fail(); await Promise.resolve(); });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+      // The save failed and waits to be sent again: the pick, and its action, stay on screen.
+      expect(screen.getByRole("button", { name: `Cảm giác hôm nay: ${mood}` })).toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Xem việc ban đầu" }));
+      expect(screen.getByText(original)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: label }));
+      expect(screen.getByText(text)).toBeInTheDocument();
+      // The note never changes (US-04 AC14) and the action shown is never stored.
+      expect(screen.getByText(vibe.sections.hook)).toBeInTheDocument();
+      expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(text);
+    });
+
+    // A pick cannot start while this Home's save is pending (see "two picks in quick succession"),
+    // so the second pick is made on Home opened again, as in the #674 latest-pick test above.
+    it("the latest pick wins: Căng then Lạc trôi shows one clear step, even when Căng's save answers first", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(offers)));
+      const first = holdNextSave();
+      const page = renderPage();
+      expect(await screen.findByText(original)).toBeInTheDocument();
+      await pick(user, null, "Căng");
+      expect(screen.getByText(SLOW)).toBeInTheDocument();
+      page.unmount();
+      // Picks are ordered by the time they were made; keep the two apart on a coarse clock.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+
+      render(<QueryClientProvider client={page.client}><MemoryRouter><HomePage /></MemoryRouter></QueryClientProvider>);
+      const second = holdNextSave();
+      await pick(user, "Căng", "Lạc trôi");
+      expect(screen.getByText(CLEAR)).toBeInTheDocument();
+      expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
+
+      // Căng's save is answered while Lạc trôi's still waits: the later pick keeps the screen.
+      vi.mocked(getCurrentMood).mockImplementationOnce(() => new Promise(() => {}));
+      await act(async () => { first.succeed(); await Promise.resolve(); });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+      expect(screen.getByRole("button", { name: "Cảm giác hôm nay: Lạc trôi" })).toBeInTheDocument();
+      expect(screen.getByText(CLEAR)).toBeInTheDocument();
+
+      await act(async () => { second.succeed(); await Promise.resolve(); });
+      await waitFor(() => expect(page.client.getQueryData<{ mood: string }>(["daily-note-mood", baseNoteId])?.mood).toBe("Lạc trôi"));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+      expect(screen.getByText(CLEAR)).toBeInTheDocument();
+      expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
+    });
+
+    it.each(["Rực", "Chill"] as const)("%s keeps the card's own action while its save waits", async (mood) => {
+      const user = userEvent.setup();
+      vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(offers)));
+      holdNextSave();
+      renderPage();
+      expect(await screen.findByText(original)).toBeInTheDocument();
+      await pick(user, null, mood);
+      expect(screen.getByText(original)).toBeInTheDocument();
+      expect(screen.queryByText(SLOW)).not.toBeInTheDocument();
+      expect(screen.queryByText(CLEAR)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Xem việc ban đầu" })).not.toBeInTheDocument();
+    });
+  });
+
   it("keeps the card's own action on a Đuối day when no lighter action is approved (#627)", async () => {
     const user = userEvent.setup();
     vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(vibe)));
