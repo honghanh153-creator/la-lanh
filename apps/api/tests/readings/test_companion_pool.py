@@ -371,11 +371,8 @@ async def test_an_extra_line_is_stored_with_the_card_and_voiced_as_a_pair(
         return candidate
 
     authored = {entry.line.direct for entry in COMPANION_ISSUE_LINES.values()}
-    first = await open_day(START)
-    assert first.active.sections.companion in authored
-    assert stored(first).companion is None
 
-    # Two approved pairs per issue (made up from the authored pair). This date-only profile
+    # Two pairs per issue (made up from the authored pair). This date-only profile
     # rotates two situations, so each comes back every second day; with one extra pair the
     # calendar-day slot would lock each situation onto one line (the reason selection is deferred,
     # decision D). Three lines per situation are walked on that rhythm.
@@ -396,16 +393,33 @@ async def test_an_extra_line_is_stored_with_the_card_and_voiced_as_a_pair(
     for pool in (extras, seconds):
         for issue, line in pool.items():
             assert extra_line_problems(line, COMPANION_ISSUE_LINES[issue]) == [], issue
+    approved = [
+        entry
+        for number, pool in ((1, extras), (2, seconds))
+        for issue, line in pool.items()
+        for entry in _pair(issue, number, line.direct, line.roast)
+    ]
+    roasts = {line.direct: line.roast for pool in (extras, seconds) for line in pool.values()}
+
+    # Pending registry, stated here and not read from the checked-in file (a copy batch may
+    # approve a real pair at any time): the same pairs exist but none is approved, so the card
+    # keeps the authored line and stores no companion.
     _use(
         monkeypatch,
         [
-            entry
-            for number, pool in ((1, extras), (2, seconds))
-            for issue, line in pool.items()
-            for entry in _pair(issue, number, line.direct, line.roast)
+            {"id": e["id"], "category": e["category"], "text": e["text"], "status": "pending"}
+            for e in approved
         ],
     )
-    roasts = {line.direct: line.roast for pool in (extras, seconds) for line in pool.values()}
+    assert extra_lines_by_issue() == {}
+    first = await open_day(START)
+    assert first.active.sections.companion in authored
+    assert first.active.sections.companion not in roasts
+    assert stored(first).companion is None
+
+    # Approved registry: the same pairs, now approved in both voices.
+    _use(monkeypatch, approved)
+    assert set(extra_lines_by_issue()) == set(COMPANION_ISSUE_LINES)
 
     extra_day = plain_day = None
     for offset in range(1, 1 + 2 * DAILY_TOP_K):
