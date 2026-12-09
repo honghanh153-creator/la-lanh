@@ -16439,37 +16439,25 @@
    "id": "situation.sun.aries.too-many-open-loops",
    "category": "reading",
    "text": "Bạn dễ hăng hái mở việc mới trước khi xong việc cũ.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "7650e4c14ca098b8037e77ba1dfa2617441318ce8c1c23901a5a886250015902"
+   "status": "pending"
   },
   {
    "id": "situation.sun.taurus.capacity-before-agreement",
    "category": "reading",
    "text": "Bạn dễ nhận lời vì ngại từ chối, rồi cố giữ lời đến mệt.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "3f2c7c64f391632f86e5aa0f524f23508221172dad522421491b8fa42c5378d6"
+   "status": "pending"
   },
   {
    "id": "situation.sun.taurus.decision-fatigue",
    "category": "reading",
    "text": "Bạn dễ cân nhắc rất lâu trước khi chọn một hướng mới.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "cc73e0fadea809859c7df7fe867acdf0040ee4552e1895bf2297e3e4cc8661dc"
+   "status": "pending"
   },
   {
    "id": "situation.sun.gemini.quick-reply",
    "category": "reading",
    "text": "Bạn dễ trả lời ngay khi vừa nghĩ ra, chưa kịp nghĩ hết.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "54387d118d5c96937cb2f1883c55579d5131239a5dddb883179937c24c74815b"
+   "status": "pending"
   },
   {
    "id": "situation.sun.gemini.missing-context",
@@ -16481,46 +16469,31 @@
    "id": "situation.sun.cancer.name-the-need",
    "category": "reading",
    "text": "Bạn dễ lo cho người khác trước rồi mới nhớ mình cần gì.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "bb05fdb7c28a50317b85fa95f52551f2456b60e06270c0e3b3815946e9839858"
+   "status": "pending"
   },
   {
    "id": "situation.sun.cancer.avoid-small-conflict",
    "category": "reading",
    "text": "Bạn dễ im lặng cho êm dù trong lòng chưa thoải mái.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "be884e770a4390b28da5652881f0426533ec4830f267ed761f965cdcde4220c1"
+   "status": "pending"
   },
   {
    "id": "situation.sun.leo.comparison-loop",
    "category": "reading",
    "text": "Bạn dễ muốn được ghi nhận nên để ý ai được khen hơn mình.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "b1bd92883a403ce2bd4ca1f84856fab4c5ad0a50482111c5e4a0d4be16cfb585"
+   "status": "pending"
   },
   {
    "id": "situation.sun.virgo.decision-fatigue",
    "category": "reading",
    "text": "Bạn dễ mệt vì cân nhắc từng chi tiết trước khi chọn.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "cb57f7740ac9d9f1ded6611faaed5f65e6f1688cb13c4029899ed4177c6c2fb7"
+   "status": "pending"
   },
   {
    "id": "situation.sun.libra.decision-fatigue",
    "category": "reading",
    "text": "Bạn dễ phân vân lâu vì thấy lựa chọn nào cũng có lý.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "bfb866c6fb46f9e6ef59fadd15bff6d5f7a017934d4773d1914a31bb741aaca5"
+   "status": "pending"
   },
   {
    "id": "situation.sun.scorpio.defend-old-choice",
@@ -16532,19 +16505,13 @@
    "id": "situation.sun.scorpio.missing-context",
    "category": "reading",
    "text": "Bạn dễ đoán ý người khác hơn là hỏi thẳng.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "c184cd4f976ebc3907ee7e9e2a5f0ea6681720eb3286d3fa70bbe8a43f374e68"
+   "status": "pending"
   },
   {
    "id": "situation.sun.sagittarius.repair-reply",
    "category": "reading",
    "text": "Bạn dễ nói thẳng cho nhanh rồi mới thấy câu đó hơi mạnh.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "03d00c9289573c74bbcb3604877a1ced5846c80a26a7dd1fd361b371c33fe664"
+   "status": "pending"
   },
   {
    "id": "situation.sun.capricorn.comparison-loop",
@@ -16556,28 +16523,19 @@
    "id": "situation.sun.aquarius.changed-plan",
    "category": "reading",
    "text": "Bạn dễ muốn thử cách làm riêng dù cả nhóm đã có kế hoạch.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "a0cd77c2f2b34d33e103a4c8b77248b6b6b7a3d8ee1c1d572c75d44532eb750f"
+   "status": "pending"
   },
   {
    "id": "situation.sun.aquarius.specific-feedback",
    "category": "reading",
    "text": "Bạn dễ muốn góp ý thẳng nhưng còn nói khá chung.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "f386c631f1de1c8c908817f5c4873eb16e14a7fb6ff95f5e0b57fbb680a8b994"
+   "status": "pending"
   },
   {
    "id": "situation.sun.pisces.avoid-small-conflict",
    "category": "reading",
    "text": "Bạn dễ chiều theo người khác để không làm ai buồn.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-09",
-   "digest": "b59ace500f348e7616b0b42221654c8c6811c317793ba4841715c08ab7e30f63"
+   "status": "pending"
   },
   {
    "id": "situation.pair.jupiter-sun.coop",
