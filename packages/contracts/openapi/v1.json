@@ -383,7 +383,8 @@
           "communication",
           "work",
           "energy",
-          "self_care"
+          "self_care",
+          "money"
         ],
         "title": "BackgroundLens",
         "type": "string"
@@ -1024,6 +1025,16 @@
         "properties": {
           "background_lens": {
             "$ref": "#/components/schemas/BackgroundLens"
+          },
+          "money_situation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneySituation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "voice": {
             "$ref": "#/components/schemas/ReadingVoice",
@@ -4274,6 +4285,16 @@
         ],
         "title": "MatchingReadinessResponse",
         "type": "object"
+      },
+      "MoneySituation": {
+        "enum": [
+          "tuition_or_rent_shortfall",
+          "month_end_shortfall",
+          "family_remittance",
+          "costly_social_invitation"
+        ],
+        "title": "MoneySituation",
+        "type": "string"
       },
       "MonthAnswerRequest": {
         "additionalProperties": false,

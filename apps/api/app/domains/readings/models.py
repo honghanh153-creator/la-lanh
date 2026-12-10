@@ -54,6 +54,15 @@ class BackgroundLens(StrEnum):
     WORK = "work"
     ENERGY = "energy"
     SELF_CARE = "self_care"
+    # #711: only the Daily context request may carry it, and only with a ``MoneySituation``.
+    MONEY = "money"
+
+
+class MoneySituation(StrEnum):
+    TUITION_OR_RENT_SHORTFALL = "tuition_or_rent_shortfall"
+    MONTH_END_SHORTFALL = "month_end_shortfall"
+    FAMILY_REMITTANCE = "family_remittance"
+    COSTLY_SOCIAL_INVITATION = "costly_social_invitation"
 
 
 class FactorSource(StrEnum):
