@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { admittedQueue, bufferStatus, flowPath, liveJobs, queueTopUp, readyBuffer, recordFlow, renderFlow, wipCount, wipLimit } from './collab-buffer.mjs';
+import { admittedQueue, bufferStatus, flowPath, laneWip, liveJobs, queueTopUp, readyBuffer, recordFlow, renderFlow, wipCount, wipLimit } from './collab-buffer.mjs';
 
 const pr = (n, extra = {}) => ({ number: n, author: { login: 'honghanh153-creator' }, isCrossRepository: false, baseRefName: 'collab/integration', headRefName: `agent/claude/t${n}`, isDraft: false, labels: [], ...extra });
 
@@ -76,14 +76,15 @@ test('drain: with 15 open PRs no lane tops up, whatever room it has; below 15 th
   assert.match(busy.lines[0], /chưa mở việc mới\.$/);
   assert.match(busy.lines[3], /^Không làn nào mở việc mới: đang dọn PR mở \(15 PR máy làm tiếp được ≥ 15\)/);
   const calm = bufferStatus(open(14), [], { dir, nowMs: Date.parse('2026-11-29T03:10:00Z') });
-  assert.deepEqual(calm.queue.topUpLanes, ['plan7w', 'daily', 'process']);
+  assert.deepEqual(calm.queue.topUpLanes, ['plan7w', 'daily'], 'the process lane is paused for new tasks (owner 10.12)');
   assert.equal(calm.queue.drain.on, false);
   assert.equal(calm.lines.length, 4, 'no drain line below the threshold');
 });
 
-// Owner 16.11.2026 (5-fix package item 5): the 7-week lane and the process lane run in parallel,
-// each with its own WIP 1 + 1.
-test('two lanes: each lane has its own WIP 1 + 1 and tops up on its own; 7-week first', () => {
+// Owner 16.11.2026 (5-fix package item 5): the lanes run in parallel, each with its own limit.
+// Owner 10.12.2026: the 7-week lane runs three lines (3 + 3); the process lane opens no new task.
+test('lanes: 7-week 3 + 3, Daily 1 + 1, process paused; each tops up on its own, 7-week first', () => {
+  assert.deepEqual(laneWip, { plan7w: { inProgress: 3, inReview: 3 }, daily: { inProgress: 1, inReview: 1 }, process: { inProgress: 0, inReview: 1 } });
   const plan = [{ name: 'ke-hoach-7-tuan' }];
   const prs = [pr(11, { labels: plan }), pr(12), pr(13), pr(14)];
   const turns = [{ number: 11, turn: 'claude-fix' }, { number: 12, turn: 'claude-fix' }, { number: 13, turn: 'codex-review' }, { number: 14, turn: 'claude-check' }];
@@ -92,13 +93,18 @@ test('two lanes: each lane has its own WIP 1 + 1 and tops up on its own; 7-week 
   assert.deepEqual(count.lanes, { plan7w: { inProgress: 1, inReview: 1 }, daily: { inProgress: 0, inReview: 0 }, process: { inProgress: 1, inReview: 1 } });
   assert.deepEqual([count.inProgress, count.inReview], [2, 2], 'the totals the WIP metric reads are unchanged');
   const full = queueTopUp(count);
-  assert.deepEqual([full.topUp, full.topUpLanes], [true, ['daily']], 'the 7-week and process lanes are full; the empty Daily lane may start');
-  // The process lane finishes its task; only that lane may start a new one.
+  assert.deepEqual([full.topUp, full.topUpLanes], [true, ['plan7w', 'daily']], 'one 7-week line busy: two more may start; the process lane is paused');
+  // The process lane finishes its task; it still opens nothing new.
   const one = queueTopUp(wipCount([pr(11, { labels: plan }), pr(13), pr(14)], turns, { plan7wPrs: [14] }));
-  assert.deepEqual([one.topUp, one.topUpCount, one.topUpLanes], [true, 2, ['daily', 'process']]);
-  // Both empty: both lanes may start, the 7-week lane first.
+  assert.deepEqual([one.topUp, one.topUpCount, one.topUpLanes], [true, 2, ['plan7w', 'daily']]);
+  // All empty: the 7-week lane first, then Daily; the process lane stays paused.
   const both = queueTopUp(wipCount([], [], {}));
-  assert.deepEqual([both.topUpCount, both.topUpLanes], [3, ['plan7w', 'daily', 'process']]);
+  assert.deepEqual([both.topUpCount, both.topUpLanes], [2, ['plan7w', 'daily']]);
+  // Three 7-week lines in progress fill the lane.
+  const three = queueTopUp(wipCount([pr(21, { labels: plan }), pr(22, { labels: plan }), pr(23, { labels: plan })], [], {}));
+  assert.deepEqual([three.lanes.plan7w.inProgress, three.lanes.plan7w.topUp], [3, false]);
+  const two = queueTopUp(wipCount([pr(21, { labels: plan }), pr(22, { labels: plan })], [], {}));
+  assert.equal(two.lanes.plan7w.topUp, true, 'two lines in progress: the third may start');
   // A busy process lane never blocks the 7-week lane.
   const busy = queueTopUp(wipCount([pr(12), pr(13)], turns));
   assert.deepEqual(busy.topUpLanes, ['plan7w', 'daily']);
@@ -113,7 +119,7 @@ test('trial 18–19.11 (owner 17.11): a daily-lane PR runs in its own lane, afte
   const daily = [{ name: 'daily-lane' }];
   const count = wipCount([pr(41, { labels: daily }), pr(42, { labels: [{ name: 'ke-hoach-7-tuan' }, { name: 'daily-lane' }] })], [{ number: 41, turn: 'claude-fix' }, { number: 42, turn: 'codex-review' }]);
   assert.deepEqual(count.lanes, { plan7w: { inProgress: 0, inReview: 1 }, daily: { inProgress: 1, inReview: 0 }, process: { inProgress: 0, inReview: 0 } }, 'the 7-week label wins over daily');
-  assert.deepEqual(queueTopUp(count).topUpLanes, ['plan7w', 'process'], 'the Daily lane is busy; the others may start');
+  assert.deepEqual(queueTopUp(count).topUpLanes, ['plan7w'], 'the Daily lane is busy and the process lane is paused; the 7-week lane may start');
 });
 
 // #949 r1 (C5): --status and --report show the admitted view the tick uses: lanes never say
@@ -125,9 +131,9 @@ test('bufferStatus shows the admitted lanes and why the host opens nothing', () 
   assert.deepEqual([late.queue.topUp, late.queue.topUpCount, late.queue.topUpLanes], [false, 0, []]);
   assert.ok(late.lines.slice(0, 3).every(l => /chưa mở việc mới\.$/.test(l)), 'no lane opens after lastStartAt');
   assert.ok(late.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*đã qua giờ mở việc mới/.test(l)));
-  const full = bufferStatus([pr(1), pr(2)], [{ number: 1, turn: 'codex-review' }, { number: 2, turn: 'codex-review' }], { dir, nowMs });
+  const full = bufferStatus([pr(1), pr(2), pr(3)], [1, 2, 3].map(number => ({ number, turn: 'codex-review' })), { dir, nowMs });
   assert.equal(full.queue.topUp, false);
-  assert.ok(full.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*chờ review 2\/2/.test(l)));
+  assert.ok(full.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*chờ review 3\/3/.test(l)));
 });
 
 // #949 r2 (C6): host backpressure counts live jobs (a claimed PR not in machine review), not every
@@ -174,7 +180,7 @@ test('PAUSE-1: a paused PR (draft or st: tạm dừng) with no live claim does n
   assert.equal(wipCount([pr(977, { labels: plan })], [], {}).lanes.plan7w.inProgress, 1);
   // A live claim means a session is working the draft: it keeps the slot.
   assert.equal(wipCount([paused], turns, { claimed: ['975'] }).lanes.plan7w.inProgress, 1);
-  assert.equal(admittedQueue([paused], turns, { claimed: ['975'] }).lanes.plan7w.topUp, false);
+  assert.equal(admittedQueue([paused], turns, { claimed: ['975'] }).lanes.plan7w.inProgress, 1, 'the claimed draft takes one of the three lines');
   // Nothing is removed: the PR keeps its draft and labels (the count reads, it never edits).
   assert.equal(paused.isDraft, true);
   assert.deepEqual(paused.labels.map(l => l.name), ['ke-hoach-7-tuan', 'st: tạm dừng']);

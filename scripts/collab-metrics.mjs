@@ -4,7 +4,7 @@
 // prints "chưa đo được (lý do)"; nothing is estimated.
 import { execFileSync } from 'node:child_process';
 import { digest, ownerOnly, readLocalRegistry, root } from './codex-copy-review.mjs';
-import { wipCount, wipLimit } from './collab-buffer.mjs';
+import { laneWip, wipCount, wipLimit } from './collab-buffer.mjs';
 import { clean, integration, makeGh, repo, trustedComments } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 import { lessonsLine, prFields } from './collab-lessons.mjs';
@@ -121,8 +121,14 @@ const laneText = { plan7w: 'kế hoạch 7 tuần', daily: 'Daily', process: 'qu
 function wipText(w) {
   if (!w.lanes) return `${w.inProgress}/${wipLimit.inProgress}, đang chờ review: ${w.inReview}/${wipLimit.inReview}`;
   const names = Object.keys(w.lanes);
-  const per = names.map(l => `${laneText[l] ?? l} ${w.lanes[l].inProgress}/${wipLimit.inProgress} và ${w.lanes[l].inReview}/${wipLimit.inReview}`).join('; ');
-  return `${w.inProgress}/${wipLimit.inProgress * names.length}, đang chờ review: ${w.inReview}/${wipLimit.inReview * names.length} (${per})`;
+  const limit = l => laneWip[l] ?? wipLimit;
+  const sum = key => names.reduce((n, l) => n + limit(l)[key], 0);
+  // A lane whose limit is 0 in progress is paused for new tasks (owner 10.12: process lane).
+  const lane = l => (limit(l).inProgress === 0
+    ? `${laneText[l] ?? l} tạm dừng mở việc mới (đang làm ${w.lanes[l].inProgress}, chờ review ${w.lanes[l].inReview}/${limit(l).inReview})`
+    : `${laneText[l] ?? l} ${w.lanes[l].inProgress}/${limit(l).inProgress} và ${w.lanes[l].inReview}/${limit(l).inReview}`);
+  const per = names.map(lane).join('; ');
+  return `${w.inProgress}/${sum('inProgress')}, đang chờ review: ${w.inReview}/${sum('inReview')} (${per})`;
 }
 
 const hoursText = n => (n === null || n === undefined ? 'chưa đo' : `${oneDecimal(n)} giờ`);
