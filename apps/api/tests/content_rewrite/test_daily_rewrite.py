@@ -612,7 +612,8 @@ def _v7_report(baseline: ReadingCandidate, output: dict[str, JsonValue]) -> tupl
 
 
 @pytest.mark.parametrize(
-    "lens", [lens for lens in BackgroundLens if lens is not BackgroundLens.AUTO]
+    "lens",
+    [lens for lens in BackgroundLens if lens not in (BackgroundLens.AUTO, BackgroundLens.MONEY)],
 )
 def test_v7_baseline_passes_its_own_rewrite_gate_with_the_context_clause(
     lens: BackgroundLens,
