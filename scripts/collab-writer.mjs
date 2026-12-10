@@ -14,7 +14,8 @@ import { heavySlots } from './collab-heavy-slots.mjs';
 
 export const writerLockPath = () => join(stateDir, 'state', 'writer.lock');
 export const opsKeep = 500;
-export const hostLimits = { inProgress: 3, inReview: 2, heavy: heavySlots };
+// Owner 10.12.2026: three 7-week lines may each wait in review (was 2); heavy jobs stay at 2.
+export const hostLimits = { inProgress: 3, inReview: 3, heavy: heavySlots };
 
 // Returns { status: 'applied' | 'fenced' | 'busy', value }: one read-modify-write under the host
 // lock. `epoch`: when given, the write happens only while the coordinator lease still has that
