@@ -284,16 +284,15 @@ def test_three_downstream_bodies_reject_money(
 
 def test_money_never_reaches_generation(monkeypatch: pytest.MonkeyPatch, approved: None) -> None:
     client, headers = _client(money_lens_enabled=True, money_hmac_keys=TEST_KEYS)
-    client.app.state.money_consent = _Consent(True)  # type: ignore[attr-defined]
+    state: Any = client.app.state  # type: ignore[attr-defined]
+    state.money_consent = _Consent(True)
     # General generation consent is ON for this guest.
-    monkeypatch.setattr(client.app.state.settings, "generation_enabled", True)
+    monkeypatch.setattr(state.settings, "generation_enabled", True)
 
     async def authorized(*args: Any, **kwargs: Any) -> bool:
         return True
 
-    monkeypatch.setattr(
-        client.app.state.content_rewrite_authorization, "authorized_guest", authorized
-    )
+    monkeypatch.setattr(state.content_rewrite_authorization, "authorized_guest", authorized)
     seen: list[bool] = []
     service = client.app.state.reading_application_service  # type: ignore[attr-defined]
     original = service.project

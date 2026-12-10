@@ -174,7 +174,7 @@ class ResonanceRequest(BaseModel):
     @field_validator("background_lens")
     @classmethod
     def _no_money(cls, value: BackgroundLens | None) -> BackgroundLens | None:
-        return _reject_money_lens(value)  # type: ignore[return-value]
+        return _reject_money_lens(value)
 
 
 class ResonanceResponse(BaseModel):
