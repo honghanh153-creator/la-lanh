@@ -2181,9 +2181,9 @@ export interface components {
         /** ContextProjectionRequest */
         ContextProjectionRequest: {
             background_lens: components["schemas"]["BackgroundLens"];
+            money_situation?: components["schemas"]["MoneySituation"] | null;
             /** @default direct */
             voice: components["schemas"]["ReadingVoice"];
-            money_situation?: components["schemas"]["MoneySituation"] | null;
         };
         /** CurrentSkyResponse */
         CurrentSkyResponse: {
