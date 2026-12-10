@@ -21,6 +21,9 @@ from app.domains.content import copy_approval
 from app.domains.content.copy_approval import REGISTRY_PATH, parse_registry
 from app.domains.readings.daily_personalization import (
     PERSONALIZATION_VERSION,
+    PLACEMENT_ISSUES,
+    SIGN_ELEMENTS,
+    SUN_ISSUES,
     eligible_daily_situations,
 )
 from app.domains.readings.daily_psychology import DAILY_ISSUES, _situation_pool
@@ -49,7 +52,7 @@ from tests.readings.test_daily_rotation import (
     _variety,
 )
 
-SUN_ANGLE_RULES = ("modality-sun-", "extra-sun-")
+SUN_ANGLE_RULES = ("element-sun-", "modality-sun-", "extra-sun-")
 LENSES = [lens for lens in BackgroundLens if lens is not BackgroundLens.AUTO]
 
 
@@ -146,6 +149,41 @@ async def test_qualified_approximate_readers_meet_five_stories_in_every_fourteen
             served = set(issues[start : start + 14])
             assert len(served) >= 5, (number, start, served, pool)
     assert qualified, ("no approximate reader has five eligible stories", insufficient)
+
+
+@pytest.mark.parametrize("sign", sorted(SIGN_ELEMENTS))
+def test_the_sun_sign_element_angle_opens_like_a_birth_date_alone(sign: str) -> None:
+    """Plan C lists the element, modality and approved extras. The Sun placement's own situation
+    is the sign's (Gemini: too-many-open-loops), not the element's (air: group-pressure), so the
+    element angle is its own situation on the same Sun factor, ranked right below it, and is
+    left out only when it repeats the sign's situation (Aries: quick-reply both ways)."""
+
+    chart = _approximate(_snapshots(1)[0]).result
+    plan = _plan(chart)
+    sun = _sun(plan)
+    assert sun is not None
+    sun_id = f"natal:sun:sign:{sign}"
+    moved = sun.model_copy(update={"id": sun_id, "evidence_refs": (sun_id,)})
+    plan = plan.model_copy(
+        update={
+            "factors": tuple(moved if f is sun else f for f in plan.factors),
+            "hero_factor_refs": tuple(
+                sun_id if ref == sun.id else ref for ref in plan.hero_factor_refs
+            ),
+        }
+    )
+    on_sun = [s for s in eligible_daily_situations(plan) if s.factor_refs == (sun_id,)]
+    element = PLACEMENT_ISSUES["sun"][SIGN_ELEMENTS[sign]]
+    elements = [s for s in on_sun if s.rule_key == f"element-sun-{sign}"]
+    assert on_sun[0].rule_key == f"placement-sun-{sign}"
+    assert on_sun[0].issue_key == SUN_ISSUES[sign]
+    if element == SUN_ISSUES[sign]:
+        assert not elements
+    else:
+        assert [s.issue_key for s in elements] == [element]
+        assert on_sun[1].rule_key == f"element-sun-{sign}"
+    keys = [s.issue_key for s in on_sun]
+    assert len(keys) == len(set(keys))
 
 
 @pytest.mark.parametrize("lens", LENSES)

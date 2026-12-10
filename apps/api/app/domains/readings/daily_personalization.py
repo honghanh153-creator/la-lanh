@@ -608,10 +608,23 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
             )
         )
         if body == "sun" and _approximate_sun_angles(plan, factor):
-            # Successor C (#701): the same sign-level angles as a birth date alone, on the Sun
-            # placement already in the plan, ranked below its own situation. Only approved,
-            # well-formed sentences open an extra angle.
+            # Successor C (#701): the same sign-level angles as a birth date alone (element,
+            # modality, approved extras, in that order), on the Sun placement already in the
+            # plan, ranked below its own situation. Only approved, well-formed sentences open an
+            # extra angle.
             shown = {key}
+            element_key = PLACEMENT_ISSUES["sun"][SIGN_ELEMENTS[sign]]
+            if element_key not in shown:
+                shown.add(element_key)
+                situations.append(
+                    SupportedSituation(
+                        element_key,
+                        PLACEMENT_MEANINGS[element_key],
+                        (factor.id,),
+                        f"element-sun-{sign}",
+                        (role_priority, 0, int(factor.strength * 4) - 1),
+                    )
+                )
             modality_key = SUN_MODALITY_ISSUES[SIGN_MODALITIES[sign]]
             if modality_key not in shown:
                 shown.add(modality_key)
@@ -621,10 +634,10 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
                         PLACEMENT_MEANINGS[modality_key],
                         (factor.id,),
                         f"modality-sun-{sign}",
-                        (role_priority, 0, int(factor.strength * 4) - 1),
+                        (role_priority, 0, int(factor.strength * 4) - 2),
                     )
                 )
-            for step, extra_key in enumerate(SUN_EXTRA_ISSUES.get(sign, ()), start=2):
+            for step, extra_key in enumerate(SUN_EXTRA_ISSUES.get(sign, ()), start=3):
                 sentence = approved_copy(f"situation.sun.{sign}.{extra_key}")
                 if sentence and extra_key not in shown:
                     shown.add(extra_key)
