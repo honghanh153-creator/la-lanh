@@ -221,7 +221,7 @@ def _tone_of_aspect(kind: str) -> Tone:
 
 
 class SkyReader:
-    """The two public-sky calls the week needs; kept apart so tests can use a fake sky."""
+    """The two public-sky calls the week needs; kept apart so tests can pass their own."""
 
     def __init__(
         self,
