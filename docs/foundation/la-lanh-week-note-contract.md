@@ -1,6 +1,6 @@
 # Hợp đồng Note Tuần
 
-- Việc: #1113 (mức M, chỉ tài liệu). Task kế: #1114 (API, L), #1115 (web, M).
+- Việc: #1113 (mức M, chỉ tài liệu; [comment Plan so phương án](https://github.com/honghanh153-creator/la-lanh/issues/1113#issuecomment-7609747114)). Task kế: #1114 (API, L), #1115 (web, M).
 - Câu chuyện người dùng và AC: [US-26](../user-stories/US-26-doc-note-tuan.md). Ma trận kiểm: [la-lanh-week-day-consistency-matrix.md](la-lanh-week-day-consistency-matrix.md).
 - Trạng thái: **đề xuất, chưa triển khai, chưa đo.** Chưa có dòng code nào theo hợp đồng này.
 - Không mở hướng sản phẩm ngoài [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 3. Mục nào cần thêm so với Plan được ghi ở §9, không tự quyết.
@@ -54,8 +54,8 @@ Cả hai cách đều cấm lưu thêm bảng "lịch sử các tuần đã đ�
 
 - Factor của tuần là các yếu tố tính được trong cửa sổ §2: vị trí hành tinh bền trong tuần, ingress, vòng nghịch hành, và góc chiếu của trời trong tuần lên lá số (`transit_version` đã có).
 - Mỗi nhận định trong bản tuần mang `factor_ref` trỏ về một factor thật. Không có factor thì không có câu (US-03 AC19, AC18).
-- Factor cho tuần được **chọn từ cùng tập factor mà Note ngày của 7 ngày đó có thể dùng**, theo cùng bộ lọc độ chắc. Đây là cách chống mâu thuẫn từ gốc: tuần không có factor nào mà ngày không thể thấy, và ngược lại ngày không khẳng định factor mà tuần đã loại.
-- Các sự kiện trời ngắn hơn một tuần (vài giờ) không được tuần nhận làm nhận định chính.
+- Factor cho tuần được **chọn từ cùng tập factor mà Note ngày của 7 ngày đó có thể dùng**, theo cùng bộ lọc độ chắc. Đây là cách chống mâu thuẫn từ gốc: tuần không có factor nào mà ngày không thể thấy. Chiều ngược lại **không** bị cấm: ngày được dùng factor ngắn hạn (vài giờ đến một ngày) mà tuần không lấy làm nhận định chính, vì tuần và ngày có thang thời gian khác nhau. Điều bị cấm là ngày khẳng định một factor mà tuần đã loại vì **độ chắc dữ kiện sinh** (§4), hoặc nói ngược khuynh hướng với tuần cho cùng factor (C2).
+- Các sự kiện trời ngắn hơn một tuần (vài giờ) không được tuần nhận làm nhận định chính. Việc tuần bỏ qua một factor chỉ vì nó ngắn hơn một tuần **không** làm ngày dùng factor đó thành mâu thuẫn.
 
 ### 3.4 Quan hệ với Note ngày
 
@@ -112,7 +112,7 @@ Một cặp (tuần W, ngày D thuộc W; cùng chủ sở hữu, cùng snapshot
 
 | Lớp | Mâu thuẫn |
 |---|---|
-| C1 | Ngày D khẳng định một factor mà tuần W nằm trong cùng cửa sổ nhưng đã **loại** vì không đủ độ chắc hoặc không bền cả tuần. |
+| C1 | Ngày D khẳng định một factor mà tuần W nằm trong cùng cửa sổ nhưng đã **loại** vì **không đủ độ chắc của dữ kiện sinh** (giờ/nơi sinh không đủ cho factor đó). Factor hợp lệ nhưng chỉ kéo dài ngắn hơn một tuần (ví dụ góc chiếu một ngày) thì tuần không lấy, ngày được dùng, và **không** là C1: bộ kiểm phải tách "loại vì độ chắc" khỏi "khác thang thời gian" bằng trường có cấu trúc, không bằng việc factor có mặt trong tuần hay không. |
 | C2 | Tuần và ngày gắn **khuynh hướng ngược nhau** cho cùng một chủ đề của cùng một factor (ví dụ tuần nói nên chậm lại về một chủ đề, ngày nói nên đẩy mạnh về đúng chủ đề đó, cùng nguồn factor). |
 | C3 | Mức chắc khác nhau cho cùng một snapshot (ví dụ tuần `date_only` mà ngày nói nhà, hoặc tuần `exact` mà ngày nói là "chưa biết giờ"). |
 | C4 | Tuần hoặc ngày dùng phiên bản (`rules`, `knowledge`, `config`) khác nhau mà không có lý do đã ghi (đổi phiên bản giữa tuần phải có quy tắc ở §6.1). |
