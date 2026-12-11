@@ -207,6 +207,40 @@ describe("ReadingDetailPage", () => {
     expect(screen.queryByText(/nhà và góc chiếu/)).not.toBeInTheDocument();
   });
 
+  // #1117 AC1/AC3: the precision label may change the framing line, never the facts, the evidence or the claim text.
+  it.each([
+    ["exact", true],
+    ["approximate", false],
+    ["unknown", false],
+    ["approximate (no birthplace)", false],
+  ])("keeps claim text and evidence identical for %s time precision (#1117 AC3)", async (label, houses) => {
+    const precision = label.startsWith("approximate") ? "approximate" : label;
+    const base = await vi.mocked(getInsightOverview).getMockImplementation()?.({ tradition: "western" } as never);
+    const claim = { ...base!.reading!.claims[0], evidence: ["Mặt Trăng ở Bọ Cạp"], factor_refs: ["natal:moon:sign:scorpio"] };
+    vi.mocked(getInsightOverview).mockResolvedValue({
+      ...base!, time_precision: precision, houses_available: houses, reading: { ...base!.reading!, claims: [claim] },
+    });
+    renderPage("/insights/overview?tradition=western");
+
+    expect(await screen.findByText(claim.meaning)).toBeInTheDocument();
+    for (const text of [claim.manifestation, claim.watch_for, claim.micro_action]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(screen.getByText("Mặt Trăng ở Bọ Cạp")).toBeInTheDocument();
+    expect(screen.getByText("Nội dung tham khảo.")).toBeInTheDocument();
+
+    const page = document.body.textContent ?? "";
+    // No house or rising-sign claim unless the time is exact and the chart has houses.
+    expect(/nhà và góc chiếu/.test(page)).toBe(precision === "exact" && houses);
+    // The precision framing adds no prediction or false certainty.
+    expect(page).not.toMatch(/chắc chắn|nhất định|sẽ xảy ra|phải nhập/i);
+    // Adding the birth time is an optional link, never a gate: the reading stays readable.
+    const addTime = screen.queryByRole("link", { name: "Thêm vào nhé" });
+    if (precision === "exact") expect(addTime).not.toBeInTheDocument();
+    else expect(addTime).toHaveAttribute("href", "/birth-time");
+    expect(screen.queryByRole("button", { name: /bắt buộc|tiếp tục/i })).not.toBeInTheDocument();
+  });
+
   it("keeps the retry on a single claim page when the chart fails", async () => {
     vi.mocked(getBirthSupplement).mockRejectedValue(new Error("offline"));
     vi.mocked(getInsightOverview).mockRejectedValue(new Error("offline"));
