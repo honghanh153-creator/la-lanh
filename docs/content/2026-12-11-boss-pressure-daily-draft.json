@@ -1,0 +1,204 @@
+{
+  "version": "boss-pressure-daily-draft/v1",
+  "issue": "#1119",
+  "status": "pending",
+  "note": "Bản nháp chờ nhập kho sau khi PR #1131 gộp. Chưa vào copy_registry.json, chưa có tag trong normal_action_tags.json, việc nhẹ chưa có khe trong lighter_action.py (cần catalog mới). Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
+  "bundles": [
+    {
+      "id": "daily.bundle.changed-plan.16",
+      "issue": "changed-plan",
+      "situation": "việc gấp giao cuối giờ",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.changed-plan.16.headline",
+        "text": "Khi sếp giao việc gấp lúc gần hết giờ.",
+        "digest": "271d4a9f2d3ab5ea58788555b8c10eb2e122871effe9e20c4140d463105bb4b2"
+      },
+      "scene": {
+        "id": "daily.bundle.changed-plan.16.scene",
+        "text": "Khi sếp giao một việc gấp lúc gần hết giờ, bạn đang nhìn lại lịch tối của mình.",
+        "digest": "f72fbcdb03773c66cba9af6c05a947adf4766f611d56c1b580ede03c35466700"
+      },
+      "action": {
+        "id": "daily.bundle.changed-plan.16.action",
+        "text": "Hỏi sếp việc này cần xong lúc nào, rồi ghi giờ làm vào lịch của bạn.",
+        "digest": "5f12a3f79c92e6a6074505f5525f7136820e83618ca8cbaf6213913691965217",
+        "shape": "connection"
+      },
+      "light": {
+        "id": "lighter.boss.changed-plan.16",
+        "text": "Uống một ly nước, nghỉ hai phút, việc gấp để lát nữa xem lại.",
+        "digest": "0c1438725416e95fef5356485f802219d615742fbff84b52c52b5cb27b4bc95a",
+        "shape": "body"
+      }
+    },
+    {
+      "id": "daily.bundle.quick-reply.14",
+      "issue": "quick-reply",
+      "situation": "tin nhắn ngoài giờ",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.quick-reply.14.headline",
+        "text": "Khi sếp nhắn tin ngoài giờ làm.",
+        "digest": "dea04be78c8ba093b168c4289590e3017601a6c37a3f840d9b8a24932b7d48a2"
+      },
+      "scene": {
+        "id": "daily.bundle.quick-reply.14.scene",
+        "text": "Khi sếp nhắn tin ngoài giờ làm, bạn mở màn hình ra và chưa đọc hết tin nhắn.",
+        "digest": "8e739e1a7dc7e7078c95e955260c937957642f7811995495adf97c238a7bc9eb"
+      },
+      "action": {
+        "id": "daily.bundle.quick-reply.14.action",
+        "text": "Đọc hết tin nhắn một lượt, rồi chọn trả lời tối nay hoặc để sang giờ làm.",
+        "digest": "638e24a24af8f054a19b7bc4b486f1f2c9e54cd1086e7b6917c55d33666c52d9",
+        "shape": "connection"
+      },
+      "light": {
+        "id": "lighter.boss.quick-reply.14",
+        "text": "Uống nước, nghỉ năm phút, chuyện ngoài giờ để sang sau.",
+        "digest": "56f7896a6f6918c0679ecf0939452bc3774312bbfad91d7175bb8726ed598c01",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.missing-context.13",
+      "issue": "missing-context",
+      "situation": "yêu cầu mơ hồ",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.missing-context.13.headline",
+        "text": "Khi sếp nhắn một yêu cầu còn mơ hồ.",
+        "digest": "5c7398a40d8d4b0aa9615569c608b58d3c67cdaa00111cca8915464f95e55abb"
+      },
+      "scene": {
+        "id": "daily.bundle.missing-context.13.scene",
+        "text": "Khi sếp nhắn một yêu cầu còn mơ hồ, bạn đọc tin nhắn hai lần mà chưa rõ cần làm gì.",
+        "digest": "b6d98175521056cb733ddd093f8b16743f6ce3034cf660844c682b59b1fff527"
+      },
+      "action": {
+        "id": "daily.bundle.missing-context.13.action",
+        "text": "Hỏi người gửi hai điều, kết quả cần ra sao và hạn là khi nào.",
+        "digest": "de72dafe978ae9f25ce1096e92350cd684a26a473fe3a964379c25360c63c246",
+        "shape": "connection"
+      },
+      "light": {
+        "id": "lighter.boss.missing-context.13",
+        "text": "Ngồi yên ba phút, chưa cần hiểu hết yêu cầu.",
+        "digest": "2cf45a234377b0320c82b2350ca11d1febc4116e0d4b13e73a7bf288df95f666",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.specific-feedback.13",
+      "issue": "specific-feedback",
+      "situation": "bị sửa trước mặt người khác",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.specific-feedback.13.headline",
+        "text": "Khi sếp sửa bản nháp của bạn trước cả phòng.",
+        "digest": "bb903b5e07cbb2eade3dc979d0aed35d5493b78e6e0d45aac63736af170be213"
+      },
+      "scene": {
+        "id": "daily.bundle.specific-feedback.13.scene",
+        "text": "Khi sếp góp ý sửa bản nháp của bạn trước mặt đồng nghiệp, bạn đang nghe từng chỗ cần sửa.",
+        "digest": "eee78ec4c40931de0f36da1f6d1df99c9fc28c95b4ad541785f8fb5615c190a2"
+      },
+      "action": {
+        "id": "daily.bundle.specific-feedback.13.action",
+        "text": "Ghi lại các chỗ cần sửa, rồi chọn một phần làm trước và đặt giờ làm.",
+        "digest": "f82fed87e51d5301373f33fd2e2b1b7564700144576e4f51182be1760f4e1fe5",
+        "shape": "study_work"
+      },
+      "light": {
+        "id": "lighter.boss.specific-feedback.13",
+        "text": "Thở chậm ba lần, phần góp ý để sang lát nữa đọc lại.",
+        "digest": "792a0da4df039d0652f4dabb7634fbe87e52ebc7ef5734323548b29c500ed9ce",
+        "shape": "body"
+      }
+    },
+    {
+      "id": "daily.bundle.capacity-before-agreement.16",
+      "issue": "capacity-before-agreement",
+      "situation": "giao thêm việc khi lịch kín",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.capacity-before-agreement.16.headline",
+        "text": "Khi sếp nhờ bạn nhận thêm một việc.",
+        "digest": "3a3d8fccefac43d30cfcc50620c981a8cd62ec95c5147d17a65f8e0f5cac9b69"
+      },
+      "scene": {
+        "id": "daily.bundle.capacity-before-agreement.16.scene",
+        "text": "Khi sếp nhờ bạn nhận thêm một việc, bạn muốn gật đầu dù lịch tuần này đang kín.",
+        "digest": "01dc5ff10e43538b5bcb5b9e612c08f27b926d437a86a39aa3dff80429c27890"
+      },
+      "action": {
+        "id": "daily.bundle.capacity-before-agreement.16.action",
+        "text": "Kiểm tra lịch tuần này, rồi nói rõ việc nào bạn làm được và cần thêm bao lâu.",
+        "digest": "2c831dc4003e2920c2fcf9eb7d901ccf1335ed21948de3e7329a9041fb522cf2",
+        "shape": "boundary"
+      },
+      "light": {
+        "id": "lighter.boss.capacity-before-agreement.16",
+        "text": "Uống nước, nghỉ hai phút, việc thêm để lát nữa tính.",
+        "digest": "34b22df40321f86a2994df31e292b0954e797e831dd341cfccd249b749b4cdaf",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.avoid-small-conflict.13",
+      "issue": "avoid-small-conflict",
+      "situation": "việc nhờ ngoài phần mình",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.avoid-small-conflict.13.headline",
+        "text": "Khi sếp nhờ một việc ngoài phần của bạn.",
+        "digest": "7aa93cf74ede0f4417a9faf15bf8b97e98702dc4edda16eb240db631a304ec49"
+      },
+      "scene": {
+        "id": "daily.bundle.avoid-small-conflict.13.scene",
+        "text": "Khi sếp nhờ một việc ngoài phần của bạn, bạn đang cân nhắc có nhận hay không.",
+        "digest": "e463233095b7f1cdb0b5cf8621eea40a2d03d654b89a0e1e6152d4a18788bfa2"
+      },
+      "action": {
+        "id": "daily.bundle.avoid-small-conflict.13.action",
+        "text": "Nói rõ phần bạn làm được và phần không tiện nhận, rồi hỏi sếp nên ưu tiên việc nào.",
+        "digest": "68f0ed2421c307bc6348ee096ae0cdc9b997f19c81c6002db9186c568d2283b9",
+        "shape": "boundary"
+      },
+      "light": {
+        "id": "lighter.boss.avoid-small-conflict.13",
+        "text": "Ngồi yên ba phút, việc được nhờ để lát nữa nghĩ tiếp.",
+        "digest": "0b76804499116e2f6cc81bc97a1bf4064a82050e6ff4087fb5857c8c006256cc",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.group-pressure.14",
+      "issue": "group-pressure",
+      "situation": "bị hỏi giữa buổi họp",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.group-pressure.14.headline",
+        "text": "Khi sếp hỏi bạn giữa buổi họp nhóm.",
+        "digest": "e55673d5bf2158057efc386f9050b86c1ac868c17cf56252e6d453efe0272646"
+      },
+      "scene": {
+        "id": "daily.bundle.group-pressure.14.scene",
+        "text": "Khi sếp hỏi bạn một câu giữa buổi họp nhóm, mọi người cùng quay sang chờ bạn trả lời.",
+        "digest": "cd4c15a021895c9676da908bad67164711d952e428a6d199aa78aa247332a05a"
+      },
+      "action": {
+        "id": "daily.bundle.group-pressure.14.action",
+        "text": "Nói phần bạn nắm rõ trước, rồi ghi phần chưa hiểu để trả lời nhóm sau buổi họp.",
+        "digest": "88dd001e049d0ae0ca3ad44486d1eb0e6b3c6d88e7eb7ef0ba80899f95614c2b",
+        "shape": "connection"
+      },
+      "light": {
+        "id": "lighter.boss.group-pressure.14",
+        "text": "Uống một ngụm nước, thở chậm hai lần, chưa cần nghĩ xa hơn.",
+        "digest": "cac7df1ee0f8474e9af04683172882bb365a5919b18f99f66d79de7ca40069c0",
+        "shape": "body"
+      }
+    }
+  ]
+}
