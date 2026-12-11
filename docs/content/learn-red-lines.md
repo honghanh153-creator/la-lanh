@@ -117,13 +117,13 @@ Quyết định đang có hiệu lực (owner 14.11, đổi 15.11; `decision-che
 - Câu bài Học đi qua cờ chờ duyệt đang có của kho câu chữ: ghi vào `apps/api/app/domains/content/copy_registry.json` với `status: pending`, chỉ tới người dùng khi đã được duyệt. Không có luồng duyệt riêng cho bài Học.
 - Câu nhóm `privacy`, `consent`, `crisis`, `safety` trong bài Học vẫn chỉ owner duyệt; cổng của kho câu chữ đã từ chối duyệt của Codex cho các nhóm này.
 
-Đề xuất cách đặt id khi bài Học đầu tiên vào kho (chưa ghi vào kho trong việc này):
+Cách kho câu chữ giữ các quyết định trên (đã có trong mã, #693 AC3):
 
-- Nhóm (`category`): `learn`.
-- Id: `learn.<khóa>.<bài>.<phần>`, ví dụ `learn.tan-crush.01.mo-bai`. Khóa dùng tên ngắn: `tan-crush`, `tu-tin`, `ket-ban`, `ba-lo`.
-- Trạng thái ban đầu: `pending`. Duyệt ghi bởi vòng duyệt câu chữ đang có, không ghi tay.
-
-Việc thêm mục vào `copy_registry.json` chờ người điều phối chốt ai sở hữu file dùng chung đó. Tới lúc đó phần "ghi vào kho câu chữ" của AC3 vẫn mở.
+- Id bài Học: `learn.<khóa>.<bài>.<phần>`, ví dụ `learn.tan-crush.01.mo-bai`. Khóa là một trong `tan-crush`, `tu-tin`, `ket-ban`, `ba-lo`; bài là hai chữ số. Nhóm (`category`) là `learn`. Sai mẫu thì kho báo lỗi và câu không được phục vụ.
+- Phần là `privacy`, `consent`, `crisis` hoặc `safety` thì câu phải ghi đúng nhóm owner-only đó và chỉ owner duyệt được.
+- Câu chứa nguyên văn một câu "Bị chặn" ở trên (không phân biệt hoa thường, dấu cách, dấu câu) bị chặn, kể cả khi đã duyệt. Danh sách máy đọc là `apps/api/app/domains/content/learn_red_lines.json`; test so khớp nó với file này, nên sửa câu "Bị chặn" ở đây thì sửa cả file JSON.
+- Máy chỉ bắt đúng cách viết đã liệt kê. Câu diễn đạt lại nhưng vẫn vượt lằn ranh do Codex phát hiện khi duyệt, theo mô tả của từng lằn ranh.
+- Chưa có câu bài Học nào trong `copy_registry.json`. Câu đầu tiên vào kho với `status: pending`.
 
 ## Nguồn
 

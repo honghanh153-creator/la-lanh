@@ -18,6 +18,8 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
+from app.domains.content.learn_red_lines import red_line_hits
+
 REGISTRY_PATH = Path(__file__).with_name("copy_registry.json")
 REGISTRY_VERSION = "copy-registry/v1"
 STATUSES = frozenset({"pending", "approved"})
@@ -221,6 +223,7 @@ class CopyEntry:
         if not self.text.strip():
             found.append(f"{self.id}: empty text")
         found.extend(f"{self.id}: {reason}" for reason in text_lint_problems(self.text))
+        found.extend(learn_problems(self))
         if self.status == "approved":
             if self.approver not in APPROVERS:
                 found.append(f"{self.id}: approved entry needs approver codex or owner")
@@ -235,6 +238,43 @@ class CopyEntry:
     @property
     def servable(self) -> bool:
         return self.status == "approved" and not self.problems()
+
+
+# Học lessons (#693 AC3, owner rule 15.11): ``learn.<course>.<nn>.<part>``. The first lesson of a
+# course and the red-line list are approved by Codex; a sentence about privacy, consent, crisis
+# or safety is filed under that owner-only category and stays with the owner.
+LEARN_PREFIX = "learn."
+LEARN_CATEGORY = "learn"
+LEARN_COURSES = frozenset({"tan-crush", "tu-tin", "ket-ban", "ba-lo"})
+_LEARN_PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def learn_problems(entry: CopyEntry) -> list[str]:
+    """Rules for Học lesson sentences; empty for every other entry."""
+
+    is_learn_id = entry.id.startswith(LEARN_PREFIX)
+    if not is_learn_id and entry.category != LEARN_CATEGORY:
+        return []
+    found: list[str] = []
+    parts = entry.id.split(".")
+    if not (
+        is_learn_id
+        and len(parts) == 4
+        and parts[1] in LEARN_COURSES
+        and len(parts[2]) == 2
+        and parts[2].isascii()
+        and parts[2].isdigit()
+        and _LEARN_PART.fullmatch(parts[3])
+    ):
+        found.append(f"{entry.id}: learn id must be learn.<course>.<nn>.<part>")
+    elif entry.category == LEARN_CATEGORY and parts[3] in OWNER_ONLY_CATEGORIES:
+        found.append(f"{entry.id}: a {parts[3]} sentence must use the owner-only category")
+    if is_learn_id and entry.category not in {LEARN_CATEGORY, *OWNER_ONLY_CATEGORIES}:
+        found.append(f"{entry.id}: learn id needs category learn or an owner-only category")
+    if not is_learn_id:
+        found.append(f"{entry.id}: learn category needs a learn id")
+    found.extend(f"{entry.id}: red line {number}" for number in red_line_hits(entry.text))
+    return found
 
 
 _REQUIRED_TEXT = ("id", "category", "text", "status")
