@@ -2,7 +2,7 @@
 
 - Việc: #1113 (mức M, chỉ tài liệu; [comment Plan so phương án](https://github.com/honghanh153-creator/la-lanh/issues/1113#issuecomment-7609747114)). Task kế: #1114 (API, L), #1115 (web, M).
 - Câu chuyện người dùng và AC: [US-26](../user-stories/US-26-doc-note-tuan.md). Ma trận kiểm: [la-lanh-week-day-consistency-matrix.md](la-lanh-week-day-consistency-matrix.md).
-- Trạng thái: **đề xuất, chưa triển khai, chưa đo.** Chưa có dòng code nào theo hợp đồng này.
+- Trạng thái: **API đã dựng sau cờ `week_note_enabled` (mặc định TẮT), chưa có web, chưa đo người thật.** Quyết định của #1114 (plan: https://github.com/honghanh153-creator/la-lanh/issues/1114#issuecomment-7609791408): **dựng lại tất định, không lưu bản tuần** (§3.2, §9 câu 2); đổi phiên bản giữa tuần chỉ có hiệu lực từ thứ Hai (§6.1, §9 câu 3). Route `GET /v1/week-note`, không tham số; code ở `apps/api/app/domains/readings/week_note.py` và `.../routes/week_note.py`. Chữ trong bản tuần là **pending**, chưa duyệt.
 - Không mở hướng sản phẩm ngoài [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 3. Mục nào cần thêm so với Plan được ghi ở §9, không tự quyết.
 
 Hợp đồng này **dùng lại** những gì Note ngày đã có (múi giờ, snapshot, phiên bản, replay, độ chắc). Chỗ nào chưa chắc code hiện tại làm đúng, hợp đồng ghi "kiểm lại khi làm #1114" thay vì khẳng định.
@@ -70,6 +70,8 @@ Cả hai cách đều cấm lưu thêm bảng "lịch sử các tuần đã đ�
 Hai chiều chặn: Note ngày không phụ thuộc bản tuần để sinh (không đổi hành vi Daily đang chạy); bản tuần không tra cứu Note ngày đã sinh của người dùng (không cần lịch sử). Tính nhất quán đến từ chung factor và chung luật độ chắc, rồi được **kiểm bằng ma trận**, không dựa vào việc ngày tra tuần.
 
 > Kiểm lại khi làm #1114: có đúng một nơi trả lời "tập factor ngày D được phép dùng" để cả hai bên gọi chung không. Nếu chưa có thì tách ra một hàm dùng chung, không sao chép logic.
+>
+> Kết quả kiểm (#1114): **chưa có**. Daily dựng factor trong `ReadingPlanner` và `application.py`, không có hàm trả "tập factor ngày D được dùng". #1114 thêm `day_factor_keys` trong `week_note.py` làm nơi đó cho **Note Tuần** và bộ kiểm; Daily **chưa gọi** hàm này. Việc để Daily gọi chung là thay đổi hành vi Daily, ngoài phạm vi #1114, nên còn mở: ma trận kiểm hàm này chứ chưa kiểm bản Daily đã phục vụ.
 
 ## 4. Mức chắc
 

@@ -77,7 +77,7 @@ Nguồn: Plan §Tuần 3 dòng "Chế độ tuần" và §Cách đo. Tất cả 
 | Mốc | Ngưỡng theo Plan | Trạng thái |
 |---|---|---|
 | Người mở tab Tuần chấm "thấy được hiểu" | **≥ 3,5** (thang 1–5) | **CHƯA ĐO** |
-| Không cặp tuần–ngày nào nói ngược nhau | 0 trong 200 cặp kiểm (mục 4) | **CHƯA CHẠY** |
+| Không cặp tuần–ngày nào nói ngược nhau | 0 trong 200 cặp kiểm (mục 4) | Chạy bộ kiểm của #1114 (`python -m scripts.week_matrix`): 200 cặp, 0 mâu thuẫn, 6 cặp âm bắt đủ, replay lệch 0. **Giới hạn:** chỉ kiểm hàm factor dùng chung, **chưa** kiểm bản Daily đã phục vụ; chưa phủ tuần có sự kiện trời, ngoại lệ `variety_exception` và đổi phiên bản giữa hai lần dựng (**CHƯA CHẠY**). Số liệu theo đúng head của PR #1114 |
 | Số người mở tab Tuần | **≥ 25%** (mức sàn để giữ, không phải mục tiêu) | **CHƯA ĐO** |
 
 Số tham khảo trong Plan (26% mở, chấm 3,38, chấm riêng tăng 0,56) lấy từ **bản mô tả bằng chữ**, chỉ để hình dung. **Không** dùng làm nền so sánh với code và **không** coi là kết quả của tính năng thật. Chú ý: 3,38 đang **dưới** 3,5, nên mốc chưa chắc đạt; không được ghi là "gần đạt" hay "đã đạt".

@@ -1,0 +1,460 @@
+"""Note Tuần (US-26, #1114): one deterministic reading for the current week.
+
+Nothing here is stored. A week is rebuilt from the same inputs every time (owner scope, week start,
+chart snapshot, versions), so a replay after a restart or a cache miss returns the same text and
+the same ``factor_ref`` values and no new personal data, table or erasure path exists
+(contract §3.2 option "dựng lại tất định"; plan comment on #1114).
+
+One place answers "which factors may day D use": ``day_factor_keys``. The week takes the factors
+that hold on at least ``MIN_DAYS`` of its seven days, so the week never claims a factor a day
+cannot see. A day may still use a short factor the week leaves out; that is a different time
+scale, not a contradiction (contract §3.3, C1).
+
+All sentences below are placeholders. They are pending copy (``week-catalog-v0-pending``): the
+route stays switched off for real users until the copy is approved.
+"""
+
+from __future__ import annotations
+
+import hmac
+from asyncio import to_thread
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from enum import StrEnum
+from hashlib import sha256
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from app.domains.astro.aspects import TRANSIT_ORB_VERSION
+from app.domains.astro.engine import NatalChartEngine
+from app.domains.astro.models import (
+    BodyName,
+    BodyPosition,
+    DateOnlySunResult,
+    NatalChart,
+    TimePrecision,
+    Tradition,
+    TransitToNatalSnapshot,
+)
+from app.domains.birth.models import BirthSnapshotRecord
+from app.domains.readings.date_only_sky import sky_contacts
+from app.domains.readings.knowledge import ASPECTS as ASPECT_MEANINGS
+from app.domains.readings.knowledge import PLANETS as PLANET_MEANINGS
+from app.domains.readings.models import INTERPRETATION_KNOWLEDGE_VERSION
+from app.domains.readings.planner import DAILY_PLANNER_RULES_VERSION, time_stable_bodies
+from app.domains.readings.renderers import DETERMINISTIC_RENDERER_VERSION
+
+WEEK_TIMEZONE = "Asia/Ho_Chi_Minh"
+WEEK_RULES_VERSION = "week-rules-v1"
+WEEK_CONTENT_VERSION = "week-content-v0-pending"
+WEEK_CATALOG_VERSION = "week-catalog-v0-pending"
+# Epoch of ``week_index`` (contract §2): the first Monday of 2026.
+WEEK_INDEX_EPOCH = date(2026, 1, 5)
+# A factor is "durable" for the week when it holds on at least this many of the seven days.
+MIN_DAYS = 5
+MAX_FACTORS = 3
+_FIRST_DAY_NOON = time(12, 0)
+_BODY_LABEL = {
+    BodyName.SUN: "Mặt Trời",
+    BodyName.MOON: "Mặt Trăng",
+    BodyName.MERCURY: "Sao Thủy",
+    BodyName.VENUS: "Sao Kim",
+    BodyName.MARS: "Sao Hỏa",
+    BodyName.JUPITER: "Sao Mộc",
+    BodyName.SATURN: "Sao Thổ",
+    BodyName.URANUS: "Thiên Vương",
+    BodyName.NEPTUNE: "Hải Vương",
+    BodyName.PLUTO: "Diêm Vương",
+    BodyName.CHIRON: "Chiron",
+}
+# Bodies that carry a week. The Moon changes sign in two days and never holds five of seven.
+_TRANSIT_BODIES = frozenset(
+    {"sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto", "chiron"}
+)
+
+
+class WeekPrecision(StrEnum):
+    EXACT = "exact"
+    APPROX = "approx"
+    DATE_ONLY = "date_only"
+
+
+class WeekState(StrEnum):
+    READY = "ready"
+    INSUFFICIENT = "insufficient"
+
+
+class FactorKind(StrEnum):
+    TRANSIT = "transit"
+    NATAL_STABLE = "natal_stable"
+    SKY = "sky"
+
+
+class Tone(StrEnum):
+    EASY = "easy"
+    TENSE = "tense"
+    NEUTRAL = "neutral"
+
+
+ChartResult = NatalChart | DateOnlySunResult
+
+
+@dataclass(frozen=True, slots=True)
+class FactorKey:
+    """A factor as structured data: the unit the week and the day must agree on."""
+
+    ref: str
+    kind: FactorKind
+    tone: Tone
+
+
+@dataclass(frozen=True, slots=True)
+class WeekFactor:
+    ref: str
+    kind: FactorKind
+    precision: WeekPrecision
+    tone: Tone
+    days: int
+
+
+@dataclass(frozen=True, slots=True)
+class WeekClaim:
+    factor_ref: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class WeekContent:
+    headline: str
+    summary: str
+    claims: tuple[WeekClaim, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class WeekVersions:
+    rules: str
+    knowledge: str
+    renderer: str
+    content: str
+    week_catalog: str
+    transit: str
+
+
+@dataclass(frozen=True, slots=True)
+class WeekNote:
+    week_start: date
+    week_end: date
+    timezone: str
+    precision: WeekPrecision
+    state: WeekState
+    content: WeekContent | None
+    factors: tuple[WeekFactor, ...]
+    versions: WeekVersions
+    chart_snapshot_id: UUID
+    fallback_used: bool
+
+
+class WeekNoteUnavailable(Exception):
+    """The sky could not be calculated; nothing is invented in its place."""
+
+
+def current_versions() -> WeekVersions:
+    return WeekVersions(
+        rules=f"{WEEK_RULES_VERSION}+{DAILY_PLANNER_RULES_VERSION}",
+        knowledge=INTERPRETATION_KNOWLEDGE_VERSION,
+        renderer=DETERMINISTIC_RENDERER_VERSION,
+        content=WEEK_CONTENT_VERSION,
+        week_catalog=WEEK_CATALOG_VERSION,
+        transit=TRANSIT_ORB_VERSION,
+    )
+
+
+def local_date_of(instant: datetime) -> date:
+    if instant.tzinfo is None or instant.utcoffset() is None:
+        raise ValueError("instant must be timezone-aware")
+    return instant.astimezone(ZoneInfo(WEEK_TIMEZONE)).date()
+
+
+def week_start_of(local_date: date) -> date:
+    return local_date - timedelta(days=local_date.weekday())
+
+
+def week_days(week_start: date) -> tuple[date, ...]:
+    if week_start.weekday() != 0:
+        raise ValueError("a week starts on Monday")
+    return tuple(week_start + timedelta(days=offset) for offset in range(7))
+
+
+def week_index(week_start: date) -> int:
+    return (week_start - WEEK_INDEX_EPOCH).days // 7
+
+
+def precision_of(result: ChartResult) -> WeekPrecision:
+    """The one mapping from stored precision to the Note Tuần label (contract §4.1)."""
+
+    if isinstance(result, DateOnlySunResult):
+        return WeekPrecision.DATE_ONLY
+    if result.time_precision is TimePrecision.EXACT:
+        return WeekPrecision.EXACT
+    if result.time_precision is TimePrecision.APPROXIMATE:
+        return WeekPrecision.APPROX
+    return WeekPrecision.DATE_ONLY
+
+
+def allowed_factor_kinds(precision: WeekPrecision) -> frozenset[FactorKind]:
+    """Which kinds of factor a reading of this precision may use, for a day or a week."""
+
+    return {
+        WeekPrecision.EXACT: frozenset({FactorKind.TRANSIT}),
+        WeekPrecision.APPROX: frozenset({FactorKind.NATAL_STABLE}),
+        WeekPrecision.DATE_ONLY: frozenset({FactorKind.SKY}),
+    }[precision]
+
+
+def _tone_of_aspect(kind: str) -> Tone:
+    if kind in {"trine", "sextile", "coop"}:
+        return Tone.EASY
+    if kind in {"square", "opposition", "tense"}:
+        return Tone.TENSE
+    return Tone.NEUTRAL
+
+
+class SkyReader:
+    """The two public-sky calls the week needs; kept apart so tests can use a fake sky."""
+
+    def __init__(
+        self,
+        transit_to_natal: Callable[[NatalChart, datetime], TransitToNatalSnapshot],
+        positions: Callable[[datetime], tuple[BodyPosition, ...]],
+    ) -> None:
+        self.transit_to_natal = transit_to_natal
+        self.positions = positions
+
+
+def day_factor_keys(
+    result: ChartResult,
+    day: date,
+    sky: SkyReader,
+    *,
+    date_only_sky_from: date | None,
+) -> frozenset[FactorKey]:
+    """Every factor a Note ngày of ``day`` may use for this chart (the single answer, §3.4).
+
+    The instant is the one the Daily Sky Chapter reads (noon UTC of the local date)."""
+
+    precision = precision_of(result)
+    if precision is WeekPrecision.EXACT and isinstance(result, NatalChart):
+        instant = datetime.combine(day, _FIRST_DAY_NOON, tzinfo=UTC)
+        snapshot = sky.transit_to_natal(result, instant)
+        keys = {
+            FactorKey(
+                ref=f"transit:{c.transit_body.value}:{c.kind}:{c.natal_body.value}",
+                kind=FactorKind.TRANSIT,
+                tone=_tone_of_aspect(c.kind),
+            )
+            for c in snapshot.contacts
+            if c.transit_body is not BodyName.MOON
+            and c.transit_body.value in _TRANSIT_BODIES
+            and c.natal_body in _BODY_LABEL
+        }
+        return frozenset(keys)
+    if precision is WeekPrecision.APPROX and isinstance(result, NatalChart):
+        if result.config.tradition is not Tradition.WESTERN:
+            return frozenset()
+        stable = time_stable_bodies(result)
+        return frozenset(
+            FactorKey(
+                ref=f"natal:{position.body.value}:{position.sign.value}",
+                kind=FactorKind.NATAL_STABLE,
+                tone=Tone.NEUTRAL,
+            )
+            for position in result.bodies
+            if position.body in stable and position.body in _BODY_LABEL
+        )
+    # date_only: a certain Sun sign and the public whole-sign sky, on days the Daily reads it
+    if (
+        isinstance(result, NatalChart)
+        or result.status != "certain"
+        or result.sign is None
+        or date_only_sky_from is None
+        or day < date_only_sky_from
+    ):
+        return frozenset()
+    zone = ZoneInfo(WEEK_TIMEZONE)
+    start = sky.positions(datetime.combine(day, time(0, 0), tzinfo=zone))
+    end = sky.positions(datetime.combine(day, time(23, 59, 59), tzinfo=zone))
+    sign = result.sign.value
+    return frozenset(
+        FactorKey(
+            ref=f"sky:{code.split(':')[0]}:{code.split(':')[1]}:{sign}",
+            kind=FactorKind.SKY,
+            tone=_tone_of_aspect(code.split(":")[1]),
+        )
+        for code in sky_contacts(sign, start, end)
+        if code.split(":")[0] in {body.value for body in _BODY_LABEL}
+        and code.split(":")[0] != BodyName.MOON.value
+    )
+
+
+def durable_factors(
+    result: ChartResult,
+    week_start: date,
+    sky: SkyReader,
+    *,
+    date_only_sky_from: date | None,
+) -> tuple[WeekFactor, ...]:
+    """Factors that hold on at least ``MIN_DAYS`` days of the week, strongest first."""
+
+    precision = precision_of(result)
+    counts: dict[str, int] = {}
+    keys: dict[str, FactorKey] = {}
+    for day in week_days(week_start):
+        for key in day_factor_keys(result, day, sky, date_only_sky_from=date_only_sky_from):
+            counts[key.ref] = counts.get(key.ref, 0) + 1
+            keys[key.ref] = key
+    allowed = allowed_factor_kinds(precision)
+    return tuple(
+        WeekFactor(
+            ref=ref,
+            kind=keys[ref].kind,
+            precision=precision,
+            tone=keys[ref].tone,
+            days=days,
+        )
+        for ref, days in sorted(counts.items())
+        if days >= MIN_DAYS and keys[ref].kind in allowed
+    )
+
+
+def week_seed(key: bytes, owner_scope: UUID, catalog_version: str = WEEK_CATALOG_VERSION) -> str:
+    """Selection-only seed, a separate string from the Daily seed (contract §3.4)."""
+
+    message = b"\x1f".join((owner_scope.bytes, b"week", catalog_version.encode()))
+    return hmac.new(key, message, sha256).hexdigest()[:32]
+
+
+def select_factors(
+    candidates: tuple[WeekFactor, ...], seed: str, week_start: date
+) -> tuple[WeekFactor, ...]:
+    """Longest-holding factors first; ties broken by the owner's seed and the week."""
+
+    def order(factor: WeekFactor) -> tuple[int, str]:
+        tie = sha256(f"{seed}\x1f{week_index(week_start)}\x1f{factor.ref}".encode()).hexdigest()
+        return (-factor.days, tie)
+
+    return tuple(sorted(candidates, key=order)[:MAX_FACTORS])
+
+
+def _label(body: str) -> str | None:
+    try:
+        return _BODY_LABEL[BodyName(body)]
+    except (KeyError, ValueError):
+        return None
+
+
+def _claim_for(factor: WeekFactor) -> WeekClaim | None:
+    """A pending placeholder sentence built from the existing knowledge tables only."""
+
+    parts = factor.ref.split(":")
+    if factor.kind is FactorKind.TRANSIT and len(parts) == 4:
+        transit, natal = _label(parts[1]), _label(parts[3])
+        t_meaning, n_meaning = PLANET_MEANINGS.get(parts[1]), PLANET_MEANINGS.get(parts[3])
+        aspect = ASPECT_MEANINGS.get(parts[2])
+        if not (transit and natal and t_meaning and n_meaning and aspect):
+            return None
+        text = (
+            f"Tuần này {transit} và {natal} {aspect.bridge}: nhu cầu {n_meaning.drive} "
+            f"đang gặp lực muốn {t_meaning.drive}."
+        )
+    elif factor.kind is FactorKind.NATAL_STABLE and len(parts) == 3:
+        body, meaning = _label(parts[1]), PLANET_MEANINGS.get(parts[1])
+        if not (body and meaning):
+            return None
+        text = f"Điều bền trong cả tuần là {body} của bạn: bạn cần {meaning.drive}."
+    elif factor.kind is FactorKind.SKY and len(parts) == 4:
+        body, meaning = _label(parts[1]), PLANET_MEANINGS.get(parts[1])
+        if not (body and meaning):
+            return None
+        text = f"Cả tuần {body} cùng nhịp với cung Mặt Trời của bạn, hướng về {meaning.drive}."
+    else:
+        return None
+    return WeekClaim(factor_ref=factor.ref, text=text)
+
+
+def render(factors: tuple[WeekFactor, ...]) -> WeekContent | None:
+    """Placeholder renderer. Every claim carries a factor; no factor, no sentence."""
+
+    claims = tuple(claim for factor in factors if (claim := _claim_for(factor)) is not None)
+    if not claims:
+        return None
+    return WeekContent(
+        headline="Hướng cho tuần này",
+        summary="Bản đọc tuần này dựa trên các yếu tố bền cả tuần trong lá số của bạn.",
+        claims=claims,
+    )
+
+
+def build_week(
+    result: ChartResult,
+    *,
+    chart_snapshot_id: UUID,
+    owner_scope: UUID,
+    local_date: date,
+    sky: SkyReader,
+    variety_key: bytes,
+    date_only_sky_from: date | None,
+) -> WeekNote:
+    """Pure and synchronous: the whole Note Tuần from its identity tuple (contract §3.1)."""
+
+    start = week_start_of(local_date)
+    candidates = durable_factors(result, start, sky, date_only_sky_from=date_only_sky_from)
+    selected = select_factors(candidates, week_seed(variety_key, owner_scope), start)
+    content = render(selected)
+    # A factor whose sentence cannot be built is dropped with it: no claim, no factor listed.
+    shown = tuple(
+        f for f in selected if content and any(c.factor_ref == f.ref for c in content.claims)
+    )
+    state = WeekState.READY if content is not None else WeekState.INSUFFICIENT
+    return WeekNote(
+        week_start=start,
+        week_end=start + timedelta(days=6),
+        timezone=WEEK_TIMEZONE,
+        precision=precision_of(result),
+        state=state,
+        content=content,
+        factors=shown,
+        versions=current_versions(),
+        chart_snapshot_id=chart_snapshot_id,
+        fallback_used=False,
+    )
+
+
+class WeekNoteService:
+    """Owner-scoped entry point; the astro engine is only asked for public sky and the chart."""
+
+    def __init__(
+        self,
+        engine: NatalChartEngine,
+        variety_key: bytes,
+        *,
+        date_only_sky_from: date | None,
+    ) -> None:
+        self._sky = SkyReader(engine.calculate_transit_to_natal, engine.transiting_positions)
+        self._key = variety_key
+        self._date_only_sky_from = date_only_sky_from
+
+    async def read(self, snapshot: BirthSnapshotRecord, now: datetime) -> WeekNote:
+        try:
+            return await to_thread(
+                build_week,
+                snapshot.result,
+                chart_snapshot_id=snapshot.id,
+                owner_scope=snapshot.profile_id,
+                local_date=local_date_of(now),
+                sky=self._sky,
+                variety_key=self._key,
+                date_only_sky_from=self._date_only_sky_from,
+            )
+        except Exception as error:
+            raise WeekNoteUnavailable from error
