@@ -62,7 +62,7 @@ Mỗi tầng phải có thêm các ràng buộc phủ dưới đây (một đơn
 - **0 cặp mâu thuẫn trong 200 cặp dương**, ở mọi lớp C1–C6; **6 cặp âm bị bắt đủ**; replay lệch 0 byte.
 - Cặp **bị loại** (ngày ngoại lệ) và cặp `insufficient` được **liệt kê riêng với số lượng**, không tính là đạt, không bị giấu. Nếu số cặp bị loại làm số cặp còn lại dưới 200, bổ sung cặp từ dự phòng cùng tầng theo manifest (danh sách dự phòng nằm trong manifest từ đầu), không bỏ bớt.
 - Chạy trên **đúng head của PR** và lặp lại trước phát hành. Kết quả của một head cũ không dùng cho head mới.
-- **Giới hạn thống kê phải ghi rõ:** 200 cặp không mâu thuẫn không chứng minh "không bao giờ mâu thuẫn". Với 0 lỗi trên 200 mẫu, cận trên khoảng 95% của tỉ lệ lỗi còn khoảng 1,5% (quy tắc ba: 3/200). Đây là mốc phát hành theo Plan, không phải bảo đảm tuyệt đối. Nên nối thêm kiểm tính chất (property test) trên toàn lịch để bù; việc này là gợi ý cho #1114, không phải điều kiện ghi trong Plan.
+- **Giới hạn thống kê phải ghi rõ:** 200 cặp không mâu thuẫn không chứng minh "không bao giờ mâu thuẫn". 200 cặp được chọn có chủ đích và dùng chung 40 bản đọc tuần nên không phải phép thử độc lập hay đại diện cho quần thể; **không suy ra cận tin cậy hay tỉ lệ lỗi cho người dùng thật** từ kết quả này. Đây là mốc phát hành theo Plan, không phải bảo đảm. Nên nối thêm kiểm tính chất (property test) trên toàn lịch để bù; việc này là gợi ý cho #1114, không phải điều kiện ghi trong Plan.
 
 ## 5. Chống tự đánh lừa
 
