@@ -69,32 +69,7 @@ class PostgresDailyNoteRepository:
                 return _record(existing, self._envelope)
             try:
                 async with session.begin_nested():
-                    row = DailyNoteRow(
-                        id=record.id,
-                        guest_id=record.guest_id,
-                        note_date=record.note_date,
-                        title="",
-                        body="",
-                        full_body="",
-                        context_label="",
-                        content_ciphertext=_encrypt_content(
-                            record,
-                            self._envelope,
-                            record_id=record.id,
-                        ),
-                        content_version=record.content_version,
-                        persona_mode=record.persona_mode.value,
-                        persona_label=record.persona_label.value,
-                        persona_version=record.persona_version,
-                        source_level=record.source_level.value,
-                        astrology_source_version=record.astrology_source_version,
-                        fallback_used=record.fallback_used,
-                        fallback_reason=(
-                            record.fallback_reason.value if record.fallback_reason else None
-                        ),
-                        chart_snapshot_id=record.chart_snapshot_id,
-                        created_at=record.created_at,
-                    )
+                    row = _new_row(record, self._envelope)
                     session.add(row)
                     await session.flush()
                     return _record(row, self._envelope)
@@ -122,6 +97,52 @@ class PostgresDailyNoteRepository:
             return _record(row, self._envelope) if row is not None else None
 
 
+# Rollback floor (#1152 review, G4): the previous release reads this plain column with
+# ``FallbackReason(value)`` and raises on a code it does not know. A reason added after that release
+# is therefore stored in the column as the older code with the same meaning, and the exact code
+# travels inside the encrypted content. It also keeps the "birth time inexact and the Sun near a
+# sign boundary" inference out of a plaintext column.
+_ROLLBACK_SAFE_COLUMN: dict[FallbackReason, FallbackReason] = {
+    FallbackReason.NO_WINDOW_STABLE_FACTOR: FallbackReason.AMBIGUOUS_SUN,
+}
+
+
+def _stored_reason(reason: FallbackReason | None) -> str | None:
+    if reason is None:
+        return None
+    return _ROLLBACK_SAFE_COLUMN.get(reason, reason).value
+
+
+def _reason(row: DailyNoteRow, content: dict[str, object]) -> FallbackReason | None:
+    exact = content.get("fallback_reason")
+    if isinstance(exact, str) and row.fallback_reason == _stored_reason(FallbackReason(exact)):
+        return FallbackReason(exact)
+    return FallbackReason(row.fallback_reason) if row.fallback_reason else None
+
+
+def _new_row(record: DailyNoteRecord, envelope: EnvelopeCipher) -> DailyNoteRow:
+    return DailyNoteRow(
+        id=record.id,
+        guest_id=record.guest_id,
+        note_date=record.note_date,
+        title="",
+        body="",
+        full_body="",
+        context_label="",
+        content_ciphertext=_encrypt_content(record, envelope, record_id=record.id),
+        content_version=record.content_version,
+        persona_mode=record.persona_mode.value,
+        persona_label=record.persona_label.value,
+        persona_version=record.persona_version,
+        source_level=record.source_level.value,
+        astrology_source_version=record.astrology_source_version,
+        fallback_used=record.fallback_used,
+        fallback_reason=_stored_reason(record.fallback_reason),
+        chart_snapshot_id=record.chart_snapshot_id,
+        created_at=record.created_at,
+    )
+
+
 def _content_context(record_id: UUID) -> bytes:
     return f"daily-note:{record_id}".encode()
 
@@ -138,6 +159,11 @@ def _encrypt_content(
             "body": record.body,
             "full_body": record.full_body,
             "context_label": record.context_label,
+            **(
+                {"fallback_reason": record.fallback_reason.value}
+                if record.fallback_reason in _ROLLBACK_SAFE_COLUMN
+                else {}
+            ),
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -181,7 +207,7 @@ def _record(row: DailyNoteRow, envelope: EnvelopeCipher) -> DailyNoteRecord:
         source_level=SourceLevel(row.source_level),
         astrology_source_version=row.astrology_source_version,
         fallback_used=row.fallback_used,
-        fallback_reason=FallbackReason(row.fallback_reason) if row.fallback_reason else None,
+        fallback_reason=_reason(row, content),
         chart_snapshot_id=row.chart_snapshot_id,
         created_at=row.created_at,
     )
@@ -210,5 +236,5 @@ def _refresh(
     row.source_level = record.source_level.value
     row.astrology_source_version = record.astrology_source_version
     row.fallback_used = record.fallback_used
-    row.fallback_reason = record.fallback_reason.value if record.fallback_reason else None
+    row.fallback_reason = _stored_reason(record.fallback_reason)
     row.chart_snapshot_id = record.chart_snapshot_id

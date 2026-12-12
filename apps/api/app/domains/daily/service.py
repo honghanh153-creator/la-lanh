@@ -20,6 +20,7 @@ from app.domains.astro.models import (
 from app.domains.birth.errors import BirthProfileNotFound
 from app.domains.birth.models import BirthSnapshotRecord
 from app.domains.birth.repository import BirthRepository
+from app.domains.content.copy_approval import copy_text
 from app.domains.daily.models import (
     AuraAwakening,
     DailyNoteRecord,
@@ -31,6 +32,7 @@ from app.domains.daily.models import (
     SourceLevel,
 )
 from app.domains.daily.repository import DailyNoteRepository
+from app.domains.daily.window_reliability import sun_sign_holds_over_birth_window
 from app.domains.history.errors import HistoryUnavailable
 from app.domains.readings.knowledge import ASPECTS as INTERPRETATION_ASPECTS
 from app.domains.readings.knowledge import PLANETS as INTERPRETATION_PLANETS
@@ -302,6 +304,12 @@ CURRENT_LIFE_SCENARIOS = {
 }
 
 
+# The approved label of the neutral note. The Plan sentence for #1117 AC2 sits in the copy registry
+# under this id as a pending entry; ``copy_text`` serves it only once it is approved.
+NEUTRAL_CONTEXT_LABEL = "Chưa chốt được cung Mặt Trời"
+NO_WINDOW_STABLE_FACTOR_COPY_ID = "daily-note.fallback.no-window-stable-factor"
+
+
 class DailyNoteService:
     def __init__(
         self,
@@ -397,6 +405,15 @@ def _snapshot_for(result: DateOnlySunResult | NatalChart) -> DailyNoteSnapshot:
             return _neutral_note(
                 SourceLevel.NATAL_CHART, source_version, FallbackReason.MISSING_SUN
             )
+        if not sun_sign_holds_over_birth_window(result):
+            # #1117 AC2: the birth time is not precise enough for the Sun's sign to be true for
+            # every possible birth, so no chart-based item is reliable; serve another topic.
+            return _neutral_note(
+                SourceLevel.NATAL_CHART,
+                source_version,
+                FallbackReason.NO_WINDOW_STABLE_FACTOR,
+                context_label=copy_text(NO_WINDOW_STABLE_FACTOR_COPY_ID, NEUTRAL_CONTEXT_LABEL),
+            )
         if (
             len(result.bodies) == len(REQUIRED_BODY_NAMES)
             and {body.body for body in result.bodies} == REQUIRED_BODY_NAMES
@@ -470,7 +487,11 @@ def _sign_note(
 
 
 def _neutral_note(
-    source_level: SourceLevel, source_version: str, reason: FallbackReason
+    source_level: SourceLevel,
+    source_version: str,
+    reason: FallbackReason,
+    *,
+    context_label: str = NEUTRAL_CONTEXT_LABEL,
 ) -> DailyNoteSnapshot:
     compact = (
         "Hôm nay cảm xúc có thể đi trước lý trí một nhịp. Cho mình vài phút trước "
@@ -480,7 +501,7 @@ def _neutral_note(
         title="Đừng vội rep.",
         body=compact,
         full_body=FULL_BODY_TEMPLATE.format(compact=compact),
-        context_label="Chưa chốt được cung Mặt Trời",
+        context_label=context_label,
         content_version=CONTENT_VERSION,
         persona_mode=PersonaMode.VIBE,
         persona_label=PersonaLabel.SOFT,

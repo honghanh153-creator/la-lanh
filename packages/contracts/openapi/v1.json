@@ -3192,7 +3192,8 @@
           "ambiguous_sun",
           "incomplete_natal_chart",
           "missing_sun",
-          "legacy_row"
+          "legacy_row",
+          "no_window_stable_factor"
         ],
         "title": "FallbackReason",
         "type": "string"
