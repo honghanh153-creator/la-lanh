@@ -644,3 +644,96 @@ def test_the_ordinary_daily_revision_is_still_accepted_downstream(
         headers=headers,
     )
     assert resonance.status_code == 200, resonance.text
+
+
+# --- switching between money and the ordinary reading ---------------------------------------
+
+
+def _ordinary(client: TestClient, headers: dict[str, str], lens: str = "auto") -> Any:
+    return client.post("/v1/daily-note/context", json={"background_lens": lens}, headers=headers)
+
+
+def _ordinary_rows(client: TestClient) -> dict[str, list[dict[str, Any]]]:
+    """Every row that is not a money row (the ordinary Daily reading and its pointer)."""
+
+    money = _money_rows(client)
+    tables = _tables(client)
+    skip = {name: {row["id"] for row in rows} for name, rows in money.items()}
+    return {
+        "plans": [r for r in tables["reading_plans"] if r["id"] not in skip["plans"]],
+        "revisions": [r for r in tables["reading_revisions"] if r["id"] not in skip["revisions"]],
+        "projections": [
+            r for r in tables["reading_projections"] if r["id"] not in skip["projections"]
+        ],
+    }
+
+
+def test_asking_money_never_moves_the_ordinary_active_reading_and_back(
+    on: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, headers = on
+    base = _ordinary(client, headers).json()
+    ordinary_before = _ordinary_rows(client)
+    assert len(ordinary_before["projections"]) == 1
+    first = _money(client, headers, "family_remittance").json()
+    second = _money(client, headers, "costly_social_invitation").json()
+    # Money lives in its own scope: it can never be the ordinary scope or revision.
+    assert first["scope_key"] != base["scope_key"]
+    assert first["active"]["revision_id"] != base["active"]["revision_id"]
+    assert _ordinary_rows(client) == ordinary_before
+    # Back to the ordinary reading: the very same revision, nothing written for it.
+    back = _ordinary(client, headers).json()
+    assert back["scope_key"] == base["scope_key"]
+    assert back["active"]["revision_id"] == base["active"]["revision_id"]
+    assert _ordinary_rows(client) == ordinary_before
+    # Money again after the ordinary one: still each story's own revision, same pointer.
+    assert (
+        _money(client, headers, "family_remittance").json()["active"]["revision_id"]
+        == first["active"]["revision_id"]
+    )
+    assert (
+        _money(client, headers, "costly_social_invitation").json()["active"]["revision_id"]
+        == second["active"]["revision_id"]
+    )
+    assert [len(v) for v in _money_rows(client).values()] == [2, 2, 1]
+
+
+def test_another_ordinary_lens_after_money_leaves_every_money_row_alone(
+    on: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, headers = on
+    _money(client, headers, "family_remittance")
+    money_before = _money_rows(client)
+    work = _ordinary(client, headers, "work")
+    assert work.status_code == 200, work.text
+    assert "money" not in work.text
+    assert _money_rows(client) == money_before
+
+
+def test_flag_switched_off_after_money_rows_exist_serves_ordinary_and_reads_no_money(
+    on: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, headers = on
+    base = _ordinary(client, headers).json()
+    _money(client, headers, "family_remittance")
+    everything = _tables(client)
+    _state(client).settings.money_lens_enabled = False
+    refused = _money(client, headers, "family_remittance")
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "MONEY_LENS_DISABLED"
+    assert refused.headers["cache-control"] == "no-store, max-age=0"
+    assert LIGHT not in refused.text and "family" not in refused.text
+    # The ordinary reading behaves as before, with the money rows left where they were.
+    back = _ordinary(client, headers).json()
+    assert back["active"]["revision_id"] == base["active"]["revision_id"]
+    assert _tables(client) == everything
+    # /activate cannot be used to reach the stored money reading either.
+    money_revision = _money_rows(client)["revisions"][0]["id"]
+    assert (
+        client.put(
+            f"/v1/reading-projections/{back['scope_key']}/activate",
+            json={"expected_revision_id": str(money_revision)},
+            headers=headers,
+        ).status_code
+        == 409
+    )
