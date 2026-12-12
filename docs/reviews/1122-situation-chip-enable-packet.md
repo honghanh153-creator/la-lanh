@@ -11,9 +11,11 @@ Ngày đọc: 12.12.2026. Người viết: Claude (line C, kế hoạch 7 tuần
 | Chip không rời máy (request, header, log, URL, storage, Cache, IndexedDB, báo lỗi) khi cờ bật cục bộ | **Có bằng chứng hiện hành** (mục 2) |
 | 360/390 px, 44 px, focus, bàn phím; 320 px với chữ 200% | **Có bằng chứng hiện hành** (mục 2) |
 | Chữ 6 nhãn và 24 câu chuyện | Codex đã duyệt trong registry (mục 4); không phải chữ privacy |
-| Chữ thông báo/privacy đi kèm chip | **Chưa tồn tại**, chờ owner theo R2 (mục 4) |
+| Chữ thông báo/privacy đi kèm chip | **Chưa được duyệt.** Có bản nháp đề xuất ở mục 4.2, trạng thái pending, chờ owner theo R2 |
 | Lệnh bật và thứ tự bật | **Chờ owner theo R2** (mục 5) |
-| Lựa chọn "Đang đi học" | **Chưa có nguồn nội dung**, chưa dùng (mục 3) |
+| Mỗi lựa chọn nhận chữ nào (4 lựa chọn đang có) | **Có bằng chứng** bằng test trên chip thật (mục 3.1) |
+| Lựa chọn "Đang đi học" | Không có trong code; **chưa có nội dung đã duyệt**. Đã có bản nháp pending riêng ở `docs/content/` (mục 3.2); chưa dùng |
+| Dòng chip trong data map | **Đã thêm** (mục 6) |
 
 DoD của #1122: chứng cứ và phần chờ owner đã tách ở bảng trên; việc này không được đóng bằng đổi cờ.
 
@@ -80,7 +82,22 @@ Bốn hoàn cảnh đang có trong code, khớp 4 nhóm của kế hoạch 7 tu�
 
 Bộ chọn: `storyFor(situation, dayNumberOf(note.note_date))`, thuần, cùng ngày cùng chuyện, không lưu, không gọi API. Danh sách chuyện cố định trong code, câu chữ khớp registry (test).
 
-**"Đang đi học": không có nguồn.** Kế hoạch 7 tuần và #704/#705 không có nhóm này (#704 chỉ nói tìm việc và vừa học vừa làm). Cụm "đang đi học" chỉ xuất hiện trong dữ liệu người giả (`qa/personas/*`) và trong mô tả cha #706, không phải kho câu. Không có lựa chọn, không có chuyện, không có bộ chọn. Gói **không thêm** lựa chọn và không suy ra hoàn cảnh người dùng. Việc còn lại, ghi rõ: nếu owner muốn nhóm này thì cần một việc nội dung riêng (câu `pending`, Codex duyệt, R15) rồi mới thêm lựa chọn; trước đó chip chỉ có 4 lựa chọn đã liệt kê. Chưa có issue riêng; theo dõi trong #1122 tới khi được giao.
+### 3.1 Bằng chứng: mỗi lựa chọn nhận chữ nào (đã lần theo chip thật)
+
+Test mới `apps/web/src/features/home/situation/situationContent.test.tsx` dựng chip thật (`SituationChip`), bấm từng lựa chọn, đọc ba câu trang hiện ra (tiêu đề, cảnh, việc làm) và so với bảng viết tay trong test (không lấy từ code đang test) và với chữ trong `copy_registry.json`. Kiểm:
+
+- đúng 4 lựa chọn, đúng nhãn, đúng thứ tự;
+- mỗi lựa chọn, ở hai ngày liên tiếp, ra đúng hai chuyện của nó, từng câu khớp registry, cùng ngày ra cùng chuyện, hai ngày ra hai chuyện khác nhau;
+- không chuyện nào dùng chung cho hai lựa chọn;
+- không lựa chọn nào hiện chữ "đi học", không có lựa chọn nào mang mã `in_school`/`student`, registry chưa có `web.chip.situation.in_school`.
+
+Đối chứng âm (đỏ rồi hoàn tác): đổi tiêu đề một chuyện của "Tiền đang eo hẹp" sang chữ chuyện gia đình thì ca của lựa chọn đó đỏ; thêm lựa chọn "Đang đi học" vào danh sách thì hai ca (danh sách nhãn, ca "không có Đang đi học") đỏ.
+
+### 3.2 "Đang đi học": nội dung thiếu thật, đã có bản nháp riêng
+
+Kế hoạch 7 tuần và #704/#705 không có nhóm này (#704 chỉ nói tìm việc và vừa học vừa làm). Cụm "đang đi học" xuất hiện trong dữ liệu người giả (`qa/personas/*`), trong mô tả cha #706, và trong một câu đã duyệt của tính năng khác: `opener.v1.context.student.label` ("Mình đang đi học", Codex duyệt 10.12). Câu đó thuộc tính năng mở lời khi chưa có người để hỏi, không phải kho chuyện của chip, nên không dùng lại. Không có chuyện nào để chip hiện cho nhóm này, nên không có lựa chọn trong code và gói **không thêm** lựa chọn, không suy ra hoàn cảnh người dùng.
+
+Để việc không treo, đã thêm bản nháp **pending** ở `docs/content/2026-12-12-situation-chip-study-draft.md` (+ `.json`): 1 nhãn đề xuất ("Đang đi học", mã `in_school`) và 2 chuyện (bài dồn trước tuần thi; bản nháp bài nhóm gần hạn). Chưa vào `copy_registry.json` (PR #1145 đang giữ file), chưa vào code, không hiện cho ai. Test `apps/api/tests/content/test_situation_chip_study_draft.py` cùng kiểu #1133/#1134: field gate của Daily, không đoán trường/điểm/tiền/gia đình, không câu của privacy/crisis/safety, không trùng chữ hay id trong registry, ghép vào registry vẫn hợp lệ, chưa nối vào tag hay bộ chọn nào, bảng md khớp json. Còn lại: Codex duyệt chữ (R15), nhập kho sau #1145, rồi một PR thêm lựa chọn vào code và chạy lại bằng chứng 360/390 (test mới ở 3.1 phải được đổi cùng PR đó, vì nó đang giữ "4 lựa chọn").
 
 Một điểm nội dung cần người phụ trách nội dung xác nhận (không tự sửa ở đây): #705 AC2 đòi chuyện về nhà có "dòng lối lui"; chip chỉ hiện `scene` và `action` của hai chuyện gia đình, không hiện dòng lối lui nào (chưa kiểm xem kho có sẵn dòng đó cho 2 bundle này). Phần #705 còn lại do #1123 theo dõi.
 
@@ -91,11 +108,20 @@ Ranh giới với US-03: Context Dial và lens (US-03 AC22, AC23) là cơ chế 
 | Chữ | Có trong repo? | Biên nhận owner | Ghi chú |
 |---|---|---|---|
 | 6 nhãn chip + 24 câu chuyện (loại `reading`) | Có, `approved` bởi `codex`, 2026-12-08 | Không cần theo R2 (chữ đọc, không privacy/consent/crisis); Codex duyệt theo luật hiện hành | Giữ R15 (tiếng Việt đời thường) do Codex chấm |
-| Câu thông báo cho người dùng ở chỗ chip ("chọn này chỉ ở trên máy, tắt trang là mất…") | **Không có.** Không có mục `privacy.*` nào cho chip; chip không có dòng thông báo trong UI | **Không có biên nhận** | Chờ owner theo R2 loại 3: viết hoặc duyệt câu. Gói không tự viết |
-| Câu trong trang `/privacy` về chip | **Không có** | **Không có biên nhận** | Chờ owner theo R2 loại 3 |
+| Câu thông báo cho người dùng ở chỗ chip ("chọn này chỉ ở trên máy, tắt trang là mất…") | **Không có.** Không có mục `privacy.*` nào cho chip; chip không có dòng thông báo trong UI | **Không có biên nhận** | Chờ owner theo R2 loại 3: duyệt, sửa hoặc bỏ. Bản nháp pending ở 4.2, không phải chữ đã duyệt |
+| Câu trong trang `/privacy` về chip | **Không có** (chỉ có bản nháp 4.2) | **Không có biên nhận** | Chờ owner theo R2 loại 3 |
 | Lệnh bật cờ | Không có | **Không có biên nhận** | Chờ owner theo R2 (phát hành là loại 2) |
 
 Vì thiếu hai biên nhận trên, **cờ tiếp tục `false`**. Gói không thêm endpoint, không thêm thu dữ liệu, không đưa chip lên server.
+
+### 4.2 Bản nháp chờ owner (pending, không phải chữ đã duyệt)
+
+Hai câu dưới đây chỉ là đề xuất để owner sửa, duyệt hoặc bỏ (R2 loại 3). Chưa nằm trong code, registry hay app; không ai được dùng trước khi owner ghi duyệt. Viết theo R15 (đời thường, ngắn, không giải thích kỹ thuật):
+
+- **Thông báo ngay dưới chip (pending):** "Lựa chọn này chỉ nằm trên máy bạn khi trang đang mở. Lá không lưu và không gửi đi đâu."
+- **Câu trong trang `/privacy` (pending):** "Mục Mình đang… chỉ để chọn một câu chuyện gần với bạn hơn. Lựa chọn của bạn ở lại trên máy lúc trang đang mở, không được lưu và không gửi tới Lá hay bên nào khác. Đóng hoặc tải lại trang là mất."
+
+Biên nhận còn thiếu, đúng tên: **một bản ghi duyệt của owner (người duyệt `owner`, trạng thái `approved`, ngày, digest đúng từng câu) cho hai câu trên hoặc bản owner sửa, loại `privacy` trong registry; cộng một lệnh bật của owner** (một PR đổi `flag.ts`, phát hành theo R2 loại 2). Nếu owner quyết không cần thông báo cho chip chỉ-trên-máy, cần ghi quyết định đó bằng chữ của owner; gói không tự suy ra.
 
 Có cần câu thông báo không là chuyện của owner. Căn cứ để owner quyết (nghiên cứu, không phải đánh giá pháp lý): hoàn cảnh như tiền và gia đình có thể thuộc nhóm đời sống riêng tư (Nghị định 356/2025/NĐ-CP Điều 4(1)(c), văn bản không nêu rõ các hoàn cảnh này); chip xử lý trên máy, không thu về, nhưng "xử lý" theo Luật 91/2025/QH15 Điều 2(6) gồm cả xử lý chỉ trên máy.
 
@@ -121,7 +147,7 @@ Nguồn đã mở trong lần này (12.12.2026):
 
 | Nguồn | Nói gì về chip | Việc |
 |---|---|---|
-| `docs/legal/store-privacy-data-map.md` | **Chưa có dòng nào cho chip.** Mục "Runtime posture" và phần Apple/Google không đổi vì chip không thu thập; nhưng data map ghi từng tính năng chỉ-trên-máy (mood #674, bộ nhớ Lá W1) và chip chưa được ghi | Chưa sửa data map ở PR này (file dài, dùng chung nhiều việc, cần vòng review riêng): việc còn lại, thêm một mục "Situation chip delta (#706/#1122)" với nội dung mục 6 này. Hiện không có câu nào trong data map sai vì chip tắt |
+| `docs/legal/store-privacy-data-map.md` | Đã thêm mục cuối "Situation chip delta — #706/#1122": từng trường (lựa chọn, chuyện hiện ra, ngày ghi chú), nơi tồn tại (RAM của trang), mục đích, lưu giữ, xoá, cái gì không bao giờ rời máy, và test/đo nào chứng minh từng ý; nêu rõ khoảng trống (native, thông báo chưa duyệt) | Đã làm ở PR này. Mục cũ không đổi |
 | Apple App Privacy / Google Data Safety | Không thêm dữ liệu khai báo | Không đổi; xét lại nếu chip gửi hay lưu gì |
 | Trang `/privacy` trong app | Không nhắc chip | Chờ owner theo R2 (mục 4) |
 | Chính sách quyền riêng tư (docs/legal) | Không nhắc chip | Cùng việc trên |
@@ -134,10 +160,9 @@ Nguồn đã mở trong lần này (12.12.2026):
 |---|---|---|
 | Câu thông báo và câu `/privacy` cho chip | Owner (R2 loại 3) | Chờ owner theo R2 |
 | Lệnh bật và phát hành | Owner (R2 loại 2) | Chờ owner theo R2 |
-| Có thêm lựa chọn "Đang đi học" hay không | Owner quyết; nội dung do việc riêng | Chưa có nguồn |
+| Có thêm lựa chọn "Đang đi học" hay không | Owner quyết; Codex duyệt chữ nháp (R15) rồi nhập kho sau #1145 | Bản nháp pending ở mục 3.2; chưa duyệt, chưa vào code |
 | Xác nhận "dòng lối lui" cho 2 chuyện gia đình (#705 AC2) | Người phụ trách nội dung / #1123 | Chưa kiểm |
-| Mục "Situation chip delta" trong data map | Một PR riêng sau gói này | Mục 6 |
 | Test khớp danh sách dấu trong spec với `situations.ts` | Một PR riêng | Cần chỉnh tsconfig |
 | Bằng chứng native (MASVS/MASTG) cho chip | Trước khi bật trên app native | Chưa có biên nhận |
 
-AC/DoD chưa hoàn tất của #1122: AC3 (thiếu biên nhận owner, đúng thiết kế: cờ OFF) và phần dữ liệu `Đang đi học` của AC2; AC4 hoàn tất cho gói ghim và đối soát, còn mục data map ở bảng trên.
+AC/DoD chưa hoàn tất của #1122: AC3 (thiếu biên nhận owner cho thông báo/privacy và lệnh bật, đúng thiết kế: cờ OFF; có bản nháp pending ở mục 4.2) và phần duyệt chữ của "Đang đi học" trong AC2 (nội dung nháp đã có, chưa duyệt, chưa vào code; phần "mỗi lựa chọn nhận chữ nào" của AC2 đã có test). AC4 hoàn tất cho gói ghim, đối soát và data map; còn bằng chứng native trước khi bật trên app native. Mục 2.1 trên vẫn đúng ở head này.

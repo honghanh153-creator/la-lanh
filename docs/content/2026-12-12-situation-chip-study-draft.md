@@ -1,0 +1,24 @@
+# Nội dung cho lựa chọn "Đang đi học" của chip "Mình đang…": bản nháp (#1122, cha #706)
+
+Trạng thái: **pending**, chưa vào `copy_registry.json` (PR #1145 đang giữ file đó), chưa có trong code của chip. Cờ chip vẫn tắt. Nguồn dữ liệu: `2026-12-12-situation-chip-study-draft.json`; test: `apps/api/tests/content/test_situation_chip_study_draft.py`.
+
+Vì sao có file này: chip hiện có 4 lựa chọn (tìm việc, vừa học vừa làm, tiền eo hẹp, áp lực gia đình). #706 nhắc "Mình đang đi học", nhưng không kho câu nào có nhóm này. Câu "Mình đang đi học" đã duyệt (`opener.v1.context.student.label`) thuộc tính năng khác (câu mở lời khi chưa có người để hỏi), không phải kho chuyện, nên không dùng lại. Cảnh viết theo tình huống ("Khi ..."), không đoán trường, điểm, học phí hay chuyện đã xảy ra. Không câu nào bắt buộc; "Bỏ chọn" là nút sẵn có của chip.
+
+Nhãn đề xuất cho lựa chọn mới (mã `in_school`):
+
+| ID | Nhãn |
+|---|---|
+| `web.chip.situation.in_school` | Đang đi học |
+
+Hai chuyện đề xuất (cùng dạng với 2 chuyện của mỗi lựa chọn khác):
+
+| ID bộ | Tình huống | Tiêu đề | Cảnh | Việc làm (nhóm hình) |
+|---|---|---|---|---|
+| `daily.bundle.too-many-open-loops.14` | bài dồn trước tuần thi | Khi bài tập dở nhiều trước tuần thi. | Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước. | Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau. (study_work) |
+| `daily.bundle.perfect-before-start.14` | bản nháp bài nhóm gần hạn | Khi bản nháp bài nhóm đủ ý mà chưa gửi. | Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày. | Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần. (connection) |
+
+## Khi duyệt và nhập kho
+
+- Duyệt do Codex theo luật hiện hành (chữ đọc, R15 tiếng Việt đời thường). Không câu nào thuộc privacy, consent, crisis hay safety.
+- Nhập kho: 7 mục (1 nhãn `web.chip.situation.in_school` và 6 câu `daily.bundle.<issue>.14.{headline,scene,action}`) ở trạng thái pending trong `copy_registry.json`, tag việc thường trong `normal_action_tags.json`, sau khi PR #1145 gộp, dưới claim riêng.
+- Chỉ sau khi duyệt mới thêm lựa chọn vào code của chip (`situations.ts`, kiểu `Situation`), cập nhật test đếm "4 lựa chọn, 8 chuyện" và chạy lại bằng chứng 360/390. Chưa làm ở PR này.
