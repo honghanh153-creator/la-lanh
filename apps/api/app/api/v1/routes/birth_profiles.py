@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.domains.astro.models import DateOnlySunResult, NatalChart
+from app.domains.astro.models import DateOnlySunResult, NatalChart, TimePrecision
 from app.domains.birth.errors import BirthDomainError, ChartEngineUnavailable
 from app.domains.birth.models import ApproxWindow, BirthReveal, BirthSupplementState, BirthTimeMode
 from app.domains.birth.service import BirthChartService
@@ -166,6 +166,25 @@ def _birth_service(request: Request) -> BirthChartService:
     return cast(BirthChartService, service)
 
 
+def _public_chart(chart: NatalChart | None) -> NatalChart | None:
+    """Houses and angles leave the API only for an exact birth time (US-06 AC06/AC13, US-07 AC06).
+
+    An approximate chart is calculated at the middle of its window, so its ascendant and houses
+    are values the birth time cannot support. The stored snapshot is kept as is (replay); only
+    the response drops them, as ``chart_for_config`` already does on read (#1116).
+    """
+
+    if chart is None or chart.time_precision is TimePrecision.EXACT:
+        return chart
+    if chart.houses is None and chart.angles is None:
+        return chart
+    return chart.model_copy(update={"houses": None, "angles": None})
+
+
+def _public_calculation(result: DateOnlySunResult | NatalChart) -> DateOnlySunResult | NatalChart:
+    return result if isinstance(result, DateOnlySunResult) else _public_chart(result) or result
+
+
 def _response(reveal: BirthReveal) -> BirthRevealResponse:
     return BirthRevealResponse(
         profile_id=reveal.profile_id,
@@ -174,7 +193,7 @@ def _response(reveal: BirthReveal) -> BirthRevealResponse:
         calculation_kind=(
             "date_only_sun" if isinstance(reveal.result, DateOnlySunResult) else "natal_chart"
         ),
-        calculation=reveal.result,
+        calculation=_public_calculation(reveal.result),
         created_at=reveal.created_at,
         resumed=reveal.resumed,
         profile_revision=reveal.profile_revision,
@@ -336,7 +355,7 @@ async def add_birth_supplement(
         time_precision=result.time_precision,
         place_display_name=result.place_display_name,
         timezone_id=result.timezone_id,
-        chart=result.chart,
+        chart=_public_chart(result.chart),
     )
 
 

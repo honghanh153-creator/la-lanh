@@ -5,6 +5,7 @@ from datetime import date
 from hashlib import sha256
 
 from app.domains.astro.aspects import ASPECTS, transit_orb_limit
+from app.domains.astro.birth_window import NIGHT_HALF_WIDTH_DAYS, window_half_width_days
 from app.domains.astro.models import (
     Aspect,
     BodyName,
@@ -144,8 +145,10 @@ def normalized_vietnamese_word_count(text: str) -> int:
     return _normalized_vietnamese_word_count(text)
 
 
-# Every approximate window is shorter than a day, so a placement is time-stable when the planet
-# cannot reach a sign boundary within half a day either way. The midpoint speed does not bound
+# A daytime approximate window is shorter than a day, so a placement is time-stable when the planet
+# cannot reach a sign boundary within half a day either way; the night window (and any midpoint
+# that is not a daytime one) is wider than that and is bounded over its own width instead
+# (``astro.birth_window``, #1116). The midpoint speed does not bound
 # motion across the window (it is ~0 at a station, while the planet still moves as it turns), so
 # the bound is each body's maximum geocentric |speed| in degrees/day over any date, with a margin.
 # Displacement over the window is at most that maximum times half the window, at stations too.
@@ -167,24 +170,36 @@ _MAX_SPEED_DEG_PER_DAY: dict[BodyName, float] = {
 }
 
 
-def _sign_is_time_stable(body: BodyName, degree_in_sign: float) -> bool:
+def _sign_is_time_stable(
+    body: BodyName, degree_in_sign: float, half_window_days: float = _HALF_WINDOW_DAYS
+) -> bool:
     max_speed = _MAX_SPEED_DEG_PER_DAY.get(body)
     if max_speed is None:
         return False
-    margin = max_speed * _HALF_WINDOW_DAYS * _SPEED_MARGIN
+    margin = max_speed * half_window_days * _SPEED_MARGIN
     return margin < degree_in_sign < 30.0 - margin
 
 
-def time_stable_bodies(chart: NatalChart) -> frozenset[BodyName]:
+def time_stable_bodies(
+    chart: NatalChart, *, birth_timezone: str | None = None
+) -> frozenset[BodyName]:
     """Bodies whose sign holds across the whole birth-time window; never the Moon.
 
-    The synthesis and the Explore tiles both read from this one set (#143 E4)."""
+    The synthesis and the Explore tiles both read from this one set (#143 E4). An approximate
+    chart whose midpoint is not a daytime window midpoint in the birthplace zone is the night
+    window, wider than a day: its bodies are bounded over that width (#1116)."""
 
+    half_window = _HALF_WINDOW_DAYS
+    if (
+        chart.time_precision is TimePrecision.APPROXIMATE
+        and window_half_width_days(chart.julian_day_ut, birth_timezone) > half_window
+    ):
+        half_window = NIGHT_HALF_WIDTH_DAYS
     return frozenset(
         position.body
         for position in chart.bodies
         if position.body is not BodyName.MOON
-        and _sign_is_time_stable(position.body, position.degree_in_sign)
+        and _sign_is_time_stable(position.body, position.degree_in_sign, half_window)
     )
 
 
