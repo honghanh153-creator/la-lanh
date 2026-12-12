@@ -37,6 +37,7 @@ from app.domains.readings.week_note import (
     day_factor_keys,
     local_date_of,
     precision_of,
+    week_claim_kinds,
     week_days,
     week_index,
     week_seed,
@@ -88,12 +89,14 @@ def _contact(transit: str, kind: str, natal: str) -> TransitToNatalContact:
 def _fake_sky(
     contacts_for: Callable[[date], tuple[TransitToNatalContact, ...]],
 ) -> SkyReader:
-    def transit_to_natal(_chart: NatalChart, instant: datetime) -> TransitToNatalSnapshot:
+    def transit_to_natal(chart: NatalChart, instant: datetime) -> TransitToNatalSnapshot:
         return TransitToNatalSnapshot.model_construct(
             observed_at=instant,
             contacts=contacts_for(instant.date()),
             orb_policy_version="transit-orbs-v1",
             provenance=_engine().provenance,
+            config=chart.config,
+            config_hash=chart.config_hash,
         )
 
     return SkyReader(transit_to_natal, _engine().transiting_positions)
@@ -150,7 +153,12 @@ def test_precision_maps_stored_labels_in_one_place() -> None:
     )
     assert precision_of(_date_only()) is WeekPrecision.DATE_ONLY
     # No precision may use another precision's kind of factor.
-    assert allowed_factor_kinds(WeekPrecision.EXACT) == {FactorKind.TRANSIT}
+    # The day of an exact chart may also use a natal placement (the Daily does, 1114 review).
+    assert allowed_factor_kinds(WeekPrecision.EXACT) == {
+        FactorKind.TRANSIT,
+        FactorKind.NATAL_STABLE,
+    }
+    assert week_claim_kinds(WeekPrecision.EXACT) == {FactorKind.TRANSIT}
     assert allowed_factor_kinds(WeekPrecision.APPROX) == {FactorKind.NATAL_STABLE}
     assert allowed_factor_kinds(WeekPrecision.DATE_ONLY) == {FactorKind.SKY}
 
@@ -271,3 +279,73 @@ def test_claims_only_cite_listed_factors_and_carry_no_personal_values() -> None:
     blob = repr(note)
     for forbidden in ("1990", "12:00", "10.8", "106.7"):
         assert forbidden not in blob
+
+
+def _snapshot(chart: NatalChart, *contacts: TransitToNatalContact) -> TransitToNatalSnapshot:
+    return _fake_sky(lambda _day: contacts).transit_to_natal(
+        chart, datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+    )
+
+
+def test_a_week_never_claims_a_contact_the_daily_cannot_use() -> None:
+    """Negative control for contract 3.3 (1114 review r1): Saturn square natal Neptune lasts
+    five days, but the Daily takes transit targets from the personal bodies only, so no Daily
+    can use it. It was a weekly claim before eligibility came from the planner of the Daily."""
+
+    saturn_neptune = _contact("saturn", "square", "neptune")
+    first_five = set(week_days(WEEK)[:5])
+    contacts = (saturn_neptune, _contact("saturn", "square", "sun"))
+    sky = _fake_sky(lambda day: contacts if day in first_five else ())
+    note = _build(_chart(), sky)
+    assert [f.ref for f in note.factors] == ["transit:saturn:square:sun"]
+    for day in week_days(WEEK):
+        refs = {k.ref for k in day_factor_keys(_chart(), day, sky, date_only_sky_from=None)}
+        assert "transit:saturn:square:neptune" not in refs
+    only_outer = _fake_sky(lambda day: (saturn_neptune,) if day in first_five else ())
+    assert _build(_chart(), only_outer).state is WeekState.INSUFFICIENT
+
+
+def test_day_keys_follow_what_the_real_daily_planner_accepts() -> None:
+    """Compare through the real Daily caller (ReadingPlanner.plan, DAILY_NOTE), not a copy."""
+
+    from app.domains.readings.models import FactorSource, ReadingPurpose
+    from app.domains.readings.planner import ReadingPlanner
+
+    chart = _chart()
+    weak = _contact("venus", "trine", "moon").model_copy(update={"orb": 7.5})
+    contacts = (
+        _contact("saturn", "square", "neptune"),
+        _contact("pluto", "trine", "jupiter"),
+        _contact("saturn", "square", "sun"),
+        _contact("jupiter", "trine", "venus"),
+        weak,
+    )
+    sky = _fake_sky(lambda _day: contacts)
+    snapshot = _snapshot(chart, *contacts)
+    keys = {k.ref for k in day_factor_keys(chart, WEEK, sky, date_only_sky_from=None)}
+    transit_keys = {r for r in keys if r.startswith("transit:")}
+    assert transit_keys == {"transit:saturn:square:sun", "transit:jupiter:trine:venus"}
+    plan = ReadingPlanner().plan(
+        chart,
+        purpose=ReadingPurpose.DAILY_NOTE,
+        transits=snapshot,
+        editorial_seed=WEEK.isoformat(),
+    )
+    served = [f for f in plan.factors if f.source is FactorSource.TRANSIT]
+    for factor in served:
+        _, body, kind, _, natal = factor.id.split(":")[:5]
+        assert f"transit:{body}:{kind}:{natal}" in transit_keys
+    assert not any(":neptune:" in f.id or ":jupiter:natal:jupiter" in f.id for f in served)
+
+
+def test_an_exact_time_day_may_use_natal_placements_without_a_c1_contradiction() -> None:
+    from app.domains.readings.week_consistency import contradictions, day_view
+
+    sky = _fake_sky(lambda _day: (_contact("saturn", "square", "sun"),))
+    note = _build(_chart(), sky)
+    view = day_view(_chart(), WEEK, sky, date_only_sky_from=None)
+    assert any(k.kind is FactorKind.NATAL_STABLE for k in view.factors)
+    universe = frozenset(k.ref for k in view.factors) | {f.ref for f in note.factors}
+    assert "C1" not in contradictions(note, view, universe)
+    # The week still speaks only of the sky's contacts; a placement is not a weekly claim.
+    assert all(f.kind is FactorKind.TRANSIT for f in note.factors)

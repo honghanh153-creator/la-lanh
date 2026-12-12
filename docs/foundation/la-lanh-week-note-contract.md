@@ -71,7 +71,7 @@ Hai chiều chặn: Note ngày không phụ thuộc bản tuần để sinh (kh�
 
 > Kiểm lại khi làm #1114: có đúng một nơi trả lời "tập factor ngày D được phép dùng" để cả hai bên gọi chung không. Nếu chưa có thì tách ra một hàm dùng chung, không sao chép logic.
 >
-> Kết quả kiểm (#1114): **chưa có**. Daily dựng factor trong `ReadingPlanner` và `application.py`, không có hàm trả "tập factor ngày D được dùng". #1114 thêm `day_factor_keys` trong `week_note.py` làm nơi đó cho **Note Tuần** và bộ kiểm; Daily **chưa gọi** hàm này. Việc để Daily gọi chung là thay đổi hành vi Daily, ngoài phạm vi #1114, nên còn mở: ma trận kiểm hàm này chứ chưa kiểm bản Daily đã phục vụ.
+> Kết quả kiểm (#1114, sửa theo review vòng 1): trước đó **chưa có** nơi trả lời chung. Nay `day_factor_keys` trong `week_note.py` lấy eligibility từ đúng `ReadingPlanner` mà Daily dùng (`daily_transit_pool`, `daily_natal_placements`) và từ `local_day_sky_contacts` dùng chung với `application.py`; tuần không tự quyết lại. Daily **không đổi hành vi** (hai hàm công khai mới chỉ bọc các hàm đã có; test Daily cũ giữ nguyên). Ma trận so qua nguồn này; **chưa** so toàn đường Daily đã phục vụ (renderer, fallback, bản đã lưu). Quyết định kiến trúc: [docs/decisions/2026-12-12-note-tuan-dung-lai-tat-dinh.md](../decisions/2026-12-12-note-tuan-dung-lai-tat-dinh.md). Kiểm G8: [docs/legal/2026-12-12-week-note-api-g8-review.md](../legal/2026-12-12-week-note-api-g8-review.md).
 
 ## 4. Mức chắc
 

@@ -1,6 +1,6 @@
 """Week-versus-day matrix (matrix doc §2-§4, #1114 AC2): manifest, checks and a machine report.
 
-    uv run python -m scripts.week_matrix --write-manifest   # freeze the 40-unit manifest
+    uv run python -m scripts.week_matrix --write-manifest   # freeze the v2 manifest (v1 is kept)
     uv run python -m scripts.week_matrix --sha <HEAD>       # run on the real builders, print JSON
 
 The manifest is deterministic from the fixed seed ``week-matrix-v1`` and is committed before the
@@ -19,11 +19,12 @@ import dataclasses
 import json
 import sys
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import ChartInput, DateOnlySunResult, NatalChart, TimePrecision
@@ -34,6 +35,7 @@ from app.domains.readings.week_consistency import (
     week_universe,
 )
 from app.domains.readings.week_note import (
+    WEEK_TIMEZONE,
     FactorKey,
     FactorKind,
     SkyReader,
@@ -45,12 +47,23 @@ from app.domains.readings.week_note import (
     WeekState,
     build_week,
     current_versions,
+    week_days,
 )
 
 SEED = "week-matrix-v1"
 UNITS = 40
 TIER_COUNTS = (("exact", 16), ("approx", 12), ("date_only", 12))
-MANIFEST_PATH = Path(__file__).parent / "fixtures" / "week_matrix_v1_manifest.json"
+MANIFEST_V1_PATH = Path(__file__).parent / "fixtures" / "week_matrix_v1_manifest.json"
+MANIFEST_PATH = Path(__file__).parent / "fixtures" / "week_matrix_v2_manifest.json"
+# Reserves by tier (matrix 4): enough for every designed or undesigned insufficient unit.
+RESERVE_COUNTS = (("exact", 3), ("approx", 3), ("date_only", 6))
+# Two exact units are built twice, under two week_catalog_version values (matrix 2.2).
+VERSION_CHANGE_UNITS = ("U00", "U01")
+NEXT_CATALOG_VERSION = "week-catalog-v1-synthetic"
+SKY_EVENT_MIN_UNITS = 6
+SKY_EVENT_MIN_NON_EXACT = 2
+MIN_PASSING_PAIRS = 200
+MAX_UNDESIGNED_INSUFFICIENT_RATE = 0.10
 # The Daily reads the date-only sky only from a configured date; the matrix turns it on from the
 # start of 2026 so date-only units can have factors at all. Recorded in the report.
 DATE_ONLY_SKY_FROM = date(2026, 1, 1)
@@ -97,44 +110,83 @@ def _h(*parts: object) -> int:
     )
 
 
-def build_manifest() -> dict[str, object]:
-    units: list[dict[str, object]] = []
+def _unit(
+    index: int, tier: str, k: int, count: int, *, cusp: bool, designed: bool
+) -> dict[str, Any]:
+    sign_no = k % 12
+    offset = 0 if cusp else 6 + _h(index, "offset") % 15
+    month, day = SIGN_STARTS[sign_no]
+    year = 1970 + _h(index, "year") % 30
+    birth = date(year, month, day) + timedelta(days=offset)
+    weeks = FIRST_WEEK + timedelta(days=7 * (_h(index, "week") % 52))
+    if index in CROSSING_UNITS:
+        weeks = CROSSING_WEEKS[CROSSING_UNITS.index(index)]
+    middle = sorted({1 + _h(index, "mid", n) % 5 for n in range(40)}, key=lambda v: _h(index, v))[
+        :3
+    ]
+    return {
+        "unit": f"U{index:02d}",
+        "tier": tier,
+        "sun_sign": SIGNS[sign_no],
+        "birth_date": birth.isoformat(),
+        "birth_hour": _h(index, "hour") % 24,
+        "place": _h(index, "place") % len(PLACES),
+        "week_start": weeks.isoformat(),
+        "day_offsets": sorted([0, 6, *middle]),
+        "cusp": cusp,
+        "designed_insufficient": designed,
+    }
+
+
+def build_units() -> list[dict[str, Any]]:
+    """The 40 units of week-matrix-v1, byte for byte the same in every manifest version."""
+
+    units: list[dict[str, Any]] = []
     index = 0
     for tier, count in TIER_COUNTS:
         for k in range(count):
-            sign_no = k % 12
             cusp = tier == "date_only" and k >= count - 3
-            offset = 0 if cusp else 6 + _h(index, "offset") % 15
-            month, day = SIGN_STARTS[sign_no]
-            year = 1970 + _h(index, "year") % 30
-            birth = date(year, month, day) + timedelta(days=offset)
-            weeks = FIRST_WEEK + timedelta(days=7 * (_h(index, "week") % 52))
-            if index in CROSSING_UNITS:
-                weeks = CROSSING_WEEKS[CROSSING_UNITS.index(index)]
-            middle = sorted(
-                {1 + _h(index, "mid", n) % 5 for n in range(40)}, key=lambda v: _h(index, v)
-            )[:3]
-            units.append(
-                {
-                    "unit": f"U{index:02d}",
-                    "tier": tier,
-                    "sun_sign": SIGNS[sign_no],
-                    "birth_date": birth.isoformat(),
-                    "birth_hour": _h(index, "hour") % 24,
-                    "place": _h(index, "place") % len(PLACES),
-                    "week_start": weeks.isoformat(),
-                    "day_offsets": sorted([0, 6, *middle]),
-                    "cusp": cusp,
-                    "designed_insufficient": cusp and k >= count - 2,
-                }
-            )
+            units.append(_unit(index, tier, k, count, cusp=cusp, designed=cusp and k >= count - 2))
             index += 1
+    return units
+
+
+def build_reserves() -> list[dict[str, Any]]:
+    """Reserve units fixed in the manifest before any run (matrix 4): same tier as the unit
+    they replace, in this order, never picked after seeing a result. None is a cusp unit."""
+
+    reserves: list[dict[str, Any]] = []
+    index = UNITS
+    for tier, count in RESERVE_COUNTS:
+        for k in range(count):
+            reserves.append(_unit(index, tier, k + 3, count, cusp=False, designed=False))
+            index += 1
+    return reserves
+
+
+def _manifest_v1() -> dict[str, object]:
+    units = build_units()
     pairs = sum(len(cast(list[int], u["day_offsets"])) for u in units)
     return {"seed": SEED, "units": units, "pairs": pairs}
 
 
+def build_manifest() -> dict[str, object]:
+    """week-matrix-v2: the v1 units unchanged, plus predetermined reserves and the units that
+    run through a week_catalog_version change. v1 stays committed beside it (matrix 2.4)."""
+
+    manifest = _manifest_v1()
+    manifest["manifest_version"] = "week-matrix-v2"
+    manifest["reserves"] = build_reserves()
+    manifest["version_change_units"] = list(VERSION_CHANGE_UNITS)
+    return manifest
+
+
 def manifest_bytes() -> bytes:
     return (json.dumps(build_manifest(), indent=1, sort_keys=True) + "\n").encode()
+
+
+def manifest_v1_bytes() -> bytes:
+    return (json.dumps(_manifest_v1(), indent=1, sort_keys=True) + "\n").encode()
 
 
 @dataclass(frozen=True)
@@ -228,82 +280,230 @@ def _week_with(base: WeekNote, ref: str, tone: Tone, *, listed: bool = True) -> 
     )
 
 
+def has_sky_event(sky: SkyReader, week_start: date) -> bool:
+    """An ingress or a change of retrograde direction of a non-lunar body during the week, read
+    from the engine's public positions at local noon of each day (matrix 2.2)."""
+
+    zone = ZoneInfo(WEEK_TIMEZONE)
+    previous: dict[str, tuple[str, bool]] = {}
+    for day in week_days(week_start):
+        for position in sky.positions(datetime.combine(day, time(12, 0), tzinfo=zone)):
+            if position.body.value == "moon":
+                continue
+            now = (position.sign.value, position.retrograde)
+            if previous.get(position.body.value, now) != now:
+                return True
+            previous[position.body.value] = now
+    return False
+
+
+@dataclass
+class UnitResult:
+    unit: str
+    tier: str
+    state: str
+    designed_insufficient: bool
+    pairs: int
+    failed_pairs: list[dict[str, object]]
+    per_class: dict[str, int]
+    replay_mismatch: bool
+    sky_event: bool
+    version_change_ok: bool | None
+    sample: tuple[WeekNote, DayView]
+
+
+def _evaluate_unit(
+    engine: NatalChartEngine, sky: SkyReader, unit: dict[str, object], *, versions: bool
+) -> UnitResult:
+    profile = _profile(engine, unit)
+    kwargs = {
+        "chart_snapshot_id": UUID(int=0x2000 + int(profile.unit[1:])),
+        "owner_scope": profile.owner,
+        "local_date": profile.week_start,
+        "sky": sky,
+        "variety_key": VARIETY_KEY,
+        "date_only_sky_from": DATE_ONLY_SKY_FROM,
+    }
+    week = build_week(profile.chart, **kwargs)  # type: ignore[arg-type]
+    mismatch = repr(build_week(profile.chart, **kwargs)) != repr(week)  # type: ignore[arg-type]
+    universe = week_universe(
+        profile.chart, profile.week_start, sky, date_only_sky_from=DATE_ONLY_SKY_FROM
+    )
+    per_class = {f"C{n}": 0 for n in range(1, 7)}
+    failed: list[dict[str, object]] = []
+    sample: tuple[WeekNote, DayView] | None = None
+    for day in profile.days:
+        view = day_view(profile.chart, day, sky, date_only_sky_from=DATE_ONLY_SKY_FROM)
+        names = contradictions(week, view, universe)
+        sample = sample or (week, view)
+        for name in names:
+            per_class[name] += 1
+        if names:
+            failed.append({"unit": profile.unit, "day": day.isoformat(), "classes": names})
+    version_ok: bool | None = None
+    if versions:
+        # The same week built again under a new week_catalog_version: each version replays
+        # identically, the factor set is the same, and the pair still passes C1-C6 (6.1).
+        later = build_week(profile.chart, **kwargs, catalog_version=NEXT_CATALOG_VERSION)  # type: ignore[arg-type]
+        again = build_week(profile.chart, **kwargs, catalog_version=NEXT_CATALOG_VERSION)  # type: ignore[arg-type]
+        version_ok = (
+            repr(later) == repr(again)
+            and later.versions.week_catalog == NEXT_CATALOG_VERSION
+            and week.versions.week_catalog != later.versions.week_catalog
+            and {f.ref for f in later.factors} <= universe
+            and all(
+                not contradictions(
+                    later,
+                    day_view(profile.chart, d, sky, date_only_sky_from=DATE_ONLY_SKY_FROM),
+                    universe,
+                )
+                for d in profile.days
+            )
+        )
+    if sample is None:
+        raise SystemExit("unit has no day")
+    return UnitResult(
+        unit=profile.unit,
+        tier=profile.tier,
+        state=week.state.value,
+        designed_insufficient=bool(unit["designed_insufficient"]),
+        pairs=len(profile.days),
+        failed_pairs=failed,
+        per_class=per_class,
+        replay_mismatch=mismatch,
+        sky_event=has_sky_event(sky, profile.week_start),
+        version_change_ok=version_ok,
+        sample=sample,
+    )
+
+
+def _manifest_structure(manifest: dict[str, Any]) -> dict[str, object]:
+    """Coverage rules of matrix 2.2 that the manifest states by itself, checked on every run."""
+
+    units = manifest["units"]
+    starts = [date.fromisoformat(u["week_start"]) for u in units]
+    signs = {sign: sum(1 for u in units if u["sun_sign"] == sign) for sign in SIGNS}
+    crossing = [s for s in starts if s.month != (s + timedelta(days=6)).month]
+    return {
+        "signs_min_3_each": all(count >= 3 for count in signs.values()),
+        "weeks_crossing_month_or_year": len(crossing),
+        "crossing_year_week": any(s.year != (s + timedelta(days=6)).year for s in starts),
+        "cusp_date_only_units": sum(1 for u in units if u["tier"] == "date_only" and u["cusp"]),
+        "designed_insufficient_units": sum(1 for u in units if u["designed_insufficient"]),
+        "ok": (
+            all(count >= 3 for count in signs.values())
+            and len(crossing) >= 4
+            and any(s.year != (s + timedelta(days=6)).year for s in starts)
+            and sum(1 for u in units if u["tier"] == "date_only" and u["cusp"]) >= 3
+            and sum(1 for u in units if u["designed_insufficient"]) >= 2
+        ),
+    }
+
+
 def run(sha: str) -> dict[str, object]:
     engine = NatalChartEngine()
     sky = SkyReader(engine.calculate_transit_to_natal, engine.transiting_positions)
     manifest = json.loads(MANIFEST_PATH.read_text())
-    if MANIFEST_PATH.read_bytes() != manifest_bytes():
+    if (
+        MANIFEST_PATH.read_bytes() != manifest_bytes()
+        or MANIFEST_V1_PATH.read_bytes() != manifest_v1_bytes()
+    ):
         raise SystemExit("manifest differs from the seed; bump the seed version, do not edit")
-    pairs = 0
-    failures: list[dict[str, object]] = []
-    per_class = {f"C{n}": 0 for n in range(1, 7)}
-    states = {"ready": 0, "insufficient": 0}
-    insufficient_units: list[str] = []
-    by_tier: dict[str, dict[str, int]] = {}
-    replay_mismatches = 0
-    sample_week: tuple[WeekNote, DayView] | None = None
+    version_units = set(manifest["version_change_units"])
+    results: list[UnitResult] = []
+    reserves_used: list[str] = []
     for unit in manifest["units"]:
-        profile = _profile(engine, unit)
-        kwargs = {
-            "chart_snapshot_id": UUID(int=0x2000 + int(profile.unit[1:])),
-            "owner_scope": profile.owner,
-            "local_date": profile.week_start,
-            "sky": sky,
-            "variety_key": VARIETY_KEY,
-            "date_only_sky_from": DATE_ONLY_SKY_FROM,
-        }
-        week = build_week(profile.chart, **kwargs)  # type: ignore[arg-type]
-        if repr(build_week(profile.chart, **kwargs)) != repr(week):  # type: ignore[arg-type]
-            replay_mismatches += 1
-        states[week.state.value] += 1
-        tier_row = by_tier.setdefault(profile.tier, {"units": 0, "ready": 0, "insufficient": 0})
-        tier_row["units"] += 1
-        tier_row[week.state.value] += 1
-        if week.state is WeekState.INSUFFICIENT:
-            insufficient_units.append(profile.unit)
-        universe = week_universe(
-            profile.chart, profile.week_start, sky, date_only_sky_from=DATE_ONLY_SKY_FROM
-        )
-        for day in profile.days:
-            view = day_view(profile.chart, day, sky, date_only_sky_from=DATE_ONLY_SKY_FROM)
-            failed = contradictions(week, view, universe)
-            pairs += 1
-            if sample_week is None:
-                sample_week = (week, view)
-            for name in failed:
-                per_class[name] += 1
-            if failed:
-                failures.append({"unit": profile.unit, "day": day.isoformat(), "classes": failed})
-    if sample_week is None:
-        raise SystemExit("manifest has no pair")
+        results.append(_evaluate_unit(engine, sky, unit, versions=unit["unit"] in version_units))
+    # Reserves (matrix 4): each insufficient unit is replaced, in manifest order, by the next
+    # reserve of its own tier, until none is left to replace or the reserves run out.
+    pending = {
+        tier: [r for r in manifest["reserves"] if r["tier"] == tier] for tier, _ in TIER_COUNTS
+    }
+    need = {
+        tier: sum(1 for r in results if r.tier == tier and r.state == "insufficient")
+        for tier, _ in TIER_COUNTS
+    }
+    for tier, _ in TIER_COUNTS:
+        while need[tier] > 0 and pending[tier]:
+            reserve = pending[tier].pop(0)
+            result = _evaluate_unit(engine, sky, reserve, versions=False)
+            results.append(result)
+            reserves_used.append(result.unit)
+            if result.state == "ready":
+                need[tier] -= 1
+    per_class = {f"C{n}": sum(r.per_class[f"C{n}"] for r in results) for n in range(1, 7)}
+    failures = [f for r in results for f in r.failed_pairs]
+    evaluated_pairs = sum(r.pairs for r in results)
+    ready = [r for r in results if r.state == "ready"]
+    insufficient = [r for r in results if r.state == "insufficient"]
+    passing_pairs = sum(r.pairs - len(r.failed_pairs) for r in ready)
+    by_tier: dict[str, dict[str, int]] = {}
+    for r in results:
+        row = by_tier.setdefault(r.tier, {"units": 0, "ready": 0, "insufficient": 0})
+        row["units"] += 1
+        row[r.state] += 1
+    base = [r for r in results if r.unit not in reserves_used]
+    undesigned = [r for r in base if not r.designed_insufficient]
+    undesigned_insufficient = [r.unit for r in undesigned if r.state == "insufficient"]
+    undesigned_rate = len(undesigned_insufficient) / len(undesigned)
+    sky_event_units = [r for r in ready if r.sky_event]
+    sky_event_non_exact = [r for r in sky_event_units if r.tier != "exact"]
+    version_results = [r for r in results if r.version_change_ok is not None]
+    structure = _manifest_structure(manifest)
+    sample = results[0].sample
     caught = {}
-    for name, (bad_week, bad_day) in _mutations(*sample_week).items():
+    for name, (bad_week, bad_day) in _mutations(*sample).items():
         found = contradictions(bad_week, bad_day, frozenset({"transit:saturn:square:sun"}))
         caught[name] = name in found
+    replay_mismatches = sum(1 for r in results if r.replay_mismatch)
+    checks = {
+        "passing_pairs_at_least_200": passing_pairs >= MIN_PASSING_PAIRS,
+        "no_contradicting_pair": not failures,
+        "all_six_negative_pairs_caught": all(caught.values()) and len(caught) == 6,
+        "no_replay_mismatch": replay_mismatches == 0,
+        "undesigned_insufficient_rate_within_10_percent": undesigned_rate
+        <= MAX_UNDESIGNED_INSUFFICIENT_RATE,
+        "sky_event_units_at_least_6": len(sky_event_units) >= SKY_EVENT_MIN_UNITS,
+        "sky_event_non_exact_units_at_least_2": len(sky_event_non_exact) >= SKY_EVENT_MIN_NON_EXACT,
+        "version_change_units_at_least_2_all_ok": len(version_results) >= 2
+        and all(r.version_change_ok for r in version_results),
+        "manifest_coverage": bool(structure["ok"]),
+    }
     return {
         "sha": sha,
+        "manifest_version": manifest["manifest_version"],
         "manifest_sha256": sha256(MANIFEST_PATH.read_bytes()).hexdigest(),
+        "manifest_v1_sha256": sha256(MANIFEST_V1_PATH.read_bytes()).hexdigest(),
         "seed": SEED,
         "date_only_sky_from": DATE_ONLY_SKY_FROM.isoformat(),
         "versions": dataclasses.asdict(current_versions()),
         "units": len(manifest["units"]),
-        "positive_pairs": pairs,
+        "reserve_units_used": reserves_used,
+        "evaluated_pairs": evaluated_pairs,
+        "passing_pairs": passing_pairs,
+        "insufficient_pairs_not_counted": sum(r.pairs for r in insufficient),
+        "insufficient_units": [r.unit for r in insufficient],
         "contradictions_by_class": per_class,
         "contradicting_pairs": len(failures),
         "failures": failures,
         "negative_pairs_caught": caught,
-        "negative_pairs_all_caught": all(caught.values()) and len(caught) == 6,
         "replay_mismatched_units": replay_mismatches,
-        "states": states,
         "by_tier": by_tier,
-        "insufficient_units": insufficient_units,
-        "excluded_pairs_variety_exception": 0,
+        "undesigned_insufficient_units": undesigned_insufficient,
+        "undesigned_insufficient_rate": round(undesigned_rate, 4),
+        "sky_event_units": [r.unit for r in sky_event_units],
+        "sky_event_non_exact_units": [r.unit for r in sky_event_non_exact],
+        "version_change_units_checked": [r.unit for r in version_results],
+        "manifest_structure": structure,
+        "checks": checks,
+        "all_checks_pass": all(checks.values()),
         "not_covered": [
-            "variety_exception pairs: not modelled at factor level, so 0 excluded, none counted",
-            "pairs use the shared factor function; the served Daily does not call it yet",
-            "sky-event weeks (ingress, retrograde; >=6 units): not picked from the astro events",
-            "two units across a week_catalog_version or content_version change: not run",
-            "no statistical bound is claimed from these pairs (matrix §4)",
+            "variety_exception pairs: not modelled at factor level; 0 excluded, none counted",
+            "eligibility comes from the planner methods the Daily plans with; the served Daily "
+            "path (renderer, fallback, stored revisions) is not compared",
+            "version change is one synthetic week_catalog_version string, "
+            "not a real content release",
+            "no statistical bound is claimed from these pairs (matrix 4)",
         ],
     }
 
@@ -324,12 +524,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         args.out.write_text(text + "\n")
     print(text)
-    ok = (
-        report["positive_pairs"] == 200
-        and report["contradicting_pairs"] == 0
-        and report["negative_pairs_all_caught"]
-        and report["replay_mismatched_units"] == 0
-    )
+    ok = bool(report["all_checks_pass"])
     return 0 if ok else 1
 
 

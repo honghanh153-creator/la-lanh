@@ -38,11 +38,12 @@ from app.domains.astro.models import (
     TransitToNatalSnapshot,
 )
 from app.domains.birth.models import BirthSnapshotRecord
-from app.domains.readings.date_only_sky import sky_contacts
+from app.domains.readings.application import DAILY_OBSERVED_HOUR_UTC, MVP_TIMEZONE
+from app.domains.readings.date_only_sky import local_day_sky_contacts
 from app.domains.readings.knowledge import ASPECTS as ASPECT_MEANINGS
 from app.domains.readings.knowledge import PLANETS as PLANET_MEANINGS
-from app.domains.readings.models import INTERPRETATION_KNOWLEDGE_VERSION
-from app.domains.readings.planner import DAILY_PLANNER_RULES_VERSION, time_stable_bodies
+from app.domains.readings.models import INTERPRETATION_KNOWLEDGE_VERSION, DerivedFactor
+from app.domains.readings.planner import DAILY_PLANNER_RULES_VERSION, ReadingPlanner
 from app.domains.readings.renderers import DETERMINISTIC_RENDERER_VERSION
 
 WEEK_TIMEZONE = "Asia/Ho_Chi_Minh"
@@ -54,7 +55,7 @@ WEEK_INDEX_EPOCH = date(2026, 1, 5)
 # A factor is "durable" for the week when it holds on at least this many of the seven days.
 MIN_DAYS = 5
 MAX_FACTORS = 3
-_FIRST_DAY_NOON = time(12, 0)
+_PLANNER = ReadingPlanner()
 _BODY_LABEL = {
     BodyName.SUN: "Mặt Trời",
     BodyName.MOON: "Mặt Trăng",
@@ -68,10 +69,6 @@ _BODY_LABEL = {
     BodyName.PLUTO: "Diêm Vương",
     BodyName.CHIRON: "Chiron",
 }
-# Bodies that carry a week. The Moon changes sign in two days and never holds five of seven.
-_TRANSIT_BODIES = frozenset(
-    {"sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto", "chiron"}
-)
 
 
 class WeekPrecision(StrEnum):
@@ -159,13 +156,13 @@ class WeekNoteUnavailable(Exception):
     """The sky could not be calculated; nothing is invented in its place."""
 
 
-def current_versions() -> WeekVersions:
+def current_versions(week_catalog: str = WEEK_CATALOG_VERSION) -> WeekVersions:
     return WeekVersions(
         rules=f"{WEEK_RULES_VERSION}+{DAILY_PLANNER_RULES_VERSION}",
         knowledge=INTERPRETATION_KNOWLEDGE_VERSION,
         renderer=DETERMINISTIC_RENDERER_VERSION,
         content=WEEK_CONTENT_VERSION,
-        week_catalog=WEEK_CATALOG_VERSION,
+        week_catalog=week_catalog,
         transit=TRANSIT_ORB_VERSION,
     )
 
@@ -203,13 +200,22 @@ def precision_of(result: ChartResult) -> WeekPrecision:
 
 
 def allowed_factor_kinds(precision: WeekPrecision) -> frozenset[FactorKind]:
-    """Which kinds of factor a reading of this precision may use, for a day or a week."""
+    """Which kinds of factor a Note ngay of this precision may use (the Daily's own kinds)."""
 
     return {
-        WeekPrecision.EXACT: frozenset({FactorKind.TRANSIT}),
+        WeekPrecision.EXACT: frozenset({FactorKind.TRANSIT, FactorKind.NATAL_STABLE}),
         WeekPrecision.APPROX: frozenset({FactorKind.NATAL_STABLE}),
         WeekPrecision.DATE_ONLY: frozenset({FactorKind.SKY}),
     }[precision]
+
+
+def week_claim_kinds(precision: WeekPrecision) -> frozenset[FactorKind]:
+    """Kinds the week chooses to state: a subset of what the day may use. An exact-time week
+    speaks of the sky's contacts; placements that hold all week are not a weekly claim."""
+
+    if precision is WeekPrecision.EXACT:
+        return frozenset({FactorKind.TRANSIT})
+    return allowed_factor_kinds(precision)
 
 
 def _tone_of_aspect(kind: str) -> Tone:
@@ -232,6 +238,23 @@ class SkyReader:
         self.positions = positions
 
 
+def _natal_key(factor: DerivedFactor) -> FactorKey:
+    return FactorKey(
+        ref=f"natal:{factor.subjects[0]}:{factor.id.rsplit(':', 1)[1]}",
+        kind=FactorKind.NATAL_STABLE,
+        tone=Tone.NEUTRAL,
+    )
+
+
+def _transit_key(factor: DerivedFactor) -> FactorKey:
+    # Daily id: transit:<body>:<kind>:natal:<body>:orb:<orb>:phase:<phase>; the week drops
+    # orb and phase, which change by the day.
+    _, transit, kind, _, natal = factor.id.split(":")[:5]
+    return FactorKey(
+        ref=f"transit:{transit}:{kind}:{natal}", kind=FactorKind.TRANSIT, tone=_tone_of_aspect(kind)
+    )
+
+
 def day_factor_keys(
     result: ChartResult,
     day: date,
@@ -239,61 +262,50 @@ def day_factor_keys(
     *,
     date_only_sky_from: date | None,
 ) -> frozenset[FactorKey]:
-    """Every factor a Note ngày of ``day`` may use for this chart (the single answer, §3.4).
+    """Every factor a Note ngay of ``day`` may use for this chart (the single answer, 3.4).
 
-    The instant is the one the Daily Sky Chapter reads (noon UTC of the local date)."""
+    Eligibility is the Daily's own: the transit pool and the placements come from the
+    ``ReadingPlanner`` that serves the Daily, and the date-only sky from the same
+    ``local_day_sky_contacts`` call. Nothing is re-decided here. The instant is the one the
+    Daily reads (``DAILY_OBSERVED_HOUR_UTC`` on the local date)."""
 
     precision = precision_of(result)
-    if precision is WeekPrecision.EXACT and isinstance(result, NatalChart):
-        instant = datetime.combine(day, _FIRST_DAY_NOON, tzinfo=UTC)
-        snapshot = sky.transit_to_natal(result, instant)
-        keys = {
-            FactorKey(
-                ref=f"transit:{c.transit_body.value}:{c.kind}:{c.natal_body.value}",
-                kind=FactorKind.TRANSIT,
-                tone=_tone_of_aspect(c.kind),
+    if isinstance(result, NatalChart):
+        if precision is WeekPrecision.EXACT:
+            instant = datetime.combine(day, time(hour=DAILY_OBSERVED_HOUR_UTC), tzinfo=UTC)
+            transits = (
+                sky.transit_to_natal(result, instant)
+                if result.config.tradition is Tradition.WESTERN
+                else None
             )
-            for c in snapshot.contacts
-            if c.transit_body is not BodyName.MOON
-            and c.transit_body.value in _TRANSIT_BODIES
-            and c.natal_body in _BODY_LABEL
-        }
-        return frozenset(keys)
-    if precision is WeekPrecision.APPROX and isinstance(result, NatalChart):
-        if result.config.tradition is not Tradition.WESTERN:
-            return frozenset()
-        stable = time_stable_bodies(result)
-        return frozenset(
-            FactorKey(
-                ref=f"natal:{position.body.value}:{position.sign.value}",
-                kind=FactorKind.NATAL_STABLE,
-                tone=Tone.NEUTRAL,
+            return frozenset(
+                {
+                    *(_transit_key(f) for f in _PLANNER.daily_transit_pool(result, transits)),
+                    *(_natal_key(f) for f in _PLANNER.daily_natal_placements(result)),
+                }
             )
-            for position in result.bodies
-            if position.body in stable and position.body in _BODY_LABEL
-        )
+        if precision is WeekPrecision.APPROX:
+            return frozenset(_natal_key(f) for f in _PLANNER.daily_natal_placements(result))
+        return frozenset()
     # date_only: a certain Sun sign and the public whole-sign sky, on days the Daily reads it
     if (
-        isinstance(result, NatalChart)
-        or result.status != "certain"
+        result.status != "certain"
         or result.sign is None
         or date_only_sky_from is None
         or day < date_only_sky_from
     ):
         return frozenset()
-    zone = ZoneInfo(WEEK_TIMEZONE)
-    start = sky.positions(datetime.combine(day, time(0, 0), tzinfo=zone))
-    end = sky.positions(datetime.combine(day, time(23, 59, 59), tzinfo=zone))
     sign = result.sign.value
     return frozenset(
         FactorKey(
-            ref=f"sky:{code.split(':')[0]}:{code.split(':')[1]}:{sign}",
+            ref=f"sky:{body}:{kind}:{sign}",
             kind=FactorKind.SKY,
-            tone=_tone_of_aspect(code.split(":")[1]),
+            tone=_tone_of_aspect(kind),
         )
-        for code in sky_contacts(sign, start, end)
-        if code.split(":")[0] in {body.value for body in _BODY_LABEL}
-        and code.split(":")[0] != BodyName.MOON.value
+        for body, kind in (
+            code.split(":")
+            for code in local_day_sky_contacts(sign, day, sky.positions, ZoneInfo(MVP_TIMEZONE))
+        )
     )
 
 
@@ -313,7 +325,7 @@ def durable_factors(
         for key in day_factor_keys(result, day, sky, date_only_sky_from=date_only_sky_from):
             counts[key.ref] = counts.get(key.ref, 0) + 1
             keys[key.ref] = key
-    allowed = allowed_factor_kinds(precision)
+    allowed = week_claim_kinds(precision)
     return tuple(
         WeekFactor(
             ref=ref,
@@ -404,12 +416,15 @@ def build_week(
     sky: SkyReader,
     variety_key: bytes,
     date_only_sky_from: date | None,
+    catalog_version: str = WEEK_CATALOG_VERSION,
 ) -> WeekNote:
     """Pure and synchronous: the whole Note Tuần from its identity tuple (contract §3.1)."""
 
     start = week_start_of(local_date)
     candidates = durable_factors(result, start, sky, date_only_sky_from=date_only_sky_from)
-    selected = select_factors(candidates, week_seed(variety_key, owner_scope), start)
+    selected = select_factors(
+        candidates, week_seed(variety_key, owner_scope, catalog_version), start
+    )
     content = render(selected)
     # A factor whose sentence cannot be built is dropped with it: no claim, no factor listed.
     shown = tuple(
@@ -424,7 +439,7 @@ def build_week(
         state=state,
         content=content,
         factors=shown,
-        versions=current_versions(),
+        versions=current_versions(catalog_version),
         chart_snapshot_id=chart_snapshot_id,
         fallback_used=False,
     )
