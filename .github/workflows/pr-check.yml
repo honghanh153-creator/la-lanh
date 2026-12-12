@@ -148,3 +148,18 @@ jobs:
           make -C vendor/swisseph
           pnpm --filter @la-lanh/web exec playwright install --with-deps chromium webkit
           pnpm check
+      # #1149: keep what a failed browser test left behind (trace.zip, error-context.md, attachments) so a
+      # random red explains itself. Playwright's trace is retain-on-failure (apps/web/playwright.config.ts).
+      # Content: the e2e tests run against the built app with every API call mocked and synthetic data
+      # only; no secret reaches the test process (env is CI=1 and the pinned bases). The throwaway
+      # situation-chip build is large and not evidence, so it is left out. 3 days, then gone.
+      - name: Upload failed browser test evidence
+        if: failure() && needs.scope.outputs.level == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failure-pr-${{ github.event.pull_request.number }}
+          path: |
+            apps/web/test-results/
+            !apps/web/test-results/situation-chip-build/**
+          if-no-files-found: ignore
+          retention-days: 3
