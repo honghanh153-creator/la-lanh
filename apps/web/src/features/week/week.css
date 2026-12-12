@@ -50,3 +50,13 @@
 .week-note-page .week-note-state .electric-button {
   min-height: 44px;
 }
+
+.week-note-page .week-note-rollover {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+
+.week-note-page .week-note-rollover p {
+  margin: 0;
+}

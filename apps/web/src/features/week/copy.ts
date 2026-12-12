@@ -20,6 +20,8 @@ export const WEEK_COPY = {
   offlineTitle: "Chưa có mạng.",
   offlineBody: "Máy này chưa có bản tuần nào để mở.",
   stored: "Bản đã mở trước đó trên máy này, chưa cập nhật.",
+  rolloverNotice: "Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.",
+  rolloverAction: "Xem tuần mới",
 } as const;
 
 /** Precision sentences, chosen only by the label the server sends; the screen never works it out itself. */

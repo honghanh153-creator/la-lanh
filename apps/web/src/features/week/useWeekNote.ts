@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { ApiProblem, getWeekNote } from "../../shared/api/client";
 import { currentWeekStart } from "./weekDates";
@@ -23,6 +23,29 @@ export function useWeekNote() {
     if (stale && !isFetching) void refetch();
   }, [stale, isFetching, refetch]);
   return { query, note: stale ? undefined : query.data };
+}
+
+/**
+ * The week the reader's clock is in. It is read again only when the reader comes back to the page
+ * (focus, tab visible, network back), never on a timer, so a week that ends while someone is reading
+ * does not move anything by itself (US-26 AC-W07).
+ */
+export function useCurrentWeekStart(): string {
+  const [week, setWeek] = useState(() => currentWeekStart());
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "hidden") setWeek(currentWeekStart());
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  return week;
 }
 
 /** The server said the week note is switched off (the default): nothing about it may be visible. */

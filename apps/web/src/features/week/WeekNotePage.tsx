@@ -6,7 +6,8 @@ import "../../shared/styles/signal-note.css";
 import { LaLoading } from "../../shared/ui/la/LaLoading";
 import "./week.css";
 import { WEEK_COPY, WEEK_PRECISION_COPY } from "./copy";
-import { isConnectivityFailure, isProfileMissing, isWeekNoteOff, useWeekNote, WEEK_SLOW_MS } from "./useWeekNote";
+import type { WeekNote } from "../../shared/api/client";
+import { isConnectivityFailure, isProfileMissing, isWeekNoteOff, useCurrentWeekStart, useWeekNote, WEEK_SLOW_MS } from "./useWeekNote";
 import { formatWeekRange } from "./weekDates";
 
 /**
@@ -14,9 +15,18 @@ import { formatWeekRange } from "./weekDates";
  * Switched off (the default) it sends the visitor home; no state of this page is kept anywhere but query memory.
  */
 export function WeekNotePage() {
-  const { query, note } = useWeekNote();
+  const { query, note: current } = useWeekNote();
+  const weekNow = useCurrentWeekStart();
+  // The week being read stays as opened, even when the week ends meanwhile (AC-W07); a new week shows only on request.
+  const [opened, setOpened] = useState<WeekNote | undefined>();
+  const rolledOver = Boolean(opened && opened.week_start !== weekNow);
+  const note = rolledOver ? opened : current;
   const [slow, setSlow] = useState(false);
   const waiting = query.isFetching && !note;
+
+  useEffect(() => {
+    if (current && !rolledOver) setOpened(current);
+  }, [current, rolledOver]);
 
   useEffect(() => {
     if (!waiting) { setSlow(false); return; }
@@ -29,10 +39,16 @@ export function WeekNotePage() {
 
   // A refused answer (server said no, snapshot changed) never leaves older content on screen.
   // Only a request that got no answer at all may keep this week's earlier copy, labelled as such.
-  const failed = query.isError && !waiting;
+  const failed = query.isError && !waiting && !rolledOver;
   const connectivity = failed && isConnectivityFailure(query.error);
   const shown = note && (!failed || connectivity) ? note : undefined;
   const stored = Boolean(shown && failed);
+  const notice = rolledOver ? (
+    <div className="week-note-rollover">
+      <p className="cache-status">{WEEK_COPY.rolloverNotice}</p>
+      <button className="text-link week-note-back" onClick={() => setOpened(undefined)} type="button">{WEEK_COPY.rolloverAction}</button>
+    </div>
+  ) : null;
   const retry = () => void query.refetch();
 
   let announcement = "";
@@ -51,6 +67,7 @@ export function WeekNotePage() {
           </ul>
         ) : null}
         {stored ? <p className="cache-status">{WEEK_COPY.stored}</p> : null}
+        {notice}
       </article>
     );
   } else if (shown && shown.state === "insufficient") {
@@ -62,6 +79,7 @@ export function WeekNotePage() {
         <p className="week-note-precision">{WEEK_PRECISION_COPY[shown.precision]}</p>
         <p>{WEEK_COPY.insufficientBody}</p>
         {stored ? <p className="cache-status">{WEEK_COPY.stored}</p> : null}
+        {notice}
       </section>
     );
   } else if (waiting && !slow) {

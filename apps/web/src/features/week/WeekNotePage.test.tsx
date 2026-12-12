@@ -215,6 +215,60 @@ describe("Note Tuần screen", () => {
     expect(screen.getByRole("button", { name: WEEK_COPY.retry })).toBeInTheDocument();
   });
 
+  describe("week rolls over while reading (AC-W07)", () => {
+    const NEXT = note({
+      week_start: "2026-12-14",
+      week_end: "2026-12-20",
+      content: { headline: "Tuần mới bắt đầu nhẹ nhàng.", summary: "Việc đầu tuần cứ làm từ từ.", claims: [{ factor_ref: "g1", text: "Đầu tuần giữ nhịp quen." }] },
+    });
+    const OLD_HEADLINE = "Tuần này hợp làm từng việc một.";
+    const comeBack = async () => {
+      // 2026-12-13 17:05 UTC = Monday 00:05 in Vietnam.
+      vi.setSystemTime(new Date("2026-12-13T17:05:00Z"));
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+        document.dispatchEvent(new Event("visibilitychange"));
+        await Promise.resolve();
+      });
+    };
+
+    it("keeps the open week as it was and only says gently that a new week began", async () => {
+      vi.setSystemTime(new Date("2026-12-13T16:30:00Z"));
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockResolvedValue(NEXT);
+      renderAt("/week");
+      await screen.findByRole("heading", { name: OLD_HEADLINE });
+      expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
+      await comeBack();
+      expect(screen.getByText(WEEK_COPY.rolloverNotice)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: OLD_HEADLINE })).toBeInTheDocument();
+      expect(screen.queryByText(NEXT.content!.headline)).not.toBeInTheDocument();
+    });
+
+    it("shows the new week only after the reader asks for it, and then no notice is left", async () => {
+      vi.setSystemTime(new Date("2026-12-13T16:30:00Z"));
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockResolvedValue(NEXT);
+      renderAt("/week");
+      await screen.findByRole("heading", { name: OLD_HEADLINE });
+      await comeBack();
+      await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("button", { name: WEEK_COPY.rolloverAction }));
+      expect(await screen.findByRole("heading", { name: NEXT.content!.headline })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: OLD_HEADLINE })).not.toBeInTheDocument();
+      expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
+      expect(screen.getByText("Tuần 14/12 – 20/12")).toBeInTheDocument();
+    });
+
+    it("keeps the open week even if the reload for the new week fails, and never offers it as stored for the new week", async () => {
+      vi.setSystemTime(new Date("2026-12-13T16:30:00Z"));
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockRejectedValue(new ApiProblem(500, "BOOM", "boom"));
+      renderAt("/week");
+      await screen.findByRole("heading", { name: OLD_HEADLINE });
+      await comeBack();
+      expect(screen.getByRole("heading", { name: OLD_HEADLINE })).toBeInTheDocument();
+      expect(screen.getByText(WEEK_COPY.rolloverNotice)).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
   it("keeps nothing of its own: no storage write, no URL change (AC-W21)", async () => {
     const local = vi.spyOn(Storage.prototype, "setItem");
     vi.mocked(getWeekNote).mockResolvedValue(note());

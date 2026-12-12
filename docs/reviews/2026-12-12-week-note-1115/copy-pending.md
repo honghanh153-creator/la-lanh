@@ -15,6 +15,8 @@ Viết theo R15: đời thường, ngắn, không câu thơ, không giải thíc
 | Lỗi | Chưa mở được bản tuần. / Note hôm nay vẫn đọc được. |
 | Không có mạng, chưa có bản | Chưa có mạng. / Máy này chưa có bản tuần nào để mở. |
 | Có mạng lại hỏng, còn bản tuần này | Bản đã mở trước đó trên máy này, chưa cập nhật. |
+| Qua tuần khi đang đọc (AC-W07) | Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước. |
+| Nút xem bản tuần mới (AC-W07) | Xem tuần mới |
 | Mức chắc `exact` | Đọc theo ngày, giờ và nơi sinh của bạn. |
 | Mức chắc `approx` | Đọc theo ngày sinh và giờ sinh gần đúng. Phần cần giờ chính xác chưa nói chắc. |
 | Mức chắc `date_only` | Đọc theo ngày sinh. Chưa có giờ sinh nên phần cần giờ chưa nói. |
