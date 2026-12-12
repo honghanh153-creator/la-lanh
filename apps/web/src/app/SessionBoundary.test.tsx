@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SESSION_EPOCH_KEY, SESSION_CHANGE_NOTICE_KEY, SESSION_RESTART_REQUIRED_KEY } from "../shared/session/sessionIdentity";
@@ -294,4 +295,99 @@ it("gives focus back to the open sheet when the same owner is verified again", a
   await waitFor(() => expect(keep).toHaveFocus());
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+// #1149: hide() sets the DOM `hidden` attribute by hand before React commits "checking". These
+// tests pin both directions of that gate: it must be released when the session is verified
+// again, and it must never be released while a check is running or has failed.
+const privateRegion = () => screen.getByText(/Private reading/).parentElement as HTMLElement;
+
+it("#1149 shows private content again when a pageshow check answers within one render batch", async () => {
+  sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(response("epoch-a")));
+  renderPrivate();
+  expect(await screen.findByText("Private reading")).toBeVisible();
+  await act(async () => {
+    window.dispatchEvent(new Event("pageshow"));
+    for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(screen.getByText("Private reading")).toBeVisible();
+  expect(privateRegion().hidden).toBe(false);
+  expect(document.querySelector("main.session-check")).toBeNull();
+});
+
+it("#1149 hides private content synchronously when a check starts and keeps it hidden until it answers", async () => {
+  sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+  let finish: (value: Response) => void = () => { throw new Error("check not started"); };
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response("epoch-a"))
+    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  renderPrivate();
+  expect(await screen.findByText("Private reading")).toBeVisible();
+  act(() => {
+    window.dispatchEvent(new Event("pageshow"));
+    expect(privateRegion().hidden).toBe(true); // before React commits anything
+  });
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(screen.getByText("Private reading")).not.toBeVisible();
+  await act(async () => { finish(response("epoch-a")); await Promise.resolve(); });
+  await waitFor(() => expect(screen.getByText("Private reading")).toBeVisible());
+});
+
+it("#1149 a higher-priority re-render between hide() and the committed 'checking' state does not reveal content", async () => {
+  sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+  let bump: () => void = () => { throw new Error("not rendered"); };
+  function Parent() {
+    const [n, setN] = useState(0);
+    bump = () => setN((value) => value + 1);
+    return <SessionBoundary><p>Private reading {n}</p></SessionBoundary>;
+  }
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response("epoch-a"))
+    .mockImplementationOnce(() => new Promise(() => undefined));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path: "/home", element: <Parent /> }], { initialEntries: ["/home"] });
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  expect(await screen.findByText("Private reading 0")).toBeVisible();
+  act(() => {
+    window.dispatchEvent(new Event("pageshow"));
+    // A sync-lane commit skips the pending default-lane "checking" update, so SessionBoundary
+    // renders once more with the stale ready=true.
+    flushSync(() => bump());
+    expect(screen.getByText("Private reading 1")).toBeTruthy();
+    expect(privateRegion().hidden).toBe(true);
+  });
+  expect(screen.getByText("Private reading 1")).not.toBeVisible();
+});
+
+it("#1149 a failed re-check keeps private content hidden and a later success reveals it", async () => {
+  sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response("epoch-a"))
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(response("epoch-a"));
+  renderPrivate();
+  expect(await screen.findByText("Private reading")).toBeVisible();
+  await act(async () => {
+    window.dispatchEvent(new Event("pageshow"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(await screen.findByRole("button", { name: "Thử lại" })).toBeVisible();
+  expect(privateRegion().hidden).toBe(true);
+  expect(screen.getByText("Private reading")).not.toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+  await waitFor(() => expect(screen.getByText("Private reading")).toBeVisible());
+  expect(privateRegion().hidden).toBe(false);
+});
+
+it("#1149 an expired session (401) never reveals private content", async () => {
+  sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(response("epoch-a"))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: "GUEST_EXPIRED" }), { status: 401 }));
+  const { router } = renderPrivate();
+  expect(await screen.findByText("Private reading")).toBeVisible();
+  await act(async () => {
+    window.dispatchEvent(new Event("pageshow"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  await waitFor(() => expect(router.state.location.pathname).toBe("/welcome"));
+  expect(screen.queryByText("Private reading")).toBeNull();
 });
