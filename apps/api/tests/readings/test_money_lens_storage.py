@@ -380,6 +380,33 @@ def test_another_story_is_its_own_revision_in_the_one_shared_scope(
     assert len(_money_rows(client)["revisions"]) == 2
 
 
+def test_activate_never_moves_the_active_place_to_a_money_reading(
+    on: tuple[TestClient, dict[str, str]],
+) -> None:
+    client, headers = on
+    first = _money(client, headers, "family_remittance").json()
+    second = _money(client, headers, "costly_social_invitation").json()
+    scope = first["scope_key"]
+    before = _money_rows(client)
+    for revision in (second["active"]["revision_id"], first["active"]["revision_id"]):
+        response = client.put(
+            f"/v1/reading-projections/{scope}/activate",
+            json={"expected_revision_id": revision},
+            headers=headers,
+        )
+        # Money readings are never an "available update": nothing to activate, nothing written.
+        assert response.status_code == 409, response.text
+        assert response.headers["cache-control"] == "no-store, max-age=0"
+        assert "manifestation" not in response.text
+    assert _money_rows(client)["projections"] == before["projections"]
+    # The guard is the pointer invariant: a money scope never has an "available" update.
+    assert [p["available_revision_id"] for p in before["projections"]] == [None]
+    assert (
+        _money(client, headers, "family_remittance").json()["active"]["revision_id"]
+        == (first["active"]["revision_id"])
+    )
+
+
 def test_a_new_consent_generation_is_a_new_reading_and_the_old_one_is_not_reused(
     on: tuple[TestClient, dict[str, str]],
 ) -> None:
