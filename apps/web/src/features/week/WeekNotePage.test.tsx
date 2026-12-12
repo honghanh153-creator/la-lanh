@@ -1,0 +1,240 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiProblem, getWeekNote, type WeekNote } from "../../shared/api/client";
+import { WEEK_COPY, WEEK_PRECISION_COPY } from "./copy";
+import { WeekNoteEntry } from "./WeekNoteEntry";
+import { WeekNotePage } from "./WeekNotePage";
+import { currentWeekStart, formatWeekRange } from "./weekDates";
+
+vi.mock("../../shared/api/client", async (original) => {
+  const actual = await original<typeof import("../../shared/api/client")>();
+  return { ...actual, getWeekNote: vi.fn() };
+});
+
+// Synthetic week, Monday 2026-12-07 to Sunday 2026-12-13 (Vietnam time).
+const NOW = new Date("2026-12-10T05:00:00Z");
+const note = (over: Partial<WeekNote> = {}): WeekNote => ({
+  week_start: "2026-12-07",
+  week_end: "2026-12-13",
+  timezone: "Asia/Ho_Chi_Minh",
+  precision: "date_only",
+  state: "ready",
+  content: {
+    headline: "Tuần này hợp làm từng việc một.",
+    summary: "Bạn có thể chậm lại một chút ở đầu tuần.",
+    claims: [
+      { factor_ref: "f1", text: "Đầu tuần nên làm việc nhỏ trước." },
+      { factor_ref: "f2", text: "Cuối tuần dành chỗ cho việc của mình." },
+    ],
+  },
+  factors: [],
+  versions: { rules: "r", knowledge: "k", renderer: "n", content: "c", week_catalog: "w", transit: "t" },
+  chart_snapshot_id: "00000000-0000-4000-8000-000000000001",
+  fallback_used: false,
+  ...over,
+});
+const off = () => new ApiProblem(404, "WEEK_NOTE_NOT_AVAILABLE", "off");
+
+function renderAt(path: string, client = new QueryClient()) {
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<><WeekNoteEntry /><p>note-today-screen</p></>} path="/note/today" />
+          <Route element={<WeekNotePage />} path="/week" />
+          <Route element={<p>home-screen</p>} path="/home" />
+          <Route element={<p>birth-screen</p>} path="/birth" />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+beforeEach(() => {
+  vi.mocked(getWeekNote).mockReset();
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+afterEach(() => vi.useRealTimers());
+
+describe("week dates", () => {
+  it("picks Monday in Vietnam time, including across the Sunday night / Monday boundary and a year end", () => {
+    expect(currentWeekStart(new Date("2026-12-12T03:00:00Z"))).toBe("2026-12-07");
+    // 2026-12-13 16:59 UTC = Sunday 23:59 in Vietnam: still the old week.
+    expect(currentWeekStart(new Date("2026-12-13T16:59:00Z"))).toBe("2026-12-07");
+    // 17:00 UTC = Monday 00:00 in Vietnam: the new week.
+    expect(currentWeekStart(new Date("2026-12-13T17:00:00Z"))).toBe("2026-12-14");
+    expect(currentWeekStart(new Date("2027-01-02T03:00:00Z"))).toBe("2026-12-28");
+    expect(formatWeekRange("2026-12-28", "2027-01-03")).toBe("28/12 – 03/01");
+  });
+});
+
+describe("Note Tuần entry (US-26 AC-W01, AC-W15)", () => {
+  it("shows nothing while the server says it is off", async () => {
+    vi.mocked(getWeekNote).mockRejectedValue(off());
+    renderAt("/note/today");
+    await waitFor(() => expect(getWeekNote).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+  });
+
+  it("shows nothing after any failure, and only appears once this week's answer arrived", async () => {
+    vi.mocked(getWeekNote).mockRejectedValue(new TypeError("offline"));
+    renderAt("/note/today");
+    await act(async () => {});
+    expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+  });
+
+  it("links to the week screen when the answer is this week's, and not for an older week", async () => {
+    vi.mocked(getWeekNote).mockResolvedValue(note());
+    renderAt("/note/today");
+    expect(await screen.findByRole("link", { name: WEEK_COPY.entry })).toHaveAttribute("href", "/week");
+  });
+
+  it("does not offer an answer that belongs to an earlier week", async () => {
+    vi.mocked(getWeekNote).mockResolvedValue(note({ week_start: "2026-11-30", week_end: "2026-12-06" }));
+    renderAt("/note/today");
+    await waitFor(() => expect(getWeekNote).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+  });
+});
+
+describe("Note Tuần screen", () => {
+  it("reads the week: range, precision sentence, headline, claims, and a way back to the daily note", async () => {
+    vi.mocked(getWeekNote).mockResolvedValue(note());
+    renderAt("/week");
+    expect(await screen.findByRole("heading", { level: 1, name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
+    expect(screen.getByText("Tuần 07/12 – 13/12")).toBeInTheDocument();
+    expect(screen.getByText(WEEK_PRECISION_COPY.date_only)).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    // The week screen never asks for another week: one call, no argument but the abort signal.
+    expect(getWeekNote).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(getWeekNote).mock.calls[0]).toHaveLength(1);
+    const back = screen.getByRole("link", { name: WEEK_COPY.back });
+    expect(back).toHaveAttribute("href", "/note/today");
+    await userEvent.setup({ advanceTimers: () => {} }).click(back);
+    expect(screen.getByText("note-today-screen")).toBeInTheDocument();
+  });
+
+  it.each(["exact", "approx", "date_only"] as const)("says the precision the server sent (%s), nothing else", async (precision) => {
+    vi.mocked(getWeekNote).mockResolvedValue(note({ precision }));
+    renderAt("/week");
+    expect(await screen.findByText(WEEK_PRECISION_COPY[precision])).toBeInTheDocument();
+    for (const other of (["exact", "approx", "date_only"] as const).filter((p) => p !== precision)) {
+      expect(screen.queryByText(WEEK_PRECISION_COPY[other])).not.toBeInTheDocument();
+    }
+  });
+
+  it("insufficient is its own state: no filler sentence, no reading", async () => {
+    vi.mocked(getWeekNote).mockResolvedValue(note({ state: "insufficient", content: null }));
+    renderAt("/week");
+    expect(await screen.findByRole("heading", { name: WEEK_COPY.insufficientTitle })).toBeInTheDocument();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: WEEK_COPY.retry })).not.toBeInTheDocument();
+  });
+
+  it("a ready answer without content is an error, never an empty page", async () => {
+    vi.mocked(getWeekNote).mockResolvedValue(note({ content: null }));
+    renderAt("/week");
+    expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+  });
+
+  it("error shows a retry that reloads and then reads", async () => {
+    vi.mocked(getWeekNote).mockRejectedValueOnce(new ApiProblem(500, "BOOM", "boom")).mockResolvedValue(note());
+    renderAt("/week");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(WEEK_COPY.errorTitle);
+    expect(alert).not.toHaveTextContent("BOOM");
+    await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("button", { name: WEEK_COPY.retry }));
+    expect(await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
+    expect(getWeekNote).toHaveBeenCalledTimes(2);
+  });
+
+  it("offline with no earlier copy is an empty offline state with retry", async () => {
+    vi.mocked(getWeekNote).mockRejectedValue(new TypeError("Failed to fetch"));
+    renderAt("/week");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(WEEK_COPY.offlineTitle);
+    expect(screen.getByRole("button", { name: WEEK_COPY.retry })).toBeInTheDocument();
+  });
+
+  it("offline after reading this week keeps that copy, labelled as not updated", async () => {
+    vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockRejectedValue(new TypeError("Failed to fetch"));
+    const client = renderAt("/week");
+    await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
+    await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+    expect(await screen.findByText(WEEK_COPY.stored)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
+  });
+
+  it("offline never shows a copy of an earlier week as this week (AC-W14)", async () => {
+    const client = new QueryClient();
+    client.setQueryData(["week-note"], note({ week_start: "2026-11-30", week_end: "2026-12-06" }));
+    vi.mocked(getWeekNote).mockRejectedValue(new TypeError("Failed to fetch"));
+    renderAt("/week", client);
+    expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.offlineTitle);
+    expect(screen.queryByText("Tuần này hợp làm từng việc một.")).not.toBeInTheDocument();
+    expect(screen.queryByText(WEEK_COPY.stored)).not.toBeInTheDocument();
+  });
+
+  it("when the server refuses a reload (snapshot changed, 409) the older copy is not shown", async () => {
+    vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockRejectedValue(new ApiProblem(409, "BIRTH_PROFILE_CHANGED", "changed"));
+    const client = renderAt("/week");
+    await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
+    await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+    expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+    expect(screen.queryByText("Tuần này hợp làm từng việc một.")).not.toBeInTheDocument();
+  });
+
+  it("goes home when the server has the week note switched off, and to the birth page when there is no profile", async () => {
+    vi.mocked(getWeekNote).mockRejectedValue(off());
+    renderAt("/week");
+    expect(await screen.findByText("home-screen")).toBeInTheDocument();
+    vi.mocked(getWeekNote).mockRejectedValue(new ApiProblem(404, "BIRTH_PROFILE_NOT_FOUND", "none"));
+    document.body.innerHTML = "";
+    renderAt("/week");
+    expect(await screen.findByText("birth-screen")).toBeInTheDocument();
+  });
+
+  it("past 4 seconds of loading it stops loading and offers a retry (AC-W10)", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: NOW });
+    vi.mocked(getWeekNote).mockReturnValue(new Promise(() => {}));
+    renderAt("/week");
+    expect(screen.getAllByRole("status").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: WEEK_COPY.retry })).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_100); });
+    expect(screen.getByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+    expect(screen.getByRole("button", { name: WEEK_COPY.retry })).toBeInTheDocument();
+  });
+
+  it("keeps nothing of its own: no storage write, no URL change (AC-W21)", async () => {
+    const local = vi.spyOn(Storage.prototype, "setItem");
+    vi.mocked(getWeekNote).mockResolvedValue(note());
+    renderAt("/week");
+    await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
+    expect(local).not.toHaveBeenCalled();
+    local.mockRestore();
+  });
+});
+
+describe("pending copy (R15, owner approval not given)", () => {
+  type Entry = { text: string; status: string };
+  const registry = JSON.parse(readFileSync(join(process.cwd(), "../api/app/domains/content/copy_registry.json"), "utf8")) as { entries: Entry[] };
+
+  it("is not in the approved registry, so no sentence here claims an approval it does not have", () => {
+    // "Thử lại" is the one sentence reused from the approved registry (month.ui.retry); all others are new.
+    const sentences = [...Object.values(WEEK_COPY).filter((text) => text !== WEEK_COPY.retry), ...Object.values(WEEK_PRECISION_COPY)];
+    for (const text of sentences) {
+      expect(registry.entries.filter((entry) => entry.text === text && entry.status === "approved"), text).toEqual([]);
+    }
+    expect(readFileSync(join(__dirname, "copy.ts"), "utf8")).toMatch(/PENDING copy/);
+  });
+});

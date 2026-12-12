@@ -1,0 +1,101 @@
+import { ArrowLeft } from "@phosphor-icons/react";
+import { useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+
+import "../../shared/styles/signal-note.css";
+import { LaLoading } from "../../shared/ui/la/LaLoading";
+import "./week.css";
+import { WEEK_COPY, WEEK_PRECISION_COPY } from "./copy";
+import { isConnectivityFailure, isProfileMissing, isWeekNoteOff, useWeekNote, WEEK_SLOW_MS } from "./useWeekNote";
+import { formatWeekRange } from "./weekDates";
+
+/**
+ * Note Tuần (US-26, #1115): reads this week's note, never another week or snapshot.
+ * Switched off (the default) it sends the visitor home; no state of this page is kept anywhere but query memory.
+ */
+export function WeekNotePage() {
+  const { query, note } = useWeekNote();
+  const [slow, setSlow] = useState(false);
+  const waiting = query.isFetching && !note;
+
+  useEffect(() => {
+    if (!waiting) { setSlow(false); return; }
+    const timer = window.setTimeout(() => setSlow(true), WEEK_SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
+
+  if (isWeekNoteOff(query.error)) return <Navigate replace to="/home" />;
+  if (isProfileMissing(query.error)) return <Navigate replace to="/birth" />;
+
+  // A refused answer (server said no, snapshot changed) never leaves older content on screen.
+  // Only a request that got no answer at all may keep this week's earlier copy, labelled as such.
+  const failed = query.isError && !waiting;
+  const connectivity = failed && isConnectivityFailure(query.error);
+  const shown = note && (!failed || connectivity) ? note : undefined;
+  const stored = Boolean(shown && failed);
+  const retry = () => void query.refetch();
+
+  let announcement = "";
+  let body: React.ReactNode;
+  if (shown && shown.state === "ready" && shown.content) {
+    announcement = shown.content.headline;
+    body = (
+      <article aria-labelledby="week-note-title" className="week-note-body">
+        <p className="eyebrow">{WEEK_COPY.weekLabel} {formatWeekRange(shown.week_start, shown.week_end)}</p>
+        <h1 id="week-note-title">{shown.content.headline}</h1>
+        <p className="week-note-precision">{WEEK_PRECISION_COPY[shown.precision]}</p>
+        <p>{shown.content.summary}</p>
+        {shown.content.claims.length > 0 ? (
+          <ul className="week-note-claims">
+            {shown.content.claims.map((claim) => <li key={claim.factor_ref}>{claim.text}</li>)}
+          </ul>
+        ) : null}
+        {stored ? <p className="cache-status">{WEEK_COPY.stored}</p> : null}
+      </article>
+    );
+  } else if (shown && shown.state === "insufficient") {
+    announcement = WEEK_COPY.insufficientTitle;
+    body = (
+      <section className="week-note-body">
+        <p className="eyebrow">{WEEK_COPY.weekLabel} {formatWeekRange(shown.week_start, shown.week_end)}</p>
+        <h1>{WEEK_COPY.insufficientTitle}</h1>
+        <p className="week-note-precision">{WEEK_PRECISION_COPY[shown.precision]}</p>
+        <p>{WEEK_COPY.insufficientBody}</p>
+        {stored ? <p className="cache-status">{WEEK_COPY.stored}</p> : null}
+      </section>
+    );
+  } else if (waiting && !slow) {
+    announcement = WEEK_COPY.loading;
+    body = <LaLoading delayMs={0} text={WEEK_COPY.loading} variant="reading" />;
+  } else if (failed && connectivity) {
+    body = (
+      <section className="week-note-state" role="alert">
+        <h1>{WEEK_COPY.offlineTitle}</h1>
+        <p>{WEEK_COPY.offlineBody}</p>
+        <button className="electric-button" onClick={retry} type="button">{WEEK_COPY.retry}</button>
+      </section>
+    );
+  } else {
+    // Server error, a "ready" answer without content, or no answer within WEEK_SLOW_MS: never an empty page.
+    body = (
+      <section className="week-note-state" role="alert">
+        <h1>{WEEK_COPY.errorTitle}</h1>
+        <p>{WEEK_COPY.errorBody}</p>
+        <button className="electric-button" onClick={retry} type="button">{WEEK_COPY.retry}</button>
+      </section>
+    );
+  }
+
+  return (
+    <main className="flow-page week-note-page">
+      <header className="flow-header uv-topbar">
+        <Link aria-label={WEEK_COPY.backIcon} className="icon-button uv-topbar__icon" to="/note/today"><ArrowLeft aria-hidden="true" /></Link>
+        <span className="flow-header__step uv-topbar__title">{WEEK_COPY.title}</span>
+        <span aria-hidden="true" className="uv-topbar__spacer" />
+      </header>
+      {body}
+      <p aria-live="polite" className="sr-only" role="status">{announcement}</p>
+      <Link className="text-link week-note-back" to="/note/today">{WEEK_COPY.back}</Link>
+    </main>
+  );
+}

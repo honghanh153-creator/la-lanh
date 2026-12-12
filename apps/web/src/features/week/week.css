@@ -1,0 +1,52 @@
+/* Scoped to the week note (#1115). Nothing here touches shared classes. */
+.week-entry,
+.week-note-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 0.25rem;
+  box-sizing: border-box;
+}
+
+.week-entry:focus-visible,
+.week-note-back:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+.week-note-page .week-note-body {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-note-page .week-note-body h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.week-note-page .week-note-precision {
+  margin: 0;
+  font-weight: 600;
+}
+
+.week-note-page .week-note-claims {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.week-note-page .week-note-state {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.week-note-page .week-note-state .electric-button {
+  min-height: 44px;
+}
