@@ -14,6 +14,8 @@ const CHART_DERIVED_KEYS = new Set([
   "saved-notes", "share-artifact", "share-links", "radar-invites", "radar-result",
   "radar-receipt", "radar-received", "radar-received-result", "current-radar", "matching-readiness",
   "daily-note-resonance",
+  // US-26 (#1115): the week note is read from the same chart snapshot as the daily note.
+  "week-note",
   // US-25: the month overview is computed from the chart, and removing birth time or place
   // deletes the saved month answers on the server.
   "month-overview", "month-saved",

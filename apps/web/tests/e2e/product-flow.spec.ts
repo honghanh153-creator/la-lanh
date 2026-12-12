@@ -36,6 +36,8 @@ test.beforeEach(async ({ page }) => {
   });
   // Home and Khám phá ask whether "Hỏi về tháng này" is ready; these tests keep it hidden.
   await page.route("**/v1/month/status", async (route) => route.fulfill({ status: 200, json: { available: false, month: "2026-09", presets: [] } }));
+  // Hôm nay asks whether the week note is on (#1115); off here, the default.
+  await page.route("**/v1/week-note", async (route) => route.fulfill({ status: 404, json: { type: "about:blank", title: "x", status: 404, code: "WEEK_NOTE_NOT_AVAILABLE" } }));
   await page.route("**/v1/session/renew", async (route) => route.fulfill({ status: 200, json: {
     state: "active", onboarding_status: "completed", expires_at: "2026-09-30T00:00:00Z", resumed: true, session_epoch: "epoch-test",
   } }));

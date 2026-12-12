@@ -876,6 +876,33 @@
           "ready": {"role": "heading", "name": "Tháng này của bạn ở chuyện này"}
         }
       }
+    },
+    {
+      "id": "week-note",
+      "title": "Note Tuần (đọc cả tuần)",
+      "us": ["US-26"],
+      "ac": ["US-26 AC-W01", "US-26 AC-W04", "US-26 AC-W24"],
+      "routes": ["/week"],
+      "source_files": [
+        "apps/web/src/features/week/WeekNotePage.tsx",
+        "apps/web/src/features/week/WeekNoteEntry.tsx",
+        "apps/web/src/features/week/useWeekNote.ts",
+        "apps/web/src/features/week/copy.ts",
+        "apps/web/src/features/week/week.css"
+      ],
+      "user_path": ["Home", "Note hôm nay", "Bấm Xem cả tuần này (chỉ hiện khi máy chủ bật Note Tuần; mặc định tắt)"],
+      "owner_only": false,
+      "key_selectors": [
+        {"role": "link", "name": "Xem cả tuần này"},
+        {"role": "link", "name": "Về Note hôm nay"}
+      ],
+      "states": {
+        "default": {
+          "fixture": "signed-in",
+          "walk": [{"goto": "/note/today"}, {"click": {"role": "link", "name": "Xem cả tuần này"}}],
+          "ready": {"role": "link", "name": "Về Note hôm nay"}
+        }
+      }
     }
   ]
 }

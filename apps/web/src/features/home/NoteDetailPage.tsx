@@ -29,6 +29,7 @@ import { ReadingDisclaimer } from "../../shared/ui/ReadingDisclaimer";
 import { ReadingUpdateGift } from "../../shared/ui/ReadingUpdateGift";
 import { LaLoading } from "../../shared/ui/la/LaLoading";
 import { useVibe } from "../../shared/vibe/useVibe";
+import { WeekNoteEntry } from "../week/WeekNoteEntry";
 
 export function NoteDetailPage() {
   const navigate = useNavigate();
@@ -194,6 +195,7 @@ export function NoteDetailPage() {
             </div>
           </section>
 
+          <WeekNoteEntry />
           <p className="sr-only" aria-live="polite" role="status">{message}</p>
           {message ? <p className="home-status" aria-hidden="true">{message}</p> : null}
           <footer className="note-detail-actions uv-sticky-action">

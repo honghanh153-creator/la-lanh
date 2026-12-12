@@ -293,6 +293,20 @@ function answer(flags: Flags, method: string, path: string): Reply | null {
       ] } };
     case "GET /v1/month/saved":
       return { status: 200, json: { items: [] } };
+    // US-26 (#1115): a synthetic note for the real current week (Vietnam time), so the screen never sees an older week.
+    case "GET /v1/week-note": {
+      const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()).split("-").map(Number);
+      const monday = new Date(Date.UTC(y, m - 1, d));
+      monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+      const sunday = new Date(monday);
+      sunday.setUTCDate(sunday.getUTCDate() + 6);
+      return { status: 200, json: {
+        week_start: monday.toISOString().slice(0, 10), week_end: sunday.toISOString().slice(0, 10), timezone: "Asia/Ho_Chi_Minh",
+        precision: "date_only", state: "ready", factors: [], fallback_used: false, chart_snapshot_id: "00000000-0000-4000-8000-000000000001",
+        versions: { rules: "r", knowledge: "k", renderer: "n", content: "c", week_catalog: "w", transit: "t" },
+        content: { headline: "Tuần giả hợp làm từng việc một.", summary: "Câu tóm tắt giả của tuần.", claims: [{ factor_ref: "f1", text: "Ý giả thứ nhất của tuần." }] },
+      } };
+    }
     case `GET /v1/tarot/sessions/${IDS.tarotSession}`:
       return { status: 404, json: { code: "TAROT_SESSION_NOT_FOUND" } };
     default:
