@@ -153,7 +153,7 @@ Nếu một phiên bản (rules/knowledge/content/renderer) được phát hành
 - **Bên thứ ba/SDK:** không. Không gọi dịch vụ AI ngoài để viết bản tuần (bản tuần dùng renderer tất định). Nếu sau này đổi, phải mở lại review riêng tư.
 - **Log và lỗi:** log chỉ có mã lỗi, `week_index` hay phiên bản; không có `owner_scope` thô, ngày sinh, factor đầy đủ. Lỗi không phản chiếu input.
 - **Đồng bộ với chữ hiển thị:** nếu tuần thêm một câu giải thích nơi lưu hay quyền riêng tư, câu đó phải đúng với §7 này, và Apple App Privacy / Google Data Safety / chính sách riêng tư phải khớp. Vì không thêm thu thập, hợp đồng này **kỳ vọng không phải sửa** các khai báo đó; #1114/#1115 kiểm lại đúng trên code thật và ghi kết quả vào PR.
-- **Luật hiện hành:** vì không thêm dữ liệu cá nhân mới, không phát sinh mục thu thập mới của Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP. Nếu #1114/#1115 phát hiện phải thêm bất kỳ trường nào, dừng lại và đi theo đường R2 (thu dữ liệu mới), không tự thêm.
+- **Luật hiện hành:** đã đọc toàn văn Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP từ Công báo (12.12.2026), áp vào luồng này từng điều ở [docs/legal/2026-12-12-week-note-api-g8-review.md](../legal/2026-12-12-week-note-api-g8-review.md) mục 4. Kết luận: không thêm thu thập, mục đích, bên nhận hay lưu, nên không phát sinh nghĩa vụ mới và đủ để merge sau cờ TẮT; **chưa đủ để bật cho người dùng thật** cho tới khi 4 điều kiện ở mục 4.2 của tài liệu đó được ghi bằng chứng (câu đồng ý hồ sơ sinh bao trùm bản tuần, chữ tuần thật không chạm Điều 4 khoản 1 điểm b/c/d, thời hạn rút/xoá, hồ sơ đánh giá tác động chung). Nếu #1114/#1115 phát hiện phải thêm bất kỳ trường nào, dừng lại và đi theo đường R2 (thu dữ liệu mới), không tự thêm.
 
 ### 7.3 Mối đe doạ chính và cách chặn
 
@@ -197,4 +197,4 @@ Phụ thuộc có sẵn, không tạo mới: chart snapshot và độ chắc (US
 
 - Plan: §Tuần 3, §Cách đo, mốc chung (3 điều kiện).
 - US-03 (AC15, 19, 20, 29, 30 và §9), US-21 (định nghĩa ngày/replay, AC04, AC05, AC08, AC14), US-18 (chỉ để phân biệt), `la-lanh-astro-engine-spec.md` (precision), `daily_notes.py` (mẫu no-store/Origin), `application.py` (`MVP_TIMEZONE`), `astro/models.py` (`TimePrecision`).
-- Luật ngoài (Luật 91/2025/QH15, NĐ 356/2025/NĐ-CP): tham chiếu theo spec §1e của hợp gu và quyết định 04.12; **chưa tra lại văn bản gốc trong lượt này**, ghi là rủi ro chưa kiểm. Hợp đồng không thêm thu dữ liệu nên không dựa vào một điều khoản cụ thể.
+- Luật ngoài: Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP, đã đọc toàn văn từ Công báo ngày 12.12.2026 và áp theo điều ở `docs/legal/2026-12-12-week-note-api-g8-review.md` mục 4. Cách đọc là của người soạn, chưa có cơ quan có thẩm quyền xác nhận; điều kiện trước khi bật cờ ở mục 4.2 của tài liệu đó.
