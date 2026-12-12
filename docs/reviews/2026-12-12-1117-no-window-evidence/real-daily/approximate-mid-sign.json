@@ -1,0 +1,73 @@
+{
+  "id": "173ba383-6789-46e2-bb29-f0c0cec7858f",
+  "note_date": "2026-11-14",
+  "title": "Một lỗi nhỏ chưa làm hỏng cả việc.",
+  "body": "Sửa đúng chỗ đang sai rồi đi tiếp. Đừng vì một chi tiết mà làm lại từ đầu.",
+  "full_body": "Sửa đúng chỗ đang sai rồi đi tiếp. Đừng vì một chi tiết mà làm lại từ đầu. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Mặt Trời Xử Nữ",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Gọn",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": true,
+  "fallback_reason": "incomplete_natal_chart",
+  "created_at": "2026-11-14T05:01:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+    "scope_key": "e1906fd4d255a0d1610f913a29fd3558d5f7b090a0cafcc51cc42b90bf189c23",
+    "active": {
+      "revision_id": "8ff72cad-3605-4af0-9d3f-ace16b397d28",
+      "source": "deterministic",
+      "mode": "full_synthesis",
+      "purpose": "daily_note",
+      "tradition": "western",
+      "precision": "approximate",
+      "sections": {
+        "hook": "Bạn nói được rồi mới thấy không muốn làm.",
+        "thesis": "Bạn dễ muốn giữ hòa khí dù có điều mình không muốn nhận. Một câu đồng ý cho xong dễ làm người kia hiểu sai điều bạn muốn.",
+        "manifestation": "Khi người kia chờ câu trả lời, bạn có thể nói được dù không muốn nhận việc.",
+        "transit": null,
+        "micro_action": "Nói lại việc mình không nhận được để người kia tìm cách khác.",
+        "companion": "Từ chối nhẹ nhàng vẫn là từ chối. Bạn làm được."
+      },
+      "evidence": {
+        "title": "Căn cứ trong lá số",
+        "claims": [
+          "Mặt Trời ở Xử Nữ",
+          "Sao Kim ở Sư Tử",
+          "Sao Thủy ở Xử Nữ",
+          "Sao Thổ ở Ma Kết"
+        ],
+        "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+      },
+      "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+      "created_at": "2026-11-14T05:01:00Z",
+      "experiment": null,
+      "lighter_action": null,
+      "slow_action": {
+        "action": "Thở chậm năm hơi trước khi nói điều làm bạn khó chịu.",
+        "weight": "slow",
+        "experiment": null
+      },
+      "clear_action": {
+        "action": "Viết ra đúng một câu bạn muốn người kia biết.",
+        "weight": "clear",
+        "experiment": null
+      },
+      "alone_action": null,
+      "common_line": "Nhiều bạn cũng gặp chuyện này, không riêng gì bạn."
+    },
+    "available_update": null,
+    "aura_transition": {
+      "profile_readiness": "aura_ready",
+      "transition_id": "5005ef5e7713ab82ce15bd2163af337d7617652de2aa97f3ef4d87ca869ce8aa",
+      "acknowledged": true,
+      "unlock_layers": [
+        "multi_factor"
+      ]
+    }
+  }
+}

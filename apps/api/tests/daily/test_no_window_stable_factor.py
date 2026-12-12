@@ -9,8 +9,9 @@ storage is in memory (the Postgres-backed storage is covered by the existing dai
 
 from collections.abc import Iterator
 from dataclasses import replace
+from datetime import UTC, date, datetime
 from typing import cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,6 +26,7 @@ from app.domains.astro.models import (
     ZodiacSign,
 )
 from app.domains.content import copy_approval
+from app.domains.daily import postgres
 from app.domains.daily import service as daily_service_module
 from app.domains.daily.models import DailyNoteRecord, FallbackReason, SourceLevel
 from app.domains.daily.service import (
@@ -33,7 +35,9 @@ from app.domains.daily.service import (
     DailyNoteService,
     _snapshot_for,
 )
+from app.domains.daily.tables import DailyNoteRow
 from app.domains.daily.window_reliability import birth_window_half_width_days
+from app.infrastructure.crypto import AesGcmEnvelopeCipher, StaticDataKeyProvider
 from tests.birth.test_birth_api import (
     MemoryBirthRepository,
     birth_client,
@@ -295,3 +299,79 @@ def test_a_text_that_does_not_match_its_digest_is_never_served(
 
 def test_the_service_module_asks_the_registry_for_the_sentence() -> None:
     assert daily_service_module.NO_WINDOW_STABLE_FACTOR_COPY_ID == NO_WINDOW_STABLE_FACTOR_COPY_ID
+
+
+# --- Rollback floor (#1152 review, G4) ---------------------------------------------------------
+
+_PREVIOUS_RELEASE_REASONS = {"ambiguous_sun", "incomplete_natal_chart", "missing_sun", "legacy_row"}
+_ENVELOPE = AesGcmEnvelopeCipher(StaticDataKeyProvider(b"r" * 32))
+
+
+def _previous_release_reader(row: DailyNoteRow) -> str | None:
+    """What the reader of the reviewed base (4c8d4d25, ``daily/postgres.py::_record``) did with
+    the plain column: ``FallbackReason(row.fallback_reason)`` over the four codes it knew. It never
+    looked at extra keys of the encrypted content. Copied by behaviour, not imported: that code is
+    gone."""
+    value = row.fallback_reason
+    if value and value not in _PREVIOUS_RELEASE_REASONS:
+        raise ValueError(f"{value!r} is not a valid FallbackReason")
+    return value
+
+
+def _record_with(reason: FallbackReason | None) -> DailyNoteRecord:
+    return DailyNoteRecord(
+        id=uuid4(),
+        guest_id=uuid4(),
+        note_date=date(2026, 12, 12),
+        title="Đừng vội rep.",
+        body="b",
+        full_body="f",
+        context_label=NEUTRAL_CONTEXT_LABEL,
+        content_version="v",
+        chart_snapshot_id=None,
+        created_at=datetime(2026, 12, 12, tzinfo=UTC),
+        fallback_used=reason is not None,
+        fallback_reason=reason,
+    )
+
+
+def test_a_stored_new_reason_row_is_readable_by_the_previous_release() -> None:
+    row = postgres._new_row(_record_with(FallbackReason.NO_WINDOW_STABLE_FACTOR), _ENVELOPE)
+    assert _previous_release_reader(row) == "ambiguous_sun"
+
+
+def test_the_current_reader_still_returns_the_new_reason_from_the_same_row() -> None:
+    record = _record_with(FallbackReason.NO_WINDOW_STABLE_FACTOR)
+    back = postgres._record(postgres._new_row(record, _ENVELOPE), _ENVELOPE)
+    assert back.fallback_reason is FallbackReason.NO_WINDOW_STABLE_FACTOR
+    assert back.context_label == record.context_label
+
+
+@pytest.mark.parametrize(
+    "reason", [r for r in FallbackReason if r is not FallbackReason.NO_WINDOW_STABLE_FACTOR]
+)
+def test_every_other_reason_is_stored_and_read_unchanged(reason: FallbackReason) -> None:
+    row = postgres._new_row(_record_with(reason), _ENVELOPE)
+    assert row.fallback_reason == reason.value
+    assert postgres._record(row, _ENVELOPE).fallback_reason is reason
+
+
+def test_no_reason_stays_null_and_the_plain_column_never_holds_the_new_code() -> None:
+    row = postgres._new_row(_record_with(None), _ENVELOPE)
+    assert row.fallback_reason is None
+    assert postgres._record(row, _ENVELOPE).fallback_reason is None
+    new_row = postgres._new_row(_record_with(FallbackReason.NO_WINDOW_STABLE_FACTOR), _ENVELOPE)
+    assert new_row.fallback_reason != "no_window_stable_factor"
+
+
+def test_a_refreshed_row_keeps_the_same_rollback_floor() -> None:
+    record = _record_with(FallbackReason.AMBIGUOUS_SUN)
+    row = postgres._new_row(record, _ENVELOPE)
+    changed = replace(
+        record, content_version="v2", fallback_reason=FallbackReason.NO_WINDOW_STABLE_FACTOR
+    )
+    postgres._refresh(row, changed, _ENVELOPE)
+    assert _previous_release_reader(row) == "ambiguous_sun"
+    assert (
+        postgres._record(row, _ENVELOPE).fallback_reason is FallbackReason.NO_WINDOW_STABLE_FACTOR
+    )
