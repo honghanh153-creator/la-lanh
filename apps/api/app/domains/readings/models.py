@@ -316,9 +316,14 @@ class ReadingPlan(BaseModel):
     daily_selection: DailySelection | None = None
     # Absent on plans stored before B3-1a; canonical keys omit it when None.
     daily_variety: DailyVariety | None = None
+    # Money lens only (#711): the sub-story lives in the encrypted plan, never in a plain column.
+    # Absent on every other plan; canonical keys omit it when None.
+    money_situation: MoneySituation | None = None
 
     @model_validator(mode="after")
     def validate_plan(self) -> "ReadingPlan":
+        if (self.background_lens is BackgroundLens.MONEY) != (self.money_situation is not None):
+            raise ValueError("a money plan carries exactly one sub-story and no other plan does")
         factor_by_id = {factor.id: factor for factor in self.factors}
         if self.daily_variety is not None and self.purpose is not ReadingPurpose.DAILY_NOTE:
             raise ValueError("only a Daily note carries a daily rotation")
@@ -610,6 +615,9 @@ class ReadingCandidate(BaseModel):
     # The roast wording of an approved extra pair, stored with its direct line so an opened card
     # keeps both voices when the pair is edited or withdrawn later (#657). Empty otherwise.
     companion_roast: str | None = Field(default=None, max_length=200)
+    # Money lens (#711): the approved light action stored with the reading the user saw, so a
+    # replay never depends on today's registry. Empty on every other candidate.
+    money_light: str | None = Field(default=None, max_length=200)
 
     @model_serializer(mode="wrap")
     def _omit_empty_companion(self, handler: SerializerFunctionWrapHandler) -> Any:
@@ -619,7 +627,7 @@ class ReadingCandidate(BaseModel):
         # use reading-candidate/v2; see docs/operations/luna-rewrite-release-runbook.md.
         data = handler(self)
         if isinstance(data, dict):
-            for key in ("companion", "companion_roast"):
+            for key in ("companion", "companion_roast", "money_light"):
                 if data.get(key) is None:
                     data.pop(key, None)
         return data
@@ -939,7 +947,9 @@ def canonical_reading_plan_key(plan: ReadingPlan, *, chart_snapshot_id: UUID | N
     # Plans stored before B1b (daily_selection) or B3-1a (daily_variety) lack the
     # field; omitting it when None keeps their identity unchanged on re-keying.
     excluded = {
-        field for field in ("daily_selection", "daily_variety") if getattr(plan, field) is None
+        field
+        for field in ("daily_selection", "daily_variety", "money_situation")
+        if getattr(plan, field) is None
     } or None
     factual_key = sha256(
         plan.model_dump_json(exclude_none=False, exclude=excluded).encode()
@@ -1019,6 +1029,9 @@ def canonical_lens_variant(background_lens: BackgroundLens | None) -> str | None
     return sha256(f"reading-projection-lens-v1\x1f{background_lens.value}".encode()).hexdigest()
 
 
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
 class ReadingPlanRecord(BaseModel):
     """Immutable encrypted-at-rest plan owned by one guest birth profile."""
 
@@ -1035,6 +1048,17 @@ class ReadingPlanRecord(BaseModel):
 
     @model_validator(mode="after")
     def validate_identity(self) -> "ReadingPlanRecord":
+        if self.plan.background_lens is BackgroundLens.MONEY:
+            # A money plan is identified by a keyed HMAC (#709 section 4), checked against the
+            # key ring where the keys live. It can never carry an unkeyed hash identity.
+            unkeyed = {
+                canonical_reading_plan_key(self.plan),
+                canonical_reading_plan_key(self.plan, chart_snapshot_id=self.chart_snapshot_id),
+            }
+            if not _HEX64.fullmatch(self.plan_key) or self.plan_key in unkeyed:
+                raise ValueError("a money plan needs a keyed identity")
+            _validate_aware(self.created_at, "created_at")
+            return self
         # Historical rows use the factual-only identity and remain readable.
         if self.plan_key not in {
             canonical_reading_plan_key(self.plan),
@@ -1120,6 +1144,21 @@ class ReadingProjectionRecord(BaseModel):
 
     @model_validator(mode="after")
     def validate_scope(self) -> "ReadingProjectionRecord":
+        unkeyed = {canonical_lens_variant(lens) for lens in BackgroundLens}
+        if self.lens_variant == canonical_lens_variant(BackgroundLens.MONEY):
+            raise ValueError("the money lens never has an unkeyed identity")
+        if self.lens_variant is not None and self.lens_variant not in unkeyed:
+            # A keyed lens identity (money, #709 section 4): the HMAC scope and lens are checked
+            # against the key ring by the code that holds the keys, not derivable here.
+            if not _HEX64.fullmatch(self.scope_key):
+                raise ValueError("a keyed projection needs a keyed scope identity")
+            if self.active_revision_id is not None and (
+                self.active_revision_id == self.available_revision_id
+            ):
+                raise ValueError("active and available revisions must be different")
+            _validate_aware(self.created_at, "created_at")
+            _validate_aware(self.updated_at, "updated_at")
+            return self
         expected = canonical_projection_scope_key(
             purpose=self.purpose,
             tradition=self.tradition,

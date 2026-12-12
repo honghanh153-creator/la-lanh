@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.domains.astro.models import TransitPhase
 from app.domains.birth.errors import BirthDomainError, BirthProfileChanged
+from app.domains.birth.models import BirthSnapshotRecord
 from app.domains.daily.models import (
     FallbackReason,
     PersonaLabel,
@@ -40,7 +41,6 @@ from app.domains.readings.money_lens import (
     MoneyConsentChecker,
     MoneyLensRefused,
     authorize_money,
-    overlay_money,
 )
 from app.domains.readings.voice import ReadingVoice, roast_legacy_text
 from app.domains.resonance.errors import ResonanceDomainError
@@ -402,44 +402,23 @@ async def project_daily_note_context(
     reading_service = _reading_service(request)
     if reading_service is None:
         return _reading_problem(503, "READING_UNAVAILABLE")
-    money_copy = None
     if body.background_lens is BackgroundLens.MONEY and body.money_situation is not None:
-        try:
-            money_copy = await authorize_money(
-                enabled=settings.money_lens_enabled,
-                raw_keys=(
-                    settings.money_hmac_keys.get_secret_value()
-                    if settings.money_hmac_keys is not None
-                    else None
-                ),
-                consent=cast(
-                    MoneyConsentChecker,
-                    getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
-                ),
-                guest_id=guest.id,
-                purpose=ReadingPurpose.DAILY_NOTE,
-                situation=body.money_situation,
-            )
-        except MoneyLensRefused as refused:
-            return _reading_problem(403, refused.refusal.value)
+        return await _project_money_context(
+            body, request, guest_id=guest.id, snapshot=snapshot, reading_service=reading_service
+        )
     try:
         projection = await reading_service.project(
             guest_id=guest.id,
             snapshot=snapshot,
             purpose=ReadingPurpose.DAILY_NOTE,
-            # Money reads the ordinary Daily plan: facts never change with the lens (AC22).
-            background_lens=None if money_copy is not None else body.background_lens,
-            # Never AI for money, even when general generation consent is on.
+            background_lens=body.background_lens,
             external_generation_authorized=(
-                money_copy is None
-                and settings.generation_enabled
+                settings.generation_enabled
                 and await request.app.state.content_rewrite_authorization.authorized_guest(guest.id)
             ),
             voice=body.voice,
         )
         await _daily_service(request).assert_current_birth_source(snapshot)
-        if money_copy is not None:
-            return overlay_money(projection, money_copy)
         return projection
     except BirthDomainError as error:
         return _problem(error)
@@ -453,6 +432,54 @@ async def project_daily_note_context(
             "Private contextual Daily reading projection failed",
             extra={"surface": "daily_note_context"},
         )
+        return _reading_problem(503, "READING_UNAVAILABLE")
+
+
+async def _project_money_context(
+    body: ContextProjectionRequest,
+    request: Request,
+    *,
+    guest_id: UUID,
+    snapshot: BirthSnapshotRecord,
+    reading_service: ReadingApplicationService,
+) -> ReadingProjection | Response:
+    """The money lens (#711): every gate first (nothing is written when one refuses), then the
+    reading is stored encrypted under keyed identities and replayed exactly. No AI, ever, even
+    when general generation consent is on. Failures never log the sub-story or any prose."""
+
+    settings = request.app.state.settings
+    if body.money_situation is None:  # the caller checked; the contract guarantees it
+        return _reading_problem(503, "READING_UNAVAILABLE")
+    try:
+        authorization = await authorize_money(
+            enabled=settings.money_lens_enabled,
+            raw_keys=(
+                settings.money_hmac_keys.get_secret_value()
+                if settings.money_hmac_keys is not None
+                else None
+            ),
+            consent=cast(
+                MoneyConsentChecker,
+                getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
+            ),
+            guest_id=guest_id,
+            purpose=ReadingPurpose.DAILY_NOTE,
+            situation=body.money_situation,
+        )
+    except MoneyLensRefused as refused:
+        return _reading_problem(403, refused.refusal.value)
+    try:
+        projection = await reading_service.project_money(
+            guest_id=guest_id, snapshot=snapshot, authorization=authorization
+        )
+        await _daily_service(request).assert_current_birth_source(snapshot)
+        return projection
+    except BirthDomainError as error:
+        return _problem(error)
+    except ReadingContentRejected:
+        return _reading_problem(422, "READING_CONTENT_REJECTED")
+    except ReadingApplicationError:
+        logger.error("Private money reading failed", extra={"surface": "daily_note_money"})
         return _reading_problem(503, "READING_UNAVAILABLE")
 
 

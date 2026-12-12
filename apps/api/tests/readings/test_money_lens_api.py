@@ -28,12 +28,18 @@ SENTENCES = {
 }
 
 
-class _Consent:
-    def __init__(self, allowed: bool) -> None:
-        self.allowed = allowed
+GENERATION = UUID("00000000-0000-4000-8000-0000000000e1")
 
-    async def has_money_context(self, guest_id: UUID) -> bool:
-        return self.allowed
+
+class _Consent:
+    """Synthetic #935 stand-in: a fixed consent generation (``E``) or none."""
+
+    def __init__(self, allowed: bool, generation: UUID = GENERATION) -> None:
+        self.allowed = allowed
+        self.generation = generation
+
+    async def money_generation(self, guest_id: UUID) -> UUID | None:
+        return self.generation if self.allowed else None
 
 
 def _client(**settings: Any) -> tuple[TestClient, dict[str, str]]:

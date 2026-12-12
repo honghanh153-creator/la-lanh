@@ -30,6 +30,7 @@ from app.domains.readings.models import (
     BackgroundLens,
     LighterActionProjection,
     MoneySituation,
+    ReadingCandidate,
     ReadingContentProjection,
     ReadingProjection,
     ReadingPurpose,
@@ -114,23 +115,141 @@ class MoneyKeyRing:
         )
         return hmac.new(key.secret, message, sha256).hexdigest()
 
-    def lens_variant(self, key: MoneyKey, owner: UUID, profile: UUID, consent: UUID) -> str:
+    def lens_variant(self, key: MoneyKey, owner: UUID, profile: UUID, generation: UUID) -> str:
         return self.identity(
-            key, "reading-lens/v1", [str(owner), str(profile), str(consent), "money"]
+            key, "reading-lens/v1", [str(owner), str(profile), str(generation), "money"]
         )
+
+    def identity_for(
+        self, key: MoneyKey, scope: MoneyScope, *, plan_json: str, content: MoneyContent
+    ) -> MoneyIdentity:
+        """The four keyed identities of one reading under one key (#709 section 4 table)."""
+
+        base = [
+            str(scope.owner),
+            str(scope.profile),
+            str(scope.generation),
+            str(scope.source),
+            scope.moment,
+            scope.purpose,
+            "money",
+        ]
+        plan = [*base, scope.situation, plan_json]
+        return MoneyIdentity(
+            key_id=key.key_id,
+            lens_variant=self.lens_variant(key, scope.owner, scope.profile, scope.generation),
+            scope_key=self.identity(key, "reading-scope/v1", base),
+            plan_key=self.identity(key, "reading-plan/v1", plan),
+            revision_key=self.identity(
+                key,
+                "reading-revision/v1",
+                [*plan, "\x1f".join(content.versions), content.accepted_json],
+            ),
+        )
+
+    def identities(
+        self, scope: MoneyScope, *, plan_json: str, content: MoneyContent
+    ) -> tuple[MoneyIdentity, ...]:
+        """Identities under every accepted key, write key first.
+
+        Computed before any lookup (not after reading a key id off a row), so a reading written
+        under an older key is found after rotation and is never duplicated under the new key.
+        """
+
+        return tuple(
+            self.identity_for(key, scope, plan_json=plan_json, content=content)
+            for key in self.lookup_keys
+        )
+
+    def verify(
+        self, scope: MoneyScope, *, plan_json: str, content: MoneyContent, stored: MoneyIdentity
+    ) -> MoneyIdentity | None:
+        """The key that reproduces the plan and revision identities, else ``None``.
+
+        The plan and the revision must come from one key (the revision identity contains the
+        plan). The scope and the lens identity belong to the first reading of the day and may
+        be written under an older key after a rotation, so each only needs *some* accepted key.
+        A stored row no accepted key reproduces (tampered, from a retired key or another owner)
+        is refused, never trusted and never re-keyed by this check.
+        """
+
+        candidates = [
+            self.identity_for(key, scope, plan_json=plan_json, content=content)
+            for key in self.lookup_keys
+        ]
+
+        def same(left: str, right: str) -> bool:
+            return hmac.compare_digest(left, right)
+
+        for candidate in candidates:
+            if (
+                same(candidate.plan_key, stored.plan_key)
+                and same(candidate.revision_key, stored.revision_key)
+                and any(same(other.scope_key, stored.scope_key) for other in candidates)
+                and any(same(other.lens_variant, stored.lens_variant) for other in candidates)
+            ):
+                return candidate
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyScope:
+    """The fixed parts ``O,P,E,C,T,U,S`` of the identity inputs (#709 section 4)."""
+
+    owner: UUID
+    profile: UUID
+    generation: UUID
+    source: UUID
+    moment: str
+    purpose: str
+    situation: str
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyContent:
+    """``V`` (versions) and the canonical accepted content of one revision."""
+
+    versions: tuple[str, ...]
+    accepted_json: str
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyIdentity:
+    key_id: str
+    lens_variant: str
+    scope_key: str
+    plan_key: str
+    revision_key: str
+
+    def __repr__(self) -> str:  # identities are linkable metadata: keep them out of logs
+        return f"MoneyIdentity(key_id={self.key_id!r})"
 
 
 class MoneyConsentChecker(Protocol):
-    """Dependency on #935: does ``guest_id`` hold a current ``money_context`` consent?"""
+    """Dependency on #935: the current ``money_context`` consent generation of ``guest_id``.
 
-    async def has_money_context(self, guest_id: UUID) -> bool: ...
+    ``None`` means no current consent. The generation is the immutable UUID of the server side
+    receipt (``E`` in the decision), never a value from the client.
+    """
+
+    async def money_generation(self, guest_id: UUID) -> UUID | None: ...
 
 
 class DenyAllMoneyConsent:
     """Default until #935 exists: nobody has the consent."""
 
-    async def has_money_context(self, guest_id: UUID) -> bool:
-        return False
+    async def money_generation(self, guest_id: UUID) -> UUID | None:
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyAuthorization:
+    """What a passed gate hands to the reading: approved copy, key ring, consent generation."""
+
+    copy: MoneyCopy
+    ring: MoneyKeyRing
+    generation: UUID
+    situation: MoneySituation
 
 
 def is_money_request(
@@ -147,23 +266,40 @@ async def authorize_money(
     guest_id: UUID,
     purpose: ReadingPurpose,
     situation: MoneySituation,
-) -> MoneyCopy:
-    """Every gate in the order cheapest and least revealing first; returns the approved copy."""
+) -> MoneyAuthorization:
+    """Every gate in the order cheapest and least revealing first.
+
+    Nothing is written before this returns: a refusal at any gate leaves no row behind.
+    """
 
     if not enabled:
         raise MoneyLensRefused(MoneyRefusal.DISABLED)
     if purpose is not ReadingPurpose.DAILY_NOTE:
         raise MoneyLensRefused(MoneyRefusal.WRONG_PURPOSE)
     try:
-        MoneyKeyRing.parse(raw_keys)
+        ring = MoneyKeyRing.parse(raw_keys)
     except MoneyKeyRingError:
         raise MoneyLensRefused(MoneyRefusal.KEYS_MISSING) from None
-    if not await consent.has_money_context(guest_id):
+    generation = await consent.money_generation(guest_id)
+    if generation is None:
         raise MoneyLensRefused(MoneyRefusal.CONSENT_MISSING)
     copy = money_copy(situation.value)
     if copy is None:
         raise MoneyLensRefused(MoneyRefusal.COPY_UNAPPROVED)
-    return copy
+    return MoneyAuthorization(copy=copy, ring=ring, generation=generation, situation=situation)
+
+
+def stored_copy(candidate: ReadingCandidate) -> MoneyCopy | None:
+    """The wording of a stored money reading: what the user saw, not today's registry."""
+
+    if candidate.money_light is None:
+        return None
+    return MoneyCopy(
+        label="",
+        note=candidate.manifestation,
+        light=candidate.money_light,
+        action=candidate.micro_action,
+    )
 
 
 def overlay_money(projection: ReadingProjection, copy: MoneyCopy) -> ReadingProjection:
