@@ -22,7 +22,7 @@ Hai điều chưa đổi: bài đã lưu cho hôm nay của người đã mở t
 
 Câu: "Hôm nay Lá chưa chọn được bài theo lá số của bạn, nên chọn một chủ đề khác để bạn đọc."
 
-- Nằm trong `apps/api/app/domains/content/copy_registry.json` với id `daily.fallback.no-window-stable-factor`, category `reading`, trạng thái **pending**, không có người duyệt, ngày hay digest.
+- Nằm trong `apps/api/app/domains/content/copy_registry.json` với id `daily-note.fallback.no-window-stable-factor`, category `reading`, trạng thái **pending**, không có người duyệt, ngày hay digest.
 - Theo `copy_approval`, câu pending không bao giờ được phục vụ. Người dùng thấy nhãn đã duyệt "Chưa chốt được cung Mặt Trời" ở `context_label` cho đến khi Codex duyệt câu này (`scripts/codex-copy-review.mjs`) và entry thành approved kèm digest đúng; khi đó `context_label` là câu Plan (87 ký tự, giới hạn cột 96).
 - Bản `scripts.fallback_approval` chỉ ghim câu đã duyệt, nên thêm câu pending không đổi `docs/operations/fallback-approval.json`.
 

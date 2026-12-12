@@ -307,7 +307,7 @@ CURRENT_LIFE_SCENARIOS = {
 # The approved label of the neutral note. The Plan sentence for #1117 AC2 sits in the copy registry
 # under this id as a pending entry; ``copy_text`` serves it only once it is approved.
 NEUTRAL_CONTEXT_LABEL = "Chưa chốt được cung Mặt Trời"
-NO_WINDOW_STABLE_FACTOR_COPY_ID = "daily.fallback.no-window-stable-factor"
+NO_WINDOW_STABLE_FACTOR_COPY_ID = "daily-note.fallback.no-window-stable-factor"
 
 
 class DailyNoteService:
