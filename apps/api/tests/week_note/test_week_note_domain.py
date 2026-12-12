@@ -26,6 +26,7 @@ from app.domains.astro.models import (
     ZodiacSign,
 )
 from app.domains.readings.week_note import (
+    MAX_FACTORS,
     MIN_DAYS,
     FactorKind,
     SkyReader,
@@ -349,3 +350,65 @@ def test_an_exact_time_day_may_use_natal_placements_without_a_c1_contradiction()
     assert "C1" not in contradictions(note, view, universe)
     # The week still speaks only of the sky's contacts; a placement is not a weekly claim.
     assert all(f.kind is FactorKind.TRANSIT for f in note.factors)
+
+
+def _four_durable_contacts(
+    unrenderable: str,
+) -> Callable[[date], tuple[TransitToNatalContact, ...]]:
+    """One contact that holds all seven days and three that hold five or six of them."""
+
+    days = week_days(WEEK)
+    held = {
+        ("saturn", "square", "sun"): set(days[:6]),
+        ("jupiter", "trine", "venus"): set(days[:5]),
+        ("mars", "square", "moon"): set(days[:5]),
+    }
+
+    def contacts(day: date) -> tuple[TransitToNatalContact, ...]:
+        out = [_contact(unrenderable, "opposition", "sun")]
+        out.extend(_contact(*key) for key, on in held.items() if day in on)
+        return tuple(out)
+
+    return contacts
+
+
+def test_a_factor_with_no_sentence_never_takes_a_place_from_one_that_has_a_sentence() -> None:
+    # mean_node has no label in the week text, so its contact cannot be stated; it holds longest.
+    # The cut to three happens after that is known, so the three renderable factors all stay.
+    sky = _fake_sky(_four_durable_contacts("mean_node"))
+    note = _build(_chart(), sky)
+    assert note.state is WeekState.READY
+    assert note.content is not None
+    refs = [f.ref for f in note.factors]
+    assert len(refs) == MAX_FACTORS
+    assert "transit:mean_node:opposition:sun" not in refs
+    assert [c.factor_ref for c in note.content.claims] == refs
+    # nothing invented: every kept factor is one a day of the week can use, for 5+ days
+    day_refs = [
+        {k.ref for k in day_factor_keys(_chart(), d, sky, date_only_sky_from=None)}
+        for d in week_days(WEEK)
+    ]
+    assert all(sum(ref in day for day in day_refs) >= MIN_DAYS for ref in refs)
+    assert note.precision is WeekPrecision.EXACT and note.fallback_used is False
+
+
+def test_the_north_node_has_a_label_so_its_long_contact_is_stated() -> None:
+    sky = _fake_sky(_four_durable_contacts("true_node"))
+    note = _build(_chart(), sky)
+    assert note.state is WeekState.READY and note.content is not None
+    assert note.factors[0].ref == "transit:true_node:opposition:sun"
+    assert note.content.claims[0].factor_ref == "transit:true_node:opposition:sun"
+    assert "Nút Bắc" in note.content.claims[0].text
+    assert len(note.factors) == MAX_FACTORS
+
+
+def test_the_fix_changed_the_rendered_week_so_its_versions_changed_and_replay_is_exact() -> None:
+    # No week is stored or served (flag off, rebuilt every time), so there is no older snapshot to
+    # replay; the version strings are what a later reader uses to tell the old rule from this one.
+    sky = _fake_sky(_four_durable_contacts("true_node"))
+    first = _build(_chart(), sky)
+    again = _build(_chart(), sky)
+    assert first == again
+    assert first.versions.rules.startswith("week-rules-v2+")
+    assert first.versions.content == "week-content-v1-pending"
+    assert first.versions.week_catalog == "week-catalog-v0-pending"
