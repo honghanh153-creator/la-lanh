@@ -255,3 +255,35 @@ test("keyboard: the entry and the way back are reachable and visibly focused", a
   expect(seen).toContain("Quay lại");
   expect(seen).toContain("Về Note hôm nay");
 });
+
+test("the week ends while reading: the open week stays with a gentle notice, the new week loads only on request (AC-W07)", async ({ page }, testInfo) => {
+  const NEXT_HEADLINE = "Tuần mới bắt đầu nhẹ nhàng.";
+  const next = weekNote({
+    week_start: "2026-12-14", week_end: "2026-12-20",
+    content: { headline: NEXT_HEADLINE, summary: "Việc đầu tuần cứ làm từ từ.", claims: [{ factor_ref: "g1", text: "Đầu tuần giữ nhịp quen." }] },
+  });
+  let reads = 0;
+  weekReply = () => ({ status: 200, json: reads++ === 0 ? weekNote() : next });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  const notice = page.getByText("Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.");
+  await expect(notice).toHaveCount(0);
+
+  // Monday 00:05 in Vietnam. Nothing moves by itself; the reader coming back to the page is what notices.
+  await page.clock.setSystemTime(new Date("2026-12-13T17:05:00Z"));
+  await page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+  await expect(notice).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  await expect(page.getByText(NEXT_HEADLINE)).toHaveCount(0);
+  await expect(page.getByText("Tuần 07/12 – 13/12")).toBeVisible();
+  await expectFits(page, "rolled over");
+  await shot(page, testInfo, "week-rollover-390");
+
+  await page.getByRole("button", { name: "Xem tuần mới" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: NEXT_HEADLINE })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByText("Tuần 14/12 – 20/12")).toBeVisible();
+  await expectNoAxeViolations(page, "new week");
+});
