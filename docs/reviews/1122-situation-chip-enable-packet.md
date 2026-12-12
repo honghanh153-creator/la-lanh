@@ -17,6 +17,15 @@ Ngày đọc: 12.12.2026. Người viết: Claude (line C, kế hoạch 7 tuần
 | Lựa chọn "Đang đi học" | Không có trong code; **chưa có nội dung đã duyệt**. Đã có bản nháp pending riêng ở `docs/content/` (mục 3.2); chưa dùng |
 | Dòng chip trong data map | **Đã thêm** (mục 6) |
 
+**Trạng thái AC1–AC4 sau khi gộp `collab/integration` `7feed1efdf13` (12.12.2026 tối, line C).** PR #1145 (batch chữ 12.12) và #1147 đã gộp. Phép gộp không đổi `apps/web/src`, data map hay gói này; không có file nào của chip bị chạm.
+
+| AC | Trạng thái ở head này |
+|---|---|
+| AC1 (chip không rời máy; 360/390, 44 px, focus) | **Xong, có bằng chứng.** Chạy lại ở head này: `situation/` + `HomePage.situation.test.tsx` 4 file, 19 passed; `situation-chip-width.spec.ts` 8 passed (desktop và mobile); không thấy ca flake `:214` (#1149) lần này |
+| AC2 (nguồn "Đang đi học") | **Chưa xong, đúng thiết kế.** Codex **chưa quyết** bản nháp: nó **chưa từng được nộp** vào batch chữ. `copy_registry.json` ở `collab/integration` không có `web.chip.situation.in_school` hay mục `daily.bundle.*.14` nào của bản nháp; batch 12.12 (#1145) kết thúc với diff ròng bằng 0 (các lần duyệt bị trả về pending), không nhắc chip. "Chưa nộp" nghĩa là chưa duyệt, không phải được duyệt. Bước tiếp theo đúng: nhập 7 mục pending vào registry **sau khi #1152 gộp** (kho chữ dùng chung đang do line A giữ) và dưới claim riêng; rồi Codex duyệt; rồi một PR thêm lựa chọn vào code. Phần "mỗi lựa chọn nhận chữ nào" của 4 lựa chọn hiện có: xong, có test |
+| AC3 (thông báo/privacy, lệnh bật) | **Chờ owner (R2 loại 2 và 3).** Hai câu ở mục 4.2 vẫn pending; không có biên nhận owner; cờ `SITUATION_CHIP_ON` vẫn `false` |
+| AC4 (ghim, data map, quay lại) | **Xong cho gói**, đối chiếu lại ở head này: mục data map vẫn khớp code (chọn chỉ trong state của trang; không storage, mạng, log, analytics). Còn thiếu bằng chứng native (MASVS/MASTG) trước khi bật trên app native |
+
 DoD của #1122: chứng cứ và phần chờ owner đã tách ở bảng trên; việc này không được đóng bằng đổi cờ.
 
 ## 1. Ghim code, chữ, cờ (AC4)
@@ -97,7 +106,7 @@ Test mới `apps/web/src/features/home/situation/situationContent.test.tsx` dự
 
 Kế hoạch 7 tuần và #704/#705 không có nhóm này (#704 chỉ nói tìm việc và vừa học vừa làm). Cụm "đang đi học" xuất hiện trong dữ liệu người giả (`qa/personas/*`), trong mô tả cha #706, và trong một câu đã duyệt của tính năng khác: `opener.v1.context.student.label` ("Mình đang đi học", Codex duyệt 10.12). Câu đó thuộc tính năng mở lời khi chưa có người để hỏi, không phải kho chuyện của chip, nên không dùng lại. Không có chuyện nào để chip hiện cho nhóm này, nên không có lựa chọn trong code và gói **không thêm** lựa chọn, không suy ra hoàn cảnh người dùng.
 
-Để việc không treo, đã thêm bản nháp **pending** ở `docs/content/2026-12-12-situation-chip-study-draft.md` (+ `.json`): 1 nhãn đề xuất ("Đang đi học", mã `in_school`) và 2 chuyện (bài dồn trước tuần thi; bản nháp bài nhóm gần hạn). Chưa vào `copy_registry.json` (PR #1145 đang giữ file), chưa vào code, không hiện cho ai. Test `apps/api/tests/content/test_situation_chip_study_draft.py` cùng kiểu #1133/#1134: field gate của Daily, không đoán trường/điểm/tiền/gia đình, không câu của privacy/crisis/safety, không trùng chữ hay id trong registry, ghép vào registry vẫn hợp lệ, chưa nối vào tag hay bộ chọn nào, bảng md khớp json. Còn lại: Codex duyệt chữ (R15), nhập kho sau #1145, rồi một PR thêm lựa chọn vào code và chạy lại bằng chứng 360/390 (test mới ở 3.1 phải được đổi cùng PR đó, vì nó đang giữ "4 lựa chọn").
+Để việc không treo, đã thêm bản nháp **pending** ở `docs/content/2026-12-12-situation-chip-study-draft.md` (+ `.json`): 1 nhãn đề xuất ("Đang đi học", mã `in_school`) và 2 chuyện (bài dồn trước tuần thi; bản nháp bài nhóm gần hạn). Chưa vào `copy_registry.json` (#1145 đã gộp; nhập sau khi #1152 gộp, vì kho chữ dùng chung đang do line khác giữ), chưa nộp vào batch chữ, chưa vào code, không hiện cho ai. Test `apps/api/tests/content/test_situation_chip_study_draft.py` cùng kiểu #1133/#1134: field gate của Daily, không đoán trường/điểm/tiền/gia đình, không câu của privacy/crisis/safety, không trùng chữ hay id trong registry, ghép vào registry vẫn hợp lệ, chưa nối vào tag hay bộ chọn nào, bảng md khớp json. Còn lại: nhập kho (pending) sau khi #1152 gộp, Codex duyệt chữ (R15), rồi một PR thêm lựa chọn vào code và chạy lại bằng chứng 360/390 (test mới ở 3.1 phải được đổi cùng PR đó, vì nó đang giữ "4 lựa chọn").
 
 Một điểm nội dung cần người phụ trách nội dung xác nhận (không tự sửa ở đây): #705 AC2 đòi chuyện về nhà có "dòng lối lui"; chip chỉ hiện `scene` và `action` của hai chuyện gia đình, không hiện dòng lối lui nào (chưa kiểm xem kho có sẵn dòng đó cho 2 bundle này). Phần #705 còn lại do #1123 theo dõi.
 
@@ -160,7 +169,7 @@ Nguồn đã mở trong lần này (12.12.2026):
 |---|---|---|
 | Câu thông báo và câu `/privacy` cho chip | Owner (R2 loại 3) | Chờ owner theo R2 |
 | Lệnh bật và phát hành | Owner (R2 loại 2) | Chờ owner theo R2 |
-| Có thêm lựa chọn "Đang đi học" hay không | Owner quyết; Codex duyệt chữ nháp (R15) rồi nhập kho sau #1145 | Bản nháp pending ở mục 3.2; chưa duyệt, chưa vào code |
+| Có thêm lựa chọn "Đang đi học" hay không | Owner quyết; nhập kho (pending) sau #1152, rồi Codex duyệt chữ nháp (R15) | Bản nháp pending ở mục 3.2; chưa duyệt, chưa vào code |
 | Xác nhận "dòng lối lui" cho 2 chuyện gia đình (#705 AC2) | Người phụ trách nội dung / #1123 | Chưa kiểm |
 | Test khớp danh sách dấu trong spec với `situations.ts` | Một PR riêng | Cần chỉnh tsconfig |
 | Bằng chứng native (MASVS/MASTG) cho chip | Trước khi bật trên app native | Chưa có biên nhận |

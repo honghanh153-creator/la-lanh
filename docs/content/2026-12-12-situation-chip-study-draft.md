@@ -1,6 +1,6 @@
 # Nội dung cho lựa chọn "Đang đi học" của chip "Mình đang…": bản nháp (#1122, cha #706)
 
-Trạng thái: **pending**, chưa vào `copy_registry.json` (PR #1145 đang giữ file đó), chưa có trong code của chip. Cờ chip vẫn tắt. Nguồn dữ liệu: `2026-12-12-situation-chip-study-draft.json`; test: `apps/api/tests/content/test_situation_chip_study_draft.py`.
+Trạng thái: **pending**, chưa vào `copy_registry.json` (chưa nộp vào batch chữ; #1145 đã gộp, nhập sau khi #1152 gộp), chưa có trong code của chip. Cờ chip vẫn tắt. Nguồn dữ liệu: `2026-12-12-situation-chip-study-draft.json`; test: `apps/api/tests/content/test_situation_chip_study_draft.py`.
 
 Vì sao có file này: chip hiện có 4 lựa chọn (tìm việc, vừa học vừa làm, tiền eo hẹp, áp lực gia đình). #706 nhắc "Mình đang đi học", nhưng không kho câu nào có nhóm này. Câu "Mình đang đi học" đã duyệt (`opener.v1.context.student.label`) thuộc tính năng khác (câu mở lời khi chưa có người để hỏi), không phải kho chuyện, nên không dùng lại. Cảnh viết theo tình huống ("Khi ..."), không đoán trường, điểm, học phí hay chuyện đã xảy ra. Không câu nào bắt buộc; "Bỏ chọn" là nút sẵn có của chip.
 
@@ -20,5 +20,5 @@ Hai chuyện đề xuất (cùng dạng với 2 chuyện của mỗi lựa chọ
 ## Khi duyệt và nhập kho
 
 - Duyệt do Codex theo luật hiện hành (chữ đọc, R15 tiếng Việt đời thường). Không câu nào thuộc privacy, consent, crisis hay safety.
-- Nhập kho: 7 mục (1 nhãn `web.chip.situation.in_school` và 6 câu `daily.bundle.<issue>.14.{headline,scene,action}`) ở trạng thái pending trong `copy_registry.json`, tag việc thường trong `normal_action_tags.json`, sau khi PR #1145 gộp, dưới claim riêng.
+- Nhập kho: 7 mục (1 nhãn `web.chip.situation.in_school` và 6 câu `daily.bundle.<issue>.14.{headline,scene,action}`) ở trạng thái pending trong `copy_registry.json`, tag việc thường trong `normal_action_tags.json`, sau khi #1152 gộp, dưới claim riêng.
 - Chỉ sau khi duyệt mới thêm lựa chọn vào code của chip (`situations.ts`, kiểu `Situation`), cập nhật test đếm "4 lựa chọn, 8 chuyện" và chạy lại bằng chứng 360/390. Chưa làm ở PR này.
