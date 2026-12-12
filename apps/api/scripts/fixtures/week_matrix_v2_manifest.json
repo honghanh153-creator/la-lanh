@@ -1,0 +1,949 @@
+{
+ "manifest_version": "week-matrix-v2",
+ "pairs": 200,
+ "reserves": [
+  {
+   "birth_date": "1984-07-11",
+   "birth_hour": 11,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "cancer",
+   "tier": "exact",
+   "unit": "U40",
+   "week_start": "2027-11-29"
+  },
+  {
+   "birth_date": "1975-07-30",
+   "birth_hour": 18,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "leo",
+   "tier": "exact",
+   "unit": "U41",
+   "week_start": "2027-02-22"
+  },
+  {
+   "birth_date": "1982-09-04",
+   "birth_hour": 20,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "virgo",
+   "tier": "exact",
+   "unit": "U42",
+   "week_start": "2027-11-01"
+  },
+  {
+   "birth_date": "1976-07-04",
+   "birth_hour": 3,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "cancer",
+   "tier": "approx",
+   "unit": "U43",
+   "week_start": "2027-02-01"
+  },
+  {
+   "birth_date": "1998-08-06",
+   "birth_hour": 8,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    3,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "leo",
+   "tier": "approx",
+   "unit": "U44",
+   "week_start": "2027-11-01"
+  },
+  {
+   "birth_date": "1991-08-31",
+   "birth_hour": 13,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "virgo",
+   "tier": "approx",
+   "unit": "U45",
+   "week_start": "2027-11-22"
+  },
+  {
+   "birth_date": "1999-07-07",
+   "birth_hour": 21,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "cancer",
+   "tier": "date_only",
+   "unit": "U46",
+   "week_start": "2027-10-18"
+  },
+  {
+   "birth_date": "1986-08-07",
+   "birth_hour": 17,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "leo",
+   "tier": "date_only",
+   "unit": "U47",
+   "week_start": "2027-09-13"
+  },
+  {
+   "birth_date": "1980-09-03",
+   "birth_hour": 19,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "virgo",
+   "tier": "date_only",
+   "unit": "U48",
+   "week_start": "2027-11-01"
+  },
+  {
+   "birth_date": "1970-10-01",
+   "birth_hour": 4,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "libra",
+   "tier": "date_only",
+   "unit": "U49",
+   "week_start": "2027-07-19"
+  },
+  {
+   "birth_date": "1980-10-31",
+   "birth_hour": 20,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "scorpio",
+   "tier": "date_only",
+   "unit": "U50",
+   "week_start": "2027-06-28"
+  },
+  {
+   "birth_date": "1984-12-10",
+   "birth_hour": 23,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "sagittarius",
+   "tier": "date_only",
+   "unit": "U51",
+   "week_start": "2027-11-08"
+  }
+ ],
+ "seed": "week-matrix-v1",
+ "units": [
+  {
+   "birth_date": "1991-04-03",
+   "birth_hour": 15,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "aries",
+   "tier": "exact",
+   "unit": "U00",
+   "week_start": "2026-12-28"
+  },
+  {
+   "birth_date": "1982-05-09",
+   "birth_hour": 6,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "taurus",
+   "tier": "exact",
+   "unit": "U01",
+   "week_start": "2027-03-29"
+  },
+  {
+   "birth_date": "1971-05-29",
+   "birth_hour": 19,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "gemini",
+   "tier": "exact",
+   "unit": "U02",
+   "week_start": "2027-11-22"
+  },
+  {
+   "birth_date": "1971-07-08",
+   "birth_hour": 18,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "cancer",
+   "tier": "exact",
+   "unit": "U03",
+   "week_start": "2027-03-22"
+  },
+  {
+   "birth_date": "1989-08-06",
+   "birth_hour": 6,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "leo",
+   "tier": "exact",
+   "unit": "U04",
+   "week_start": "2027-05-31"
+  },
+  {
+   "birth_date": "1971-09-08",
+   "birth_hour": 2,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    3,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "virgo",
+   "tier": "exact",
+   "unit": "U05",
+   "week_start": "2026-12-14"
+  },
+  {
+   "birth_date": "1995-10-04",
+   "birth_hour": 7,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "libra",
+   "tier": "exact",
+   "unit": "U06",
+   "week_start": "2027-03-29"
+  },
+  {
+   "birth_date": "1997-11-12",
+   "birth_hour": 21,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    3,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "scorpio",
+   "tier": "exact",
+   "unit": "U07",
+   "week_start": "2027-05-24"
+  },
+  {
+   "birth_date": "1976-12-04",
+   "birth_hour": 17,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "sagittarius",
+   "tier": "exact",
+   "unit": "U08",
+   "week_start": "2027-01-18"
+  },
+  {
+   "birth_date": "1986-12-31",
+   "birth_hour": 15,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    3,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "capricorn",
+   "tier": "exact",
+   "unit": "U09",
+   "week_start": "2027-02-01"
+  },
+  {
+   "birth_date": "1993-01-26",
+   "birth_hour": 5,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "aquarius",
+   "tier": "exact",
+   "unit": "U10",
+   "week_start": "2027-08-16"
+  },
+  {
+   "birth_date": "1999-02-28",
+   "birth_hour": 12,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    3,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "pisces",
+   "tier": "exact",
+   "unit": "U11",
+   "week_start": "2027-11-15"
+  },
+  {
+   "birth_date": "1979-03-27",
+   "birth_hour": 9,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "aries",
+   "tier": "exact",
+   "unit": "U12",
+   "week_start": "2027-08-16"
+  },
+  {
+   "birth_date": "1996-05-02",
+   "birth_hour": 20,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "taurus",
+   "tier": "exact",
+   "unit": "U13",
+   "week_start": "2027-02-08"
+  },
+  {
+   "birth_date": "1991-06-02",
+   "birth_hour": 0,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "gemini",
+   "tier": "exact",
+   "unit": "U14",
+   "week_start": "2027-10-04"
+  },
+  {
+   "birth_date": "1980-07-06",
+   "birth_hour": 9,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "cancer",
+   "tier": "exact",
+   "unit": "U15",
+   "week_start": "2027-05-31"
+  },
+  {
+   "birth_date": "1981-04-09",
+   "birth_hour": 0,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "aries",
+   "tier": "approx",
+   "unit": "U16",
+   "week_start": "2027-05-31"
+  },
+  {
+   "birth_date": "1986-05-01",
+   "birth_hour": 1,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "taurus",
+   "tier": "approx",
+   "unit": "U17",
+   "week_start": "2027-10-11"
+  },
+  {
+   "birth_date": "1976-06-05",
+   "birth_hour": 18,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "gemini",
+   "tier": "approx",
+   "unit": "U18",
+   "week_start": "2027-07-12"
+  },
+  {
+   "birth_date": "1971-07-08",
+   "birth_hour": 20,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    3,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "cancer",
+   "tier": "approx",
+   "unit": "U19",
+   "week_start": "2027-03-08"
+  },
+  {
+   "birth_date": "1971-08-03",
+   "birth_hour": 17,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    3,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "leo",
+   "tier": "approx",
+   "unit": "U20",
+   "week_start": "2027-11-15"
+  },
+  {
+   "birth_date": "1980-09-09",
+   "birth_hour": 16,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    3,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "virgo",
+   "tier": "approx",
+   "unit": "U21",
+   "week_start": "2027-06-21"
+  },
+  {
+   "birth_date": "1991-10-03",
+   "birth_hour": 20,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "libra",
+   "tier": "approx",
+   "unit": "U22",
+   "week_start": "2027-09-06"
+  },
+  {
+   "birth_date": "1976-11-06",
+   "birth_hour": 20,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "scorpio",
+   "tier": "approx",
+   "unit": "U23",
+   "week_start": "2027-11-29"
+  },
+  {
+   "birth_date": "1986-12-10",
+   "birth_hour": 20,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "sagittarius",
+   "tier": "approx",
+   "unit": "U24",
+   "week_start": "2027-08-02"
+  },
+  {
+   "birth_date": "1985-01-08",
+   "birth_hour": 17,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "capricorn",
+   "tier": "approx",
+   "unit": "U25",
+   "week_start": "2027-07-26"
+  },
+  {
+   "birth_date": "1972-01-28",
+   "birth_hour": 14,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "aquarius",
+   "tier": "approx",
+   "unit": "U26",
+   "week_start": "2027-09-13"
+  },
+  {
+   "birth_date": "1970-02-27",
+   "birth_hour": 22,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "pisces",
+   "tier": "approx",
+   "unit": "U27",
+   "week_start": "2027-02-15"
+  },
+  {
+   "birth_date": "1987-03-30",
+   "birth_hour": 5,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "aries",
+   "tier": "date_only",
+   "unit": "U28",
+   "week_start": "2027-08-30"
+  },
+  {
+   "birth_date": "1990-05-06",
+   "birth_hour": 7,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "taurus",
+   "tier": "date_only",
+   "unit": "U29",
+   "week_start": "2027-05-03"
+  },
+  {
+   "birth_date": "1978-05-31",
+   "birth_hour": 4,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "gemini",
+   "tier": "date_only",
+   "unit": "U30",
+   "week_start": "2027-02-08"
+  },
+  {
+   "birth_date": "1995-07-10",
+   "birth_hour": 2,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    3,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "cancer",
+   "tier": "date_only",
+   "unit": "U31",
+   "week_start": "2027-08-09"
+  },
+  {
+   "birth_date": "1971-08-03",
+   "birth_hour": 0,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "leo",
+   "tier": "date_only",
+   "unit": "U32",
+   "week_start": "2027-03-01"
+  },
+  {
+   "birth_date": "1998-08-31",
+   "birth_hour": 22,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "virgo",
+   "tier": "date_only",
+   "unit": "U33",
+   "week_start": "2027-02-15"
+  },
+  {
+   "birth_date": "1981-10-12",
+   "birth_hour": 10,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 0,
+   "sun_sign": "libra",
+   "tier": "date_only",
+   "unit": "U34",
+   "week_start": "2027-02-08"
+  },
+  {
+   "birth_date": "1997-11-12",
+   "birth_hour": 10,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "scorpio",
+   "tier": "date_only",
+   "unit": "U35",
+   "week_start": "2026-12-14"
+  },
+  {
+   "birth_date": "1981-11-28",
+   "birth_hour": 4,
+   "cusp": false,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    3,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 2,
+   "sun_sign": "sagittarius",
+   "tier": "date_only",
+   "unit": "U36",
+   "week_start": "2027-06-28"
+  },
+  {
+   "birth_date": "1986-12-22",
+   "birth_hour": 11,
+   "cusp": true,
+   "day_offsets": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "designed_insufficient": false,
+   "place": 1,
+   "sun_sign": "capricorn",
+   "tier": "date_only",
+   "unit": "U37",
+   "week_start": "2027-03-01"
+  },
+  {
+   "birth_date": "1984-01-20",
+   "birth_hour": 22,
+   "cusp": true,
+   "day_offsets": [
+    0,
+    1,
+    2,
+    5,
+    6
+   ],
+   "designed_insufficient": true,
+   "place": 0,
+   "sun_sign": "aquarius",
+   "tier": "date_only",
+   "unit": "U38",
+   "week_start": "2027-09-13"
+  },
+  {
+   "birth_date": "1988-02-19",
+   "birth_hour": 4,
+   "cusp": true,
+   "day_offsets": [
+    0,
+    2,
+    4,
+    5,
+    6
+   ],
+   "designed_insufficient": true,
+   "place": 2,
+   "sun_sign": "pisces",
+   "tier": "date_only",
+   "unit": "U39",
+   "week_start": "2026-12-21"
+  }
+ ],
+ "version_change_units": [
+  "U00",
+  "U01"
+ ]
+}
