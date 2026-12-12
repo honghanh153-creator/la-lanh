@@ -20,6 +20,8 @@ export type PageWatch = {
   pending: () => string[];
   /** Counts so a hung fetch is told apart from a page that never asked. */
   totals: () => { started: number; finished: number; failed: number };
+  /** "METHOD /v1/session +ms" for every session call, to tell one session check from two. */
+  sessionCalls: () => string[];
   stop: () => void;
 };
 
@@ -39,12 +41,15 @@ export function watchPage(page: Page): PageWatch {
   let started = 0;
   let finished = 0;
   let failed = 0;
+  const sessionCalls: string[] = [];
+  const t0 = Date.now();
   const note = (line: string) => {
     if (problems.length < MAX_LINES) problems.push(line);
   };
   const onRequest = (request: { method: () => string; url: () => string }) => {
     started += 1;
     open.set(request, `${request.method()} ${pathOf(request.url())}`);
+    if (pathOf(request.url()).endsWith("/v1/session") && sessionCalls.length < MAX_LINES) sessionCalls.push(`${request.method()} +${Date.now() - t0}ms`);
   };
   const onFinished = (request: { method: () => string; url: () => string }) => {
     finished += 1;
@@ -62,6 +67,17 @@ export function watchPage(page: Page): PageWatch {
     if (message.type() === "error") note(`console.error ${message.text().slice(0, 300)}`);
   };
   const onPageError = (error: Error) => note(`pageerror ${String(error.message).slice(0, 300)}`);
+  // Page-side event log (focus, blur, pageshow, pagehide, visibilitychange) with times; listeners
+  // only record, they never change what the page does.
+  void page.addInitScript(() => {
+    const w = window as unknown as { __events1149?: string[] };
+    w.__events1149 = [];
+    const t = performance.now();
+    const log = (name: string) => { if ((w.__events1149 ?? []).length < 40) w.__events1149?.push(`${name}@${Math.round(performance.now() - t)}ms ${document.visibilityState}/${document.hasFocus()}`); };
+    for (const name of ["focus", "blur", "pageshow", "pagehide"]) window.addEventListener(name, () => log(name));
+    document.addEventListener("visibilitychange", () => log("visibilitychange"));
+    log("init");
+  }).catch(() => undefined);
   page.on("request", onRequest);
   page.on("requestfinished", onFinished);
   page.on("requestfailed", onFailed);
@@ -72,6 +88,7 @@ export function watchPage(page: Page): PageWatch {
     problems,
     pending: () => Array.from(open.values()).slice(0, MAX_LINES),
     totals: () => ({ started, finished, failed }),
+    sessionCalls: () => sessionCalls.slice(),
     stop: () => {
       page.off("request", onRequest);
       page.off("requestfinished", onFinished);
@@ -97,6 +114,11 @@ async function probePage(page: Page) {
       origin: location.origin,
       path: location.pathname,
       hiddenElements: document.querySelectorAll("[hidden]").length,
+      // Who is hidden, and is the "checking" screen still shown: tells a stuck session check apart
+      // from content that was never rendered.
+      hiddenList: Array.from(document.querySelectorAll("[hidden]")).slice(0, 5).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} children=${el.children.length} chip=${el.querySelector(".situation-chip") ? "inside" : "no"}`),
+      sessionCheckScreen: text(document.querySelector("main.session-check")) || null,
+      events: (window as unknown as { __events1149?: string[] }).__events1149 ?? null,
       groupCount: document.querySelectorAll('[role="group"]').length,
       chipCount: document.querySelectorAll(".situation-chip").length,
       scripts: Array.from(document.scripts).map((s) => s.src.replace(/^[a-z]+:\/\/[^/]+/, "")).slice(0, 10),
@@ -117,6 +139,7 @@ export async function attachPageDiagnostics(page: Page, watch: PageWatch, testIn
       project: testInfo.project.name,
       state,
       requests: watch.totals(),
+      sessionCalls: watch.sessionCalls(),
       pending: watch.pending(),
       problems: watch.problems,
     };

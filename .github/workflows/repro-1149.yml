@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3, 4]
+        runner: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,16 +43,16 @@ jobs:
           cd apps/web
           for round in 1 2 3; do
             echo "=== round $round runner ${{ matrix.runner }}"
-            pnpm exec playwright test --project=mobile-chromium --workers=2 --reporter=list 2>&1 | grep -E "✘|page-diagnostics|situation-chip-width|passed|failed|skipped" || true
-            ls test-results | grep -c situation-chip-width || true
-            mkdir -p ../../keep/r$round
-            find test-results -maxdepth 3 \( -name "*.json" -o -name "error-context.md" -o -name "trace.zip" \) -path "*situation-chip-width*" -not -path "*situation-chip-build*" -exec cp --parents {} ../../keep/r$round/ \; || true
+            pnpm exec playwright test --project=mobile-chromium --workers=2 --reporter=list > ../../out-$round.txt 2>&1 || true
+            grep -E "✘|passed|failed|skipped" ../../out-$round.txt | cut -c1-260
+            grep -h "page-diagnostics-1149 {" ../../out-$round.txt | cut -c1-5000 || true
+            if grep -q "^  1) " ../../out-$round.txt; then sed -n '/^  1) /,$p' ../../out-$round.txt | cut -c1-400 | head -120; fi
           done
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: repro-1149-${{ matrix.runner }}
-          path: keep/
+          path: out-*.txt
           if-no-files-found: ignore
           retention-days: 3
