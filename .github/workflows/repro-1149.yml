@@ -22,7 +22,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3, 4, 5, 6]
+        variant: [current, patched]
+        runner: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,13 +37,16 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @la-lanh/web exec playwright install --with-deps webkit
+      - name: Apply the proposed SessionBoundary change (patched variant only)
+        if: matrix.variant == 'patched'
+        run: git apply apps/web/tests/e2e/exp1149-proposal.diff && git diff --stat
       - name: Mobile project, 3 rounds
         env:
           CI: '1'
         run: |
           cd apps/web
           for round in 1 2 3; do
-            echo "=== round $round runner ${{ matrix.runner }}"
+            echo "=== round $round variant ${{ matrix.variant }} runner ${{ matrix.runner }}"
             pnpm exec playwright test --project=mobile-chromium --workers=2 --reporter=list > ../../out-$round.txt 2>&1 || true
             grep -E "✘|passed|failed|skipped" ../../out-$round.txt | cut -c1-260
             grep -h "page-diagnostics-1149 {" ../../out-$round.txt | cut -c1-5000 || true
@@ -52,7 +56,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: repro-1149-${{ matrix.runner }}
+          name: repro-1149-${{ matrix.variant }}-${{ matrix.runner }}
           path: out-*.txt
           if-no-files-found: ignore
           retention-days: 3
+
