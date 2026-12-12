@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     # #841 follow-up (US-21 AC07): first date on which a birth-date-only Daily also reads today's
     # whole-sign contacts to the Sun sign (public sky positions only). Needs the topic schedule.
     daily_date_only_sky_from: date | None = Field(default=None, ge=date(2026, 1, 1))
+    # #1114 (US-26): the Note Tuần route. Off by default for real users; while off the route
+    # answers 404 and the reading is never built. Its sentences are pending copy.
+    week_note_enabled: bool = False
     # #716: let date-only and approximate-time profiles keep the Daily note's action. It stores
     # kept actions and outcomes for people whose profile had none before, so it stays off until
     # the owner turns it on (R2 kind 4: new personal-data collection ships switched off). Off,
