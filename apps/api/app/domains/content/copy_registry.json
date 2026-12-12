@@ -18264,6 +18264,12 @@
    "category": "safety",
    "text": "Bạn chưa cần gửi câu này cho ai. Khi muốn tìm hỗ trợ, bạn chọn người hoặc nơi mình thấy an toàn.",
    "status": "pending"
+  },
+  {
+   "id": "daily.fallback.no-window-stable-factor",
+   "category": "reading",
+   "text": "Hôm nay Lá chưa chọn được bài theo lá số của bạn, nên chọn một chủ đề khác để bạn đọc.",
+   "status": "pending"
   }
  ]
 }

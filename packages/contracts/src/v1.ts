@@ -3029,7 +3029,7 @@ export interface components {
          * FallbackReason
          * @enum {string}
          */
-        FallbackReason: "ambiguous_sun" | "incomplete_natal_chart" | "missing_sun" | "legacy_row";
+        FallbackReason: "ambiguous_sun" | "incomplete_natal_chart" | "missing_sun" | "legacy_row" | "no_window_stable_factor";
         /**
          * GenderPreference
          * @enum {string}

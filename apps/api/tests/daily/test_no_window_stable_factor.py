@@ -1,0 +1,297 @@
+"""#1117 AC2 (US-06 AC05/06, US-07 AC14): the honest fallback when no birth time is precise enough.
+
+Synthetic birth dates only. A person without a precise birth time must not be read a Sun sign that
+the birth window could change: the daily note serves another topic and says why through
+``fallback_reason = no_window_stable_factor``. The calls go through the real birth service, the real
+chart engine, ``DailyNoteService.today`` and the real ``GET /v1/daily-note`` route; only the daily
+storage is in memory (the Postgres-backed storage is covered by the existing daily suites in CI).
+"""
+
+from collections.abc import Iterator
+from dataclasses import replace
+from typing import cast
+from uuid import UUID
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.domains.astro.models import (
+    BodyName,
+    BodyPosition,
+    EngineProvenance,
+    HouseSystem,
+    NatalChart,
+    TimePrecision,
+    ZodiacSign,
+)
+from app.domains.content import copy_approval
+from app.domains.daily import service as daily_service_module
+from app.domains.daily.models import DailyNoteRecord, FallbackReason, SourceLevel
+from app.domains.daily.service import (
+    NEUTRAL_CONTEXT_LABEL,
+    NO_WINDOW_STABLE_FACTOR_COPY_ID,
+    DailyNoteService,
+    _snapshot_for,
+)
+from app.domains.daily.window_reliability import birth_window_half_width_days
+from tests.birth.test_birth_api import (
+    MemoryBirthRepository,
+    birth_client,
+    birth_repository,
+    create_guest,
+)
+
+__all__ = ["birth_client", "birth_repository"]
+
+PLAN_SENTENCE = (
+    "Hôm nay Lá chưa chọn được bài theo lá số của bạn, nên chọn một chủ đề khác để bạn đọc."
+)
+# The Sun enters Aries on this date: any birth window of this civil date straddles the boundary.
+CUSP_DATE = "1990-03-21"
+# Mid-sign Sun: every window holds.
+SAFE_DATE = "1990-09-01"
+
+
+class MemoryDailyRepository:
+    def __init__(self) -> None:
+        self.rows: dict[tuple[UUID, object], DailyNoteRecord] = {}
+
+    async def get_or_create(self, record: DailyNoteRecord) -> DailyNoteRecord:
+        return self.rows.setdefault((record.guest_id, record.note_date), record)
+
+    async def find(self, guest_id: UUID, note_id: UUID) -> DailyNoteRecord | None:
+        return next((r for r in self.rows.values() if r.id == note_id), None)
+
+
+@pytest.fixture
+def daily_client(
+    birth_client: TestClient, birth_repository: MemoryBirthRepository
+) -> Iterator[TestClient]:
+    state = birth_client.app.state  # type: ignore[attr-defined]
+    state.daily_note_service = DailyNoteService(
+        MemoryDailyRepository(), birth_repository, state.astro_engine
+    )
+    state.reading_application_service = None
+    yield birth_client
+
+
+def _profile(
+    client: TestClient,
+    birth_date: str,
+    *,
+    mode: str | None = None,
+    window: str | None = None,
+    time_local: str | None = None,
+    place_id: str | None = "vn-ho-chi-minh",
+) -> None:
+    headers = {"Origin": "http://127.0.0.1:5173", "X-CSRF-Token": create_guest(client)}
+    posted = client.post("/v1/birth-profile", json={"birth_date": birth_date}, headers=headers)
+    assert posted.status_code == 200, posted.text
+    if mode is None:
+        return
+    supplement = client.post(
+        "/v1/birth-profile/supplement",
+        json={
+            "birth_time_mode": mode,
+            "birth_time_local": time_local,
+            "approx_window": window,
+            "place_id": place_id,
+            "consent_version": "birth-profile-deep-v1",
+        },
+        headers=headers,
+    )
+    assert supplement.status_code == 200, supplement.text
+
+
+def _note(client: TestClient) -> dict[str, object]:
+    response = client.get("/v1/daily-note")
+    assert response.status_code == 200, response.text
+    return cast(dict[str, object], response.json())
+
+
+@pytest.mark.parametrize("window", ["dawn", "morning", "noon", "afternoon", "evening", "night"])
+def test_approximate_time_with_a_sun_on_a_sign_boundary_serves_another_topic(
+    daily_client: TestClient, window: str
+) -> None:
+    _profile(daily_client, CUSP_DATE, mode="approx_window", window=window)
+
+    note = _note(daily_client)
+
+    assert note["fallback_used"] is True
+    assert note["fallback_reason"] == "no_window_stable_factor"
+    assert note["source_level"] == SourceLevel.NATAL_CHART.value
+    assert note["persona_mode"] == "vibe"
+    assert note["title"] == "Đừng vội rep."
+    # Nothing in the note names a Sun sign, because none is reliable.
+    assert note["context_label"] == NEUTRAL_CONTEXT_LABEL
+    assert "Mặt Trời Cự Giải" not in str(note) and "Mặt Trời Bạch Dương" not in str(note)
+
+
+def test_unknown_time_through_the_birth_api_keeps_the_date_only_reason(
+    daily_client: TestClient,
+) -> None:
+    """The birth API stores an unknown time as a date-only result, which already serves another
+    topic with ``ambiguous_sun`` on a boundary date; that reason is unchanged."""
+
+    _profile(daily_client, CUSP_DATE, mode="unknown")
+
+    note = _note(daily_client)
+
+    assert note["fallback_reason"] == "ambiguous_sun"
+    assert note["fallback_used"] is True
+    assert note["source_level"] == SourceLevel.DATE_ONLY_SUN.value
+
+
+def _unknown_chart(sun_degree: float, precision: TimePrecision) -> NatalChart:
+    sun = BodyPosition(
+        body=BodyName.SUN,
+        longitude=sun_degree,
+        latitude=0.0,
+        distance_au=1.0,
+        longitude_speed=1.0,
+        retrograde=False,
+        sign=ZodiacSign.ARIES,
+        degree_in_sign=sun_degree,
+    )
+    return NatalChart(
+        julian_day_ut=2_460_000.5,
+        bodies=(sun,),
+        houses=None,
+        angles=None,
+        aspects=(),
+        house_system=HouseSystem.PLACIDUS,
+        provenance=EngineProvenance(version="2.10.03", profile="test"),
+        time_precision=precision,
+    )
+
+
+@pytest.mark.parametrize("precision", [TimePrecision.UNKNOWN, TimePrecision.APPROXIMATE])
+def test_a_chart_without_a_precise_time_is_read_only_away_from_the_boundary(
+    precision: TimePrecision,
+) -> None:
+    near = _snapshot_for(_unknown_chart(0.3, precision))
+    far = _snapshot_for(_unknown_chart(15.0, precision))
+
+    assert near.fallback_reason is FallbackReason.NO_WINDOW_STABLE_FACTOR
+    assert far.fallback_reason is FallbackReason.INCOMPLETE_NATAL_CHART
+    assert far.context_label == "Mặt Trời Bạch Dương"
+
+
+def test_window_width_by_precision() -> None:
+    exact = _unknown_chart(1.2, TimePrecision.EXACT)
+    unknown = _unknown_chart(1.2, TimePrecision.UNKNOWN)
+    # 2_460_000.5 is 07:00 in Asia/Ho_Chi_Minh, not a daytime midpoint: the night window.
+    night = _unknown_chart(1.2, TimePrecision.APPROXIMATE)
+
+    assert birth_window_half_width_days(exact) == 0.0
+    assert birth_window_half_width_days(unknown) > 0.5
+    assert birth_window_half_width_days(night) > 1.0
+
+
+@pytest.mark.parametrize(
+    ("mode", "window"), [("unknown", None), ("approx_window", "dawn"), ("approx_window", "night")]
+)
+def test_a_mid_sign_sun_is_still_read_without_a_birth_time(
+    daily_client: TestClient, mode: str, window: str | None
+) -> None:
+    _profile(daily_client, SAFE_DATE, mode=mode, window=window)
+
+    note = _note(daily_client)
+
+    assert note["fallback_reason"] != "no_window_stable_factor"
+    assert note["context_label"] == "Mặt Trời Xử Nữ"
+
+
+def test_exact_time_keeps_its_chart_based_note_even_on_a_boundary_date(
+    daily_client: TestClient,
+) -> None:
+    _profile(daily_client, CUSP_DATE, mode="exact", time_local="08:30")
+
+    note = _note(daily_client)
+
+    assert note["fallback_reason"] is None
+    assert note["fallback_used"] is False
+    assert note["persona_mode"] == "aura"
+
+
+def test_missing_birthplace_keeps_the_existing_date_only_reasons(
+    daily_client: TestClient,
+) -> None:
+    """No place, no chart: the date-only path answers, with its own reasons, not the new one."""
+
+    _profile(daily_client, CUSP_DATE, mode="approx_window", window="dawn", place_id=None)
+    boundary = _note(daily_client)
+    assert boundary["fallback_reason"] != "no_window_stable_factor"
+    assert boundary["source_level"] == SourceLevel.DATE_ONLY_SUN.value
+
+
+def test_a_date_only_profile_is_unchanged(daily_client: TestClient) -> None:
+    _profile(daily_client, SAFE_DATE)
+
+    note = _note(daily_client)
+
+    assert note["fallback_reason"] is None
+    assert note["context_label"] == "Mặt Trời Xử Nữ"
+
+
+def test_the_new_reason_is_part_of_the_published_contract() -> None:
+    assert FallbackReason("no_window_stable_factor") is FallbackReason.NO_WINDOW_STABLE_FACTOR
+    assert len("no_window_stable_factor") <= 32  # daily_notes.fallback_reason is String(32)
+
+
+def test_plan_sentence_is_pending_and_the_approved_label_is_what_users_see() -> None:
+    entry = copy_approval.load_registry()[NO_WINDOW_STABLE_FACTOR_COPY_ID]
+
+    assert entry.text == PLAN_SENTENCE
+    assert entry.status == "pending"
+    assert (entry.approver, entry.date, entry.digest) == (None, None, None)
+    assert not entry.servable
+    assert copy_approval.approved_copy(NO_WINDOW_STABLE_FACTOR_COPY_ID) is None
+    assert len(PLAN_SENTENCE) <= 96  # daily_notes.context_label is String(96)
+
+
+def test_once_the_sentence_is_approved_it_replaces_the_label(
+    daily_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = copy_approval.load_registry()
+    pending = registry[NO_WINDOW_STABLE_FACTOR_COPY_ID]
+    approved = replace(
+        pending,
+        status="approved",
+        approver="codex",
+        date="2026-12-12",
+        digest=copy_approval.copy_digest(pending.text),
+    )
+    monkeypatch.setattr(
+        copy_approval,
+        "_runtime_registry",
+        lambda: {**registry, NO_WINDOW_STABLE_FACTOR_COPY_ID: approved},
+    )
+    _profile(daily_client, CUSP_DATE, mode="approx_window", window="dawn")
+
+    note = _note(daily_client)
+
+    assert note["fallback_reason"] == "no_window_stable_factor"
+    assert note["context_label"] == PLAN_SENTENCE
+
+
+def test_a_text_that_does_not_match_its_digest_is_never_served(
+    daily_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = copy_approval.load_registry()
+    pending = registry[NO_WINDOW_STABLE_FACTOR_COPY_ID]
+    forged = replace(
+        pending, status="approved", approver="codex", date="2026-12-12", digest="0" * 64
+    )
+    monkeypatch.setattr(
+        copy_approval,
+        "_runtime_registry",
+        lambda: {**registry, NO_WINDOW_STABLE_FACTOR_COPY_ID: forged},
+    )
+    _profile(daily_client, CUSP_DATE, mode="approx_window", window="dawn")
+
+    assert _note(daily_client)["context_label"] == NEUTRAL_CONTEXT_LABEL
+
+
+def test_the_service_module_asks_the_registry_for_the_sentence() -> None:
+    assert daily_service_module.NO_WINDOW_STABLE_FACTOR_COPY_ID == NO_WINDOW_STABLE_FACTOR_COPY_ID
