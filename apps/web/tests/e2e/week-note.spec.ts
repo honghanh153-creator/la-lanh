@@ -229,6 +229,9 @@ test("offline: empty offline with retry; after reading, the same week is kept an
   // Lose the network again and come back through the daily note: the same week's copy stays, marked as not updated.
   weekReply = () => ({ status: 200, json: weekNote(), abort: true });
   await page.getByRole("link", { name: "Về Note hôm nay" }).click();
+  // The private-session check on /note/today must have answered first: the app gives every request 15 s on this
+  // same fake clock, so jumping ahead while it is still in flight times it out and (correctly) hides the page.
+  await expect(page.getByRole("heading", { name: "Hôm nay làm vừa sức." })).toBeVisible();
   await page.clock.fastForward(61_000); // past the freshness window, so opening it asks again, and fails
   await page.getByRole("link", { name: "Xem cả tuần này" }).click();
   await expect(page.getByText("Bản đã mở trước đó trên máy này, chưa cập nhật.")).toBeVisible();
