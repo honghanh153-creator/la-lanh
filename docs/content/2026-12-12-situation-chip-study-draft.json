@@ -1,0 +1,58 @@
+{
+  "version": "situation-chip-study-draft/v1",
+  "issue": "#1122",
+  "status": "pending",
+  "note": "Bản nháp nội dung cho lựa chọn \"Đang đi học\" của chip \"Mình đang…\" (#706). Chưa vào copy_registry.json (PR #1145 đang giữ file đó), chưa có trong code của chip, cờ chip vẫn tắt. Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
+  "label": {
+    "id": "web.chip.situation.in_school",
+    "text": "Đang đi học",
+    "digest": "4a5d49eaadf8283dc55878040611bf2d4e46b8909ea7c41c95e7b2b3c335f7a3",
+    "status": "pending"
+  },
+  "bundles": [
+    {
+      "id": "daily.bundle.too-many-open-loops.14",
+      "issue": "too-many-open-loops",
+      "situation": "bài dồn trước tuần thi",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.too-many-open-loops.14.headline",
+        "text": "Khi bài tập dở nhiều trước tuần thi.",
+        "digest": "605a962d00445ee859c129e167ec930f631c83526ae1d328daee6f6f209cfc48"
+      },
+      "scene": {
+        "id": "daily.bundle.too-many-open-loops.14.scene",
+        "text": "Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước.",
+        "digest": "26fd3c765fbffa307aa25542cb9d6a6947ba831a8136fb01d2ad9163b8263687"
+      },
+      "action": {
+        "id": "daily.bundle.too-many-open-loops.14.action",
+        "text": "Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau.",
+        "digest": "8675d88e45052458e6624fa5b44d19510cb44a7181b58614fca4fa6f58ebfb05",
+        "shape": "study_work"
+      }
+    },
+    {
+      "id": "daily.bundle.perfect-before-start.14",
+      "issue": "perfect-before-start",
+      "situation": "bản nháp bài nhóm gần hạn",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.perfect-before-start.14.headline",
+        "text": "Khi bản nháp bài nhóm đủ ý mà chưa gửi.",
+        "digest": "465923b96dbaae2e7398292540deadcba26a275d3fc80ff0f3385dff748eab9e"
+      },
+      "scene": {
+        "id": "daily.bundle.perfect-before-start.14.scene",
+        "text": "Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày.",
+        "digest": "2a3b7c73feee2ba9c22ab99243ce30403eff310a37d5c77c6fbffcd86aafd059"
+      },
+      "action": {
+        "id": "daily.bundle.perfect-before-start.14.action",
+        "text": "Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần.",
+        "digest": "d3b110fd96329c5a86bc83286e1e3a0c0b95139e24a3baef2241c3eca59926ad",
+        "shape": "connection"
+      }
+    }
+  ]
+}

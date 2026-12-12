@@ -14,6 +14,7 @@ import { build, type Plugin } from "vite";
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT_DIR = resolve(WEB_ROOT, "test-results/situation-chip");
 const FLAG_ON_ORIGIN = "http://situation-chip-on.e2e.invalid";
+const SECURE_ORIGIN = "http://localhost:4599";
 const NOTE_ID = "note-test";
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 // The longest sentence the contract allows (120 characters) must still wrap inside the card.
@@ -101,6 +102,55 @@ test.afterEach(() => {
   expect(unmocked, "API calls without a mock").toEqual([]);
 });
 
+// #1122 (AC1): what the chip value must not reach. Marks are the four labels, their slugs and the
+// eight story headlines, each also without diacritics and URL-encoded.
+const stripMarks = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+function chipMarks(): string[] {
+  // Copied from src/features/home/situation/situations.ts (this file's tsconfig cannot import src):
+  // four labels, their slugs and the eight story headlines.
+  const base = [
+    "Đang tìm việc", "job_search", "Vừa học vừa làm", "study_and_work", "Tiền đang eo hẹp", "money_tight",
+    "Áp lực từ gia đình", "family_pressure",
+    "Khi gần hạn nộp mà bạn vẫn sửa hồ sơ.", "Khi hồ sơ gửi đi chưa có hồi âm.",
+    "Khi được đề nghị đổi ca trùng giờ học.", "Khi mệt sau ca, bài còn nhiều phần.",
+    "Khi người khác có máy mới, bạn thấy máy mình cũ.", "Khi nhóm lớp chốt đặt áo lớp, bạn vẫn chưa hiểu.",
+    "Khi gia đình muốn bạn học thêm, bạn đã nhận lời.", "Khi gia đình nhờ kèm em học giữa tuần thi.",
+  ];
+  const all = base.flatMap((mark) => [mark, stripMarks(mark), encodeURIComponent(mark), encodeURIComponent(stripMarks(mark))]);
+  return Array.from(new Set(all)).map((mark) => mark.toLowerCase());
+}
+/** Names of the surfaces whose text holds a mark (names only, never the text). */
+function surfacesWithMarks(surfaces: Record<string, string>): string[] {
+  const marks = chipMarks();
+  return Object.entries(surfaces).filter(([, text]) => marks.some((mark) => text.toLowerCase().includes(mark))).map(([name]) => name);
+}
+/** Reads every place the page can keep something, as text, without writing anything. */
+async function readKept(page: Page): Promise<Record<string, string>> {
+  return page.evaluate(async () => {
+    const cacheEntries: string[] = [];
+    for (const name of await caches.keys()) {
+      cacheEntries.push(name);
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        const headers: string[] = [];
+        request.headers.forEach((value, key) => headers.push(`${key}: ${value}`));
+        cacheEntries.push(request.url, headers.join("\n"));
+        const response = await cache.match(request);
+        if (response) cacheEntries.push(await response.clone().text());
+      }
+    }
+    const idb = typeof indexedDB.databases === "function" ? await indexedDB.databases() : [];
+    const workers = await navigator.serviceWorker.getRegistrations();
+    return {
+      url: location.href, referrer: document.referrer, title: document.title, cookie: document.cookie,
+      localStorage: JSON.stringify({ ...localStorage }), sessionStorage: JSON.stringify({ ...sessionStorage }),
+      cacheApi: cacheEntries.join("\n"), indexedDbNames: JSON.stringify(idb.map((db) => db.name)),
+      serviceWorkers: JSON.stringify(workers.map((worker) => worker.scope)), windowName: window.name,
+      historyState: JSON.stringify(window.history.state ?? null),
+    };
+  });
+}
+
 const LEGEND = "Mình đang…";
 const LABELS = ["Đang tìm việc", "Vừa học vừa làm", "Tiền đang eo hẹp", "Áp lực từ gia đình"];
 const CLEAR_LABEL = "Bỏ chọn";
@@ -125,8 +175,8 @@ const TYPES: Record<string, string> = {
 };
 
 /** Serves the throwaway build on FLAG_ON_ORIGIN (single-page app: unknown paths get index.html). */
-async function serveFlagOnBuild(page: Page, dist: string) {
-  await page.route(`${FLAG_ON_ORIGIN}/**`, async (route) => {
+async function serveFlagOnBuild(page: Page, dist: string, origin = FLAG_ON_ORIGIN) {
+  await page.route(`${origin}/**`, async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith("/v1/")) return route.fallback();
     const file = join(dist, decodeURIComponent(pathname));
@@ -248,6 +298,85 @@ test.describe("with the flag on in a throwaway build", () => {
 
       expect(requests.slice(before.requests), `requests while the chip was used at ${width}px`).toEqual([]);
       expect({ requests: requests.length, ...(await trace(page)) }, `url, title, storage and history at ${width}px`).toEqual(before);
+    }
+  });
+
+  test("no chip value reaches a request, header, log, error, URL, storage, Cache or IndexedDB; a planted mark is caught (#1122 AC1)", async ({ page }) => {
+    const sent: string[] = [];
+    const logs: string[] = [];
+    let chipUsed = false;
+    page.on("request", (request) => {
+      if (chipUsed) sent.push(JSON.stringify([request.method(), request.url(), request.headers(), request.postData()]));
+    });
+    page.on("console", (message) => { if (chipUsed) logs.push(message.text()); });
+    page.on("pageerror", (error) => { if (chipUsed) logs.push(String(error)); });
+    // A secure origin (localhost, served only through page.route) so Cache API and service workers exist to be read.
+    await serveFlagOnBuild(page, dist, SECURE_ORIGIN);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`${SECURE_ORIGIN}/home`);
+    const group = page.getByRole("group", { name: LEGEND });
+    await expect(group).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(surfacesWithMarks(await readKept(page)), "marks on the page before the chip is used").toEqual([]);
+
+    chipUsed = true;
+    for (const label of LABELS) {
+      await group.getByRole("button", { name: label }).click();
+      await expect(page.locator(".situation-chip [aria-live=polite] h3")).toBeVisible();
+    }
+    await page.getByRole("button", { name: CLEAR_LABEL }).click();
+    const kept = await readKept(page);
+    expect(surfacesWithMarks(kept), "surfaces holding a chip value").toEqual([]);
+    expect(surfacesWithMarks({ requests: sent.join("\n"), logs: logs.join("\n") }), "requests or logs holding a chip value").toEqual([]);
+    expect(sent, "requests while the chip was used").toEqual([]);
+    expect(kept.indexedDbNames, "IndexedDB stays unused").toBe("[]");
+    expect(kept.serviceWorkers, "no service worker").toBe("[]");
+
+    // After a reload the chip is back to nothing chosen and the page still holds no value.
+    await group.getByRole("button", { name: LABELS[1] }).click();
+    await page.reload();
+    await expect(group).toBeVisible();
+    await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
+    expect(surfacesWithMarks(await readKept(page)), "surfaces after reload").toEqual([]);
+
+    // Negative control: the scanner turns red when a value is planted.
+    await page.evaluate(() => { sessionStorage.setItem("planted", "Đang tìm việc"); });
+    expect(surfacesWithMarks(await readKept(page))).toEqual(["sessionStorage"]);
+    expect(surfacesWithMarks({ requests: "GET /v1/x?situation=job_search" })).toEqual(["requests"]);
+    expect(surfacesWithMarks({ logs: "Dang%20tim%20viec" })).toEqual(["logs"]);
+    await page.evaluate(() => sessionStorage.clear());
+  });
+
+  test("at 320px with text at 200% the chip still fits with 44px targets (US-03 AC30)", async ({ page }) => {
+    await serveFlagOnBuild(page, dist);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`${FLAG_ON_ORIGIN}/home`);
+    await expect(page.getByRole("group", { name: LEGEND })).toBeVisible();
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await page.getByRole("group", { name: LEGEND }).getByRole("button", { name: LABELS[0] }).click();
+    await expect(page.locator(".situation-chip [aria-live=polite] h3")).toBeVisible();
+    // At 200% text the card is taller than the screen, so each button is scrolled into view before it is measured.
+    const layout = await page.evaluate(() => {
+      const chip = document.querySelector(".situation-chip")!;
+      return {
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        vw: window.innerWidth,
+        buttons: Array.from(chip.querySelectorAll("button")).map((el) => {
+          el.scrollIntoView({ block: "center", behavior: "instant" });
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { text: el.textContent?.trim() ?? "", left: r.left, right: r.right, height: r.height, clipped: el.scrollWidth > el.clientWidth, covered: !(hit && (hit === el || el.contains(hit))) };
+        }),
+      };
+    });
+    expect(layout.overflow, "no horizontal scroll at 320px, text 200%").toBeLessThanOrEqual(0);
+    expect(layout.buttons.length).toBeGreaterThanOrEqual(5);
+    for (const button of layout.buttons) {
+      expect(button.left, `"${button.text}" left`).toBeGreaterThanOrEqual(0);
+      expect(button.right, `"${button.text}" right`).toBeLessThanOrEqual(layout.vw);
+      expect(button.height, `"${button.text}" height`).toBeGreaterThanOrEqual(44);
+      expect(button.clipped, `"${button.text}" clipped`).toBe(false);
+      expect(button.covered, `"${button.text}" covered`).toBe(false);
     }
   });
 });
