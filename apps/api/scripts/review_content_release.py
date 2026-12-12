@@ -96,7 +96,9 @@ _CONTEXTS = (
     TarotContext.COMMUNICATION,
     TarotContext.SELF_CARE,
 )
-_LENSES = tuple(lens for lens in BackgroundLens if lens is not BackgroundLens.AUTO)
+_LENSES = tuple(
+    lens for lens in BackgroundLens if lens not in (BackgroundLens.AUTO, BackgroundLens.MONEY)
+)
 _SPREADS = (TarotSpread.ONE_CARD, TarotSpread.THREE_CARD, TarotSpread.FIVE_CARD)
 _SPREAD_CARD_COUNTS = {
     TarotSpread.ONE_CARD: 1,

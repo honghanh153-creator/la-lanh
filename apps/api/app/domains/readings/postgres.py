@@ -20,6 +20,7 @@ from app.domains.history.postgres import (
     require_available_projection,
 )
 from app.domains.readings.models import (
+    BackgroundLens,
     CandidateEvaluation,
     GenerationAttemptRecord,
     GenerationAttemptResult,
@@ -34,6 +35,8 @@ from app.domains.readings.models import (
     canonical_generation_key,
     canonical_reading_revision_key,
 )
+from app.domains.readings.money_lens import MoneyIdentity
+from app.domains.readings.repository import MoneyReadingStored
 from app.domains.readings.tables import (
     ReadingGenerationAttemptRow,
     ReadingPlanRow,
@@ -198,6 +201,136 @@ class PostgresReadingRepository:
                     if expired is not None and current is None:
                         return None
             return _revision_record(row, self._envelope) if row is not None else None
+
+    async def save_or_replay_money_reading(
+        self,
+        *,
+        plan: ReadingPlanRecord,
+        revision: ReadingRevisionRecord,
+        projection: ReadingProjectionRecord,
+        identities: tuple[MoneyIdentity, ...],
+    ) -> MoneyReadingStored:
+        """Money lens storage (#709 section 4): one guest-locked transaction.
+
+        Looks the reading up under every accepted key before creating anything, reuses the
+        stored plan and the first revision of that plan (what the user saw), and only when none
+        exists writes plan, revision and projection under the first (write) key. The lock does
+        not depend on any key, sub-story or content version, so two requests never both create.
+        """
+
+        if not identities or plan.chart_snapshot_id is None:
+            raise ValueError("a money reading needs keyed identities and a chart source")
+        async with rewrite_session(self._sessions, transaction=True) as session:
+            await session.scalar(
+                select(GuestSessionRow).where(GuestSessionRow.id == plan.guest_id).with_for_update()
+            )
+            await _require_profile(session, plan.guest_id, plan.profile_id)
+            current_revision = await session.scalar(
+                select(BirthProfileRow.updated_at).where(
+                    BirthProfileRow.id == plan.profile_id,
+                    BirthProfileRow.guest_id == plan.guest_id,
+                )
+            )
+            if current_revision != plan.source_revision:
+                raise BirthProfileChanged
+            await _require_snapshot(session, plan.guest_id, plan.profile_id, plan.chart_snapshot_id)
+
+            chosen = identities[0]
+            plan_row = None
+            for identity in identities:
+                plan_row = await _find_plan_by_key(
+                    session, plan.guest_id, plan.profile_id, identity.plan_key
+                )
+                if plan_row is not None:
+                    chosen = identity
+                    break
+            if plan_row is not None:
+                stored_plan = _plan_record(plan_row, self._envelope)
+                _assert_same_plan(stored_plan, plan)
+            else:
+                plan_row = ReadingPlanRow(
+                    id=plan.id,
+                    guest_id=plan.guest_id,
+                    profile_id=plan.profile_id,
+                    chart_snapshot_id=plan.chart_snapshot_id,
+                    plan_key=chosen.plan_key,
+                    plan_ciphertext=self._envelope.encrypt(
+                        plan.plan.model_dump_json(exclude_none=False).encode(),
+                        context=_plan_context(plan.id),
+                    ),
+                    created_at=plan.created_at,
+                )
+                session.add(plan_row)
+                await session.flush([plan_row])
+                stored_plan = _plan_record(plan_row, self._envelope)
+
+            revision_row = await session.scalar(
+                select(ReadingRevisionRow)
+                .where(
+                    ReadingRevisionRow.plan_id == stored_plan.id,
+                    ReadingRevisionRow.guest_id == plan.guest_id,
+                    ReadingRevisionRow.profile_id == plan.profile_id,
+                )
+                .order_by(ReadingRevisionRow.created_at, ReadingRevisionRow.id)
+                .limit(1)
+            )
+            replayed = revision_row is not None
+            if revision_row is None:
+                to_store = revision.model_copy(
+                    update={"plan_id": stored_plan.id, "revision_key": chosen.revision_key}
+                )
+                candidate = to_store.evaluation.publishable_candidate
+                if (
+                    candidate is None
+                    or candidate.plan_hash != stored_plan.plan.plan_hash
+                    or to_store.rules_version != stored_plan.plan.rules_version
+                ):
+                    raise ValueError("accepted candidate does not belong to this reading plan")
+                revision_row = _new_revision_row(to_store, self._envelope)
+                session.add(revision_row)
+                await session.flush([revision_row])
+            stored_revision = _revision_record(revision_row, self._envelope)
+
+            projection_row = None
+            for identity in identities:
+                projection_row = await _find_projection(
+                    session, plan.guest_id, plan.profile_id, identity.scope_key
+                )
+                if projection_row is not None:
+                    chosen = identity
+                    break
+            if projection_row is None:
+                projection_row = ReadingProjectionRow(
+                    id=projection.id,
+                    guest_id=projection.guest_id,
+                    profile_id=projection.profile_id,
+                    scope_key=chosen.scope_key,
+                    purpose=projection.purpose.value,
+                    tradition=projection.tradition.value,
+                    config_hash=projection.config_hash,
+                    lens_variant=chosen.lens_variant,
+                    local_date=projection.local_date,
+                    timezone_name=projection.timezone_name,
+                    observed_at=projection.observed_at,
+                    created_at=projection.created_at,
+                    updated_at=projection.updated_at,
+                )
+                session.add(projection_row)
+                await session.flush([projection_row])
+            else:
+                await require_available_projection(session, projection_row)
+            if projection_row.active_revision_id is None:
+                projection_row.active_revision_id = stored_revision.id
+                projection_row.updated_at = max(
+                    projection_row.updated_at, stored_revision.created_at
+                )
+                await session.flush([projection_row])
+            return MoneyReadingStored(
+                plan=stored_plan,
+                revision=stored_revision,
+                projection=_projection_record(projection_row),
+                replayed=replayed,
+            )
 
     async def get_or_create_projection(
         self, record: ReadingProjectionRecord
@@ -1003,6 +1136,27 @@ async def _find_attempt_by_key(
             )
         ),
     )
+
+
+async def is_money_revision(
+    session: AsyncSession, envelope: EnvelopeCipher, guest_id: UUID, revision_id: UUID
+) -> bool:
+    """Whether an owned revision belongs to a money plan (the lens is only in the encrypted plan).
+
+    The downstream writers that take a revision id (feedback, kept action, share) call this
+    instead of trusting the lens in the request body (#709 section 5). Unknown ids are not
+    money here; the caller's own ownership check refuses them.
+    """
+
+    plan_row = await session.scalar(
+        select(ReadingPlanRow)
+        .join(ReadingRevisionRow, ReadingRevisionRow.plan_id == ReadingPlanRow.id)
+        .where(ReadingRevisionRow.id == revision_id, ReadingRevisionRow.guest_id == guest_id)
+    )
+    if plan_row is None:
+        return False
+    plan = _plan_record(plan_row, envelope).plan
+    return plan.background_lens is BackgroundLens.MONEY
 
 
 def _plan_context(record_id: UUID) -> bytes:

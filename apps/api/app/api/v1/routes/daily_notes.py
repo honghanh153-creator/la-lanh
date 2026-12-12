@@ -5,10 +5,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domains.astro.models import TransitPhase
 from app.domains.birth.errors import BirthDomainError, BirthProfileChanged
+from app.domains.birth.models import BirthSnapshotRecord
 from app.domains.daily.models import (
     FallbackReason,
     PersonaLabel,
@@ -29,7 +30,18 @@ from app.domains.readings.application import (
     ReadingApplicationService,
     ReadingContentRejected,
 )
-from app.domains.readings.models import BackgroundLens, ReadingProjection, ReadingPurpose
+from app.domains.readings.models import (
+    BackgroundLens,
+    MoneySituation,
+    ReadingProjection,
+    ReadingPurpose,
+)
+from app.domains.readings.money_lens import (
+    DenyAllMoneyConsent,
+    MoneyConsentChecker,
+    MoneyLensRefused,
+    authorize_money,
+)
 from app.domains.readings.voice import ReadingVoice, roast_legacy_text
 from app.domains.resonance.errors import ResonanceDomainError
 from app.domains.resonance.models import ResonanceChoice
@@ -116,6 +128,26 @@ class ContextProjectionRequest(BaseModel):
 
     background_lens: BackgroundLens
     voice: ReadingVoice = ReadingVoice.DIRECT
+    money_situation: MoneySituation | None = None
+
+    @model_validator(mode="after")
+    def _money_contract(self) -> "ContextProjectionRequest":
+        # Closed contract (#711): `money` needs exactly one sub-story, no other lens takes one,
+        # and money is direct voice only. A failure is the app-wide 422 with no echoed value.
+        is_money = self.background_lens is BackgroundLens.MONEY
+        if is_money != (self.money_situation is not None):
+            raise ValueError("invalid money contract")
+        if is_money and self.voice is not ReadingVoice.DIRECT:
+            raise ValueError("invalid money contract")
+        return self
+
+
+def _reject_money_lens(value: BackgroundLens | None) -> BackgroundLens | None:
+    """The three downstream bodies never take the money lens (#709 section 2)."""
+
+    if value is BackgroundLens.MONEY:
+        raise ValueError("lens not accepted here")
+    return value
 
 
 class MoodRequest(BaseModel):
@@ -138,6 +170,11 @@ class ResonanceRequest(BaseModel):
     consent_version: str = Field(min_length=1, max_length=64)
     revision_id: UUID | None = None
     background_lens: BackgroundLens | None = None
+
+    @field_validator("background_lens")
+    @classmethod
+    def _no_money(cls, value: BackgroundLens | None) -> BackgroundLens | None:
+        return _reject_money_lens(value)
 
 
 class ResonanceResponse(BaseModel):
@@ -167,6 +204,11 @@ class ExperimentChooseRequest(BaseModel):
     consent_version: str = Field(min_length=1, max_length=64)
     expected_experiment_id: UUID | None = None
     expected_version: int | None = Field(default=None, ge=1)
+
+    @field_validator("background_lens")
+    @classmethod
+    def _no_money(cls, value: BackgroundLens) -> BackgroundLens:
+        return _reject_money_lens(value)  # type: ignore[return-value]
 
 
 class ExperimentMutationRequest(BaseModel):
@@ -360,6 +402,10 @@ async def project_daily_note_context(
     reading_service = _reading_service(request)
     if reading_service is None:
         return _reading_problem(503, "READING_UNAVAILABLE")
+    if body.background_lens is BackgroundLens.MONEY and body.money_situation is not None:
+        return await _project_money_context(
+            body, request, guest_id=guest.id, snapshot=snapshot, reading_service=reading_service
+        )
     try:
         projection = await reading_service.project(
             guest_id=guest.id,
@@ -386,6 +432,54 @@ async def project_daily_note_context(
             "Private contextual Daily reading projection failed",
             extra={"surface": "daily_note_context"},
         )
+        return _reading_problem(503, "READING_UNAVAILABLE")
+
+
+async def _project_money_context(
+    body: ContextProjectionRequest,
+    request: Request,
+    *,
+    guest_id: UUID,
+    snapshot: BirthSnapshotRecord,
+    reading_service: ReadingApplicationService,
+) -> ReadingProjection | Response:
+    """The money lens (#711): every gate first (nothing is written when one refuses), then the
+    reading is stored encrypted under keyed identities and replayed exactly. No AI, ever, even
+    when general generation consent is on. Failures never log the sub-story or any prose."""
+
+    settings = request.app.state.settings
+    if body.money_situation is None:  # the caller checked; the contract guarantees it
+        return _reading_problem(503, "READING_UNAVAILABLE")
+    try:
+        authorization = await authorize_money(
+            enabled=settings.money_lens_enabled,
+            raw_keys=(
+                settings.money_hmac_keys.get_secret_value()
+                if settings.money_hmac_keys is not None
+                else None
+            ),
+            consent=cast(
+                MoneyConsentChecker,
+                getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
+            ),
+            guest_id=guest_id,
+            purpose=ReadingPurpose.DAILY_NOTE,
+            situation=body.money_situation,
+        )
+    except MoneyLensRefused as refused:
+        return _reading_problem(403, refused.refusal.value)
+    try:
+        projection = await reading_service.project_money(
+            guest_id=guest_id, snapshot=snapshot, authorization=authorization
+        )
+        await _daily_service(request).assert_current_birth_source(snapshot)
+        return projection
+    except BirthDomainError as error:
+        return _problem(error)
+    except ReadingContentRejected:
+        return _reading_problem(422, "READING_CONTENT_REJECTED")
+    except ReadingApplicationError:
+        logger.error("Private money reading failed", extra={"surface": "daily_note_money"})
         return _reading_problem(503, "READING_UNAVAILABLE")
 
 

@@ -66,12 +66,20 @@ from app.domains.readings.models import (
     canonical_reading_revision_key,
     experiment_projection_for,
 )
+from app.domains.readings.money_lens import (
+    MoneyAuthorization,
+    MoneyContent,
+    MoneyIdentity,
+    MoneyScope,
+    overlay_money,
+    stored_copy,
+)
 from app.domains.readings.planner import ReadingPlanner
 from app.domains.readings.renderers import (
     JYOTISH_MEANINGS_VERSION,
     DeterministicVietnameseRenderer,
 )
-from app.domains.readings.repository import ReadingProjectionRepository
+from app.domains.readings.repository import MoneyReadingRepository, ReadingProjectionRepository
 from app.domains.readings.review_agent import BANNED_CORE_FRAGMENTS
 from app.domains.readings.rewrite import (
     compile_daily_rewrite_request,
@@ -279,6 +287,202 @@ class ReadingApplicationService:
             deterministic_baseline=revision,
             current_snapshot_id=snapshot.id,
         )
+
+    async def project_money(
+        self,
+        *,
+        guest_id: UUID,
+        snapshot: BirthSnapshotRecord,
+        authorization: MoneyAuthorization,
+        requested_at: datetime | None = None,
+    ) -> ReadingProjection:
+        """The money reading of today: stored encrypted under keyed identities, replayed exactly.
+
+        The facts are the ordinary Daily plan's (US-03 AC22); only the wording and the two
+        small actions are the approved copy, deterministic and never sent to any provider. The
+        reading is looked up under every accepted key first, so the version the user saw comes
+        back unchanged (also after the approved copy or a key changed). Every refusal happens
+        before this call (``authorize_money``); anything unclear here raises and writes nothing
+        outside one repository transaction.
+        """
+
+        repository = self._repository
+        if not isinstance(repository, MoneyReadingRepository):
+            raise ReadingApplicationError("money reading storage is unavailable")
+        base = await self.project(
+            guest_id=guest_id,
+            snapshot=snapshot,
+            purpose=ReadingPurpose.DAILY_NOTE,
+            requested_at=requested_at,
+            background_lens=None,
+            external_generation_authorized=False,
+            voice=ReadingVoice.DIRECT,
+        )
+        base_projection = await repository.get_projection(
+            guest_id, snapshot.profile_id, base.scope_key
+        )
+        base_revision = await repository.get_revision(
+            guest_id, snapshot.profile_id, base.active.revision_id
+        )
+        if base_projection is None or base_revision is None:
+            raise ReadingApplicationError("the Daily reading is unavailable")
+        base_plan = await self._revision_plan(guest_id, snapshot.profile_id, base_revision)
+        if base_plan is None or base_plan.chart_snapshot_id != snapshot.id:
+            raise ReadingApplicationError("the Daily plan is not on the current chart")
+        # Deterministic content only: an earlier AI rewrite of the Daily is never the base.
+        try:
+            candidate = self._renderer.render(base_plan.plan)
+        except StaleDailySelection as error:
+            raise ReadingApplicationError("the Daily plan can no longer be rendered") from error
+        evaluation = evaluate_candidate(base_plan.plan, candidate)
+        if not evaluation.accepted or evaluation.publishable_candidate is None:
+            raise ReadingContentRejected
+        copy = authorization.copy
+        money_candidate = ReadingCandidate.model_validate(
+            {
+                **evaluation.publishable_candidate.model_dump(mode="json"),
+                "manifestation": copy.note,
+                "micro_action": copy.action,
+                "money_light": copy.light,
+            }
+        )
+        money_evaluation = CandidateEvaluation(
+            accepted=True, reports=evaluation.reports, publishable_candidate=money_candidate
+        )
+        money_plan = base_plan.plan.model_copy(
+            update={
+                "background_lens": BackgroundLens.MONEY,
+                "money_situation": authorization.situation,
+            }
+        )
+        current = _aware_utc(requested_at or datetime.now(UTC))
+        scope = MoneyScope(
+            owner=guest_id,
+            profile=snapshot.profile_id,
+            generation=authorization.generation,
+            source=snapshot.id,
+            moment="|".join(
+                (
+                    base_projection.local_date.isoformat(),
+                    base_projection.timezone_name,
+                    base_projection.observed_at.astimezone(UTC).isoformat(),
+                )
+            ),
+            purpose=ReadingPurpose.DAILY_NOTE.value,
+            situation=authorization.situation.value,
+        )
+        gate_policy = canonical_gate_policy_version(money_evaluation)
+        versions = (
+            ReadingRevisionSource.DETERMINISTIC.value,
+            money_candidate.renderer_version,
+            DETERMINISTIC_CONTENT_VERSION,
+            money_candidate.schema_version,
+            money_plan.rules_version,
+            gate_policy,
+        )
+        identities = authorization.ring.identities(
+            scope,
+            plan_json=money_plan.model_dump_json(exclude_none=False),
+            content=MoneyContent(
+                versions=versions, accepted_json=money_candidate.model_dump_json()
+            ),
+        )
+        write = identities[0]
+        stored = await repository.save_or_replay_money_reading(
+            plan=ReadingPlanRecord(
+                id=uuid4(),
+                guest_id=guest_id,
+                profile_id=snapshot.profile_id,
+                chart_snapshot_id=snapshot.id,
+                source_revision=snapshot.profile_revision,
+                plan_key=write.plan_key,
+                plan=money_plan,
+                created_at=current,
+            ),
+            revision=ReadingRevisionRecord(
+                id=uuid4(),
+                guest_id=guest_id,
+                profile_id=snapshot.profile_id,
+                plan_id=uuid4(),  # replaced by the repository with the stored plan's id
+                revision_key=write.revision_key,
+                source=ReadingRevisionSource.DETERMINISTIC,
+                renderer_version=money_candidate.renderer_version,
+                content_version=DETERMINISTIC_CONTENT_VERSION,
+                schema_version=money_candidate.schema_version,
+                rules_version=money_plan.rules_version,
+                gate_policy_version=gate_policy,
+                evaluation=money_evaluation,
+                created_at=current,
+            ),
+            projection=ReadingProjectionRecord(
+                id=uuid4(),
+                guest_id=guest_id,
+                profile_id=snapshot.profile_id,
+                scope_key=write.scope_key,
+                purpose=ReadingPurpose.DAILY_NOTE,
+                tradition=money_plan.tradition,
+                config_hash=money_plan.config_hash,
+                lens_variant=write.lens_variant,
+                local_date=base_projection.local_date,
+                timezone_name=base_projection.timezone_name,
+                observed_at=base_projection.observed_at,
+                created_at=current,
+                updated_at=current,
+            ),
+            identities=identities,
+        )
+        stored_candidate = stored.revision.evaluation.publishable_candidate
+        stored_copy_ = stored_copy(stored_candidate) if stored_candidate is not None else None
+        if (
+            stored_candidate is None
+            or stored_copy_ is None
+            or stored.plan.plan.money_situation is None
+        ):
+            raise ReadingApplicationError("stored money reading is not a money reading")
+        # Re-derive every identity from the decrypted content with the accepted keys: a row no
+        # key reproduces is refused, never shown (rotation, tampering, another owner's row).
+        checked = authorization.ring.verify(
+            MoneyScope(
+                owner=guest_id,
+                profile=snapshot.profile_id,
+                generation=authorization.generation,
+                source=snapshot.id,
+                moment=scope.moment,
+                purpose=scope.purpose,
+                situation=stored.plan.plan.money_situation.value,
+            ),
+            plan_json=stored.plan.plan.model_dump_json(exclude_none=False),
+            content=MoneyContent(
+                versions=(
+                    stored.revision.source.value,
+                    stored.revision.renderer_version,
+                    stored.revision.content_version,
+                    stored.revision.schema_version,
+                    stored.revision.rules_version,
+                    stored.revision.gate_policy_version,
+                ),
+                accepted_json=stored_candidate.model_dump_json(),
+            ),
+            stored=MoneyIdentity(
+                key_id="",
+                lens_variant=stored.projection.lens_variant or "",
+                scope_key=stored.projection.scope_key,
+                plan_key=stored.plan.plan_key,
+                revision_key=stored.revision.revision_key,
+            ),
+        )
+        if checked is None:
+            raise ReadingApplicationError("stored money reading does not match an accepted key")
+        shown = await self._hydrate(
+            guest_id,
+            snapshot.profile_id,
+            stored.projection.model_copy(
+                update={"active_revision_id": stored.revision.id, "available_revision_id": None}
+            ),
+            voice=ReadingVoice.DIRECT,
+            current_snapshot_id=snapshot.id,
+        )
+        return overlay_money(shown, stored_copy_)
 
     async def _deterministic_revision(
         self,

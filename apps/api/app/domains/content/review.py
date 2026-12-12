@@ -24,7 +24,9 @@ from app.domains.readings.review_agent import ContentReviewAgent, ReviewSample
 
 SYNTHETIC_PERSONA_COUNT = 10
 CONTENT_RELEASE_VALIDATOR_VERSION = "content-studio-release-v2"
-_LENSES = tuple(lens for lens in BackgroundLens if lens is not BackgroundLens.AUTO)
+_LENSES = tuple(
+    lens for lens in BackgroundLens if lens not in (BackgroundLens.AUTO, BackgroundLens.MONEY)
+)
 
 
 def validate_daily_release(payload: dict[str, Any]) -> ContentValidationReceipt:
