@@ -1,0 +1,76 @@
+{
+ "issue": "defend-old-choice",
+ "group_segment": "final_year_job_hunt",
+ "persona": "P131",
+ "day_offset": 19,
+ "date": "2026-12-03",
+ "git_head": "65c9e5984144a84076318964d5cfb077cbb6c957",
+ "note": {
+  "id": "ec6593e3-26ca-46ab-9e03-791605e9002c",
+  "note_date": "2026-12-03",
+  "title": "Lịch đổi một chút chưa phải tận thế.",
+  "body": "Nếu kế hoạch lệch nhẹ, sửa phần cần sửa trước. Chưa cần làm lại cả ngày.",
+  "full_body": "Nếu kế hoạch lệch nhẹ, sửa phần cần sửa trước. Chưa cần làm lại cả ngày. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Mặt Trời Kim Ngưu",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Bền",
+  "persona_version": "persona-v2",
+  "source_level": "date_only_sun",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": false,
+  "fallback_reason": null,
+  "created_at": "2026-12-03T05:01:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+   "scope_key": "a9eb445c67b41645de472d2182f3595587abe21ec40871e08eee47c18c24041f",
+   "active": {
+    "revision_id": "bf8010b3-e056-4551-aa4d-a18439e483c8",
+    "source": "deterministic",
+    "mode": "vibe_fallback",
+    "purpose": "daily_note",
+    "tradition": "western",
+    "precision": "unknown",
+    "sections": {
+     "hook": "Khi hồ sơ gửi đi chưa có hồi âm.",
+     "thesis": "Bạn dễ muốn giữ cách quen dù cần kiểm tra kết quả mới. Đã tốn nhiều công sức không phải lý do để giữ một cách chưa ổn.",
+     "manifestation": "Khi hồ sơ gửi vài nơi chưa có hồi âm, bạn vẫn giữ cách viết cũ vì tiếc công sửa.",
+     "transit": null,
+     "micro_action": "Kiểm tra cách viết hồ sơ, chọn một chỗ sửa lại cho lần nộp tiếp theo.",
+     "companion": "Xem kết quả trước đã, rồi hẵng quyết đi tiếp hay đổi."
+    },
+    "evidence": {
+     "title": "Căn cứ trong lá số",
+     "claims": [
+      "Mặt Trời: Kim Ngưu (chỉ từ ngày sinh)"
+     ],
+     "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+    },
+    "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+    "created_at": "2026-12-03T05:01:00Z",
+    "experiment": null,
+    "lighter_action": {
+     "action": "Chưa cần chứng minh mình đúng, uống một ngụm nước và thở chậm.",
+     "weight": "light",
+     "experiment": null
+    },
+    "slow_action": {
+     "action": "Nghe người kia nói hết rồi mới trả lời, không ngắt lời.",
+     "weight": "slow",
+     "experiment": null
+    },
+    "clear_action": null,
+    "alone_action": null,
+    "common_line": null
+   },
+   "available_update": null,
+   "aura_transition": {
+    "profile_readiness": "vibe",
+    "transition_id": null,
+    "acknowledged": false,
+    "unlock_layers": []
+   }
+  }
+ }
+}
