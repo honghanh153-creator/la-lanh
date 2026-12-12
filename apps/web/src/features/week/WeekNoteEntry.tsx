@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import "./week.css";
 import { WEEK_COPY } from "./copy";
-import { useWeekNote } from "./useWeekNote";
+import { isDefiniteRefusal, useWeekNote } from "./useWeekNote";
 
 /**
  * Entry to the week note from the daily note. It shows only after the server has really answered
@@ -11,8 +11,9 @@ import { useWeekNote } from "./useWeekNote";
  * so there is no locked button and no way to force the tab on (the open rate must not be raised by showing it).
  */
 export function WeekNoteEntry() {
-  const { note } = useWeekNote();
-  if (!note) return null;
+  const { query, note } = useWeekNote();
+  // A refusal after an earlier good read (switched off since) outranks the data React Query still holds.
+  if (!note || isDefiniteRefusal(query.error)) return null;
   return (
     <Link className="week-entry" to="/week">
       <CalendarBlank aria-hidden="true" size={22} />

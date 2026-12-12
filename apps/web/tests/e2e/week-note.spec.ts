@@ -290,3 +290,67 @@ test("the week ends while reading: the open week stays with a gentle notice, the
   await expect(page.getByText("Tuần 14/12 – 20/12")).toBeVisible();
   await expectNoAxeViolations(page, "new week");
 });
+
+// Review of PR #1153 (three blocking findings): each starts from a note already read in this tab (populated cache).
+const refusal = (status: number, code: string) => ({ status, json: { type: "about:blank", title: "x", status, code } });
+
+test("a refusal after a good read hides the old note, even when the week just ended (review P1 privacy)", async ({ page }) => {
+  let reads = 0;
+  weekReply = () => (reads++ === 0 ? { status: 200, json: weekNote() } : refusal(409, "BIRTH_PROFILE_CHANGED"));
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  // Monday 00:05 in Vietnam: the open week would normally stay on screen, but the server now refuses.
+  await page.clock.setSystemTime(new Date("2026-12-13T17:05:00Z"));
+  await page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+  await expect(page.getByRole("alert")).toContainText("Chưa mở được bản tuần.");
+  await expect(page.getByText(HEADLINE)).toHaveCount(0);
+  await expect(page.getByText("Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.")).toHaveCount(0);
+});
+
+test("a refusal after a good read hides the old note while the browser reports offline (review P1 privacy)", async ({ page }) => {
+  let reads = 0;
+  weekReply = () => (reads++ === 0 ? { status: 200, json: weekNote() } : refusal(409, "BIRTH_PROFILE_CHANGED"));
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  // The flag says offline (some browsers keep it stale) while the network came back: a reconnect event asks again,
+  // the request really goes out, and the server's answer is a refusal.
+  await page.evaluate(() => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false }));
+  await page.clock.fastForward(61_000);
+  await page.evaluate(() => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("online")); });
+  await expect(page.getByRole("alert")).toContainText("Chưa mở được bản tuần.");
+  await expect(page.getByText(HEADLINE)).toHaveCount(0);
+  await expect(page.getByText("Bản đã mở trước đó trên máy này, chưa cập nhật.")).toHaveCount(0);
+});
+
+test("a device clock one week ahead: the server's week shows and the requests stay bounded (review P1 loop)", async ({ page }) => {
+  await page.clock.setSystemTime(new Date("2026-12-17T05:00:00Z"));
+  await page.goto("/note/today");
+  await page.getByRole("link", { name: "Xem cả tuần này" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  await page.waitForTimeout(1_500);
+  const settled = weekCalls.length;
+  expect(settled, "entry and screen ask a bounded number of times").toBeLessThanOrEqual(2);
+  await page.waitForTimeout(1_500);
+  expect(weekCalls.length, "no further requests while nothing changes").toBe(settled);
+
+  // Then a rate limit while that answer is in memory: asked once more at most, and the screen settles.
+  weekReply = () => refusal(429, "RATE_LIMITED");
+  await page.clock.fastForward(61_000);
+  await page.getByRole("link", { name: "Về Note hôm nay" }).click();
+  await page.waitForTimeout(1_500);
+  const afterLimit = weekCalls.length;
+  expect(afterLimit - settled, "one request after the rate limit starts").toBeLessThanOrEqual(1);
+  await page.waitForTimeout(1_500);
+  expect(weekCalls.length, "a rate limit does not loop").toBe(afterLimit);
+});
+
+test("switched off after a good read: the entry disappears on the daily note, no link that sends home (review P1 entry)", async ({ page }) => {
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  weekReply = () => refusal(404, "WEEK_NOTE_NOT_AVAILABLE");
+  await page.clock.fastForward(61_000); // past the freshness window, so the daily note asks again
+  await page.getByRole("link", { name: "Về Note hôm nay" }).click();
+  await expect(page.getByRole("heading", { name: "Hôm nay làm vừa sức." })).toBeVisible();
+  await expect.poll(() => weekCalls.length).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole("link", { name: "Xem cả tuần này" })).toHaveCount(0);
+});

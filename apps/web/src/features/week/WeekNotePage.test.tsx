@@ -39,6 +39,8 @@ const note = (over: Partial<WeekNote> = {}): WeekNote => ({
   fallback_used: false,
   ...over,
 });
+// Lets any request that a bug would keep sending show up before a call count is read.
+const settle = async () => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); }); };
 const off = () => new ApiProblem(404, "WEEK_NOTE_NOT_AVAILABLE", "off");
 
 function renderAt(path: string, client = new QueryClient()) {
@@ -97,12 +99,55 @@ describe("Note Tuần entry (US-26 AC-W01, AC-W15)", () => {
     expect(await screen.findByRole("link", { name: WEEK_COPY.entry })).toHaveAttribute("href", "/week");
   });
 
-  it("does not offer an answer that belongs to an earlier week", async () => {
+  it("offers a fresh server answer even when it is not the device's week: the server decides the week, with one request", async () => {
     vi.mocked(getWeekNote).mockResolvedValue(note({ week_start: "2026-11-30", week_end: "2026-12-06" }));
     renderAt("/note/today");
+    expect(await screen.findByRole("link", { name: WEEK_COPY.entry })).toBeInTheDocument();
+    await settle();
+    expect(getWeekNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer an earlier copy that is still in memory while the server has not answered yet", async () => {
+    const client = new QueryClient();
+    client.setQueryData(["week-note"], note({ week_start: "2026-11-30", week_end: "2026-12-06" }), { updatedAt: Date.now() - 120_000 });
+    vi.mocked(getWeekNote).mockReturnValue(new Promise(() => {}));
+    renderAt("/note/today", client);
     await waitFor(() => expect(getWeekNote).toHaveBeenCalled());
-    await act(async () => {});
+    await settle();
     expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+    expect(getWeekNote).toHaveBeenCalledTimes(1);
+  });
+
+  describe("after an earlier good read (populated cache)", () => {
+    const populated = (over: Partial<WeekNote> = {}) => {
+      const client = new QueryClient();
+      client.setQueryData(["week-note"], note(over), { updatedAt: Date.now() - 120_000 });
+      return client;
+    };
+
+    it("hides the entry when the server later says the week note is switched off", async () => {
+      vi.mocked(getWeekNote).mockRejectedValue(off());
+      renderAt("/note/today", populated());
+      await waitFor(() => expect(getWeekNote).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+    });
+
+    it("hides the entry when the server refuses with the snapshot changed", async () => {
+      vi.mocked(getWeekNote).mockRejectedValue(new ApiProblem(409, "BIRTH_PROFILE_CHANGED", "changed"));
+      renderAt("/note/today", populated());
+      await waitFor(() => expect(getWeekNote).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+    });
+
+    it("keeps the entry when there is only no connection (this week's copy stays usable offline)", async () => {
+      vi.mocked(getWeekNote).mockRejectedValue(new TypeError("Failed to fetch"));
+      renderAt("/note/today", populated());
+      await waitFor(() => expect(getWeekNote).toHaveBeenCalledTimes(1));
+      await settle();
+      expect(screen.getByRole("link", { name: WEEK_COPY.entry })).toBeInTheDocument();
+    });
   });
 });
 
@@ -193,6 +238,67 @@ describe("Note Tuần screen", () => {
     expect(screen.queryByText("Tuần này hợp làm từng việc một.")).not.toBeInTheDocument();
   });
 
+  it("when the server refuses with no connection indicator (navigator offline), the older copy is still not shown", async () => {
+    const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockRejectedValue(new ApiProblem(409, "BIRTH_PROFILE_CHANGED", "changed"));
+      const client = renderAt("/week");
+      await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
+      await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+      expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+      expect(screen.queryByText("Tuần này hợp làm từng việc một.")).not.toBeInTheDocument();
+      expect(screen.queryByText(WEEK_COPY.stored)).not.toBeInTheDocument();
+    } finally {
+      onLine.mockRestore();
+    }
+  });
+
+  it("a transport failure while navigator says offline still keeps this week's copy, labelled", async () => {
+    const onLine = vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockRejectedValue(new TypeError("Failed to fetch"));
+      const client = renderAt("/week");
+      await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
+      await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+      expect(await screen.findByText(WEEK_COPY.stored)).toBeInTheDocument();
+    } finally {
+      onLine.mockRestore();
+    }
+  });
+
+  it("a device clock one week ahead: one request, the server's week is shown, no request loop", async () => {
+    vi.setSystemTime(new Date("2026-12-17T05:00:00Z"));
+    vi.mocked(getWeekNote).mockResolvedValue(note());
+    const client = new QueryClient();
+    client.setQueryData(["week-note"], note(), { updatedAt: Date.now() - 120_000 });
+    renderAt("/week", client);
+    expect(await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
+    await settle();
+    expect(getWeekNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("an earlier week left in memory is asked for once; a rate limit then ends in the error state without more requests", async () => {
+    const client = new QueryClient();
+    client.setQueryData(["week-note"], note({ week_start: "2026-11-30", week_end: "2026-12-06" }), { updatedAt: Date.now() - 120_000 });
+    vi.mocked(getWeekNote).mockRejectedValue(new ApiProblem(429, "RATE_LIMITED", "slow down"));
+    renderAt("/week", client);
+    expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+    await settle();
+    expect(getWeekNote).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Tuần này hợp làm từng việc một.")).not.toBeInTheDocument();
+  });
+
+  it("an earlier week left in memory, answered by the same earlier week, stops after one request", async () => {
+    const client = new QueryClient();
+    const earlier = { week_start: "2026-11-30", week_end: "2026-12-06" };
+    client.setQueryData(["week-note"], note(earlier), { updatedAt: Date.now() - 120_000 });
+    vi.mocked(getWeekNote).mockResolvedValue(note(earlier));
+    renderAt("/week", client);
+    await waitFor(() => expect(getWeekNote).toHaveBeenCalled());
+    await settle();
+    expect(getWeekNote).toHaveBeenCalledTimes(1);
+  });
+
   it("goes home when the server has the week note switched off, and to the birth page when there is no profile", async () => {
     vi.mocked(getWeekNote).mockRejectedValue(off());
     renderAt("/week");
@@ -255,6 +361,28 @@ describe("Note Tuần screen", () => {
       expect(screen.queryByRole("heading", { name: OLD_HEADLINE })).not.toBeInTheDocument();
       expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
       expect(screen.getByText("Tuần 14/12 – 20/12")).toBeInTheDocument();
+    });
+
+    it("a refusal on the new week's reload (snapshot changed, 409) hides the open week too", async () => {
+      vi.setSystemTime(new Date("2026-12-13T16:30:00Z"));
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockRejectedValue(new ApiProblem(409, "BIRTH_PROFILE_CHANGED", "changed"));
+      renderAt("/week");
+      await screen.findByRole("heading", { name: OLD_HEADLINE });
+      await comeBack();
+      expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+      expect(screen.queryByText(OLD_HEADLINE)).not.toBeInTheDocument();
+      expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
+      expect(getWeekNote).toHaveBeenCalledTimes(2);
+    });
+
+    it("the week ends while reading: the new week is asked for once, not in a loop", async () => {
+      vi.setSystemTime(new Date("2026-12-13T16:30:00Z"));
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockResolvedValue(NEXT);
+      renderAt("/week");
+      await screen.findByRole("heading", { name: OLD_HEADLINE });
+      await comeBack();
+      await settle();
+      expect(getWeekNote).toHaveBeenCalledTimes(2);
     });
 
     it("keeps the open week even if the reload for the new week fails, and never offers it as stored for the new week", async () => {
