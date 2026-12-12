@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { build, type Plugin } from "vite";
 
+import { attachPageDiagnostics, watchPage } from "./lib/failure-diagnostics";
+
 // #1084 (fix-forward of #1080, task #706): the chip "Mình đang…" in the real browser at 360 and
 // 390 px. The chip ships OFF (situation/flag.ts) and this file never turns it on in the app: it
 // checks the real build has no chip, then makes its own throwaway build in test-results where only
@@ -214,6 +216,8 @@ test.describe("with the flag on in a throwaway build", () => {
   test("the chip fits at 360 and 390px, works from the keyboard and sends, stores or links nothing (AC1, AC5, #690)", async ({ page }, testInfo) => {
     const requests: string[] = [];
     page.on("request", (request) => requests.push(`${request.method()} ${request.url()}`));
+    // #1149: passive; only read when the group below does not show up.
+    const watch = watchPage(page);
     await serveFlagOnBuild(page, dist);
     mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
 
@@ -221,7 +225,12 @@ test.describe("with the flag on in a throwaway build", () => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`${FLAG_ON_ORIGIN}/home`);
       const group = page.getByRole("group", { name: LEGEND });
-      await expect(group).toBeVisible();
+      try {
+        await expect(group).toBeVisible();
+      } catch (error) {
+        await attachPageDiagnostics(page, watch, testInfo, `group "${LEGEND}" at ${width}px`);
+        throw error;
+      }
       await page.waitForLoadState("networkidle");
       await expectFits(page, width);
       await page.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-chip.png`), animations: "disabled", scale: "css" });
