@@ -45,6 +45,8 @@ function answer(key: string): { status: number; json: unknown } | null {
       return { status: 200, json: { version: "radar-weekly-v1", items: [] } };
     case "GET /v1/month/status":
       return { status: 200, json: { available: false, month: "2026-12", presets: [] } };
+    case "GET /v1/week-note":
+      return { status: 404, json: { type: "about:blank", title: "x", status: 404, code: "WEEK_NOTE_NOT_AVAILABLE" } };
     case "GET /v1/birth-profile/supplement":
       return { status: 200, json: { profile_id: "profile-test", profile_level: 3, birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null, approx_window: null } };
     default:
