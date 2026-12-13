@@ -1,0 +1,169 @@
+"""The week against the Daily that is SERVED (#1114 AC2, gap "chưa so với Daily đang phục vụ").
+
+``test_week_consistency.py`` and ``scripts.week_matrix`` compare a week with ``day_factor_keys``.
+Here the same 200 ready pairs of the same frozen manifest (plus the same reserves) are compared
+with what ``ReadingApplicationService.project(DAILY_NOTE)`` actually publishes, with the same
+``contradictions()``. No threshold, class, predicate or manifest ID is changed.
+
+``test_every_ready_pair_passes_against_the_served_daily`` is the acceptance statement. It is RED
+on purpose while a real contradiction exists (below); it is not skipped, loosened or xfailed.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from datetime import date, timedelta
+from uuid import UUID
+
+import pytest
+
+from app.domains.astro.models import TimePrecision
+from app.domains.readings.models import ReadingPlan, ReadingPurpose
+from app.domains.readings.planner import ReadingPlanner
+from app.domains.readings.week_consistency import DayView, contradictions
+from app.domains.readings.week_note import (
+    FactorKey,
+    FactorKind,
+    Tone,
+    WeekClaim,
+    WeekContent,
+    WeekFactor,
+    WeekNote,
+    WeekPrecision,
+    WeekState,
+    current_versions,
+)
+from scripts import week_matrix_served as served
+from scripts.week_matrix import MANIFEST_PATH
+from tests.readings.test_application import _date_only_snapshot
+from tests.readings.test_daily_rotation import GUEST, OWNER_A
+
+REF = "transit:saturn:square:sun"
+
+
+@pytest.fixture(scope="module")
+def report() -> dict[str, object]:
+    return served.run("test")
+
+
+def test_the_served_daily_comparison_covers_the_same_units_as_the_reference_matrix(
+    report: dict[str, object],
+) -> None:
+    assert report["manifest_version"] == "week-matrix-v2"
+    assert report["reference_matrix_all_checks_pass"] is True
+    assert report["evaluated_pairs"] == 225
+    assert report["ready_unit_pairs"] == 200
+    assert report["insufficient_units_not_counted"] == ["U00", "U13", "U37", "U38", "U39"]
+    # Every pair opened a real published Daily; none fell back to "no Daily".
+    assert report["served_daily_available_pairs"] == 225
+    assert report["served_daily_unavailable_pairs"] == 0
+
+
+def test_the_served_daily_really_is_the_route_caller_output(report: dict[str, object]) -> None:
+    # Served exact-time Dailies cite natal aspects and houses, and the date-only one its vibe:
+    # facts the planner-only matrix never saw. If this were a re-description of the planner pool,
+    # these counts would be zero.
+    only = report["served_only_facts_by_kind"]
+    assert isinstance(only, dict)
+    assert only["natal_aspect"] > 0 and only["house_placement"] > 0 and only["date_only_vibe"] > 0
+    by_tier = report["by_tier"]
+    assert isinstance(by_tier, dict)
+    assert by_tier["approx"]["with_served_only_facts"] == 0  # approx serves signs only (#626)
+
+
+def test_no_class_but_c4_fails_against_the_served_daily(report: dict[str, object]) -> None:
+    by_class = report["contradictions_by_class"]
+    assert isinstance(by_class, dict)
+    for name in ("C1", "C2", "C3", "C5", "C6"):
+        assert by_class[name] == 0, name
+
+
+def test_the_c4_findings_are_exactly_the_date_only_rules_version(
+    report: dict[str, object],
+) -> None:
+    """Diagnosis, not an excuse: every C4 pair is a date-only day whose Daily is served under
+    ``factor-planner-v2`` while the week names ``factor-planner-v3`` (the Daily's rules for a
+    note whose situation and transit are chosen together). Passes trivially once none is left."""
+
+    failures = report["failures"]
+    assert isinstance(failures, list)
+    manifest_tiers = json.loads(MANIFEST_PATH.read_text())
+    tier = {u["unit"]: u["tier"] for u in manifest_tiers["units"]}
+    tier.update({r["unit"]: r["tier"] for r in manifest_tiers["reserves"]})
+    for failure in failures:
+        assert failure["classes"] == ("C4",)
+        assert tier[failure["unit"]] == "date_only"
+
+
+def test_every_ready_pair_passes_against_the_served_daily(report: dict[str, object]) -> None:
+    # RED while the finding above exists (contract section 6, C4). Do not skip or loosen it.
+    assert report["contradicting_pairs"] == 0, report["failures"][:3]  # type: ignore[index]
+    assert report["ready_unit_pairs_passing_against_served_daily"] == 200
+
+
+# ---------------------------------------------------------------- negative controls
+
+
+def _week(precision: WeekPrecision = WeekPrecision.EXACT) -> WeekNote:
+    factor = WeekFactor(REF, FactorKind.TRANSIT, precision, Tone.TENSE, 7)
+    start = date(2026, 12, 14)
+    return WeekNote(
+        week_start=start,
+        week_end=start + timedelta(days=6),
+        timezone="Asia/Ho_Chi_Minh",
+        precision=precision,
+        state=WeekState.READY,
+        content=WeekContent("h", "s", (WeekClaim(REF, "Câu thử nghiệm."),)),
+        factors=(factor,),
+        versions=current_versions(),
+        chart_snapshot_id=UUID(int=1),
+        fallback_used=False,
+    )
+
+
+def _view(plan: ReadingPlan, week: WeekNote, *, renderer: str, houses: bool) -> DayView:
+    return DayView(
+        note_date=week.week_start,
+        precision=week.precision,
+        factors=frozenset({FactorKey(REF, FactorKind.SKY, Tone.TENSE)}),
+        versions=replace(
+            current_versions(),
+            rules=f"week-rules-v2+{plan.rules_version}",
+            knowledge=plan.knowledge_version,
+            renderer=renderer,
+        ),
+        shows_house_or_angle=houses,
+    )
+
+
+def test_the_served_check_can_see_a_version_a_house_and_a_precision_mismatch() -> None:
+    """The comparison is not blind: each doctored served view is caught by its class."""
+
+    date_only = _date_only_snapshot(GUEST, OWNER_A).result
+    plan = ReadingPlanner().plan(date_only, purpose=ReadingPurpose.DAILY_NOTE)
+    assert plan.precision is not TimePrecision.EXACT
+    universe = frozenset({REF})
+    week = _week(WeekPrecision.DATE_ONLY)
+    ok = _view(plan, week, renderer=current_versions().renderer, houses=False)
+    # The week's planner label is not the label this plan was served under: C4 is caught.
+    assert contradictions(week, ok, universe) == ("C4",)
+    in_step = replace(
+        week, versions=replace(week.versions, rules=f"week-rules-v2+{plan.rules_version}")
+    )
+    assert contradictions(in_step, ok, universe) == ()
+    # A house shown to a date-only reader (C3), and another version of the renderer (C4).
+    assert "C3" in contradictions(
+        in_step, _view(plan, week, renderer=current_versions().renderer, houses=True), universe
+    )
+    assert "C4" in contradictions(
+        in_step, _view(plan, week, renderer="deterministic-vi-v0", houses=False), universe
+    )
+    # The served day at another precision than the week (C3).
+    other = replace(ok, precision=WeekPrecision.EXACT)
+    assert "C3" in contradictions(in_step, other, universe)
+
+
+def test_the_renderer_pool_suffix_is_only_stripped_in_one_place() -> None:
+    assert served.renderer_base("deterministic-vi-v12+daily-4b89f720+ax1") == "deterministic-vi-v12"
+    assert served.renderer_base("deterministic-vi-v12") == "deterministic-vi-v12"
