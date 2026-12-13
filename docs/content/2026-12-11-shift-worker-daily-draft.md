@@ -1,6 +1,6 @@
 # Nội dung cho người làm ca: bản nháp Daily (#1118)
 
-Trạng thái: **pending**, chưa vào `copy_registry.json` (chờ PR #1131 gộp, rồi nhập kho dưới claim riêng). Nguồn dữ liệu: `2026-12-11-shift-worker-daily-draft.json`; test: `apps/api/tests/content/test_shift_worker_daily_draft.py`.
+Trạng thái: **pending**. Tiêu đề, cảnh và việc thường (21 mục) đã vào `copy_registry.json` ở trạng thái pending, có tag nhóm hình trong `normal_action_tags.json`; chưa duyệt, chưa phục vụ. Việc nhẹ chưa vào kho (xem cuối file). Nguồn dữ liệu: `2026-12-11-shift-worker-daily-draft.json`; test: `apps/api/tests/content/test_shift_worker_daily_draft.py`.
 
 Mỗi bộ có tiêu đề, cảnh, việc thường (tự làm, kèm nhóm hình) và việc nhẹ (tùy chọn). "Bỏ qua" là nút sẵn có của thẻ Daily ("Không hợp thì bỏ qua."); không câu nào bắt buộc. Cảnh viết theo tình huống ("Khi ..."), không đoán nghề, thu nhập hay chuyện đã xảy ra.
 
@@ -14,8 +14,9 @@ Mỗi bộ có tiêu đề, cảnh, việc thường (tự làm, kèm nhóm hìn
 | `daily.bundle.automatic-caretaking.13` | về nhà sau ca | Khi vừa hết ca, có người nhờ bạn giúp thêm. | Khi vừa hết ca về tới nhà, có người nhờ bạn giúp thêm một việc nữa và bạn định nhận luôn. | Nói với người nhờ giờ bạn giúp được sau khi nghỉ, hoặc hẹn họ để hôm sau. (boundary) | Ngồi xuống uống nước ba phút, việc nhờ thêm hoãn tới lát nữa. (rest) |
 | `daily.bundle.quick-reply.13` | ngủ ngày dậy thấy tin nhóm | Khi ngủ ngày dậy, tin nhắn nhóm chưa đọc hết. | Khi ngủ ngày dậy, bạn thấy nhiều tin nhắn nhóm chưa đọc hết và muốn trả lời nhanh về giờ ca. | Đọc hết tin nhắn nhóm một lượt rồi mới trả lời tin về giờ ca. (connection) | Nghỉ ba phút, uống nước rồi hãy cầm điện thoại lên. (rest) |
 
-## Khi nhập kho
+## Đã nhập kho (pending) và phần còn lại
 
-- Thêm 3 mục `daily.bundle.<issue>.<nn>.{headline,scene,action}` ở trạng thái pending, tag việc thường trong `normal_action_tags.json` (digest NFC như trong JSON).
-- Việc nhẹ cần catalog mới (khe cũ của mỗi tình huống đã đóng băng), không thêm vào khe cũ.
+- Đã thêm 3 mục `daily.bundle.<issue>.<nn>.{headline,scene,action}` của mỗi bộ ở trạng thái pending, tag việc thường trong `normal_action_tags.json` (digest NFC như trong JSON). Chữ không đổi so với bản nháp đã review.
+- Việc nhẹ (`lighter.shift.*`) chưa nhập: mỗi tình huống chỉ có 2 khe việc nhẹ đã đóng băng trong `ISSUE_LIGHT_CATALOG`; cần catalog mới có version stamp (quyết định sản phẩm riêng), không thêm vào khe cũ.
+- Bộ chọn "người làm ca" chưa có và không xây: các bộ này là bộ chung theo tình huống; chọn theo nghề cần thu hay suy ra dữ liệu cá nhân mới.
 - Duyệt do Codex theo luật hiện hành; không câu nào thuộc privacy, consent, crisis hay safety.
