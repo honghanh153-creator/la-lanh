@@ -328,6 +328,36 @@ describe("Note Tuần screen", () => {
     expect(getWeekNote).toHaveBeenCalledTimes(1);
   });
 
+  it("a device clock one week ahead is not a rollover: no new-week notice on a freshly opened note (#1163)", async () => {
+    vi.setSystemTime(new Date("2026-12-17T05:00:00Z"));
+    vi.mocked(getWeekNote).mockResolvedValue(note());
+    renderAt("/week");
+    expect(await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
+    await settle();
+    expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: WEEK_COPY.rolloverAction })).not.toBeInTheDocument();
+  });
+
+  it("with a skewed device clock a real week change still says so, and the action completes (#1163)", async () => {
+    vi.setSystemTime(new Date("2026-12-17T05:00:00Z"));
+    vi.mocked(getWeekNote).mockResolvedValue(note());
+    renderAt("/week");
+    await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
+    // The device moves into its next week (2026-12-21) while the page is open.
+    vi.setSystemTime(new Date("2026-12-20T17:05:00Z"));
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(WEEK_COPY.rolloverNotice)).toBeInTheDocument();
+    await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("button", { name: WEEK_COPY.rolloverAction }));
+    await settle();
+    expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: WEEK_COPY.rolloverAction })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
+  });
+
   it("an earlier week left in memory is asked for once; a rate limit then ends in the error state without more requests", async () => {
     const client = new QueryClient();
     client.setQueryData(["week-note"], note({ week_start: "2026-11-30", week_end: "2026-12-06" }), { updatedAt: Date.now() - 120_000 });
