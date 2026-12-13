@@ -16874,6 +16874,132 @@
    "status": "pending"
   },
   {
+   "id": "daily.bundle.changed-plan.16.headline",
+   "category": "reading",
+   "text": "Khi sếp giao việc gấp lúc gần hết giờ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.16.scene",
+   "category": "reading",
+   "text": "Khi sếp giao một việc gấp lúc gần hết giờ, bạn đang nhìn lại lịch tối của mình.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.changed-plan.16.action",
+   "category": "reading",
+   "text": "Hỏi sếp việc này cần xong lúc nào, rồi ghi giờ làm vào lịch của bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.14.headline",
+   "category": "reading",
+   "text": "Khi sếp nhắn tin ngoài giờ làm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.14.scene",
+   "category": "reading",
+   "text": "Khi sếp nhắn tin ngoài giờ làm, bạn mở màn hình ra và chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.14.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn một lượt, rồi chọn trả lời tối nay hoặc để sang giờ làm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.13.headline",
+   "category": "reading",
+   "text": "Khi sếp nhắn một yêu cầu còn mơ hồ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.13.scene",
+   "category": "reading",
+   "text": "Khi sếp nhắn một yêu cầu còn mơ hồ, bạn đọc tin nhắn hai lần mà chưa rõ cần làm gì.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.13.action",
+   "category": "reading",
+   "text": "Hỏi người gửi hai điều, kết quả cần ra sao và hạn là khi nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.specific-feedback.13.headline",
+   "category": "reading",
+   "text": "Khi sếp sửa bản nháp của bạn trước cả phòng.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.specific-feedback.13.scene",
+   "category": "reading",
+   "text": "Khi sếp góp ý sửa bản nháp của bạn trước mặt đồng nghiệp, bạn đang nghe từng chỗ cần sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.specific-feedback.13.action",
+   "category": "reading",
+   "text": "Ghi lại các chỗ cần sửa, rồi chọn một phần làm trước và đặt giờ làm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.capacity-before-agreement.16.headline",
+   "category": "reading",
+   "text": "Khi sếp nhờ bạn nhận thêm một việc.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.capacity-before-agreement.16.scene",
+   "category": "reading",
+   "text": "Khi sếp nhờ bạn nhận thêm một việc, bạn muốn gật đầu dù lịch tuần này đang kín.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.capacity-before-agreement.16.action",
+   "category": "reading",
+   "text": "Kiểm tra lịch tuần này, rồi nói rõ việc nào bạn làm được và cần thêm bao lâu.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.avoid-small-conflict.13.headline",
+   "category": "reading",
+   "text": "Khi sếp nhờ một việc ngoài phần của bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.avoid-small-conflict.13.scene",
+   "category": "reading",
+   "text": "Khi sếp nhờ một việc ngoài phần của bạn, bạn đang cân nhắc có nhận hay không.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.avoid-small-conflict.13.action",
+   "category": "reading",
+   "text": "Nói rõ phần bạn làm được và phần không tiện nhận, rồi hỏi sếp nên ưu tiên việc nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.group-pressure.14.headline",
+   "category": "reading",
+   "text": "Khi sếp hỏi bạn giữa buổi họp nhóm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.group-pressure.14.scene",
+   "category": "reading",
+   "text": "Khi sếp hỏi bạn một câu giữa buổi họp nhóm, mọi người cùng quay sang chờ bạn trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.group-pressure.14.action",
+   "category": "reading",
+   "text": "Nói phần bạn nắm rõ trước, rồi ghi phần chưa hiểu để trả lời nhóm sau buổi họp.",
+   "status": "pending"
+  },
+  {
    "id": "privacy.radar.invite-first.owner-invite-heading",
    "category": "privacy",
    "text": "Cách chắc nhất: gửi link để người ấy tự nhập ngày sinh.",
