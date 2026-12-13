@@ -2,7 +2,7 @@
   "version": "boss-pressure-daily-draft/v1",
   "issue": "#1119",
   "status": "pending",
-  "note": "Bản nháp chờ nhập kho sau khi PR #1131 gộp. Chưa vào copy_registry.json, chưa có tag trong normal_action_tags.json, việc nhẹ chưa có khe trong lighter_action.py (cần catalog mới). Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
+  "note": "Bản nháp đã review. Headline, scene, action đã vào copy_registry.json ở trạng thái pending (có tag trong normal_action_tags.json); việc nhẹ chưa vào kho vì khe việc nhẹ của mỗi tình huống đã đóng băng và cần catalog mới. Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
   "bundles": [
     {
       "id": "daily.bundle.changed-plan.16",
