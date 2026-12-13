@@ -307,6 +307,35 @@ test("a refusal after a good read hides the old note, even when the week just en
   await expect(page.getByText("Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.")).toHaveCount(0);
 });
 
+test("a refusal then a failed retry (200, 409, no network) never brings the old note back (review round 3 P1 privacy)", async ({ page }) => {
+  const replies: Reply[] = [{ status: 200, json: weekNote() }, refusal(409, "BIRTH_PROFILE_CHANGED"), { status: 0, abort: true }];
+  weekReply = () => replies.shift() ?? { status: 200, json: weekNote() };
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await page.evaluate(() => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("online")); });
+  await expect(page.getByRole("alert")).toContainText("Chưa mở được bản tuần.");
+  await page.getByRole("button", { name: "Thử lại" }).click();
+  await expect(page.getByRole("alert")).toContainText("Chưa có mạng");
+  await expect(page.getByText(HEADLINE)).toHaveCount(0);
+  await expect(page.getByText("Bản đã mở trước đó trên máy này, chưa cập nhật.")).toHaveCount(0);
+});
+
+test("the week ends and the reload answers for a changed snapshot: the new note replaces the open one (review round 3 P1, AC-W08)", async ({ page }) => {
+  const NEXT_HEADLINE = "Tuần mới bắt đầu nhẹ nhàng.";
+  let reads = 0;
+  weekReply = () => (reads++ === 0
+    ? { status: 200, json: weekNote() }
+    : { status: 200, json: weekNote({ week_start: "2026-12-14", week_end: "2026-12-20", precision: "exact", chart_snapshot_id: "00000000-0000-4000-8000-000000000002", content: { headline: NEXT_HEADLINE, summary: "Việc đầu tuần cứ làm từ từ.", claims: [] } }) });
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  await page.clock.setSystemTime(new Date("2026-12-13T17:05:00Z"));
+  await page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+  await expect(page.getByRole("heading", { level: 1, name: NEXT_HEADLINE })).toBeVisible();
+  await expect(page.getByText(HEADLINE)).toHaveCount(0);
+  await expect(page.getByText("Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.")).toHaveCount(0);
+});
+
 test("a refusal after a good read hides the old note while the browser reports offline (review P1 privacy)", async ({ page }) => {
   let reads = 0;
   weekReply = () => (reads++ === 0 ? { status: 200, json: weekNote() } : refusal(409, "BIRTH_PROFILE_CHANGED"));

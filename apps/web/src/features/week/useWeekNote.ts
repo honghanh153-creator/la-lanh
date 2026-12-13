@@ -1,22 +1,43 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { ApiProblem, getWeekNote } from "../../shared/api/client";
+import { ApiProblem, getWeekNote, type WeekNote } from "../../shared/api/client";
 import { currentWeekStart } from "./weekDates";
 
 export const WEEK_NOTE_KEY = ["week-note"] as const;
 /** US-26 AC-W10: past this, the screen stops showing "loading" and offers a retry. */
 export const WEEK_SLOW_MS = 4_000;
 
+/**
+ * Answers the server refused to stand behind (4xx other than timeout and rate limit: switched off,
+ * snapshot changed, session gone). React Query keeps the last good data across a failed refetch, so
+ * the object cached when the refusal came is withdrawn here: it is never shown again, not after a
+ * later transport failure either. Only a newer authorized answer (a different object) replaces it.
+ */
+const withdrawn = new WeakSet<WeekNote>();
+
 /** The week note lives only in the page's query memory: no storage, URL or analytics of its own (AC-W21). */
 export function useWeekNote() {
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: WEEK_NOTE_KEY,
-    queryFn: ({ signal }) => getWeekNote(signal),
+    queryFn: async ({ signal }) => {
+      try {
+        // A copy, so a good answer is never the very object that was withdrawn.
+        return { ...(await getWeekNote(signal)) };
+      } catch (error) {
+        const held = client.getQueryData<WeekNote>(WEEK_NOTE_KEY);
+        if (held && isDefiniteRefusal(error)) withdrawn.add(held);
+        throw error;
+      }
+    },
+    // Each answer stays its own object, so "replaced by a newer authorized answer" is decided by identity.
+    structuralSharing: false,
     retry: false,
     staleTime: 60_000,
   });
-  const { isFetching, refetch, data, dataUpdatedAt } = query;
+  const { isFetching, refetch, dataUpdatedAt } = query;
+  const data = query.data && !withdrawn.has(query.data) ? query.data : undefined;
   // The server decides the week (contract: a wrong device clock changes nothing). So an answer is out
   // of date only when it is an earlier copy: one already in memory when this screen opened, or one
   // fetched in a device week that has since ended. An answer the server gave during this device week
@@ -34,7 +55,8 @@ export function useWeekNote() {
     // A request already on its way is that revalidation; otherwise start exactly one.
     if (!isFetching) void refetch();
   }, [stale, askedFor, dataUpdatedAt, isFetching, refetch]);
-  return { query, note: stale ? undefined : data };
+  // `held` is what memory still holds that was not withdrawn, even when it is an earlier week's.
+  return { query, note: stale ? undefined : data, held: data };
 }
 
 /**

@@ -15,10 +15,14 @@ import { formatWeekRange } from "./weekDates";
  * Switched off (the default) it sends the visitor home; no state of this page is kept anywhere but query memory.
  */
 export function WeekNotePage() {
-  const { query, note: current } = useWeekNote();
+  const { query, note: current, held } = useWeekNote();
   const weekNow = useCurrentWeekStart();
   // The week being read stays as opened, even when the week ends meanwhile (AC-W07); a new week shows only on request.
-  const [opened, setOpened] = useState<WeekNote | undefined>();
+  // It stays only while it is still backed by what memory holds and by the same chart snapshot (AC-W08):
+  // data withdrawn or replaced by an answer for another snapshot takes the opened copy with it.
+  const [openedState, setOpened] = useState<WeekNote | undefined>();
+  const snapshotChanged = Boolean(openedState && current && current.chart_snapshot_id !== openedState.chart_snapshot_id);
+  const opened = held && !snapshotChanged ? openedState : undefined;
   const rolledOver = Boolean(opened && opened.week_start !== weekNow);
   const refused = isDefiniteRefusal(query.error);
   const note = rolledOver && !refused ? opened : current;
@@ -28,10 +32,11 @@ export function WeekNotePage() {
   useEffect(() => {
     if (current && !rolledOver) setOpened(current);
   }, [current, rolledOver]);
-  // A refusal drops the week held open too, so a later good answer starts from the server's, not from older content.
+  // The opened copy is dropped for good once its data was withdrawn or its snapshot replaced, so a later
+  // answer, or a transport failure, can only start from the server's, never from older content.
   useEffect(() => {
-    if (refused) setOpened(undefined);
-  }, [refused]);
+    if (refused || !held || snapshotChanged) setOpened(current && snapshotChanged ? current : undefined);
+  }, [refused, held, snapshotChanged, current]);
 
   useEffect(() => {
     if (!waiting) { setSlow(false); return; }

@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiProblem, getWeekNote, type WeekNote } from "../../shared/api/client";
+import { clearChartDerivedData } from "../../shared/storage/clearChartDerivedData";
 import { WEEK_COPY, WEEK_PRECISION_COPY } from "./copy";
 import { WeekNoteEntry } from "./WeekNoteEntry";
 import { WeekNotePage } from "./WeekNotePage";
@@ -141,6 +142,37 @@ describe("Note Tuần entry (US-26 AC-W01, AC-W15)", () => {
       expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
     });
 
+    it("stays hidden for a refusal followed by a transport failure (200, 409, then no network) and returns only with a good answer", async () => {
+      vi.mocked(getWeekNote)
+        .mockResolvedValueOnce(note())
+        .mockRejectedValueOnce(new ApiProblem(409, "BIRTH_PROFILE_CHANGED", "changed"))
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue(note());
+      const client = renderAt("/note/today");
+      expect(await screen.findByRole("link", { name: WEEK_COPY.entry })).toBeInTheDocument();
+      await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+      await settle();
+      expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+      await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+      await settle();
+      expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+      await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+      expect(await screen.findByRole("link", { name: WEEK_COPY.entry })).toBeInTheDocument();
+    });
+
+    it("stays hidden for a switched-off answer followed by a transport failure (200, 404 off, then no network)", async () => {
+      vi.mocked(getWeekNote)
+        .mockResolvedValueOnce(note())
+        .mockRejectedValueOnce(off())
+        .mockRejectedValue(new TypeError("Failed to fetch"));
+      const client = renderAt("/note/today");
+      expect(await screen.findByRole("link", { name: WEEK_COPY.entry })).toBeInTheDocument();
+      await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+      await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+      await settle();
+      expect(screen.queryByRole("link", { name: WEEK_COPY.entry })).not.toBeInTheDocument();
+    });
+
     it("keeps the entry when there is only no connection (this week's copy stays usable offline)", async () => {
       vi.mocked(getWeekNote).mockRejectedValue(new TypeError("Failed to fetch"));
       renderAt("/note/today", populated());
@@ -236,6 +268,25 @@ describe("Note Tuần screen", () => {
     await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
     expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
     expect(screen.queryByText("Tuần này hợp làm từng việc một.")).not.toBeInTheDocument();
+  });
+
+  it("a refused copy stays withdrawn when the reader's retry then fails with no connection (200, 409, no network), and a good answer replaces it", async () => {
+    vi.mocked(getWeekNote)
+      .mockResolvedValueOnce(note())
+      .mockRejectedValueOnce(new ApiProblem(409, "BIRTH_PROFILE_CHANGED", "changed"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(note());
+    const client = renderAt("/week");
+    await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
+    await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
+    expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+    await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("button", { name: WEEK_COPY.retry }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(WEEK_COPY.offlineTitle);
+    expect(screen.queryByText("Tuần này hợp làm từng việc một.")).not.toBeInTheDocument();
+    expect(screen.queryByText(WEEK_COPY.stored)).not.toBeInTheDocument();
+    await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("button", { name: WEEK_COPY.retry }));
+    expect(await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
+    expect(screen.queryByText(WEEK_COPY.stored)).not.toBeInTheDocument();
   });
 
   it("when the server refuses with no connection indicator (navigator offline), the older copy is still not shown", async () => {
@@ -373,6 +424,32 @@ describe("Note Tuần screen", () => {
       expect(screen.queryByText(OLD_HEADLINE)).not.toBeInTheDocument();
       expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
       expect(getWeekNote).toHaveBeenCalledTimes(2);
+    });
+
+    it("a successful answer for a changed snapshot replaces the open week (AC-W08): the older precision is not kept", async () => {
+      vi.setSystemTime(new Date("2026-12-13T16:30:00Z"));
+      const changed = { ...NEXT, chart_snapshot_id: "00000000-0000-4000-8000-000000000002", precision: "exact" as const };
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockResolvedValue(changed);
+      renderAt("/week");
+      await screen.findByRole("heading", { name: OLD_HEADLINE });
+      await comeBack();
+      expect(await screen.findByRole("heading", { name: NEXT.content!.headline })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: OLD_HEADLINE })).not.toBeInTheDocument();
+      expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
+      expect(screen.getByText(WEEK_PRECISION_COPY.exact)).toBeInTheDocument();
+    });
+
+    it("the open week does not outlive its data being withdrawn from memory (birth data changed here)", async () => {
+      vi.setSystemTime(new Date("2026-12-13T16:30:00Z"));
+      vi.mocked(getWeekNote).mockResolvedValueOnce(note()).mockRejectedValueOnce(new ApiProblem(500, "BOOM", "boom"));
+      const client = renderAt("/week");
+      await screen.findByRole("heading", { name: OLD_HEADLINE });
+      await comeBack();
+      expect(screen.getByRole("heading", { name: OLD_HEADLINE })).toBeInTheDocument();
+      vi.mocked(getWeekNote).mockReturnValue(new Promise(() => {}));
+      await act(async () => { void clearChartDerivedData(client); await Promise.resolve(); });
+      expect(screen.queryByText(OLD_HEADLINE)).not.toBeInTheDocument();
+      expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
     });
 
     it("the week ends while reading: the new week is asked for once, not in a loop", async () => {
