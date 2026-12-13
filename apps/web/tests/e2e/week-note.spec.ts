@@ -11,6 +11,9 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 // The open rate (>= 25%) cannot be measured here: these are synthetic runs, not people.
 const OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../docs/reviews/2026-12-12-week-note-1115");
 mkdirSync(OUT_DIR, { recursive: true });
+// #1167: captures of the clock-skew flows (fix-forward of #1165).
+const SKEW_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../docs/reviews/2026-12-13-week-note-1167");
+mkdirSync(SKEW_DIR, { recursive: true });
 
 const NOTE_ID = "note-test";
 const HEADLINE = "Tuần này hợp làm từng việc một.";
@@ -94,8 +97,8 @@ test.afterEach(() => {
 });
 
 const stored = (page: Page) => page.evaluate(() => JSON.stringify([Object.entries(localStorage).sort(), Object.entries(sessionStorage).sort()]));
-const shot = (page: Page, testInfo: TestInfo, name: string) =>
-  page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${name}.png`), fullPage: true, animations: "disabled", scale: "css" });
+const shot = (page: Page, testInfo: TestInfo, name: string, dir = OUT_DIR) =>
+  page.screenshot({ path: resolve(dir, testInfo.project.name, `${name}.png`), fullPage: true, animations: "disabled", scale: "css" });
 
 /** Everything on the week screen fits the viewport, is not clipped, and every control is a 44px target. */
 async function expectFits(page: Page, label: string) {
@@ -289,6 +292,52 @@ test("the week ends while reading: the open week stays with a gentle notice, the
   await expect(notice).toHaveCount(0);
   await expect(page.getByText("Tuần 14/12 – 20/12")).toBeVisible();
   await expectNoAxeViolations(page, "new week");
+});
+
+// #1167 (fix-forward of #1165, which fixed #1163): the week of the server and the clock of the device may disagree.
+// A device clock a week ahead is not "the week ended"; only the device moving into another week while the page is open is.
+const SKEWED_NOW = new Date("2026-12-17T05:00:00Z"); // Thu 17.12 in Vietnam: device week 14.12, server week 07.12
+const SKEWED_NEXT_WEEK = new Date("2026-12-20T17:05:00Z"); // Mon 21.12 00:05 in Vietnam: the device enters its next week
+const ROLLOVER_NOTICE = "Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.";
+
+test("device clock a week ahead of the server week: the note opens plainly, no new-week notice (#1167, AC-W07)", async ({ page }, testInfo) => {
+  await page.clock.setSystemTime(SKEWED_NOW);
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/week");
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    await expect(page.getByText("Tuần 07/12 – 13/12")).toBeVisible();
+    await expect(page.getByText(ROLLOVER_NOTICE)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Xem tuần mới" })).toHaveCount(0);
+    await expectFits(page, `skewed clock ${width}`);
+    await shot(page, testInfo, `week-skewed-clock-open-${width}`, SKEW_DIR);
+  }
+});
+
+test("device clock skewed, then the device's own week really changes while open: notice shows, the action completes (#1167, AC-W07)", async ({ page }, testInfo) => {
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.clock.setSystemTime(SKEWED_NOW);
+    await page.goto("/week");
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    await expect(page.getByText(ROLLOVER_NOTICE)).toHaveCount(0);
+
+    await page.clock.setSystemTime(SKEWED_NEXT_WEEK);
+    await page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+    const notice = page.getByText(ROLLOVER_NOTICE);
+    await expect(notice).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    await expectFits(page, `skewed rollover ${width}`);
+    await shot(page, testInfo, `week-skewed-rollover-notice-${width}`, SKEW_DIR);
+
+    await page.getByRole("button", { name: "Xem tuần mới" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Xem tuần mới" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    await expectFits(page, `skewed rollover done ${width}`);
+    await expectNoAxeViolations(page, `skewed rollover done ${width}`);
+    await shot(page, testInfo, `week-skewed-rollover-done-${width}`, SKEW_DIR);
+  }
 });
 
 // Review of PR #1153 (three blocking findings): each starts from a note already read in this tab (populated cache).
