@@ -5,13 +5,18 @@ SQLite, no network, no provider, no production flag), so ``reading_application_s
 ``reading_projection`` is present as in production (the TestClient tests of the PR switch it off).
 Synthetic birth data only. Saves the raw ``GET /v1/daily-note`` bodies for the Playwright spec.
 
-    uv run --directory apps/api python <this file> --out <dir>
+    uv run --directory apps/api python <this file> --out <dir> [--switch on|off]
+
+``--switch`` sets LA_LANH_DAILY_NO_WINDOW_STABLE_FACTOR_ENABLED for the run (default on, because
+the shipped default is off and the point of the capture is the feature). ``off`` reproduces the
+behaviour before the PR and is the red side of the browser check (see the PR body).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -35,7 +40,11 @@ PROFILES = {
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--switch", choices=("on", "off"), default="on")
     args = parser.parse_args()
+    os.environ["LA_LANH_DAILY_NO_WINDOW_STABLE_FACTOR_ENABLED"] = (
+        "true" if args.switch == "on" else "false"
+    )
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="la-lanh-1117-") as tmp:

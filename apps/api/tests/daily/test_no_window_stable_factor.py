@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from app.domains.astro.models import (
     BodyName,
     BodyPosition,
@@ -38,6 +39,7 @@ from app.domains.daily.service import (
 from app.domains.daily.tables import DailyNoteRow
 from app.domains.daily.window_reliability import birth_window_half_width_days
 from app.infrastructure.crypto import AesGcmEnvelopeCipher, StaticDataKeyProvider
+from app.main import create_app
 from tests.birth.test_birth_api import (
     MemoryBirthRepository,
     birth_client,
@@ -71,6 +73,19 @@ class MemoryDailyRepository:
 def daily_client(
     birth_client: TestClient, birth_repository: MemoryBirthRepository
 ) -> Iterator[TestClient]:
+    state = birth_client.app.state  # type: ignore[attr-defined]
+    state.daily_note_service = DailyNoteService(
+        MemoryDailyRepository(), birth_repository, state.astro_engine, no_window_stable_factor=True
+    )
+    state.reading_application_service = None
+    yield birth_client
+
+
+@pytest.fixture
+def daily_client_flag_off(
+    birth_client: TestClient, birth_repository: MemoryBirthRepository
+) -> Iterator[TestClient]:
+    """The service as ``create_app`` wires it with the default settings: the switch is off."""
     state = birth_client.app.state  # type: ignore[attr-defined]
     state.daily_note_service = DailyNoteService(
         MemoryDailyRepository(), birth_repository, state.astro_engine
@@ -146,7 +161,9 @@ def test_unknown_time_through_the_birth_api_keeps_the_date_only_reason(
     assert note["source_level"] == SourceLevel.DATE_ONLY_SUN.value
 
 
-def _unknown_chart(sun_degree: float, precision: TimePrecision) -> NatalChart:
+def _unknown_chart(
+    sun_degree: float, precision: TimePrecision, sign: ZodiacSign = ZodiacSign.ARIES
+) -> NatalChart:
     sun = BodyPosition(
         body=BodyName.SUN,
         longitude=sun_degree,
@@ -154,7 +171,7 @@ def _unknown_chart(sun_degree: float, precision: TimePrecision) -> NatalChart:
         distance_au=1.0,
         longitude_speed=1.0,
         retrograde=False,
-        sign=ZodiacSign.ARIES,
+        sign=sign,
         degree_in_sign=sun_degree,
     )
     return NatalChart(
@@ -173,8 +190,8 @@ def _unknown_chart(sun_degree: float, precision: TimePrecision) -> NatalChart:
 def test_a_chart_without_a_precise_time_is_read_only_away_from_the_boundary(
     precision: TimePrecision,
 ) -> None:
-    near = _snapshot_for(_unknown_chart(0.3, precision))
-    far = _snapshot_for(_unknown_chart(15.0, precision))
+    near = _snapshot_for(_unknown_chart(0.3, precision), no_window_stable_factor=True)
+    far = _snapshot_for(_unknown_chart(15.0, precision), no_window_stable_factor=True)
 
     assert near.fallback_reason is FallbackReason.NO_WINDOW_STABLE_FACTOR
     assert far.fallback_reason is FallbackReason.INCOMPLETE_NATAL_CHART
@@ -337,7 +354,7 @@ def _record_with(reason: FallbackReason | None) -> DailyNoteRecord:
 
 def test_a_stored_new_reason_row_is_readable_by_the_previous_release() -> None:
     row = postgres._new_row(_record_with(FallbackReason.NO_WINDOW_STABLE_FACTOR), _ENVELOPE)
-    assert _previous_release_reader(row) == "ambiguous_sun"
+    assert _previous_release_reader(row) == "incomplete_natal_chart"
 
 
 def test_the_current_reader_still_returns_the_new_reason_from_the_same_row() -> None:
@@ -371,7 +388,160 @@ def test_a_refreshed_row_keeps_the_same_rollback_floor() -> None:
         record, content_version="v2", fallback_reason=FallbackReason.NO_WINDOW_STABLE_FACTOR
     )
     postgres._refresh(row, changed, _ENVELOPE)
-    assert _previous_release_reader(row) == "ambiguous_sun"
+    assert _previous_release_reader(row) == "incomplete_natal_chart"
     assert (
         postgres._record(row, _ENVELOPE).fallback_reason is FallbackReason.NO_WINDOW_STABLE_FACTOR
     )
+
+
+# --- Plaintext columns do not single out the new inference (#1152 review auto-2, privacy) -------
+
+_PLAINTEXT_COLUMNS = (
+    "title",
+    "body",
+    "full_body",
+    "context_label",
+    "content_version",
+    "persona_mode",
+    "persona_label",
+    "persona_version",
+    "source_level",
+    "astrology_source_version",
+    "fallback_used",
+    "fallback_reason",
+)
+
+
+def _plaintext(row: DailyNoteRow) -> tuple[object, ...]:
+    return tuple(getattr(row, name) for name in _PLAINTEXT_COLUMNS)
+
+
+def _stored_row(chart: NatalChart) -> tuple[DailyNoteRow, DailyNoteRecord]:
+    snapshot = _snapshot_for(chart, no_window_stable_factor=True)
+    record = replace(
+        _record_with(snapshot.fallback_reason),
+        title=snapshot.title,
+        body=snapshot.body,
+        full_body=snapshot.full_body,
+        context_label=snapshot.context_label,
+        content_version=snapshot.content_version,
+        persona_mode=snapshot.persona_mode,
+        persona_label=snapshot.persona_label,
+        persona_version=snapshot.persona_version,
+        source_level=snapshot.source_level,
+        astrology_source_version=snapshot.astrology_source_version,
+        fallback_used=snapshot.fallback_used,
+    )
+    return postgres._new_row(record, _ENVELOPE), record
+
+
+def _cancer_chart(sun_degree: float) -> NatalChart:
+    return _unknown_chart(sun_degree, TimePrecision.APPROXIMATE, ZodiacSign.CANCER)
+
+
+def test_the_plaintext_columns_of_an_affected_row_equal_an_ordinary_natal_fallback_row() -> None:
+    """Without the key, a reader of the database or a backup sees the same plaintext for a row
+    that carries the new inference as for an ordinary inexact-time natal row of the Cancer Sun
+    (the persona label of the neutral note is Cancer's). Only the encrypted content differs."""
+    affected, affected_record = _stored_row(_unknown_chart(0.3, TimePrecision.APPROXIMATE))
+    ordinary, ordinary_record = _stored_row(_cancer_chart(15.0))
+
+    assert affected_record.fallback_reason is FallbackReason.NO_WINDOW_STABLE_FACTOR
+    assert ordinary_record.fallback_reason is FallbackReason.INCOMPLETE_NATAL_CHART
+    assert affected.source_level == SourceLevel.NATAL_CHART.value
+    assert affected.fallback_reason == "incomplete_natal_chart"
+    assert _plaintext(affected) == _plaintext(ordinary)
+    assert affected.content_ciphertext != ordinary.content_ciphertext
+    assert postgres._record(affected, _ENVELOPE).fallback_reason is (
+        FallbackReason.NO_WINDOW_STABLE_FACTOR
+    )
+    assert postgres._record(ordinary, _ENVELOPE).fallback_reason is (
+        FallbackReason.INCOMPLETE_NATAL_CHART
+    )
+
+
+def test_no_natal_row_pairs_the_date_only_reason_with_the_chart_source() -> None:
+    """The earlier alias (``natal_chart`` + ``ambiguous_sun``) was reversible: the ordinary
+    ``ambiguous_sun`` only comes with the date-only source."""
+    created = postgres._new_row(_record_with(FallbackReason.NO_WINDOW_STABLE_FACTOR), _ENVELOPE)
+    assert created.fallback_reason != "ambiguous_sun"
+    refreshed = postgres._new_row(_record_with(FallbackReason.AMBIGUOUS_SUN), _ENVELOPE)
+    postgres._refresh(
+        refreshed,
+        replace(
+            _record_with(FallbackReason.NO_WINDOW_STABLE_FACTOR),
+            id=refreshed.id,
+            content_version="v2",
+            source_level=SourceLevel.NATAL_CHART,
+        ),
+        _ENVELOPE,
+    )
+    assert (refreshed.source_level, refreshed.fallback_reason) == (
+        "natal_chart",
+        "incomplete_natal_chart",
+    )
+
+
+# --- The switch (R2 kind 4: a new inference from birth data ships off) --------------------------
+
+
+def test_the_switch_is_off_by_default_and_wired_from_the_settings() -> None:
+    assert Settings().daily_no_window_stable_factor_enabled is False
+    for enabled in (False, True):
+        settings = Settings(
+            environment="test",
+            database_url="postgresql+asyncpg://la_lanh:test@127.0.0.1:5432/la_lanh_test",
+            cors_origins=["http://127.0.0.1:5173"],
+            guest_cookie_secure=False,
+            daily_no_window_stable_factor_enabled=enabled,
+        )
+        with TestClient(create_app(settings), base_url="http://127.0.0.1:5173") as client:
+            service = client.app.state.daily_note_service  # type: ignore[attr-defined]
+            assert service._no_window_stable_factor is enabled
+
+
+@pytest.mark.parametrize("window", ["dawn", "noon", "night"])
+def test_switch_off_behaves_exactly_as_before_the_pull_request(
+    daily_client_flag_off: TestClient, window: str
+) -> None:
+    """Through the real route: a boundary-date approximate profile is read by sign with the
+    pre-PR reason, and the new reason appears nowhere in the response."""
+    _profile(daily_client_flag_off, CUSP_DATE, mode="approx_window", window=window)
+
+    note = _note(daily_client_flag_off)
+
+    assert note["fallback_reason"] == "incomplete_natal_chart"
+    assert note["fallback_used"] is True
+    assert str(note["context_label"]).startswith("Mặt Trời ")
+    assert note["context_label"] != NEUTRAL_CONTEXT_LABEL
+    assert note["title"] != "Đừng vội rep."
+    assert "no_window_stable_factor" not in str(note)
+
+
+def test_switch_off_stores_no_new_reason(daily_client_flag_off: TestClient) -> None:
+    _profile(daily_client_flag_off, CUSP_DATE, mode="approx_window", window="dawn")
+    _note(daily_client_flag_off)
+    service = daily_client_flag_off.app.state.daily_note_service  # type: ignore[attr-defined]
+    stored = list(service._repository.rows.values())
+
+    assert stored
+    for record in stored:
+        assert record.fallback_reason is not FallbackReason.NO_WINDOW_STABLE_FACTOR
+        row = postgres._new_row(record, _ENVELOPE)
+        assert row.fallback_reason != "no_window_stable_factor"
+        assert "fallback_reason" not in postgres._content(row, _ENVELOPE)
+
+
+def test_switch_off_leaves_a_date_only_profile_unchanged(
+    daily_client_flag_off: TestClient,
+) -> None:
+    _profile(daily_client_flag_off, CUSP_DATE, mode="unknown")
+    assert _note(daily_client_flag_off)["fallback_reason"] == "ambiguous_sun"
+
+
+def test_switch_off_snapshot_is_the_pre_pr_snapshot() -> None:
+    chart = _unknown_chart(0.3, TimePrecision.APPROXIMATE)
+    off = _snapshot_for(chart)
+    assert off == _snapshot_for(chart, no_window_stable_factor=False)
+    assert off.fallback_reason is FallbackReason.INCOMPLETE_NATAL_CHART
+    assert off.context_label == "Mặt Trời Bạch Dương"

@@ -1,5 +1,5 @@
 {
-  "id": "acc9f9c9-5f58-4842-9570-d52962f1b00d",
+  "id": "82e69e16-d8c3-42d3-918c-4fa6a703148d",
   "note_date": "2026-11-14",
   "title": "Đừng vội rep.",
   "body": "Hôm nay cảm xúc có thể đi trước lý trí một nhịp. Cho mình vài phút trước khi nói điều sẽ phải giải thích cả tối.",
@@ -19,18 +19,18 @@
   "reading_projection": {
     "scope_key": "e1906fd4d255a0d1610f913a29fd3558d5f7b090a0cafcc51cc42b90bf189c23",
     "active": {
-      "revision_id": "2ac0272a-55c8-4aa9-8d66-81080ebff14e",
+      "revision_id": "deda746b-c7e7-44f3-8d93-88d4f7876a24",
       "source": "deterministic",
       "mode": "full_synthesis",
       "purpose": "daily_note",
       "tradition": "western",
       "precision": "approximate",
       "sections": {
-        "hook": "Bạn chưa đọc hết, câu trả lời đã có.",
+        "hook": "Bạn định trả lời khi chưa đọc hết.",
         "thesis": "Bạn dễ muốn trả lời nhanh hơn thời gian cần để hiểu rõ. Câu bật ra đầu tiên chưa chắc là điều bạn thật sự muốn nói.",
-        "manifestation": "Khi thấy một chữ làm mình khó chịu, bạn có thể chuẩn bị đáp mà chưa đọc hết tin nhắn.",
+        "manifestation": "Khi một tin nhắn làm bạn khó chịu, bạn có thể gõ câu trả lời ngay dù chưa đọc hết.",
         "transit": null,
-        "micro_action": "Đọc hết các tin mới trong nhóm rồi mới trả lời câu cũ.",
+        "micro_action": "Dừng gõ khi thấy người kia còn đang nhắn, đọc hết rồi mới trả lời.",
         "companion": "Đọc hết tin rồi hẵng trả lời, chậm vài giây thôi."
       },
       "evidence": {
@@ -46,7 +46,11 @@
       "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
       "created_at": "2026-11-14T05:01:00Z",
       "experiment": null,
-      "lighter_action": null,
+      "lighter_action": {
+        "action": "Úp điện thoại xuống bàn, thở chậm năm hơi rồi mới cầm lại.",
+        "weight": "light",
+        "experiment": null
+      },
       "slow_action": {
         "action": "Đợi mười phút rồi mới gửi câu trả lời đang gõ dở.",
         "weight": "slow",
@@ -71,7 +75,7 @@
     "available_update": null,
     "aura_transition": {
       "profile_readiness": "aura_ready",
-      "transition_id": "57ee7beaa1006561c2ad1c786cd1fd0c7ffdbda431dc6b7b9169461dc783c414",
+      "transition_id": "c627e169bd529d81fe26503d47849e180f16a50bace66904271d72dc42ad5abd",
       "acknowledged": true,
       "unlock_layers": [
         "multi_factor"

@@ -110,6 +110,12 @@ class Settings(BaseSettings):
     # #1114 (US-26): the Note Tuần route. Off by default for real users; while off the route
     # answers 404 and the reading is never built. Its sentences are pending copy.
     week_note_enabled: bool = False
+    # #1117 AC2 / PR #1152 (R2 kind 4: a new inference from birth data, guest-linked, ships
+    # switched off). On, an approximate or unknown birth time whose Sun may cross a sign boundary
+    # gets the neutral note with reason ``no_window_stable_factor``, and that reason is stored in
+    # the encrypted note content. Off (the default), nothing is derived or stored and the Daily note
+    # behaves exactly as before. Enabling it in any environment needs a separate owner decision.
+    daily_no_window_stable_factor_enabled: bool = False
     # #716: let date-only and approximate-time profiles keep the Daily note's action. It stores
     # kept actions and outcomes for people whose profile had none before, so it stays off until
     # the owner turns it on (R2 kind 4: new personal-data collection ships switched off). Off,

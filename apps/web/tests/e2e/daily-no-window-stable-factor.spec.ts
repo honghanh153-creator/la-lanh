@@ -13,7 +13,12 @@ import { expect, test, type Page } from "@playwright/test";
 // tests switch it off). The page is the real build; only the network is replayed. Synthetic data.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = resolve(HERE, "../../../../docs/reviews/2026-12-12-1117-no-window-evidence");
-const SHOTS = resolve(EVIDENCE, "screens");
+const SHOTS = process.env.NO_WINDOW_SHOTS_DIR ?? resolve(EVIDENCE, "screens");
+// Verification runs capture_no_window_daily.py against the API under test into a fresh directory
+// and points NO_WINDOW_CAPTURE_DIR at it, so these cases depend on that API's real output: with the
+// switch off (the pre-PR behaviour) the near-boundary cases fail; with it on they pass. Without the
+// variable the checked-in capture (taken with the switch on) is replayed, as in CI.
+const CAPTURES = process.env.NO_WINDOW_CAPTURE_DIR ?? resolve(EVIDENCE, "real-daily");
 
 type Note = {
   id: string;
@@ -24,7 +29,7 @@ type Note = {
   reading_projection: { active: { sections: Record<string, string | null>; evidence: { claims: string[] } } };
 };
 const load = (name: string): Note | null => {
-  const file = resolve(EVIDENCE, "real-daily", `${name}.json`);
+  const file = resolve(CAPTURES, `${name}.json`);
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Note) : null;
 };
 
@@ -87,7 +92,7 @@ for (const profile of PROFILES) {
   for (const [name, path] of [["home", "/home"], ["note", "/note/today"]] as const) {
     test(`${profile} (${name}): the real Daily result with its reading projection, 360 and 390px (#1117 AC2)`, async ({ page }, testInfo) => {
       const captured = load(profile);
-      test.skip(!captured, `no real capture of ${profile}`);
+      expect(captured, `real capture of ${profile} exists`).not.toBeNull();
       current = captured!;
       const near = profile === "approximate-near-boundary";
       // The captured API body is what the test is about: the reason code and a present projection.
@@ -121,7 +126,7 @@ for (const profile of PROFILES) {
 for (const [name, path] of [["home", "/home"], ["note", "/note/today"]] as const) {
   test(`approximate-near-boundary without a projection (${name}): the neutral note, no sign, 360 and 390px (#1117 AC2)`, async ({ page }, testInfo) => {
     const captured = load("approximate-near-boundary");
-    test.skip(!captured, "no real capture of approximate-near-boundary");
+    expect(captured, "real capture of approximate-near-boundary exists").not.toBeNull();
     current = { ...captured!, reading_projection: null } as unknown as Note;
     expect(current.fallback_reason).toBe("no_window_stable_factor");
     for (const width of [360, 390]) {

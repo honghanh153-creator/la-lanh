@@ -99,11 +99,20 @@ class PostgresDailyNoteRepository:
 
 # Rollback floor (#1152 review, G4): the previous release reads this plain column with
 # ``FallbackReason(value)`` and raises on a code it does not know. A reason added after that release
-# is therefore stored in the column as the older code with the same meaning, and the exact code
-# travels inside the encrypted content. It also keeps the "birth time inexact and the Sun near a
-# sign boundary" inference out of a plaintext column.
+# is therefore stored in the column as an older code, and the exact code travels inside the
+# encrypted content.
+#
+# The older code is ``incomplete_natal_chart`` on purpose (#1152 review auto-2, privacy): it is the
+# code an ordinary natal chart without an exact birth time already carries, so the plaintext
+# columns of an affected row (natal_chart, vibe, "Mềm", incomplete_natal_chart, fallback used) are
+# the same tuple as those of an ordinary Cancer-Sun row of that kind. A reader of the database or a
+# backup cannot single out the new inference ("birth time inexact and the Sun near a sign
+# boundary") from the plaintext. What stays visible in plaintext is only what these columns already
+# showed for any such chart: it is a natal chart whose time is not exact. The exact reason is
+# readable only with the key. An earlier draft stored ``ambiguous_sun`` here, which only this
+# condition produces together with ``natal_chart``, and was rejected for that reason.
 _ROLLBACK_SAFE_COLUMN: dict[FallbackReason, FallbackReason] = {
-    FallbackReason.NO_WINDOW_STABLE_FACTOR: FallbackReason.AMBIGUOUS_SUN,
+    FallbackReason.NO_WINDOW_STABLE_FACTOR: FallbackReason.INCOMPLETE_NATAL_CHART,
 }
 
 

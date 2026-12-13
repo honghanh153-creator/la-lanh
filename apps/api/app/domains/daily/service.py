@@ -316,10 +316,14 @@ class DailyNoteService:
         repository: DailyNoteRepository,
         birth_repository: BirthRepository,
         engine: NatalChartEngine | None = None,
+        *,
+        no_window_stable_factor: bool = False,
     ) -> None:
         self._repository = repository
         self._birth_repository = birth_repository
         self._engine = engine
+        # #1117 AC2, default off (R2 kind 4): ``Settings.daily_no_window_stable_factor_enabled``.
+        self._no_window_stable_factor = no_window_stable_factor
 
     async def today(
         self,
@@ -334,7 +338,9 @@ class DailyNoteService:
         birth = await self._birth_repository.find_current(guest_id)
         if birth is None:
             raise BirthProfileNotFound
-        snapshot = _snapshot_for(birth.result)
+        snapshot = _snapshot_for(
+            birth.result, no_window_stable_factor=self._no_window_stable_factor
+        )
         persisted = await self._repository.get_or_create(
             DailyNoteRecord(
                 id=uuid4(),
@@ -397,7 +403,9 @@ class DailyNoteService:
             raise BirthProfileChanged
 
 
-def _snapshot_for(result: DateOnlySunResult | NatalChart) -> DailyNoteSnapshot:
+def _snapshot_for(
+    result: DateOnlySunResult | NatalChart, *, no_window_stable_factor: bool = False
+) -> DailyNoteSnapshot:
     source_version = _bounded_source_version(result.provenance.version)
     if isinstance(result, NatalChart):
         sun = next((body for body in result.bodies if body.body is BodyName.SUN), None)
@@ -405,7 +413,7 @@ def _snapshot_for(result: DateOnlySunResult | NatalChart) -> DailyNoteSnapshot:
             return _neutral_note(
                 SourceLevel.NATAL_CHART, source_version, FallbackReason.MISSING_SUN
             )
-        if not sun_sign_holds_over_birth_window(result):
+        if no_window_stable_factor and not sun_sign_holds_over_birth_window(result):
             # #1117 AC2: the birth time is not precise enough for the Sun's sign to be true for
             # every possible birth, so no chart-based item is reliable; serve another topic.
             return _neutral_note(

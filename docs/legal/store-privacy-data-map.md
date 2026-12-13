@@ -37,10 +37,12 @@ Design-only addition: 2026-11-25, money context (#709), inventoried below. This 
   written before that keep a plain value until changed or expired with their Daily note; collection,
   purpose, retention, export and deletion are unchanged.
 - Daily fallback reason `no_window_stable_factor` (#1117 AC2, PR #1152) is a new inference from birth
-  data (inexact birth time and a Sun near a sign boundary). No new field is collected. The plain
-  column `daily_notes.fallback_reason` keeps `ambiguous_sun` for it; the exact code lives only in
-  the encrypted note content, is not logged or shared, and follows the note's retention and
-  deletion. In-app privacy copy, Apple App Privacy and Google Play Data Safety were not re-read
+  data (inexact birth time and a Sun near a sign boundary), default OFF behind
+  `LA_LANH_DAILY_NO_WINDOW_STABLE_FACTOR_ENABLED`; turning it on in any environment needs a separate
+  owner decision. No new field is collected. The plain column `daily_notes.fallback_reason` keeps
+  `incomplete_natal_chart`, the code an ordinary inexact-time natal row already carries, so the
+  plain columns do not single the row out; the exact code lives only in the encrypted note content,
+  is not logged or shared, and follows the note's retention and deletion. In-app privacy copy, Apple App Privacy and Google Play Data Safety were not re-read
   for this inference: recheck before release.
 - These local fixes are not a production deployment, native release approval or complete legal
   compliance assessment. The signed release/runtime remains the disclosure authority.

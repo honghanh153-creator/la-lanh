@@ -275,7 +275,10 @@ def create_app(
         app.state.reading_application_service = None
         if engine is not None:
             daily_service = DailyNoteService(
-                PostgresDailyNoteRepository(database.sessions, envelope), birth_repo, engine
+                PostgresDailyNoteRepository(database.sessions, envelope),
+                birth_repo,
+                engine,
+                no_window_stable_factor=resolved_settings.daily_no_window_stable_factor_enabled,
             )
             app.state.daily_note_service = daily_service
             app.state.week_note_service = WeekNoteService(
