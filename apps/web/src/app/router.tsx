@@ -39,6 +39,7 @@ import { ProfilePage } from "../features/profile/ProfilePage";
 import { AuraCutoverPage } from "../features/reveal/AuraCutoverPage";
 import { RevealPage } from "../features/reveal/RevealPage";
 import { SavedPage } from "../features/saved/SavedPage";
+import { WeekNotePage } from "../features/week/WeekNotePage";
 import { WelcomePage } from "../features/welcome/WelcomePage";
 import { TarotPage } from "../features/tarot/TarotPage";
 import { MonthAskPage } from "../features/month/MonthAskPage";
@@ -108,6 +109,8 @@ export const appRoutes: RouteObject[] = [
       { path: "vong-la/setup", element: <RadarStartPage /> },
       { path: "home", element: <HomePage /> },
       { path: "note/today", element: <NoteDetailPage /> },
+      // US-26 (#1115): answers 404 → /home while the server flag is off.
+      { path: "week", element: <WeekNotePage /> },
       { path: "card", element: <CardPage /> },
       { path: "birth-card", element: <BirthCardPage /> },
       { path: "share/:token", element: <SharePreviewPage /> },
