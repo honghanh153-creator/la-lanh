@@ -90,6 +90,7 @@ const deniedTrees = [
   [/^(apps|packages)\/[^/]+\/scripts(\/|$)/, 'script kiểm tra của app hoặc gói (pnpm check)'],
   [/^vendor(\/|$)/, 'mã ngoài và checksum (qa:test)'],
   [/^infra(\/|$)/, 'hạ tầng'],
+  [/^tests\/content(\/|$)/, 'test nội dung nháp chạy trong pnpm check (content:drafts)'],
   [/^docs\/operations(\/|$)/, 'luật và quy trình chỉ đổi bằng PR riêng'],
 ];
 // Tool and test-runner config at any depth: these decide what a gate runs and how.
