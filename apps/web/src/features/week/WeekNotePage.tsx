@@ -1,5 +1,5 @@
 import { ArrowLeft } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 
 import "../../shared/styles/signal-note.css";
@@ -20,10 +20,13 @@ export function WeekNotePage() {
   // The week being read stays as opened, even when the week ends meanwhile (AC-W07); a new week shows only on request.
   // It stays only while it is still backed by what memory holds and by the same chart snapshot (AC-W08):
   // data withdrawn or replaced by an answer for another snapshot takes the opened copy with it.
-  const [openedState, setOpened] = useState<WeekNote | undefined>();
-  const snapshotChanged = Boolean(openedState && current && current.chart_snapshot_id !== openedState.chart_snapshot_id);
-  const opened = held && !snapshotChanged ? openedState : undefined;
-  const rolledOver = Boolean(opened && opened.week_start !== weekNow);
+  // A new week is a change of the reader's own week since this copy was opened, never a disagreement between
+  // the device clock and the server's week (the server decides the week; a skewed clock is not a rollover).
+  const [openedState, setOpenedState] = useState<{ note: WeekNote; deviceWeek: string } | undefined>();
+  const snapshotChanged = Boolean(openedState && current && current.chart_snapshot_id !== openedState.note.chart_snapshot_id);
+  const opened = held && !snapshotChanged ? openedState?.note : undefined;
+  const rolledOver = Boolean(opened && openedState && openedState.deviceWeek !== weekNow);
+  const setOpened = useCallback((value: WeekNote | undefined) => setOpenedState(value ? { note: value, deviceWeek: weekNow } : undefined), [weekNow]);
   const refused = isDefiniteRefusal(query.error);
   const note = rolledOver && !refused ? opened : current;
   const [slow, setSlow] = useState(false);
@@ -31,12 +34,12 @@ export function WeekNotePage() {
 
   useEffect(() => {
     if (current && !rolledOver) setOpened(current);
-  }, [current, rolledOver]);
+  }, [current, rolledOver, setOpened]);
   // The opened copy is dropped for good once its data was withdrawn or its snapshot replaced, so a later
   // answer, or a transport failure, can only start from the server's, never from older content.
   useEffect(() => {
     if (refused || !held || snapshotChanged) setOpened(current && snapshotChanged ? current : undefined);
-  }, [refused, held, snapshotChanged, current]);
+  }, [refused, held, snapshotChanged, current, setOpened]);
 
   useEffect(() => {
     if (!waiting) { setSlow(false); return; }
