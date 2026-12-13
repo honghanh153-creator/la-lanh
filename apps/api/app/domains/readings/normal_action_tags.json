@@ -479,6 +479,7 @@
  "daily.bundle.perfect-before-start.11.action": ["6634a149e818ceed72f4118a52e3a9afc41705d9a17d413be1667db43d067121", "connection"],
  "daily.bundle.perfect-before-start.12.action": ["23c6dafb216f5b7e7cb32322758e8dd521c33f5c3031ea39929f3074d883ebf1", "connection"],
  "daily.bundle.perfect-before-start.13.action": ["784c4852c21abe46ff9c2950b292423ccf6b2a39aada3378f7587c2fa2093e16", "connection"],
+ "daily.bundle.perfect-before-start.14.action": ["d3b110fd96329c5a86bc83286e1e3a0c0b95139e24a3baef2241c3eca59926ad", "connection"],
  "daily.bundle.quick-reply.01.action": ["d3e0c18f1181481b46ad61235843d2c040cd3b3b950e0392feeb43c7a5ec3f55", "connection"],
  "daily.bundle.quick-reply.02.action": ["83cca02ca817740967cba830f4783d32e7a8b6d582600dbfa76d372ef190472b", "connection"],
  "daily.bundle.quick-reply.03.action": ["7a596086eb77e3682e667dcd25c7f5227e76529345e4c14e7725532324f27568", "connection"],
@@ -530,5 +531,6 @@
  "daily.bundle.too-many-open-loops.10.action": ["749e3d6c3e338c1e8b58ed2df66f7a3607b2b28f45f573785c7a98e0d0f89e54", "connection"],
  "daily.bundle.too-many-open-loops.11.action": ["16d39091b3fc9e18ebc07dea016c606e683ba7de2ed6223cfac91579a7cab349", "study_work"],
  "daily.bundle.too-many-open-loops.12.action": ["40e49e3bb021459bb00045d70ba99e79d930e9a0557b58db99436b2e6653a048", "study_work"],
- "daily.bundle.too-many-open-loops.13.action": ["0cd507053c23021ea1bd07948544cac750eb2f6aaae3aab8feab325b3b2d90cf", "study_work"]
+ "daily.bundle.too-many-open-loops.13.action": ["0cd507053c23021ea1bd07948544cac750eb2f6aaae3aab8feab325b3b2d90cf", "study_work"],
+ "daily.bundle.too-many-open-loops.14.action": ["8675d88e45052458e6624fa5b44d19510cb44a7181b58614fca4fa6f58ebfb05", "study_work"]
 }
