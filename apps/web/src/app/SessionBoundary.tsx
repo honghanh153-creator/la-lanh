@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiProblem, getSession, isGuestSessionUnavailable } from "../shared/api/client";
 import {
@@ -21,6 +21,8 @@ export function SessionBoundary({ children }: { children: ReactNode }) {
   const [verification, setVerification] = useState<Verification>({ path: "", status: "checking", mounted: false });
   const verified = useRef<{ epoch: string; cookie: string | null } | null>(null);
   const privateContent = useRef<HTMLDivElement>(null);
+  // True from hide() until a check succeeds; keeps the region hidden even if React commits a stale ready.
+  const hiddenUntilVerified = useRef(true);
   const [portalRoot, setPortalRoot] = useState<HTMLDivElement | null>(null);
   const { vibe } = useVibe();
 
@@ -32,6 +34,7 @@ export function SessionBoundary({ children }: { children: ReactNode }) {
     let revision = 0;
     const hide = () => {
       // pagehide can be snapshotted before React commits its queued update.
+      hiddenUntilVerified.current = true;
       if (privateContent.current) privateContent.current.hidden = true;
       setVerification((current) => {
       const mounted = current.path === pathname && current.mounted;
@@ -60,6 +63,7 @@ export function SessionBoundary({ children }: { children: ReactNode }) {
         if (typeof session.session_epoch !== "string" || !session.session_epoch) throw new Error("Unverified session");
         if (expected && expected !== session.session_epoch) { restart(); return; }
         verified.current = { epoch: session.session_epoch, cookie: sessionCookieMarker() };
+        hiddenUntilVerified.current = false;
         setVerification({ path: pathname, status: "ready", mounted: true });
       } catch (error) {
         if (!isCurrent()) return;
@@ -124,6 +128,11 @@ export function SessionBoundary({ children }: { children: ReactNode }) {
   }, [pathname, navigate, queryClient, retry]);
 
   const ready = verification.path === pathname && verification.status === "ready";
+  // hide() sets `hidden` by hand. If the answer of a second check is batched with its "checking"
+  // state, React never sees `ready` change and would leave that attribute behind (#1149).
+  useLayoutEffect(() => {
+    if (privateContent.current) privateContent.current.hidden = !ready || hiddenUntilVerified.current;
+  });
   const privatePortal = useMemo(() => ({ target: portalRoot, visible: ready }), [portalRoot, ready]);
   return <>
     {!ready ? <main className="app-page session-check">
