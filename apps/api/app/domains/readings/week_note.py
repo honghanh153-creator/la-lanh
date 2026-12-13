@@ -47,8 +47,8 @@ from app.domains.readings.planner import DAILY_PLANNER_RULES_VERSION, ReadingPla
 from app.domains.readings.renderers import DETERMINISTIC_RENDERER_VERSION
 
 WEEK_TIMEZONE = "Asia/Ho_Chi_Minh"
-WEEK_RULES_VERSION = "week-rules-v1"
-WEEK_CONTENT_VERSION = "week-content-v0-pending"
+WEEK_RULES_VERSION = "week-rules-v2"
+WEEK_CONTENT_VERSION = "week-content-v1-pending"
 WEEK_CATALOG_VERSION = "week-catalog-v0-pending"
 # Epoch of ``week_index`` (contract §2): the first Monday of 2026.
 WEEK_INDEX_EPOCH = date(2026, 1, 5)
@@ -68,6 +68,8 @@ _BODY_LABEL = {
     BodyName.NEPTUNE: "Hải Vương",
     BodyName.PLUTO: "Diêm Vương",
     BodyName.CHIRON: "Chiron",
+    # The label the Daily knowledge already uses (``knowledge.BODY_LABELS``); not new copy.
+    BodyName.TRUE_NODE: "Nút Bắc",
 }
 
 
@@ -421,12 +423,18 @@ def build_week(
     """Pure and synchronous: the whole Note Tuần from its identity tuple (contract §3.1)."""
 
     start = week_start_of(local_date)
-    candidates = durable_factors(result, start, sky, date_only_sky_from=date_only_sky_from)
+    # A factor with no sentence is dropped BEFORE the cut to MAX_FACTORS, so it never takes the
+    # place of a lower-ranked factor that can be stated (week-rules-v2).
+    candidates = tuple(
+        factor
+        for factor in durable_factors(result, start, sky, date_only_sky_from=date_only_sky_from)
+        if _claim_for(factor) is not None
+    )
     selected = select_factors(
         candidates, week_seed(variety_key, owner_scope, catalog_version), start
     )
     content = render(selected)
-    # A factor whose sentence cannot be built is dropped with it: no claim, no factor listed.
+    # Every selected factor has a sentence now; this keeps "no claim, no factor listed" explicit.
     shown = tuple(
         f for f in selected if content and any(c.factor_ref == f.ref for c in content.claims)
     )

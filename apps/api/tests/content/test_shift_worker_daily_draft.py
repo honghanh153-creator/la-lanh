@@ -1,9 +1,10 @@
-"""Shift-worker Daily draft (#1118): reviewable corpus, not yet in the registry.
+"""Shift-worker Daily draft (#1118): reviewable corpus.
 
-The draft lives in ``docs/content/2026-12-11-shift-worker-daily-draft.json`` because the registry
-is being edited by another open batch (PR #1131), so these bundles wait for import. Everything is
-``pending``; nothing here is served. The checks reuse the Daily field gates the registry bundles
-pass, so an import later needs no rewording. Scenes describe a situation ("Khi ..."), never the
+The draft lives in ``docs/content/2026-12-11-shift-worker-daily-draft.json``. Its headline, scene
+and action sentences are in the registry as ``pending`` (``test_shift_worker_registry_import.py``);
+the light sentences are not (they need a catalog the frozen light slots cannot take). Nothing here
+is served. The checks reuse the Daily field gates the registry bundles pass, so the import needed
+no rewording. Scenes describe a situation ("Khi ..."), never the
 reader's job, pay or what already happened.
 """
 
@@ -204,47 +205,53 @@ def test_guard_rejects_each_class_of_bad_copy() -> None:
 
 
 def test_draft_does_not_duplicate_ids_or_sentences_in_the_registry() -> None:
+    """The registry holds each draft id once, and no other entry repeats a draft sentence."""
+
     registry = load_registry()
-    texts = {_fold(entry.text) for entry in registry.values()}
+    imported = {bundle[part]["id"] for bundle in BUNDLES for part in PARTS}
+    texts: dict[str, str] = {}
+    for key, entry in registry.items():
+        texts.setdefault(_fold(entry.text), key)
     seen: set[str] = set()
     for bundle in BUNDLES:
         for part in (*PARTS, "light"):
             item = bundle[part]
-            assert item["id"] not in registry and item["id"] not in seen, item["id"]
-            assert _fold(item["text"]) not in texts, item["text"]
+            assert item["id"] not in seen, item["id"]
+            assert texts.get(_fold(item["text"]), item["id"]) == item["id"], item["text"]
             assert _fold(item["text"]) not in seen, item["text"]
+            assert (item["id"] in registry) == (item["id"] in imported), item["id"]
             seen.add(item["id"])
             seen.add(_fold(item["text"]))
 
 
 def test_draft_joined_to_the_registry_is_a_valid_pending_registry() -> None:
-    """Copy lint, shape and whole-bundle completeness hold once the draft is imported."""
+    """Copy lint, shape and whole-bundle completeness hold with the draft in the registry."""
 
     registry = load_registry()
     for bundle in BUNDLES:
         for entry in _entries(bundle):
-            registry[entry.id] = entry
+            registry.setdefault(entry.id, entry)
     assert registry_problems(registry) == []
 
 
-def test_draft_is_not_wired_into_any_caller(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Catalog and caller check: no tag, no light slot, no served bundle for a draft sentence."""
+def test_light_sentences_are_not_wired_into_any_caller() -> None:
+    """Catalog and caller check: the light sentences have no slot and are not in the registry."""
 
-    tags = action_tags.normal_tags()
     light_ids = {
         f"lighter.issue.{issue}.{number}"
         for issue, slots in lighter_action.ISSUE_LIGHT_CATALOG.items()
         for number, _digest, _shape in slots
     }
+    registry_text = copy_approval.REGISTRY_PATH.read_text(encoding="utf-8")
+    assert "lighter.shift." not in registry_text
     for bundle in BUNDLES:
-        assert bundle["action"]["id"] not in tags
         assert bundle["light"]["id"] not in light_ids
+        assert bundle["light"]["id"] not in load_registry()
+        assert bundle["light"]["id"] not in action_tags.normal_tags()
+        for part in PARTS:
+            assert copy_approval.approved_copy(bundle[part]["id"]) is None
         texts = tuple(bundle[part]["text"] for part in PARTS)
         assert texts not in approved_bundles(bundle["issue"])
-        assert all(copy_approval.approved_copy(bundle[part]["id"]) is None for part in PARTS)
-    registry_text = copy_approval.REGISTRY_PATH.read_text(encoding="utf-8")
-    assert not re.search(r"daily\.bundle\.[a-z-]+\.\d+\.action.*lighter\.shift", registry_text)
-    assert "lighter.shift." not in registry_text
 
 
 def test_reading_table_matches_the_json_draft() -> None:
