@@ -16343,28 +16343,19 @@
    "id": "lens.money.tuition-or-rent-shortfall.note",
    "category": "reading",
    "text": "Khi hạn đóng học phí hoặc tiền trọ tới gần, bạn dễ nghĩ đi nghĩ lại mà chưa biết bắt đầu từ đâu.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "a254bbb44d329a449672285b8a378a7361b8947d29dee0e53d7243c2895ce92f"
+   "status": "pending"
   },
   {
    "id": "lens.money.tuition-or-rent-shortfall.light",
    "category": "reading",
    "text": "Ghi một dòng: khoản nào tới hạn trước.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "c8c2cf39541f31136eb6461ae3e74b949cd22c0ed513b1e229f14a4c933f09bc"
+   "status": "pending"
   },
   {
    "id": "lens.money.tuition-or-rent-shortfall.action",
    "category": "reading",
    "text": "Kiểm tra thông báo của trường hoặc tin nhắn của chủ trọ, chỉ đọc phần hạn đóng và cách xin gia hạn.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "7fee2f1b103d96d8db946e5a7e16094505e151588e5324026a7d4dee9fbff997"
+   "status": "pending"
   },
   {
    "id": "lens.money.month-end-shortfall.label",
@@ -16376,10 +16367,7 @@
    "id": "lens.money.month-end-shortfall.note",
    "category": "reading",
    "text": "Khi cuối tháng tiền còn ít, bạn dễ tính đi tính lại từng khoản nhỏ trước khi mua gì.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "1d0767964becade39df8d3bc1905e565c39ebec6b954caf12c59115fc91710f8"
+   "status": "pending"
   },
   {
    "id": "lens.money.month-end-shortfall.light",
@@ -16403,10 +16391,7 @@
    "id": "lens.money.family-remittance.note",
    "category": "reading",
    "text": "Khi tới kỳ gửi tiền về cho gia đình, bạn dễ lo phần của mọi người trước rồi mới nghĩ tới phần mình.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "d9aed7919b65768a77460282eaf92208c7e7952aab033779bf7ca7aca5100bb3"
+   "status": "pending"
   },
   {
    "id": "lens.money.family-remittance.light",
@@ -16418,10 +16403,7 @@
    "id": "lens.money.family-remittance.action",
    "category": "reading",
    "text": "Chọn ngày bạn sẽ gửi tiền tháng này rồi ghi vào lịch, chưa cần báo với ai.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "e6812e845d2b177f0985219b1901bff8d15ebbc28c31a4d53631b4477a7c331e"
+   "status": "pending"
   },
   {
    "id": "lens.money.costly-social-invitation.label",
@@ -16433,19 +16415,13 @@
    "id": "lens.money.costly-social-invitation.note",
    "category": "reading",
    "text": "Khi được rủ đi chơi tốn tiền, bạn dễ gật đầu trước rồi mới nghĩ mình có muốn đi không.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "1d2d2facc6dcda8301eba062235b3c33f0efa57915c40f5499cb3688b0cbb68d"
+   "status": "pending"
   },
   {
    "id": "lens.money.costly-social-invitation.light",
    "category": "reading",
    "text": "Tắt điện thoại ba phút rồi nghỉ, lời rủ để đó đã.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "0cef9c74e0066d0172e7ac9e59f8944bbc02eeff73328939922e5b9a0dbba184"
+   "status": "pending"
   },
   {
    "id": "lens.money.costly-social-invitation.action",
@@ -16931,10 +16907,7 @@
    "id": "radar.coworker.headline.clarity",
    "category": "reading",
    "text": "Trong công việc, hai bạn dễ hiểu ý nhau mà không cần giải thích dài.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "77b6076c7268e54a20df80abd47967fbc15470a5bd9bf6848a0112443c20de9d"
+   "status": "pending"
   },
   {
    "id": "radar.coworker.headline.freedom",
@@ -17138,19 +17111,13 @@
    "id": "radar.coworker.suggestion.clarity.action",
    "category": "reading",
    "text": "Sau mỗi lần bàn việc, gửi lại ba dòng tóm tắt điều đã chốt.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "88848a99792ac9e3f1ad24d9b56d700675c35f6b7e4c28652917b193253f03fd"
+   "status": "pending"
   },
   {
    "id": "radar.coworker.suggestion.clarity.question",
    "category": "reading",
    "text": "Mình hiểu đúng phần việc của mình chưa?",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "9309d3e5dabe52e7d048ef6b6d40fab43ad707690b9c4152b491a8bf5c39d191"
+   "status": "pending"
   },
   {
    "id": "radar.coworker.suggestion.freedom.action",
@@ -17525,19 +17492,13 @@
    "id": "radar.family.suggestion.clarity.action",
    "category": "reading",
    "text": "Nhắc lại điều đã hứa bằng một tin nhắn ngắn trong ngày.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "c32c0eb15e2a1eb80dd082338e43dac160dd4333042fe1313df1fc4d8f5479c3"
+   "status": "pending"
   },
   {
    "id": "radar.family.suggestion.clarity.question",
    "category": "reading",
    "text": "Mình nhớ đúng điều đã hứa với bạn chưa?",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "a095fb6b38a6f90df5b63f8d71f34341ac1ba7ee6dfbafb96e2b984505a04af8"
+   "status": "pending"
   },
   {
    "id": "radar.family.suggestion.freedom.action",
@@ -18245,10 +18206,7 @@
    "id": "radar.weekly.try.communication",
    "category": "reading",
    "text": "Thử: hỏi lại \"Ý bạn là vậy đúng không?\" trước khi trả lời.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "2b8668001bd37d786d5a3adb789a02ba97b3cf77a4019a39eb9c27262ab5bde4"
+   "status": "pending"
   },
   {
    "id": "radar.weekly.try.attraction",
@@ -18260,19 +18218,13 @@
    "id": "radar.weekly.try.pace",
    "category": "reading",
    "text": "Thử: chia việc thành phần nhỏ và nói rõ ai làm phần nào.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "3f75397982ee3f655ada5f1ec8261b060cf3aa20c1c902009647f2f3191b886a"
+   "status": "pending"
   },
   {
    "id": "radar.weekly.try.visibility",
    "category": "reading",
    "text": "Thử: nói ra một điều bạn quý ở người kia.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-13",
-   "digest": "22341289e73b25243ffe4c23b020e9353b083aa4f903fdb95f2504b7d7b7c9c4"
+   "status": "pending"
   },
   {
    "id": "radar.weekly.quiet",
