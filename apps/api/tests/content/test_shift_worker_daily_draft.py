@@ -34,6 +34,7 @@ from app.domains.readings.gates import has_observable_action
 from app.domains.readings.lighter_action import ACTION_SHAPES, within_five_minutes
 from app.domains.readings.models import LIGHTER_ACTION_MAX_CHARS
 from scripts.persona_metrics import light_by_rule
+from tests.content.copy_state import registry_with_pending, use_registry
 from tests.content.test_daily_variants import (
     ISSUES,
     _check_action,
@@ -234,9 +235,17 @@ def test_draft_joined_to_the_registry_is_a_valid_pending_registry() -> None:
     assert registry_problems(registry) == []
 
 
-def test_light_sentences_are_not_wired_into_any_caller() -> None:
-    """Catalog and caller check: the light sentences have no slot and are not in the registry."""
+def test_light_sentences_are_not_wired_into_any_caller(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Catalog and caller check: the light sentences have no slot and are not in the registry.
 
+    The three imported parts are forced to pending in a registry copy, so a valid approval of them
+    in the real registry (#1183) does not turn this red.
+    """
+
+    use_registry(
+        monkeypatch,
+        registry_with_pending(bundle[part]["id"] for bundle in BUNDLES for part in PARTS),
+    )
     light_ids = {
         f"lighter.issue.{issue}.{number}"
         for issue, slots in lighter_action.ISSUE_LIGHT_CATALOG.items()

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -32,7 +33,24 @@ const EXPECTED: Record<Situation, { label: string; bundles: [string, string] }> 
   },
 };
 
-type Entry = { id: string; text: string; status: string };
+type Entry = { id: string; text: string; status: string; approver?: string; date?: string; digest?: string };
+
+/**
+ * An entry is honest when it is pending with no approval record, or approved with an approver, a date
+ * and the SHA-256 digest of its own text (Codex's copy review changes only the registry and the pin).
+ * A bare status change is refused. Returns the reason, or null.
+ */
+function stateProblem(entry: Entry | undefined): string | null {
+  if (!entry) return "missing";
+  if (entry.status === "pending") {
+    return entry.approver || entry.date || entry.digest ? "pending entry carries an approval record" : null;
+  }
+  if (entry.status !== "approved") return `unknown status ${entry.status}`;
+  if (!entry.approver) return "approved without an approver";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? "")) return "approved without a date";
+  if (entry.digest !== createHash("sha256").update(entry.text).digest("hex")) return "approval is not for this sentence";
+  return null;
+}
 const root = join(process.cwd(), "../..");
 const registry = JSON.parse(
   readFileSync(join(root, "apps/api/app/domains/content/copy_registry.json"), "utf8"),
@@ -119,6 +137,17 @@ describe("#1122 AC2: what each chip option shows", () => {
     expect(section).toContain("SITUATION_CHIP_ON = false");
   });
 
+  it("the registry state check accepts pending and a signed approval, and refuses a bare status change", () => {
+    const base = { id: "x", text: "Đang đi học" };
+    const digest = createHash("sha256").update(base.text).digest("hex");
+    expect(stateProblem({ ...base, status: "pending" })).toBeNull();
+    expect(stateProblem({ ...base, status: "approved", approver: "codex", date: "2026-12-14", digest })).toBeNull();
+    expect(stateProblem({ ...base, status: "approved" })).toBe("approved without an approver");
+    expect(stateProblem({ ...base, status: "approved", approver: "codex", date: "2026-12-14" })).toBe(
+      "approval is not for this sentence",
+    );
+  });
+
   it('there is no "Đang đi học" option: nothing about it is shown, and no source content exists yet', async () => {
     const seen: string[] = [];
     for (const option of SITUATIONS) {
@@ -130,11 +159,11 @@ describe("#1122 AC2: what each chip option shows", () => {
     expect(seen.join(" ")).not.toMatch(/đi học/i);
     expect(SITUATIONS.some((option) => /đi học|in_school|student/i.test(`${option.label} ${option.value}`))).toBe(false);
     // The only approved sentence "Mình đang đi học" belongs to the opener feature, a different place.
-    // #1122 AC2: the label is imported as pending, with no approval record, and no option in code uses it.
-    const inSchool = byId.get("web.chip.situation.in_school") as Record<string, unknown> | undefined;
-    expect(inSchool?.status).toBe("pending");
-    expect(inSchool?.approver ?? inSchool?.date ?? inSchool?.digest).toBeUndefined();
-    // The draft for the missing option is imported as pending, and none of its sentences is wired.
+    // #1122 AC2: the label is in the registry pending (no record) or approved by Codex's review with a
+    // record for exactly this sentence (#1183); either way no option in code uses it.
+    const inSchool = byId.get("web.chip.situation.in_school");
+    expect(stateProblem(inSchool)).toBeNull();
+    // The draft for the missing option is in the registry, and none of its sentences is wired.
     const draft = JSON.parse(
       readFileSync(join(root, "docs/content/2026-12-12-situation-chip-study-draft.json"), "utf8"),
     ) as {
@@ -148,9 +177,7 @@ describe("#1122 AC2: what each chip option shows", () => {
       expect(bundle.status).toBe("pending");
       expect(allBundles).not.toContain(bundle.id);
       for (const part of ["headline", "scene", "action"]) {
-        const entry = byId.get(`${bundle.id}.${part}`) as Record<string, unknown> | undefined;
-        expect(entry?.status, `${bundle.id}.${part}`).toBe("pending");
-        expect(entry?.approver ?? entry?.date ?? entry?.digest, `${bundle.id}.${part}`).toBeUndefined();
+        expect(stateProblem(byId.get(`${bundle.id}.${part}`)), `${bundle.id}.${part}`).toBeNull();
       }
       expect(Object.values(SITUATION_STORIES).flat().map((story) => story.bundle)).not.toContain(bundle.id);
       expect(seen).not.toContain(bundle.headline.text);

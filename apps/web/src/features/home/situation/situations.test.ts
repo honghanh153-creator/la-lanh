@@ -49,7 +49,10 @@ describe("#706 chip 'Mình đang…'", () => {
     // and stays unapproved until the owner decides (AC3).
     const NOT_AN_OPTION = ["web.chip.situation.in_school"];
     for (const id of NOT_AN_OPTION) {
-      expect(byId.get(id)?.status, id).toBe("pending");
+      // Pending without a record, or approved by Codex's review with a record for exactly this
+      // sentence (#1183); a bare status change is refused by approvalProblem.
+      const entry = byId.get(id);
+      expect(approvalProblem(entry, entry?.text ?? ""), id).toBeNull();
       expect(Object.keys(SITUATION_COPY), id).not.toContain(id);
     }
     const registered = registry.entries
