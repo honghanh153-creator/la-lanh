@@ -227,7 +227,9 @@ class MoneyIdentity:
 
 
 class MoneyConsentChecker(Protocol):
-    """Implemented by ``MoneyConsentService`` (#935 AC2): the current ``money_context`` consent generation of ``guest_id``.
+    """Implemented by ``MoneyConsentService`` (#935 AC2).
+
+    The current ``money_context`` consent generation of ``guest_id``.
 
     ``None`` means no current consent. The generation is the immutable UUID of the server side
     receipt (``E`` in the decision), never a value from the client.
