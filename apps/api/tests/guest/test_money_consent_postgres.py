@@ -70,6 +70,16 @@ def postgres_url() -> str:
     return database_url
 
 
+@pytest.fixture(autouse=True)
+def _no_admission_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Every request here comes from one peer; the per-minute admission limits (10 guests, 30
+    # consent calls) would answer 429 to a race test. This file tests the consent storage, not the
+    # limits, which keep their own tests in tests/middleware/test_admission.py.
+    from app.middleware import admission
+
+    monkeypatch.setattr(admission, "_policy", lambda _request: None)
+
+
 @pytest.fixture
 def client(postgres_url: str) -> Iterator[TestClient]:
     app = create_app(
