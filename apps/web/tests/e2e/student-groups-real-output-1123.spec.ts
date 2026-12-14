@@ -11,12 +11,17 @@ import { expect, test, type Page } from "@playwright/test";
 // the registry. The web page is the real build; only the network is replayed. Synthetic data.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = resolve(HERE, "../../../../docs/reviews/2026-12-12-1123-student-groups-evidence");
-const SHOTS = resolve(EVIDENCE, "screens");
+// A fresh run points these two at a scratch pair (report, "Chạy lại từ đầu"); unset, the committed
+// captures and screenshots are used. A relative value resolves against the working directory.
+const CAPTURES = process.env.LA_LANH_1123_CAPTURES ? resolve(process.env.LA_LANH_1123_CAPTURES) : resolve(EVIDENCE, "real-daily");
+const SHOTS = process.env.LA_LANH_1123_SHOTS ? resolve(process.env.LA_LANH_1123_SHOTS) : resolve(EVIDENCE, "screens");
+// The four approved bundles: each MUST have a capture, or its tests fail (a missing file is missing evidence).
 const ISSUES = ["perfect-before-start", "defend-old-choice", "changed-plan", "decision-fatigue"] as const;
+const VARIANT_SUFFIXES = [".vibe", ".pt", ".pt.vibe"] as const;
 
 type Note = { id: string; reading_projection: { active: { mode: string; sections: Record<string, string | null>; lighter_action?: { action: string } } } };
 const load = (issue: string): { note: Note; persona: string } | null => {
-  const file = resolve(EVIDENCE, "real-daily", `${issue}.json`);
+  const file = resolve(CAPTURES, `${issue}.json`);
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { note: Note; persona: string }) : null;
 };
 
@@ -93,15 +98,23 @@ async function expectWhole(page: Page, width: number, sentences: string[]) {
   }
 }
 
-// "" = a full-synthesis card, ".vibe" = a date-only card (mode vibe_fallback), ".pt" = the same bundle
-// served to a "vừa học vừa làm" persona (the other files went to "đang tìm việc" personas). A date-only
-// card's note page never shows the scene sentence (shared/ui/ReadingContent.tsx), so only Home is
-// asked to show the scene for it.
-for (const issue of ISSUES.flatMap((name) => [name, `${name}.vibe`, `${name}.pt`, `${name}.pt.vibe`]).filter((name) => ISSUES.some((base) => base === name) || load(name))) {
+// Core cases: the plain capture of each of the four bundles (a full-synthesis card). They are always
+// generated, and a missing capture fails them. Optional variants (".vibe" = a date-only card, mode
+// vibe_fallback; ".pt" = the bundle served to a "vừa học vừa làm" persona, the other files went to
+// "đang tìm việc" personas) exist only when captured, are titled "optional variant" and never stand in
+// for a core case. A date-only card's note page never shows the scene sentence
+// (shared/ui/ReadingContent.tsx), so only Home is asked to show the scene for it.
+const cases: { issue: string; optional: boolean }[] = [
+  ...ISSUES.map((issue) => ({ issue, optional: false })),
+  ...ISSUES.flatMap((name) => VARIANT_SUFFIXES.map((suffix) => `${name}${suffix}`))
+    .filter((name) => load(name))
+    .map((issue) => ({ issue, optional: true })),
+];
+for (const { issue, optional } of cases) {
   const captured = load(issue);
   for (const [name, path] of [["home", "/home"], ["note", "/note/today"]] as const) {
-    test(`${issue} (${name}): real normal and lighter output fit at 360 and 390px (#1123 AC2)`, async ({ page }, testInfo) => {
-      test.skip(!captured, `no real capture of ${issue}: see the report, AC2 is not met for it`);
+    test(`${issue}${optional ? " [optional variant]" : ""} (${name}): real normal and lighter output fit at 360 and 390px (#1123 AC2)`, async ({ page }, testInfo) => {
+      expect(captured, `required capture ${issue}.json is missing in ${CAPTURES}: capture it with capture_real_daily.py; without it #1123 AC2 is not met for this bundle`).not.toBeNull();
       current = captured!.note;
       const sections = current.reading_projection.active.sections;
       const light = current.reading_projection.active.lighter_action?.action;
