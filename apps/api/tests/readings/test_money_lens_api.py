@@ -4,6 +4,7 @@ Keys here are synthetic test values, never a real secret.
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Any
 from uuid import UUID
@@ -12,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.domains.guest.tables import MONEY_CONSENT_PURPOSE, ConsentRow
 from app.domains.readings import money_lens_copy
 from app.domains.readings.models import MoneySituation
 from app.domains.readings.money_lens import MoneyKeyRing, MoneyKeyRingError
@@ -34,12 +36,28 @@ GENERATION = UUID("00000000-0000-4000-8000-0000000000e1")
 class _Consent:
     """Synthetic #935 stand-in: a fixed consent generation (``E``) or none."""
 
-    def __init__(self, allowed: bool, generation: UUID = GENERATION) -> None:
+    def __init__(self, allowed: bool, generation: UUID = GENERATION, sessions: Any = None) -> None:
         self.allowed = allowed
         self.generation = generation
+        self._sessions = sessions
 
     async def money_generation(self, guest_id: UUID) -> UUID | None:
-        return self.generation if self.allowed else None
+        if not self.allowed:
+            return None
+        if self._sessions is not None:
+            # The save re-checks the generation in its transaction (#935): make it a live row.
+            async with self._sessions() as session, session.begin():
+                if await session.get(ConsentRow, self.generation) is None:
+                    session.add(
+                        ConsentRow(
+                            id=self.generation,
+                            guest_id=guest_id,
+                            version=f"synthetic-{self.generation}",
+                            purpose=MONEY_CONSENT_PURPOSE,
+                            accepted_at=datetime.now(UTC),
+                        )
+                    )
+        return self.generation
 
 
 def _client(**settings: Any) -> tuple[TestClient, dict[str, str]]:
@@ -85,7 +103,7 @@ def approved(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def on() -> Iterator[tuple[TestClient, dict[str, str]]]:
     client, headers = _client(money_lens_enabled=True, money_hmac_keys=TEST_KEYS)
-    client.app.state.money_consent = _Consent(True)  # type: ignore[attr-defined]
+    client.app.state.money_consent = _Consent(True, sessions=client.app.state.database.sessions)  # type: ignore[attr-defined]
     try:
         yield client, headers
     finally:
@@ -204,7 +222,7 @@ def test_missing_consent_fails_closed(approved: None) -> None:
 @pytest.mark.parametrize("keys", [None, "", "short:abcd", "bad key:" + "ab" * 32])
 def test_missing_or_bad_keys_fail_closed(approved: None, keys: str | None) -> None:
     client, headers = _client(money_lens_enabled=True, money_hmac_keys=keys)
-    client.app.state.money_consent = _Consent(True)  # type: ignore[attr-defined]
+    client.app.state.money_consent = _Consent(True, sessions=client.app.state.database.sessions)  # type: ignore[attr-defined]
     try:
         response = _post(client, headers, _money("family_remittance"))
         assert response.status_code == 403
@@ -291,7 +309,7 @@ def test_three_downstream_bodies_reject_money(
 def test_money_never_reaches_generation(monkeypatch: pytest.MonkeyPatch, approved: None) -> None:
     client, headers = _client(money_lens_enabled=True, money_hmac_keys=TEST_KEYS)
     state: Any = client.app.state  # type: ignore[attr-defined]
-    state.money_consent = _Consent(True)
+    state.money_consent = _Consent(True, sessions=state.database.sessions)
     # General generation consent is ON for this guest.
     monkeypatch.setattr(state.settings, "generation_enabled", True)
 

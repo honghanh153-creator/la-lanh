@@ -19,6 +19,7 @@ from sqlalchemy import select, update
 
 from app.config import Settings
 from app.domains.astro.models import DateOnlySunResult, EngineProvenance, ZodiacSign
+from app.domains.guest.tables import MONEY_CONSENT_PURPOSE, ConsentRow
 from app.domains.readings import money_lens_copy
 from app.domains.readings.models import (
     BackgroundLens,
@@ -48,10 +49,26 @@ STORIES = [item.value for item in MoneySituation]
 
 
 class _Consent:
-    def __init__(self, generation: UUID | None = GEN_1) -> None:
+    """Hands out a fixed generation. With ``sessions`` the generation is also recorded as a live
+    consent row of the guest, because the save re-checks it inside its transaction (#935)."""
+
+    def __init__(self, generation: UUID | None = GEN_1, sessions: Any = None) -> None:
         self.generation = generation
+        self._sessions = sessions
 
     async def money_generation(self, guest_id: UUID) -> UUID | None:
+        if self.generation is not None and self._sessions is not None:
+            async with self._sessions() as session, session.begin():
+                if await session.get(ConsentRow, self.generation) is None:
+                    session.add(
+                        ConsentRow(
+                            id=self.generation,
+                            guest_id=guest_id,
+                            version=f"synthetic-{self.generation}",
+                            purpose=MONEY_CONSENT_PURPOSE,
+                            accepted_at=datetime.now(UTC),
+                        )
+                    )
         return self.generation
 
 
@@ -121,7 +138,7 @@ def _client(keys: str | None = RING_OLD, **settings: Any) -> tuple[TestClient, d
         == 200
     )
     state: Any = client.app.state  # type: ignore[attr-defined]
-    state.money_consent = _Consent()
+    state.money_consent = _Consent(sessions=state.database.sessions)
     return client, headers
 
 
@@ -412,7 +429,7 @@ def test_a_new_consent_generation_is_a_new_reading_and_the_old_one_is_not_reused
 ) -> None:
     client, headers = on
     first = _money(client, headers, "family_remittance").json()
-    _state(client).money_consent = _Consent(GEN_2)
+    _state(client).money_consent = _Consent(GEN_2, _state(client).database.sessions)
     second = _money(client, headers, "family_remittance").json()
     assert first["scope_key"] != second["scope_key"]
     assert first["active"]["revision_id"] != second["active"]["revision_id"]

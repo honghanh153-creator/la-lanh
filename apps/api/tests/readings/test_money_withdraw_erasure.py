@@ -139,6 +139,27 @@ def test_withdraw_deletes_every_money_row_and_keeps_the_ordinary_daily(
     assert client.get(CONSENT_PATH).status_code == 200
 
 
+def test_withdraw_keeps_an_ordinary_reading_with_another_background_lens(
+    on: tuple[TestClient, dict[str, str], Path],
+) -> None:
+    client, headers, _db = on
+    _accept(client, headers)
+    path = "/v1/daily-note/context"
+    work = client.post(path, json={"background_lens": "work"}, headers=headers)
+    assert work.status_code == 200, work.text
+    assert _money(client, headers).status_code == 200
+    # The "work" reading has its own (unkeyed, non null) lens identity: it is not money.
+    assert any(p["lens_variant"] is not None for p in _base(client)["reading_projections"])
+    before_base = _base(client)
+
+    _withdraw(client, headers)
+
+    assert _shape(client) == {"plans": 0, "revisions": 0, "projections": 0}
+    assert _base(client) == before_base
+    replay = client.post(path, json={"background_lens": "work"}, headers=headers)
+    assert replay.json() == work.json()
+
+
 def test_withdraw_removes_the_saved_copy_of_a_money_revision_only(
     on: tuple[TestClient, dict[str, str], Path],
 ) -> None:

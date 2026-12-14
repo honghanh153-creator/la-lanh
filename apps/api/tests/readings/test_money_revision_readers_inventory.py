@@ -41,6 +41,11 @@ STORAGE_TEST: Proof = (
 
 RULES: dict[str, Rule] = {
     "domains/readings/postgres.py": ("owner", "stores money plan/revision", None),
+    "domains/readings/money_erasure.py": (
+        "delete-only",
+        "withdrawal deletes the owner money rows",
+        None,
+    ),
     "domains/resonance/postgres.py": ("blocked", "feedback on a money revision", STORAGE_TEST),
     "domains/experiments/postgres.py": ("blocked", "held action from money", STORAGE_TEST),
     "domains/share/postgres.py": ("blocked", "money is never shared", STORAGE_TEST),
