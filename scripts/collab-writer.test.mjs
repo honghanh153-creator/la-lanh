@@ -48,13 +48,15 @@ test('writer: the host lock held by a live run makes the step busy, not lost or 
   assert.equal(readJson(path, null), null, 'nothing written');
 });
 
-test('writer: backpressure 3 in progress, 2 waiting for review, 2 heavy jobs', () => {
-  assert.deepEqual(hostLimits, { inProgress: 3, inReview: 2, heavy: 2 });
+// Owner 10.12.2026: three 7-week lines, so three may wait in review (was 2).
+test('writer: backpressure 3 in progress, 3 waiting for review, 2 heavy jobs', () => {
+  assert.deepEqual(hostLimits, { inProgress: 3, inReview: 3, heavy: 2 });
   assert.equal(admit({ inProgress: 0, inReview: 0 }).room, 3);
   assert.equal(admit({ inProgress: 2, inReview: 1 }).room, 1);
   assert.equal(admit({ inProgress: 3, inReview: 0 }).room, 0, 'full: nothing new opens');
-  assert.equal(admit({ inProgress: 0, inReview: 2 }).room, 0, 'two waiting for review: nothing new opens');
-  assert.match(admit({ inProgress: 0, inReview: 2 }).reasons[0], /chờ review 2\/2/);
+  assert.equal(admit({ inProgress: 0, inReview: 2 }).room, 3, 'two waiting for review: room for the three lines');
+  assert.equal(admit({ inProgress: 0, inReview: 3 }).room, 0, 'three waiting for review: nothing new opens');
+  assert.match(admit({ inProgress: 0, inReview: 3 }).reasons[0], /chờ review 3\/3/);
   assert.equal(admit({ heavy: 2 }).heavyRoom, 0);
   assert.equal(admit({ heavy: 1 }).heavyRoom, 1);
   // #949 r1 (C5): one admitted view; the lanes never open more than the host admits.
@@ -62,9 +64,9 @@ test('writer: backpressure 3 in progress, 2 waiting for review, 2 heavy jobs', (
   const lanes = { plan7w: { inProgress: 0, inReview: 0, topUp: true }, daily: { inProgress: 0, inReview: 0, topUp: true }, process: { inProgress: 0, inReview: 0, topUp: true } };
   const open = admittedView({ topUp: true, topUpCount: 3, topUpLanes: ['plan7w', 'daily', 'process'], inProgress: 2, inReview: 0, lanes }, { live: { inProgress: 2, inReview: 0 } });
   assert.deepEqual([open.topUp, open.topUpCount, open.topUpLanes, open.lanes.daily.topUp], [true, 1, ['plan7w'], false], 'room 1: only the first lane opens');
-  const full = admittedView({ topUp: true, topUpCount: 3, topUpLanes: ['plan7w', 'daily', 'process'], inProgress: 0, inReview: 2, lanes });
+  const full = admittedView({ topUp: true, topUpCount: 3, topUpLanes: ['plan7w', 'daily', 'process'], inProgress: 0, inReview: 3, lanes });
   assert.deepEqual([full.topUp, full.topUpCount, full.topUpLanes, full.lanes.plan7w.topUp], [false, 0, [], false]);
-  assert.match(full.backpressure[0], /chờ review 2\/2/);
+  assert.match(full.backpressure[0], /chờ review 3\/3/);
   const late = admittedView({ topUp: true, topUpCount: 3, topUpLanes: ['plan7w'], inProgress: 0, inReview: 0, lanes }, { late: true });
   assert.deepEqual([late.topUp, late.topUpCount, late.topUpLanes], [false, 0, []], 'nothing opens from lastStartAt on');
 });

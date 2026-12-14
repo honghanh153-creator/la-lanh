@@ -1251,24 +1251,25 @@ test('busy check matches the running program, not a command line that mentions i
   assert.match(machineBusy(() => '  77 sh -c pnpm contracts:check && x\n'), /^77 sh -c pnpm contracts:check/);
 });
 
-test('WIP 1 + 1 (owner 12.11): the tick asks for a new task only when nothing is in progress and review has room', () => {
+test('WIP 1 + 1 (owner 12.11; the Daily lane since the process lane paused 10.12): the tick asks for a new task only when nothing is in progress and review has room', () => {
   const date = '2026-11-12';
   const queue = () => JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
-  const agent = (number, extra = {}) => pr({ number, headRefName: `agent/claude/t${number}`, ...extra });
+  const agent = (number, extra = {}) => pr({ number, headRefName: `agent/claude/t${number}`, labels: [{ name: 'daily-lane' }], ...extra });
   const inFix = [check(A), owner(`Review verdict: REQUEST_CHANGES @ ${A}`)];
   const run = (open, minute) => tick({ gh: plannedGh(open, date), now: { date, hour: 15, minute }, merge: () => ({}), check: () => ({ status: 'FAIL' }), review: () => ({ status: 'posted' }) });
   run([agent(1, { comments: inFix }), agent(2, { comments: [check(A)] })], 5);
-  assert.equal(queue().lanes.process.topUp, false, '1 in progress + 1 in review: no new task');
+  assert.equal(queue().lanes.daily.topUp, false, '1 in progress + 1 in review: no new task');
   assert.deepEqual([queue().inProgress, queue().inReview], [1, 1]);
   run([agent(3, { comments: [check(A)] })], 15);
-  assert.equal(queue().lanes.process.topUp, true, 'one in review and nothing in progress: Claude starts one task');
-  assert.deepEqual(queue().topUpLanes, ['plan7w', 'daily', 'process'], 'each lane with room may start one task (owner 16.11: lanes; 17.11 trial: three)');
+  assert.equal(queue().lanes.daily.topUp, true, 'one in review and nothing in progress: Claude starts one task');
+  assert.deepEqual(queue().topUpLanes, ['plan7w', 'daily'], 'each open lane with room may start (owner 16.11: lanes; 10.12: process paused)');
+  assert.equal(queue().lanes.process.topUp, false, 'the process lane opens nothing new (owner 10.12)');
   run([agent(4, { comments: [check(A)] }), agent(5, { comments: [check(A)] })], 25);
-  assert.equal(queue().lanes.process.topUp, false, 'two in review: finish before starting');
+  assert.equal(queue().lanes.daily.topUp, false, 'two in review: finish before starting');
   run([agent(6, { comments: inFix })], 35);
-  assert.equal(queue().lanes.process.topUp, false, 'a task in progress fills the slot even with review empty');
+  assert.equal(queue().lanes.daily.topUp, false, 'a task in progress fills the slot even with review empty');
   run([pr({ number: 7, comments: inFix })], 45);
-  assert.equal(queue().lanes.process.topUp, true, 'an owner branch is not agent work in progress');
+  assert.equal(queue().lanes.daily.topUp, true, 'an owner branch is not agent work in progress');
 });
 
 test('retro S1: runs in a row with no area ask for a top-up from the third and alert on the sixth', () => {
@@ -1279,13 +1280,13 @@ test('retro S1: runs in a row with no area ask for a top-up from the third and a
   for (let i = 1; i <= 7; i += 1) {
     run([], i);
     assert.equal(queue().idleRuns, i);
-    assert.equal(queue().lanes.process.topUp, true);
+    assert.equal(queue().lanes.plan7w.topUp, true);
   }
   assert.equal(alerts.length, 1, 'one alert at the sixth idle run, not on every run after it');
   assert.match(alerts[0], /chạy không 6 lượt liền/);
   run([7, 8, 9, 10, 11].map(number => pr({ number, headRefName: `agent/claude/t${number}` })), 30);
   assert.equal(queue().idleRuns, 0, 'a run with an area resets the count');
-  assert.equal(queue().lanes.process.topUp, false);
+  assert.equal(queue().lanes.process.topUp, false, 'the process lane is paused for new tasks (owner 10.12)');
 });
 
 test('#237: a failed idle alert is retried on the next idle run until it is delivered', () => {
@@ -2383,7 +2384,7 @@ test('#158/#159: top-up is computed from the queue left after this tick merges',
   const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
   assert.equal(queue.buffer, 0, 'WIP counts the PRs still open after the merges');
   assert.equal(queue.topUp, true, 'the emptied WIP asks Claude for the next task in the same tick');
-  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily', 'process'], 'every lane has room (owner 16.11; 17.11 trial: three lanes)');
+  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily'], 'every open lane has room; the process lane is paused for new tasks (owner 10.12)');
 });
 
 // BT1 step 0, Codex r1 on #978: the queue file the autopilot reads must not offer backlog work while
@@ -2401,7 +2402,7 @@ test('#978: with 15 open PRs the published queue offers no top-up; at 14 it does
   assert.deepEqual(busy.drain, { on: true, open: 15, at: 15, total: 15, held: 0 });
   const calm = run(14);
   assert.equal(calm.topUp, true);
-  assert.deepEqual(calm.topUpLanes, ['plan7w', 'daily', 'process']);
+  assert.deepEqual(calm.topUpLanes, ['plan7w', 'daily']);
   assert.equal(calm.drain.on, false);
 });
 
@@ -2412,7 +2413,7 @@ test('#253: the persisted queue uses the WIP rule and the tick samples the flow 
   tick({ gh: plannedGh(one, date), now: { date, hour: 15, minute: 5 }, merge: () => ({}), check: () => ({ status: 'FAIL' }), review: () => ({}) });
   const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
   assert.equal(queue.topUp, true, 'one PR in review and nothing in progress');
-  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily', 'process'], 'every lane has room (owner 16.11; 17.11 trial: three lanes)');
+  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily'], 'every open lane has room; the process lane is paused for new tasks (owner 10.12)');
   assert.equal(queue.buffer, 1);
   const flow = trust.readJson(join(trust.stateDir, 'beats', `flow-${trust.vnNow().date}.json`), null);
   assert.ok(flow?.samples >= 1, 'the scheduled tick records a flow sample without any CLI read');

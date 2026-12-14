@@ -1,0 +1,195 @@
+{
+  "version": "story-draft/v1",
+  "issue": "#697",
+  "story": "story-1",
+  "status": "pending",
+  "note": "Bản nháp chờ nhập kho sau khi PR #1131 gộp. Chưa vào copy_registry.json. Truyện chưa có mẫu id riêng nên dùng mẫu bài Học learn.ket-ban.<nn>.<phần> với số bài 90 (dành cho truyện); Codex chốt khi nhập kho. Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
+  "deferred_versions": 2,
+  "deferred_note": "Hai bản nhân vật còn lại của kế hoạch để issue sau (AC2), không bỏ.",
+  "versions": [
+    {
+      "key": "sv",
+      "persona": "sinh-vien",
+      "character": "Mai",
+      "opening": {
+        "id": "learn.ket-ban.90.sv-mo",
+        "text": "Mai mới lên thành phố học được hai tuần. Cô giáo dặn nộp bài tập nhóm trên trang của trường trước chiều thứ Sáu. Mai chưa dùng trang đó bao giờ và chưa biết bấm vào đâu.",
+        "digest": "21b97810caa3bef8ad56ca763b549c4971dadac83cdd298c3c87b3df4e420827",
+        "status": "pending"
+      },
+      "choice_prompt": {
+        "id": "learn.ket-ban.90.sv-lua-chon",
+        "text": "Mai có ba cách để nộp bài. Bạn muốn xem cách nào?",
+        "digest": "d69b267c391388b72d8533747ec4f30afb8bd628041f6ca4f982d9c424813ec4",
+        "status": "pending"
+      },
+      "frames": [
+        {
+          "key": "nho-nguoi",
+          "label": {
+            "id": "learn.ket-ban.90.lua-nho-nguoi",
+            "text": "Nhờ một người",
+            "digest": "949db2d9a3bed0c3caf680a7c0193470549315e1689df80861236525a6b82499",
+            "status": "pending"
+          },
+          "text": {
+            "id": "learn.ket-ban.90.sv-1-nho",
+            "text": "Mai nhớ Linh, bạn cùng lớp, đã nộp bài tuần trước. Mai nhắn: Linh ơi, cậu chỉ mình chỗ nộp bài trên trang trường được không?",
+            "digest": "19a7b8819b6048f6dedf0ea79196fed9e8ee539e8aee2990abdffb46affaf81a",
+            "status": "pending"
+          },
+          "endings": [
+            {
+              "kind": "accepted",
+              "text": {
+                "id": "learn.ket-ban.90.sv-1-nhan-loi",
+                "text": "Linh gửi ngay một tấm ảnh chụp màn hình, có khoanh tròn nút nộp bài. Mai làm theo và nộp xong trong mười phút.",
+                "digest": "09521b801d12b5d6b80c168d8cf3cdff3f5bf1022ab5b7488a7ef10306702fa5",
+                "status": "pending"
+              }
+            },
+            {
+              "kind": "declined",
+              "text": {
+                "id": "learn.ket-ban.90.sv-1-tu-choi",
+                "text": "Linh nhắn lại: Hôm nay mình kẹt lắm, chưa giúp cậu được. Mai trả lời: Không sao, cảm ơn cậu đã nói. Mai hơi tiếc một chút, rồi đi ăn trưa. Chiều đó Mai mở trang trường, tự tìm mục nộp bài và nộp xong. Mai vẫn ổn.",
+                "digest": "0d88baa5246c9653c46d3f94aedda3cdd42e5f205eb409416203041ea421293c",
+                "status": "pending"
+              }
+            }
+          ]
+        },
+        {
+          "key": "tu-lam",
+          "label": {
+            "id": "learn.ket-ban.90.lua-tu-lam",
+            "text": "Tự làm một mình",
+            "digest": "b05cea3d541b8e8233dd5fcd7ccecfa1dcd17ba13d809a4e75dcae9fe1451ddc",
+            "status": "pending"
+          },
+          "text": {
+            "id": "learn.ket-ban.90.sv-2-tu-lam",
+            "text": "Mai mở trang trường và bấm vào từng mục ở thanh bên trái. Hai mươi phút sau, Mai thấy mục tên Bài tập và nộp được bài. Mai ghi các bước vào ghi chú để lần sau khỏi tìm lại.",
+            "digest": "491bd70a3bb96abf9443662452101ce1db8fe705226d0b2bd72d31bc16c03362",
+            "status": "pending"
+          },
+          "endings": []
+        },
+        {
+          "key": "cho-khac",
+          "label": {
+            "id": "learn.ket-ban.90.lua-cho-khac",
+            "text": "Tìm chỗ hỗ trợ khác",
+            "digest": "767e13bb6d0c163e19389590ef108fcadcf1763c502bca37a7743dfd4274ece2",
+            "status": "pending"
+          },
+          "text": {
+            "id": "learn.ket-ban.90.sv-3-cho-khac",
+            "text": "Cuối trang trường có mục Hướng dẫn cho sinh viên. Mai đọc mục đó, rồi ghé phòng đào tạo hỏi một chỗ chưa rõ. Cô nhân viên chỉ đúng nút cần bấm, và Mai nộp bài ngay tại đó.",
+            "digest": "7d9eb51a62eb9b4678723e024f8ef07f3f06dde042029218267e8589dda18076",
+            "status": "pending"
+          },
+          "endings": []
+        }
+      ],
+      "closing": {
+        "id": "learn.ket-ban.90.sv-ket",
+        "text": "Mai nộp được bài bằng cả ba cách. Lần sau, bạn thấy cách nào hợp với mình thì dùng cách đó.",
+        "digest": "7f75ad8bd3318d44e528588ff4946fe0e20bd77f4136ec4823a4c9298bf46e0b",
+        "status": "pending"
+      }
+    },
+    {
+      "key": "wk",
+      "persona": "nguoi-di-lam",
+      "character": "Khoa",
+      "opening": {
+        "id": "learn.ket-ban.90.wk-mo",
+        "text": "Khoa mới vào công ty được hai tuần. Sếp dặn gửi báo cáo tuần trước năm giờ chiều thứ Sáu, theo bảng mẫu trong thư mục chung. Khoa chưa làm báo cáo này bao giờ và chưa rõ phải điền cột nào.",
+        "digest": "345a012c75625b6a44caa8f4de217735168f44c9643a252358dc73740f12738f",
+        "status": "pending"
+      },
+      "choice_prompt": {
+        "id": "learn.ket-ban.90.wk-lua-chon",
+        "text": "Khoa có ba cách để làm báo cáo. Bạn muốn xem cách nào?",
+        "digest": "5fb6c61037fb5a29bb0e600643f402be278615894834faad42bf5d9df30aebca",
+        "status": "pending"
+      },
+      "frames": [
+        {
+          "key": "nho-nguoi",
+          "label": {
+            "id": "learn.ket-ban.90.lua-nho-nguoi",
+            "text": "Nhờ một người",
+            "digest": "949db2d9a3bed0c3caf680a7c0193470549315e1689df80861236525a6b82499",
+            "status": "pending"
+          },
+          "text": {
+            "id": "learn.ket-ban.90.wk-1-nho",
+            "text": "Khoa nhớ chị Hà ngồi bàn bên đã gửi báo cáo tuần trước. Khoa nhắn: Chị Hà ơi, chị chỉ em cách điền cột việc đã xong được không?",
+            "digest": "4124915e949644917c0f1f130c874b8fd5138257bb6e15b304bf67caccf2dd46",
+            "status": "pending"
+          },
+          "endings": [
+            {
+              "kind": "accepted",
+              "text": {
+                "id": "learn.ket-ban.90.wk-1-nhan-loi",
+                "text": "Chị Hà gửi bản báo cáo cũ của chị và chỉ cách điền từng cột. Khoa điền xong trong mười lăm phút.",
+                "digest": "b510b49f55fb001dacda643ec49e50c579230457e573263ad8a797e925da539e",
+                "status": "pending"
+              }
+            },
+            {
+              "kind": "declined",
+              "text": {
+                "id": "learn.ket-ban.90.wk-1-tu-choi",
+                "text": "Chị Hà nhắn lại: Tuần này chị bận, chị chưa giúp em được. Khoa trả lời: Dạ không sao, em cảm ơn chị. Khoa hơi ngại một chút, rồi đi lấy nước. Quay lại bàn, Khoa mở bảng mẫu và điền phần mình hiểu. Báo cáo gửi lúc bốn giờ rưỡi. Khoa vẫn ổn.",
+                "digest": "e7e9d45227c3bb1d27d07dc0482066bff5f0b764dd7eeeb9cc4950e296c679b6",
+                "status": "pending"
+              }
+            }
+          ]
+        },
+        {
+          "key": "tu-lam",
+          "label": {
+            "id": "learn.ket-ban.90.lua-tu-lam",
+            "text": "Tự làm một mình",
+            "digest": "b05cea3d541b8e8233dd5fcd7ccecfa1dcd17ba13d809a4e75dcae9fe1451ddc",
+            "status": "pending"
+          },
+          "text": {
+            "id": "learn.ket-ban.90.wk-2-tu-lam",
+            "text": "Khoa mở bảng mẫu, đọc tên từng cột và điền phần mình biết. Chỗ nào chưa chắc, Khoa để trống và ghi chú bên cạnh. Khoa gửi bản đó cho sếp lúc bốn giờ.",
+            "digest": "31cd4373c0f84735b942661fdad6192b345df0a766c75c1aae0cf3bf2559fa80",
+            "status": "pending"
+          },
+          "endings": []
+        },
+        {
+          "key": "cho-khac",
+          "label": {
+            "id": "learn.ket-ban.90.lua-cho-khac",
+            "text": "Tìm chỗ hỗ trợ khác",
+            "digest": "767e13bb6d0c163e19389590ef108fcadcf1763c502bca37a7743dfd4274ece2",
+            "status": "pending"
+          },
+          "text": {
+            "id": "learn.ket-ban.90.wk-3-cho-khac",
+            "text": "Trang nội bộ của công ty có mục Hướng dẫn cho người mới. Khoa đọc mục đó, rồi nhắn bộ phận hành chính hỏi một chỗ chưa rõ. Bộ phận hành chính trả lời trong buổi chiều, và Khoa gửi báo cáo đúng giờ.",
+            "digest": "2a19f861dc0459f5f8d992367c3df07140282a9fa8a56f1eb176a7c09e190c84",
+            "status": "pending"
+          },
+          "endings": []
+        }
+      ],
+      "closing": {
+        "id": "learn.ket-ban.90.wk-ket",
+        "text": "Khoa gửi được báo cáo bằng cả ba cách. Lần sau, bạn thấy cách nào hợp với mình thì dùng cách đó.",
+        "digest": "61db4eb9530a4d07fa8480bd7f606cbbd75c9b8c3e17c39a613fc0c656fa0440",
+        "status": "pending"
+      }
+    }
+  ]
+}

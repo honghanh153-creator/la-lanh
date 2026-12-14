@@ -55,6 +55,7 @@ from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_rotation import derive_variety_key
 from app.domains.readings.postgres import PostgresReadingRepository
 from app.domains.readings.repository import ReadingRepository
+from app.domains.readings.week_note import WeekNoteService
 from app.domains.resonance.postgres import PostgresResonanceRepository
 from app.domains.resonance.service import ResonanceService
 from app.domains.saved.postgres import PostgresSavedNoteRepository
@@ -277,6 +278,11 @@ def create_app(
                 PostgresDailyNoteRepository(database.sessions, envelope), birth_repo, engine
             )
             app.state.daily_note_service = daily_service
+            app.state.week_note_service = WeekNoteService(
+                engine,
+                derive_variety_key(resolved_settings.guest_hash_key.get_secret_value().encode()),
+                date_only_sky_from=resolved_settings.daily_date_only_sky_from,
+            )
             app.state.mood_service = MoodService(
                 PostgresMoodRepository(
                     database.sessions,

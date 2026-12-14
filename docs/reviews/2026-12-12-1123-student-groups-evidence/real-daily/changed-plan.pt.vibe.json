@@ -1,0 +1,86 @@
+{
+ "issue": "changed-plan",
+ "persona": "P733",
+ "day_offset": 21,
+ "mode": "vibe_fallback",
+ "git_head": "65c9e5984144a84076318964d5cfb077cbb6c957",
+ "note": {
+  "id": "b0732c80-a3c9-44ec-8055-54e3640d8f8c",
+  "note_date": "2026-12-05",
+  "title": "Ý tưởng lạ cứ ghi lại, chưa cần bảo vệ ngay.",
+  "body": "Cho ý tưởng một bản nháp trước khi đem nó ra tranh luận với cả thế giới.",
+  "full_body": "Cho ý tưởng một bản nháp trước khi đem nó ra tranh luận với cả thế giới. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Mặt Trời Bảo Bình",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Khác",
+  "persona_version": "persona-v2",
+  "source_level": "date_only_sun",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": false,
+  "fallback_reason": null,
+  "created_at": "2026-12-05T05:01:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+   "scope_key": "2127d67dfcb422a7dc8db955930289998ea0ef0f5eb0ba1baf4fbce5873d1466",
+   "active": {
+    "revision_id": "95438fd7-95c4-4139-913d-a45124bec343",
+    "source": "deterministic",
+    "mode": "vibe_fallback",
+    "purpose": "daily_note",
+    "tradition": "western",
+    "precision": "unknown",
+    "sections": {
+     "hook": "Khi được đề nghị đổi ca trùng giờ học.",
+     "thesis": "Bạn dễ muốn thử cách làm riêng dù cả nhóm đã có kế hoạch. Một lịch hẹn bị đổi thường kéo theo cả ngày của bạn, không chỉ một buổi gặp.",
+     "manifestation": "Khi được đề nghị đổi ca làm trùng lịch học, bạn chưa biết hai bên sẽ chốt giờ nào.",
+     "transit": null,
+     "micro_action": "Nói rõ giờ học cần giữ và đề xuất giờ khác để hai bên chốt ca mới.",
+     "companion": "Chốt giờ mới trước, rồi hẵng xếp lại cả ngày."
+    },
+    "evidence": {
+     "title": "Căn cứ trong lá số",
+     "claims": [
+      "Mặt Trời: Bảo Bình (chỉ từ ngày sinh)"
+     ],
+     "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+    },
+    "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+    "created_at": "2026-12-05T05:01:00Z",
+    "experiment": null,
+    "lighter_action": {
+     "action": "Đi vài bước rồi nghỉ, chưa cần tính tới lịch mới.",
+     "weight": "light",
+     "experiment": null
+    },
+    "slow_action": {
+     "action": "Đợi năm phút rồi mới báo đổi kế hoạch cho người khác.",
+     "weight": "slow",
+     "experiment": null
+    },
+    "clear_action": {
+     "action": "Ghi ra một dòng: kế hoạch mới bắt đầu từ việc gì.",
+     "weight": "clear",
+     "experiment": null
+    },
+    "alone_action": {
+     "action": "Ghi lịch mới vào sổ rồi xem việc nào của bạn phải đổi giờ.",
+     "replaces": [
+      "card",
+      "slow"
+     ],
+     "experiment": null
+    },
+    "common_line": null
+   },
+   "available_update": null,
+   "aura_transition": {
+    "profile_readiness": "vibe",
+    "transition_id": null,
+    "acknowledged": false,
+    "unlock_layers": []
+   }
+  }
+ }
+}

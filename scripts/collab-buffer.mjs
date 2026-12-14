@@ -12,6 +12,11 @@ import { statusLabels } from './collab-labels.mjs';
 // the 7-week plan and the process work, each with its own WIP 1 + 1. Where they share the Codex review
 // and merge queue the tick already orders incidents, then 7-week items, then the rest (#544).
 export const wipLimit = { inProgress: 1, inReview: 1 };
+// Owner 10.12.2026 (Anti inspection, "tôi mới chốt"): the 7-week lane stood still a whole day with
+// one slot and hand assignment. It now runs three lines, each in its own worktree: 3 in progress
+// and 3 in review. New non-urgent process tasks pause (incidents and safety items still reach the
+// day through `workUnits`, not through a backlog top-up). Daily keeps 1 + 1.
+export const laneWip = { plan7w: { inProgress: 3, inReview: 3 }, daily: wipLimit, process: { inProgress: 0, inReview: 1 } };
 // Owner 17.11.2026, trial 18–19.11 ("tôi đã update lên ultra, tôi nghĩ bạn nên thêm agent/phiên vào ngày
 // mai thử để giải quyết công việc nhanh hơn"): a third lane for Daily repetition work (issue rotation,
 // W1 line memory, its follow-ups), labelled `daily-lane`. Reviewed on 20.11.
@@ -55,7 +60,7 @@ export function wipCount(prs = [], turns = [], { plan7wPrs = [], claimed = [] } 
   return { ...count(work), lanes: Object.fromEntries(lanes.map(lane => [lane, count(work.filter(pr => laneOf(pr, plan7wPrs) === lane))])) };
 }
 
-const roomFor = ({ inProgress, inReview }) => inProgress < wipLimit.inProgress && inReview <= wipLimit.inReview;
+const roomFor = ({ inProgress, inReview }, limit = wipLimit) => inProgress < limit.inProgress && inReview <= limit.inReview;
 // Each lane tops up on its own: a new task opens in a lane when nothing of that lane is in progress
 // and its review has room, whatever the other lane holds. `topUpLanes` says where (7-week first).
 // BT1 step 0 (Codex r1 on #978): while the open queue drains (`drain.on`, from `drainState` of the open
@@ -64,10 +69,10 @@ const roomFor = ({ inProgress, inReview }) => inProgress < wipLimit.inProgress &
 export function queueTopUp(count, { drain = null } = {}) {
   const { inProgress, inReview } = count;
   const held = Boolean(drain?.on);
-  const room = c => !held && roomFor(c);
+  const room = (c, limit) => !held && roomFor(c, limit);
   const extra = drain ? { drain } : {};
   if (!count.lanes) { const topUp = room(count); return { topUp, topUpCount: topUp ? 1 : 0, inProgress, inReview, buffer: inProgress + inReview, ...extra }; }
-  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: room(c) }]; }));
+  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: room(c, laneWip[lane]) }]; }));
   const topUpLanes = lanes.filter(lane => byLane[lane].topUp);
   return { topUp: topUpLanes.length > 0, topUpCount: topUpLanes.length, topUpLanes, inProgress, inReview, buffer: inProgress + inReview, lanes: byLane, ...extra };
 }

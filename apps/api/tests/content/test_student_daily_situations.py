@@ -540,6 +540,17 @@ def test_student_bundle_rotates_with_all_twelve_older_bundles(
 ) -> None:
     entries = load_registry()
     issue = _issue(bundle)
+    # Isolate the rotation under test: bundles numbered after the student one (other batches, such
+    # as the boss-pressure sets once Codex approves them) are held pending in this synthetic copy.
+    for key, entry in list(entries.items()):
+        parts = key.split(".")
+        if (
+            key.startswith(f"daily.bundle.{issue}.")
+            and len(parts) == 5
+            and parts[3].isdigit()
+            and int(parts[3]) > 13
+        ):
+            entries[key] = replace(entry, status="pending", approver=None, date=None, digest=None)
     for number in range(1, 14):
         for part in BUNDLE_PARTS:
             key = f"daily.bundle.{issue}.{number:02d}.{part}"

@@ -30,7 +30,7 @@ from app.domains.readings.daily_rotation import (
     day_index,
 )
 from app.domains.readings.daily_topics import TOPIC_WINDOW_DAYS, block_start
-from app.domains.readings.date_only_sky import sky_contacts
+from app.domains.readings.date_only_sky import local_day_sky_contacts
 from app.domains.readings.gates import evaluate_candidate
 from app.domains.readings.lighter_action import lighter_action_projection, mood_action_projection
 from app.domains.readings.models import (
@@ -542,14 +542,12 @@ class ReadingApplicationService:
             or chart.sign is None
         ):
             return None
-        zone = ZoneInfo(MVP_TIMEZONE)
-        start = datetime.combine(local_date, time(0, 0), tzinfo=zone)
-        end = datetime.combine(local_date, time(23, 59, 59), tzinfo=zone)
         try:
-            return sky_contacts(
+            return local_day_sky_contacts(
                 chart.sign.value,
-                self._engine.transiting_positions(start),
-                self._engine.transiting_positions(end),
+                local_date,
+                self._engine.transiting_positions,
+                ZoneInfo(MVP_TIMEZONE),
             )
         except Exception:
             # Only the local date is logged: public sky, nothing about the reader.

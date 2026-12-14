@@ -765,8 +765,11 @@ def test_bundle_rotates_with_every_bundle_of_its_issue(
         for key in entries
         if key.startswith(f"daily.bundle.{issue}.") and key.endswith(".headline")
     )
-    # 12 older bundles, plus this batch's one (money) or two (family) bundles.
-    assert numbers == list(range(1, 15 if issue == FAMILY_ISSUE else 14))
+    # 12 older bundles, plus this batch's one (money) or two (family) bundles; family also holds
+    # the pending shift-worker set 15 of #1118 and boss-pressure set 16 of #1119; group-pressure
+    # also holds the pending boss-pressure set 14 of #1119.
+    top = {FAMILY_ISSUE: 17, "group-pressure": 15}.get(issue, 14)
+    assert numbers == list(range(1, top))
     for number in numbers:
         for part in BUNDLE_PARTS:
             key = f"daily.bundle.{issue}.{number:02d}.{part}"

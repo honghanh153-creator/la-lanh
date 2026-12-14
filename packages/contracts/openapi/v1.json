@@ -3178,6 +3178,15 @@
         "title": "ExportTarotSession",
         "type": "object"
       },
+      "FactorKind": {
+        "enum": [
+          "transit",
+          "natal_stable",
+          "sky"
+        ],
+        "title": "FactorKind",
+        "type": "string"
+      },
       "FallbackReason": {
         "enum": [
           "ambiguous_sun",
@@ -8008,6 +8017,15 @@
         "title": "TimePrecision",
         "type": "string"
       },
+      "Tone": {
+        "enum": [
+          "easy",
+          "tense",
+          "neutral"
+        ],
+        "title": "Tone",
+        "type": "string"
+      },
       "Topic": {
         "enum": [
           "work",
@@ -8075,6 +8093,197 @@
         ],
         "title": "VisibleStatus",
         "type": "string"
+      },
+      "WeekClaimResponse": {
+        "properties": {
+          "factor_ref": {
+            "title": "Factor Ref",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor_ref",
+          "text"
+        ],
+        "title": "WeekClaimResponse",
+        "type": "object"
+      },
+      "WeekContentResponse": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/WeekClaimResponse"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "headline",
+          "summary",
+          "claims"
+        ],
+        "title": "WeekContentResponse",
+        "type": "object"
+      },
+      "WeekFactorResponse": {
+        "properties": {
+          "factor_ref": {
+            "title": "Factor Ref",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FactorKind"
+          },
+          "precision": {
+            "$ref": "#/components/schemas/WeekPrecision"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone"
+          }
+        },
+        "required": [
+          "factor_ref",
+          "kind",
+          "precision",
+          "tone"
+        ],
+        "title": "WeekFactorResponse",
+        "type": "object"
+      },
+      "WeekNoteResponse": {
+        "properties": {
+          "chart_snapshot_id": {
+            "format": "uuid",
+            "title": "Chart Snapshot Id",
+            "type": "string"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeekContentResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/WeekFactorResponse"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "fallback_used": {
+            "title": "Fallback Used",
+            "type": "boolean"
+          },
+          "precision": {
+            "$ref": "#/components/schemas/WeekPrecision"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WeekState"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/WeekVersionsResponse"
+          },
+          "week_end": {
+            "format": "date",
+            "title": "Week End",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "week_end",
+          "timezone",
+          "precision",
+          "state",
+          "content",
+          "factors",
+          "versions",
+          "chart_snapshot_id",
+          "fallback_used"
+        ],
+        "title": "WeekNoteResponse",
+        "type": "object"
+      },
+      "WeekPrecision": {
+        "enum": [
+          "exact",
+          "approx",
+          "date_only"
+        ],
+        "title": "WeekPrecision",
+        "type": "string"
+      },
+      "WeekState": {
+        "enum": [
+          "ready",
+          "insufficient"
+        ],
+        "title": "WeekState",
+        "type": "string"
+      },
+      "WeekVersionsResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "knowledge": {
+            "title": "Knowledge",
+            "type": "string"
+          },
+          "renderer": {
+            "title": "Renderer",
+            "type": "string"
+          },
+          "rules": {
+            "title": "Rules",
+            "type": "string"
+          },
+          "transit": {
+            "title": "Transit",
+            "type": "string"
+          },
+          "week_catalog": {
+            "title": "Week Catalog",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rules",
+          "knowledge",
+          "renderer",
+          "content",
+          "week_catalog",
+          "transit"
+        ],
+        "title": "WeekVersionsResponse",
+        "type": "object"
       },
       "WeeklyIntent": {
         "enum": [
@@ -17210,6 +17419,67 @@
         "summary": "Select Tarot Card",
         "tags": [
           "tarot"
+        ]
+      }
+    },
+    "/v1/week-note": {
+      "get": {
+        "operationId": "get_week_note_v1_week_note_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "la_lanh_guest",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "La Lanh Guest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekNoteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "Request input was rejected"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Week Note",
+        "tags": [
+          "week-note"
         ]
       }
     }

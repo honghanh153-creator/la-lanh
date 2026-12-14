@@ -1777,6 +1777,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/week-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Week Note */
+        get: operations["get_week_note_v1_week_note_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3003,6 +3020,11 @@ export interface components {
             /** Voice */
             voice: string;
         };
+        /**
+         * FactorKind
+         * @enum {string}
+         */
+        FactorKind: "transit" | "natal_stable" | "sky";
         /**
          * FallbackReason
          * @enum {string}
@@ -4936,6 +4958,11 @@ export interface components {
          */
         TimePrecision: "exact" | "approximate" | "unknown";
         /**
+         * Tone
+         * @enum {string}
+         */
+        Tone: "easy" | "tense" | "neutral";
+        /**
          * Topic
          * @enum {string}
          */
@@ -4966,6 +4993,83 @@ export interface components {
          * @enum {string}
          */
         VisibleStatus: "waiting" | "ready" | "late" | "unfulfilled" | "cancelled";
+        /** WeekClaimResponse */
+        WeekClaimResponse: {
+            /** Factor Ref */
+            factor_ref: string;
+            /** Text */
+            text: string;
+        };
+        /** WeekContentResponse */
+        WeekContentResponse: {
+            /** Claims */
+            claims: components["schemas"]["WeekClaimResponse"][];
+            /** Headline */
+            headline: string;
+            /** Summary */
+            summary: string;
+        };
+        /** WeekFactorResponse */
+        WeekFactorResponse: {
+            /** Factor Ref */
+            factor_ref: string;
+            kind: components["schemas"]["FactorKind"];
+            precision: components["schemas"]["WeekPrecision"];
+            tone: components["schemas"]["Tone"];
+        };
+        /** WeekNoteResponse */
+        WeekNoteResponse: {
+            /**
+             * Chart Snapshot Id
+             * Format: uuid
+             */
+            chart_snapshot_id: string;
+            content: components["schemas"]["WeekContentResponse"] | null;
+            /** Factors */
+            factors: components["schemas"]["WeekFactorResponse"][];
+            /** Fallback Used */
+            fallback_used: boolean;
+            precision: components["schemas"]["WeekPrecision"];
+            state: components["schemas"]["WeekState"];
+            /** Timezone */
+            timezone: string;
+            versions: components["schemas"]["WeekVersionsResponse"];
+            /**
+             * Week End
+             * Format: date
+             */
+            week_end: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+        };
+        /**
+         * WeekPrecision
+         * @enum {string}
+         */
+        WeekPrecision: "exact" | "approx" | "date_only";
+        /**
+         * WeekState
+         * @enum {string}
+         */
+        WeekState: "ready" | "insufficient";
+        /** WeekVersionsResponse */
+        WeekVersionsResponse: {
+            /** Content */
+            content: string;
+            /** Knowledge */
+            knowledge: string;
+            /** Renderer */
+            renderer: string;
+            /** Rules */
+            rules: string;
+            /** Transit */
+            transit: string;
+            /** Week Catalog */
+            week_catalog: string;
+        };
         /**
          * WeeklyIntent
          * @enum {string}
@@ -11394,6 +11498,65 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemResponse"];
                 };
+            };
+        };
+    };
+    get_week_note_v1_week_note_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                la_lanh_guest?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekNoteResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
