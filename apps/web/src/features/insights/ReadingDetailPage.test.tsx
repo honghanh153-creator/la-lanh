@@ -249,7 +249,7 @@ describe("ReadingDetailPage", () => {
     ["unknown", "/insights/moon-sign?tradition=western"],
   ])("never shows house and aspect lines for %s time even when houses_available is true (%s, #1117 AC3)", async (precision, path) => {
     const base = await vi.mocked(getInsightOverview).getMockImplementation()?.({ tradition: "western" } as never);
-    vi.mocked(getInsightOverview).mockResolvedValue({ ...base!, time_precision: precision, houses_available: true } as never);
+    vi.mocked(getInsightOverview).mockResolvedValue({ ...base!, time_precision: precision, houses_available: true });
     renderPage(path);
 
     expect(await screen.findByText(base!.reading!.claims[0].meaning)).toBeInTheDocument();
