@@ -1,6 +1,6 @@
 # Nội dung áp lực từ sếp: bản nháp Daily (#1119)
 
-Trạng thái: **pending**, chưa vào `copy_registry.json` (chờ PR #1131 gộp, rồi nhập kho dưới claim riêng). Nguồn dữ liệu: `2026-12-11-boss-pressure-daily-draft.json`; test: `apps/api/tests/content/test_boss_pressure_daily_draft.py`.
+Trạng thái: **pending**. Tiêu đề, cảnh và việc thường (21 mục) đã vào `copy_registry.json` ở trạng thái pending, có tag nhóm hình trong `normal_action_tags.json`; chưa duyệt, chưa phục vụ. Việc nhẹ chưa vào kho (xem cuối file). Nguồn dữ liệu: `2026-12-11-boss-pressure-daily-draft.json`; test: `apps/api/tests/content/test_boss_pressure_daily_draft.py`.
 
 Mỗi bộ có tiêu đề, cảnh, việc thường (tự làm hoặc một câu hỏi làm rõ, kèm nhóm hình) và việc nhẹ (lối lui, không cần nhắn ai). "Bỏ qua" là nút sẵn có của thẻ Daily; không câu nào bắt buộc. Cảnh chỉ tả hành vi quan sát được ("Khi sếp ..."), không đoán ý sếp, không nói bạn bị hại, không hỏi chuyện riêng.
 
@@ -14,9 +14,10 @@ Mỗi bộ có tiêu đề, cảnh, việc thường (tự làm hoặc một câ
 | `daily.bundle.avoid-small-conflict.13` | việc nhờ ngoài phần mình | Khi sếp nhờ một việc ngoài phần của bạn. | Khi sếp nhờ một việc ngoài phần của bạn, bạn đang cân nhắc có nhận hay không. | Nói rõ phần bạn làm được và phần không tiện nhận, rồi hỏi sếp nên ưu tiên việc nào. (boundary) | Ngồi yên ba phút, việc được nhờ để lát nữa nghĩ tiếp. (rest) |
 | `daily.bundle.group-pressure.14` | bị hỏi giữa buổi họp | Khi sếp hỏi bạn giữa buổi họp nhóm. | Khi sếp hỏi bạn một câu giữa buổi họp nhóm, mọi người cùng quay sang chờ bạn trả lời. | Nói phần bạn nắm rõ trước, rồi ghi phần chưa hiểu để trả lời nhóm sau buổi họp. (connection) | Uống một ngụm nước, thở chậm hai lần, chưa cần nghĩ xa hơn. (body) |
 
-## Khi nhập kho
+## Đã nhập kho (pending) và phần còn lại
 
-- Thêm 3 mục `daily.bundle.<issue>.<nn>.{headline,scene,action}` ở trạng thái pending, tag việc thường trong `normal_action_tags.json` (digest NFC như trong JSON).
-- Việc nhẹ cần catalog mới (khe cũ của mỗi tình huống đã đóng băng), không thêm vào khe cũ.
+- Đã thêm 3 mục `daily.bundle.<issue>.<nn>.{headline,scene,action}` của mỗi bộ ở trạng thái pending, tag việc thường trong `normal_action_tags.json` (digest NFC như trong JSON). Chữ không đổi so với bản nháp đã review.
+- Việc nhẹ (`lighter.boss.*`) chưa nhập: mỗi tình huống chỉ có 2 khe việc nhẹ đã đóng băng trong `ISSUE_LIGHT_CATALOG`; cần catalog mới có version stamp (quyết định sản phẩm riêng), không thêm vào khe cũ.
+- Bộ chọn theo nghề chưa có và không xây: các bộ này là bộ chung theo tình huống; chọn theo nghề cần thu hay suy ra dữ liệu cá nhân mới.
 - Số bộ không trùng bản nháp #1118 (changed-plan 14/15, decision-fatigue 14, too-many-open-loops 13, capacity-before-agreement 15, automatic-caretaking 13, quick-reply 13).
 - Duyệt do Codex theo luật hiện hành; không câu nào thuộc privacy, consent, crisis hay safety.

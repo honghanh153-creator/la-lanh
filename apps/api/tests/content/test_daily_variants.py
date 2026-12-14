@@ -360,8 +360,9 @@ def test_capacity_recipient_lines_live_only_in_whole_bundles() -> None:
         if key.startswith(prefix):
             number, part = key[len(prefix) :].split(".")
             bundles.setdefault(number, {})[part] = entry.text
-    # 01-12 from #404; 13-14 are the student family stories of #705.
-    assert len(bundles) == 14 and all(set(found) == set(PARTS) for found in bundles.values())
+    # 01-12 from #404; 13-14 are the student family stories of #705; 15 is the pending
+    # shift-worker set of #1118; 16 is the pending boss-pressure set of #1119.
+    assert len(bundles) == 16 and all(set(found) == set(PARTS) for found in bundles.values())
     for number, found in bundles.items():
         assert not _PRE_AGREEMENT.search(found["action"].lower()), number
         # An action that names a person names one the same bundle's scene names.
@@ -395,8 +396,9 @@ def test_changed_plan_lines_fit_one_rescheduling_situation() -> None:
     registry = [
         entry.text for key, entry in DAILY.items() if key.split(".")[2:3] == ["changed-plan"]
     ]
-    # 68 rotation lines plus 13 bundles of 3 parts; pending bundles must fit the frame too.
-    assert len(registry) == 68 + 13 * 3
+    # 68 rotation lines plus 16 bundles of 3 parts (14 and 15 are the pending shift-worker sets of
+    # #1118, 16 the pending boss-pressure set of #1119); pending bundles must fit the frame too.
+    assert len(registry) == 68 + 16 * 3
     pool = (*issue.headlines, *issue.scenes, *issue.advice, *issue.relationship_advice)
     texts = (*pool, *registry)
     off_frame = [text for text in texts if _CHANGED_PLAN_OFF_FRAME.search(text.lower())]

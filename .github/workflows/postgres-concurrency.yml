@@ -23,6 +23,10 @@ on:
       - apps/api/app/domains/readings/money_lens.py
       - apps/api/app/domains/readings/money_lens_copy.py
       - apps/api/tests/readings/test_money_lens_*.py
+      - apps/api/app/domains/money_consent/**
+      - apps/api/app/domains/guest/postgres.py
+      - apps/api/app/domains/guest/tables.py
+      - apps/api/tests/guest/test_money_consent_postgres.py
       - apps/api/tests/daily/test_keep_action_*.py
       - apps/api/tests/experiments/**
       - .github/workflows/postgres-concurrency.yml
@@ -98,3 +102,7 @@ jobs:
       - name: Money lens storage, requests at once (#711 AC2)
         working-directory: apps/api
         run: uv run --frozen pytest -q -p no:cacheprovider tests/readings/test_money_lens_postgres.py
+      # #935 AC2: money consent migration 0047 and its accept/withdraw races on the same database.
+      - name: Money consent migration and races
+        working-directory: apps/api
+        run: uv run --frozen pytest -q -p no:cacheprovider -rs tests/guest/test_money_consent_postgres.py

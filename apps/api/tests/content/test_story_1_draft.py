@@ -105,14 +105,49 @@ def _entries(version: dict[str, Any]) -> list[dict[str, str]]:
     return found
 
 
+# The three frame labels are the only copy the two persona versions share on purpose.
+SHARED_LABEL_IDS = frozenset(f"{PREFIX}lua-{key}" for key in FRAME_KEYS)
+
+
+def _raw_entries(versions: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Every entry of every version, in order, with nothing dropped."""
+
+    return [item for version in versions for item in _entries(version)]
+
+
+def _repeat_problems(raw: list[dict[str, str]]) -> list[str]:
+    """Check repeated ids on the raw list, before anything is deduplicated.
+
+    A repeated id must carry identical text, digest and status, and only the common frame labels
+    may repeat at all. Anything else would let a later entry hide behind an earlier one.
+    """
+
+    first: dict[str, dict[str, str]] = {}
+    found: list[str] = []
+    for item in raw:
+        earlier = first.setdefault(item["id"], item)
+        if earlier is item:
+            continue
+        if item["id"] not in SHARED_LABEL_IDS:
+            found.append(f"repeated_not_shared:{item['id']}")
+        for field in ("text", "digest", "status"):
+            if item[field] != earlier[field]:
+                found.append(f"repeated_differs_{field}:{item['id']}")
+    return found
+
+
 def _all_entries() -> list[dict[str, str]]:
+    raw = _raw_entries(VERSIONS)
+    problems = _repeat_problems(raw)
+    if problems:
+        raise AssertionError(f"repeated draft entries are inconsistent: {problems}")
     seen: dict[str, dict[str, str]] = {}
-    for version in VERSIONS:
-        for item in _entries(version):
-            seen.setdefault(item["id"], item)
+    for item in raw:
+        seen.setdefault(item["id"], item)
     return list(seen.values())
 
 
+RAW_ENTRIES = _raw_entries(VERSIONS)
 ENTRIES = _all_entries()
 ENTRY_IDS = [item["id"] for item in ENTRIES]
 
@@ -142,7 +177,7 @@ def test_draft_is_pending_only_with_two_versions_and_deferred_rest() -> None:
     assert VERSION_KEYS == ["sv", "wk"]
     assert [version["persona"] for version in VERSIONS] == ["sinh-vien", "nguoi-di-lam"]
     assert DRAFT["deferred_versions"] == 2
-    assert all(item["status"] == "pending" for item in ENTRIES)
+    assert all(item["status"] == "pending" for item in RAW_ENTRIES)
 
 
 @pytest.mark.parametrize("version", VERSIONS, ids=VERSION_KEYS)
@@ -230,6 +265,11 @@ def test_a_story_sentence_with_a_blocked_line_would_fail_the_registry_check() ->
 def test_ids_and_sentences_are_unique_and_not_in_the_registry() -> None:
     registry = load_registry()
     texts = {_fold(entry.text) for entry in registry.values()}
+    # Counted on the raw list: only the common frame labels may appear more than once.
+    raw_ids = [item["id"] for item in RAW_ENTRIES]
+    assert _repeat_problems(RAW_ENTRIES) == []
+    assert {i for i in raw_ids if raw_ids.count(i) > 1} <= SHARED_LABEL_IDS
+    assert len(raw_ids) - len(set(raw_ids)) == (len(VERSIONS) - 1) * len(FRAME_KEYS)
     assert len(set(ENTRY_IDS)) == len(ENTRY_IDS)
     folded = [_fold(item["text"]) for item in ENTRIES]
     assert len(set(folded)) == len(folded)
@@ -260,3 +300,68 @@ def test_reading_table_matches_the_json_draft() -> None:
     for item in ENTRIES:
         assert f"`{item['id']}`" in table, item["id"]
         assert item["text"] in table, item["text"]
+
+
+def _mutated(edit: Any) -> list[dict[str, str]]:
+    versions = deepcopy(VERSIONS)
+    edit(versions)
+    return _raw_entries(versions)
+
+
+def test_repeat_check_passes_for_the_shared_common_labels() -> None:
+    assert _repeat_problems(_mutated(lambda versions: None)) == []
+    assert all(
+        sum(item["id"] == shared for item in RAW_ENTRIES) == len(VERSIONS)
+        for shared in SHARED_LABEL_IDS
+    )
+
+
+def test_repeat_check_catches_a_closing_that_reuses_the_opening_id_as_approved() -> None:
+    """The reproduced case: it used to be dropped silently and every other check stayed green."""
+
+    def edit(versions: list[dict[str, Any]]) -> None:
+        closing = versions[0]["closing"]
+        closing["id"] = versions[0]["opening"]["id"]
+        closing["status"] = "approved"
+
+    mutated = _mutated(edit)
+    problems = _repeat_problems(mutated)
+    opening_id = VERSIONS[0]["opening"]["id"]
+    assert f"repeated_not_shared:{opening_id}" in problems
+    assert f"repeated_differs_status:{opening_id}" in problems
+    # The old collector kept only the first entry, so the approved closing disappeared.
+    kept: dict[str, dict[str, str]] = {}
+    for item in mutated:
+        kept.setdefault(item["id"], item)
+    assert all(item["status"] == "pending" for item in kept.values())
+    assert not all(item["status"] == "pending" for item in mutated)
+
+
+def test_repeat_check_catches_the_same_id_with_different_text() -> None:
+    def edit(versions: list[dict[str, Any]]) -> None:
+        versions[1]["frames"][0]["label"]["text"] = "Nhờ ai đó"
+
+    problems = _repeat_problems(_mutated(edit))
+    assert f"repeated_differs_text:{PREFIX}lua-nho-nguoi" in problems
+
+
+def test_repeat_check_catches_a_different_digest_on_a_shared_label() -> None:
+    def edit(versions: list[dict[str, Any]]) -> None:
+        versions[1]["frames"][1]["label"]["digest"] = "0" * 64
+
+    assert f"repeated_differs_digest:{PREFIX}lua-tu-lam" in _repeat_problems(_mutated(edit))
+
+
+def test_repeat_check_catches_a_shared_label_with_a_different_status() -> None:
+    def edit(versions: list[dict[str, Any]]) -> None:
+        versions[1]["frames"][2]["label"]["status"] = "approved"
+
+    assert f"repeated_differs_status:{PREFIX}lua-cho-khac" in _repeat_problems(_mutated(edit))
+
+
+def test_repeat_check_catches_an_identical_copy_outside_the_common_labels() -> None:
+    def edit(versions: list[dict[str, Any]]) -> None:
+        versions[1]["closing"] = deepcopy(versions[0]["closing"])
+
+    closing_id = VERSIONS[0]["closing"]["id"]
+    assert _repeat_problems(_mutated(edit)) == [f"repeated_not_shared:{closing_id}"]

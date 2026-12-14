@@ -15,6 +15,8 @@ function trace() {
     url: window.location.href,
     history: window.history.length,
     title: document.title,
+    windowName: window.name,
+    historyState: window.history.state ?? null,
   });
 }
 
@@ -23,6 +25,7 @@ describe("#706 SituationChip", () => {
     vi.restoreAllMocks();
     localStorage.clear();
     sessionStorage.clear();
+    window.name = "";
   });
 
   it("is a named group of toggle buttons a screen reader can read (AC5)", () => {
@@ -67,7 +70,11 @@ describe("#706 SituationChip", () => {
     const before = trace();
     const { unmount } = render(<SituationChip dayNumber={day} />);
 
-    for (const option of SITUATIONS) await user.click(screen.getByRole("button", { name: option.label }));
+    // Inspected after EVERY selection, not only after the choice is cleared (#1171).
+    for (const option of SITUATIONS) {
+      await user.click(screen.getByRole("button", { name: option.label }));
+      expect(trace(), `kept surfaces while "${option.value}" is chosen`).toBe(before);
+    }
     await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
 
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -78,5 +85,32 @@ describe("#706 SituationChip", () => {
     render(<SituationChip dayNumber={day} />);
     for (const option of SITUATIONS) expect(screen.getByRole("button", { name: option.label })).toHaveAttribute("aria-pressed", "false");
     expect(trace()).toBe(before);
+  });
+
+  // Negative control (#1171): the lifecycle "write the chosen slug to window.name on select, reset it
+  // on deselect" must turn the per-selection check red. The leak is planted by a test-only listener;
+  // the component itself is unchanged.
+  it("negative control: a window.name write that is reset on deselect is caught while chosen", async () => {
+    const user = userEvent.setup();
+    window.name = "";
+    const before = trace();
+    const leak = (event: Event) => {
+      const button = (event.target as HTMLElement).closest("button");
+      const option = SITUATIONS.find((item) => item.label === button?.textContent);
+      if (option) window.name = option.value;
+      else if (button?.textContent === SITUATION_CLEAR) window.name = "";
+    };
+    document.addEventListener("click", leak);
+    try {
+      render(<SituationChip dayNumber={day} />);
+      await user.click(screen.getByRole("button", { name: SITUATIONS[0].label }));
+      expect(trace(), "per-selection check sees the planted write").not.toBe(before);
+      expect(trace()).toContain(SITUATIONS[0].value);
+      await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+      // The old post-clear-only check would have stayed green here.
+      expect(trace()).toBe(before);
+    } finally {
+      document.removeEventListener("click", leak);
+    }
   });
 });

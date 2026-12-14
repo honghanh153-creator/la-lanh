@@ -18,7 +18,7 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from app.domains.content.learn_red_lines import red_line_hits
+from app.domains.content.learn_red_lines import RedLinesUnavailable, red_line_hits
 
 REGISTRY_PATH = Path(__file__).with_name("copy_registry.json")
 REGISTRY_VERSION = "copy-registry/v1"
@@ -273,7 +273,11 @@ def learn_problems(entry: CopyEntry) -> list[str]:
         found.append(f"{entry.id}: learn id needs category learn or an owner-only category")
     if not is_learn_id:
         found.append(f"{entry.id}: learn category needs a learn id")
-    found.extend(f"{entry.id}: red line {number}" for number in red_line_hits(entry.text))
+    try:
+        found.extend(f"{entry.id}: red line {number}" for number in red_line_hits(entry.text))
+    except RedLinesUnavailable:
+        # Fail closed: without the list a Học sentence cannot be shown to be clean.
+        found.append(f"{entry.id}: red lines unavailable")
     return found
 
 
