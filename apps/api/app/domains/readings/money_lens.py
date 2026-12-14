@@ -5,8 +5,9 @@ Design: ``docs/decisions/2026-11-25-goc-tien-bac-kien-truc.md``. Everything here
 * the flag ``money_lens_enabled`` is OFF by default;
 * identities need a dedicated HMAC key ring (``money_hmac_keys``), never ``guest_hash_key`` and
   never an unkeyed hash; no keys means no money reading;
-* the ``money_context`` consent comes through ``MoneyConsentChecker``; until #935 lands the
-  default checker refuses;
+* the ``money_context`` consent comes through ``MoneyConsentChecker``; the app installs the
+  ``MoneyConsentService`` of #935 AC2 as ``app.state.money_consent`` and the route falls back to
+  the refusing checker when none is installed;
 * the sentences come from ``money_lens_copy.money_copy``: a sub-story with any unapproved
   sentence is not served.
 
@@ -226,7 +227,7 @@ class MoneyIdentity:
 
 
 class MoneyConsentChecker(Protocol):
-    """Dependency on #935: the current ``money_context`` consent generation of ``guest_id``.
+    """Implemented by ``MoneyConsentService`` (#935 AC2): the current ``money_context`` consent generation of ``guest_id``.
 
     ``None`` means no current consent. The generation is the immutable UUID of the server side
     receipt (``E`` in the decision), never a value from the client.
@@ -236,7 +237,7 @@ class MoneyConsentChecker(Protocol):
 
 
 class DenyAllMoneyConsent:
-    """Default until #935 exists: nobody has the consent."""
+    """Used when no consent service is installed: nobody has the consent."""
 
     async def money_generation(self, guest_id: UUID) -> UUID | None:
         return None
