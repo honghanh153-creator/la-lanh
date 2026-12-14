@@ -43,9 +43,7 @@ def insert(
 ) -> None:
     with engine.begin() as connection:
         connection.execute(
-            sa.text(
-                "INSERT INTO consents VALUES (:id, :g, :v, :p, '2026-12-14 00:00:00', :r)"
-            ),
+            sa.text("INSERT INTO consents VALUES (:id, :g, :v, :p, '2026-12-14 00:00:00', :r)"),
             {"id": uuid4().hex, "g": guest, "v": version, "p": purpose, "r": revoked},
         )
 

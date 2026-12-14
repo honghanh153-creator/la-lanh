@@ -10,7 +10,7 @@ does not exist. Withdraw is never gated by the switch: nobody is stuck with a co
 cannot end.
 """
 
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -72,7 +72,7 @@ def _problem(error: GuestDomainError) -> Response:
     )
 
 
-_PROBLEMS = {
+_PROBLEMS: dict[int | str, dict[str, Any]] = {
     401: {"model": MoneyConsentProblem},
     403: {"model": MoneyConsentProblem},
     422: {"model": MoneyConsentProblem},

@@ -4,7 +4,6 @@ Everything goes through the real app, real routes and a real SQLite database wit
 guests. The version ids below are synthetic placeholders; no consent text exists in the code.
 """
 
-import asyncio
 import sqlite3
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -168,9 +167,7 @@ def test_retry_of_the_same_accept_reuses_the_generation(
 ) -> None:
     client, csrf = on
     for _ in range(3):
-        assert (
-            client.post(PATH, headers=hdr(csrf), json={"consent_version": V1}).status_code == 204
-        )
+        assert client.post(PATH, headers=hdr(csrf), json={"consent_version": V1}).status_code == 204
     assert len(rows(db)) == 1
 
 
@@ -255,9 +252,7 @@ def test_another_owner_cannot_use_or_end_my_consent(db: Path) -> None:
     first, _ = build(db)
     with first:
         mine = new_guest(first, "synthetic-money-guest-key-0006")
-        assert (
-            first.post(PATH, headers=hdr(mine), json={"consent_version": V1}).status_code == 204
-        )
+        assert first.post(PATH, headers=hdr(mine), json={"consent_version": V1}).status_code == 204
         with TestClient(first.app, base_url=ORIGIN) as other:
             theirs = new_guest(other, "synthetic-money-guest-key-0007")
             assert other.get(PATH).json()["consented"] is False
@@ -332,12 +327,8 @@ def test_a_new_version_needs_a_new_acceptance_and_withdraw_ends_all(
         second.cookies.update(cookies)
         assert second.get(PATH).json() == {"version": V2, "consented": False}
         assert generation(second, db) is None  # the old acceptance is not the current version
-        assert (
-            second.post(PATH, headers=hdr(csrf), json={"consent_version": V1}).status_code == 422
-        )
-        assert (
-            second.post(PATH, headers=hdr(csrf), json={"consent_version": V2}).status_code == 204
-        )
+        assert second.post(PATH, headers=hdr(csrf), json={"consent_version": V1}).status_code == 422
+        assert second.post(PATH, headers=hdr(csrf), json={"consent_version": V2}).status_code == 204
         e2 = generation(second, db)
         assert e1 is not None and e2 is not None and e1 != e2
         assert [r[3] for r in rows(db)] == [None, None]  # the older one is not rewritten
@@ -380,7 +371,7 @@ def test_direct_calls_without_consent_get_no_generation(
     on: tuple[TestClient, str], db: Path
 ) -> None:
     client, _ = on
-    service: MoneyConsentService = client.app.state.money_consent
+    service: MoneyConsentService = client.app.state.money_consent  # type: ignore[attr-defined]
     for who in (guest_id(db), uuid4()):
         assert client.portal.call(service.money_generation, who) is None  # type: ignore[union-attr]
 

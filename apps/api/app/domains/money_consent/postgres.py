@@ -108,7 +108,7 @@ async def _lock_active_guest(session: AsyncSession, guest_id: UUID, now: datetim
 
 
 async def _live(session: AsyncSession, guest_id: UUID, version: str) -> UUID | None:
-    return await session.scalar(
+    found: UUID | None = await session.scalar(
         select(ConsentRow.id)
         .where(
             ConsentRow.guest_id == guest_id,
@@ -119,3 +119,4 @@ async def _live(session: AsyncSession, guest_id: UUID, version: str) -> UUID | N
         .order_by(ConsentRow.accepted_at.desc(), ConsentRow.id)
         .limit(1)
     )
+    return found
