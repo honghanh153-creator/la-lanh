@@ -16775,10 +16775,7 @@
    "id": "daily.bundle.changed-plan.14.headline",
    "category": "reading",
    "text": "Khi lịch ca tuần sau xoay sang ca đêm.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "e40975a81b1412cc6321a00a926ce18204e73b0b3f15ce4fa48667cebedba60d"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.changed-plan.14.scene",
@@ -16796,19 +16793,13 @@
    "id": "daily.bundle.changed-plan.15.headline",
    "category": "reading",
    "text": "Khi quản lý hỏi bạn ở lại thêm một tiếng.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "a3aff188e57e0dea99388f1f63b398fc7fcc4c6797aca80d28331dcbac9a778f"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.changed-plan.15.scene",
    "category": "reading",
    "text": "Khi quản lý hỏi bạn ở lại thêm một tiếng, bạn đang tính lại lịch hẹn tối với bạn bè.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "3f3a66ecb600803ae5d0f0e4e4a72b8c50cb40cd664668d8a22ac49ab15a44f4"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.changed-plan.15.action",
@@ -16844,64 +16835,43 @@
    "id": "daily.bundle.too-many-open-loops.13.scene",
    "category": "reading",
    "text": "Khi tới giờ nghỉ giữa ca, bạn cầm điện thoại xem lại mấy việc lặt vặt còn dở.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "fe3aa5d2554b68266b799009bd95cb4d0185b84b9cb66fde33c2bf8d8eed70a7"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.too-many-open-loops.13.action",
    "category": "reading",
    "text": "Chọn một việc dở cần xong hôm nay, ghi vào ghi chú, gác các việc còn lại tới sau ca.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "0cd507053c23021ea1bd07948544cac750eb2f6aaae3aab8feab325b3b2d90cf"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.15.headline",
    "category": "reading",
    "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "dc9bf570e91a6f8f338451ad38f5eb24f0d02b960e3d45420162bd30f460a12c"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.15.scene",
    "category": "reading",
    "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần, bạn muốn gật đầu dù lịch nghỉ của mình đã định.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "6cb00b324a45ae5925b616d608749ec650b1d2405663bdd1f6be6369f741fe98"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.15.action",
    "category": "reading",
    "text": "Kiểm tra lịch nghỉ của bạn rồi trả lời đồng nghiệp là bạn đổi được hay chưa.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "760d98f5d0511fcd64769ac958be820f78d58c043f1a553adb88606c4db20351"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.automatic-caretaking.13.headline",
    "category": "reading",
    "text": "Khi vừa hết ca, có người nhờ bạn giúp thêm.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "bdd90bb3b5ba5c3db96fcbe6e2bff4acd9ae0fdf1bc4a8eddd2757541af08a4c"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.automatic-caretaking.13.scene",
    "category": "reading",
    "text": "Khi vừa hết ca về tới nhà, có người nhờ bạn giúp thêm một việc nữa và bạn định nhận luôn.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "6bb0167084b02581c2ade6b8625c45bfdd78f342fa2cf0cf044037069301e05d"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.automatic-caretaking.13.action",
@@ -16925,10 +16895,7 @@
    "id": "daily.bundle.quick-reply.13.action",
    "category": "reading",
    "text": "Đọc hết tin nhắn nhóm một lượt rồi mới trả lời tin về giờ ca.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "5e5bbc6cddd46a5d4ecb8b64f786a7a5a3d56528d1fe8283ea953b53ea8556d3"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.changed-plan.16.headline",

@@ -116,7 +116,19 @@ def test_full_basis_reading_is_unchanged_by_al1() -> None:
 
 
 @pytest.mark.parametrize("context", ["coworker", "family"])
-def test_new_contexts_serve_approved_someone_copy_while_pending(context: str) -> None:
+def test_new_contexts_serve_approved_someone_copy_while_pending(
+    context: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the context lines pending, the "someone" sentences are served in their place.
+
+    Codex approved part of the coworker and family lines (2026-12-14), so the real registry no
+    longer shows this fallback everywhere; a synthetic copy holds those lines pending.
+    """
+
+    def pending(entry_id: str, fallback: str) -> str:
+        return fallback
+
+    monkeypatch.setattr(radar, "copy_text", pending)
     bundle = _date_only_bundle(date(1988, 5, 9), date(1991, 11, 30))
     new = build_radar_reading(bundle, context=context, basis=radar.BASIS_DATE_ONLY)
     someone = build_radar_reading(bundle, context="someone", basis=radar.BASIS_DATE_ONLY)
