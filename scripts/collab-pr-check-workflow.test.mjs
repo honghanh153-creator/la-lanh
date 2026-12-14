@@ -6,7 +6,7 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -214,4 +214,21 @@ test('L59: a doc that a script reads runs the loop tests; other docs stay docs-o
   assert.equal(classify(dir => writeFileSync(join(dir, 'docs/operations/codex-review-prompt.md'), '# p2\n'), prompt), 'loop', 'a path built from parts still counts');
   assert.equal(classify(dir => writeFileSync(join(dir, 'docs/a.md'), '# c\n')), 'docs', 'prose nobody reads stays docs-only');
   assert.equal(classify(dir => { writeFileSync(join(dir, 'docs/a.md'), '# d\n'); writeFileSync(join(dir, 'apps.txt'), 'x\n'); }), 'full', 'a doc never lowers a full level');
+});
+
+// #1156 (P2 from the review of #1151): tests/content ran only by hand, so a draft lesson could be
+// flipped to approved and still pass the author check. CI runs `pnpm check`; keep the suite in it.
+// Files are listed by name on purpose: on Node 24 an unmatched glob exits 0 with zero tests, while a
+// missing literal path exits 1.
+test('#1156: pnpm check runs every tests/content test file by name', () => {
+  const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scripts;
+  assert.ok(scripts.check.split(' && ').includes('pnpm content:drafts'), 'check chains content:drafts');
+  assert.ok(lines.some(l => l.trim() === 'pnpm check'), 'the workflow still runs pnpm check');
+  const listed = (scripts['content:drafts'] || '').split(/\s+/);
+  assert.deepEqual(listed.slice(0, 2), ['node', '--test'], 'content:drafts is a node --test run');
+  assert.ok(!listed.some(a => /[*?{}]/.test(a)), 'no glob: an unmatched glob would pass with zero tests');
+  const onDisk = readdirSync(join(root, 'tests/content')).filter(f => f.endsWith('.test.mjs')).map(f => `tests/content/${f}`);
+  assert.ok(onDisk.length > 0, 'tests/content has test files');
+  for (const f of onDisk) assert.ok(listed.includes(f), `content:drafts lists ${f}`);
+  for (const f of listed.slice(2)) assert.ok(existsSync(join(root, f)), `${f} exists`);
 });

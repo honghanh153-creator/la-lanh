@@ -169,7 +169,7 @@ Nguồn đã mở trong lần này (12.12.2026):
 |---|---|---|
 | Câu thông báo và câu `/privacy` cho chip | Owner (R2 loại 3) | Chờ owner theo R2 |
 | Lệnh bật và phát hành | Owner (R2 loại 2) | Chờ owner theo R2 |
-| Có thêm lựa chọn "Đang đi học" hay không | Owner quyết; nhập kho (pending) bằng PR registry riêng, rồi Codex duyệt chữ nháp (R15) | Bản nháp pending ở mục 3.2; chưa duyệt, chưa vào code |
+| Có thêm lựa chọn "Đang đi học" hay không | Người thực hiện chuẩn bị (bản nháp, nhập kho pending bằng PR registry riêng); Codex duyệt chữ thường (R15). Không phải việc của owner (R2, decision-checklist Q4); owner chỉ duyệt chữ nhạy cảm (thông báo/privacy) và lệnh bật/phát hành | Bản nháp pending ở mục 3.2; chưa duyệt, chưa vào code |
 | Xác nhận "dòng lối lui" cho 2 chuyện gia đình (#705 AC2) | Người phụ trách nội dung / #1123 | Chưa kiểm |
 | Test khớp danh sách dấu trong spec với `situations.ts` | Một PR riêng | Cần chỉnh tsconfig |
 | Bằng chứng native (MASVS/MASTG) cho chip | Trước khi bật trên app native | Chưa có biên nhận |

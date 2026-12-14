@@ -75,6 +75,8 @@ function trace() {
     url: window.location.href,
     history: window.history.length,
     title: document.title,
+    windowName: window.name,
+    historyState: window.history.state ?? null,
   });
 }
 
@@ -122,6 +124,8 @@ describe("#706 chip on Home", () => {
     for (const option of SITUATIONS) {
       await user.click(within(chip).getByRole("button", { name: option.label }));
       expect(within(chip).getByRole("heading", { level: 3 })).toBeInTheDocument();
+      // Inspected after EVERY selection, not only after the choice is cleared (#1171).
+      expect(trace(), `kept surfaces while "${option.value}" is chosen`).toBe(traceBefore);
     }
     await user.click(within(chip).getByRole("button", { name: SITUATION_CLEAR }));
 

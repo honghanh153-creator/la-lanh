@@ -323,6 +323,8 @@ test.describe("with the flag on in a throwaway build", () => {
     for (const label of LABELS) {
       await group.getByRole("button", { name: label }).click();
       await expect(page.locator(".situation-chip [aria-live=polite] h3")).toBeVisible();
+      // Inspected after EVERY selection, while the value is chosen, not only after it is cleared (#1171).
+      expect(surfacesWithMarks(await readKept(page)), `surfaces while "${label}" is chosen`).toEqual([]);
     }
     await page.getByRole("button", { name: CLEAR_LABEL }).click();
     const kept = await readKept(page);
@@ -345,6 +347,20 @@ test.describe("with the flag on in a throwaway build", () => {
     expect(surfacesWithMarks({ requests: "GET /v1/x?situation=job_search" })).toEqual(["requests"]);
     expect(surfacesWithMarks({ logs: "Dang%20tim%20viec" })).toEqual(["logs"]);
     await page.evaluate(() => sessionStorage.clear());
+
+    // Negative control for the lifecycle (#1171): a value written to window.name on select and reset on
+    // deselect leaves nothing after the clear, so only a check made while chosen can see it.
+    await page.evaluate(() => {
+      document.addEventListener("click", (event) => {
+        const text = (event.target as HTMLElement).closest("button")?.textContent ?? "";
+        window.name = text.includes("Bỏ chọn") ? "" : text.includes("Vừa học") ? "study_and_work" : window.name;
+      }, true);
+    });
+    await group.getByRole("button", { name: LABELS[1] }).click();
+    expect(surfacesWithMarks(await readKept(page)), "the planted window.name write is caught while chosen").toEqual(["windowName"]);
+    await page.getByRole("button", { name: CLEAR_LABEL }).click();
+    expect(surfacesWithMarks(await readKept(page)), "after the clear the planted write is gone, as the old check saw it").toEqual([]);
+    await page.evaluate(() => { window.name = ""; });
   });
 
   test("at 320px with text at 200% the chip still fits with 44px targets (US-03 AC30)", async ({ page }) => {
