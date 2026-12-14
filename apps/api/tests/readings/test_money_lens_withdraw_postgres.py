@@ -76,6 +76,14 @@ def test_a_request_past_the_gate_when_the_withdrawal_commits_writes_no_row(
     class _SlowGate:
         enabled = True
 
+        async def accept(self, *args: Any, **kwargs: Any) -> Any:
+            # Each guest records a real consent through the real route, so the stand-in must
+            # pass accept and status straight through; it only slows the generation read.
+            return await real.accept(*args, **kwargs)
+
+        async def status(self, *args: Any, **kwargs: Any) -> Any:
+            return await real.status(*args, **kwargs)
+
         async def money_generation(self, guest_id: UUID) -> UUID | None:
             generation: UUID | None = await real.money_generation(guest_id)
             await asyncio.sleep(GATE_WAIT)
