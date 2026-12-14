@@ -61,7 +61,7 @@ def approved(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_every_line_is_registered_and_plain() -> None:
-    """Reading lines wait for Codex; the opt-in sentences are owner-approved (AQ1/AR1, 21.11)."""
+    """Reading lines: Codex-approved or pending. Opt-in sentences: owner-approved (AQ1/AR1)."""
 
     registry = load_registry()
     for entry_id in weekly.registry_ids():
@@ -74,7 +74,12 @@ def test_every_line_is_registered_and_plain() -> None:
                 "2026-11-21",
             )
         else:
-            assert (entry.category, entry.status) == ("reading", "pending")
+            # Reading lines come from Codex one by one (a few approved 2026-12-14); a card still
+            # shows only when every line it needs is approved (see the pending test below).
+            assert entry.category == "reading"
+            assert entry.status in ("pending", "approved")
+            if entry.status == "approved":
+                assert (entry.approver, entry.servable) == ("codex", True), entry_id
         low = entry.text.lower()
         assert not [term for term in JARGON if term in low], entry.text
         assert not [term for term in FORBIDDEN if term in low], entry.text
