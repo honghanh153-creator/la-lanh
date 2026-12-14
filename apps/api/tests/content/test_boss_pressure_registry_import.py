@@ -1,9 +1,11 @@
 """Boss-pressure Daily sets in the copy registry as pending (#1119).
 
 The 7 reviewed sets of ``docs/content/2026-12-11-boss-pressure-daily-draft.json`` are in
-``copy_registry.json`` (headline, scene, action) with a picture-group tag for each action. Nothing
-is approved and nothing is served: a pending line never reaches a card. The light sentences are not
-imported (the frozen light slots cannot take them); that gap is recorded in the PR and on #1119.
+``copy_registry.json`` (headline, scene, action) with a picture-group tag for each action. Codex
+approved all 21 lines on 2026-12-14, so the real Daily caller now serves them as whole bundles.
+A pending or partly approved set still serves nothing (negative control on a synthetic registry).
+The light sentences are not imported (the frozen light slots cannot take them); that gap is
+recorded on #1119.
 
 Synthetic sentences only; no personal data.
 """
@@ -41,8 +43,11 @@ TEXTS = {bundle[part]["text"] for bundle in BUNDLES for part in BUNDLE_PARTS}
 SCAN_DAYS = 400
 
 
-def _approved_registry() -> Any:
-    """The real registry with only the boss-pressure lines flipped to approved (control)."""
+def _registry_with_boss_lines(*, approved: bool, hold: frozenset[str] = frozenset()) -> Any:
+    """The real registry with the boss-pressure lines forced approved or pending (control).
+
+    ``hold`` lists boss-pressure ids that stay pending even when ``approved`` is true.
+    """
 
     entries: list[dict[str, Any]] = []
     for entry in load_registry().values():
@@ -52,13 +57,16 @@ def _approved_registry() -> Any:
             "text": entry.text,
             "status": entry.status,
         }
-        if entry.id in IDS:
+        forced = entry.id in IDS
+        if forced and approved and entry.id not in hold:
             item.update(
                 status="approved",
                 approver="codex",
                 date="2026-12-13",
                 digest=copy_digest(entry.text),
             )
+        elif forced:
+            item["status"] = "pending"
         elif entry.status == "approved":
             item.update(approver=entry.approver, date=entry.date, digest=entry.digest)
         entries.append(item)
@@ -74,7 +82,7 @@ def _served_hits() -> int:
     )
 
 
-def test_every_imported_line_is_the_reviewed_draft_text_and_pending() -> None:
+def test_every_imported_line_is_the_reviewed_draft_text_and_approved() -> None:
     registry = load_registry()
     assert len(IDS) == 21
     for bundle in BUNDLES:
@@ -84,9 +92,10 @@ def test_every_imported_line_is_the_reviewed_draft_text_and_pending() -> None:
             assert entry.text == item["text"], item["id"]
             assert copy_digest(entry.text) == item["digest"], item["id"]
             assert entry.category == "reading", item["id"]
-            assert entry.status == "pending" and not entry.servable, item["id"]
-            assert entry.approver is entry.date is entry.digest is None, item["id"]
-            assert approved_copy(item["id"]) is None, item["id"]
+            # Approved by Codex (not the owner): reading copy, no privacy/consent/crisis line.
+            assert entry.status == "approved" and entry.servable, item["id"]
+            assert entry.approver == "codex" and entry.digest == item["digest"], item["id"]
+            assert approved_copy(item["id"]) == item["text"], item["id"]
 
 
 def test_registry_stays_valid_and_light_sentences_stay_out() -> None:
@@ -105,7 +114,15 @@ def test_each_action_has_a_picture_group_with_its_digest() -> None:
         assert bundle["light"]["id"] not in tags
 
 
-def test_pending_set_is_never_a_whole_approved_bundle() -> None:
+def test_approved_sets_are_whole_bundles_and_pending_ones_are_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for bundle in BUNDLES:
+        ordinal = int(bundle["id"].rsplit(".", 1)[1])
+        texts = tuple(bundle[part]["text"] for part in BUNDLE_PARTS)
+        assert approved_bundle_ordinals(bundle["issue"])[ordinal] == texts, bundle["id"]
+    pending = _registry_with_boss_lines(approved=False)
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: pending)
     for bundle in BUNDLES:
         ordinal = int(bundle["id"].rsplit(".", 1)[1])
         assert ordinal not in approved_bundle_ordinals(bundle["issue"]), bundle["id"]
@@ -113,18 +130,41 @@ def test_pending_set_is_never_a_whole_approved_bundle() -> None:
         assert texts not in approved_bundle_ordinals(bundle["issue"]).values()
 
 
-def test_real_daily_caller_never_serves_a_pending_boss_pressure_line() -> None:
-    """Negative control through ``apply_daily_psychology`` with the real registry."""
+def test_real_daily_caller_serves_the_approved_boss_pressure_lines() -> None:
+    """Positive: the real registry through ``apply_daily_psychology`` serves these lines."""
 
+    assert _served_hits() > 0
+
+
+def test_pending_boss_pressure_lines_are_never_served(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative control through ``apply_daily_psychology``: pending lines reach no card."""
+
+    registry = _registry_with_boss_lines(approved=False)
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+    assert _served_hits() == 0
+
+
+@pytest.mark.parametrize("missing", BUNDLE_PARTS)
+def test_a_partly_approved_bundle_is_never_served(
+    missing: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One pending part in every bundle keeps the whole bundle off every card."""
+
+    held = frozenset(bundle[missing]["id"] for bundle in BUNDLES)
+    registry = _registry_with_boss_lines(approved=True, hold=held)
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+    for bundle in BUNDLES:
+        ordinal = int(bundle["id"].rsplit(".", 1)[1])
+        assert ordinal not in approved_bundle_ordinals(bundle["issue"]), bundle["id"]
     assert _served_hits() == 0
 
 
 def test_the_scan_goes_red_when_the_same_lines_are_approved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Positive control: the scan above can see these lines, so its zero is not blind."""
+    """Positive control on a synthetic registry: the scan can see these lines."""
 
-    registry = _approved_registry()
+    registry = _registry_with_boss_lines(approved=True)
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
     for bundle in BUNDLES:
         ordinal = int(bundle["id"].rsplit(".", 1)[1])
