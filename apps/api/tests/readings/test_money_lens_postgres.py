@@ -21,7 +21,8 @@ the stored rows. What the contract promises, and what is asserted:
 A control shows the test can fail: with the guest row lock turned into a no-op and the window
 between the checks widened, the same race produces a server error or a second plan.
 
-The flag is switched on only inside these tests, with a synthetic test key and consent stand-in;
+The flags are switched on only inside these tests, with a synthetic test key; each guest records a
+real money consent through ``/v1/session/money-consent`` (no stand-in);
 birth data is a synthetic date. No secret, no real person.
 """
 
@@ -47,11 +48,13 @@ from app.domains.readings import postgres as readings_postgres
 from app.domains.readings.tables import ReadingPlanRow, ReadingProjectionRow, ReadingRevisionRow
 from app.main import create_app
 from tests.daily.test_keep_action_postgres import postgres_url  # noqa: F401
-from tests.readings.test_money_lens_api import SENTENCES, TEST_KEYS, _Consent
+from tests.readings.test_money_lens_api import SENTENCES, TEST_KEYS
 from tests.readings.test_money_lens_storage import STORIES, _plain
 
 ORIGIN = "http://127.0.0.1:5173"
 COOKIE = "la_lanh_guest"
+CONSENT_PATH = "/v1/session/money-consent"
+CONSENT_VERSION = "synthetic-money-v1"  # opaque test id, not a real consent text
 ROUNDS = 5
 ANSWER_WITHIN = 90  # seconds; a deadlock fails the test instead of hanging the job
 WINDOW = 0.15  # seconds the storage waits after its checks, to make a missing lock visible
@@ -94,9 +97,12 @@ def client(postgres_url: str) -> Iterator[TestClient]:  # noqa: F811
             guest_cookie_secure=False,
             money_lens_enabled=True,
             money_hmac_keys=TEST_KEYS,
+            money_consent_enabled=True,
+            money_consent_version=CONSENT_VERSION,
         )
     )
-    app.state.money_consent = _Consent(True)
+    # No consent stand-in: the app builds its own MoneyConsentService and each guest records a
+    # real, live consent through the real route (see Guest).
     # A server error comes back as a 500 answer here, so the test can name it.
     with TestClient(app, base_url=ORIGIN, raise_server_exceptions=False) as test_client:
         yield test_client
@@ -111,7 +117,7 @@ def _together(*calls: Callable[[], Any]) -> list[Any]:
 class Guest:
     """One synthetic guest: its own cookie and CSRF token, sent explicitly on each request."""
 
-    def __init__(self, client: TestClient) -> None:
+    def __init__(self, client: TestClient, *, consent: bool = True) -> None:
         self.client = client
         response = client.post(
             "/v1/guest-sessions",
@@ -132,6 +138,11 @@ class Guest:
             "/v1/birth-profile", json={"birth_date": "1990-01-01"}, headers=self.headers
         )
         assert profile.status_code == 200, profile.text
+        if consent:
+            accepted = client.post(
+                CONSENT_PATH, json={"consent_version": CONSENT_VERSION}, headers=self.headers
+            )
+            assert accepted.status_code == 204, accepted.text
 
     def post(self, body: dict[str, Any]) -> Any:
         return self.client.post("/v1/daily-note/context", json=body, headers=self.headers)
@@ -219,6 +230,22 @@ class Rows:
             "revisions": by_id(self.other_revisions),
             "projections": by_id(self.other_projections),
         }
+
+
+def test_control_without_consent_the_same_request_is_refused_and_writes_nothing(
+    client: TestClient,
+) -> None:
+    """Negative control for the consent fixture: no consent recorded, so 403 and 0 money rows."""
+
+    guest = Guest(client, consent=False)
+    seed = _ok(guest.ordinary())[0]
+    before = Rows(client, _revision(seed))
+    refused = guest.money(STORIES[0])
+    assert refused.status_code == 403, (refused.status_code, refused.text[:200])
+    assert "MONEY_LENS_CONSENT_MISSING" in refused.text
+    after = Rows(client, _revision(seed))
+    assert after.counts() == (0, 0, 0)
+    assert after.ordinary() == before.ordinary()
 
 
 def test_the_same_story_twice_at_once_is_stored_once_and_replayed(client: TestClient) -> None:
