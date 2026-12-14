@@ -16196,10 +16196,7 @@
    "id": "situation.pair.mars-sun.tense",
    "category": "reading",
    "text": "Bạn dễ nhận thêm việc vì muốn chứng tỏ mình làm được.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "7ebf6062b869f3f78ec07f4384239bbec2c5bd1b66724eb6df73b32d5aa80d55"
+   "status": "pending"
   },
   {
    "id": "daily.bundle.perfect-before-start.13.headline",
@@ -16334,10 +16331,7 @@
    "id": "situation.pair.sun-venus.tense",
    "category": "reading",
    "text": "Bạn dễ nhường cho êm chuyện dù trong lòng chưa thật đồng ý.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "7be39a0714f295ca85fe8f2f17599ed17b7d6bb6f78529df883bf844f1fd2ca4"
+   "status": "pending"
   },
   {
    "id": "lens.money.tuition-or-rent-shortfall.label",
@@ -16634,10 +16628,7 @@
    "id": "situation.pair.sun-uranus.coop",
    "category": "reading",
    "text": "Bạn dễ có hứng thử cách làm mới cho một việc đã quen.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-14",
-   "digest": "b854475a57d9c20977ee313118e3f7673f25707674d93d262969c7b0da0c3bd7"
+   "status": "pending"
   },
   {
    "id": "situation.pair.moon-pluto.coop",
