@@ -18798,6 +18798,18 @@
    "category": "safety",
    "text": "Bạn chưa cần gửi câu này cho ai. Khi muốn tìm hỗ trợ, bạn chọn người hoặc nơi mình thấy an toàn.",
    "status": "pending"
+  },
+  {
+   "id": "web.insights.precision-reason.not-exact",
+   "category": "reading",
+   "text": "Phần tính chỉ dùng những gì không đổi dù bạn sinh lúc mấy giờ. Phần đọc là cách Lá nói về chúng, bạn tự thấy hợp hay không.",
+   "status": "pending"
+  },
+  {
+   "id": "web.insights.precision-reason.no-place",
+   "category": "reading",
+   "text": "Chưa có nơi sinh nên Lá chỉ tính những gì không đổi theo nơi. Phần đọc vẫn chỉ là gợi ý để bạn tự đối chiếu.",
+   "status": "pending"
   }
  ]
 }
