@@ -2,7 +2,7 @@
 
 - Việc: #1113 (mức M, chỉ tài liệu; [comment Plan so phương án](https://github.com/honghanh153-creator/la-lanh/issues/1113#issuecomment-7609747114)). Task kế: #1114 (API, L), #1115 (web, M).
 - Câu chuyện người dùng và AC: [US-26](../user-stories/US-26-doc-note-tuan.md). Ma trận kiểm: [la-lanh-week-day-consistency-matrix.md](la-lanh-week-day-consistency-matrix.md).
-- Trạng thái: **đề xuất, chưa triển khai, chưa đo.** Chưa có dòng code nào theo hợp đồng này.
+- Trạng thái: **API đã dựng sau cờ `week_note_enabled` (mặc định TẮT), chưa có web, chưa đo người thật.** Quyết định của #1114 (plan: https://github.com/honghanh153-creator/la-lanh/issues/1114#issuecomment-7609791408): **dựng lại tất định, không lưu bản tuần** (§3.2, §9 câu 2); đổi phiên bản giữa tuần chỉ có hiệu lực từ thứ Hai (§6.1, §9 câu 3). Route `GET /v1/week-note`, không tham số; code ở `apps/api/app/domains/readings/week_note.py` và `.../routes/week_note.py`. Chữ trong bản tuần là **pending**, chưa duyệt.
 - Không mở hướng sản phẩm ngoài [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 3. Mục nào cần thêm so với Plan được ghi ở §9, không tự quyết.
 
 Hợp đồng này **dùng lại** những gì Note ngày đã có (múi giờ, snapshot, phiên bản, replay, độ chắc). Chỗ nào chưa chắc code hiện tại làm đúng, hợp đồng ghi "kiểm lại khi làm #1114" thay vì khẳng định.
@@ -70,6 +70,8 @@ Cả hai cách đều cấm lưu thêm bảng "lịch sử các tuần đã đ�
 Hai chiều chặn: Note ngày không phụ thuộc bản tuần để sinh (không đổi hành vi Daily đang chạy); bản tuần không tra cứu Note ngày đã sinh của người dùng (không cần lịch sử). Tính nhất quán đến từ chung factor và chung luật độ chắc, rồi được **kiểm bằng ma trận**, không dựa vào việc ngày tra tuần.
 
 > Kiểm lại khi làm #1114: có đúng một nơi trả lời "tập factor ngày D được phép dùng" để cả hai bên gọi chung không. Nếu chưa có thì tách ra một hàm dùng chung, không sao chép logic.
+>
+> Kết quả kiểm (#1114, sửa theo review vòng 1): trước đó **chưa có** nơi trả lời chung. Nay `day_factor_keys` trong `week_note.py` lấy eligibility từ đúng `ReadingPlanner` mà Daily dùng (`daily_transit_pool`, `daily_natal_placements`) và từ `local_day_sky_contacts` dùng chung với `application.py`; tuần không tự quyết lại. Daily **không đổi hành vi** (hai hàm công khai mới chỉ bọc các hàm đã có; test Daily cũ giữ nguyên). Ma trận so qua nguồn này; **chưa** so toàn đường Daily đã phục vụ (renderer, fallback, bản đã lưu). Quyết định kiến trúc: [docs/decisions/2026-12-12-note-tuan-dung-lai-tat-dinh.md](../decisions/2026-12-12-note-tuan-dung-lai-tat-dinh.md). Kiểm G8: [docs/legal/2026-12-12-week-note-api-g8-review.md](../legal/2026-12-12-week-note-api-g8-review.md).
 
 ## 4. Mức chắc
 
@@ -151,7 +153,7 @@ Nếu một phiên bản (rules/knowledge/content/renderer) được phát hành
 - **Bên thứ ba/SDK:** không. Không gọi dịch vụ AI ngoài để viết bản tuần (bản tuần dùng renderer tất định). Nếu sau này đổi, phải mở lại review riêng tư.
 - **Log và lỗi:** log chỉ có mã lỗi, `week_index` hay phiên bản; không có `owner_scope` thô, ngày sinh, factor đầy đủ. Lỗi không phản chiếu input.
 - **Đồng bộ với chữ hiển thị:** nếu tuần thêm một câu giải thích nơi lưu hay quyền riêng tư, câu đó phải đúng với §7 này, và Apple App Privacy / Google Data Safety / chính sách riêng tư phải khớp. Vì không thêm thu thập, hợp đồng này **kỳ vọng không phải sửa** các khai báo đó; #1114/#1115 kiểm lại đúng trên code thật và ghi kết quả vào PR.
-- **Luật hiện hành:** vì không thêm dữ liệu cá nhân mới, không phát sinh mục thu thập mới của Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP. Nếu #1114/#1115 phát hiện phải thêm bất kỳ trường nào, dừng lại và đi theo đường R2 (thu dữ liệu mới), không tự thêm.
+- **Luật hiện hành:** đã đọc toàn văn Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP từ Công báo (12.12.2026), áp vào luồng này từng điều ở [docs/legal/2026-12-12-week-note-api-g8-review.md](../legal/2026-12-12-week-note-api-g8-review.md) mục 4. Kết luận: không thêm thu thập, mục đích, bên nhận hay lưu, nên không phát sinh nghĩa vụ mới và đủ để merge sau cờ TẮT; **chưa đủ để bật cho người dùng thật** cho tới khi 4 điều kiện ở mục 4.2 của tài liệu đó được ghi bằng chứng (câu đồng ý hồ sơ sinh bao trùm bản tuần, chữ tuần thật không chạm Điều 4 khoản 1 điểm b/c/d, thời hạn rút/xoá, hồ sơ đánh giá tác động chung). Nếu #1114/#1115 phát hiện phải thêm bất kỳ trường nào, dừng lại và đi theo đường R2 (thu dữ liệu mới), không tự thêm.
 
 ### 7.3 Mối đe doạ chính và cách chặn
 
@@ -195,4 +197,4 @@ Phụ thuộc có sẵn, không tạo mới: chart snapshot và độ chắc (US
 
 - Plan: §Tuần 3, §Cách đo, mốc chung (3 điều kiện).
 - US-03 (AC15, 19, 20, 29, 30 và §9), US-21 (định nghĩa ngày/replay, AC04, AC05, AC08, AC14), US-18 (chỉ để phân biệt), `la-lanh-astro-engine-spec.md` (precision), `daily_notes.py` (mẫu no-store/Origin), `application.py` (`MVP_TIMEZONE`), `astro/models.py` (`TimePrecision`).
-- Luật ngoài (Luật 91/2025/QH15, NĐ 356/2025/NĐ-CP): tham chiếu theo spec §1e của hợp gu và quyết định 04.12; **chưa tra lại văn bản gốc trong lượt này**, ghi là rủi ro chưa kiểm. Hợp đồng không thêm thu dữ liệu nên không dựa vào một điều khoản cụ thể.
+- Luật ngoài: Luật 91/2025/QH15 và NĐ 356/2025/NĐ-CP, đã đọc toàn văn từ Công báo ngày 12.12.2026 và áp theo điều ở `docs/legal/2026-12-12-week-note-api-g8-review.md` mục 4. Cách đọc là của người soạn, chưa có cơ quan có thẩm quyền xác nhận; điều kiện trước khi bật cờ ở mục 4.2 của tài liệu đó.

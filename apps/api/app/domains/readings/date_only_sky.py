@@ -13,7 +13,9 @@ Pure: the caller passes the positions at the start and the end of the local day.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 from app.domains.astro.models import BodyPosition, ZodiacSign
 
@@ -64,3 +66,20 @@ def sky_contacts(
         if kind is not None:
             contacts.append(f"{body}:{kind}")
     return tuple(contacts)
+
+
+def local_day_sky_contacts(
+    sun_sign: str,
+    local_date: date,
+    positions: Callable[[datetime], Iterable[BodyPosition]],
+    zone: ZoneInfo,
+) -> tuple[str, ...]:
+    """The contacts of one local day: positions at 00:00:00 and 23:59:59 in ``zone``.
+
+    The one place the Daily and the Note Tuan read a day's date-only sky (#1114)."""
+
+    return sky_contacts(
+        sun_sign,
+        positions(datetime.combine(local_date, time(0, 0), tzinfo=zone)),
+        positions(datetime.combine(local_date, time(23, 59, 59), tzinfo=zone)),
+    )

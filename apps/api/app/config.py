@@ -107,6 +107,16 @@ class Settings(BaseSettings):
     # #841 follow-up (US-21 AC07): first date on which a birth-date-only Daily also reads today's
     # whole-sign contacts to the Sun sign (public sky positions only). Needs the topic schedule.
     daily_date_only_sky_from: date | None = Field(default=None, ge=date(2026, 1, 1))
+    # #1114 (US-26): the Note Tuần route. Off by default for real users; while off the route
+    # answers 404 and the reading is never built. Its sentences are pending copy.
+    week_note_enabled: bool = False
+    # #935 AC2: the separate consent for the money lens (Góc Tiền bạc). Both settings are the
+    # deploy-side record of the owner's decision (R2, new personal data): the switch stays off,
+    # and ``money_consent_version`` names the immutable owner-approved text by an opaque id.
+    # It has no default on purpose: with no approved version nothing accepts, reports or
+    # returns a consent generation. The id is never text shown to a user.
+    money_consent_enabled: bool = False
+    money_consent_version: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
     # #716: let date-only and approximate-time profiles keep the Daily note's action. It stores
     # kept actions and outcomes for people whose profile had none before, so it stays off until
     # the owner turns it on (R2 kind 4: new personal-data collection ships switched off). Off,

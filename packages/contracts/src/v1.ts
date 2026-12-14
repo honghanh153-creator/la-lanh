@@ -1636,6 +1636,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/session/money-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Money Consent */
+        get: operations["get_money_consent_v1_session_money_consent_get"];
+        put?: never;
+        /** Accept Money Consent */
+        post: operations["accept_money_consent_v1_session_money_consent_post"];
+        /** Withdraw Money Consent */
+        delete: operations["withdraw_money_consent_v1_session_money_consent_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/session/onboarding-status": {
         parameters: {
             query?: never;
@@ -1770,6 +1789,23 @@ export interface paths {
         get?: never;
         /** Select Tarot Card */
         put: operations["select_tarot_card_v1_tarot_sessions__session_id__selections_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/week-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Week Note */
+        get: operations["get_week_note_v1_week_note_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3004,6 +3040,11 @@ export interface components {
             voice: string;
         };
         /**
+         * FactorKind
+         * @enum {string}
+         */
+        FactorKind: "transit" | "natal_stable" | "sky";
+        /**
          * FallbackReason
          * @enum {string}
          */
@@ -3437,6 +3478,32 @@ export interface components {
             /** Verification Reason Code */
             verification_reason_code: string | null;
             verification_status: components["schemas"]["VerificationStatus"];
+        };
+        /** MoneyConsentProblem */
+        MoneyConsentProblem: {
+            /** Code */
+            code: string;
+            /** Status */
+            status: number;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @default about:blank
+             */
+            type: string;
+        };
+        /** MoneyConsentRequest */
+        MoneyConsentRequest: {
+            /** Consent Version */
+            consent_version: string;
+        };
+        /** MoneyConsentStatusResponse */
+        MoneyConsentStatusResponse: {
+            /** Consented */
+            consented: boolean;
+            /** Version */
+            version: string;
         };
         /** MonthAnswerRequest */
         MonthAnswerRequest: {
@@ -4936,6 +5003,11 @@ export interface components {
          */
         TimePrecision: "exact" | "approximate" | "unknown";
         /**
+         * Tone
+         * @enum {string}
+         */
+        Tone: "easy" | "tense" | "neutral";
+        /**
          * Topic
          * @enum {string}
          */
@@ -4966,6 +5038,83 @@ export interface components {
          * @enum {string}
          */
         VisibleStatus: "waiting" | "ready" | "late" | "unfulfilled" | "cancelled";
+        /** WeekClaimResponse */
+        WeekClaimResponse: {
+            /** Factor Ref */
+            factor_ref: string;
+            /** Text */
+            text: string;
+        };
+        /** WeekContentResponse */
+        WeekContentResponse: {
+            /** Claims */
+            claims: components["schemas"]["WeekClaimResponse"][];
+            /** Headline */
+            headline: string;
+            /** Summary */
+            summary: string;
+        };
+        /** WeekFactorResponse */
+        WeekFactorResponse: {
+            /** Factor Ref */
+            factor_ref: string;
+            kind: components["schemas"]["FactorKind"];
+            precision: components["schemas"]["WeekPrecision"];
+            tone: components["schemas"]["Tone"];
+        };
+        /** WeekNoteResponse */
+        WeekNoteResponse: {
+            /**
+             * Chart Snapshot Id
+             * Format: uuid
+             */
+            chart_snapshot_id: string;
+            content: components["schemas"]["WeekContentResponse"] | null;
+            /** Factors */
+            factors: components["schemas"]["WeekFactorResponse"][];
+            /** Fallback Used */
+            fallback_used: boolean;
+            precision: components["schemas"]["WeekPrecision"];
+            state: components["schemas"]["WeekState"];
+            /** Timezone */
+            timezone: string;
+            versions: components["schemas"]["WeekVersionsResponse"];
+            /**
+             * Week End
+             * Format: date
+             */
+            week_end: string;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+        };
+        /**
+         * WeekPrecision
+         * @enum {string}
+         */
+        WeekPrecision: "exact" | "approx" | "date_only";
+        /**
+         * WeekState
+         * @enum {string}
+         */
+        WeekState: "ready" | "insufficient";
+        /** WeekVersionsResponse */
+        WeekVersionsResponse: {
+            /** Content */
+            content: string;
+            /** Knowledge */
+            knowledge: string;
+            /** Renderer */
+            renderer: string;
+            /** Rules */
+            rules: string;
+            /** Transit */
+            transit: string;
+            /** Week Catalog */
+            week_catalog: string;
+        };
         /**
          * WeeklyIntent
          * @enum {string}
@@ -11032,6 +11181,160 @@ export interface operations {
             };
         };
     };
+    get_money_consent_v1_session_money_consent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentStatusResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+        };
+    };
+    accept_money_consent_v1_session_money_consent_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoneyConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+        };
+    };
+    withdraw_money_consent_v1_session_money_consent_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+        };
+    };
     update_onboarding_status_v1_session_onboarding_status_put: {
         parameters: {
             query?: never;
@@ -11394,6 +11697,65 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemResponse"];
                 };
+            };
+        };
+    };
+    get_week_note_v1_week_note_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                la_lanh_guest?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekNoteResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

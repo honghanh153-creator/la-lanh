@@ -1,0 +1,226 @@
+{
+  "version": "learn-first-lessons-draft/v1",
+  "issue": "#694",
+  "status": "pending",
+  "note": "Bản nháp chờ nhập kho. Chưa vào copy_registry.json. Digest là SHA-256 của chữ đã chuẩn hóa NFC. Câu O1 và P2 chép nguyên văn từ docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md, không viết lại. Câu loại consent và crisis chỉ owner duyệt (cần owner-release-check khi nhập kho).",
+  "reference": {
+    "O1": "Khóa này dành cho người từ 18 tuổi. Bạn đọc bài ranh giới trước rồi mới mở các bài sau.",
+    "P2": "Mình rất tiếc vì bạn đang phải chịu điều này. Bài học không thể hỗ trợ tình huống này. Nếu bạn có thể làm hại bản thân lúc này, hãy tìm một người bạn tin cậy ở cạnh và nhờ hỗ trợ khẩn cấp."
+  },
+  "lessons": [
+    {
+      "key": "ba-lo-01",
+      "course": "ba-lo",
+      "number": "01",
+      "position_note": "Bài 1 của nhóm 8 bài khớp ba lô là giả định: kế hoạch chưa đánh số 8 bài; chọn bài ví dụ đầu tiên của mục H trong docs/reviews/2026-11-15-sang-tao-viral.md (món Tìm việc, phỏng vấn).",
+      "title": {
+        "id": "learn.ba-lo.01.tieu-de",
+        "category": "learn",
+        "text": "Phỏng vấn đỡ run",
+        "digest": "ad95a03bdfa8fa365ed3aad837620c0df648576283dd5473b7a362502f158b79",
+        "status": "pending"
+      },
+      "touches_heavy": false,
+      "text_input": false,
+      "reading": [
+        {
+          "id": "learn.ba-lo.01.y-chinh",
+          "category": "learn",
+          "text": "Nhiều người run trước buổi phỏng vấn. Người ngồi đối diện thường chú ý vào câu trả lời của bạn hơn là chuyện bạn run.",
+          "digest": "073150f75de8f561b13269cbecc1b5e80ca67251c0045bc98f831a9b01384bcc",
+          "status": "pending"
+        },
+        {
+          "id": "learn.ba-lo.01.cau-de-tu-ha",
+          "category": "learn",
+          "text": "Một câu dễ làm bạn tự hạ mình: Em không có kinh nghiệm gì ạ.",
+          "digest": "2dd1ce4369e34d6a282681495df793d6d2dd6361f23dfe2204de171bccdaa42a",
+          "status": "pending"
+        },
+        {
+          "id": "learn.ba-lo.01.cau-noi-ro",
+          "category": "learn",
+          "text": "Một câu nói rõ hơn: Mình chưa đi làm chính thức, nhưng mình đã làm một đồ án nhóm bốn người và lo phần lịch.",
+          "digest": "56282d58c461bf434bad43e4e9f5afac86c650c0113beceaa7f4ec7da53ab40b",
+          "status": "pending"
+        },
+        {
+          "id": "learn.ba-lo.01.nguon-ngan",
+          "category": "learn",
+          "text": "Ý này lấy từ nghiên cứu về việc người ta nghĩ người khác để ý mình nhiều hơn thực tế. Nghiên cứu không hứa gì về buổi phỏng vấn của bạn.",
+          "digest": "a704c45fdb1a7308bcd088b9d392fa49a29c9bced1a78c640dfdc6f5be08432a",
+          "status": "pending"
+        }
+      ],
+      "try_it": {
+        "optional": true,
+        "entry": {
+          "id": "learn.ba-lo.01.viec-thu",
+          "category": "learn",
+          "text": "Nếu bạn muốn thử: chọn một lúc trong hôm nay, ví dụ lúc đánh răng, rồi nói to câu nói rõ hơn một lần. Không muốn thì bỏ qua, bài vẫn đủ.",
+          "digest": "d71a2fbd58f8209e29a02742b835d5a8efce67bb9d892a9e1633971a1b00c88b",
+          "status": "pending"
+        }
+      },
+      "low_mood": {
+        "try_it": false
+      },
+      "closing": [],
+      "sources": [
+        {
+          "kind": "paper",
+          "cite": "Gilovich, Medvec, Savitsky (2000). The spotlight effect in social judgment. Journal of Personality and Social Psychology 78(2), 211-222.",
+          "doi": "10.1037/0022-3514.78.2.211",
+          "supports": [
+            "learn.ba-lo.01.y-chinh",
+            "learn.ba-lo.01.nguon-ngan"
+          ]
+        },
+        {
+          "kind": "paper",
+          "cite": "Savitsky, Gilovich (2003). The illusion of transparency and the alleviation of speech anxiety. Journal of Experimental Social Psychology 39(6), 618-625.",
+          "doi": "10.1016/S0022-1031(03)00056-8",
+          "supports": [
+            "learn.ba-lo.01.y-chinh"
+          ]
+        },
+        {
+          "kind": "paper",
+          "cite": "Gollwitzer (1999). Implementation intentions: Strong effects of simple plans. American Psychologist 54(7), 493-503.",
+          "doi": "10.1037/0003-066X.54.7.493",
+          "supports": [
+            "learn.ba-lo.01.viec-thu"
+          ]
+        },
+        {
+          "kind": "plan",
+          "cite": "docs/reviews/2026-11-15-sang-tao-viral.md, mục H (bài ví dụ Phỏng vấn đỡ run, câu nên tránh và câu nên nói)",
+          "supports": [
+            "learn.ba-lo.01.cau-de-tu-ha",
+            "learn.ba-lo.01.cau-noi-ro"
+          ]
+        }
+      ],
+      "sources_not_verified": [
+        "Chỉ kiểm được thông tin xuất bản (tên bài, tạp chí, năm, DOI) qua Crossref ngày 12.12.2026; chưa đọc toàn văn.",
+        "Chưa kiểm cỡ mẫu và nhóm người được nghiên cứu; bài ghi rõ không hứa gì về buổi phỏng vấn của người đọc.",
+        "Câu 'Em không có kinh nghiệm gì ạ' và câu nói rõ hơn lấy từ ví dụ trong tài liệu kế hoạch, không phải từ nghiên cứu nào.",
+        "Gollwitzer nói về kế hoạch 'khi nào, ở đâu, làm gì'; việc thử này chỉ mượn ý đặt một lúc cụ thể, chưa đo xem có giúp bớt run không."
+      ]
+    },
+    {
+      "key": "tan-crush-01",
+      "course": "tan-crush",
+      "number": "01",
+      "position_note": "Bài ranh giới luôn hiện trước các bài sau của khóa (số 01).",
+      "title": {
+        "id": "learn.tan-crush.01.tieu-de",
+        "category": "learn",
+        "text": "Ranh giới trước khi mở lời",
+        "digest": "f33ac4a0c878f1dd22b25b75ea40d21564d8ac663e8b06a9e613b4b5d0f9a512",
+        "status": "pending"
+      },
+      "touches_heavy": true,
+      "text_input": false,
+      "reading": [
+        {
+          "id": "learn.tan-crush.01.mo-dau",
+          "category": "learn",
+          "text": "Khóa này dành cho người từ 18 tuổi. Bạn đọc bài ranh giới trước rồi mới mở các bài sau.",
+          "digest": "5cc5d5296de43d0ec40566fae3d0616cc1fb4127d7d71714c55aa2187a7b89f4",
+          "status": "pending"
+        },
+        {
+          "id": "learn.tan-crush.01.im-lang",
+          "category": "learn",
+          "text": "Họ im lặng, hoặc chỉ trả lời cho có, thì đó chưa phải lời mời bạn nhắn tiếp.",
+          "digest": "02a94207041db509ff733b56c543335beed386c5f88fad2e732788be925cbdfa",
+          "status": "pending"
+        },
+        {
+          "id": "learn.tan-crush.01.khong-la-xong",
+          "category": "learn",
+          "text": "Họ nói không thì chuyện đó xong. Bạn chỉ cần trả lời: Mình hiểu, cảm ơn bạn đã nói thẳng.",
+          "digest": "ba2cac4159ff47e94b982aa568cc046c2f16d735ac70a0794da36698e7b0a8a0",
+          "status": "pending"
+        },
+        {
+          "id": "learn.tan-crush.01.hoi-mot-cau",
+          "category": "learn",
+          "text": "Chưa biết họ nghĩ gì thì hỏi một câu ngắn, rồi để họ trả lời khi họ sẵn sàng.",
+          "digest": "6ba02abbd6a1a6a543e248aab985cd56a198bd68dc815bdb3c2f78fae6c1c6ad",
+          "status": "pending"
+        },
+        {
+          "id": "learn.tan-crush.01.dong-y-nguoi-say",
+          "category": "consent",
+          "text": "Không mở lời với người đang say, người dưới 18 tuổi, người đang phục vụ bạn hoặc phải phụ thuộc vào bạn.",
+          "digest": "f301384be421388c9572ea87624f66cc9e72d2bead3819425e1821a55916c375",
+          "status": "pending"
+        },
+        {
+          "id": "learn.tan-crush.01.quyen-cua-ho",
+          "category": "learn",
+          "text": "Bài này giúp bạn nói rõ ý mình. Họ trả lời thế nào là quyền của họ.",
+          "digest": "36e2b25d9b010787ec741f1a27826e0f3582fb9d8e0c244c42966ee52dea8faa",
+          "status": "pending"
+        },
+        {
+          "id": "learn.tan-crush.01.nguon-ngan",
+          "category": "learn",
+          "text": "Ý này lấy từ một nghiên cứu về cách người ta từ chối khi trò chuyện. Nghiên cứu không nói chắc điều gì về người bạn đang nghĩ tới.",
+          "digest": "5ab66f564eb9ff4b195857e69144ee0fc15adc28874bbeeeb40786ff7e4bb4d3",
+          "status": "pending"
+        }
+      ],
+      "try_it": null,
+      "low_mood": {
+        "try_it": false
+      },
+      "closing": [
+        {
+          "id": "learn.tan-crush.01.crisis",
+          "category": "crisis",
+          "text": "Mình rất tiếc vì bạn đang phải chịu điều này. Bài học không thể hỗ trợ tình huống này. Nếu bạn có thể làm hại bản thân lúc này, hãy tìm một người bạn tin cậy ở cạnh và nhờ hỗ trợ khẩn cấp.",
+          "digest": "270f4ae227a32d25a67f7652cbe7611b5ea9037cf0fa23e510e3fe07f559e41f",
+          "status": "pending"
+        }
+      ],
+      "sources": [
+        {
+          "kind": "paper",
+          "cite": "Kitzinger, Frith (1999). Just say no? The use of conversation analysis in developing a feminist perspective on sexual refusal. Discourse & Society 10(3), 293-316.",
+          "doi": "10.1177/0957926599010003002",
+          "supports": [
+            "learn.tan-crush.01.im-lang",
+            "learn.tan-crush.01.khong-la-xong",
+            "learn.tan-crush.01.nguon-ngan"
+          ]
+        },
+        {
+          "kind": "repo",
+          "cite": "docs/content/learn-red-lines.md, lằn ranh 2, 3, 8, 12, 13 (cách viết 'Được phép')",
+          "supports": [
+            "learn.tan-crush.01.khong-la-xong",
+            "learn.tan-crush.01.hoi-mot-cau",
+            "learn.tan-crush.01.quyen-cua-ho"
+          ]
+        },
+        {
+          "kind": "plan",
+          "cite": "docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md, điều kiện bắt đầu số 4 (O1, dòng 248-249) và số 7 (P2, dòng 256); docs/reviews/2026-11-15-sang-tao-viral.md mục H.4 (nội dung bài ranh giới)",
+          "supports": [
+            "learn.tan-crush.01.mo-dau",
+            "learn.tan-crush.01.crisis",
+            "learn.tan-crush.01.dong-y-nguoi-say"
+          ]
+        }
+      ],
+      "sources_not_verified": [
+        "Chỉ kiểm được thông tin xuất bản qua Crossref ngày 12.12.2026; chưa đọc toàn văn.",
+        "Chưa kiểm nhóm người và ngôn ngữ trong nghiên cứu (nhiều khả năng không phải người Việt); bài chỉ dùng ý chung 'người ta ít khi nói thẳng chữ không' và nói rõ không đoán ý người cụ thể.",
+        "Dòng người say, dưới 18 tuổi, người phục vụ hoặc phụ thuộc lấy từ mô tả bài 1 trong tài liệu kế hoạch, chưa có nguồn ngoài; xếp loại consent nên chỉ owner duyệt."
+      ]
+    }
+  ]
+}

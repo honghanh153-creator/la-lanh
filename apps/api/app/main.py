@@ -47,6 +47,7 @@ from app.domains.identity.service import OwnerIdentityService
 from app.domains.la_chung.service import LaChungService
 from app.domains.matching.postgres import PostgresMatchingRepository
 from app.domains.matching.service import MatchingService
+from app.domains.money_consent import MoneyConsentService, PostgresMoneyConsentRepository
 from app.domains.month_answer.saved import PostgresSavedMonthAnswers
 from app.domains.mood.postgres import PostgresMoodRepository
 from app.domains.mood.service import MoodService
@@ -55,6 +56,7 @@ from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_rotation import derive_variety_key
 from app.domains.readings.postgres import PostgresReadingRepository
 from app.domains.readings.repository import ReadingRepository
+from app.domains.readings.week_note import WeekNoteService
 from app.domains.resonance.postgres import PostgresResonanceRepository
 from app.domains.resonance.service import ResonanceService
 from app.domains.saved.postgres import PostgresSavedNoteRepository
@@ -188,6 +190,13 @@ def create_app(
             ttl=timedelta(days=resolved_settings.guest_ttl_days),
             replay_window=timedelta(minutes=resolved_settings.guest_replay_minutes),
         )
+        # #935: the money consent. Always built so the money API (#711) can ask it; with the
+        # switch off or no approved version it answers "no generation" and routes answer 404.
+        app.state.money_consent = MoneyConsentService(
+            PostgresMoneyConsentRepository(database.sessions),
+            enabled=resolved_settings.money_consent_enabled,
+            version=resolved_settings.money_consent_version,
+        )
         app.state.owner_identity_service = OwnerIdentityService(
             database.sessions,
             credential_hasher,
@@ -277,6 +286,11 @@ def create_app(
                 PostgresDailyNoteRepository(database.sessions, envelope), birth_repo, engine
             )
             app.state.daily_note_service = daily_service
+            app.state.week_note_service = WeekNoteService(
+                engine,
+                derive_variety_key(resolved_settings.guest_hash_key.get_secret_value().encode()),
+                date_only_sky_from=resolved_settings.daily_date_only_sky_from,
+            )
             app.state.mood_service = MoodService(
                 PostgresMoodRepository(
                     database.sessions,

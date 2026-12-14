@@ -465,6 +465,44 @@ class ReadingPlanner:
             daily_variety=daily_variety,
         )
 
+    def daily_transit_pool(
+        self, chart: NatalChart, transits: TransitToNatalSnapshot | None
+    ) -> tuple[DerivedFactor, ...]:
+        """Transit contacts a Daily of this chart may consider (one source, #1114).
+
+        The same pool ``_daily_plan`` selects from: Western exact-time charts only, personal
+        natal bodies, salience at or above ``TRANSIT_SALIENCE_THRESHOLD``. The Note Tuần asks
+        this method instead of keeping its own eligibility rule."""
+
+        if (
+            chart.time_precision is not TimePrecision.EXACT
+            or chart.config.tradition is not Tradition.WESTERN
+        ):
+            return ()
+        self._validate_transits(chart, transits)
+        candidates = self._natal_candidates(chart, ReadingPurpose.DAILY_NOTE)
+        return self._transit_pool(chart, transits, ReadingPurpose.DAILY_NOTE, candidates)
+
+    def daily_natal_placements(self, chart: NatalChart) -> tuple[DerivedFactor, ...]:
+        """Planet placements a Daily of this chart may consider (one source, #1114).
+
+        Exact time: every placement the Daily candidates hold. Approximate time: only the signs
+        proven stable across the whole window, Western only, as ``plan`` does for a Daily
+        without transits (#626, #143 E1). Otherwise none."""
+
+        if chart.time_precision is TimePrecision.EXACT:
+            return tuple(
+                factor
+                for factor in self._natal_candidates(chart, ReadingPurpose.DAILY_NOTE)
+                if factor.kind is FactorKind.PLANET_PLACEMENT
+            )
+        if (
+            chart.time_precision is TimePrecision.APPROXIMATE
+            and chart.config.tradition is Tradition.WESTERN
+        ):
+            return self._stable_placements(chart, ReadingPurpose.DAILY_NOTE)
+        return ()
+
     def _natal_candidates(
         self, chart: NatalChart, purpose: ReadingPurpose
     ) -> tuple[DerivedFactor, ...]:
