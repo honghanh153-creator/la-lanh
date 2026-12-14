@@ -20,6 +20,14 @@ RED_LINES_VERSION = "learn-red-lines/v1"
 _NOT_WORD = re.compile(r"[\W_]+")
 
 
+class RedLinesUnavailable(Exception):
+    """The red-line file cannot be read or does not have the expected shape.
+
+    Callers treat it as "cannot prove the sentence is clean", so the sentence is withheld. The
+    message is fixed on purpose: no path and no parser detail travels with it.
+    """
+
+
 def _fold(text: str) -> str:
     folded = unicodedata.normalize("NFKC", text).casefold()
     return f" {_NOT_WORD.sub(' ', folded).strip()} "
@@ -27,18 +35,25 @@ def _fold(text: str) -> str:
 
 @lru_cache(maxsize=1)
 def _blocked() -> tuple[tuple[int, str], ...]:
-    data = json.loads(RED_LINES_PATH.read_text(encoding="utf-8"))
-    if data.get("version") != RED_LINES_VERSION:
-        raise ValueError(f"learn red lines must have version {RED_LINES_VERSION}")
-    return tuple(
-        (int(item["line"]), _fold(sentence))
-        for item in data["lines"]
-        for sentence in item["blocked"]
-    )
+    # Failures are not cached (lru_cache stores returns only), so a repaired file is picked up.
+    try:
+        data = json.loads(RED_LINES_PATH.read_text(encoding="utf-8"))
+        if data.get("version") != RED_LINES_VERSION:
+            raise ValueError("version")
+        return tuple(
+            (int(item["line"]), _fold(sentence))
+            for item in data["lines"]
+            for sentence in item["blocked"]
+        )
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        raise RedLinesUnavailable("learn red lines cannot be loaded") from None
 
 
 def red_line_hits(text: str) -> tuple[int, ...]:
-    """Numbers of the red lines whose blocked sentence appears in ``text``, in order."""
+    """Numbers of the red lines whose blocked sentence appears in ``text``, in order.
+
+    Raises ``RedLinesUnavailable`` when the list cannot be loaded.
+    """
 
     folded = _fold(text)
     return tuple(sorted({number for number, blocked in _blocked() if blocked in folded}))
