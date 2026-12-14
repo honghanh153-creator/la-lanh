@@ -143,7 +143,18 @@ uv run --directory apps/api python "$CAP" --fresh --out "$OUT/real-daily" \
 # những tệp mới vừa chụp), với `--repeat` lớn hơn, ví dụ:
 #   uv run --directory apps/api python "$CAP" --out "$OUT/real-daily" --max-days 29 \
 #     --issues decision-fatigue --prefer P023 --repeat 40
-# Chỉ chuyển sang bước Playwright khi cả hai lệnh đã thoát 0.
+# Lệnh đầu thoát 1 sau khi chụp 3/4 bộ; lần chạy bổ sung thành công không đổi được mã thoát đó,
+# và chạy lại lệnh đầu với `--fresh` sẽ bị từ chối vì thư mục đã có tệp. Nên điều kiện hoàn tất là
+# một lần chạy cuối cho cả bốn bộ, KHÔNG có `--fresh`, vào cùng thư mục, phải thoát 0. Script đọc
+# lại bộ đã có và bỏ qua, chỉ chụp bộ còn thiếu (capture_real_daily.py dòng 102-105; thoát 1 chỉ khi
+# còn bộ lõi chưa có, dòng 204-205):
+#   uv run --directory apps/api python "$CAP" --out "$OUT/real-daily" --max-days 29
+# Đã chạy thử (12.2026) trên bản chép của bốn bộ đã commit: thoát 0, tệp không đổi; `--fresh` trên
+# cùng thư mục thoát 1 ("is not empty"). Nhánh "thiếu một bộ rồi chụp bổ sung" chưa chạy thử được
+# (lần thử gặp lỗi 503 từ dịch vụ cục bộ), chỉ dựa trên đọc mã.
+# Chỉ chuyển sang bước Playwright khi lần chạy cuối không có --fresh đó đã thoát 0 (không đòi lệnh
+# đầu thoát 0 nếu đã chụp bổ sung), hoặc khi đã tự kiểm đủ bốn tệp perfect-before-start.json,
+# defend-old-choice.json, changed-plan.json, decision-fatigue.json trong "$OUT/real-daily".
 # Playwright chỉ đọc thư mục trong biến môi trường; nếu không đặt, nó đọc bộ đã commit (không phải bộ mới)
 LA_LANH_1123_CAPTURES="$OUT/real-daily" LA_LANH_1123_SHOTS="$OUT/screens" \
   node scripts/collab-test-guard.mjs -- pnpm --filter @la-lanh/web exec playwright test student-groups-real-output-1123 --project=mobile-chromium
