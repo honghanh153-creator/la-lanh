@@ -1,0 +1,167 @@
+{
+ "sha": "1a45bcccdd0f",
+ "manifest_version": "week-matrix-v2",
+ "manifest_sha256": "af471491af5488f8f58c82cba56474e59433d35c072b6b6b94216482845ad05a",
+ "manifest_v1_sha256": "9994f9a65ea751e24e283dbf844110bc1a7553f18b08e950b6b824460cf7fb67",
+ "seed": "week-matrix-v1",
+ "date_only_sky_from": "2026-01-01",
+ "versions": {
+  "rules": "week-rules-v2+factor-planner-v3",
+  "knowledge": "western-interpretation-matrix-v7",
+  "renderer": "deterministic-vi-v12",
+  "content": "week-content-v1-pending",
+  "week_catalog": "week-catalog-v0-pending",
+  "transit": "transit-orbs-v1"
+ },
+ "units": 40,
+ "reserve_units_used": [
+  "U40",
+  "U41",
+  "U46",
+  "U47",
+  "U48"
+ ],
+ "evaluated_pairs": 225,
+ "passing_pairs": 200,
+ "insufficient_pairs_not_counted": 25,
+ "insufficient_units": [
+  "U00",
+  "U13",
+  "U37",
+  "U38",
+  "U39"
+ ],
+ "contradictions_by_class": {
+  "C1": 0,
+  "C2": 0,
+  "C3": 0,
+  "C4": 0,
+  "C5": 0,
+  "C6": 0
+ },
+ "contradicting_pairs": 0,
+ "failures": [],
+ "negative_pairs_caught": {
+  "C1": true,
+  "C2": true,
+  "C3": true,
+  "C4": true,
+  "C5": true,
+  "C6": true
+ },
+ "replay_mismatched_units": 0,
+ "by_tier": {
+  "exact": {
+   "units": 18,
+   "ready": 16,
+   "insufficient": 2
+  },
+  "approx": {
+   "units": 12,
+   "ready": 12,
+   "insufficient": 0
+  },
+  "date_only": {
+   "units": 15,
+   "ready": 12,
+   "insufficient": 3
+  }
+ },
+ "undesigned_insufficient_units": [
+  "U00",
+  "U13",
+  "U37"
+ ],
+ "undesigned_insufficient_rate": 0.0789,
+ "sky_event_units": [
+  "U01",
+  "U02",
+  "U03",
+  "U05",
+  "U06",
+  "U07",
+  "U08",
+  "U09",
+  "U10",
+  "U11",
+  "U12",
+  "U14",
+  "U17",
+  "U18",
+  "U20",
+  "U21",
+  "U22",
+  "U23",
+  "U24",
+  "U25",
+  "U26",
+  "U27",
+  "U28",
+  "U29",
+  "U30",
+  "U31",
+  "U32",
+  "U33",
+  "U34",
+  "U35",
+  "U36",
+  "U40",
+  "U46",
+  "U47",
+  "U48"
+ ],
+ "sky_event_non_exact_units": [
+  "U17",
+  "U18",
+  "U20",
+  "U21",
+  "U22",
+  "U23",
+  "U24",
+  "U25",
+  "U26",
+  "U27",
+  "U28",
+  "U29",
+  "U30",
+  "U31",
+  "U32",
+  "U33",
+  "U34",
+  "U35",
+  "U36",
+  "U46",
+  "U47",
+  "U48"
+ ],
+ "version_change_units_checked": [
+  "U00",
+  "U01"
+ ],
+ "manifest_structure": {
+  "signs_min_3_each": true,
+  "weeks_crossing_month_or_year": 10,
+  "crossing_year_week": true,
+  "cusp_date_only_units": 3,
+  "designed_insufficient_units": 2,
+  "ok": true
+ },
+ "checks": {
+  "passing_pairs_at_least_200": true,
+  "no_contradicting_pair": true,
+  "all_six_negative_pairs_caught": true,
+  "no_replay_mismatch": true,
+  "undesigned_insufficient_rate_within_10_percent": true,
+  "sky_event_units_at_least_6": true,
+  "sky_event_non_exact_units_at_least_2": true,
+  "version_change_units_at_least_2_all_ok": true,
+  "manifest_coverage": true
+ },
+ "all_checks_pass": true,
+ "not_covered": [
+  "variety_exception pairs: not modelled at factor level; 0 excluded, none counted",
+  "eligibility comes from the planner methods the Daily plans with; the served Daily path (renderer, fallback, stored revisions) is not compared",
+  "version change is one synthetic week_catalog_version string, not a real content release",
+  "no statistical bound is claimed from these pairs (matrix 4)"
+ ]
+}
