@@ -15950,6 +15950,12 @@
    "digest": "defd57c48fa0f08932b9c94b0f2f6dfdf9769da1ae1904e8bfb6e461676c0576"
   },
   {
+   "id": "web.chip.situation.in_school",
+   "category": "reading",
+   "text": "Đang đi học",
+   "status": "pending"
+  },
+  {
    "id": "web.chip.situation.clear",
    "category": "reading",
    "text": "Bỏ chọn",
@@ -16224,6 +16230,24 @@
    "approver": "codex",
    "date": "2026-12-08",
    "digest": "784c4852c21abe46ff9c2950b292423ccf6b2a39aada3378f7587c2fa2093e16"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.14.headline",
+   "category": "reading",
+   "text": "Khi bản nháp bài nhóm đủ ý mà chưa gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.14.scene",
+   "category": "reading",
+   "text": "Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.perfect-before-start.14.action",
+   "category": "reading",
+   "text": "Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần.",
+   "status": "pending"
   },
   {
    "id": "daily.bundle.defend-old-choice.13.headline",
@@ -16817,6 +16841,24 @@
    "id": "daily.bundle.too-many-open-loops.13.action",
    "category": "reading",
    "text": "Chọn một việc dở cần xong hôm nay, ghi vào ghi chú, gác các việc còn lại tới sau ca.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.too-many-open-loops.14.headline",
+   "category": "reading",
+   "text": "Khi bài tập dở nhiều trước tuần thi.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.too-many-open-loops.14.scene",
+   "category": "reading",
+   "text": "Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.too-many-open-loops.14.action",
+   "category": "reading",
+   "text": "Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau.",
    "status": "pending"
   },
   {

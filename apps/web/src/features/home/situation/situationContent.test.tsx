@@ -130,8 +130,11 @@ describe("#1122 AC2: what each chip option shows", () => {
     expect(seen.join(" ")).not.toMatch(/đi học/i);
     expect(SITUATIONS.some((option) => /đi học|in_school|student/i.test(`${option.label} ${option.value}`))).toBe(false);
     // The only approved sentence "Mình đang đi học" belongs to the opener feature, a different place.
-    expect(byId.has("web.chip.situation.in_school")).toBe(false);
-    // The draft for the missing option stays a draft: pending, and none of its sentences is wired.
+    // #1122 AC2: the label is imported as pending, with no approval record, and no option in code uses it.
+    const inSchool = byId.get("web.chip.situation.in_school") as Record<string, unknown> | undefined;
+    expect(inSchool?.status).toBe("pending");
+    expect(inSchool?.approver ?? inSchool?.date ?? inSchool?.digest).toBeUndefined();
+    // The draft for the missing option is imported as pending, and none of its sentences is wired.
     const draft = JSON.parse(
       readFileSync(join(root, "docs/content/2026-12-12-situation-chip-study-draft.json"), "utf8"),
     ) as {
@@ -144,7 +147,12 @@ describe("#1122 AC2: what each chip option shows", () => {
     for (const bundle of draft.bundles) {
       expect(bundle.status).toBe("pending");
       expect(allBundles).not.toContain(bundle.id);
-      expect(byId.has(`${bundle.id}.headline`)).toBe(false);
+      for (const part of ["headline", "scene", "action"]) {
+        const entry = byId.get(`${bundle.id}.${part}`) as Record<string, unknown> | undefined;
+        expect(entry?.status, `${bundle.id}.${part}`).toBe("pending");
+        expect(entry?.approver ?? entry?.date ?? entry?.digest, `${bundle.id}.${part}`).toBeUndefined();
+      }
+      expect(Object.values(SITUATION_STORIES).flat().map((story) => story.bundle)).not.toContain(bundle.id);
       expect(seen).not.toContain(bundle.headline.text);
     }
   });
