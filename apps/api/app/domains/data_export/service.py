@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.domains.accounts.tables import AccountDeviceRow, AccountRow
@@ -57,7 +57,7 @@ from app.domains.data_export.models import (
 from app.domains.experiments.postgres import _payload_context as experiment_context
 from app.domains.experiments.tables import DailyExperimentRow
 from app.domains.guest.errors import GuestExpired
-from app.domains.guest.tables import ConsentRow, GuestSessionRow
+from app.domains.guest.tables import MONEY_CONSENT_PURPOSE, ConsentRow, GuestSessionRow
 from app.domains.history.postgres import unavailable_daily
 from app.domains.history.tables import HistoryRetentionPolicyRow
 from app.domains.human_tarot.models import HumanTarotExportItem
@@ -360,7 +360,15 @@ class DataExportService:
         rows = await self._rows(
             session,
             select(ConsentRow)
-            .where(ConsentRow.guest_id == guest_id)
+            .where(
+                ConsentRow.guest_id == guest_id,
+                # A withdrawn money generation is evidence kept only until its purge (#935
+                # AC3/AC6): an export made after the withdrawal does not list it.
+                or_(
+                    ConsentRow.purpose != MONEY_CONSENT_PURPOSE,
+                    ConsentRow.revoked_at.is_(None),
+                ),
+            )
             .order_by(ConsentRow.accepted_at.desc(), ConsentRow.id),
             "consents",
             truncated,

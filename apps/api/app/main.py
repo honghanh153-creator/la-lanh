@@ -47,6 +47,7 @@ from app.domains.identity.service import OwnerIdentityService
 from app.domains.la_chung.service import LaChungService
 from app.domains.matching.postgres import PostgresMatchingRepository
 from app.domains.matching.service import MatchingService
+from app.domains.money_consent import MoneyConsentService, PostgresMoneyConsentRepository
 from app.domains.month_answer.saved import PostgresSavedMonthAnswers
 from app.domains.mood.postgres import PostgresMoodRepository
 from app.domains.mood.service import MoodService
@@ -188,6 +189,13 @@ def create_app(
             additional_consents=frozenset({("tarot-reflection-v1", "tarot_reflection")}),
             ttl=timedelta(days=resolved_settings.guest_ttl_days),
             replay_window=timedelta(minutes=resolved_settings.guest_replay_minutes),
+        )
+        # #935: the money consent. Always built so the money API (#711) can ask it; with the
+        # switch off or no approved version it answers "no generation" and routes answer 404.
+        app.state.money_consent = MoneyConsentService(
+            PostgresMoneyConsentRepository(database.sessions),
+            enabled=resolved_settings.money_consent_enabled,
+            version=resolved_settings.money_consent_version,
         )
         app.state.owner_identity_service = OwnerIdentityService(
             database.sessions,
