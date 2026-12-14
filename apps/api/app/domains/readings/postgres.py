@@ -13,7 +13,7 @@ from app.domains.astro.models import Tradition
 from app.domains.birth.errors import BirthProfileChanged
 from app.domains.birth.tables import BirthProfileRow, ChartSnapshotRow
 from app.domains.guest.models import GuestState
-from app.domains.guest.tables import GuestSessionRow
+from app.domains.guest.tables import MONEY_CONSENT_PURPOSE, ConsentRow, GuestSessionRow
 from app.domains.history.postgres import (
     PRODUCT_TIMEZONE,
     expired_history,
@@ -35,7 +35,7 @@ from app.domains.readings.models import (
     canonical_generation_key,
     canonical_reading_revision_key,
 )
-from app.domains.readings.money_lens import MoneyIdentity
+from app.domains.readings.money_lens import MoneyIdentity, MoneyLensRefused, MoneyRefusal
 from app.domains.readings.repository import MoneyReadingStored
 from app.domains.readings.tables import (
     ReadingGenerationAttemptRow,
@@ -209,6 +209,7 @@ class PostgresReadingRepository:
         revision: ReadingRevisionRecord,
         projection: ReadingProjectionRecord,
         identities: tuple[MoneyIdentity, ...],
+        generation: UUID,
     ) -> MoneyReadingStored:
         """Money lens storage (#709 section 4): one guest-locked transaction.
 
@@ -216,6 +217,11 @@ class PostgresReadingRepository:
         stored plan and the first revision of that plan (what the user saw), and only when none
         exists writes plan, revision and projection under the first (write) key. The lock does
         not depend on any key, sub-story or content version, so two requests never both create.
+
+        The consent withdrawal takes the same lock. After taking it this checks again that
+        ``generation`` is still a live money consent of this owner, so a withdrawal that
+        committed while the request was in flight leaves no row behind, and one that commits
+        afterwards deletes what this wrote (#935 AC3 fence, AC4).
         """
 
         if not identities or plan.chart_snapshot_id is None:
@@ -224,6 +230,16 @@ class PostgresReadingRepository:
             await session.scalar(
                 select(GuestSessionRow).where(GuestSessionRow.id == plan.guest_id).with_for_update()
             )
+            live = await session.scalar(
+                select(ConsentRow.id).where(
+                    ConsentRow.id == generation,
+                    ConsentRow.guest_id == plan.guest_id,
+                    ConsentRow.purpose == MONEY_CONSENT_PURPOSE,
+                    ConsentRow.revoked_at.is_(None),
+                )
+            )
+            if live is None:
+                raise MoneyLensRefused(MoneyRefusal.CONSENT_MISSING)
             await _require_profile(session, plan.guest_id, plan.profile_id)
             current_revision = await session.scalar(
                 select(BirthProfileRow.updated_at).where(

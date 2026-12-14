@@ -389,6 +389,7 @@ class ReadingApplicationService:
         )
         write = identities[0]
         stored = await repository.save_or_replay_money_reading(
+            generation=authorization.generation,
             plan=ReadingPlanRecord(
                 id=uuid4(),
                 guest_id=guest_id,

@@ -12,7 +12,7 @@ The row ``id`` is the generation ``E`` (decision #709, section 6). The rules thi
 """
 
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Any, Protocol, cast
 from uuid import UUID
 
 from sqlalchemy import select, update
@@ -25,9 +25,20 @@ from app.domains.guest.models import GuestState
 from app.domains.guest.tables import MONEY_CONSENT_PURPOSE, ConsentRow, GuestSessionRow
 
 
+class MoneyDataEraser(Protocol):
+    """Deletes the money lens data of one owner inside the caller's transaction."""
+
+    async def erase(self, session: AsyncSession, guest_id: UUID) -> int: ...
+
+
 class PostgresMoneyConsentRepository:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        eraser: MoneyDataEraser | None = None,
+    ) -> None:
         self._sessions = sessions
+        self._eraser = eraser
 
     async def accept(self, guest_id: UUID, version: str, now: datetime) -> UUID:
         """The generation of this acceptance; the same one again for a retry of the same version."""
@@ -75,7 +86,13 @@ class PostgresMoneyConsentRepository:
             return await _live(session, guest_id, version)
 
     async def withdraw(self, guest_id: UUID, now: datetime) -> int:
-        """End every generation not yet ended; how many were ended."""
+        """End every generation not yet ended and delete the owner's money data; how many ended.
+
+        The deletion runs in the same locked transaction (#935 AC4): a withdrawal that returns
+        has already removed the data, a failure rolls both back, and a retry runs the same
+        deletion again over nothing. It runs even when no generation was live (a retry after a
+        partial earlier failure, or a version change), so nothing is left behind.
+        """
 
         async with self._sessions() as session, session.begin():
             # Same lock as accept and as the rewrite execution: once this commits, nobody reads
@@ -92,7 +109,10 @@ class PostgresMoneyConsentRepository:
                 )
                 .values(revoked_at=now)
             )
-            return int(cast(CursorResult[Any], result).rowcount or 0)
+            ended = int(cast(CursorResult[Any], result).rowcount or 0)
+            if self._eraser is not None:
+                await self._eraser.erase(session, guest_id)
+            return ended
 
 
 async def _lock_active_guest(session: AsyncSession, guest_id: UUID, now: datetime) -> None:

@@ -54,6 +54,7 @@ from app.domains.mood.service import MoodService
 from app.domains.radar.service import RadarService
 from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_rotation import derive_variety_key
+from app.domains.readings.money_erasure import PostgresMoneyDataEraser
 from app.domains.readings.postgres import PostgresReadingRepository
 from app.domains.readings.repository import ReadingRepository
 from app.domains.readings.week_note import WeekNoteService
@@ -193,7 +194,7 @@ def create_app(
         # #935: the money consent. Always built so the money API (#711) can ask it; with the
         # switch off or no approved version it answers "no generation" and routes answer 404.
         app.state.money_consent = MoneyConsentService(
-            PostgresMoneyConsentRepository(database.sessions),
+            PostgresMoneyConsentRepository(database.sessions, PostgresMoneyDataEraser(envelope)),
             enabled=resolved_settings.money_consent_enabled,
             version=resolved_settings.money_consent_version,
         )

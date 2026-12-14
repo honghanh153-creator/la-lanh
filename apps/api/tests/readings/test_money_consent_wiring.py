@@ -188,13 +188,16 @@ def test_withdraw_refuses_the_next_request_and_writes_nothing(
     client, headers, db = on
     _accept(client, headers)
     assert _money(client, headers).status_code == 200
-    before = _counts(db)
+    with_money = _counts(db)
     _withdraw(client, headers)
+    # The money rows are deleted with the withdrawal (#935 AC4); the ordinary Daily stays.
+    after = _counts(db)
+    assert all(after[t] == with_money[t] - 1 for t in TABLES)
     _no_row(_money(client, headers), "MONEY_LENS_CONSENT_MISSING")
-    assert _counts(db) == before
+    assert _counts(db) == after
     # A withdrawn reading is not replayed to a person who no longer consents.
     _no_row(_money(client, headers), "MONEY_LENS_CONSENT_MISSING")
-    assert _counts(db) == before
+    assert _counts(db) == after
 
 
 def test_accepting_again_is_a_new_generation_and_a_new_identity_not_a_replay(
@@ -211,18 +214,16 @@ def test_accepting_again_is_a_new_generation_and_a_new_identity_not_a_replay(
     second = _money(client, headers)
     assert second.status_code == 200, second.text
     # Decision #709 sections 4 and 6: the new consent is a new lens/scope, the old reading is not
-    # revived. The old rows stay until the deletion work of #935 AC4 (not done here).
+    # revived, and the withdrawal already deleted the old rows (#935 AC4).
     assert second.json()["scope_key"] != first["scope_key"]
     assert second.json()["active"]["revision_id"] != first["active"]["revision_id"]
-    # Exactly one new plan, revision and projection: the money reading of the new generation.
-    assert {t: _counts(db)[t] - first_rows[t] for t in TABLES} == dict.fromkeys(TABLES, 1)
+    # The old money rows are gone and exactly one new money reading exists.
+    assert _counts(db) == first_rows
     variants = {row[0] for row in _projections(db)}
     ring = MoneyKeyRing.parse(KEYS)
-    owner, profile = _projections(db)[0][2:]
-    assert {
-        ring.lens_variant(ring.write_key, UUID(owner), UUID(profile), gen_1),
-        ring.lens_variant(ring.write_key, UUID(owner), UUID(profile), gen_2),
-    } <= variants
+    owner, profile = _projections(db)[-1][2:]
+    assert ring.lens_variant(ring.write_key, UUID(owner), UUID(profile), gen_2) in variants
+    assert ring.lens_variant(ring.write_key, UUID(owner), UUID(profile), gen_1) not in variants
 
 
 def test_a_new_version_without_a_new_acceptance_gets_no_reading(

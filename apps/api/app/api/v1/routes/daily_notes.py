@@ -474,6 +474,9 @@ async def _project_money_context(
         )
         await _daily_service(request).assert_current_birth_source(snapshot)
         return projection
+    except MoneyLensRefused as refused:
+        # The consent was withdrawn while this request was in flight; nothing was written.
+        return _reading_problem(403, refused.refusal.value)
     except BirthDomainError as error:
         return _problem(error)
     except ReadingContentRejected:

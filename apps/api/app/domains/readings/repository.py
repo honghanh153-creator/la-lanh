@@ -30,6 +30,10 @@ class MoneyReadingRepository(Protocol):
 
     ``identities`` holds the keyed identities under every accepted key, write key first. A
     repository that cannot do this atomically must not claim to implement it.
+
+    ``generation`` is the consent generation the request was authorised with. Inside the owner
+    locked transaction the repository checks again that it is still live and otherwise raises
+    ``MoneyLensRefused(CONSENT_MISSING)`` writing nothing (#935 AC3, the fence at the commit).
     """
 
     async def save_or_replay_money_reading(
@@ -39,6 +43,7 @@ class MoneyReadingRepository(Protocol):
         revision: ReadingRevisionRecord,
         projection: ReadingProjectionRecord,
         identities: tuple[MoneyIdentity, ...],
+        generation: UUID,
     ) -> MoneyReadingStored: ...
 
 
