@@ -23,6 +23,7 @@ from app.domains.readings.models import ReadingPlan, ReadingPurpose
 from app.domains.readings.planner import ReadingPlanner
 from app.domains.readings.week_consistency import DayView, contradictions
 from app.domains.readings.week_note import (
+    WEEK_RULES_VERSION,
     FactorKey,
     FactorKind,
     Tone,
@@ -33,6 +34,7 @@ from app.domains.readings.week_note import (
     WeekPrecision,
     WeekState,
     current_versions,
+    planner_rules_of,
 )
 from scripts import week_matrix_served as served
 from scripts.week_matrix import MANIFEST_PATH
@@ -82,9 +84,9 @@ def test_no_class_but_c4_fails_against_the_served_daily(report: dict[str, object
 def test_the_c4_findings_are_exactly_the_date_only_rules_version(
     report: dict[str, object],
 ) -> None:
-    """Diagnosis, not an excuse: every C4 pair is a date-only day whose Daily is served under
-    ``factor-planner-v2`` while the week names ``factor-planner-v3`` (the Daily's rules for a
-    note whose situation and transit are chosen together). Passes trivially once none is left."""
+    """Guard on the diagnosis: if a C4 pair ever returns, it must be a date-only day (the Daily
+    served under ``factor-planner-v2``, no ``daily_selection``), never an exact or approx one.
+    Passes trivially while none is left; the week names the planner rules by precision."""
 
     failures = report["failures"]
     assert isinstance(failures, list)
@@ -97,7 +99,8 @@ def test_the_c4_findings_are_exactly_the_date_only_rules_version(
 
 
 def test_every_ready_pair_passes_against_the_served_daily(report: dict[str, object]) -> None:
-    # RED while the finding above exists (contract section 6, C4). Do not skip or loosen it.
+    # The measure against the Daily the user is actually served (contract section 6). Do not skip
+    # or loosen it.
     assert report["contradicting_pairs"] == 0, report["failures"][:3]  # type: ignore[index]
     assert report["ready_unit_pairs_passing_against_served_daily"] == 200
 
@@ -116,7 +119,7 @@ def _week(precision: WeekPrecision = WeekPrecision.EXACT) -> WeekNote:
         state=WeekState.READY,
         content=WeekContent("h", "s", (WeekClaim(REF, "Câu thử nghiệm."),)),
         factors=(factor,),
-        versions=current_versions(),
+        versions=current_versions(precision=precision),
         chart_snapshot_id=UUID(int=1),
         fallback_used=False,
     )
@@ -129,7 +132,7 @@ def _view(plan: ReadingPlan, week: WeekNote, *, renderer: str, houses: bool) -> 
         factors=frozenset({FactorKey(REF, FactorKind.SKY, Tone.TENSE)}),
         versions=replace(
             current_versions(),
-            rules=f"week-rules-v2+{plan.rules_version}",
+            rules=f"{WEEK_RULES_VERSION}+{plan.rules_version}",
             knowledge=plan.knowledge_version,
             renderer=renderer,
         ),
@@ -146,12 +149,17 @@ def test_the_served_check_can_see_a_version_a_house_and_a_precision_mismatch() -
     universe = frozenset({REF})
     week = _week(WeekPrecision.DATE_ONLY)
     ok = _view(plan, week, renderer=current_versions().renderer, houses=False)
-    # The week's planner label is not the label this plan was served under: C4 is caught.
-    assert contradictions(week, ok, universe) == ("C4",)
-    in_step = replace(
-        week, versions=replace(week.versions, rules=f"week-rules-v2+{plan.rules_version}")
-    )
+    # The week of this precision names the planner label this plan was served under.
+    in_step = week
     assert contradictions(in_step, ok, universe) == ()
+    # The old label (the week named v3 for every precision) is a different one: C4 is caught.
+    stale = replace(
+        week,
+        versions=replace(
+            week.versions, rules=f"{WEEK_RULES_VERSION}+{planner_rules_of(WeekPrecision.EXACT)}"
+        ),
+    )
+    assert contradictions(stale, ok, universe) == ("C4",)
     # A house shown to a date-only reader (C3), and another version of the renderer (C4).
     assert "C3" in contradictions(
         in_step, _view(plan, week, renderer=current_versions().renderer, houses=True), universe
