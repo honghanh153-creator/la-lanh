@@ -82,6 +82,7 @@ async function mockApi(page: Page, profile: Profile) {
       case "GET /v1/month/status": return json({ available: false, month: "2026-09", presets: [] });
       case "GET /v1/birth-profile/supplement": return json({ profile_id: "profile-test", profile_level: 1, ...profile.supplement });
       case "GET /v1/insights/overview": return json(overview(profile.precision));
+      case "GET /v1/week-note": return json({ type: "about:blank", title: "x", status: 404, code: "WEEK_NOTE_NOT_AVAILABLE" }, 404);
       default:
         unmocked.push(key);
         return json({ code: "E2E_UNMOCKED", path: key }, 503);

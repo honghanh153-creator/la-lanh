@@ -241,6 +241,21 @@ describe("ReadingDetailPage", () => {
     expect(screen.queryByRole("button", { name: /bắt buộc|tiếp tục/i })).not.toBeInTheDocument();
   });
 
+  // #1117 AC3 negative control: a non-exact time must never show house/aspect claims, even if the API says houses are available.
+  it.each([
+    ["approximate", "/insights/overview?tradition=western"],
+    ["unknown", "/insights/overview?tradition=western"],
+    ["approximate", "/insights/moon-sign?tradition=western"],
+    ["unknown", "/insights/moon-sign?tradition=western"],
+  ])("never shows house and aspect lines for %s time even when houses_available is true (%s, #1117 AC3)", async (precision, path) => {
+    const base = await vi.mocked(getInsightOverview).getMockImplementation()?.({ tradition: "western" } as never);
+    vi.mocked(getInsightOverview).mockResolvedValue({ ...base!, time_precision: precision, houses_available: true } as never);
+    renderPage(path);
+
+    expect(await screen.findByText(base!.reading!.claims[0].meaning)).toBeInTheDocument();
+    expect(screen.queryByText(/nhà và góc chiếu/)).not.toBeInTheDocument();
+  });
+
   it("keeps the retry on a single claim page when the chart fails", async () => {
     vi.mocked(getBirthSupplement).mockRejectedValue(new Error("offline"));
     vi.mocked(getInsightOverview).mockRejectedValue(new Error("offline"));
