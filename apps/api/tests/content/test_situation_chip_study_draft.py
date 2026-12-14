@@ -1,10 +1,10 @@
-"""Chip "Đang đi học" draft (#1122, parent #706): reviewable corpus, not yet in the registry.
+"""Chip "Đang đi học" draft (#1122, parent #706): reviewable corpus, imported as pending.
 
-The draft lives in ``docs/content/2026-12-12-situation-chip-study-draft.json`` because the
-registry is held by another open batch (PR #1145) and because the chip has no "Đang đi học" option
-in code. Everything is ``pending``; nothing here is served. The checks reuse the Daily field gates
-the registry bundles pass, so an import later needs no rewording. Scenes describe a situation
-("Khi ..."), never the reader's school, marks, money or what already happened.
+The draft lives in ``docs/content/2026-12-12-situation-chip-study-draft.json``; its 7 entries are in
+the registry as ``pending`` and the chip has no "Đang đi học" option in code.
+Nothing here is served. The checks reuse the Daily field gates the registry bundles pass.
+Scenes describe a situation ("Khi ..."), never the reader's school, marks, money or
+what already happened.
 """
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ from app.domains.content.copy_approval import (
 )
 from app.domains.content.learn_red_lines import red_line_hits
 from app.domains.content_rewrite.gates import _fold
-from app.domains.readings import action_tags
 from app.domains.readings.lighter_action import ACTION_SHAPES
 from tests.content.test_daily_variants import (
     ISSUES,
@@ -199,46 +198,44 @@ def test_guard_rejects_each_class_of_bad_copy() -> None:
     assert _guard_problems(_all_texts(base)) == []
 
 
-def test_draft_does_not_duplicate_ids_or_sentences_in_the_registry() -> None:
+def test_draft_is_in_the_registry_once_and_nowhere_else() -> None:
+    """The registry holds each draft id once; no other id carries the same sentence."""
+
     registry = load_registry()
-    texts = {_fold(entry.text) for entry in registry.values()}
     seen: set[str] = set()
     for bundle in BUNDLES:
         for part in PARTS:
             item = bundle[part]
-            assert item["id"] not in registry and item["id"] not in seen, item["id"]
-            assert _fold(item["text"]) not in texts, item["text"]
-            assert _fold(item["text"]) not in seen, item["text"]
+            assert item["id"] in registry and item["id"] not in seen, item["id"]
+            twins = [e.id for e in registry.values() if _fold(e.text) == _fold(item["text"])]
+            assert twins == [item["id"]], twins
             seen.add(item["id"])
-            seen.add(_fold(item["text"]))
-    # The label is new to the chip; the other approved "đang đi học" sentence belongs to the
-    # opener feature (a different place and meaning), so the id must be free in the registry.
-    assert LABEL["id"] not in registry
+    # The label is new to the chip; the approved "đang đi học" opener sentence is another place.
+    assert LABEL["id"] in registry
+    assert [e.id for e in registry.values() if _fold(e.text) == _fold(LABEL["text"])] == [
+        LABEL["id"]
+    ]
 
 
-def test_draft_joined_to_the_registry_is_a_valid_pending_registry() -> None:
-    """Copy lint, shape and whole-bundle completeness hold once the draft is imported."""
+def test_draft_in_the_registry_is_a_valid_pending_registry() -> None:
+    """Copy lint, shape and whole-bundle completeness hold with the draft imported."""
 
     registry = load_registry()
-    registry[LABEL["id"]] = CopyEntry(LABEL["id"], "reading", LABEL["text"], "pending")
+    assert registry[LABEL["id"]] == CopyEntry(LABEL["id"], "reading", LABEL["text"], "pending")
     for bundle in BUNDLES:
         for entry in _entries(bundle):
-            registry[entry.id] = entry
+            assert registry[entry.id] == entry
     assert registry_problems(registry) == []
 
 
-def test_draft_is_not_wired_into_any_caller() -> None:
-    """Catalog and caller check: no tag, no served bundle, no approved copy for a draft sentence."""
+def test_draft_is_not_served_by_any_caller() -> None:
+    """Pending is not approved: no served bundle and no approved copy for a draft sentence."""
 
-    tags = action_tags.normal_tags()
     for bundle in BUNDLES:
-        assert bundle["action"]["id"] not in tags
         texts = tuple(bundle[part]["text"] for part in PARTS)
         assert texts not in approved_bundles(bundle["issue"])
         assert all(copy_approval.approved_copy(bundle[part]["id"]) is None for part in PARTS)
     assert copy_approval.approved_copy(LABEL["id"]) is None
-    registry_text = copy_approval.REGISTRY_PATH.read_text(encoding="utf-8")
-    assert "web.chip.situation.in_school" not in registry_text
 
 
 def test_reading_table_matches_the_json_draft() -> None:

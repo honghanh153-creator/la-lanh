@@ -2,7 +2,7 @@
   "version": "situation-chip-study-draft/v1",
   "issue": "#1122",
   "status": "pending",
-  "note": "Bản nháp nội dung cho lựa chọn \"Đang đi học\" của chip \"Mình đang…\" (#706). Chưa vào copy_registry.json (PR #1145 đang giữ file đó), chưa có trong code của chip, cờ chip vẫn tắt. Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
+  "note": "Bản nháp nội dung cho lựa chọn \"Đang đi học\" của chip \"Mình đang…\" (#706). Đã vào copy_registry.json ở trạng thái pending (13.12, #1122), chờ Codex duyệt chữ; chưa có trong code của chip, cờ chip vẫn tắt. Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
   "label": {
     "id": "web.chip.situation.in_school",
     "text": "Đang đi học",
