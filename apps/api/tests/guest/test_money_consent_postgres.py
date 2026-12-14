@@ -97,11 +97,11 @@ def _together(*calls: Callable[[], Any]) -> list[Any]:
 
 
 class Guest:
-    """One synthetic guest with its own cookie jar, so rounds never share an owner."""
+    """One synthetic guest. All guests share the app's one client (and its one event loop, which
+    the database engine is bound to), so each keeps its own session cookie and sends it by hand."""
 
     def __init__(self, app_client: TestClient) -> None:
-        self.http = TestClient(app_client.app, base_url=ORIGIN)
-        self.http.__enter__()
+        self.http = app_client
         response = self.http.post(
             "/v1/guest-sessions",
             json={
@@ -112,12 +112,14 @@ class Guest:
         )
         assert response.status_code == 200, response.text
         self.csrf = str(response.json()["csrf_token"])
-        self.headers = {"Origin": ORIGIN, "X-CSRF-Token": self.csrf}
+        cookie = "; ".join(f"{name}={value}" for name, value in self.http.cookies.items())
+        self.http.cookies.clear()
+        self.headers = {"Origin": ORIGIN, "X-CSRF-Token": self.csrf, "Cookie": cookie}
         self._app_client = app_client
         self._gid: UUID = app_client.portal.call(self._lookup)  # type: ignore[union-attr]
 
     def close(self) -> None:
-        self.http.__exit__(None, None, None)
+        self.http.cookies.clear()
 
     def accept(self, version: str = V1) -> Any:
         return self.http.post(PATH, headers=self.headers, json={"consent_version": version})
@@ -126,7 +128,7 @@ class Guest:
         return self.http.delete(PATH, headers=self.headers)
 
     def status(self) -> Any:
-        return self.http.get(PATH)
+        return self.http.get(PATH, headers={"Cookie": self.headers["Cookie"]})
 
     def rows(self) -> list[tuple[UUID, str, datetime | None]]:
         """Every money row of this guest, oldest first: (id, version, revoked_at)."""
