@@ -354,10 +354,13 @@ def test_light_sentences_are_not_wired_into_any_caller() -> None:
         assert bundle["light"]["id"] not in light_ids
         assert bundle["light"]["id"] not in load_registry()
         assert bundle["light"]["id"] not in action_tags.normal_tags()
+        # The light sentence stays unserved (no slot, no registry entry). The three normal lines
+        # are approved by Codex (2026-12-14) and serve only as one whole bundle.
+        assert copy_approval.approved_copy(bundle["light"]["id"]) is None
         for part in PARTS:
-            assert copy_approval.approved_copy(bundle[part]["id"]) is None
+            assert copy_approval.approved_copy(bundle[part]["id"]) == bundle[part]["text"]
         texts = tuple(bundle[part]["text"] for part in PARTS)
-        assert texts not in approved_bundles(bundle["issue"])
+        assert texts in approved_bundles(bundle["issue"])
 
 
 def test_reading_table_matches_the_json_draft() -> None:
