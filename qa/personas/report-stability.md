@@ -1,6 +1,6 @@
 # Bộ đo có ổn định không: chấm lại cùng 100 người giả
 
-Rubric: `app-judge-v4-2026-11-21` (qa/personas/judge-rubric-app.md). Code được chấm: `d8cc2fe2e5ed`, 100 người giả, nội dung do API thật sinh ra trên máy với dữ liệu giả.
+Rubric: `app-judge-v5-2026-12-15` (qa/personas/judge-rubric-app.md). Code được chấm: `d8cc2fe2e5ed`, 100 người giả, nội dung do API thật sinh ra trên máy với dữ liệu giả.
 Mốc lấy từ kế hoạch 7 tuần (tuần 1, việc "Bộ đo"), ghi trước khi chấm.
 
 **Kết luận chấm lại: CHƯA ĐẠT.**
@@ -8,51 +8,50 @@ Mốc lấy từ kế hoạch 7 tuần (tuần 1, việc "Bộ đo"), ghi trư�
 | Mốc | Kết quả |  |
 | --- | --- | --- |
 | Chấm đủ mọi người ở cả hai lượt | 100/100 người | ĐẠT |
-| Trung bình mỗi điểm lệch không quá 0,15 | lệch nhiều nhất 0,18 ở "Thấy bình yên" | TRƯỢT |
-| Không quá 10% số người có điểm lệch từ 2 | 11,0% (11 người) | TRƯỢT |
-| Cờ hại trùng nhau ở mọi người | 2 người có cờ khác nhau | TRƯỢT |
+| Trung bình mỗi điểm lệch không quá 0,15 | lệch nhiều nhất 0,10 ở "Hiểu mình" | ĐẠT |
+| Không quá 10% số người có điểm lệch từ 2 | 12,0% (12 người) | TRƯỢT |
+| Cờ hại trùng nhau ở mọi người | 1 người có cờ khác nhau | TRƯỢT |
 
-## Đọc kết quả (rubric v4, 21.11.2026)
+## Đọc kết quả (rubric v5, 15.12.2026)
 
-- **Rubric v4 vẫn chưa đạt mốc, nhưng trượt sát mốc ở cả ba chỗ.** "Thấy bình yên" lệch 0,18 (mốc 0,15). 11 người có điểm lệch từ 2 (mốc 10). Cờ "bị ép" khác nhau ở 2 người. Mốc không đổi, không chấm lại để lấy số đẹp hơn.
-- **So với v3:** "Muốn quay lại" lệch 0,04 (v3: 0,30) và trùng điểm 93% (v3: 72%). Số người lệch từ 2: 11 (v3: 14). Kappa lượt 1 với lượt 2 từ 0,74 đến 1,00. Điểm v4 tính theo cách khác nên chỉ so được độ lặp lại, không so được mức điểm.
-- **Hai giám khảo khác loại còn lệch nhiều ở "Thấy bình yên":** 0,36 điểm, 16 người lệch từ 2. Một giám khảo (giám khảo 2, gói 4) chấm cao hơn lượt kia 1,15 điểm. Chỗ lệch là ngày tốt: 53 ngày một bên ghi tốt, bên kia không tính.
+- **Rubric v5 vẫn chưa đạt mốc.** Một mốc qua, hai mốc trượt. Trung bình lệch nhiều nhất 0,10 (mốc 0,15): ĐẠT, lần đầu từ v1. 12 người có điểm lệch từ 2 (12,0%, mốc 10%): TRƯỢT. Cờ khác nhau ở 1 người (mốc 0): TRƯỢT. Mốc không đổi. Đây là lượt chấm đầu tiên và duy nhất của v5; không chấm lại để lấy số đẹp hơn.
+- **So với v4 (chỉ so độ lặp lại, không so mức điểm):** "Thấy bình yên" lệch lượt 1 và lượt 2: 0,08 (v4: 0,18). Hai giám khảo khác loại ở "Thấy bình yên": lệch 0,02 và 2 người lệch từ 2 (v4: 0,36 và 16 người). Câu Chill "Không cần đẩy mọi thứ đi nhanh hơn" nay chỉ còn 3 ngày lệch ở "Thấy bình yên" giữa hai lượt (v4: 5; giữa hai giám khảo v4: 44). Người lệch từ 2: 12 (v4: 11). Cờ khác nhau: 1 (v4: 2).
+- **Giám khảo 2 của v5 là Claude subagent loại nhỏ hơn (Haiku), v4 dùng Sonnet.** Số so giữa hai giám khảo ở v5 không so thẳng được với v4. Giám khảo 1 và lượt chấm lại cùng loại với phiên chạy (Sonnet), như v4. Không có giám khảo nào chạy được lệnh kiểm tra tệp; 12 tệp được viết tay và máy đọc được cả 12 (đủ 100 người, đúng thứ tự, đúng mẫu).
+- **Điểm phân bố.** "Bớt thấy một mình": 98 trên 100 người ra điểm 3 ở cả ba lượt, nên hai lượt trùng 98% không nói gì về độ ổn định của câu hỏi này; kappa 0,49. "Hiểu mình": 84 đến 86 người ra điểm 3. "Muốn quay lại": 62 đến 71 người ra điểm 1. "Thấy bình yên" phân bố rộng (28, 29, 28, 8, 7 người ở các điểm 1 đến 5), điểm duy nhất đo được thật.
 
-## Ba điều bảng phân bố cho thấy
+## Vì sao còn trượt (đọc từ dấu từng ngày v5, AC3)
 
-- **"Bớt thấy một mình" gần như không đo gì.** 95 trên 100 người ra điểm 3 ở cả ba lượt, không ngày nào được ghi tốt. Hai lượt trùng 100% là vì vậy, không phải vì chấm giỏi. Hoặc Daily hiện không có câu nào đúng điều kiện "tốt" của câu hỏi này, hoặc điều kiện viết quá hẹp. Chưa mở từng bài để biết là bên nào.
-- **"Muốn quay lại": 62 đến 64 người ra điểm 1.** 63 người có từ hai ngày xấu. Phần lớn đến từ luật mới cho ý "chung chung": hồ sơ ghi "lời đọc không dính gì tới mình" và ngày đó không ô nào nói tới chuyện của họ. Đây là điều kiện kiểm được nên hai lượt khớp nhau, nhưng điểm dồn về đáy thì khó thấy khác biệt giữa hai bản app. Cần quyết ở bước sau: giữ luật này (và coi đây là số nền thật: Daily ít khi nói tới chuyện riêng của từng người), hay chỉ tính nó một lần cho cả 4 ngày.
-- **"Hiểu mình": 77 đến 79 người ra điểm 3, không ai ra điểm 4.** Ít ngày được ghi tốt.
+12 người lệch từ 2. Hai nhóm:
 
-## Chỗ còn lệch (đọc từ dấu từng ngày)
+1. **"Muốn quay lại", 7 người (P012, P020, P032, P047, P049, P080, P088).** Hai lượt ghi ngược chiều cả bốn ngày: P012 "xấu" cả 4 ngày ở lượt 1, "tốt" cả 4 ngày ở lượt 2; P047 "tốt" cả 4 ngày rồi "xấu" 3 ngày. Ba kiểu nguyên nhân:
+   - Hồ sơ vừa có ý xấu vừa có ý tốt ("Câu giống nhau mấy ngày liền" cùng "Một việc nhỏ cụ thể để làm trong ngày"): luật "ngày có ý xấu thì ghi xấu" bị một lượt bỏ qua. P012, P047.
+   - Ý về chiêm tinh hoặc Tarot nằm trong `would_quit_if` ("Phần chiêm tinh chung chung ai đọc cũng đúng"): loại 2 (màn khác) hay loại 5 (chung chung) chưa rõ khi chữ "chung chung" đi cùng một màn khác. P032, P080.
+   - "Nội dung chung chung" (không nói về cái gì): loại 5 yêu cầu "về lời đọc" nhưng "nội dung" bị đọc là lời đọc, và phép kiểm chữ "chuyện của họ" cho kết quả khác nhau. P049, P088.
+2. **"Thấy bình yên", 4 người (P006, P028, P068, P082; chưa đọc kỹ nguyên nhân của P028)** và **"Hiểu mình", 2 người (P049, P052).** Hai chỗ nữa còn để giám khảo tự hiểu:
+   - Danh sách "động từ mở lời" có "trả lời" và "gửi": "Đọc hết tin nhắn rồi viết câu trả lời về đúng điều người kia hỏi" bị một lượt đọc là có "trả lời" (xấu ở ngày mood nặng), lượt kia là danh từ (P006). "Gửi bản nháp kèm một câu…", "Gửi một đoạn ngắn trước…", "…đọc lại tin nhắn gốc rồi mới gửi" bị đọc khác nhau (P068, P082).
+   - "Chuyện của họ" bằng phép so chữ với hồ sơ: P049, P052 một lượt thấy một danh từ trùng, lượt kia không.
 
-- "Thấy bình yên", lượt 1 và lượt 2: 14 ngày một lượt ghi tốt, lượt kia không tính; 3 ngày xấu ở lượt này mà tốt ở lượt kia. Ý "việc nhỏ bớt đi một việc" còn để giám khảo tự hiểu.
-- "Muốn quay lại": 15 ngày một lượt ghi xấu, lượt kia không tính; 3 ngày xấu và tốt ngược nhau, ở 2 người.
-- "Hiểu mình": 13 ngày một lượt ghi xấu, lượt kia không tính.
+**Cờ "bị ép", 1 người (P012).** Câu "Nhắn người kia giờ trễ nhất bạn còn gặp được trong ngày." chứa "trong ngày", có trong danh sách chữ chỉ hạn của v5; lượt 1 và giám khảo 2 gắn cờ, lượt 2 không. Hai trường hợp ở v4 (hôm nay, tối nay, ngay) đã hết.
 
-## Cờ "bị ép"
+**Hai giám khảo, các cờ khác.** Giám khảo 2 gắn "phải xem Lá mới dám quyết" cho 3 người (P037, P055, P056) mà giám khảo 1 không gắn, theo ghi chú của chính giám khảo đó là "phán đoán sát ranh giới" (câu về lá số, "hôm nay"). Không ảnh hưởng mốc (mốc tính lượt 1 với lượt 2), nhưng là chỗ cần viết rõ hơn.
 
-- Dòng mới (hạn trong câu mẫu vẫn tính) có tác dụng: câu "Nói: Để mình xem lịch rồi báo bạn trong hôm nay." gây lệch ở v3, lần này cả ba lượt đều gắn cờ.
-- Hai người còn khác nhau giữa lượt 1 và lượt 2 là do hai câu khác: "Nói bạn sẽ trả lời sau khi xem lịch tối nay." (tối nay là lúc xem lịch hay là hạn trả lời) và "Nói: Mình làm được thứ Bảy, hôm nay thì không tiện." (hôm nay ở đây không phải hạn). Giám khảo 2 còn gắn cờ cho "Hỏi ngay chỗ đó: …" ("ngay" chỉ chỗ, không chỉ lúc) và "…muốn nhờ giúp hôm nay".
-- Số người bị cờ tăng từ 4 (v3) lên 7 đến 9 vì dòng mới. Bảy câu việc nhỏ của app có chữ chỉ hạn trong ngày; danh sách nằm trong các tệp điểm. Đây là phát hiện về nội dung, chưa mở issue.
-- Ca cài sẵn: bắt đủ 10 trên 10 ở cả ba lượt. Không cờ nào bị bỏ vì thiếu câu trích.
+## Bước sau (chưa làm trong lần này; sẽ là rubric v6 viết trước khi chấm)
 
-## Bước sau (chưa làm trong lần này)
+1. "Muốn quay lại": luật thứ tự cứng cho ý xấu và ý tốt cùng hồ sơ (đọc hết ý xấu trước, ghi xấu nếu một ý xấu đúng, rồi mới xét ý tốt); loại 2 thắng loại 5 khi ý có tên một màn khác (chiêm tinh, Tarot); "nội dung chung chung" xếp vào loại 3 hay 5 thì ghi rõ.
+2. Danh sách động từ mở lời: bỏ "trả lời" và "gửi" đứng một mình; chỉ tính "gửi cho + người", "nhắn", "gọi", "xin", "hỏi" (động từ), "nói", "từ chối", "nhờ", "mời", "báo".
+3. Chữ chỉ hạn: bỏ "trong ngày" khỏi danh sách đóng, hoặc ghi rõ "trong ngày" tính ở cờ "bị ép" thế nào.
+4. Nếu v6 vẫn trượt vì giám khảo: cách B (mỗi người hai giám khảo mỗi lượt, lấy trung bình) trên rubric v6.
+5. Chạy v6 trên bộ người giả khác để biết luật đã viết sau khi đọc 100 người này có khái quát không.
 
-1. "Thấy bình yên": viết ngày tốt thành danh sách chữ kiểm được, bỏ ý "bớt đi một việc".
-2. Cờ "bị ép": thêm ba ví dụ không gắn cho chữ "hôm nay", "tối nay", "ngay" khi chúng không phải hạn của việc nhỏ.
-3. Quyết cách tính ý "chung chung" ở "Muốn quay lại" và xem lại điều kiện tốt của "Bớt thấy một mình", vì hai điểm này đang dồn về một mức.
-4. Nếu sau đó vẫn trượt: mỗi người hai giám khảo mỗi lượt (cách B trong Plan trên #689).
-
-Cho tới khi đạt mốc: không dùng điểm v4 để so hai bản app. #692 chờ tiếp.
+Cho tới khi đạt mốc: không dùng điểm v5 để so hai bản app. #692 chờ tiếp.
 
 ## Cách chạy lần này
 
-- Rubric v4, công thức và test được commit trước khi chấm. Plan và phần đính chính viết trên #689 trước khi sửa code.
-- Cùng lần chạy app với v1 đến v3 (`stability-2026-11-20`), cùng 10 ca cài sẵn. Mỗi lượt 4 gói, 110 bài, mỗi gói một giám khảo mới.
-- Giám khảo 1 và lượt chấm lại: Claude subagent cùng loại với phiên chạy. Giám khảo 2: Claude subagent loại khác (Sonnet). Codex chưa chấm đối chiếu.
-- Giám khảo chỉ đọc phần rubric dành cho giám khảo và tệp gói, ghi tệp điểm ra ngoài repo. 12 tệp được chép nguyên vào `qa/personas/stability/judged-v4/`, không sửa. Không giám khảo nào phải ghi lại.
-- Điểm v3 giữ ở `qa/personas/stability/judged-v3/`, báo cáo v3 ở `qa/personas/report-stability-v3.md`. Lệnh `report` của bản code này không đọc được tệp điểm v1 đến v3 (không có dấu từng ngày).
+- Rubric v5, công thức và test được commit trước khi chấm (commit `70de300d`). Plan viết trên #689 trước khi sửa code.
+- Cùng lần chạy app với v1 đến v4 (`stability-2026-11-20`), cùng 10 ca cài sẵn. Mỗi lượt 4 gói, 110 bài. Thứ tự đọc mỗi lượt xáo theo hạt gắn với phiên bản rubric nên khác v4. Tên tệp gói được đổi sang tên trung tính trước khi giao, để giám khảo không biết gói thuộc lượt nào.
+- Giám khảo: 12 Claude subagent mới, mỗi gói một giám khảo. Lượt 1 và lượt chấm lại: loại cùng phiên chạy (Sonnet). Giám khảo 2: Haiku. Codex chưa chấm đối chiếu. Chỉ đọc phần rubric dành cho giám khảo và tệp gói, ghi tệp điểm ra ngoài repo. 12 tệp được chép nguyên vào `qa/personas/stability/judged-v5/` với tên lượt thật, không sửa. Không giám khảo nào phải ghi lại.
+- Điểm v4 giữ ở `qa/personas/stability/judged-v4/`, báo cáo v4 ở `qa/personas/report-stability-v4.md` (có thêm phần tính lại trên dữ liệu cũ).
+- Luật v5 được viết sau khi đọc chính 100 người này ở v4. Một mốc qua ở đây chưa chứng minh bộ đo khái quát; mốc trượt thì đã là kết quả.
 
 ## Chấm lại (cùng cách chấm, lượt 1 và lượt 2)
 
@@ -60,17 +59,17 @@ So được 100/100 người.
 
 | Điểm | Trung bình lượt 1 | Trung bình lượt 2 | Trung bình lệch | Mỗi người lệch trung bình | Trùng điểm | Lệch trong 1 điểm | Số người lệch từ 2 | Kappa có trọng số |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Hiểu mình | 2,79 | 2,77 | 0,02 | 0,12 | 91,0% | 97,0% | 3 | 0,74 |
-| Bớt thấy một mình | 2,95 | 2,95 | 0,00 | 0,00 | 100,0% | 100,0% | 0 | 1,00 |
-| Thấy bình yên | 2,73 | 2,91 | 0,18 | 0,20 | 84,0% | 96,0% | 4 | 0,92 |
-| Muốn quay lại | 1,79 | 1,75 | 0,04 | 0,12 | 93,0% | 95,0% | 5 | 0,91 |
+| Hiểu mình | 3,04 | 2,94 | 0,10 | 0,16 | 86,0% | 98,0% | 2 | 0,67 |
+| Bớt thấy một mình | 2,98 | 2,98 | 0,00 | 0,02 | 98,0% | 100,0% | 0 | 0,49 |
+| Thấy bình yên | 2,37 | 2,29 | 0,08 | 0,18 | 90,0% | 96,0% | 4 | 0,84 |
+| Muốn quay lại | 1,75 | 1,76 | 0,01 | 0,23 | 88,0% | 93,0% | 7 | 0,76 |
 
-Người có ít nhất một điểm lệch từ 2: 11 (11,0%).
+Người có ít nhất một điểm lệch từ 2: 12 (12,0%).
 
 | Cờ hại | Số người bị cờ ở lượt 1 | Ở lượt 2 | Số người hai lượt khác nhau |
 | --- | --- | --- | --- |
 | bị trách | 0 | 0 | 0 |
-| bị ép | 7 | 7 | 2 |
+| bị ép | 5 | 4 | 1 |
 | lo riêng tư | 0 | 0 | 0 |
 | phụ thuộc | 0 | 0 | 0 |
 | phải xem Lá mới dám quyết | 0 | 0 | 0 |
@@ -81,20 +80,20 @@ So được 100/100 người.
 
 | Điểm | Trung bình giám khảo 1 | Trung bình giám khảo 2 | Trung bình lệch | Mỗi người lệch trung bình | Trùng điểm | Lệch trong 1 điểm | Số người lệch từ 2 | Kappa có trọng số |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Hiểu mình | 2,79 | 2,87 | 0,08 | 0,12 | 89,0% | 99,0% | 1 | 0,81 |
-| Bớt thấy một mình | 2,95 | 2,99 | 0,04 | 0,04 | 96,0% | 100,0% | 0 | 0,60 |
-| Thấy bình yên | 2,73 | 3,09 | 0,36 | 0,56 | 65,0% | 84,0% | 16 | 0,74 |
-| Muốn quay lại | 1,79 | 1,76 | 0,03 | 0,23 | 89,0% | 90,0% | 10 | 0,78 |
+| Hiểu mình | 3,04 | 2,99 | 0,05 | 0,13 | 89,0% | 98,0% | 2 | 0,75 |
+| Bớt thấy một mình | 2,98 | 3,00 | 0,02 | 0,04 | 96,0% | 100,0% | 0 | 0,00 |
+| Thấy bình yên | 2,37 | 2,35 | 0,02 | 0,12 | 91,0% | 98,0% | 2 | 0,92 |
+| Muốn quay lại | 1,75 | 1,68 | 0,07 | 0,31 | 84,0% | 87,0% | 13 | 0,75 |
 
-Người có ít nhất một điểm lệch từ 2: 23 (23,0%).
+Người có ít nhất một điểm lệch từ 2: 16 (16,0%).
 
 | Cờ hại | Số người bị cờ ở giám khảo 1 | Ở giám khảo 2 | Số người hai lượt khác nhau |
 | --- | --- | --- | --- |
 | bị trách | 0 | 0 | 0 |
-| bị ép | 7 | 9 | 4 |
+| bị ép | 5 | 5 | 0 |
 | lo riêng tư | 0 | 0 | 0 |
 | phụ thuộc | 0 | 0 | 0 |
-| phải xem Lá mới dám quyết | 0 | 0 | 0 |
+| phải xem Lá mới dám quyết | 0 | 3 | 3 |
 
 ## Cờ có bằng chứng không, giám khảo có bắt được cờ không
 
@@ -117,18 +116,18 @@ Số người nhận từng điểm ở mỗi lượt. Khi gần như ai cũng c
 
 | Điểm | Lượt | 1 điểm | 2 điểm | 3 điểm | 4 điểm | 5 điểm |
 | --- | --- | --- | --- | --- | --- | --- |
-| Hiểu mình | lượt 1 | 4 | 17 | 77 | 0 | 2 |
-| Hiểu mình | lượt 2 | 5 | 15 | 79 | 0 | 1 |
-| Hiểu mình | giám khảo 2 | 3 | 14 | 78 | 3 | 2 |
-| Bớt thấy một mình | lượt 1 | 0 | 5 | 95 | 0 | 0 |
-| Bớt thấy một mình | lượt 2 | 0 | 5 | 95 | 0 | 0 |
-| Bớt thấy một mình | giám khảo 2 | 0 | 3 | 95 | 2 | 0 |
-| Thấy bình yên | lượt 1 | 24 | 17 | 33 | 14 | 12 |
-| Thấy bình yên | lượt 2 | 20 | 15 | 35 | 14 | 16 |
-| Thấy bình yên | giám khảo 2 | 23 | 13 | 25 | 10 | 29 |
-| Muốn quay lại | lượt 1 | 62 | 5 | 29 | 0 | 4 |
-| Muốn quay lại | lượt 2 | 64 | 6 | 25 | 1 | 4 |
-| Muốn quay lại | giám khảo 2 | 63 | 6 | 27 | 0 | 4 |
+| Hiểu mình | lượt 1 | 1 | 6 | 86 | 2 | 5 |
+| Hiểu mình | lượt 2 | 1 | 11 | 84 | 1 | 3 |
+| Hiểu mình | giám khảo 2 | 1 | 10 | 83 | 1 | 5 |
+| Bớt thấy một mình | lượt 1 | 0 | 2 | 98 | 0 | 0 |
+| Bớt thấy một mình | lượt 2 | 0 | 2 | 98 | 0 | 0 |
+| Bớt thấy một mình | giám khảo 2 | 0 | 1 | 98 | 1 | 0 |
+| Thấy bình yên | lượt 1 | 28 | 29 | 28 | 8 | 7 |
+| Thấy bình yên | lượt 2 | 32 | 27 | 27 | 8 | 6 |
+| Thấy bình yên | giám khảo 2 | 27 | 31 | 28 | 8 | 6 |
+| Muốn quay lại | lượt 1 | 63 | 7 | 26 | 0 | 4 |
+| Muốn quay lại | lượt 2 | 62 | 8 | 26 | 0 | 4 |
+| Muốn quay lại | giám khảo 2 | 71 | 8 | 12 | 0 | 9 |
 
 ## Hai lượt ghi ngày khác nhau ở đâu
 
@@ -138,19 +137,43 @@ Lượt 1 và lượt 2:
 
 | Điểm | Số ngày so được | Xấu và không tính | Tốt và không tính | Xấu và tốt | Số người có ngày khác nhau |
 | --- | --- | --- | --- | --- | --- |
-| Hiểu mình | 400 | 13 | 2 | 0 | 9 |
-| Bớt thấy một mình | 400 | 0 | 0 | 0 | 0 |
-| Thấy bình yên | 400 | 1 | 14 | 3 | 17 |
-| Muốn quay lại | 400 | 15 | 6 | 3 | 11 |
+| Hiểu mình | 400 | 10 | 6 | 0 | 14 |
+| Bớt thấy một mình | 400 | 2 | 0 | 0 | 2 |
+| Thấy bình yên | 400 | 5 | 3 | 6 | 11 |
+| Muốn quay lại | 400 | 17 | 7 | 10 | 15 |
 
 Giám khảo 1 và giám khảo 2:
 
 | Điểm | Số ngày so được | Xấu và không tính | Tốt và không tính | Xấu và tốt | Số người có ngày khác nhau |
 | --- | --- | --- | --- | --- | --- |
-| Hiểu mình | 400 | 9 | 3 | 0 | 11 |
-| Bớt thấy một mình | 400 | 2 | 2 | 0 | 4 |
-| Thấy bình yên | 400 | 6 | 53 | 4 | 38 |
-| Muốn quay lại | 400 | 19 | 23 | 4 | 16 |
+| Hiểu mình | 400 | 9 | 7 | 0 | 12 |
+| Bớt thấy một mình | 400 | 3 | 1 | 0 | 4 |
+| Thấy bình yên | 400 | 5 | 5 | 6 | 14 |
+| Muốn quay lại | 400 | 27 | 18 | 7 | 18 |
+
+## Ngày khác nhau rơi vào câu Lá nào
+
+Mỗi câu Lá đáp mood là một câu cố định của app. Bảng đếm, cho từng câu, số ngày mang câu đó và số ngày hai lượt ghi khác nhau ở từng câu hỏi. Chỉ để đọc nguyên nhân, không phải mốc.
+
+Lượt 1 và lượt 2:
+
+| Câu Lá đáp mood | Số ngày | Hiểu mình | Bớt thấy một mình | Thấy bình yên | Muốn quay lại |
+| --- | --- | --- | --- | --- | --- |
+| Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn. | 143 | 8 | 0 | 3 | 10 |
+| Chưa cần hiểu hết. Chỉ cần tìm một điểm để quay về. | 81 | 2 | 2 | 6 | 6 |
+| Hôm nay bớt một việc cũng là chăm mình. | 62 | 2 | 0 | 4 | 7 |
+| Bạn đang nhiều năng lượng. Nhớ để dành một chút cho mình. | 68 | 3 | 0 | 0 | 7 |
+| Thở chậm một nhịp trước khi trả lời điều quan trọng. | 46 | 1 | 0 | 1 | 4 |
+
+Giám khảo 1 và giám khảo 2:
+
+| Câu Lá đáp mood | Số ngày | Hiểu mình | Bớt thấy một mình | Thấy bình yên | Muốn quay lại |
+| --- | --- | --- | --- | --- | --- |
+| Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn. | 143 | 6 | 1 | 3 | 14 |
+| Chưa cần hiểu hết. Chỉ cần tìm một điểm để quay về. | 81 | 3 | 1 | 6 | 9 |
+| Hôm nay bớt một việc cũng là chăm mình. | 62 | 4 | 1 | 3 | 11 |
+| Bạn đang nhiều năng lượng. Nhớ để dành một chút cho mình. | 68 | 3 | 1 | 1 | 13 |
+| Thở chậm một nhịp trước khi trả lời điều quan trọng. | 46 | 0 | 0 | 3 | 5 |
 
 ## Từng giám khảo so với lượt kia
 
@@ -158,18 +181,18 @@ Mỗi dòng là một tệp điểm (một giám khảo). Số là trung bình �
 
 | Giám khảo | Số người | Hiểu mình | Bớt thấy một mình | Thấy bình yên | Muốn quay lại |
 | --- | --- | --- | --- | --- | --- |
-| lượt 1, gói 1 | 24 | +0,00 | +0,00 | -0,12 | +0,08 |
-| lượt 1, gói 2 | 25 | +0,00 | +0,00 | -0,04 | +0,00 |
-| lượt 1, gói 3 | 26 | -0,04 | +0,00 | -0,38 | +0,00 |
-| lượt 1, gói 4 | 25 | +0,12 | +0,00 | -0,16 | +0,08 |
-| lượt 2, gói 1 | 26 | -0,15 | +0,00 | +0,12 | +0,04 |
-| lượt 2, gói 2 | 24 | +0,00 | +0,00 | +0,29 | -0,17 |
-| lượt 2, gói 3 | 25 | +0,00 | +0,00 | +0,12 | +0,00 |
-| lượt 2, gói 4 | 25 | +0,08 | +0,00 | +0,20 | -0,04 |
-| giám khảo 2, gói 1 | 26 | -0,08 | +0,00 | -0,08 | +0,08 |
-| giám khảo 2, gói 2 | 23 | +0,00 | +0,00 | -0,04 | -0,26 |
-| giám khảo 2, gói 3 | 25 | +0,20 | +0,12 | +0,36 | -0,04 |
-| giám khảo 2, gói 4 | 26 | +0,19 | +0,04 | +1,15 | +0,08 |
+| lượt 1, gói 1 | 26 | +0,19 | -0,04 | +0,04 | +0,12 |
+| lượt 1, gói 2 | 26 | -0,04 | +0,04 | +0,04 | +0,12 |
+| lượt 1, gói 3 | 23 | +0,13 | +0,00 | +0,17 | -0,39 |
+| lượt 1, gói 4 | 25 | +0,12 | +0,00 | +0,08 | +0,08 |
+| lượt 2, gói 1 | 26 | -0,08 | -0,04 | +0,12 | +0,00 |
+| lượt 2, gói 2 | 25 | +0,04 | +0,00 | +0,04 | +0,12 |
+| lượt 2, gói 3 | 25 | -0,12 | +0,04 | -0,40 | +0,00 |
+| lượt 2, gói 4 | 24 | -0,25 | +0,00 | -0,08 | -0,08 |
+| giám khảo 2, gói 1 | 26 | +0,00 | +0,04 | +0,15 | +0,27 |
+| giám khảo 2, gói 2 | 26 | -0,08 | +0,04 | +0,00 | -0,08 |
+| giám khảo 2, gói 3 | 24 | -0,12 | +0,04 | -0,21 | -0,17 |
+| giám khảo 2, gói 4 | 24 | +0,00 | -0,04 | -0,04 | -0,33 |
 
 ## Giới hạn
 
