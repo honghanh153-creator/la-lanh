@@ -66,7 +66,7 @@ from scripts.persona_report import JUDGE_PROFILE_KEYS, PRECISION_VI, load_jsonl
 ROOT = Path(__file__).resolve().parents[3]
 QA = ROOT / "qa" / "personas"
 CONTROLS = QA / "stability" / "controls-v2.json"
-RUBRIC_VERSION = "app-judge-v5-2026-12-15"
+RUBRIC_VERSION = "app-judge-v6-2026-12-15"
 SCORES = ("understood", "less_alone", "peaceful", "want_return")
 JUDGED_DAY_COUNT = 4
 DAY_MARKS = ("bad", "good", "none")
@@ -343,7 +343,7 @@ def day_disagreements_by_line(
     expected: Sequence[str],
     packets: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Rubric v5: which fixed Lá line the days carry on which two passes wrote different marks.
+    """Rubric v5+: which fixed Lá line the days carry on which two passes wrote different marks.
 
     The app answers every mood with a short fixed sentence (``la_reaction_to_mood``). When a
     judge reads that sentence as a reason for a good or bad day and the other does not, the

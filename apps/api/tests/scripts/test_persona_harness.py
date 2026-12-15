@@ -594,20 +594,39 @@ def test_day_disagreements_count_each_kind_and_spread_shows_a_flat_score() -> No
     assert spread["peaceful"] == [0, 0, 2, 0, 1]
 
 
-def test_the_rubric_version_is_v5_and_names_the_closed_lists() -> None:
+def test_the_rubric_version_is_v6_and_names_the_closed_lists() -> None:
     from scripts.persona_stability import QA, RUBRIC_VERSION
 
-    assert RUBRIC_VERSION == "app-judge-v5-2026-12-15"
+    assert RUBRIC_VERSION == "app-judge-v6-2026-12-15"
     rubric = (QA / "judge-rubric-app.md").read_text(encoding="utf-8")
     # The text judges read and the version the machine stamps on the report must agree.
     assert f"Phiên bản: `{RUBRIC_VERSION}`" in rubric
-    # The machine formula is unchanged since v4; v5 only narrows what counts as a bad/good day.
+    # The machine formula is unchanged since v4; v5 and v6 only narrow the day conditions.
     assert "3 + số ngày tốt" in rubric
-    # The two fixed Lá lines that split v4's judges are named as not counting.
+    # The two fixed Lá lines that split v4's judges stay named as not counting.
     assert "Không cần đẩy mọi thứ đi nhanh hơn" in rubric
     assert "Nhớ để dành một chút cho mình" in rubric
     for list_name in ('Cụm "để lại"', "Động từ mở lời", "Chữ chỉ hạn"):
         assert list_name in rubric
+    # v6: the two-pass reading for "want_return", the generic-word list and the closed lists
+    # that v5's judges read differently (see report-stability-v5.md).
+    for v6_part in (
+        "Thủ tục hai lượt đọc",
+        "Danh sách chữ chung",
+        "**Ý về màn khác**",
+        "**Ý khác**: chỉ các ý sau",
+        "**không** nằm trong danh sách (v5 có",
+    ):
+        assert v6_part in rubric, v6_part
+    # "gửi" and "trả lời" left the opener-verb list, "trong ngày" left the deadline list.
+    verbs = rubric.split("- **Động từ mở lời**")[1].split("- **Chữ chỉ hạn**")[0]
+    assert '"Trả lời" và "gửi" **không**' in verbs
+    deadline = rubric.split("- **Chữ chỉ hạn**:")[1].split("\n")[0]
+    assert deadline.startswith(' "trong hôm nay", "trước tối nay"')
+    assert '"Trong ngày" (v6: bỏ khỏi danh sách' in deadline
+    # Evidence of the earlier versions is kept next to the current report.
+    for kept in ("report-stability-v4.md", "report-stability-v5.md", "stability/judged-v5"):
+        assert kept in rubric or (QA / kept).exists(), kept
 
 
 def test_disagreements_are_grouped_by_the_fixed_la_line_of_the_day() -> None:
