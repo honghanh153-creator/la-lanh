@@ -122,7 +122,7 @@ function chipMarks(): string[] {
 /** Names of the surfaces whose text holds a mark (names only, never the text). */
 function surfacesWithMarks(surfaces: Record<string, string>): string[] {
   const marks = chipMarks();
-  return Object.entries(surfaces).filter(([, text]) => marks.some((mark) => text.toLowerCase().includes(mark))).map(([name]) => name);
+  return Object.entries(surfaces).filter(([name]) => name !== "situationKey").filter(([, text]) => marks.some((mark) => text.toLowerCase().includes(mark))).map(([name]) => name);
 }
 /** Reads every place the page can keep something, as text, without writing anything. */
 async function readKept(page: Page): Promise<Record<string, string>> {
@@ -143,7 +143,10 @@ async function readKept(page: Page): Promise<Record<string, string>> {
     const workers = await navigator.serviceWorker.getRegistrations();
     return {
       url: location.href, referrer: document.referrer, title: document.title, cookie: document.cookie,
-      localStorage: JSON.stringify({ ...localStorage }), sessionStorage: JSON.stringify({ ...sessionStorage }),
+      // #707: the one device-local key the chip may write is read on its own (its shape is asserted in
+      // the test); every other localStorage key is scanned for chip values like before.
+      situationKey: localStorage.getItem("la-lanh-situation-chip-v1") ?? "",
+      localStorage: JSON.stringify(Object.fromEntries(Object.entries({ ...localStorage }).filter(([key]) => key !== "la-lanh-situation-chip-v1"))), sessionStorage: JSON.stringify({ ...sessionStorage }),
       cacheApi: cacheEntries.join("\n"), indexedDbNames: JSON.stringify(idb.map((db) => db.name)),
       serviceWorkers: JSON.stringify(workers.map((worker) => worker.scope)), windowName: window.name,
       historyState: JSON.stringify(window.history.state ?? null),
@@ -154,6 +157,12 @@ async function readKept(page: Page): Promise<Record<string, string>> {
 const LEGEND = "Mình đang…";
 const LABELS = ["Đang tìm việc", "Vừa học vừa làm", "Tiền đang eo hẹp", "Áp lực từ gia đình"];
 const CLEAR_LABEL = "Bỏ chọn";
+const LABEL_IDS: Record<string, string> = {
+  "Đang tìm việc": "job_search",
+  "Vừa học vừa làm": "study_and_work",
+  "Tiền đang eo hẹp": "money_tight",
+  "Áp lực từ gia đình": "family_pressure",
+};
 
 /** Vite plugin for the throwaway build only: the flag module answers `true`. Counts its use. */
 function chipOnForThisTest(hits: { count: number }): Plugin {
@@ -325,8 +334,14 @@ test.describe("with the flag on in a throwaway build", () => {
       await expect(page.locator(".situation-chip [aria-live=polite] h3")).toBeVisible();
       // Inspected after EVERY selection, while the value is chosen, not only after it is cleared (#1171).
       expect(surfacesWithMarks(await readKept(page)), `surfaces while "${label}" is chosen`).toEqual([]);
+      // #707: remembered on the device as the closed id only, tied to the session, nothing else.
+      await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered on the device").not.toBe("");
+      const record = JSON.parse((await readKept(page)).situationKey) as Record<string, unknown>;
+      expect(Object.keys(record).sort(), "only version, scope and the closed id").toEqual(["scope", "situation", "v"]);
+      expect(record.situation).toBe(LABEL_IDS[label]);
     }
     await page.getByRole("button", { name: CLEAR_LABEL }).click();
+    await expect.poll(async () => (await readKept(page)).situationKey, "Bỏ chọn deletes it at once").toBe("");
     const kept = await readKept(page);
     expect(surfacesWithMarks(kept), "surfaces holding a chip value").toEqual([]);
     expect(surfacesWithMarks({ requests: sent.join("\n"), logs: logs.join("\n") }), "requests or logs holding a chip value").toEqual([]);
@@ -338,8 +353,11 @@ test.describe("with the flag on in a throwaway build", () => {
     await group.getByRole("button", { name: LABELS[1] }).click();
     await page.reload();
     await expect(group).toBeVisible();
-    await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
+    // #707: the choice is still there after the reload, and still nowhere but the one device key.
+    await expect(group.getByRole("button", { name: LABELS[1] })).toHaveAttribute("aria-pressed", "true");
     expect(surfacesWithMarks(await readKept(page)), "surfaces after reload").toEqual([]);
+    await page.getByRole("button", { name: CLEAR_LABEL }).click();
+    await expect.poll(async () => (await readKept(page)).situationKey).toBe("");
 
     // Negative control: the scanner turns red when a value is planted.
     await page.evaluate(() => { sessionStorage.setItem("planted", "Đang tìm việc"); });

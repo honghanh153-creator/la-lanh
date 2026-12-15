@@ -38,6 +38,7 @@ import { AppNav } from "../../shared/ui/AppNav";
 import { AppSheet } from "../../shared/ui/AppSheet";
 import { NightSky } from "../../shared/ui/NightSky";
 import { clearLaLineMemory } from "../../shared/storage/laLineMemory";
+import { clearSituationMemory } from "../../shared/storage/situationMemory";
 import { HISTORY_CLEAR_FAILED, localEraseFailedText } from "./historyClearCopy";
 import { clearPendingMood } from "../../shared/storage/pendingMood";
 import { dropQueuedSaves } from "../../shared/storage/savedNoteMutationQueue";
@@ -147,7 +148,10 @@ export function ProfilePage() {
       await clearReadingHistory();
       // Which line Lá said last per issue is history too (W1). A refused erase on this device is
       // not reported as done (Codex P1 on #734); trying again repeats both steps safely.
-      if (!(await clearLaLineMemory())) throw new LocalHistoryClearError();
+      const lineCleared = await clearLaLineMemory();
+      // The "Mình đang…" choice (#707) is history too; both erases are tried before reporting.
+      const situationCleared = await clearSituationMemory();
+      if (!lineCleared || !situationCleared) throw new LocalHistoryClearError();
     },
     onSuccess: async () => {
       // "daily-action-view" holds the mood picked in this tab (#627); it goes with the mood itself.

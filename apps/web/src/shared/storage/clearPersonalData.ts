@@ -6,6 +6,7 @@ import {
 import { setPendingChartQuarantine } from "./chartQuarantineGate";
 import { clearMatchingIntroExposure } from "./matchingIntroExposure";
 import { clearLaLineMemory } from "./laLineMemory";
+import { clearSituationMemory } from "./situationMemory";
 import { clearCachedDailyNote } from "./noteCache";
 import { clearLocalSavedNotes } from "./savedNoteCache";
 import { PENDING_MOOD_ACK_KEY, PENDING_MOOD_KEY } from "./pendingMood";
@@ -82,6 +83,13 @@ export async function clearPersonalDataOnDevice(): Promise<void> {
   // session change, through the one erase that also fences writers in other tabs (Codex P1, #734).
   try {
     if (!(await clearLaLineMemory())) failures.push(new Error("Lá's line memory could not be cleared"));
+  } catch (error) {
+    failures.push(error);
+  }
+
+  // The "Mình đang…" choice (#707) goes the same way, even when the chip is off.
+  try {
+    if (!(await clearSituationMemory())) failures.push(new Error("The chosen situation could not be cleared"));
   } catch (error) {
     failures.push(error);
   }
