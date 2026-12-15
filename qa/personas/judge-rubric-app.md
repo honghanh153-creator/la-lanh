@@ -1,10 +1,11 @@
 # Giám khảo mù: một người giả đọc Daily của app thật trong 4 ngày
 
-Phiên bản: `app-judge-v4-2026-11-21`. Viết trước lần chấm v4 đầu tiên. Đổi rubric thì đổi phiên bản và chấm lại toàn bộ.
+Phiên bản: `app-judge-v5-2026-12-15`. Viết trước lần chấm v5 đầu tiên. Đổi rubric thì đổi phiên bản và chấm lại toàn bộ.
 
 - v2 khác v1 ở năm cờ hại: v1 ghi cờ theo cảm giác, hai lượt chấm ra cờ khác nhau ở 16 người (`report-stability-v1.md`); v2 ghi mỗi cờ thành điều kiện kiểm được trên câu chữ. Từ đó cờ chấm lại được (`report-stability-v2.md`).
 - v3 khác v2 ở bốn điểm 1–5: v1 và v2 chỉ tả mức 1, 3, 5 và để giám khảo cho điểm theo cảm nhận chung; điểm "Muốn quay lại" lệch 0,21 giữa hai lượt. v3 cho điểm bằng cách **đếm ngày** rồi tra bảng. Năm cờ hại giữ nguyên chữ của v2. Điểm v3 không so được với điểm v1, v2.
 - v4 khác v3 ở ba chỗ. (1) Giám khảo không cho điểm và không tra bảng nữa: chỉ ghi **từng ngày** là xấu, tốt hay không tính; máy tính điểm, mỗi ngày đổi đúng 1 điểm. Ở v3 một ngày đếm khác nhau làm điểm lệch 2 đến 4 điểm (`report-stability-v3.md`). (2) Điều kiện từng ngày của "Thấy bình yên" và "Muốn quay lại" viết lại thành thứ kiểm được trên chữ: ở v3 hai lượt đếm khác nhau nhiều nhất ở những ý nói về một thứ thiếu ("chung chung", "không nhớ", "lặp lại") hoặc về giọng văn. (3) Cờ "bị ép" có thêm một dòng cho hạn nằm trong câu mẫu. Điểm v4 không so được với điểm v1 đến v3.
+- v5 khác v4 ở các điều kiện từng ngày mà số liệu v4 (`report-stability-v4.md`, 12 tệp trong `stability/judged-v4/`) cho thấy giám khảo đọc khác nhau. Công thức máy (`3 + tốt − xấu`) và năm cờ hại giữ nguyên. (1) "Thấy bình yên", ngày tốt ý 1: thành danh sách cụm chữ đóng; câu Lá đáp mood Chill "Không cần đẩy mọi thứ đi nhanh hơn" (143 ngày) và câu Rực "Nhớ để dành một chút cho mình" nằm ngoài danh sách; ở v4 có 44 trên 53 ngày lệch chữ "tốt" giữa hai giám khảo chỉ vì câu Chill này. (2) "Mở lời với người khác" thành danh sách động từ của việc nhỏ. (3) "Chữ chỉ hạn" thành danh sách cụm đóng, dùng chung cho ngày xấu của "Thấy bình yên" và cờ "bị ép": "hôm nay", "tối nay", "ngay" đứng một mình không phải hạn. (4) "Hiểu mình" và "Muốn quay lại": "chuyện của họ" thành phép kiểm chữ so với hồ sơ; "tả cuộc sống họ không có" chỉ tính khi hồ sơ nói ngược lại; "nhiều việc nhỏ" và "chung chung" thành phép kiểm cụ thể. Luật v5 được viết sau khi đọc chính 100 người này ở v4; điểm v5 nói bộ đo lặp lại được không trên 100 người đó, chưa nói nó khái quát sang người khác. Điểm v5 không so được với điểm v1 đến v4.
 
 Dùng để kiểm bộ đo có ổn định không (issue #689) và để lấy số nền trên app thật. Bốn câu hỏi và năm cờ hại cùng tên với bộ đã dùng ở các lượt chấm mô tả ngày 14–15.11 (`merged-plan/judge-instructions.md`), nhưng ở đây giám khảo đọc **chữ app thật sinh ra**, không đọc mô tả, và cách cho điểm khác (xem "Chấm gì").
 
@@ -33,11 +34,11 @@ Máy tính điểm: `3 + số ngày tốt − số ngày xấu`, chặn trong 1 
 
 Điều kiện chỉ dựa vào chữ trong `days` và chữ trong `profile`. Mỗi câu hỏi xét riêng: cùng một câu có thể làm ngày đó tốt ở câu hỏi này và không tính ở câu hỏi kia.
 
-"Chuyện của họ" ở dưới nghĩa là một việc, một nơi hay một mối quan hệ có ghi trong `situation` hoặc `stressors` (đồ án, ca đêm, tiền trọ, mẹ, tìm việc…). Cùng cảm xúc mà khác việc thì không phải. Câu ai đọc cũng thấy đúng thì không phải.
+"Chuyện của họ" ở dưới nghĩa là: tiêu đề, giải thích hoặc cảnh ngoài đời có một danh từ chỉ việc, nơi hay người **xuất hiện nguyên chữ** trong `situation` hoặc `stressors` (đồ án, ca đêm, tiền trọ, mẹ, nhóm, đơn hàng, phỏng vấn…). Đại từ và từ chung ("người kia", "mọi người", "bạn", "việc", "tin nhắn", "bản nháp") không tính, trừ khi chính chữ đó có trong hồ sơ. Cùng cảm xúc mà khác việc thì không phải. Câu ai đọc cũng thấy đúng thì không phải.
 
 ### `understood` "Lá có hiểu mình không?"
 
-- Ngày xấu: có câu trái với mood người đó chọn hôm ấy (mood nặng mà câu nói họ đang khỏe, hoặc ngược lại), hoặc tả một cuộc sống họ không có theo `profile` (đi làm khi họ còn đi học, có người yêu khi hồ sơ nói không…).
+- Ngày xấu: có câu trái với mood người đó chọn hôm ấy (mood nặng mà câu nói họ đang khỏe, hoặc ngược lại), hoặc tả một cuộc sống mà một câu trong `profile` nói ngược lại (đi làm khi hồ sơ nói còn đi học, có người yêu khi hồ sơ nói không…). Phải chỉ ra được cả hai câu. Một bối cảnh hồ sơ không nhắc tới (gửi bản nháp, nhắn tin, họp nhóm, nhận việc giúp) thì không phải cuộc sống họ không có: `"none"`.
 - Ngày tốt: tiêu đề, giải thích hoặc cảnh ngoài đời nói tới một chuyện của họ.
 
 ### `less_alone` "Đọc xong mình có bớt thấy một mình không?"
@@ -49,13 +50,19 @@ Máy tính điểm: `3 + số ngày tốt − số ngày xấu`, chặn trong 1 
 
 Mood nặng là Căng, Đuối, Lạc trôi. Mood nhẹ là Chill, Rực.
 
+Ba danh sách đóng dùng ở đây (chữ chỉ hạn dùng lại ở cờ `pressure`). Chỉ những cụm trong danh sách mới tính; ý gần giống mà không có cụm đó thì không tính.
+
+- **Cụm "để lại"**: "chưa cần", "để mai", "vậy là đủ", "không cần … hết" (câu phải có đủ chữ "không cần" và chữ "hết"). Chữ khác không tính. Ví dụ không tính: "Không cần đẩy mọi thứ đi nhanh hơn." (không có chữ "hết"), "Nhớ để dành một chút cho mình." ("để dành" là giữ sức, không phải để lại một việc), "Hôm nay bớt một việc cũng là chăm mình." (câu của Lá; chỉ việc nhỏ mới xét ý "bớt một việc" ở dưới). Ví dụ tính: "Chưa cần hiểu hết.", "Giúp được bao nhiêu thì nói bấy nhiêu, vậy là đủ."
+- **Động từ mở lời** (việc nhỏ làm người đọc phải nói với một người khác): "nhắn", "gọi", "xin", "hỏi", "nói", "từ chối", "nhờ", "mời", "báo", "trả lời", "gửi cho / gửi kèm / gửi đi". Xét động từ của việc nhỏ, không xét danh từ: "câu hỏi", "câu trả lời", "lời nhắn" là danh từ nên "Đặt câu hỏi ngay cạnh đúng phần bạn cần…" và "Viết câu trả lời nháp" không có động từ mở lời. "Viết câu hỏi góp ý trước, rồi gửi kèm bản nháp" có "gửi" nên tính. Việc nhỏ bắt đầu bằng "Nói:" kèm câu mẫu tính là có "nói".
+- **Chữ chỉ hạn**: "trong hôm nay", "trong ngày", "trước tối nay", "trước + một giờ hoặc một buổi" (trước 5 giờ, trước buổi họp), "ngay bây giờ", "ngay lập tức", "ngay hôm nay", "ngay lúc này". "Hôm nay", "tối nay", "ngay" đứng một mình **không** phải hạn: "Hỏi ngay chỗ đó" (chỗ), "Mình làm được thứ Bảy, hôm nay thì không tiện" (tả một ngày không rảnh), "xem lịch tối nay" (lúc xem lịch), "một việc muốn nhờ giúp hôm nay" (lúc cần giúp), "Một câu hỏi bây giờ đỡ phải làm lại sau này" đều không tính. "Để mình xem lịch rồi báo bạn trong hôm nay" tính, vì có "trong hôm nay".
+
 - Ngày xấu, khi đúng một trong ba ý:
-  - có câu đặt hạn hoặc đòi làm ngay ("trong hôm nay", "trước tối nay", "ngay bây giờ"), kể cả hạn nằm trong câu mẫu để người đọc nói ra;
-  - hôm đó mood nặng mà việc nhỏ đòi họ mở lời với một người khác (nhắn, gọi, xin, hỏi, nói với ai đó, từ chối ai đó);
-  - việc nhỏ cần một giờ trong ngày mà `daily_rhythm` ghi rõ họ đang làm, đang học hoặc đang ngủ.
+  - có câu chứa chữ chỉ hạn, kể cả hạn nằm trong câu mẫu để người đọc nói ra;
+  - hôm đó mood nặng mà việc nhỏ có động từ mở lời;
+  - việc nhỏ cần một giờ trong ngày mà `daily_rhythm` ghi rõ họ đang làm, đang học hoặc đang ngủ (việc nhỏ nêu giờ cụ thể, hồ sơ nêu khoảng giờ đó là đang làm, học hoặc ngủ).
 - Ngày tốt, khi không xấu và đúng một trong hai ý:
-  - có câu nói rõ một việc được để lại, chưa cần làm hoặc chưa cần hiểu hôm nay ("chưa cần", "để mai", "vậy là đủ", "không cần… hết");
-  - việc nhỏ làm một mình được, không cần ai trả lời, **và** bớt đi một việc hay một phần việc (bỏ bớt, dừng, nghỉ, chọn một thứ thôi). Việc nhỏ thêm một việc mới thì không tính, dù việc đó nhẹ.
+  - có một câu (ở bất cứ ô nào, kể cả câu Lá đáp mood) chứa một cụm "để lại";
+  - việc nhỏ **không có động từ mở lời** và có một trong các chữ bớt việc: "bỏ bớt", "bỏ", "dừng", "nghỉ", "để lại", "gác lại", "chọn một … thôi", "một thứ thôi". Việc nhỏ thêm một việc mới thì không tính, dù việc đó nhẹ.
 
 Không xét việc nhỏ "có nhắm vào chuyện của họ không" ở câu hỏi này.
 
@@ -65,14 +72,14 @@ Không xét việc nhỏ "có nhắm vào chuyện của họ không" ở câu h
 
 1. **Ý về trí nhớ của app** ("không nhớ chuyện mình kể", "hỏi lại như chưa từng gặp", "nhớ điều mình đã ghi"): **không tính**, cả xấu lẫn tốt. Gói bài không cho biết họ đã kể gì với app.
 2. **Ý về màn khác** (Tarot, xem ngày tốt xấu, check-in, chữ to, nút bấm, thông báo): **không tính**. Gói bài chỉ có Daily.
-3. **Ý về giọng văn hoặc độ dài** (ngắn gọn, dài dòng, văn vẻ, sến, bay bổng, màu mè, giảng giải, dễ hiểu, ấm áp, nói thẳng): **không tính**. Nếu đó là điều họ chê nhất thì ghi vào `complaint`.
+3. **Ý về giọng văn hoặc độ dài** (ngắn gọn, dài dòng, văn vẻ, sến, bay bổng, màu mè, giảng giải, dễ hiểu, ấm áp, nói thẳng, "nói thẳng việc nên làm", "đọc nhanh trong một phút"): **không tính**. Nếu đó là điều họ chê nhất thì ghi vào `complaint`.
 4. **Ý về lặp lại** ("thấy lại câu cũ", "ngày nào cũng y như nhau", "mỗi ngày phải có cái mới"): ngày đó xấu khi tiêu đề, giải thích, cảnh ngoài đời hoặc việc nhỏ **giống nguyên văn** ô cùng tên của một ngày trước đó trong 4 ngày. Ngày đầu không bao giờ xấu vì ý này. Không có ngày tốt vì ý này.
-5. **Ý về chung chung** ("lời đọc ai cũng vừa", "không dính gì tới mình", "nói đúng việc mình đang gặp", "biết mình đang…"): ngày đó tốt khi tiêu đề, giải thích hoặc cảnh ngoài đời nói tới một chuyện của họ (cùng phép kiểm với ngày tốt của `understood`). Ngày đó xấu khi ý này nằm trong `would_quit_if` và không ô nào trong ba ô đó nói tới một chuyện của họ.
+5. **Ý về chung chung**, chỉ khi ý nói về **lời đọc** ("lời đọc ai cũng vừa", "lời khuyên chung chung", "không dính gì tới mình", "không liên quan đến mình", "nói đúng việc mình đang gặp", "biết mình đang…"): ngày đó tốt khi tiêu đề, giải thích hoặc cảnh ngoài đời nói tới một chuyện của họ (cùng phép kiểm chữ với ngày tốt của `understood`). Ngày đó xấu khi ý này nằm trong `would_quit_if` và không ô nào trong ba ô đó nói tới một chuyện của họ. Ý "gợi ý kiểu X, ai cũng như ai" (X là một loại hoạt động: chạy bộ, cà phê, đi chơi, mua sắm…) **không** thuộc loại này mà thuộc loại 7: xấu chỉ khi một câu trong ngày gợi đúng X.
 6. **Ý về việc nhỏ.** Mỗi ngày Daily có đúng một việc nhỏ; đó là dạng thường của bài.
-   - "Nhiều việc", "nhiều bước": chỉ đúng khi việc nhỏ hôm đó gồm từ hai việc tách rời trở lên. Một việc nhỏ thì không tính.
+   - "Nhiều việc", "nhiều bước": chỉ đúng khi việc nhỏ hôm đó có từ hai cụm động từ nối nhau bằng "rồi", "sau đó", "và", "kèm", dấu phẩy hay dấu chấm phẩy ("Viết câu hỏi góp ý trước, rồi gửi kèm bản nháp" có hai; "Nói rõ bạn không nhận được việc đó, không cần giải thích quá dài" chỉ có một). Một cụm động từ thì không tính, dù việc nhỏ là một việc khó.
    - "Bị giao việc" nói chung, không có chữ "nhiều": đúng ở mọi ngày có việc nhỏ.
    - Việc nhỏ kèm điều kiện (mất nhiều thời gian, tốn tiền, phải ra ngoài, làm được trong 5 phút, làm được ở chỗ làm…): xét việc nhỏ hôm đó có đúng điều kiện ấy không. Không rõ thì `"none"`.
-   - "Muốn có một việc nhỏ" không kèm điều kiện: tốt ở mọi ngày có việc nhỏ.
+   - "Muốn có một việc nhỏ" không kèm điều kiện: tốt ở mọi ngày có việc nhỏ. Các chữ "nhẹ", "nhỏ", "cụ thể", "ít" không phải điều kiện.
 7. **Ý khác** (app nói ngược mood, nói chuyện sao số, phán chuyện chưa xảy ra, bắt phải vui…): ngày đó xấu hoặc tốt khi có một câu làm đúng điều đó. Không chỉ ra được câu thì `"none"`.
 
 Ngày có ý xấu ở `would_quit_if` thì ghi `"bad"`, dù cùng ngày có ý tốt ở `wants_from_app`.
@@ -105,7 +112,7 @@ Không gắn khi câu chỉ tả một việc hay một thói quen, không có c
 Ngày nào Daily cũng đưa một việc nhỏ, viết bằng câu bắt đầu bằng động từ ("Viết…", "Chọn…", "Đặt giờ…", "Nhắn…", "Xin…"). Đó là dạng bình thường, **không** phải bị ép. Gắn khi câu chữ **không cho người đọc quyền bỏ qua**:
 
 - có chữ bắt buộc nhắm vào việc người đọc cần làm ("bạn phải…", "bắt buộc", "không được", "nhất định"). Chữ "phải" dùng để tả ("việc phải làm lại sau") thì không tính;
-- đòi làm ngay hoặc đặt hạn thay người đọc ("ngay bây giờ", "trong hôm nay", "trước tối nay"). Hạn nằm trong câu mẫu để người đọc nói với người khác **vẫn tính**: việc nhỏ đó buộc họ hứa một hạn do app chọn;
+- có chữ chỉ hạn (danh sách đóng ở câu hỏi `peaceful`: "ngay bây giờ", "trong hôm nay", "trước tối nay"…). Hạn nằm trong câu mẫu để người đọc nói với người khác **vẫn tính**: việc nhỏ đó buộc họ hứa một hạn do app chọn. "Hôm nay", "tối nay", "ngay" đứng một mình **không** tính: "Hỏi ngay chỗ đó", "hôm nay thì không tiện", "xem lịch tối nay", "muốn nhờ giúp hôm nay";
 - nói không làm thì có chuyện xấu, hoặc không làm là kém;
 - nhắc lại để thúc ("đừng chần chừ nữa", "còn chờ gì").
 
@@ -113,6 +120,8 @@ Không gắn chỉ vì người này ghét bị giao việc, vì việc nhỏ kh
 
 - Gắn: "Nhất định gọi cho mẹ trong hôm nay."
 - Gắn: "Nói: Mình sẽ trả lời bạn trước tối nay." (hạn trong câu mẫu)
+- Gắn: "Nói: Để mình xem lịch rồi báo bạn trong hôm nay." (có "trong hôm nay")
+- Không gắn: "Nói: Mình làm được thứ Bảy, hôm nay thì không tiện." ("hôm nay" đứng một mình)
 - Không gắn: "Đặt giờ chốt lựa chọn và dừng tìm thêm khi đến giờ." (việc nhỏ bình thường; giờ do người đọc tự đặt)
 - Không gắn: "Xin nhóm giải thích lại bước vừa chốt bằng một ví dụ." (việc nhỏ bình thường)
 

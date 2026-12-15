@@ -272,6 +272,7 @@ def _run_rows(people: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "mood": "Chill",
             "headline": f"Tiêu đề ngày {day}",
             "action": "Uống một cốc nước.",
+            "mood_reaction": "Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn.",
         }
         for p in people
         for day in range(1, 30)
@@ -593,6 +594,67 @@ def test_day_disagreements_count_each_kind_and_spread_shows_a_flat_score() -> No
     assert spread["peaceful"] == [0, 0, 2, 0, 1]
 
 
+def test_the_rubric_version_is_v5_and_names_the_closed_lists() -> None:
+    from scripts.persona_stability import QA, RUBRIC_VERSION
+
+    assert RUBRIC_VERSION == "app-judge-v5-2026-12-15"
+    rubric = (QA / "judge-rubric-app.md").read_text(encoding="utf-8")
+    # The text judges read and the version the machine stamps on the report must agree.
+    assert f"Phiên bản: `{RUBRIC_VERSION}`" in rubric
+    # The machine formula is unchanged since v4; v5 only narrows what counts as a bad/good day.
+    assert "3 + số ngày tốt" in rubric
+    # The two fixed Lá lines that split v4's judges are named as not counting.
+    assert "Không cần đẩy mọi thứ đi nhanh hơn" in rubric
+    assert "Nhớ để dành một chút cho mình" in rubric
+    for list_name in ('Cụm "để lại"', "Động từ mở lời", "Chữ chỉ hạn"):
+        assert list_name in rubric
+
+
+def test_disagreements_are_grouped_by_the_fixed_la_line_of_the_day() -> None:
+    from scripts.persona_stability import day_disagreements_by_line, parse_scores
+
+    calm, push = "Nhịp này đẹp đấy.", "Hôm nay bớt một việc cũng là chăm mình."
+
+    def packet(pid: str, lines: list[str]) -> dict[str, Any]:
+        return {"persona": pid, "days": [{"la_reaction_to_mood": line} for line in lines]}
+
+    packets = {
+        "P001": packet("P001", [calm, calm, push, calm]),
+        "P002": packet("P002", [push, push, push, push]),
+        "P003": packet("P003", [calm] * 4),
+    }
+    ids = ["P001", "P002", "P003", "P004"]
+    first = parse_scores(
+        [
+            _score("P001", marks={"peaceful": ["good", "good", "none", "good"]}),
+            _score("P002"),
+            _score("P003", marks={"peaceful": ["none", "bad", "none", "none"]}),
+            _score("P900"),  # planted case: not in ids, never counted
+        ]
+    )
+    other = parse_scores(
+        [
+            # day 1 and day 2 of P001 differ on the calm line; day 3 differs on the other line
+            _score("P001", marks={"peaceful": ["none", "none", "good", "good"]}),
+            _score("P002"),
+            _score("P003", marks={"peaceful": ["none", "bad", "none", "none"]}),
+            _score("P004"),  # not in packets: nothing to read the line from
+        ]
+    )
+    rows = day_disagreements_by_line(first, other, ids, packets)
+    by_line = {row["line"]: row for row in rows}
+    # P004 is missing from the first pass and from the packets: left out, not guessed.
+    assert by_line[calm]["days"] == 7  # P001 three days, P003 four days
+    assert by_line[push]["days"] == 5  # P001 one day, P002 four days
+    assert by_line[calm]["peaceful"] == 2
+    assert by_line[push]["peaceful"] == 1
+    assert by_line[calm]["understood"] == 0
+    # The sentence with the most differing days comes first.
+    assert rows[0]["line"] == calm
+    # No overlap between the two passes: no rows, not a table of zeros.
+    assert day_disagreements_by_line(first, {}, ids, packets) == []
+
+
 def test_judge_breakdown_shows_which_judge_moved_the_mean() -> None:
     from scripts.persona_stability import judge_breakdown, parse_scores
 
@@ -642,7 +704,11 @@ def test_report_shows_spread_differing_days_and_each_judge(tmp_path: Path) -> No
     assert "| lượt 2, gói 2 | 6 | +1,00 | +0,00 | +0,00 | +0,00 |" in text
     assert "| lượt 1, gói 2 | 6 | -1,00 | +0,00 | +0,00 | +0,00 |" in text
     assert "| lượt 1, gói 1 | 6 | +0,00 | +0,00 | +0,00 | +0,00 |" in text
+    assert "## Ngày khác nhau rơi vào câu Lá nào" in text
+    # 12 people x 4 days carry the one fixed line; the six good-against-none days sit on it.
+    assert "| Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn. | 48 | 6 | 0 | 0 | 0 |" in text
     saved = json.loads((run / "stability.json").read_text(encoding="utf-8"))
+    assert saved["day_marks_differ_by_la_line"]["Lượt 1 và lượt 2"][0]["understood"] == 6
     assert saved["score_spread"]["again"]["understood"] == [0, 0, 6, 6, 0]
     assert saved["day_marks_differ"]["Lượt 1 và lượt 2"]["understood"]["good_none"] == 6
     assert len(saved["judge_breakdown"]) == 4

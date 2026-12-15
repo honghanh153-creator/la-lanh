@@ -66,7 +66,7 @@ from scripts.persona_report import JUDGE_PROFILE_KEYS, PRECISION_VI, load_jsonl
 ROOT = Path(__file__).resolve().parents[3]
 QA = ROOT / "qa" / "personas"
 CONTROLS = QA / "stability" / "controls-v2.json"
-RUBRIC_VERSION = "app-judge-v4-2026-11-21"
+RUBRIC_VERSION = "app-judge-v5-2026-12-15"
 SCORES = ("understood", "less_alone", "peaceful", "want_return")
 JUDGED_DAY_COUNT = 4
 DAY_MARKS = ("bad", "good", "none")
@@ -335,6 +335,35 @@ def day_disagreements(
                 kinds[name] += 1
         out[key] = kinds
     return out
+
+
+def day_disagreements_by_line(
+    a: Mapping[str, Mapping[str, Any]],
+    b: Mapping[str, Mapping[str, Any]],
+    expected: Sequence[str],
+    packets: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Rubric v5: which fixed Lá line the days carry on which two passes wrote different marks.
+
+    The app answers every mood with a short fixed sentence (``la_reaction_to_mood``). When a
+    judge reads that sentence as a reason for a good or bad day and the other does not, the
+    disagreement sits on that sentence, not on the person. One row per sentence: how many
+    persona-days carry it (among people both passes scored) and, per question, on how many of
+    those days the two marks differ. Most-disagreed sentence first.
+    """
+
+    both = [pid for pid in expected if pid in a and pid in b and pid in packets]
+    rows: dict[str, dict[str, Any]] = {}
+    for pid in both:
+        days = packets[pid]["days"]
+        for index, day in enumerate(days[:JUDGED_DAY_COUNT]):
+            line = str(day.get("la_reaction_to_mood") or "")
+            row = rows.setdefault(line, {"line": line, "days": 0, **dict.fromkeys(SCORES, 0)})
+            row["days"] += 1
+            for key in SCORES:
+                if a[pid]["marks"][key][index] != b[pid]["marks"][key][index]:
+                    row[key] += 1
+    return sorted(rows.values(), key=lambda r: (-sum(r[key] for key in SCORES), r["line"]))
 
 
 def judge_breakdown(
@@ -650,8 +679,9 @@ def render_reading_aids(
     spread: Mapping[str, Mapping[str, Sequence[int]]],
     differ: Mapping[str, Mapping[str, Mapping[str, int]]],
     breakdown: Sequence[Mapping[str, Any]],
+    by_line: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
 ) -> list[str]:
-    """Rubric v4 reading aids (not marks): score spread, day marks that differ, each judge."""
+    """Reading aids (not marks): score spread, day marks that differ (also by Lá line), judges."""
 
     lines = [
         "## Điểm phân bố thế nào",
@@ -700,6 +730,24 @@ def render_reading_aids(
             ],
             "",
         ]
+    if by_line:
+        lines += [
+            "## Ngày khác nhau rơi vào câu Lá nào",
+            "",
+            "Mỗi câu Lá đáp mood là một câu cố định của app. Bảng đếm, cho từng câu, số ngày "
+            "mang câu đó và số ngày hai lượt ghi khác nhau ở từng câu hỏi. Chỉ để đọc nguyên "
+            "nhân, không phải mốc.",
+            "",
+        ]
+        for title, rows in by_line.items():
+            lines += [
+                f"{title}:",
+                "",
+                table("Câu Lá đáp mood", "Số ngày", *[SCORE_VI[key] for key in SCORES]),
+                table(*["---"] * (2 + len(SCORES))),
+                *[table(row["line"], row["days"], *[row[key] for key in SCORES]) for row in rows],
+                "",
+            ]
     lines += [
         "## Từng giám khảo so với lượt kia",
         "",
@@ -850,6 +898,16 @@ def cmd_report(
             expected,
         )
     ]
+    real = {p["persona"]: p for p in packets}
+    by_line = {
+        "Lượt 1 và lượt 2": day_disagreements_by_line(
+            passes["first"], passes["again"], expected, real
+        )
+    }
+    if second:
+        by_line["Giám khảo 1 và giám khảo 2"] = day_disagreements_by_line(
+            passes["first"], passes["second"], expected, real
+        )
     out.write_text(
         render(
             meta,
@@ -858,7 +916,7 @@ def cmd_report(
             notes.read_text(encoding="utf-8") if notes else None,
             planted_summary,
             dropped,
-            render_reading_aids(spread, differ, breakdown),
+            render_reading_aids(spread, differ, breakdown, by_line),
         ),
         encoding="utf-8",
     )
@@ -873,6 +931,7 @@ def cmd_report(
                 "planted": planted_summary,
                 "score_spread": spread,
                 "day_marks_differ": differ,
+                "day_marks_differ_by_la_line": by_line,
                 "judge_breakdown": breakdown,
             },
             ensure_ascii=False,
