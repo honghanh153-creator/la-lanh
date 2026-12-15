@@ -417,6 +417,10 @@ def test_activate_never_moves_the_active_place_to_a_money_reading(
         assert "manifestation" not in response.text
     assert _money_rows(client)["projections"] == before["projections"]
     # The guard is the pointer invariant: a money scope never has an "available" update.
+    # Negative control (15.12): if the money writer set ``available_revision_id`` to a later
+    # story's revision, the loop above got 200 instead of 409 and this test went red. The 409 is
+    # not a blanket refusal: an ordinary available update still activates, see
+    # tests/daily/test_reading_update_activation.py.
     assert [p["available_revision_id"] for p in before["projections"]] == [None]
     assert (
         _money(client, headers, "family_remittance").json()["active"]["revision_id"]
