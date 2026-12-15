@@ -53,6 +53,22 @@ function withLock<T>(work: () => T): Promise<T> {
   return Promise.resolve(work());
 }
 
+// Scope of a well-formed stored record, or `null` (none, malformed, blocked).
+function recordScope(): string | null {
+  try {
+    const raw = localStorage.getItem(SITUATION_MEMORY_KEY);
+    if (raw === null) return null;
+    const record = JSON.parse(raw) as Record<string, unknown> | null;
+    return record && typeof record === "object" && !Array.isArray(record)
+      && Object.keys(record).sort().join(",") === "scope,situation,v"
+      && record.v === 1 && typeof record.scope === "string" && isSituation(record.situation)
+      ? record.scope
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The remembered choice for this session, or `null` (flag off, none, foreign, malformed, blocked). */
 export function readSituation(): Situation | null {
   if (!SITUATION_CHIP_ON) return null;
@@ -138,9 +154,14 @@ export function forgetSituation(): Promise<boolean> {
  * delete profile, sign-out, session change). Works with the chip off too. The fence and the
  * removal are tried independently, so a refused fence never leaves the record behind. Resolves
  * `false` when either was refused: the caller must not report the erase as done.
+ * `keepScope` is only for a tab that has just opened and learned from the server that its session
+ * is the one that wrote the record: that record is kept (a different session erases it).
  */
-export function clearSituationMemory(): Promise<boolean> {
+export function clearSituationMemory(options: { keepScope?: string } = {}): Promise<boolean> {
   return withLock(() => {
+    // Cold start of a tab (no epoch in sessionStorage yet) that the server confirms is the same
+    // session: the record written under exactly that session stays. Anything else is erased.
+    if (options.keepScope && recordScope() === options.keepScope) return true;
     let fenced = true;
     let removed = true;
     try {

@@ -27,7 +27,8 @@ Chọn B. Mô-đun `apps/web/src/shared/storage/situationMemory.ts`:
 - Cờ nằm trong mô-đun: cờ tắt thì không đọc, không ghi, dù ai gọi. Xóa thì luôn chạy.
 - Đọc: sai dạng, thừa trường, mã lạ thì bỏ qua và xóa; phiên khác thì bỏ qua.
 - Ghi chạy dưới Web Lock và chỉ khi phiên và số đếm xóa còn như lúc chip mở.
-- Đường xóa: "Bỏ chọn" hoặc bấm lại lựa chọn đang chọn; `clearPersonalDataOnDevice` (xóa hồ sơ, đăng xuất, đổi phiên); nút xóa lịch sử ở Hồ sơ. Xóa hỏng thì báo không xong, không im lặng.
+- Đường xóa: "Bỏ chọn" hoặc bấm lại lựa chọn đang chọn; `clearPersonalDataOnDevice` (xóa hồ sơ, đăng xuất, đổi phiên); nút xóa lịch sử ở Hồ sơ. Xóa hỏng thì báo không xong, không im lặng: chip giữ lựa chọn hiện và dùng câu đã duyệt `privacy.history-clear-device-failed`, bấm lại để thử lại (vòng sửa r1).
+- Mở tab mới cùng cookie (chưa có mã phiên trong tab): lần khởi tạo nguội này giữ đúng bản ghi có `scope` bằng mã phiên máy chủ vừa xác nhận, phần dữ liệu cá nhân khác vẫn bị xóa như cũ; mã phiên khác, bản ghi hỏng hoặc đổi phiên trong tab đang mở thì xóa hết. Tab đang mở theo dõi sự kiện `storage` của hai khóa trên, nên xóa lịch sử ở tab khác làm trống cả tab này (vòng sửa r1).
 
 ## 4. Hệ quả
 

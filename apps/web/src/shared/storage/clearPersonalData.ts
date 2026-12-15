@@ -35,7 +35,12 @@ const PERSONAL_LOCAL_KEY_PREFIXES = [
 // exact cache name here if a future feature persists personal responses.
 const PERSONAL_CACHE_NAMES: readonly string[] = [];
 
-export async function clearPersonalDataOnDevice(): Promise<void> {
+/**
+ * `keepSituationScope`: only for a cold start of a tab (no epoch remembered in this tab yet) whose
+ * server-confirmed session epoch is that value; the "Mình đang…" record of exactly that session is
+ * kept. Every real session change, sign-out and history clear leaves it unset.
+ */
+export async function clearPersonalDataOnDevice(options: { keepSituationScope?: string } = {}): Promise<void> {
   invalidateSessionRequests();
   const failures: unknown[] = [];
   const attempt = (operation: () => void) => {
@@ -89,7 +94,7 @@ export async function clearPersonalDataOnDevice(): Promise<void> {
 
   // The "Mình đang…" choice (#707) goes the same way, even when the chip is off.
   try {
-    if (!(await clearSituationMemory())) failures.push(new Error("The chosen situation could not be cleared"));
+    if (!(await clearSituationMemory({ keepScope: options.keepSituationScope }))) failures.push(new Error("The chosen situation could not be cleared"));
   } catch (error) {
     failures.push(error);
   }

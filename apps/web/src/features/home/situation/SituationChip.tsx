@@ -6,7 +6,10 @@ import {
   forgetSituation,
   readSituation,
   rememberSituation,
+  SITUATION_MEMORY_CLEARS_KEY,
+  SITUATION_MEMORY_KEY,
 } from "../../../shared/storage/situationMemory";
+import { localEraseFailedText } from "../../profile/historyClearCopy";
 import { SITUATION_CLEAR, SITUATION_LEGEND, SITUATIONS, storyFor, type Situation } from "./situations";
 import "./situation-chip.css";
 
@@ -22,20 +25,45 @@ export function SituationChip({ dayNumber }: { dayNumber: number }) {
   const owner = useRef(beginSituationWrite());
   const legendId = useId();
   const storyId = useId();
+  const [removeFailed, setRemoveFailed] = useState(false);
   const buttons = useRef(new Map<Situation, HTMLButtonElement>());
   const story = situation ? storyFor(situation, dayNumber) : null;
 
   // Clearing history, deleting the profile, signing out or a session change empties the page too.
   useEffect(() => {
-    const cleared = () => setSituation(null);
+    const cleared = () => {
+      setSituation(null);
+      setRemoveFailed(false);
+    };
     window.addEventListener(PERSONAL_DATA_CLEARED_EVENT, cleared);
     return () => window.removeEventListener(PERSONAL_DATA_CLEARED_EVENT, cleared);
   }, []);
 
+  // Another tab forgot (history clear, delete, sign-out, "Bỏ chọn") or chose: follow the device.
+  // Storage events never fire in the tab that wrote, so this only reacts to other tabs.
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== SITUATION_MEMORY_KEY && event.key !== SITUATION_MEMORY_CLEARS_KEY) return;
+      setSituation(readSituation());
+      setRemoveFailed(false);
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
+  // A private choice is only hidden once the device has really forgotten it; if removal is refused
+  // it stays visible with the approved device-erase sentence, and pressing again retries.
   const choose = (next: Situation | null) => {
-    setSituation(next);
-    if (next) void rememberSituation(owner.current, next);
-    else void forgetSituation();
+    setRemoveFailed(false);
+    if (next) {
+      setSituation(next);
+      void rememberSituation(owner.current, next);
+      return;
+    }
+    void forgetSituation().then((forgotten) => {
+      if (forgotten) setSituation(null);
+      else setRemoveFailed(true);
+    });
   };
 
   const clear = () => {
@@ -71,6 +99,7 @@ export function SituationChip({ dayNumber }: { dayNumber: number }) {
             <p>{story.scene}</p>
             <p className="situation-chip__action">{story.action}</p>
             <button className="situation-chip__clear" onClick={clear} type="button">{SITUATION_CLEAR}</button>
+            {removeFailed ? <p role="alert">{localEraseFailedText()}</p> : null}
           </>
         ) : null}
       </div>

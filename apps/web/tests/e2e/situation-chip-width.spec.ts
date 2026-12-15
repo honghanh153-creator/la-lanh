@@ -87,7 +87,8 @@ function answer(key: string): { status: number; json: unknown } | null {
 let unmocked: string[] = [];
 test.beforeEach(async ({ page }) => {
   unmocked = [];
-  await page.route("**/v1/**", async (route) => {
+  // Context-wide, so a second tab of the same test shares the mocks.
+  await page.context().route("**/v1/**", async (route) => {
     const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
     const reply = answer(key);
     if (!reply) {
@@ -383,6 +384,57 @@ test.describe("with the flag on in a throwaway build", () => {
     await page.getByRole("button", { name: CLEAR_LABEL }).click();
     expect(surfacesWithMarks(await readKept(page)), "after the clear the planted write is gone, as the old check saw it").toEqual([]);
     await page.evaluate(() => { window.name = ""; });
+  });
+
+  // #707 review r1 (P1): a tab opened later with the same cookie has an empty sessionStorage (no
+  // epoch yet); the remembered choice must survive that, and a deleted one must not come back.
+  test("a new tab with the same cookie and an empty sessionStorage keeps the choice; Bỏ chọn in one tab empties the other", async ({ page }, testInfo) => {
+    await serveFlagOnBuild(page, dist, SECURE_ORIGIN);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`${SECURE_ORIGIN}/home`);
+    const group = page.getByRole("group", { name: LEGEND });
+    await group.getByRole("button", { name: LABELS[2] }).click();
+    await expect.poll(async () => (await readKept(page)).situationKey).not.toBe("");
+
+    const second = await page.context().newPage();
+    await serveFlagOnBuild(second, dist, SECURE_ORIGIN);
+    await second.setViewportSize({ width: 390, height: 800 });
+    await second.goto(`${SECURE_ORIGIN}/home`);
+    const secondGroup = second.getByRole("group", { name: LEGEND });
+    await expect(secondGroup).toBeVisible();
+    await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await readKept(second)).situationKey, "the cold start did not erase it").not.toBe("");
+
+    // Evidence of this revision (docs/reviews/2026-12-15-situation-chip-707-r1): restored after a
+    // new tab opens, then a refused removal that keeps the choice visible with the approved sentence.
+    const shots = resolve(OUT_DIR, testInfo.project.name);
+    mkdirSync(shots, { recursive: true });
+    for (const width of [390, 360]) {
+      await second.setViewportSize({ width, height: 800 });
+      await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
+      await second.locator(".situation-chip").screenshot({ path: resolve(shots, `r1-${width}-restored-in-new-tab.png`), animations: "disabled", scale: "css" });
+    }
+    await second.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- kept only to be put back, always called on Storage
+      (window as unknown as { __remove: typeof Storage.prototype.removeItem }).__remove = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = () => { throw new Error("refused"); };
+    });
+    for (const width of [390, 360]) {
+      await second.setViewportSize({ width, height: 800 });
+      await second.getByRole("button", { name: CLEAR_LABEL }).click();
+      await expect(second.getByRole("alert")).toBeVisible();
+      await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
+      await second.locator(".situation-chip").screenshot({ path: resolve(shots, `r1-${width}-removal-refused.png`), animations: "disabled", scale: "css" });
+    }
+    await second.evaluate(() => {
+      Storage.prototype.removeItem = (window as unknown as { __remove: typeof Storage.prototype.removeItem }).__remove;
+    });
+
+    // The other tab forgets: the first tab follows without a reload.
+    await second.getByRole("button", { name: CLEAR_LABEL }).click();
+    await expect.poll(async () => (await readKept(second)).situationKey).toBe("");
+    await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
+    await second.close();
   });
 
   test("at 320px with text at 200% the chip still fits with 44px targets (US-03 AC30)", async ({ page }) => {

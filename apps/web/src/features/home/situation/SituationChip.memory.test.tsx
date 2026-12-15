@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PERSONAL_DATA_CLEARED_EVENT, clearPersonalDataOnDevice } from "../../../shared/storage/clearPersonalData";
 import { SESSION_EPOCH_KEY } from "../../../shared/session/sessionIdentity";
 import { testLocks } from "../../../shared/session/testLocks";
-import { SITUATION_MEMORY_KEY } from "../../../shared/storage/situationMemory";
+import { SITUATION_MEMORY_CLEARS_KEY, SITUATION_MEMORY_KEY } from "../../../shared/storage/situationMemory";
 import { SituationChip } from "./SituationChip";
+import { localEraseFailedText } from "../../profile/historyClearCopy";
 import { dayNumberOf, SITUATION_CLEAR, SITUATIONS } from "./situations";
 
 // #707: remembering the choice on this device. The real flag is off (situations.test.ts); it is on
@@ -117,6 +118,56 @@ describe("#707 SituationChip remembers on this device", () => {
     await user.click(screen.getByRole("button", { name: money.label }));
     await act(async () => { await Promise.resolve(); });
     expect(stored()).toBeNull();
+  });
+
+  // #707 review r1 (P1 privacy): a refused removal must not look like a successful one.
+  it("a refused removal keeps the choice visible with the approved sentence, and pressing again retries", async () => {
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(stored()).not.toBeNull());
+    const remove = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("refused"); });
+    await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(localEraseFailedText());
+    expect(pressed(money.label)).toBe("true");
+    expect(stored()).not.toBeNull();
+    remove.mockRestore();
+    await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+    await waitFor(() => expect(stored()).toBeNull());
+    expect(pressed(money.label)).toBe("false");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a refused removal by pressing the chosen option again also keeps it visible", async () => {
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(stored()).not.toBeNull());
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("refused"); });
+    await user.click(screen.getByRole("button", { name: money.label }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(pressed(money.label)).toBe("true");
+  });
+
+  // #707 review r1 (P1 privacy): another open tab learns about a clear through storage events.
+  it("another tab clearing history (fence bump + removal) empties this open tab", async () => {
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(stored()).not.toBeNull());
+    localStorage.removeItem(SITUATION_MEMORY_KEY);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_CLEARS_KEY, newValue: "1" })); });
+    expect(pressed(money.label)).toBe("false");
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+  });
+
+  it("a storage event for an unrelated key leaves the choice alone", async () => {
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(stored()).not.toBeNull());
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "something-else", newValue: "1" })); });
+    expect(pressed(money.label)).toBe("true");
   });
 
   it("the cleared event alone empties an open chip", async () => {
