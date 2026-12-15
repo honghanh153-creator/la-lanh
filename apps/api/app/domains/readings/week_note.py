@@ -43,11 +43,15 @@ from app.domains.readings.date_only_sky import local_day_sky_contacts
 from app.domains.readings.knowledge import ASPECTS as ASPECT_MEANINGS
 from app.domains.readings.knowledge import PLANETS as PLANET_MEANINGS
 from app.domains.readings.models import INTERPRETATION_KNOWLEDGE_VERSION, DerivedFactor
-from app.domains.readings.planner import DAILY_PLANNER_RULES_VERSION, ReadingPlanner
+from app.domains.readings.planner import (
+    DAILY_PLANNER_RULES_VERSION,
+    PLANNER_RULES_VERSION,
+    ReadingPlanner,
+)
 from app.domains.readings.renderers import DETERMINISTIC_RENDERER_VERSION
 
 WEEK_TIMEZONE = "Asia/Ho_Chi_Minh"
-WEEK_RULES_VERSION = "week-rules-v2"
+WEEK_RULES_VERSION = "week-rules-v3"
 WEEK_CONTENT_VERSION = "week-content-v1-pending"
 WEEK_CATALOG_VERSION = "week-catalog-v0-pending"
 # Epoch of ``week_index`` (contract §2): the first Monday of 2026.
@@ -158,9 +162,25 @@ class WeekNoteUnavailable(Exception):
     """The sky could not be calculated; nothing is invented in its place."""
 
 
-def current_versions(week_catalog: str = WEEK_CATALOG_VERSION) -> WeekVersions:
+def planner_rules_of(precision: WeekPrecision) -> str:
+    """The planner rules the Daily of this precision is planned under, so the week names the same.
+
+    Exact and approx Daily notes are planned with a ``daily_selection`` (``factor-planner-v3``).
+    A date-only Daily has none and is served under ``factor-planner-v2``, and the week's date-only
+    factors are those same whole-sign sky contacts; naming v3 there would claim rules the date-only
+    Daily does not run under (contract section 6, C4). Precision is never changed by this."""
+
+    if precision is WeekPrecision.DATE_ONLY:
+        return PLANNER_RULES_VERSION
+    return DAILY_PLANNER_RULES_VERSION
+
+
+def current_versions(
+    week_catalog: str = WEEK_CATALOG_VERSION,
+    precision: WeekPrecision = WeekPrecision.EXACT,
+) -> WeekVersions:
     return WeekVersions(
-        rules=f"{WEEK_RULES_VERSION}+{DAILY_PLANNER_RULES_VERSION}",
+        rules=f"{WEEK_RULES_VERSION}+{planner_rules_of(precision)}",
         knowledge=INTERPRETATION_KNOWLEDGE_VERSION,
         renderer=DETERMINISTIC_RENDERER_VERSION,
         content=WEEK_CONTENT_VERSION,
@@ -447,7 +467,7 @@ def build_week(
         state=state,
         content=content,
         factors=shown,
-        versions=current_versions(catalog_version),
+        versions=current_versions(catalog_version, precision_of(result)),
         chart_snapshot_id=chart_snapshot_id,
         fallback_used=False,
     )

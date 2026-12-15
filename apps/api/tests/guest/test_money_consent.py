@@ -174,7 +174,9 @@ def test_retry_of_the_same_accept_reuses_the_generation(
 def test_an_accept_that_loses_a_race_returns_the_winners_generation(
     db: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # SQLite has no row locks, so a real race cannot run here (a Postgres run is still to do).
+    # SQLite has no row locks, so a real race cannot run here; the PostgreSQL suite
+    # (test_money_consent_postgres.py) runs real races, reported green by CI; its negative
+    # controls are still to do.
     # This proves the backstop: the unique index refuses the loser, who then reads the winner.
     client, _ = build(db)
     with client:

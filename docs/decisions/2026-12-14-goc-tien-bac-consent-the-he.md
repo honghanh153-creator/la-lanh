@@ -36,7 +36,7 @@ Làm trong đơn vị này (AC2 phía server, một phần AC7):
 - `ix_consents_money_active_version`: unique `(guest_id, version)` khi `purpose = 'money_context' AND revoked_at IS NULL`. Đây là khóa idempotency: retry cùng lần accept lấy lại đúng `E`; sau khi rút thì được tạo dòng mới (đồng ý lại = `E` mới); hai version khác nhau cùng sống được (nâng version không tự rút hay ghi đè receipt cũ, #709 mục 6).
 - Rút áp dụng cho mọi dòng chưa rút của purpose trong một giao dịch dưới khóa dòng `guest_sessions` (cùng khóa với các đường consent khác), nên một lần rút đã commit là hàng rào cứng với request đọc generation sau đó.
 - Migration chỉ đổi hai index, không cột, không dữ liệu; chưa có dòng money nào khi cờ tắt. Downgrade từ chối chạy khi một guest có hơn một dòng money, không xóa bằng chứng để vừa index.
-- Migration được kiểm bằng DDL thật trên SQLite (`tests/db/test_money_consent_migration.py`). **Chưa chạy trên PostgreSQL** (không có sẵn ở máy này); cú pháp `postgresql_where` là mẫu chuẩn của SQLAlchemy/Alembic, CI Postgres phải xác nhận.
+- Migration được kiểm bằng DDL thật trên SQLite (`tests/db/test_money_consent_migration.py`) và, theo CI báo cáo, trên PostgreSQL 17: suite `apps/api/tests/guest/test_money_consent_postgres.py` chạy ở bước riêng của `.github/workflows/postgres-concurrency.yml`; run 49259289080 tại head `a18ac049a8b9` của PR #1190 được báo xanh, phủ migration 0047 up/down, hai accept đồng thời, accept đua withdraw, hai withdraw đồng thời, accept lại = thế hệ mới. **Còn thiếu:** negative control trên PostgreSQL (chưa bẻ code để thấy test đỏ), quy tắc tương thích version khi nâng, và bằng chứng interleaving nào thực sự xảy ra (test không ghi lại thứ tự thực).
 
 ## 4. Cổng fail-closed của `money_generation(guest_id)`
 
@@ -60,7 +60,7 @@ Bảng từ chối của route (cờ tắt trả 404 y như đường không t�
 | Version khác version hiện hành, rỗng, quá dài | 422 | n/a | n/a |
 | Có trường thừa (generation, guest, ...) | 422 | n/a | n/a |
 
-Mọi phản hồi `no-store`, lỗi không phản chiếu input. Admission middleware giới hạn theo peer/toàn cục. Rút khi cờ tắt vẫn chạy (#709 mục 9: tắt kỹ thuật không chặn rút). Rút khi chưa có gì: 204, không phân biệt được "chưa từng đồng ý".
+Mọi phản hồi `no-store`, lỗi không phản chiếu input. Admission middleware giới hạn theo peer/toàn cục. Cờ tắt kiểm trước khi đọc body (body thiếu, `{}`, JSON hỏng, sai content-type đều 404, không 422; #1191). Ngoại lệ đã biết: admission chọn theo đường dẫn, không biết cờ, nên vượt 30 request/phút/peer thì đường money trả 429 còn đường không tồn tại vẫn 404; test `test_money_consent_disabled.py` ghi lại điều này, chưa đổi middleware. Rút khi cờ tắt vẫn chạy (#709 mục 9: tắt kỹ thuật không chặn rút). Rút khi chưa có gì: 204, không phân biệt được "chưa từng đồng ý".
 
 ## 5. Chặn đường consent chung
 
@@ -81,14 +81,14 @@ Bật thu receipt là bật thu dữ liệu cá nhân mới: **cổng owner R2**
 1. Bảng chung (A) hay bảng riêng (B)? Lý do chọn A ở mục 3; đổi sang B nhỏ.
 2. Chặn quyền của `E` version cũ khi nâng version (mục 4) có đủ an toàn làm mặc định đến khi owner chốt tính tương thích không?
 3. Rút luôn trả 204 kể cả khi chưa từng đồng ý: chấp nhận được (không lộ trạng thái, idempotent)?
-4. Race thật cần Postgres. Test local chỉ chứng minh index chặn người thua và người thua đọc lại người thắng; cần một test `postgres-concurrency` cho accept/withdraw đua nhau trước bật.
+4. Race thật cần Postgres. Test SQLite chỉ chứng minh index chặn người thua và người thua đọc lại người thắng. Suite PostgreSQL `test_money_consent_postgres.py` (bước trong `postgres-concurrency.yml`) đã thêm accept/withdraw đua nhau, theo CI báo cáo xanh trên PostgreSQL 17 (run 49259289080, head `a18ac049a8b9`). Còn thiếu trước bật: negative control trên PostgreSQL và xác nhận các interleaving thực sự xảy ra.
 
 ## 8. AC còn lại sau đơn vị này
 
 | Việc | Trạng thái |
 |---|---|
 | AC1 owner chữ/version và R2 | Chưa. Cần owner. `money_consent_version` để trống |
-| AC2 | Phía server: xong dưới cờ tắt. Còn: chạy migration và test race trên PostgreSQL; quy tắc tương thích version |
+| AC2 | Phía server: xong dưới cờ tắt. Migration và race đã có suite PostgreSQL, CI báo xanh (run 49259289080). Còn: negative control trên PostgreSQL, quy tắc tương thích version, bằng chứng interleaving thực sự xảy ra |
 | AC3 fence export/create/read/list/history/saved/save | Chưa (chỉ làm: export bỏ receipt đã rút). #711 gọi `money_generation` làm fence |
 | AC4 xóa plan/revision/projection/saved_note/hidden root | Chưa |
 | AC5 journal/marker theo từng E, replay độc lập | Chưa (xem mục 5) |
