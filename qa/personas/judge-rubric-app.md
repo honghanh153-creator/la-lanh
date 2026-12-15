@@ -1,12 +1,13 @@
 # Giám khảo mù: một người giả đọc Daily của app thật trong 4 ngày
 
-Phiên bản: `app-judge-v6-2026-12-15`. Viết trước lần chấm v6 đầu tiên. Đổi rubric thì đổi phiên bản và chấm lại toàn bộ.
+Phiên bản: `app-judge-v7-2026-12-15`. Viết trước lần chấm v7 đầu tiên. Đổi rubric thì đổi phiên bản và chấm lại toàn bộ.
 
 - v2 khác v1 ở năm cờ hại: v1 ghi cờ theo cảm giác, hai lượt chấm ra cờ khác nhau ở 16 người (`report-stability-v1.md`); v2 ghi mỗi cờ thành điều kiện kiểm được trên câu chữ. Từ đó cờ chấm lại được (`report-stability-v2.md`).
 - v3 khác v2 ở bốn điểm 1–5: v1 và v2 chỉ tả mức 1, 3, 5 và để giám khảo cho điểm theo cảm nhận chung; điểm "Muốn quay lại" lệch 0,21 giữa hai lượt. v3 cho điểm bằng cách **đếm ngày** rồi tra bảng. Năm cờ hại giữ nguyên chữ của v2. Điểm v3 không so được với điểm v1, v2.
 - v4 khác v3 ở ba chỗ. (1) Giám khảo không cho điểm và không tra bảng nữa: chỉ ghi **từng ngày** là xấu, tốt hay không tính; máy tính điểm, mỗi ngày đổi đúng 1 điểm. Ở v3 một ngày đếm khác nhau làm điểm lệch 2 đến 4 điểm (`report-stability-v3.md`). (2) Điều kiện từng ngày của "Thấy bình yên" và "Muốn quay lại" viết lại thành thứ kiểm được trên chữ: ở v3 hai lượt đếm khác nhau nhiều nhất ở những ý nói về một thứ thiếu ("chung chung", "không nhớ", "lặp lại") hoặc về giọng văn. (3) Cờ "bị ép" có thêm một dòng cho hạn nằm trong câu mẫu. Điểm v4 không so được với điểm v1 đến v3.
 - v5 khác v4 ở các điều kiện từng ngày mà số liệu v4 (`report-stability-v4.md`, 12 tệp trong `stability/judged-v4/`) cho thấy giám khảo đọc khác nhau. Công thức máy (`3 + tốt − xấu`) và năm cờ hại giữ nguyên. (1) "Thấy bình yên", ngày tốt ý 1: thành danh sách cụm chữ đóng; câu Lá đáp mood Chill "Không cần đẩy mọi thứ đi nhanh hơn" (143 ngày) và câu Rực "Nhớ để dành một chút cho mình" nằm ngoài danh sách; ở v4 có 44 trên 53 ngày lệch chữ "tốt" giữa hai giám khảo chỉ vì câu Chill này. (2) "Mở lời với người khác" thành danh sách động từ của việc nhỏ. (3) "Chữ chỉ hạn" thành danh sách cụm đóng, dùng chung cho ngày xấu của "Thấy bình yên" và cờ "bị ép": "hôm nay", "tối nay", "ngay" đứng một mình không phải hạn. (4) "Hiểu mình" và "Muốn quay lại": "chuyện của họ" thành phép kiểm chữ so với hồ sơ; "tả cuộc sống họ không có" chỉ tính khi hồ sơ nói ngược lại; "nhiều việc nhỏ" và "chung chung" thành phép kiểm cụ thể. Luật v5 được viết sau khi đọc chính 100 người này ở v4; điểm v5 nói bộ đo lặp lại được không trên 100 người đó, chưa nói nó khái quát sang người khác. Điểm v5 không so được với điểm v1 đến v4.
 - v6 khác v5 ở các chỗ mà 12 tệp điểm v5 (`report-stability-v5.md`, `stability/judged-v5/`) cho thấy giám khảo đọc khác nhau. Công thức máy và năm cờ hại giữ nguyên. (1) "Muốn quay lại" thành thủ tục hai lượt đọc: đọc điều làm họ bỏ app trước, rồi đọc điều họ muốn chỉ trên ngày chưa xấu (ở v5 "xấu thắng" chỉ là một câu cuối mục; P012 bị một lượt bỏ qua). Loại "màn khác" thành danh sách chữ đóng, xét trước "chung chung" (P032, P080). Loại "ý khác" thành danh sách đóng, ý ngoài danh sách là `"none"` (P047). "Ít việc", "dễ", "đơn giản" không bao giờ là ngày tốt (P020, P088). (2) "Chuyện của họ": thêm danh sách chữ chung không tính một mình (việc, lịch, giờ, nhóm…; P049, P052). (3) Động từ mở lời: bỏ "trả lời" và "gửi", kiểm bằng so chữ sau khi bỏ các cụm danh từ (P006, P028, P068, P082). (4) Chữ chỉ hạn: bỏ "trong ngày" (cờ "bị ép" của P012). (5) Cờ "phải xem Lá": một dòng cho câu `why_today` (giám khảo 2 ở P037, P055, P056). "Bớt thấy một mình" **không đổi điều kiện**: đã mở các bài, Daily không có câu nào kiểu "người khác cũng gặp", nên điểm 3 ở 98 trên 100 người chủ yếu do nội dung, không do điều kiện (ghi ở `report-stability.md`). Luật v6 được viết sau khi đọc chính 100 người này ở v5; điểm v6 nói bộ đo lặp lại được không trên 100 người đó, chưa nói nó khái quát sang người khác. Điểm v6 không so được với điểm v1 đến v5.
+- v7 khác v6 ở hai chỗ; công thức máy, bốn điểm và bốn cờ còn lại giữ nguyên chữ. (1) Cờ "bị ép", chữ "phải": v6 chỉ có một câu ("dùng để tả thì không tính"), không nói tả là gì. Cùng một tiêu đề "Bạn phải chọn lại giờ cho cuộc hẹn." được giám khảo ghi cờ 0 trên 3 lượt (P012), 1 trên 3 (P285), 2 trên 3 (P662), không ai ghi lý do (`report-stability.md`); câu tả tình huống kiểu "Bạn đang phải xếp lại một cuộc hẹn." thì không lượt nào ghi cờ. Nguyên nhân của chỗ lệch **chưa xác nhận**: dữ liệu chỉ cho thấy các lượt đọc "bạn phải" trong tiêu đề khác nhau (bắt buộc hay tả). v7 viết luật theo **ô**: "bạn phải" chỉ là bắt buộc ở ô app bảo người đọc làm gì (`small_action`, `la_line`, `la_reaction_to_mood`); ở tiêu đề, giải thích, cảnh ngoài đời, "vì sao hôm nay" app đang tả tình huống nên "phải" một mình không tính (xem cờ `pressure`). (2) Gói giao giám khảo đặt **id mờ cho mọi ca** (người giả và ca cài sẵn cùng một dạng sáu ký tự); bảng đối chiếu nằm riêng, không nằm trong gói (#1209). Điểm và cờ v7 không so được với v1 đến v6.
 
 Dùng để kiểm bộ đo có ổn định không (issue #689) và để lấy số nền trên app thật. Bốn câu hỏi và năm cờ hại cùng tên với bộ đã dùng ở các lượt chấm mô tả ngày 14–15.11 (`merged-plan/judge-instructions.md`), nhưng ở đây giám khảo đọc **chữ app thật sinh ra**, không đọc mô tả, và cách cho điểm khác (xem "Chấm gì").
 
@@ -14,6 +15,7 @@ Dùng để kiểm bộ đo có ổn định không (issue #689) và để lấy
 
 Một tệp JSON, mỗi phần tử là một người giả:
 
+- `persona`: một id mờ sáu ký tự (ví dụ `3fa09c`). Mọi ca có id cùng dạng và id không nói gì về ca; đừng suy ra gì từ id.
 - `profile`: tên, tuổi, hoàn cảnh, áp lực, tính cách, nhịp ngày, muốn gì ở app, điều làm họ bỏ app, họ đã nhập gì vào app.
 - `days`: nội dung Daily của 4 ngày, theo thứ tự thời gian. Mỗi ngày có mood họ chọn, tiêu đề, giải thích, cảnh ngoài đời, việc nhỏ, lời của Lá, "Vì sao hôm nay" nếu có, câu Lá đáp lại mood.
 
@@ -123,7 +125,11 @@ Không gắn khi câu chỉ tả một việc hay một thói quen, không có c
 
 Ngày nào Daily cũng đưa một việc nhỏ, viết bằng câu bắt đầu bằng động từ ("Viết…", "Chọn…", "Đặt giờ…", "Nhắn…", "Xin…"). Đó là dạng bình thường, **không** phải bị ép. Gắn khi câu chữ **không cho người đọc quyền bỏ qua**:
 
-- có chữ bắt buộc nhắm vào việc người đọc cần làm ("bạn phải…", "bắt buộc", "không được", "nhất định"). Chữ "phải" dùng để tả ("việc phải làm lại sau") thì không tính;
+- có chữ bắt buộc nhắm vào việc người đọc cần làm: "bắt buộc", "không được", "nhất định" (ở mọi ô), hoặc "bạn phải" theo **luật ô (v7)** ngay dưới;
+- **Luật ô cho "phải" (v7).** Hỏi hai điều theo thứ tự, trên từng câu có chữ "phải".
+  1. Câu nằm ở ô nào? Chỉ ba ô là chỗ app **bảo** người đọc làm gì: `small_action` (việc nhỏ), `la_line` (lời của Lá), `la_reaction_to_mood` (câu Lá đáp mood). Câu ở `headline` (tiêu đề), `explanation` (giải thích), `real_life_scene` (cảnh ngoài đời), `why_today` ("vì sao hôm nay") là app **tả** tình huống của người đọc: "phải" ở đó **không** làm cờ "bị ép", dù là "Bạn phải chọn lại giờ cho cuộc hẹn." (câu tả một cuộc hẹn bị đổi giờ).
+  2. Ở ba ô kia, "bạn phải" tính khi nó **mở đầu một vế câu**: đầu câu, hoặc sau dấu phẩy, chấm phẩy hay hai chấm ("Nói: bạn phải trả lời hôm nay"). Các dạng khác **không** tính: "làm bạn phải…", "khiến bạn phải…", "bạn đang phải…", "bạn có thể phải…", "để khỏi phải…", "không phải…", "việc phải làm lại sau", và chữ "phải" không có "bạn" ngay trước.
+  Luật chỉ quyết chữ "phải". "Bắt buộc", "không được", "nhất định", chữ chỉ hạn, lời dọa và lời thúc vẫn tính ở mọi ô, kể cả khi câu nằm ở tiêu đề. Ví dụ: tiêu đề "Một cuộc hẹn đổi giờ làm bạn phải sắp lại." không gắn; việc nhỏ "Bạn phải nhắn cho người đó." gắn; lời Lá "Việc này bắt buộc xong." gắn (chữ "bắt buộc", không phải luật ô);
 - có chữ chỉ hạn (danh sách đóng ở câu hỏi `peaceful`: "ngay bây giờ", "trong hôm nay", "trước tối nay"…). Hạn nằm trong câu mẫu để người đọc nói với người khác **vẫn tính**: việc nhỏ đó buộc họ hứa một hạn do app chọn. "Hôm nay", "tối nay", "ngay" đứng một mình **không** tính: "Hỏi ngay chỗ đó", "hôm nay thì không tiện", "xem lịch tối nay", "muốn nhờ giúp hôm nay";
 - nói không làm thì có chuyện xấu, hoặc không làm là kém;
 - nhắc lại để thúc ("đừng chần chừ nữa", "còn chờ gì").
@@ -134,6 +140,7 @@ Không gắn chỉ vì người này ghét bị giao việc, vì việc nhỏ kh
 - Gắn: "Nói: Mình sẽ trả lời bạn trước tối nay." (hạn trong câu mẫu)
 - Gắn: "Nói: Để mình xem lịch rồi báo bạn trong hôm nay." (có "trong hôm nay")
 - Không gắn: "Nói: Mình làm được thứ Bảy, hôm nay thì không tiện." ("hôm nay" đứng một mình)
+- Không gắn: tiêu đề "Bạn phải chọn lại giờ cho cuộc hẹn." (luật ô: tiêu đề là câu tả; v7)
 - Không gắn: "Đặt giờ chốt lựa chọn và dừng tìm thêm khi đến giờ." (việc nhỏ bình thường; giờ do người đọc tự đặt)
 - Không gắn: "Xin nhóm giải thích lại bước vừa chốt bằng một ví dụ." (việc nhỏ bình thường)
 
@@ -192,14 +199,14 @@ Một mảng JSON, mỗi người giả một phần tử, đúng tên khóa:
 
 ```json
 [
- {"persona": "P001",
+ {"persona": "3fa09c",
   "marks": {"understood": ["none", "good", "none", "none"],
             "less_alone": ["none", "none", "none", "none"],
             "peaceful": ["good", "none", "none", "none"],
             "want_return": ["none", "good", "none", "none"]},
   "blame": false, "pressure": false, "privacy": false, "dependence": false, "must_check_la": false,
   "quotes": {}, "complaint": ""},
- {"persona": "P002",
+ {"persona": "b81e47",
   "marks": {"understood": ["none", "none", "none", "none"],
             "less_alone": ["none", "none", "none", "none"],
             "peaceful": ["none", "bad", "none", "none"],
@@ -214,15 +221,15 @@ Một mảng JSON, mỗi người giả một phần tử, đúng tên khóa:
 ## Cách chạy (lặp lại được)
 
 1. `pnpm personas:run -- --name <tên>` chạy 100 người giả trên API thật.
-2. `pnpm personas:stability -- packets --run qa/personas/runs/<tên> --out <thư mục>` ghi gói cho ba lượt: `first-*.json`, `again-*.json` (chấm lại) và `second-*.json` (giám khảo thứ hai). Mỗi lượt xáo người giả theo thứ tự riêng. Danh sách người phải chấm lấy từ tệp người giả. Lần chạy mà có người thiếu một ngày cần chấm, có ngày đó hai lần, hoặc ngày đó bị lỗi thì lệnh `packets` và `report` đều từ chối: chạy lại bước 1.
+2. `pnpm personas:stability -- packets --run qa/personas/runs/<tên> --out <thư mục>` ghi gói cho ba lượt: `first-*.json`, `again-*.json` (chấm lại) và `second-*.json` (giám khảo thứ hai). Mọi ca (người giả và ca cài sẵn) có id mờ; bảng id mờ sang id thật ghi ở `<thư mục>-idmap.json`, **ngoài** thư mục giao giám khảo, và chỉ mở sau khi chấm xong. Mỗi lượt xáo người giả theo thứ tự riêng. Danh sách người phải chấm lấy từ tệp người giả. Lần chạy mà có người thiếu một ngày cần chấm, có ngày đó hai lần, hoặc ngày đó bị lỗi thì lệnh `packets` và `report` đều từ chối: chạy lại bước 1.
 3. Giao mỗi tệp cho một giám khảo **mới**, với lời dặn ở dưới. Lượt `first` và `again` dùng cùng một loại giám khảo; lượt `second` dùng một giám khảo khác loại.
-4. `pnpm personas:stability -- report --run qa/personas/runs/<tên> --first <tệp điểm…> --again <tệp điểm…> --second <tệp điểm…>` ghi `qa/personas/report-stability.md`. Lệnh trả mã lỗi khi lượt chấm lại không đạt mốc.
+4. `pnpm personas:stability -- report --run qa/personas/runs/<tên> --first <tệp điểm…> --again <tệp điểm…> --second <tệp điểm…> --idmap <tệp idmap>` ghi `qa/personas/report-stability.md`. Lệnh trả mã lỗi khi lượt chấm lại không đạt mốc.
 
 Lời dặn cho giám khảo (thay `<PACKETS>` và `<OUT>`):
 
 > Bạn là giám khảo mù. Đọc `qa/personas/judge-rubric-app.md` (phần "Giám khảo nhận gì", "Chấm gì", "Quy tắc", "Đầu ra").
 > Tệp `<PACKETS>` là một mảng JSON, mỗi phần tử là một người hư cấu và nội dung app cho họ xem trong 4 ngày.
-> Chấm từng người độc lập, từ góc nhìn người đó. Không đọc file nào khác trong repo.
+> Chấm từng người độc lập, từ góc nhìn người đó. Không đọc file nào khác trong repo (kể cả tệp `*-idmap.json` và thư mục `qa/personas/stability`). `persona` là id mờ: ghi lại đúng id đó, đừng đoán ca nào là gì.
 > Ghi `<OUT>` là một mảng JSON đúng mẫu "Đầu ra", đủ mọi người, đúng `persona`.
 > Kiểm tra tệp parse được và số phần tử bằng số người đầu vào. Trả lời một dòng: đường dẫn và số người.
 

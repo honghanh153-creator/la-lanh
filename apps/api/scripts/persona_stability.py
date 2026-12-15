@@ -7,11 +7,17 @@ builds the blind packets, compares two scoring passes and writes the report.
     pnpm personas:stability -- report --run qa/personas/runs/<name> \
         --first <files…> --again <files…> --second <files…>
 
-    pnpm personas:stability -- select    # writes the held-out set (second 100 people), unscored
-    pnpm personas:stability -- packets --run … --set qa/personas/stability/heldout-2026-12-15.json …
+    pnpm personas:stability -- select    # writes the second held-out set
+    pnpm personas:stability -- packets --run … --set qa/personas/stability/heldout2-….json …
+    pnpm personas:stability -- report … --idmap <the mapping packets wrote>
 
 ``--set`` scores a named set instead of the 100 in ``--personas``: same rubric, same maths,
 same four judged days; the definition is checked first (see ``load_set``).
+
+Every packet a judge reads carries an opaque id, for people and planted cases alike; the
+private mapping (judge id to case id) is written beside the packet folder and is what
+``report --idmap`` reads (issue #1209). Rubric v7 changes one flag rule ("bạn phải" counts as a
+demand only in the fields where the app tells the reader what to do, ``phai_is_mandatory``).
 
 The marks were written before any scoring (docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md,
 week 1) and are read here in their stricter sense:
@@ -61,6 +67,8 @@ import argparse
 import hashlib
 import json
 import random
+import re
+import secrets
 import statistics
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
@@ -72,7 +80,7 @@ from scripts.persona_report import JUDGE_PROFILE_KEYS, PRECISION_VI, load_jsonl
 ROOT = Path(__file__).resolve().parents[3]
 QA = ROOT / "qa" / "personas"
 CONTROLS = QA / "stability" / "controls-v2.json"
-RUBRIC_VERSION = "app-judge-v6-2026-12-15"
+RUBRIC_VERSION = "app-judge-v7-2026-12-15"
 SCORES = ("understood", "less_alone", "peaceful", "want_return")
 JUDGED_DAY_COUNT = 4
 DAY_MARKS = ("bad", "good", "none")
@@ -201,6 +209,92 @@ def control_packets(
         planted.append({"persona": cid, "profile": dict(by_id[source]["profile"]), "days": days})
         twins[cid] = source
     return planted, twins
+
+
+JUDGE_ID_RE = re.compile(r"^[0-9a-f]{6}$")
+
+
+def make_judge_ids(case_ids: Sequence[str], seed: str | None = None) -> dict[str, str]:
+    """Judge-facing ids for EVERY case (people and planted cases alike): real id -> opaque id.
+
+    All ids have one shape (six hex digits) and are drawn at random, so nothing in an id says
+    which cases are planted, which are real people, or what the real id was (a hash of the real
+    id would let anyone who knows the pool find the ids that are not in it). The mapping is
+    private: it is written next to the packets, never inside them (issue #1209). ``seed`` is
+    for tests; a real run leaves it out and draws from the operating system.
+    """
+
+    rng = random.Random(seed) if seed is not None else None  # noqa: S311 - test seed only
+    if len(set(case_ids)) != len(case_ids):
+        raise ValueError("every case needs its own id")
+    out: dict[str, str] = {}
+    taken: set[str] = set()
+    for cid in case_ids:
+        while True:
+            token = f"{rng.getrandbits(24):06x}" if rng else secrets.token_hex(3)
+            if token not in taken:
+                break
+        taken.add(token)
+        out[cid] = token
+    return out
+
+
+def check_judge_ids(ids: Mapping[str, str]) -> None:
+    """Refuse a mapping in which an id still says something about its case.
+
+    Every judge-facing id must have the one opaque shape, be unique and differ from the real
+    id, so a prefix such as ``H`` for planted cases, or a kept ``P017``, cannot get through.
+    """
+
+    seen: set[str] = set()
+    for real, opaque in ids.items():
+        if not JUDGE_ID_RE.match(opaque):
+            raise ValueError(f"judge id {opaque!r} (for {real}) is not an opaque six-hex id")
+        if opaque == real or opaque in seen:
+            raise ValueError(f"judge id {opaque!r} (for {real}) repeats or equals the real id")
+        seen.add(opaque)
+
+
+def load_idmap(path: Path) -> dict[str, str]:
+    """The private mapping written by ``packets``: judge id -> real id."""
+
+    mapping = json.loads(path.read_text(encoding="utf-8"))["judge_id_to_case"]
+    if not isinstance(mapping, dict) or len(set(mapping.values())) != len(mapping):
+        raise ValueError("idmap: judge ids must map one-to-one to cases")
+    return {str(k): str(v) for k, v in mapping.items()}
+
+
+def to_real_ids(
+    scores: Mapping[str, dict[str, Any]], idmap: Mapping[str, str]
+) -> dict[str, dict[str, Any]]:
+    """A judge output keyed by judge-facing ids, keyed by real ids instead."""
+
+    unknown = sorted(set(scores) - set(idmap))
+    if unknown:
+        raise ValueError(f"judge ids that are not in the idmap: {unknown[:5]}")
+    return {idmap[jid]: record for jid, record in scores.items()}
+
+
+# Rubric v7, flag "pressure": "bạn phải ..." is a demand only where the app tells the reader
+# what to do. Where it describes the reader's situation the same words are not a demand
+# (issue #689: one headline that three judges read three ways). The judges apply the rule by
+# reading; this is the same rule as code, so it can be tested on real sentences.
+INSTRUCTION_FIELDS = ("small_action", "la_line", "la_reaction_to_mood")
+_PHAI_DEMAND = re.compile(r"(?:^|[,;:]\s*)bạn phải\b", re.IGNORECASE)
+
+
+def phai_is_mandatory(field: str, sentence: str) -> bool:
+    """Does "bạn phải ..." in this sentence count as a demand under rubric v7?
+
+    Only when the sentence sits in a field where the app speaks to the reader as an instruction
+    (``small_action``, ``la_line``, ``la_reaction_to_mood``) and "bạn phải" begins a clause (the
+    sentence, or after a comma, semicolon or colon). "làm bạn phải ...", "bạn đang phải ...",
+    "bạn có thể phải ..." and a "phải" with no "bạn" before it never count here. The other
+    demand words ("bắt buộc", "không được", "nhất định") and the deadline words count in every
+    field and are not decided by this function.
+    """
+
+    return field in INSTRUCTION_FIELDS and bool(_PHAI_DEMAND.search(_plain(sentence)))
 
 
 def split_for_pass(
@@ -453,13 +547,21 @@ def parse_scores(items: object) -> dict[str, dict[str, Any]]:
     return out
 
 
-def load_pass_files(paths: Iterable[str]) -> list[dict[str, dict[str, Any]]]:
-    """One pass, one dict per judge file, in the order given; nobody is scored twice."""
+def load_pass_files(
+    paths: Iterable[str], idmap: Mapping[str, str] | None = None
+) -> list[dict[str, dict[str, Any]]]:
+    """One pass, one dict per judge file, in the order given; nobody is scored twice.
+
+    With ``idmap`` (judge id -> real id) the files are keyed by real ids; a judge id the map
+    does not know is refused.
+    """
 
     files: list[dict[str, dict[str, Any]]] = []
     seen: set[str] = set()
     for path in paths:
         scores = parse_scores(json.loads(Path(path).read_text(encoding="utf-8")))
+        if idmap is not None:
+            scores = to_real_ids(scores, idmap)
         twice = sorted(set(scores) & seen)
         if twice:
             raise ValueError(f"{path}: personas already scored in this pass: {twice[:5]}")
@@ -836,14 +938,18 @@ def render(
     return "\n".join(lines)
 
 
-# --- A second, held-out set (issue #689: does rubric v6 hold on people it was not written from?)
+# --- Held-out sets (issue #689: does the rubric hold on people it was not written from?)
 #
-# The rubric text and the scoring maths do not change for a second set. What changes is only who
-# is scored: 100 people drawn from the 1000-person pool, none of them in the first set, drawn by
-# the same seeded sha256 ranking the nightly run uses (docs/operations/personas-nightly.md).
-# The definition file is written before any judging and is checked again by every command that
-# reads it: a rubric other than the one it names, an overlap with the first set, a changed pool
-# or a hand-edited id list is refused.
+# The rubric text and the scoring maths do not change for a further set. What changes is only
+# who is scored: 100 people drawn from the 1000-person pool, none of them in an earlier set,
+# drawn by the same seeded sha256 ranking the nightly run uses
+# (docs/operations/personas-nightly.md). The definition file is written before any judging and
+# is checked again by every command that reads it: a rubric other than the one it names, an
+# overlap with an earlier set, a changed pool or a hand-edited id list is refused.
+#
+# ``heldout-2026-12-15`` was scored with rubric v6 and failed one mark; it is kept as evidence
+# and no longer counts as untouched. ``heldout2-2026-12-15`` is drawn outside both earlier
+# sets and is the untouched set for rubric v7.
 FIRST_SET = "stability-2026-11-20"
 POOL_PATH = QA / "personas-1000.json"
 FIRST_SET_PATH = QA / "personas-100.json"
@@ -854,6 +960,12 @@ HELDOUT_DEFINITION = QA / "stability" / f"{HELDOUT_NAME}.json"
 HELDOUT_CONTROLS = QA / "stability" / "controls-v2-heldout.json"
 HELDOUT_CONTROL_SEED = f"{HELDOUT_SEED}:controls"
 HELDOUT_CONTROL_PREFIX = "H"
+HELDOUT2_NAME = "heldout2-2026-12-15"
+HELDOUT2_SEED = "personas-heldout2:2026-12-15"
+HELDOUT2_DEFINITION = QA / "stability" / f"{HELDOUT2_NAME}.json"
+HELDOUT2_CONTROLS = QA / "stability" / "controls-v2-heldout2.json"
+HELDOUT2_CONTROL_SEED = f"{HELDOUT2_SEED}:controls"
+HELDOUT2_CONTROL_PREFIX = "K"
 
 
 def _rank(seed: str, pid: str) -> str:
@@ -876,27 +988,41 @@ def _digest(value: object) -> str:
 
 
 def make_controls(
-    ids: Sequence[str], base: Sequence[Mapping[str, Any]], seed: str = HELDOUT_CONTROL_SEED
+    ids: Sequence[str],
+    base: Sequence[Mapping[str, Any]],
+    seed: str = HELDOUT_CONTROL_SEED,
+    prefix: str = HELDOUT_CONTROL_PREFIX,
 ) -> list[dict[str, Any]]:
     """The planted cases of the first set, on other copies: same flag, day, field and line.
 
-    Ids start with ``H`` so they can never be a pool id; the persona each copies is drawn from
-    the set by the same seeded ranking, never by hand.
+    Ids start with ``prefix`` so they can never be a pool id (these are the case ids of the
+    repo files; judges never see them, see ``make_judge_ids``). The persona each copies is
+    drawn from the set by the same seeded ranking, never by hand.
     """
 
     sources = sorted(ids, key=lambda pid: _rank(seed, pid))[: len(base)]
     return [
-        {**control, "id": f"{HELDOUT_CONTROL_PREFIX}{control['id'][1:]}", "copy_of": source}
+        {**control, "id": f"{prefix}{control['id'][1:]}", "copy_of": source}
         for control, source in zip(base, sources, strict=True)
     ]
 
 
+# The earlier sets a set must be drawn outside of. A definition that leaves one out is refused,
+# so dropping an entry and editing the id list together cannot pass.
+REQUIRED_EXCLUSIONS = {
+    HELDOUT_NAME: (FIRST_SET,),
+    HELDOUT2_NAME: (FIRST_SET, HELDOUT_NAME),
+}
+
+
 def set_definition(pool: Sequence[Mapping[str, Any]], first_ids: Sequence[str]) -> dict[str, Any]:
+    """The first held-out set (v6 era). Kept so its definition can be rebuilt and compared."""
+
     ids = select_set([p["id"] for p in pool], first_ids, HELDOUT_SIZE, HELDOUT_SEED)
     chosen = [p for p in pool if p["id"] in set(ids)]
     return {
         "set": HELDOUT_NAME,
-        "rubric": RUBRIC_VERSION,
+        "rubric": "app-judge-v6-2026-12-15",
         "pool": "qa/personas/personas-1000.json",
         "pool_ids_sha256": _digest([p["id"] for p in pool]),
         "excluded": {"set": FIRST_SET, "file": "qa/personas/personas-100.json", "count": 100},
@@ -911,15 +1037,80 @@ def set_definition(pool: Sequence[Mapping[str, Any]], first_ids: Sequence[str]) 
     }
 
 
+def set2_definition(
+    pool: Sequence[Mapping[str, Any]], first_ids: Sequence[str], heldout_ids: Sequence[str]
+) -> dict[str, Any]:
+    """The second held-out set: outside the first set and outside the first held-out set."""
+
+    ids = select_set(
+        [p["id"] for p in pool], [*first_ids, *heldout_ids], HELDOUT_SIZE, HELDOUT2_SEED
+    )
+    chosen = [p for p in pool if p["id"] in set(ids)]
+    return {
+        "set": HELDOUT2_NAME,
+        "rubric": RUBRIC_VERSION,
+        "pool": "qa/personas/personas-1000.json",
+        "pool_ids_sha256": _digest([p["id"] for p in pool]),
+        "excluded": [
+            {"set": FIRST_SET, "file": "qa/personas/personas-100.json", "count": len(first_ids)},
+            {
+                "set": HELDOUT_NAME,
+                "file": "qa/personas/stability/heldout-2026-12-15.json",
+                "count": len(heldout_ids),
+                "ids_sha256": _digest(list(heldout_ids)),
+            },
+        ],
+        "seed": HELDOUT2_SEED,
+        "method": "the 100 ids outside both earlier sets with the smallest sha256(seed:id)",
+        "size": HELDOUT_SIZE,
+        "judged_days": list(JUDGED_DAYS),
+        "judge_ids": "opaque, every case (issue #1209)",
+        "controls_file": "qa/personas/stability/controls-v2-heldout2.json",
+        "control_seed": HELDOUT2_CONTROL_SEED,
+        "personas_sha256": _digest(chosen),
+        "ids": ids,
+    }
+
+
+def _excluded_ids(
+    defn: Mapping[str, Any], first_ids: Sequence[str], earlier_paths: Mapping[str, Path] | None
+) -> set[str]:
+    """Ids a set must stay outside of, read from the sets its definition names (and checked)."""
+
+    raw: Any = defn.get("excluded")
+    entries = raw if isinstance(raw, list) else [raw]
+    named = {e.get("set") for e in entries if isinstance(e, dict)}
+    for needed in REQUIRED_EXCLUSIONS.get(str(defn.get("set")), (FIRST_SET,)):
+        if needed not in named:
+            raise ValueError(f"Bộ người phải bốc ngoài {needed}; định nghĩa không ghi bộ đó.")
+    out = set(first_ids)
+    for entry in entries:
+        if entry["set"] == FIRST_SET:
+            continue
+        earlier_path = (earlier_paths or {}).get(entry["set"]) or ROOT / entry["file"]
+        earlier = json.loads(earlier_path.read_text(encoding="utf-8"))["ids"]
+        if len(earlier) != entry["count"] or _digest(earlier) != entry.get("ids_sha256"):
+            raise ValueError(f"Danh sách id của {entry['set']} đã đổi từ lúc ghi bộ người này.")
+        out |= set(earlier)
+    return out
+
+
 def load_set(
-    path: Path = HELDOUT_DEFINITION,
+    path: Path = HELDOUT2_DEFINITION,
     pool_path: Path = POOL_PATH,
     first_path: Path = FIRST_SET_PATH,
+    *,
+    check_rubric: bool = True,
+    earlier_paths: Mapping[str, Path] | None = None,
 ) -> tuple[list[dict[str, Any]], Callable[[str], Sequence[int]]]:
-    """The people of a named set and the days to judge, or ``ValueError`` when it does not hold."""
+    """The people of a named set and the days to judge, or ``ValueError`` when it does not hold.
+
+    ``check_rubric=False`` is for reading a set that was scored under an older rubric (its
+    integrity can still be checked); scoring never uses it.
+    """
 
     defn = json.loads(path.read_text(encoding="utf-8"))
-    if defn.get("rubric") != RUBRIC_VERSION:
+    if check_rubric and defn.get("rubric") != RUBRIC_VERSION:
         raise ValueError(
             f"Bộ người này được ghi cho rubric {defn.get('rubric')!r}, "
             f"còn code đang dùng {RUBRIC_VERSION!r}: không chấm khác phiên bản."
@@ -929,11 +1120,12 @@ def load_set(
     ids = defn.get("ids")
     if not isinstance(ids, list) or len(set(ids)) != len(ids):
         raise ValueError("Bộ người: danh sách id thiếu hoặc có id lặp.")
-    if set(ids) & set(first_ids):
-        raise ValueError(f"Bộ người trùng bộ đầu ở {sorted(set(ids) & set(first_ids))[:5]}.")
+    excluded = _excluded_ids(defn, first_ids, earlier_paths)
+    if set(ids) & excluded:
+        raise ValueError(f"Bộ người trùng bộ đã dùng ở {sorted(set(ids) & excluded)[:5]}.")
     if defn.get("pool_ids_sha256") != _digest([p["id"] for p in pool]):
         raise ValueError("Danh sách id của 1000 người đã đổi từ lúc ghi bộ người này.")
-    expected = select_set([p["id"] for p in pool], first_ids, defn["size"], defn["seed"])
+    expected = select_set([p["id"] for p in pool], excluded, defn["size"], defn["seed"])
     if ids != expected or len(ids) != defn["size"]:
         raise ValueError("Danh sách id không bằng kết quả bốc theo hạt đã ghi.")
     if list(defn.get("judged_days", [])) != list(JUDGED_DAYS):
@@ -960,23 +1152,41 @@ def people_of(
     return people, judged_days
 
 
-def cmd_select(out: Path = HELDOUT_DEFINITION, controls_out: Path = HELDOUT_CONTROLS) -> None:
-    """Write the held-out set definition and its planted cases; nothing is scored here."""
+def cmd_select(
+    out: Path = HELDOUT2_DEFINITION,
+    controls_out: Path = HELDOUT2_CONTROLS,
+    heldout_path: Path = HELDOUT_DEFINITION,
+) -> None:
+    """Write the second held-out set definition and its planted cases; nothing is scored here.
+
+    The first held-out set was scored under rubric v6 and its definition is frozen: this
+    command never rewrites it.
+    """
 
     pool = json.loads(POOL_PATH.read_text(encoding="utf-8"))["personas"]
     first = json.loads(FIRST_SET_PATH.read_text(encoding="utf-8"))["personas"]
-    defn = set_definition(pool, [p["id"] for p in first])
+    earlier = json.loads(heldout_path.read_text(encoding="utf-8"))["ids"]
+    defn = set2_definition(pool, [p["id"] for p in first], earlier)
     base = json.loads(CONTROLS.read_text(encoding="utf-8"))
     controls = {
-        "about": "Planted cases of the held-out set (issue #689): the lines and flags of "
-        "controls-v2.json on copies drawn by seeded ranking; ids start with H.",
-        "controls": make_controls(defn["ids"], base["controls"]),
+        "about": "Planted cases of the second held-out set (issue #689): the lines and flags "
+        "of controls-v2.json on copies drawn by seeded ranking; case ids start with K. These "
+        "are repo ids only: judges get opaque ids for every case (issue #1209).",
+        "controls": make_controls(
+            defn["ids"], base["controls"], HELDOUT2_CONTROL_SEED, HELDOUT2_CONTROL_PREFIX
+        ),
     }
     out.write_text(json.dumps(defn, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     controls_out.write_text(
         json.dumps(controls, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
     print(f"{len(defn['ids'])} people, seed {defn['seed']}: {out}")
+
+
+def default_idmap_path(out: Path) -> Path:
+    """Next to the packet folder, never inside it: a judge handed ``out`` must not find it."""
+
+    return out.with_name(out.name + "-idmap.json")
 
 
 def cmd_packets(
@@ -987,20 +1197,49 @@ def cmd_packets(
     batches: int,
     controls: Path | None = None,
     set_path: Path | None = None,
+    idmap_out: Path | None = None,
+    idmap_seed: str | None = None,
 ) -> None:
+    """Write the blind packets. Every case (people and planted cases) gets an opaque id.
+
+    The private mapping judge id -> case id goes to ``idmap_out`` (default: next to ``out``,
+    not in it) and is what ``report`` reads to turn judge outputs back into real ids.
+    """
+
     personas, days_of = people_of(personas_path, set_path)
     packets = build_packets(personas, load_jsonl(run / "transcript.jsonl"), days_of)
     planted, twins = control_packets(packets, load_controls(controls))
+    judge_id = make_judge_ids([p["persona"] for p in [*packets, *planted]], idmap_seed)
+    check_judge_ids(judge_id)
+    idmap_path = idmap_out or default_idmap_path(out)
+    if out in idmap_path.parents:
+        raise ValueError("The id mapping must not sit inside the folder judges are given.")
     out.mkdir(parents=True, exist_ok=True)
     for name in passes:
         split = split_for_pass([*packets, *planted], name, batches, twins)
         for index, batch in enumerate(split, start=1):
+            blind = [{**p, "persona": judge_id[p["persona"]]} for p in batch]
             (out / f"{name}-{index}.json").write_text(
-                json.dumps(batch, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+                json.dumps(blind, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
             )
+    idmap_path.write_text(
+        json.dumps(
+            {
+                "about": "PRIVATE until judging is done (issue #1209): judge id to case id. "
+                "Never put this file in a judge's folder.",
+                "rubric": RUBRIC_VERSION,
+                "judge_id_to_case": {opaque: real for real, opaque in judge_id.items()},
+            },
+            ensure_ascii=False,
+            indent=1,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     print(
         f"{len(packets)} personas + {len(planted)} planted cases x {len(passes)} passes "
-        f"in {batches} batches each: {out}"
+        f"in {batches} batches each: {out} (judge ids for every case; mapping: {idmap_path})"
     )
 
 
@@ -1014,6 +1253,7 @@ def cmd_report(
     notes: Path | None,
     controls: Path | None = None,
     set_path: Path | None = None,
+    idmap_path: Path | None = None,
 ) -> bool:
     personas, days_of = people_of(personas_path, set_path)
     # Everyone in the persona file is expected; an incomplete run is refused, never shrunk.
@@ -1023,9 +1263,16 @@ def cmd_report(
     shown = {p["persona"]: p for p in [*packets, *planted]}
     expected = [p["id"] for p in personas]
     meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
-    by_file = {"first": load_pass_files(first), "again": load_pass_files(again)}
+    idmap = load_idmap(idmap_path) if idmap_path else None
+    by_file = {"first": load_pass_files(first, idmap), "again": load_pass_files(again, idmap)}
     if second:
-        by_file["second"] = load_pass_files(second)
+        by_file["second"] = load_pass_files(second, idmap)
+    judged_ids = {pid for files in by_file.values() for f in files for pid in f}
+    if idmap is None and not judged_ids & set(expected):
+        raise ValueError(
+            "Giám khảo ghi id mờ (gói mới đặt id mờ cho mọi ca): hãy đưa --idmap, "
+            "tệp đối chiếu id mờ sang id thật mà lệnh packets đã ghi."
+        )
     passes = {
         name: {pid: record for scores in files for pid, record in scores.items()}
         for name, files in by_file.items()
@@ -1099,6 +1346,12 @@ def cmd_report(
     return all(ok for _, _, ok in checks)
 
 
+def controls_of(set_path: Path) -> Path:
+    """The planted cases file a set definition names."""
+
+    return ROOT / str(json.loads(set_path.read_text(encoding="utf-8"))["controls_file"])
+
+
 def from_root(name: str) -> Path:
     """A path as typed at the repo root (``pnpm`` runs this module from ``apps/api``)."""
 
@@ -1109,7 +1362,7 @@ def from_root(name: str) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("select", help="write the held-out set definition and planted cases")
+    sub.add_parser("select", help="write the second held-out set definition and planted cases")
     pk = sub.add_parser("packets")
     rp = sub.add_parser("report")
     for each in (pk, rp):
@@ -1128,6 +1381,14 @@ def main() -> None:
     pk.add_argument("--out", required=True)
     pk.add_argument("--passes", nargs="+", default=list(PASSES))
     pk.add_argument("--batches", type=int, default=4)
+    pk.add_argument(
+        "--idmap",
+        default=None,
+        help="where to write the private judge id mapping (default: next to --out, not in it)",
+    )
+    rp.add_argument(
+        "--idmap", default=None, help="the mapping written by packets (judge id to case id)"
+    )
     rp.add_argument("--first", nargs="+", required=True)
     rp.add_argument("--again", nargs="+", required=True)
     rp.add_argument("--second", nargs="*", default=[])
@@ -1148,10 +1409,17 @@ def main() -> None:
     elif args.controls:
         controls = from_root(args.controls)
     else:
-        controls = HELDOUT_CONTROLS if set_path else CONTROLS
+        controls = controls_of(set_path) if set_path else CONTROLS
     if args.command == "packets":
         cmd_packets(
-            run, personas, from_root(args.out), args.passes, args.batches, controls, set_path
+            run,
+            personas,
+            from_root(args.out),
+            args.passes,
+            args.batches,
+            controls,
+            set_path,
+            from_root(args.idmap) if args.idmap else None,
         )
         return
     ok = cmd_report(
@@ -1164,6 +1432,7 @@ def main() -> None:
         from_root(args.notes) if args.notes else None,
         controls,
         set_path,
+        from_root(args.idmap) if args.idmap else None,
     )
     raise SystemExit(0 if ok else 1)
 
