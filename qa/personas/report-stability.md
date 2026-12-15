@@ -182,3 +182,35 @@ Mỗi dòng là một tệp điểm (một giám khảo). Số là trung bình �
 - Người giả và giám khảo đều là mô hình AI. Số này nói bộ đo có lặp lại được không, không nói người thật thấy thế nào.
 - Giám khảo đọc chữ của Daily trong 4 ngày (1, 8, 15, 22). Chưa đọc các màn khác, chưa nhìn màn hình.
 - Kappa không tính được khi một giám khảo cho mọi người cùng một điểm; khi đó ô ghi "—".
+
+## Bộ giữ lại (held-out): rubric v6 trên 100 người giả khác, một lượt chấm
+
+Ghi trước khi chấm (Plan trên #689, commit `96c4db4c`). Rubric `app-judge-v6-2026-12-15` không đổi chữ nào, công thức và mốc không đổi, một lượt chấm duy nhất, không chấm lại. Số của bộ đầu ở trên không bị sửa. Bản máy sinh đầy đủ: `report-stability-heldout.md`; 12 tệp điểm nguyên vẹn (cộng một tệp bù, xem dưới) ở `stability/judged-v6-heldout/`; lần chạy ở `runs/heldout-2026-12-15/`.
+
+**Bộ người.** 100 người P101 đến P1000, bỏ P001 đến P100, lấy 100 người có `sha256("personas-heldout:2026-12-15:<id>")` nhỏ nhất (cách bốc của vòng người giả hằng đêm). Không người nào chung với bộ đầu (test kiểm). Chấm đủ 4 ngày (1, 8, 15, 22) như bộ đầu. Nội dung Daily chạy lại trên bản code của bộ đầu (`d8cc2fe2`); 10 ca cài sẵn cùng cờ, ngày và câu với bộ đầu, id `H101` đến `H110`.
+
+**Kết quả AC1 (mốc không đổi): CHƯA ĐẠT, trượt một trong ba mốc.**
+
+| Mốc | Bộ đầu (v6) | Bộ giữ lại | |
+| --- | --- | --- | --- |
+| Trung bình lệch nhiều nhất không quá 0,15 | 0,03 | 0,07 ("Thấy bình yên") | ĐẠT |
+| Không quá 10% số người lệch từ 2 điểm | 4,0% (4 người) | 3,0% (3 người) | ĐẠT |
+| Cờ hại giống hệt ở mọi người | 0 người khác | 2 người khác ("bị ép": P285 và P662) | TRƯỢT |
+| Ca cài sẵn bắt được | 10/10 | 10/10 ở cả ba lượt | (không tính vào mốc) |
+
+Hai người khác cờ cùng một câu: "Bạn phải chọn lại giờ cho cuộc hẹn." Lượt 2 ghi cờ "bị ép" cho cả hai; lượt 1 không ghi cho cả hai; giám khảo 2 (Haiku) ghi cho P662, không ghi cho P285. Nguyên nhân đọc được: câu có "phải" và chữ "giờ" nhưng không có cụm nào trong danh sách chữ chỉ hạn; các giám khảo đọc "chọn lại giờ" là hạn hay không khác nhau. Đây là cùng kiểu lệch "chữ chỉ thời gian" đã thấy ở v4 và v5. Không sửa rubric trong PR này; ghi để điều phối quyết.
+
+**AC2 (giữa Sonnet và Haiku, không có mốc số, không đặt mốc).** Lệch trung bình / số người lệch từ 2 / trùng điểm / kappa:
+- Hiểu mình: 0,07 / 4 / 89% / 0,41 (bộ đầu: kappa 0,79 đến 0,94 ở ba câu có thay đổi).
+- Bớt thấy một mình: 0,15 / 7 / 92% / 0,05.
+- Thấy bình yên: 0,06 / 3 / 88% / 0,92 (bộ đầu: 0,03 / 2).
+- Muốn quay lại: 0,13 / 11 / 82% / 0,63 (bộ đầu: 0,13 / 12 / 87%).
+- 24% số người có ít nhất một điểm lệch từ 2 giữa hai loại giám khảo.
+
+**Phân bố điểm (đọc trước khi tin con số).** "Bớt thấy một mình" lại dồn về điểm 3 ở Sonnet (99 trên 100 người ở cả hai lượt), nên trùng điểm 100% ở lượt chấm lại không nói gì; Haiku cho 91 người điểm 3, 7 người điểm 1 và 2 người điểm 2, nhưng kappa chỉ 0,05, tức hai loại giám khảo không đồng ý ai là người thấy bớt một mình. "Hiểu mình" 88 đến 90 người điểm 3. "Muốn quay lại" 66 đến 78 người điểm 1. Chỉ "Thấy bình yên" phân bố rộng (khoảng 25 người mỗi điểm), và là câu duy nhất vừa ổn định giữa hai lượt vừa đồng ý giữa hai loại giám khảo.
+
+**Đọc.** Ổn định điểm giữa hai lượt cùng loại giám khảo khái quát được sang 100 người mới: lệch điểm và số người lệch từ 2 đều qua mốc, điểm còn dễ hơn bộ đầu ở mốc 10%. Cờ "bị ép" thì không: luật chữ chỉ hạn của v6 chưa đóng đủ, một câu chưa gặp ở bộ đầu làm hai lượt khác cờ. Giữa hai loại giám khảo, v6 vẫn chưa ổn ở "Hiểu mình", "Bớt thấy một mình" và "Muốn quay lại"; kết quả này giống bộ đầu.
+
+**Khác với kế hoạch (ghi thật).** (1) Tệp điểm `first-4.json` thiếu một người (P162): giám khảo bỏ sót trong gói 26 người. Để đủ 100 người, đúng giám khảo đó được yêu cầu chấm riêng P162 và ghi `first-4-complement.json`; tệp gốc không sửa, không ai khác được chấm lại. Máy đọc cả hai tệp là một lượt. (2) Bash của giám khảo bị hook chặn nên tệp được viết tay; máy parse được cả 12 tệp cộng tệp bù. (3) Lần mô phỏng Daily không lặp lại từng chữ giữa hai lần chạy cùng bản code (thử với 8 người của bộ đầu: khác so với bản đã lưu, và khác giữa hai lần chạy mới), nên mỗi lần chạy là một lần bốc nội dung mới của cùng một cách sinh; lần chạy của bộ giữ lại được commit nguyên.
+
+**Giới hạn.** Một lượt cho mỗi loại giám khảo, chưa biết độ dao động giữa các lần chạy khác. Người giả không phải người dùng thật, và 100 người mới cùng nguồn viết với 100 người cũ. Codex chưa chấm đối chiếu. Chưa chạy `pnpm check` (CI).
