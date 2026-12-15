@@ -39,6 +39,11 @@ STORAGE_TEST: Proof = (
     "test_a_money_revision_id_is_refused_by_all_three_downstream_writers",
 )
 
+EXPORT_TEST: Proof = (
+    "test_money_read_fence.py",
+    "test_an_export_without_a_live_consent_has_no_money_reading",
+)
+
 RULES: dict[str, Rule] = {
     "domains/readings/postgres.py": ("owner", "stores money plan/revision", None),
     "domains/readings/money_erasure.py": (
@@ -49,8 +54,18 @@ RULES: dict[str, Rule] = {
     "domains/resonance/postgres.py": ("blocked", "feedback on a money revision", STORAGE_TEST),
     "domains/experiments/postgres.py": ("blocked", "held action from money", STORAGE_TEST),
     "domains/share/postgres.py": ("blocked", "money is never shared", STORAGE_TEST),
-    "domains/history/postgres.py": ("open", "lists every revision; no old-client filter", None),
-    "domains/data_export/service.py": ("open", "exports every active revision", None),
+    # History has no route that returns reading content (status, activate, clear): it only
+    # selects ids to delete, so it needs no consent filter (traced 15.12, #935 AC3).
+    "domains/history/postgres.py": ("delete-only", "selects ids to delete; no content read", None),
+    "domains/data_export/service.py": (
+        "blocked",
+        "money rows only with a live consent",
+        EXPORT_TEST,
+    ),
+    # Open in the repository, closed by the route: PUT saved only freezes the ordinary active
+    # reading, so a money revision cannot be saved (test_money_read_fence). It stays open here
+    # because the repository itself would accept a money id; the step that allows saving money
+    # (decision #709 section 5) must replace this with a fence at the commit.
     "domains/saved/postgres.py": ("open", "only checks the revision exists", None),
     "domains/birth/postgres.py": ("delete-only", "birth edit deletes plans", None),
     "domains/content_rewrite/postgres.py": ("existence-only", "parent plan exists", None),

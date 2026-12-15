@@ -78,6 +78,8 @@ from app.domains.radar.service import RECEIPT_TTL
 from app.domains.radar.tables import RadarRequestRow
 from app.domains.readings.application import _content_projection as content_projection
 from app.domains.readings.models import ReadingContentProjection, ReadingPurpose
+from app.domains.readings.money_erasure import keyed_lens_projection
+from app.domains.readings.money_lens import MoneyConsentChecker
 from app.domains.readings.postgres import _projection_record as projection_record
 from app.domains.readings.postgres import _revision_record as revision_record
 from app.domains.readings.tables import ReadingProjectionRow, ReadingRevisionRow
@@ -141,8 +143,21 @@ class DataExportService:
         self._human_tarot = human_tarot
         self._max_items = max_items
 
-    async def export(self, guest_id: UUID, *, now: datetime | None = None) -> DataExport:
+    async def export(
+        self,
+        guest_id: UUID,
+        *,
+        now: datetime | None = None,
+        money_consent: MoneyConsentChecker | None = None,
+    ) -> DataExport:
         """Assemble the file; a birth change that commits during assembly rebuilds all of it.
+
+        Money lens readings (#935 AC3) go into the file only while the owner holds a live money
+        consent: the generation is read before assembly and again before the file is handed back.
+        No checker, an error, or no generation means no money reading is collected. If the
+        generation ended or changed while the file was assembled (a withdrawal won the race), the
+        whole file is rebuilt from scratch, so text collected before the withdrawal is dropped.
+        Bytes already handed over cannot be recalled; that limit is documented, not hidden.
 
         Codex auto-1: removing time/place deletes Daily notes, saved notes and derived readings,
         so refreshing only the birth section would leave already-collected erased content in the
@@ -152,7 +167,13 @@ class DataExportService:
         current = now or datetime.now(UTC)
         for _ in range(_BIRTH_RETRIES):
             birth_profile, birth_key = await self._birth_profile(guest_id)
-            result = await self._assemble(guest_id, current, birth_profile)
+            generation = await _money_generation(money_consent, guest_id)
+            # Positional on purpose: tests wrap ``_assemble`` with ``*args``.
+            result = await self._assemble(guest_id, current, birth_profile, generation is not None)
+            if generation is not None and (
+                await _money_generation(money_consent, guest_id) != generation
+            ):
+                continue
             if await self._birth_key(guest_id) == birth_key:
                 return result
         raise DataExportBusy
@@ -162,6 +183,7 @@ class DataExportService:
         guest_id: UUID,
         current: datetime,
         birth_profile: ExportBirthProfile | None,
+        include_money: bool = False,
     ) -> DataExport:
         truncated: list[str] = []
         tarot_views = await self._tarot.export_views(
@@ -187,7 +209,9 @@ class DataExportService:
             account = await self._account(session, guest_id, truncated)
             consents = await self._consents(session, guest_id, truncated)
             history_retention = await self._history(session, guest_id)
-            daily_notes = await self._daily_notes(session, guest_id, current, truncated)
+            daily_notes = await self._daily_notes(
+                session, guest_id, current, truncated, include_money=include_money
+            )
             saved_notes = await self._saved_notes(session, guest_id, truncated)
             saved_month_answers = await self._saved_month_answers(session, guest_id, truncated)
             share_links = await self._share_links(session, guest_id, current, truncated)
@@ -393,7 +417,13 @@ class DataExportService:
         )
 
     async def _daily_notes(
-        self, session: AsyncSession, guest_id: UUID, now: datetime, truncated: list[str]
+        self,
+        session: AsyncSession,
+        guest_id: UUID,
+        now: datetime,
+        truncated: list[str],
+        *,
+        include_money: bool,
     ) -> list[ExportDailyNote]:
         # Same visibility as the app: notes past their history window are hidden and pending
         # cleanup, so the file does not resurrect what the person was told is gone.
@@ -414,7 +444,9 @@ class DataExportService:
                 )
             )
         }
-        readings = await self._visible_daily_readings(session, guest_id, rows)
+        readings = await self._visible_daily_readings(
+            session, guest_id, rows, include_money=include_money
+        )
         notes: list[ExportDailyNote] = []
         for row in rows:
             content = daily_content(row, self._envelope)
@@ -437,16 +469,22 @@ class DataExportService:
         return notes
 
     async def _visible_daily_readings(
-        self, session: AsyncSession, guest_id: UUID, notes: list[DailyNoteRow]
+        self,
+        session: AsyncSession,
+        guest_id: UUID,
+        notes: list[DailyNoteRow],
+        *,
+        include_money: bool,
     ) -> dict[date, list[ExportSavedReading]]:
         """The Daily reading text the person sees: the active revision of each visible note's
         projection (Codex r55). Never an available draft, an id, a key or evaluation metadata, and
-        nothing is generated here."""
+        nothing is generated here. A money reading is left out unless ``include_money`` (a live
+        money consent, #935 AC3)."""
 
         dates = {row.note_date for row in notes}
         if not dates:
             return {}
-        pairs = await session.execute(
+        query = (
             select(ReadingProjectionRow, ReadingRevisionRow)
             .join(
                 ReadingRevisionRow,
@@ -460,6 +498,9 @@ class DataExportService:
             )
             .order_by(ReadingProjectionRow.local_date.desc(), ReadingProjectionRow.created_at)
         )
+        if not include_money:
+            query = query.where(~keyed_lens_projection())
+        pairs = await session.execute(query)
         found: dict[date, list[ExportSavedReading]] = {}
         for projection_row, revision_row in pairs.tuples():
             if projection_row.local_date is None:
@@ -791,6 +832,18 @@ class DataExportService:
             ],
             verification_status=verification,
         )
+
+
+async def _money_generation(checker: MoneyConsentChecker | None, guest_id: UUID) -> UUID | None:
+    """The live money consent generation, or None. Fail closed: a missing checker or any error
+    reads as "no consent", which only ever removes money readings from the file."""
+
+    if checker is None:
+        return None
+    try:
+        return await checker.money_generation(guest_id)
+    except Exception:  # an unreadable consent must hide money, never show it
+        return None
 
 
 def _text(value: object) -> str | None:

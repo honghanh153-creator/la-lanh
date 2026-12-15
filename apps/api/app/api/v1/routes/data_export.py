@@ -18,6 +18,7 @@ from app.domains.data_export.models import DataExport
 from app.domains.data_export.service import DataExportService
 from app.domains.guest.errors import GuestDomainError
 from app.domains.guest.service import GuestSessionService
+from app.domains.readings.money_lens import DenyAllMoneyConsent, MoneyConsentChecker
 from app.infrastructure.csrf import require_trusted_origin, trusted_origins
 
 router = APIRouter()
@@ -62,7 +63,11 @@ async def export_my_data(
             GuestSessionService, request.app.state.guest_session_service
         ).verify_csrf(request.cookies.get(settings.guest_cookie_name), csrf_token)
         export = await cast(DataExportService, request.app.state.data_export_service).export(
-            guest.id
+            guest.id,
+            money_consent=cast(
+                MoneyConsentChecker,
+                getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
+            ),
         )
     except (GuestDomainError, DataExportBusy) as error:
         return _problem(error)

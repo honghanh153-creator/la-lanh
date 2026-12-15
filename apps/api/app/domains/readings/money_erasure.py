@@ -16,7 +16,7 @@ import json
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, select
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +31,23 @@ from app.domains.share.tables import ShareArtifactRow
 from app.infrastructure.crypto import EnvelopeCipher
 
 _PAGE = 100
+
+
+def keyed_lens_projection() -> ColumnElement[bool]:
+    """SQL condition: the projection carries a keyed lens identity, which only money has.
+
+    The one definition of "this projection row is a money projection" that needs no HMAC key.
+    The withdrawal deletes by it and the read paths (export) hide by it when the owner has no
+    live money consent (#935 AC3).
+    """
+
+    unkeyed = {
+        variant for lens in BackgroundLens if (variant := canonical_lens_variant(lens)) is not None
+    }
+    return and_(
+        ReadingProjectionRow.lens_variant.is_not(None),
+        ReadingProjectionRow.lens_variant.not_in(unkeyed),
+    )
 
 
 class PostgresMoneyDataEraser:
@@ -64,17 +81,10 @@ class PostgresMoneyDataEraser:
                     )
                 )
             )
-        unkeyed = {
-            variant
-            for lens in BackgroundLens
-            if (variant := canonical_lens_variant(lens)) is not None
-        }
         removed += _count(
             await session.execute(
                 delete(ReadingProjectionRow).where(
-                    ReadingProjectionRow.guest_id == guest_id,
-                    ReadingProjectionRow.lens_variant.is_not(None),
-                    ReadingProjectionRow.lens_variant.not_in(unkeyed),
+                    ReadingProjectionRow.guest_id == guest_id, keyed_lens_projection()
                 )
             )
         )
