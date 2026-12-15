@@ -87,7 +87,8 @@ function answer(key: string): { status: number; json: unknown } | null {
 let unmocked: string[] = [];
 test.beforeEach(async ({ page }) => {
   unmocked = [];
-  await page.route("**/v1/**", async (route) => {
+  // Context-wide, so a second tab of the same test shares the mocks.
+  await page.context().route("**/v1/**", async (route) => {
     const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
     const reply = answer(key);
     if (!reply) {
@@ -122,7 +123,7 @@ function chipMarks(): string[] {
 /** Names of the surfaces whose text holds a mark (names only, never the text). */
 function surfacesWithMarks(surfaces: Record<string, string>): string[] {
   const marks = chipMarks();
-  return Object.entries(surfaces).filter(([, text]) => marks.some((mark) => text.toLowerCase().includes(mark))).map(([name]) => name);
+  return Object.entries(surfaces).filter(([name]) => name !== "situationKey").filter(([, text]) => marks.some((mark) => text.toLowerCase().includes(mark))).map(([name]) => name);
 }
 /** Reads every place the page can keep something, as text, without writing anything. */
 async function readKept(page: Page): Promise<Record<string, string>> {
@@ -143,7 +144,10 @@ async function readKept(page: Page): Promise<Record<string, string>> {
     const workers = await navigator.serviceWorker.getRegistrations();
     return {
       url: location.href, referrer: document.referrer, title: document.title, cookie: document.cookie,
-      localStorage: JSON.stringify({ ...localStorage }), sessionStorage: JSON.stringify({ ...sessionStorage }),
+      // #707: the one device-local key the chip may write is read on its own (its shape is asserted in
+      // the test); every other localStorage key is scanned for chip values like before.
+      situationKey: localStorage.getItem("la-lanh-situation-chip-v1") ?? "",
+      localStorage: JSON.stringify(Object.fromEntries(Object.entries({ ...localStorage }).filter(([key]) => key !== "la-lanh-situation-chip-v1"))), sessionStorage: JSON.stringify({ ...sessionStorage }),
       cacheApi: cacheEntries.join("\n"), indexedDbNames: JSON.stringify(idb.map((db) => db.name)),
       serviceWorkers: JSON.stringify(workers.map((worker) => worker.scope)), windowName: window.name,
       historyState: JSON.stringify(window.history.state ?? null),
@@ -154,6 +158,12 @@ async function readKept(page: Page): Promise<Record<string, string>> {
 const LEGEND = "Mình đang…";
 const LABELS = ["Đang tìm việc", "Vừa học vừa làm", "Tiền đang eo hẹp", "Áp lực từ gia đình"];
 const CLEAR_LABEL = "Bỏ chọn";
+const LABEL_IDS: Record<string, string> = {
+  "Đang tìm việc": "job_search",
+  "Vừa học vừa làm": "study_and_work",
+  "Tiền đang eo hẹp": "money_tight",
+  "Áp lực từ gia đình": "family_pressure",
+};
 
 /** Vite plugin for the throwaway build only: the flag module answers `true`. Counts its use. */
 function chipOnForThisTest(hits: { count: number }): Plugin {
@@ -190,7 +200,11 @@ async function trace(page: Page) {
   return {
     url: page.url(),
     title: await page.title(),
-    storage: await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie })),
+    // Keys sorted: adding and removing the one device key (#707) may reorder the others in Web Storage.
+    storage: await page.evaluate(() => {
+      const sorted = (store: Storage) => Object.fromEntries(Object.entries({ ...store }).sort(([a], [b]) => a.localeCompare(b)));
+      return JSON.stringify({ local: sorted(localStorage), session: sorted(sessionStorage), cookie: document.cookie });
+    }),
     history: await page.evaluate(() => window.history.length),
   };
 }
@@ -325,8 +339,14 @@ test.describe("with the flag on in a throwaway build", () => {
       await expect(page.locator(".situation-chip [aria-live=polite] h3")).toBeVisible();
       // Inspected after EVERY selection, while the value is chosen, not only after it is cleared (#1171).
       expect(surfacesWithMarks(await readKept(page)), `surfaces while "${label}" is chosen`).toEqual([]);
+      // #707: remembered on the device as the closed id only, tied to the session, nothing else.
+      await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered on the device").not.toBe("");
+      const record = JSON.parse((await readKept(page)).situationKey) as Record<string, unknown>;
+      expect(Object.keys(record).sort(), "only version, scope and the closed id").toEqual(["scope", "situation", "v"]);
+      expect(record.situation).toBe(LABEL_IDS[label]);
     }
     await page.getByRole("button", { name: CLEAR_LABEL }).click();
+    await expect.poll(async () => (await readKept(page)).situationKey, "Bỏ chọn deletes it at once").toBe("");
     const kept = await readKept(page);
     expect(surfacesWithMarks(kept), "surfaces holding a chip value").toEqual([]);
     expect(surfacesWithMarks({ requests: sent.join("\n"), logs: logs.join("\n") }), "requests or logs holding a chip value").toEqual([]);
@@ -338,8 +358,11 @@ test.describe("with the flag on in a throwaway build", () => {
     await group.getByRole("button", { name: LABELS[1] }).click();
     await page.reload();
     await expect(group).toBeVisible();
-    await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
+    // #707: the choice is still there after the reload, and still nowhere but the one device key.
+    await expect(group.getByRole("button", { name: LABELS[1] })).toHaveAttribute("aria-pressed", "true");
     expect(surfacesWithMarks(await readKept(page)), "surfaces after reload").toEqual([]);
+    await page.getByRole("button", { name: CLEAR_LABEL }).click();
+    await expect.poll(async () => (await readKept(page)).situationKey).toBe("");
 
     // Negative control: the scanner turns red when a value is planted.
     await page.evaluate(() => { sessionStorage.setItem("planted", "Đang tìm việc"); });
@@ -361,6 +384,56 @@ test.describe("with the flag on in a throwaway build", () => {
     await page.getByRole("button", { name: CLEAR_LABEL }).click();
     expect(surfacesWithMarks(await readKept(page)), "after the clear the planted write is gone, as the old check saw it").toEqual([]);
     await page.evaluate(() => { window.name = ""; });
+  });
+
+  // #707 review r1 (P1): a tab opened later with the same cookie has an empty sessionStorage (no
+  // epoch yet); the remembered choice must survive that, and a deleted one must not come back.
+  test("a new tab with the same cookie and an empty sessionStorage keeps the choice; Bỏ chọn in one tab empties the other", async ({ page }, testInfo) => {
+    await serveFlagOnBuild(page, dist, SECURE_ORIGIN);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`${SECURE_ORIGIN}/home`);
+    const group = page.getByRole("group", { name: LEGEND });
+    await group.getByRole("button", { name: LABELS[2] }).click();
+    await expect.poll(async () => (await readKept(page)).situationKey).not.toBe("");
+
+    const second = await page.context().newPage();
+    await serveFlagOnBuild(second, dist, SECURE_ORIGIN);
+    await second.setViewportSize({ width: 390, height: 800 });
+    await second.goto(`${SECURE_ORIGIN}/home`);
+    const secondGroup = second.getByRole("group", { name: LEGEND });
+    await expect(secondGroup).toBeVisible();
+    await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await readKept(second)).situationKey, "the cold start did not erase it").not.toBe("");
+
+    // Evidence of this revision (docs/reviews/2026-12-15-situation-chip-707-r1): restored after a
+    // new tab opens, then a refused removal that keeps the choice visible with the approved sentence.
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+    for (const width of [390, 360]) {
+      await second.setViewportSize({ width, height: 800 });
+      await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
+      await second.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `r1-${width}-restored-in-new-tab.png`), animations: "disabled", scale: "css" });
+    }
+    await second.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- kept only to be put back, always called on Storage
+      (window as unknown as { __remove: typeof Storage.prototype.removeItem }).__remove = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = () => { throw new Error("refused"); };
+    });
+    for (const width of [390, 360]) {
+      await second.setViewportSize({ width, height: 800 });
+      await second.getByRole("button", { name: CLEAR_LABEL }).click();
+      await expect(second.getByRole("alert")).toBeVisible();
+      await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
+      await second.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `r1-${width}-removal-refused.png`), animations: "disabled", scale: "css" });
+    }
+    await second.evaluate(() => {
+      Storage.prototype.removeItem = (window as unknown as { __remove: typeof Storage.prototype.removeItem }).__remove;
+    });
+
+    // The other tab forgets: the first tab follows without a reload.
+    await second.getByRole("button", { name: CLEAR_LABEL }).click();
+    await expect.poll(async () => (await readKept(second)).situationKey).toBe("");
+    await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
+    await second.close();
   });
 
   test("at 320px with text at 200% the chip still fits with 44px targets (US-03 AC30)", async ({ page }) => {

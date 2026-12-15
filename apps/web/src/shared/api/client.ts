@@ -778,7 +778,9 @@ async function acceptSessionEpoch(session: GuestSession, forceReset = false, sig
     if (generation !== sessionGeneration() || previousEpoch !== currentSessionEpoch()) {
       throw new DOMException("Session changed", "AbortError");
     }
-    await clearPersonalDataOnDevice();
+    // A tab with no epoch yet (reopened with the same cookie) is a cold start, not a session
+    // change: the situation choice of this very session survives; a real change erases it too.
+    await clearPersonalDataOnDevice(previousEpoch === null && !forceReset ? { keepSituationScope: epoch } : {});
     signal?.throwIfAborted();
     ownerClaimInFlight = null;
   }
