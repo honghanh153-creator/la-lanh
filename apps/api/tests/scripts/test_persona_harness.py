@@ -799,7 +799,7 @@ def test_the_heldout_set_is_refused_when_the_rubric_or_the_people_do_not_match(
 
     defn = json.loads(ok[0].read_text(encoding="utf-8"))
     first_id = str(_personas()[0]["id"])
-    cases = {
+    cases: dict[str, dict[str, Any]] = {
         "rubric": {"rubric": "app-judge-v5-2026-12-15"},
         "overlap": {"ids": [first_id, *defn["ids"][1:]]},
         "edited ids": {"ids": [*defn["ids"][1:], "P999"]},
