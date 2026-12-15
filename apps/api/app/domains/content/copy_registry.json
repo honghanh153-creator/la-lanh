@@ -16202,7 +16202,10 @@
    "id": "situation.pair.mars-sun.tense",
    "category": "reading",
    "text": "Bạn dễ nhận thêm việc vì muốn chứng tỏ mình làm được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "7ebf6062b869f3f78ec07f4384239bbec2c5bd1b66724eb6df73b32d5aa80d55"
   },
   {
    "id": "daily.bundle.perfect-before-start.13.headline",
@@ -16241,13 +16244,19 @@
    "id": "daily.bundle.perfect-before-start.14.scene",
    "category": "reading",
    "text": "Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "2a3b7c73feee2ba9c22ab99243ce30403eff310a37d5c77c6fbffcd86aafd059"
   },
   {
    "id": "daily.bundle.perfect-before-start.14.action",
    "category": "reading",
    "text": "Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "d3b110fd96329c5a86bc83286e1e3a0c0b95139e24a3baef2241c3eca59926ad"
   },
   {
    "id": "daily.bundle.defend-old-choice.13.headline",
@@ -16355,7 +16364,10 @@
    "id": "situation.pair.sun-venus.tense",
    "category": "reading",
    "text": "Bạn dễ nhường cho êm chuyện dù trong lòng chưa thật đồng ý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "7be39a0714f295ca85fe8f2f17599ed17b7d6bb6f78529df883bf844f1fd2ca4"
   },
   {
    "id": "lens.money.tuition-or-rent-shortfall.label",
@@ -16652,7 +16664,10 @@
    "id": "situation.pair.sun-uranus.coop",
    "category": "reading",
    "text": "Bạn dễ có hứng thử cách làm mới cho một việc đã quen.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "b854475a57d9c20977ee313118e3f7673f25707674d93d262969c7b0da0c3bd7"
   },
   {
    "id": "situation.pair.moon-pluto.coop",
@@ -16817,13 +16832,19 @@
    "id": "daily.bundle.changed-plan.15.headline",
    "category": "reading",
    "text": "Khi quản lý hỏi bạn ở lại thêm một tiếng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "a3aff188e57e0dea99388f1f63b398fc7fcc4c6797aca80d28331dcbac9a778f"
   },
   {
    "id": "daily.bundle.changed-plan.15.scene",
    "category": "reading",
    "text": "Khi quản lý hỏi bạn ở lại thêm một tiếng, bạn đang tính lại lịch hẹn tối với bạn bè.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "3f3a66ecb600803ae5d0f0e4e4a72b8c50cb40cd664668d8a22ac49ab15a44f4"
   },
   {
    "id": "daily.bundle.changed-plan.15.action",
@@ -16859,13 +16880,19 @@
    "id": "daily.bundle.too-many-open-loops.13.scene",
    "category": "reading",
    "text": "Khi tới giờ nghỉ giữa ca, bạn cầm điện thoại xem lại mấy việc lặt vặt còn dở.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "fe3aa5d2554b68266b799009bd95cb4d0185b84b9cb66fde33c2bf8d8eed70a7"
   },
   {
    "id": "daily.bundle.too-many-open-loops.13.action",
    "category": "reading",
    "text": "Chọn một việc dở cần xong hôm nay, ghi vào ghi chú, gác các việc còn lại tới sau ca.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "0cd507053c23021ea1bd07948544cac750eb2f6aaae3aab8feab325b3b2d90cf"
   },
   {
    "id": "daily.bundle.too-many-open-loops.14.headline",
@@ -16877,19 +16904,28 @@
    "id": "daily.bundle.too-many-open-loops.14.scene",
    "category": "reading",
    "text": "Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "26fd3c765fbffa307aa25542cb9d6a6947ba831a8136fb01d2ad9163b8263687"
   },
   {
    "id": "daily.bundle.too-many-open-loops.14.action",
    "category": "reading",
    "text": "Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "8675d88e45052458e6624fa5b44d19510cb44a7181b58614fca4fa6f58ebfb05"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.15.headline",
    "category": "reading",
    "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "dc9bf570e91a6f8f338451ad38f5eb24f0d02b960e3d45420162bd30f460a12c"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.15.scene",
@@ -16907,13 +16943,19 @@
    "id": "daily.bundle.automatic-caretaking.13.headline",
    "category": "reading",
    "text": "Khi vừa hết ca, có người nhờ bạn giúp thêm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "bdd90bb3b5ba5c3db96fcbe6e2bff4acd9ae0fdf1bc4a8eddd2757541af08a4c"
   },
   {
    "id": "daily.bundle.automatic-caretaking.13.scene",
    "category": "reading",
    "text": "Khi vừa hết ca về tới nhà, có người nhờ bạn giúp thêm một việc nữa và bạn định nhận luôn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "6bb0167084b02581c2ade6b8625c45bfdd78f342fa2cf0cf044037069301e05d"
   },
   {
    "id": "daily.bundle.automatic-caretaking.13.action",
@@ -16937,7 +16979,10 @@
    "id": "daily.bundle.quick-reply.13.action",
    "category": "reading",
    "text": "Đọc hết tin nhắn nhóm một lượt rồi mới trả lời tin về giờ ca.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-15",
+   "digest": "5e5bbc6cddd46a5d4ecb8b64f786a7a5a3d56528d1fe8283ea953b53ea8556d3"
   },
   {
    "id": "daily.bundle.changed-plan.16.headline",
