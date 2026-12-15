@@ -13,6 +13,7 @@ proven on PostgreSQL in ``tests/guest/test_money_consent_postgres.py`` (the post
 CI job). Synthetic guests, keys and sentences only.
 """
 
+# ruff: noqa: F811
 from contextlib import asynccontextmanager
 from typing import Any
 from uuid import UUID
@@ -21,8 +22,18 @@ import pytest
 from starlette.responses import JSONResponse
 
 from app.api.v1 import money_delivery
-from tests.readings.test_money_lens_storage import _money, _money_rows, _note
-from tests.readings.test_money_read_fence import STORY, Client, _with_money
+from tests.readings.test_money_lens_storage import (  # noqa: F401  (registry is a fixture)
+    _money,
+    _money_rows,
+    _note,
+    registry,
+)
+from tests.readings.test_money_read_fence import (  # noqa: F401  (world is a fixture)
+    STORY,
+    Client,
+    _with_money,
+    world,
+)
 
 
 def _record_the_hold(monkeypatch: pytest.MonkeyPatch) -> list[str]:
