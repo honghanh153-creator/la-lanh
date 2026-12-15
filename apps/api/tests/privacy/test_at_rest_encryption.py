@@ -15,12 +15,15 @@ from app.domains.daily.postgres import PostgresDailyNoteRepository
 from app.domains.daily.tables import DailyNoteRow
 from app.domains.guest.tables import GuestSessionRow
 from app.domains.readings.models import (
+    CompositionTarget,
     PlanMode,
     ReadingContentProjection,
     ReadingEvidenceProjection,
+    ReadingPlan,
     ReadingPurpose,
     ReadingRevisionSource,
     ReadingSectionsProjection,
+    canonical_reading_plan_key,
 )
 from app.domains.readings.tables import ReadingPlanRow, ReadingRevisionRow
 from app.domains.saved.models import SavedNoteRecord
@@ -128,6 +131,30 @@ def _reading(revision_id: UUID) -> ReadingContentProjection:
     )
 
 
+def _plan() -> ReadingPlan:
+    # A real, decryptable ordinary plan: the saved store reads the lens from it (#935 AC3).
+    return ReadingPlan(
+        plan_hash="h" * 8,
+        tradition=Tradition.WESTERN,
+        config_hash="c" * 8,
+        purpose=ReadingPurpose.DAILY_NOTE,
+        precision=TimePrecision.UNKNOWN,
+        mode=PlanMode.LIMITED,
+        factors=(),
+        hero_factor_refs=(),
+        composition=CompositionTarget(natal_percent=100, transit_percent=0),
+        allowed_language=(),
+        forbidden_language=(),
+    )
+
+
+def _plan_ciphertext(plan_id: UUID) -> str:
+    envelope = AesGcmEnvelopeCipher(StaticDataKeyProvider(b"p" * 32))
+    return envelope.encrypt(
+        _plan().model_dump_json().encode(), context=f"reading-plan:{plan_id}".encode()
+    )
+
+
 async def _create_revision(database: Database, guest_id: UUID, profile_id: UUID) -> UUID:
     plan_id = uuid4()
     revision_id = uuid4()
@@ -138,8 +165,8 @@ async def _create_revision(database: Database, guest_id: UUID, profile_id: UUID)
                 guest_id=guest_id,
                 profile_id=profile_id,
                 chart_snapshot_id=None,
-                plan_key="a" * 64,
-                plan_ciphertext="test-plan-ciphertext",
+                plan_key=canonical_reading_plan_key(_plan()),
+                plan_ciphertext=_plan_ciphertext(plan_id),
                 created_at=NOW,
             )
         )
