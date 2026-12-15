@@ -6,6 +6,8 @@ version. The client never names a generation; it can only name the version it wa
 that must equal the configured one.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
@@ -38,6 +40,10 @@ class MoneyConsentStore(Protocol):
     async def current(self, guest_id: UUID, version: str, now: datetime) -> UUID | None: ...
 
     async def withdraw(self, guest_id: UUID, now: datetime) -> int: ...
+
+    def hold(
+        self, guest_id: UUID, version: str, now: datetime
+    ) -> AbstractAsyncContextManager[UUID | None]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,3 +91,14 @@ class MoneyConsentService:
         if not self._enabled or self._version is None:
             return None
         return await self._store.current(guest_id, self._version, datetime.now(UTC))
+
+    @asynccontextmanager
+    async def hold_generation(self, guest_id: UUID) -> AsyncIterator[UUID | None]:
+        """The live generation with a withdrawal held off until the block ends (see
+        ``hold_money_generation``). ``None`` when the switch is off or nothing is live."""
+
+        if not self._enabled or self._version is None:
+            yield None
+            return
+        async with self._store.hold(guest_id, self._version, datetime.now(UTC)) as generation:
+            yield generation

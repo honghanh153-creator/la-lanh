@@ -188,6 +188,28 @@ class DataExportService:
         file. The whole assembly is redone from scratch; repeated changes answer 409.
         """
 
+        return (
+            await self.export_for_delivery(
+                guest_id, now=now, money_consent=money_consent, money_ring=money_ring
+            )
+        )[0]
+
+    async def export_for_delivery(
+        self,
+        guest_id: UUID,
+        *,
+        now: datetime | None = None,
+        money_consent: MoneyConsentChecker | None = None,
+        money_ring: MoneyKeyRing | None = None,
+    ) -> tuple[DataExport, UUID | None]:
+        """``export`` plus the money consent generation the file was built under.
+
+        The generation is ``None`` when no money reading went into the file. A caller that hands
+        the file over with a generation must do it inside the held consent (see money_lens),
+        because the read at the end of the assembly is not a fence against a withdrawal that
+        commits right after it (#709 section 6.5, review auto-2 on #1127).
+        """
+
         current = now or datetime.now(UTC)
         for _ in range(_BIRTH_RETRIES):
             birth_profile, birth_key = await self._birth_profile(guest_id)
@@ -207,7 +229,7 @@ class DataExportService:
                 await _money_generation(money_consent, guest_id) != generation
             ):
                 continue
-            return result
+            return result, (gate.generation if gate is not None else None)
         raise DataExportBusy
 
     async def _assemble(

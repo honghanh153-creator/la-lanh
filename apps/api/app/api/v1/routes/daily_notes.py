@@ -4,9 +4,11 @@ from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Header, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.api.v1.money_delivery import MoneyDeliveryResponse
 from app.domains.astro.models import TransitPhase
 from app.domains.birth.errors import BirthDomainError, BirthProfileChanged
 from app.domains.birth.models import BirthSnapshotRecord
@@ -42,7 +44,6 @@ from app.domains.readings.money_lens import (
     MoneyLensRefused,
     MoneyRefusal,
     authorize_money,
-    live_money_generation,
 )
 from app.domains.readings.voice import ReadingVoice, roast_legacy_text
 from app.domains.resonance.errors import ResonanceDomainError
@@ -476,13 +477,19 @@ async def _project_money_context(
             guest_id=guest_id, snapshot=snapshot, authorization=authorization
         )
         await _daily_service(request).assert_current_birth_source(snapshot)
-        # The last await before the response (#709 section 6.5): the consent is asked once more
-        # after everything else, so a withdrawal that committed while the reading was built or
-        # the birth source was checked never leaves money prose in the response. An unreadable
+        # The hand-over (#709 section 6.5, review auto-2 on #1127): the body is rendered now, and
+        # the response itself reads the consent under a shared owner lock at the moment it
+        # sends, so a withdrawal cannot commit between that read and the bytes leaving; it
+        # waits for the send, or has committed and then the 403 goes out instead. An unreadable
         # or changed consent reads as no consent (fail closed).
-        if await live_money_generation(consent, guest_id) != authorization.generation:
-            raise MoneyLensRefused(MoneyRefusal.CONSENT_MISSING)
-        return projection
+        return MoneyDeliveryResponse(
+            jsonable_encoder(projection),
+            consent=consent,
+            guest_id=guest_id,
+            generation=authorization.generation,
+            refused=_reading_problem(403, MoneyRefusal.CONSENT_MISSING.value),
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
     except MoneyLensRefused as refused:
         # The consent was withdrawn while this request was in flight; nothing was written.
         return _reading_problem(403, refused.refusal.value)

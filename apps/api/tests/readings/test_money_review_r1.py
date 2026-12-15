@@ -80,7 +80,7 @@ def world(registry: Any) -> Iterator[Client]:  # noqa: F811
 class _FailingEraser:
     """An eraser that cannot read what it must delete (for example an unreadable ordinary plan)."""
 
-    async def erase(self, session: Any, guest_id: UUID) -> int:
+    async def erase(self, session: Any, guest_id: UUID, keep_generations: Any = ()) -> int:
         raise RuntimeError("synthetic eraser failure")
 
 

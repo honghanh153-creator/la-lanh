@@ -194,7 +194,15 @@ def create_app(
         # #935: the money consent. Always built so the money API (#711) can ask it; with the
         # switch off or no approved version it answers "no generation" and routes answer 404.
         app.state.money_consent = MoneyConsentService(
-            PostgresMoneyConsentRepository(database.sessions, PostgresMoneyDataEraser(envelope)),
+            PostgresMoneyConsentRepository(
+                database.sessions,
+                PostgresMoneyDataEraser(
+                    envelope,
+                    resolved_settings.money_hmac_keys.get_secret_value()
+                    if resolved_settings.money_hmac_keys is not None
+                    else None,
+                ),
+            ),
             enabled=resolved_settings.money_consent_enabled,
             version=resolved_settings.money_consent_version,
         )

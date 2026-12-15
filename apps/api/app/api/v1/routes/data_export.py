@@ -11,8 +11,10 @@ non-identifying attachment name. Nothing in the file is logged.
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Header, Request, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
+from app.api.v1.money_delivery import MoneyDeliveryResponse
 from app.domains.data_export.errors import DataExportBusy
 from app.domains.data_export.models import DataExport
 from app.domains.data_export.service import DataExportService
@@ -77,16 +79,27 @@ async def export_my_data(
         guest = await cast(
             GuestSessionService, request.app.state.guest_session_service
         ).verify_csrf(request.cookies.get(settings.guest_cookie_name), csrf_token)
-        export = await cast(DataExportService, request.app.state.data_export_service).export(
-            guest.id,
-            money_consent=cast(
-                MoneyConsentChecker,
-                getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
-            ),
-            money_ring=_money_ring(settings),
+        consent = cast(
+            MoneyConsentChecker,
+            getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
         )
+        export, generation = await cast(
+            DataExportService, request.app.state.data_export_service
+        ).export_for_delivery(guest.id, money_consent=consent, money_ring=_money_ring(settings))
     except (GuestDomainError, DataExportBusy) as error:
         return _problem(error)
-    response.headers.update(EXPORT_HEADERS)
-    response.headers["Content-Disposition"] = f'attachment; filename="{EXPORT_FILENAME}"'
+    headers = {**EXPORT_HEADERS, "Content-Disposition": f'attachment; filename="{EXPORT_FILENAME}"'}
+    if generation is not None:
+        # The file carries money text: it is sent only while that consent is held (#709 section
+        # 6.5, review auto-2 on #1127). A withdrawal that won meanwhile answers 409 "ask again":
+        # the next file is built without money. Nothing of the file leaves in that case.
+        return MoneyDeliveryResponse(
+            jsonable_encoder(export),
+            consent=consent,
+            guest_id=guest.id,
+            generation=generation,
+            refused=_problem(DataExportBusy()),
+            headers=headers,
+        )
+    response.headers.update(headers)
     return export

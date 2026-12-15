@@ -24,7 +24,9 @@ from uuid import UUID
 import pytest
 import sqlalchemy
 from fastapi.testclient import TestClient
+from starlette.responses import JSONResponse
 
+from app.api.v1 import money_delivery
 from app.config import Settings
 from app.domains.data_export import service as export_service
 from app.domains.money_consent import MoneyConsentService, PostgresMoneyConsentRepository
@@ -265,13 +267,8 @@ def test_a_withdrawal_during_the_export_build_leaves_no_money_in_the_file(
     assert _note(STORY) not in body
 
 
-def test_the_in_flight_fence_can_go_red(world: Client, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Negative control: with the second look at the consent taken out, the first assembly wins
-    and the money text collected before the withdrawal is handed over."""
-
-    client, headers = world
-    _with_money(client, headers)
-    collected = _withdraw_after_the_first_assembly(client, monkeypatch)
+def _repeat_the_first_generation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The service's own second look repeats its first answer, so it never sees the withdrawal."""
 
     first: list[UUID | None] = []
     real_generation = export_service._money_generation
@@ -284,6 +281,32 @@ def test_the_in_flight_fence_can_go_red(world: Client, monkeypatch: pytest.Monke
         return first[0]
 
     monkeypatch.setattr(export_service, "_money_generation", first_answer_forever)
+
+
+def test_the_hand_over_fence_refuses_a_file_the_service_let_through(
+    world: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the service's second look taken out, the response itself still checks the consent
+    under the hold at the moment it sends: the stale file is refused (409, ask again)."""
+
+    client, headers = world
+    _with_money(client, headers)
+    collected = _withdraw_after_the_first_assembly(client, monkeypatch)
+    _repeat_the_first_generation(monkeypatch)
+    refused = client.post("/v1/session/data-export", headers=headers)
+    assert refused.status_code == 409 and _note(STORY) not in refused.text
+    assert len(collected) == 1
+
+
+def test_the_in_flight_fence_can_go_red(world: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative control: with the service's second look AND the hand-over fence taken out, the
+    first assembly wins and the money text collected before the withdrawal is handed over."""
+
+    client, headers = world
+    _with_money(client, headers)
+    collected = _withdraw_after_the_first_assembly(client, monkeypatch)
+    _repeat_the_first_generation(monkeypatch)
+    monkeypatch.setattr(money_delivery.MoneyDeliveryResponse, "__call__", JSONResponse.__call__)
     assert _note(STORY) in _export_text(client, headers)
     assert len(collected) == 1
 

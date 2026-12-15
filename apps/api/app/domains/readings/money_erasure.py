@@ -7,6 +7,15 @@ projection carrying a keyed lens identity, and the saved and shared copies of a 
 It never touches the base Daily note, its reading plan or projection, the chart, the birth
 profile, or the account. Running it again finds nothing and changes nothing.
 
+Scope by generation (#709 section 6, review auto-2 on #1127). The withdrawal commits before this
+runs, so a new generation ``E2`` can be accepted and a reading created before the cleanup gets
+the guest lock. ``keep_generations`` is that live set (read under the same lock): with none live,
+every money row of the owner belongs to an ended generation and goes; with some live, only a row
+proven to belong to one of them stays, by recomputing its keyed lens identity
+``H(k, "reading-lens/v1", [O, P, E, "money"])`` over every kept key. A row that cannot be proven
+(a dropped key) is not kept, and without a usable key ring nothing can be proven, so the cleanup
+refuses (the caller reports it as pending) instead of deleting ``E2`` or leaving ``E1`` behind.
+
 A money row is recognised without any HMAC key: the plan holds ``background_lens = money`` in
 its encrypted payload, and a money projection is the only one whose lens identity is neither
 empty nor one of the fixed unkeyed identities.
@@ -21,6 +30,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domains.readings.models import BackgroundLens, canonical_lens_variant
+from app.domains.readings.money_lens import MoneyKeyRing, MoneyKeyRingError
 from app.domains.readings.tables import (
     ReadingPlanRow,
     ReadingProjectionRow,
@@ -59,15 +69,38 @@ def _unkeyed_variants() -> set[str]:
     }
 
 
-class PostgresMoneyDataEraser:
-    def __init__(self, envelope: EnvelopeCipher) -> None:
-        self._envelope = envelope
+class MoneyKeepUnprovable(Exception):
+    """A live generation exists but its rows cannot be told apart without the key ring."""
 
-    async def erase(self, session: AsyncSession, guest_id: UUID) -> int:
-        """Delete every money row of ``guest_id`` in the caller's transaction; rows removed."""
+
+class PostgresMoneyDataEraser:
+    def __init__(self, envelope: EnvelopeCipher, money_keys: str | None = None) -> None:
+        self._envelope = envelope
+        self._money_keys = money_keys
+
+    async def erase(
+        self,
+        session: AsyncSession,
+        guest_id: UUID,
+        keep_generations: frozenset[UUID] = frozenset(),
+    ) -> int:
+        """Delete the money rows of ``guest_id`` in the caller's transaction; rows removed.
+
+        ``keep_generations`` are the live generations whose rows must survive (none: all go).
+        """
 
         removed = 0
-        plan_ids = await self._money_plan_ids(session, guest_id)
+        keep_projections: list[UUID] = []
+        keep_plans: set[UUID] = set()
+        if keep_generations:
+            keep_projections, keep_plans = await self._proven_rows(
+                session, guest_id, keep_generations
+            )
+        plan_ids = [
+            plan_id
+            for plan_id in await self._money_plan_ids(session, guest_id)
+            if plan_id not in keep_plans
+        ]
         if plan_ids:
             revisions = select(ReadingRevisionRow.id).where(
                 ReadingRevisionRow.guest_id == guest_id, ReadingRevisionRow.plan_id.in_(plan_ids)
@@ -90,14 +123,53 @@ class PostgresMoneyDataEraser:
                     )
                 )
             )
-        removed += _count(
+        sweep = [ReadingProjectionRow.guest_id == guest_id, keyed_lens_projection()]
+        if keep_projections:
+            sweep.append(ReadingProjectionRow.id.not_in(keep_projections))
+        removed += _count(await session.execute(delete(ReadingProjectionRow).where(*sweep)))
+        return removed
+
+    async def _proven_rows(
+        self, session: AsyncSession, guest_id: UUID, generations: frozenset[UUID]
+    ) -> tuple[list[UUID], set[UUID]]:
+        """Projections (and the plans behind them) that belong to one of ``generations``."""
+
+        try:
+            ring = MoneyKeyRing.parse(self._money_keys)
+        except MoneyKeyRingError:
+            raise MoneyKeepUnprovable from None
+        rows = (
             await session.execute(
-                delete(ReadingProjectionRow).where(
-                    ReadingProjectionRow.guest_id == guest_id, keyed_lens_projection()
+                select(
+                    ReadingProjectionRow.id,
+                    ReadingProjectionRow.profile_id,
+                    ReadingProjectionRow.lens_variant,
+                    ReadingProjectionRow.active_revision_id,
+                    ReadingProjectionRow.available_revision_id,
+                ).where(ReadingProjectionRow.guest_id == guest_id, keyed_lens_projection())
+            )
+        ).all()
+        kept: list[UUID] = []
+        revisions: set[UUID] = set()
+        for projection_id, profile_id, lens_variant, active, available in rows:
+            if any(
+                ring.lens_variant(key, guest_id, profile_id, generation) == lens_variant
+                for key in ring.lookup_keys
+                for generation in generations
+            ):
+                kept.append(projection_id)
+                revisions.update(r for r in (active, available) if r is not None)
+        plans: set[UUID] = set()
+        if revisions:
+            plans.update(
+                await session.scalars(
+                    select(ReadingRevisionRow.plan_id).where(
+                        ReadingRevisionRow.guest_id == guest_id,
+                        ReadingRevisionRow.id.in_(revisions),
+                    )
                 )
             )
-        )
-        return removed
+        return kept, plans
 
     async def _money_plan_ids(self, session: AsyncSession, guest_id: UUID) -> list[UUID]:
         found: list[UUID] = []

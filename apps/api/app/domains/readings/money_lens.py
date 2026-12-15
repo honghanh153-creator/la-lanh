@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import hmac
 import re
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -259,17 +261,31 @@ class MoneyAuthorization:
     situation: MoneySituation
 
 
-async def live_money_generation(consent: MoneyConsentChecker, guest_id: UUID) -> UUID | None:
-    """The live generation, or ``None`` when there is none or it cannot be read (fail closed).
+@asynccontextmanager
+async def hold_money_generation(
+    consent: MoneyConsentChecker, guest_id: UUID
+) -> AsyncIterator[UUID | None]:
+    """The live generation, held: a withdrawal cannot commit until the ``with`` block ends.
 
-    For the second look at the consent that every money response handoff takes after its last
-    await: an unreadable consent must read as "no consent", never as "unchanged".
+    Used around the hand-over of a response that carries money prose (#709 section 6.5, review
+    auto-2 on #1127). A plain read is not a fence: the withdrawal can commit right after it. The
+    store takes a shared lock on the owner row for the block; the withdrawal takes the exclusive
+    one, so it waits for the hand-over, or has already committed and this yields ``None``.
+    A consent without that lock (``DenyAllMoneyConsent``, a stub) falls back to a plain read.
+    Fail closed: an unreadable consent yields ``None``; an error in the block still propagates.
     """
 
-    try:
-        return await consent.money_generation(guest_id)
-    except Exception:  # an unreadable consent hides money, it never shows it
-        return None
+    async with AsyncExitStack() as stack:
+        holder = getattr(consent, "hold_generation", None)
+        generation: UUID | None = None
+        try:
+            if holder is None:
+                generation = await consent.money_generation(guest_id)
+            else:
+                generation = await stack.enter_async_context(holder(guest_id))
+        except Exception:  # an unreadable consent hides money, it never shows it
+            generation = None
+        yield generation
 
 
 def is_money_request(
