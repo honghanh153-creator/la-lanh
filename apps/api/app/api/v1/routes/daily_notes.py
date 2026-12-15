@@ -40,7 +40,9 @@ from app.domains.readings.money_lens import (
     DenyAllMoneyConsent,
     MoneyConsentChecker,
     MoneyLensRefused,
+    MoneyRefusal,
     authorize_money,
+    live_money_generation,
 )
 from app.domains.readings.voice import ReadingVoice, roast_legacy_text
 from app.domains.resonance.errors import ResonanceDomainError
@@ -450,6 +452,10 @@ async def _project_money_context(
     settings = request.app.state.settings
     if body.money_situation is None:  # the caller checked; the contract guarantees it
         return _reading_problem(503, "READING_UNAVAILABLE")
+    consent = cast(
+        MoneyConsentChecker,
+        getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
+    )
     try:
         authorization = await authorize_money(
             enabled=settings.money_lens_enabled,
@@ -458,10 +464,7 @@ async def _project_money_context(
                 if settings.money_hmac_keys is not None
                 else None
             ),
-            consent=cast(
-                MoneyConsentChecker,
-                getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
-            ),
+            consent=consent,
             guest_id=guest_id,
             purpose=ReadingPurpose.DAILY_NOTE,
             situation=body.money_situation,
@@ -473,6 +476,12 @@ async def _project_money_context(
             guest_id=guest_id, snapshot=snapshot, authorization=authorization
         )
         await _daily_service(request).assert_current_birth_source(snapshot)
+        # The last await before the response (#709 section 6.5): the consent is asked once more
+        # after everything else, so a withdrawal that committed while the reading was built or
+        # the birth source was checked never leaves money prose in the response. An unreadable
+        # or changed consent reads as no consent (fail closed).
+        if await live_money_generation(consent, guest_id) != authorization.generation:
+            raise MoneyLensRefused(MoneyRefusal.CONSENT_MISSING)
         return projection
     except MoneyLensRefused as refused:
         # The consent was withdrawn while this request was in flight; nothing was written.

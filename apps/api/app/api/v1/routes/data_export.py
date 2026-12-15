@@ -8,7 +8,7 @@ the rate per peer and globally. The private-response middleware already marks ev
 non-identifying attachment name. Nothing in the file is logged.
 """
 
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Header, Request, Response
 from fastapi.responses import JSONResponse
@@ -18,7 +18,12 @@ from app.domains.data_export.models import DataExport
 from app.domains.data_export.service import DataExportService
 from app.domains.guest.errors import GuestDomainError
 from app.domains.guest.service import GuestSessionService
-from app.domains.readings.money_lens import DenyAllMoneyConsent, MoneyConsentChecker
+from app.domains.readings.money_lens import (
+    DenyAllMoneyConsent,
+    MoneyConsentChecker,
+    MoneyKeyRing,
+    MoneyKeyRingError,
+)
 from app.infrastructure.csrf import require_trusted_origin, trusted_origins
 
 router = APIRouter()
@@ -30,6 +35,16 @@ EXPORT_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
+
+
+def _money_ring(settings: Any) -> MoneyKeyRing | None:
+    """The kept HMAC keys, or None (no ring means no money reading in the file)."""
+
+    raw = settings.money_hmac_keys.get_secret_value() if settings.money_hmac_keys else None
+    try:
+        return MoneyKeyRing.parse(raw)
+    except MoneyKeyRingError:
+        return None
 
 
 def _problem(error: GuestDomainError | DataExportBusy) -> JSONResponse:
@@ -68,6 +83,7 @@ async def export_my_data(
                 MoneyConsentChecker,
                 getattr(request.app.state, "money_consent", DenyAllMoneyConsent()),
             ),
+            money_ring=_money_ring(settings),
         )
     except (GuestDomainError, DataExportBusy) as error:
         return _problem(error)

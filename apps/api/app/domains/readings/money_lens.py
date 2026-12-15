@@ -22,6 +22,7 @@ from __future__ import annotations
 import hmac
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from hashlib import sha256
 from typing import Protocol
@@ -33,8 +34,11 @@ from app.domains.readings.models import (
     MoneySituation,
     ReadingCandidate,
     ReadingContentProjection,
+    ReadingPlanRecord,
     ReadingProjection,
+    ReadingProjectionRecord,
     ReadingPurpose,
+    ReadingRevisionRecord,
     ReadingSectionsProjection,
 )
 from app.domains.readings.money_lens_copy import MoneyCopy, money_copy
@@ -255,6 +259,19 @@ class MoneyAuthorization:
     situation: MoneySituation
 
 
+async def live_money_generation(consent: MoneyConsentChecker, guest_id: UUID) -> UUID | None:
+    """The live generation, or ``None`` when there is none or it cannot be read (fail closed).
+
+    For the second look at the consent that every money response handoff takes after its last
+    await: an unreadable consent must read as "no consent", never as "unchanged".
+    """
+
+    try:
+        return await consent.money_generation(guest_id)
+    except Exception:  # an unreadable consent hides money, it never shows it
+        return None
+
+
 def is_money_request(
     background_lens: BackgroundLens | None, money_situation: MoneySituation | None
 ) -> bool:
@@ -290,6 +307,86 @@ async def authorize_money(
     if copy is None:
         raise MoneyLensRefused(MoneyRefusal.COPY_UNAPPROVED)
     return MoneyAuthorization(copy=copy, ring=ring, generation=generation, situation=situation)
+
+
+def stored_money_is_authentic(
+    ring: MoneyKeyRing,
+    *,
+    owner: UUID,
+    generation: UUID,
+    projection: ReadingProjectionRecord,
+    plan: ReadingPlanRecord,
+    revision: ReadingRevisionRecord,
+) -> bool:
+    """Whether one stored money reading belongs to exactly this owner and consent generation.
+
+    The same rule the context route applies before it shows a stored reading (#709 section 4):
+    every identity is re-derived from the decrypted plan and revision with the kept keys and the
+    CURRENT generation, so a reading of an older generation or consent version, a key that was
+    dropped, a tampered identity or a row of another owner is not authentic. Used by the export
+    (one decision per record, not one flag for the file). Never raises: any doubt is False.
+    """
+
+    candidate = revision.evaluation.publishable_candidate
+    situation = plan.plan.money_situation
+    if (
+        candidate is None
+        or situation is None
+        or plan.plan.background_lens is not BackgroundLens.MONEY
+        or plan.chart_snapshot_id is None
+        or plan.guest_id != owner
+        or revision.guest_id != owner
+        or projection.guest_id != owner
+        or projection.local_date is None
+        or projection.lens_variant is None
+    ):
+        return False
+    try:
+        return (
+            ring.verify(
+                MoneyScope(
+                    owner=owner,
+                    profile=projection.profile_id,
+                    generation=generation,
+                    source=plan.chart_snapshot_id,
+                    moment="|".join(
+                        (
+                            projection.local_date.isoformat(),
+                            projection.timezone_name,
+                            _utc(projection.observed_at).isoformat(),
+                        )
+                    ),
+                    purpose=projection.purpose.value,
+                    situation=situation.value,
+                ),
+                plan_json=plan.plan.model_dump_json(exclude_none=False),
+                content=MoneyContent(
+                    versions=(
+                        revision.source.value,
+                        revision.renderer_version,
+                        revision.content_version,
+                        revision.schema_version,
+                        revision.rules_version,
+                        revision.gate_policy_version,
+                    ),
+                    accepted_json=candidate.model_dump_json(),
+                ),
+                stored=MoneyIdentity(
+                    key_id="",
+                    lens_variant=projection.lens_variant,
+                    scope_key=projection.scope_key,
+                    plan_key=plan.plan_key,
+                    revision_key=revision.revision_key,
+                ),
+            )
+            is not None
+        )
+    except Exception:  # a record that cannot be checked is not exported
+        return False
+
+
+def _utc(moment: datetime) -> datetime:
+    return moment.astimezone(UTC)
 
 
 def stored_copy(candidate: ReadingCandidate) -> MoneyCopy | None:

@@ -21,6 +21,17 @@ class MoneyConsentUnavailable(GuestDomainError):
     status_code = 503
 
 
+class MoneyErasurePending(GuestDomainError):
+    """The consent is ended and blocks every read and write, but deleting the data failed.
+
+    Fixed code, no detail: nothing about the cause or the data goes into the answer. The same
+    withdrawal can be asked again; it runs the deletion again (#709 section 6.6).
+    """
+
+    code = "MONEY_ERASURE_PENDING"
+    status_code = 503
+
+
 class MoneyConsentStore(Protocol):
     async def accept(self, guest_id: UUID, version: str, now: datetime) -> UUID: ...
 

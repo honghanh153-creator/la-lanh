@@ -221,7 +221,12 @@ def test_the_export_fence_can_go_red(world: Client, monkeypatch: pytest.MonkeyPa
     _with_money(client, headers)
     _consent_service(client, version=V2)
     assert _note(STORY) not in _export_text(client, headers)
+    # Two independent layers hide a money reading without a live consent (the SQL filter and the
+    # per-record check, review auto-1): taking out one alone still hides it...
     monkeypatch.setattr(export_service, "keyed_lens_projection", lambda: sqlalchemy.false())
+    assert _note(STORY) not in _export_text(client, headers)
+    # ...and taking out both leaks, so the control is real.
+    monkeypatch.setattr(export_service, "is_keyed_lens_variant", lambda _variant: False)
     assert _note(STORY) in _export_text(client, headers)
 
 
@@ -268,8 +273,15 @@ def test_the_in_flight_fence_can_go_red(world: Client, monkeypatch: pytest.Monke
     _with_money(client, headers)
     collected = _withdraw_after_the_first_assembly(client, monkeypatch)
 
-    async def first_answer_forever(_checker: Any, _guest_id: UUID) -> UUID:
-        return UUID(int=1)
+    first: list[UUID | None] = []
+    real_generation = export_service._money_generation
+
+    async def first_answer_forever(checker: Any, guest_id: UUID) -> UUID | None:
+        # The first answer (the live generation, still the one each record authenticates against)
+        # is repeated for every later look, so the second look can never see the withdrawal.
+        if not first:
+            first.append(await real_generation(checker, guest_id))
+        return first[0]
 
     monkeypatch.setattr(export_service, "_money_generation", first_answer_forever)
     assert _note(STORY) in _export_text(client, headers)

@@ -41,13 +41,22 @@ def keyed_lens_projection() -> ColumnElement[bool]:
     live money consent (#935 AC3).
     """
 
-    unkeyed = {
-        variant for lens in BackgroundLens if (variant := canonical_lens_variant(lens)) is not None
-    }
     return and_(
         ReadingProjectionRow.lens_variant.is_not(None),
-        ReadingProjectionRow.lens_variant.not_in(unkeyed),
+        ReadingProjectionRow.lens_variant.not_in(_unkeyed_variants()),
     )
+
+
+def is_keyed_lens_variant(lens_variant: str | None) -> bool:
+    """Python twin of ``keyed_lens_projection`` for one already loaded projection row."""
+
+    return lens_variant is not None and lens_variant not in _unkeyed_variants()
+
+
+def _unkeyed_variants() -> set[str]:
+    return {
+        variant for lens in BackgroundLens if (variant := canonical_lens_variant(lens)) is not None
+    }
 
 
 class PostgresMoneyDataEraser:
