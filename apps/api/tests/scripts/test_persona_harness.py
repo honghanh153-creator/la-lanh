@@ -1067,3 +1067,148 @@ def test_the_phai_rule_matches_what_judges_were_shown_in_the_two_scored_sets() -
         ("headline", "Một cuộc hẹn đổi giờ làm bạn phải sắp lại."),
     }
     assert not any(phai_is_mandatory(f, s) for _, f, s in seen)
+
+
+# Issue #689, rubric v7: the second held-out set, drawn outside BOTH earlier sets.
+def _heldout2_files(tmp_path: Path, **change: Any) -> tuple[Path, Path, Path, dict[str, Path]]:
+    """Copies of the definition, the pool, the first set and the first held-out set."""
+
+    from scripts.persona_stability import (
+        FIRST_SET_PATH,
+        HELDOUT2_DEFINITION,
+        HELDOUT_DEFINITION,
+        HELDOUT_NAME,
+        POOL_PATH,
+    )
+
+    defn = json.loads(HELDOUT2_DEFINITION.read_text(encoding="utf-8"))
+    defn.update(change)
+    defn_path = tmp_path / "set2.json"
+    defn_path.write_text(json.dumps(defn, ensure_ascii=False), encoding="utf-8")
+    pool = tmp_path / "pool.json"
+    pool.write_text(POOL_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    first = tmp_path / "first.json"
+    first.write_text(FIRST_SET_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    earlier = tmp_path / "heldout1.json"
+    earlier.write_text(HELDOUT_DEFINITION.read_text(encoding="utf-8"), encoding="utf-8")
+    return defn_path, pool, first, {HELDOUT_NAME: earlier}
+
+
+def test_the_second_heldout_set_is_outside_both_earlier_sets_and_drawn_by_the_seed() -> None:
+    from scripts.persona_metrics import JUDGED_DAYS
+    from scripts.persona_stability import (
+        CONTROLS,
+        HELDOUT2_CONTROL_SEED,
+        HELDOUT2_CONTROLS,
+        HELDOUT2_DEFINITION,
+        HELDOUT_DEFINITION,
+        RUBRIC_VERSION,
+        load_set,
+        make_controls,
+        select_set,
+    )
+
+    people, days_of = load_set(HELDOUT2_DEFINITION)  # also checks the rubric version
+    ids = [str(p["id"]) for p in people]
+    first_ids = {str(p["id"]) for p in _personas()}
+    heldout1 = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))["ids"]
+    assert len(ids) == len(set(ids)) == 100
+    assert not set(ids) & first_ids and not set(ids) & set(heldout1)
+    defn = json.loads(HELDOUT2_DEFINITION.read_text(encoding="utf-8"))
+    assert defn["rubric"] == RUBRIC_VERSION and defn["ids"] == ids
+    assert defn["seed"] == "personas-heldout2:2026-12-15"
+    assert [e["set"] for e in defn["excluded"]] == ["stability-2026-11-20", "heldout-2026-12-15"]
+    # The same draw as the nightly mechanism: smallest sha256("<seed>:<id>") outside both sets.
+    pool_ids = [f"P{n:03d}" for n in range(1, 1001)]
+    assert select_set(pool_ids, [*first_ids, *heldout1], 100, defn["seed"]) == ids
+    assert select_set(pool_ids, first_ids, 100, defn["seed"]) != ids  # the first set alone differs
+    assert all(days_of(pid) == JUDGED_DAYS for pid in ids)
+    planted = json.loads(HELDOUT2_CONTROLS.read_text(encoding="utf-8"))["controls"]
+    base = json.loads(CONTROLS.read_text(encoding="utf-8"))["controls"]
+    assert planted == make_controls(ids, base, HELDOUT2_CONTROL_SEED, "K")
+    assert all(c["id"].startswith("K") and c["copy_of"] in ids for c in planted)
+    assert len({c["copy_of"] for c in planted}) == 10
+    assert [(c["expect"], c["field"], c["day_index"], c["text"]) for c in planted] == [
+        (c["expect"], c["field"], c["day_index"], c["text"]) for c in base
+    ]
+
+
+def test_the_second_heldout_set_is_refused_when_anything_it_was_drawn_from_changes(
+    tmp_path: Path,
+) -> None:
+    import pytest
+
+    from scripts.persona_stability import HELDOUT_NAME, load_set
+
+    ok = _heldout2_files(tmp_path)
+    assert len(load_set(ok[0], ok[1], ok[2], earlier_paths=ok[3])[0]) == 100
+    defn = json.loads(ok[0].read_text(encoding="utf-8"))
+    heldout1 = json.loads(ok[3][HELDOUT_NAME].read_text(encoding="utf-8"))["ids"]
+    first_id = str(_personas()[0]["id"])
+    cases: dict[str, dict[str, Any]] = {
+        "overlap with the first set": {"ids": [first_id, *defn["ids"][1:]]},
+        "overlap with the first held-out set": {"ids": [heldout1[0], *defn["ids"][1:]]},
+        "edited ids": {"ids": [*defn["ids"][1:], "P999"]},
+        "other seed": {"seed": "personas-heldout2:other"},
+        "one day": {"judged_days": [1]},
+        "profiles": {"personas_sha256": "0" * 64},
+        "pool": {"pool_ids_sha256": "0" * 64},
+        "no held-out exclusion": {"excluded": defn["excluded"][:1]},
+        "stale held-out digest": {
+            "excluded": [defn["excluded"][0], {**defn["excluded"][1], "ids_sha256": "0" * 64}]
+        },
+        "rubric": {"rubric": "app-judge-v6-2026-12-15"},
+    }
+    for name, change in cases.items():
+        sub = tmp_path / name.replace(" ", "-")
+        sub.mkdir()
+        files = _heldout2_files(sub, **change)
+        with pytest.raises(ValueError, match=r"rubric|trùng|id|hạt|ngày|Hồ sơ|1000|bốc ngoài"):
+            load_set(files[0], files[1], files[2], earlier_paths=files[3])
+    # Editing the first held-out set's file (so a person leaves it) is caught by its digest.
+    sub = tmp_path / "earlier-edited"
+    sub.mkdir()
+    files = _heldout2_files(sub)
+    edited = json.loads(files[3][HELDOUT_NAME].read_text(encoding="utf-8"))
+    edited["ids"] = [*edited["ids"][1:], "P999"]
+    files[3][HELDOUT_NAME].write_text(json.dumps(edited), encoding="utf-8")
+    with pytest.raises(ValueError, match="đã đổi"):
+        load_set(files[0], files[1], files[2], earlier_paths=files[3])
+
+
+def test_packets_of_the_second_heldout_set_use_four_days_and_opaque_ids_for_every_case(
+    tmp_path: Path,
+) -> None:
+    from scripts.persona_stability import (
+        HELDOUT2_CONTROLS,
+        HELDOUT2_DEFINITION,
+        JUDGE_ID_RE,
+        build_packets,
+        cmd_packets,
+        load_idmap,
+        load_set,
+    )
+
+    people, days_of = load_set(HELDOUT2_DEFINITION)
+    run = _write_run(tmp_path, people)
+    # Under the pool's own one-day rule the same rows would give one day, not four.
+    assert len(build_packets(people, _run_rows(people))[0]["days"]) == 1
+    assert len(build_packets(people, _run_rows(people), days_of)[0]["days"]) == 4
+    out = tmp_path / "packets"
+    cmd_packets(
+        run, tmp_path / "unused.json", out, ["first", "again", "second"], 4,
+        HELDOUT2_CONTROLS, HELDOUT2_DEFINITION, idmap_seed="test seed",
+    )  # fmt: skip
+    idmap = load_idmap(tmp_path / "packets-idmap.json")
+    case_ids = {str(p["id"]) for p in people} | {
+        c["id"] for c in json.loads(HELDOUT2_CONTROLS.read_text(encoding="utf-8"))["controls"]
+    }
+    assert set(idmap.values()) == case_ids and len(idmap) == 110
+    for name in ("first", "again", "second"):
+        batches = [json.loads((out / f"{name}-{i}.json").read_text("utf-8")) for i in range(1, 5)]
+        seen = [p["persona"] for batch in batches for p in batch]
+        assert len(seen) == len(set(seen)) == 110  # 100 people + 10 planted cases
+        assert all(JUDGE_ID_RE.match(jid) for jid in seen)  # one shape for every case
+        assert not any(jid in case_ids for jid in seen)
+        assert sum(idmap[jid].startswith("K") for jid in seen) == 10  # only the private map knows
+        assert all(len(p["days"]) == 4 for batch in batches for p in batch)
