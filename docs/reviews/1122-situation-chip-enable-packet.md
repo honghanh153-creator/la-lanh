@@ -2,6 +2,8 @@
 
 Ngày đọc: 12.12.2026. Người viết: Claude (line C, kế hoạch 7 tuần). Dữ liệu trong gói là dữ liệu giả. Gói này **không bật gì**: cờ `SITUATION_CHIP_ON` vẫn `false`, chip chưa nằm trong bản phát hành nào (`origin/main` `8d682aab` không có thư mục `home/situation`).
 
+**Cập nhật 15.12.2026 (#707).** Gói này viết khi chip chỉ nằm trong RAM của trang. Từ #707 (owner "ab2", 18.11), khi cờ bật chip còn được nhớ trên máy giữa các lần mở (một khóa `localStorage` chỉ giữ mã lựa chọn, gắn phiên, xóa qua đường xóa chung). Mọi câu "chip không lưu gì, lưu 0, không có gì để dọn" bên dưới đúng cho thời điểm 12–13.12 và **không còn đúng cho bản có #707**; mô tả hiện hành nằm ở mục "Situation chip delta" của `docs/legal/store-privacy-data-map.md`. Hai bằng chứng e2e ở mục 2 (storage không đổi khi chọn chip) cần chạy lại và sửa kỳ vọng trước khi bật cờ. Bản nháp câu privacy mới: `docs/content/2026-12-15-situation-chip-device-memory-privacy-draft.md`.
+
 Đầu vào tái dùng, không viết lại: PR #1080 (chip, cờ tắt), PR #1085 (bằng chứng trình duyệt 360/390, ảnh ở `docs/reviews/2026-12-06-situation-chip-706/`), việc #1084 (nợ tài liệu, đã xử lý ở #1085).
 
 ## 0. Phần nào đã có bằng chứng, phần nào chờ owner
