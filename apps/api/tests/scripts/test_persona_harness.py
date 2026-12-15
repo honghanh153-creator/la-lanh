@@ -731,3 +731,138 @@ def test_report_shows_spread_differing_days_and_each_judge(tmp_path: Path) -> No
     assert saved["score_spread"]["again"]["understood"] == [0, 0, 6, 6, 0]
     assert saved["day_marks_differ"]["Lượt 1 và lượt 2"]["understood"]["good_none"] == 6
     assert len(saved["judge_breakdown"]) == 4
+
+
+# Issue #689: the held-out set. Same rubric and maths, other people, checked before any judging.
+def _heldout_files(tmp_path: Path, **change: Any) -> tuple[Path, Path, Path]:
+    """Copies of the set definition, the pool and the first set, with ``change`` applied."""
+
+    from scripts.persona_stability import FIRST_SET_PATH, HELDOUT_DEFINITION, POOL_PATH
+
+    defn = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))
+    defn.update(change)
+    defn_path = tmp_path / "set.json"
+    defn_path.write_text(json.dumps(defn, ensure_ascii=False), encoding="utf-8")
+    pool = tmp_path / "pool.json"
+    pool.write_text(POOL_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    first = tmp_path / "first.json"
+    first.write_text(FIRST_SET_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    return defn_path, pool, first
+
+
+def test_the_heldout_set_is_disjoint_from_the_first_set_and_drawn_by_the_seed() -> None:
+    from scripts.persona_metrics import JUDGED_DAYS, judged_days
+    from scripts.persona_stability import (
+        CONTROLS,
+        HELDOUT_CONTROLS,
+        HELDOUT_DEFINITION,
+        load_set,
+        make_controls,
+        select_set,
+    )
+
+    people, days_of = load_set()
+    ids = [str(p["id"]) for p in people]
+    first_ids = {str(p["id"]) for p in _personas()}
+    assert len(ids) == len(set(ids)) == 100
+    assert not set(ids) & first_ids  # disjoint from the 100 of stability-2026-11-20
+    defn = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))
+    assert defn["ids"] == ids
+    assert defn["excluded"]["count"] == len(first_ids) == 100
+    # The draw is the nightly mechanism: smallest sha256("<seed>:<id>") outside the first set.
+    pool_ids = [f"P{n:03d}" for n in range(1, 1001)]
+    assert select_set(pool_ids, first_ids, 100, defn["seed"]) == ids
+    assert select_set(pool_ids, first_ids, 100, "another seed") != ids
+    # Four judged days for everyone: the pool's one-day rule would break the day marks.
+    assert all(days_of(pid) == JUDGED_DAYS for pid in ids)
+    assert any(len(judged_days(pid)) == 1 for pid in ids)
+    # Planted cases: the first set's flags, days and lines, on other ids that no one can confuse
+    # with a pool id, copying people of this set.
+    planted = json.loads(HELDOUT_CONTROLS.read_text(encoding="utf-8"))["controls"]
+    base = json.loads(CONTROLS.read_text(encoding="utf-8"))["controls"]
+    assert planted == make_controls(ids, base)
+    assert all(c["id"].startswith("H") and c["copy_of"] in ids for c in planted)
+    assert [(c["expect"], c["field"], c["day_index"], c["text"]) for c in planted] == [
+        (c["expect"], c["field"], c["day_index"], c["text"]) for c in base
+    ]
+
+
+def test_the_heldout_set_is_refused_when_the_rubric_or_the_people_do_not_match(
+    tmp_path: Path,
+) -> None:
+    import pytest
+
+    from scripts.persona_stability import RUBRIC_VERSION, load_set
+
+    ok = _heldout_files(tmp_path)
+    assert len(load_set(*ok)[0]) == 100
+
+    defn = json.loads(ok[0].read_text(encoding="utf-8"))
+    first_id = str(_personas()[0]["id"])
+    cases = {
+        "rubric": {"rubric": "app-judge-v5-2026-12-15"},
+        "overlap": {"ids": [first_id, *defn["ids"][1:]]},
+        "edited ids": {"ids": [*defn["ids"][1:], "P999"]},
+        "duplicate": {"ids": [defn["ids"][0], *defn["ids"][:-1]]},
+        "other seed": {"seed": "personas-heldout:other"},
+        "one day": {"judged_days": [1]},
+        "profiles": {"personas_sha256": "0" * 64},
+        "pool": {"pool_ids_sha256": "0" * 64},
+    }
+    for name, change in cases.items():
+        sub = tmp_path / name.replace(" ", "-")
+        sub.mkdir()
+        with pytest.raises(ValueError, match=r"rubric|trùng|id|hạt|ngày|Hồ sơ|1000"):
+            load_set(*_heldout_files(sub, **change))
+    # The refusal names both rubric versions, so it is clear which one is stale.
+    with pytest.raises(ValueError, match=RUBRIC_VERSION):
+        load_set(*_heldout_files(tmp_path, rubric="app-judge-v5-2026-12-15"))
+
+
+def test_packets_and_report_of_the_heldout_set_use_four_days_and_refuse_a_stale_rubric(
+    tmp_path: Path,
+) -> None:
+    import pytest
+
+    from scripts.persona_stability import (
+        HELDOUT_CONTROLS,
+        HELDOUT_DEFINITION,
+        build_packets,
+        cmd_packets,
+        cmd_report,
+        load_set,
+    )
+
+    people, days_of = load_set()
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "transcript.jsonl").write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in _run_rows(people)),
+        encoding="utf-8",
+    )
+    (run / "meta.json").write_text(json.dumps({"git_head": "0" * 40}), encoding="utf-8")
+    # Under the pool's own one-day rule the same rows would give one day, not four.
+    assert len(build_packets(people, _run_rows(people))[0]["days"]) == 1
+    assert len(build_packets(people, _run_rows(people), days_of)[0]["days"]) == 4
+
+    out = tmp_path / "packets"
+    cmd_packets(
+        run, tmp_path / "unused.json", out, ["first", "again", "second"], 4,
+        HELDOUT_CONTROLS, HELDOUT_DEFINITION,
+    )  # fmt: skip
+    for name in ("first", "again", "second"):
+        batches = [json.loads((out / f"{name}-{i}.json").read_text("utf-8")) for i in range(1, 5)]
+        seen = [p["persona"] for batch in batches for p in batch]
+        assert len(seen) == len(set(seen)) == 110  # 100 people + 10 planted cases
+        assert sum(pid.startswith("H") for pid in seen) == 10
+        assert all(len(p["days"]) == 4 for batch in batches for p in batch)
+
+    # A report on the set refuses a definition written for another rubric, before reading scores.
+    stale = tmp_path / "stale.json"
+    defn = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))
+    stale.write_text(json.dumps({**defn, "rubric": "app-judge-v5-2026-12-15"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="rubric"):
+        cmd_packets(run, tmp_path / "x.json", out, ["first"], 4, HELDOUT_CONTROLS, stale)
+    with pytest.raises(ValueError, match="rubric"):
+        cmd_report(run, tmp_path / "x.json", [], [], [], tmp_path / "r.md", None, None, stale)
+    assert not (tmp_path / "r.md").exists()
