@@ -1,0 +1,106 @@
+{
+ "sha": "6fa2659794cb",
+ "manifest_version": "week-matrix-v2",
+ "units_evaluated": [
+  "U00",
+  "U01",
+  "U02",
+  "U03",
+  "U04",
+  "U05",
+  "U06",
+  "U07",
+  "U08",
+  "U09",
+  "U10",
+  "U11",
+  "U12",
+  "U13",
+  "U14",
+  "U15",
+  "U16",
+  "U17",
+  "U18",
+  "U19",
+  "U20",
+  "U21",
+  "U22",
+  "U23",
+  "U24",
+  "U25",
+  "U26",
+  "U27",
+  "U28",
+  "U29",
+  "U30",
+  "U31",
+  "U32",
+  "U33",
+  "U34",
+  "U35",
+  "U36",
+  "U37",
+  "U38",
+  "U39",
+  "U40",
+  "U41",
+  "U46",
+  "U47",
+  "U48"
+ ],
+ "evaluated_pairs": 225,
+ "served_daily_available_pairs": 225,
+ "served_daily_unavailable_pairs": 0,
+ "ready_unit_pairs": 200,
+ "ready_unit_pairs_passing_against_served_daily": 200,
+ "insufficient_units_not_counted": [
+  "U00",
+  "U13",
+  "U37",
+  "U38",
+  "U39"
+ ],
+ "contradictions_by_class": {
+  "C1": 0,
+  "C2": 0,
+  "C3": 0,
+  "C4": 0,
+  "C5": 0,
+  "C6": 0
+ },
+ "contradicting_pairs": 0,
+ "failures": [],
+ "c4_pairs_if_renderer_compared_verbatim": 225,
+ "ready_pairs_whose_served_day_names_a_week_factor": 123,
+ "served_only_facts_by_kind": {
+  "date_only_vibe": 75,
+  "house_placement": 90,
+  "natal_aspect": 90
+ },
+ "by_tier": {
+  "exact": {
+   "pairs": 90,
+   "served": 90,
+   "with_served_only_facts": 90
+  },
+  "approx": {
+   "pairs": 60,
+   "served": 60,
+   "with_served_only_facts": 0
+  },
+  "date_only": {
+   "pairs": 75,
+   "served": 75,
+   "with_served_only_facts": 75
+  }
+ },
+ "reference_matrix_all_checks_pass": true,
+ "not_covered": [
+  "the transit orb version: a served revision does not carry it, the week's is used",
+  "the week's own rules prefix, content and catalog versions are the week's, not served",
+  "variety_exception pairs: not modelled, as in scripts.week_matrix",
+  "served-only facts (natal aspects, houses, angles, date-only vibe) are counted, not scored: the week states no claim about them",
+  "an in-memory reading repository stands in for the database; the Daily code path (project, planner, renderer, gates) is the real one",
+  "no statistical bound is claimed from these pairs (matrix 4)"
+ ]
+}
