@@ -65,6 +65,10 @@ Cách làm, để không "suy từ registry":
 
 Kết quả: `pnpm exec playwright test student-groups-real-output-1123 --project=mobile-chromium` qua `collab-test-guard`: **14 passed** (7 thẻ thật × Home và Note). 56 ảnh ở `screens/mobile-chromium/<tệp>-<home|note>-<360|390>-<normal|light>.jpg`. Spec ghi PNG; để repo công khai không phình (19 MB), ảnh được đổi sang JPEG chất lượng 70 bằng `sips` (5,5 MB) rồi xóa PNG. Mọi lời gọi API đều có mock, không lời gọi nào bị bỏ sót.
 
+Luật của bằng chứng (sửa theo [#1148](https://github.com/honghanh153-creator/la-lanh/issues/1148)): bốn tệp **lõi** `perfect-before-start.json`, `defend-old-choice.json`, `changed-plan.json`, `decision-fatigue.json` là bắt buộc. Thiếu một tệp thì spec **đỏ** (không bỏ qua), nên một lượt chạy xanh luôn chứng minh đủ bốn bộ. Các tệp `.vibe`, `.pt`, `.pt.vibe` là **biến thể tùy chọn**: chỉ có ca khi tệp tồn tại, tên ca ghi `[optional variant]`, và không thay được ca lõi. Script chụp thoát khác 0 khi một bộ lõi không được phục vụ.
+
+Chạy lại từ đầu, đã thử thật (#1148, 13.12.2026, thư mục tạm): lệnh capture đầu cho 3/4 bộ lõi rồi thoát 1 (thiếu `decision-fatigue`); lượt bổ sung `--issues decision-fatigue --prefer P023 --repeat 40` chụp được (P023, ngày 11) và thoát 0. Playwright với `LA_LANH_1123_CAPTURES` và `LA_LANH_1123_SHOTS` trỏ vào bộ mới: **8 passed** (4 bộ lõi × Home và Note, không có biến thể), 32 ảnh ghi ra thư mục mới; id ghi chú của cả bốn thân khác bộ đã commit, nên ảnh đó đến từ thân mới. Một lượt capture đơn không kèm `--prefer` (mặc định 400 ngày, 30 người giả) chỉ chụp được 1/4 bộ lõi sau 13 phút và thoát 1: đó là lý do lệnh có `--prefer`, `--repeat` và `--max-days 29`. Bộ đã commit không bị đổi.
+
 Phủ nhóm: cả bốn bộ đều có ít nhất một thẻ thật. Người giả "vừa học vừa làm" mới bắt được thẻ thật cho `defend-old-choice` (đầy đủ) và `changed-plan` (chỉ loại chỉ-ngày-sinh). Cho nhóm này, thẻ thật của `perfect-before-start`, `decision-fatigue` và `changed-plan` đầy đủ **chưa bắt được** sau các lượt thử (vì sao hiếm: xem AC3). Bộ được chọn theo tình huống chứ không theo nhóm, nên chữ của một bộ giống nhau ở hai nhóm; ảnh của bộ nào do nhóm nào nhận chỉ đúng với bảng trên.
 
 Điều đã thấy khi làm (không sửa trong PR này):
@@ -123,9 +127,43 @@ Lệnh (đều qua `collab-test-guard`, ở worktree riêng):
 uv run --directory apps/api python -m scripts.persona_sim --out <thư mục> --workers 4 \
   --personas ../../qa/personas/personas-1000.json \
   --only <id final_year_job_hunt> <id part_time_job>
-# 2. Chụp output thật cho ảnh 360/390
-uv run --directory apps/api python docs/reviews/2026-12-12-1123-student-groups-evidence/capture_real_daily.py --out <thư mục>
-pnpm --filter @la-lanh/web exec playwright test student-groups-real-output-1123 --project=mobile-chromium
+# 2. Chụp output thật mới cho ảnh 360/390 (từ thư mục gốc của worktree). Hai lần chạy dùng chung
+#    một thư mục tạm; `--fresh` bỏ qua capture cũ và từ chối thư mục không rỗng; script thoát
+#    khác 0 nếu một bộ lõi không được phục vụ. Lệnh uv chạy ở apps/api nên tệp script phải theo
+#    đường dẫn tuyệt đối ("$PWD/..."), không phải đường dẫn tương đối từ thư mục gốc.
+OUT=$(mktemp -d)
+CAP="$PWD/docs/reviews/2026-12-12-1123-student-groups-evidence/capture_real_daily.py"
+# Phiên khách chỉ sống khoảng 29 ngày nên `--max-days 29` (mặc định 400 chỉ tốn thời gian). Mã chủ
+# khách ngẫu nhiên nên mỗi lượt cho lịch bộ khác nhau: `--prefer` thử trước các người giả đã từng
+# được phục vụ bộ (id trong bảng trên), `--repeat` cho mỗi người một số lượt khách mới.
+uv run --directory apps/api python "$CAP" --fresh --out "$OUT/real-daily" \
+  --max-days 29 --prefer P022 P771 P028 P023 --repeat 6
+# Nếu lệnh trên thoát 1 và nêu bộ lõi còn thiếu (bộ hiếm như decision-fatigue có thể cần nhiều lượt
+# hơn), chạy thêm cho đúng bộ đó vào CÙNG thư mục, không có --fresh (chỉ chụp phần còn thiếu, giữ
+# những tệp mới vừa chụp), với `--repeat` lớn hơn, ví dụ:
+#   uv run --directory apps/api python "$CAP" --out "$OUT/real-daily" --max-days 29 \
+#     --issues decision-fatigue --prefer P023 --repeat 40
+# Lệnh đầu thoát 1 sau khi chụp 3/4 bộ; lần chạy bổ sung thành công không đổi được mã thoát đó,
+# và chạy lại lệnh đầu với `--fresh` sẽ bị từ chối vì thư mục đã có tệp. Nên điều kiện hoàn tất là
+# một lần chạy cuối cho cả bốn bộ, KHÔNG có `--fresh`, vào cùng thư mục, phải thoát 0. Script đọc
+# lại bộ đã có và bỏ qua, chỉ chụp bộ còn thiếu (capture_real_daily.py dòng 102-105; thoát 1 chỉ khi
+# còn bộ lõi chưa có, dòng 204-205):
+#   uv run --directory apps/api python "$CAP" --out "$OUT/real-daily" --max-days 29
+# Đã chạy thử (12.2026) trên bản chép của bốn bộ đã commit: thoát 0, tệp không đổi; `--fresh` trên
+# cùng thư mục thoát 1 ("is not empty"). Nhánh "thiếu một bộ rồi chụp bổ sung" chưa chạy thử được
+# (lần thử gặp lỗi 503 từ dịch vụ cục bộ), chỉ dựa trên đọc mã.
+# Chỉ chuyển sang bước Playwright khi lần chạy cuối không có --fresh đó đã thoát 0 (không đòi lệnh
+# đầu thoát 0 nếu đã chụp bổ sung), hoặc khi đã tự kiểm đủ bốn tệp perfect-before-start.json,
+# defend-old-choice.json, changed-plan.json, decision-fatigue.json trong "$OUT/real-daily".
+# Playwright chỉ đọc thư mục trong biến môi trường; nếu không đặt, nó đọc bộ đã commit (không phải bộ mới)
+LA_LANH_1123_CAPTURES="$OUT/real-daily" LA_LANH_1123_SHOTS="$OUT/screens" \
+  node scripts/collab-test-guard.mjs -- pnpm --filter @la-lanh/web exec playwright test student-groups-real-output-1123 --project=mobile-chromium
+# Ảnh mới nằm ở "$OUT/screens/mobile-chromium/". Muốn thay bằng chứng đã commit: chép cả
+# "$OUT/real-daily" và ảnh đã đổi sang JPEG vào thư mục bằng chứng, rồi sửa bảng ở trên cho khớp.
+# Biến thể tùy chọn (chỉ khi cần): chạy lại script không có --fresh, thêm
+# --suffix .pt --only-segment part_time_job --issues <bộ> với cùng --out (tạo `<bộ>.pt.json`
+# và `<bộ>.pt.vibe.json`). `<bộ>.vibe.json` do lượt lõi tự ghi khi gặp thẻ chỉ-ngày-sinh. Một bộ
+# không được phục vụ ở biến thể chỉ được báo, không làm lệnh thất bại.
 # 3. Chấm: theo qa/personas/judge-prompt.md mục A với rubric đã chốt ở #689/#692, rồi
 #    pnpm personas:merge-scores / pnpm personas:report; ghi SHA, cờ, mẫu, so với số #692.
 ```

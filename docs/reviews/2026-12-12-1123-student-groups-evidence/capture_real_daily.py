@@ -10,6 +10,13 @@ action equal the approved bundle text, so the screenshot spec cannot "infer" the
 Guest sessions of the simulation last about a month, so ``--max-days`` beyond 29 finds nothing.
 
     uv run --directory apps/api python <this file> --out <dir> [--max-days 400]
+
+``--directory apps/api`` changes the working directory, so name this file by an absolute path
+(``"$PWD/docs/reviews/<report>/capture_real_daily.py"``) and give ``--out`` as an absolute path too.
+``--fresh`` ignores earlier captures and refuses an output
+directory that already holds files, so every body written is new. The exit status is 1 when a core
+bundle (the plain ``<issue>.json``, no ``--suffix``) is not served: a missing core capture is
+missing evidence. Variants (``--suffix``, ``<issue>.vibe.json``) are optional and only reported.
 """
 
 from __future__ import annotations
@@ -70,8 +77,15 @@ def main() -> None:
     parser.add_argument("--only-segment", default=None, help="try only personas of this segment")
     parser.add_argument("--suffix", default="", help="added to the file names, e.g. .pt")
     parser.add_argument("--issues", nargs="*", default=None, help="only these bundles")
+    parser.add_argument(
+        "--fresh",
+        action="store_true",
+        help="ignore earlier captures; refuse an output directory that already has files",
+    )
     args = parser.parse_args()
     out = Path(args.out)
+    if args.fresh and out.exists() and any(out.iterdir()):
+        sys.exit(f"--fresh: {out} is not empty; use a new or empty directory")
     out.mkdir(parents=True, exist_ok=True)
     texts = approved_texts()
     personas = json.loads((ROOT / "qa/personas/personas-1000.json").read_text(encoding="utf-8"))[
@@ -79,12 +93,14 @@ def main() -> None:
     ]
     found: dict[str, dict[str, object]] = {}
     attempt = 0
+    unserved: list[str] = []
     with tempfile.TemporaryDirectory(prefix="la-lanh-1123-") as tmp:
         for issue, segment in BUNDLES.items():
             if args.issues and issue not in args.issues:
                 continue
             earlier = out / f"{issue}{args.suffix}.json"
-            if earlier.exists():  # keep an earlier capture; rerun only what is missing
+            # Keep an earlier capture and rerun only what is missing (unless --fresh).
+            if earlier.exists() and not args.fresh:
                 found[issue] = json.loads(earlier.read_text(encoding="utf-8"))
                 continue
             # Bundles are served by Daily situation, not by group (editorial groups describe the
@@ -176,10 +192,17 @@ def main() -> None:
                 finally:
                     client.__exit__(None, None, None)
             if issue not in found:
+                core = not args.suffix
+                kind = "CORE, required" if core else "optional variant"
                 print(
-                    f"{issue}: NOT SERVED in {args.max_days} days to {args.persona_cap} personas",
+                    f"{issue}{args.suffix}: NOT SERVED in {args.max_days} days to "
+                    f"{args.persona_cap} personas ({kind})",
                     flush=True,
                 )
+                if core:
+                    unserved.append(issue)
+    if unserved:
+        sys.exit(f"core bundle(s) not served, evidence incomplete: {', '.join(unserved)}")
 
 
 if __name__ == "__main__":

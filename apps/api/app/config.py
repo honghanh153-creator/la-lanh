@@ -116,6 +116,13 @@ class Settings(BaseSettings):
     # the encrypted note content. Off (the default), nothing is derived or stored and the Daily note
     # behaves exactly as before. Enabling it in any environment needs a separate owner decision.
     daily_no_window_stable_factor_enabled: bool = False
+    # #935 AC2: the separate consent for the money lens (Góc Tiền bạc). Both settings are the
+    # deploy-side record of the owner's decision (R2, new personal data): the switch stays off,
+    # and ``money_consent_version`` names the immutable owner-approved text by an opaque id.
+    # It has no default on purpose: with no approved version nothing accepts, reports or
+    # returns a consent generation. The id is never text shown to a user.
+    money_consent_enabled: bool = False
+    money_consent_version: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
     # #716: let date-only and approximate-time profiles keep the Daily note's action. It stores
     # kept actions and outcomes for people whose profile had none before, so it stays off until
     # the owner turns it on (R2 kind 4: new personal-data collection ships switched off). Off,

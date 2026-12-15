@@ -79,6 +79,9 @@ def _policy(request: Request) -> AdmissionPolicy | None:
     if request.method == "POST" and path == "/v1/session/data-export":
         # A full decrypting read of one profile: a person needs it rarely, a scraper often.
         return AdmissionPolicy("data-export", per_peer=5, global_limit=60)
+    if path == "/v1/session/money-consent":
+        # #935: a consent write or read; a person needs it rarely, so bound one peer tightly.
+        return AdmissionPolicy("money-consent", per_peer=30, global_limit=360)
     if request.method == "POST" and path == "/v1/guest-sessions":
         return AdmissionPolicy("guest-create", per_peer=10, global_limit=120)
     if request.method == "POST" and path == "/v1/tarot/sessions":

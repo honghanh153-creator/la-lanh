@@ -45,7 +45,19 @@ describe("#706 chip 'Mình đang…'", () => {
       expect(byId.get(id)?.category, id).toBe("reading");
       expect(approvalProblem(byId.get(id), text), id).toBeNull();
     }
-    const registered = registry.entries.filter((entry) => entry.id.startsWith("web.chip.situation.")).map((entry) => entry.id);
+    // #1122 AC2: "Đang đi học" is in the registry as pending only; it is not a chip option in code
+    // and stays unapproved until the owner decides (AC3).
+    const NOT_AN_OPTION = ["web.chip.situation.in_school"];
+    for (const id of NOT_AN_OPTION) {
+      // Pending without a record, or approved by Codex's review with a record for exactly this
+      // sentence (#1183); a bare status change is refused by approvalProblem.
+      const entry = byId.get(id);
+      expect(approvalProblem(entry, entry?.text ?? ""), id).toBeNull();
+      expect(Object.keys(SITUATION_COPY), id).not.toContain(id);
+    }
+    const registered = registry.entries
+      .filter((entry) => entry.id.startsWith("web.chip.situation.") && !NOT_AN_OPTION.includes(entry.id))
+      .map((entry) => entry.id);
     expect(registered.sort()).toEqual(Object.keys(SITUATION_COPY).sort());
   });
 

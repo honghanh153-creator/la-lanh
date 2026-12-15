@@ -12,6 +12,7 @@ from app.api.v1.routes.insights import router as insights_router
 from app.api.v1.routes.la_chung import public_router as la_chung_public_router
 from app.api.v1.routes.la_chung import router as la_chung_router
 from app.api.v1.routes.matching import router as matching_router
+from app.api.v1.routes.money_consent import router as money_consent_router
 from app.api.v1.routes.month_answers import router as month_answers_router
 from app.api.v1.routes.radar import public_router as radar_public_router
 from app.api.v1.routes.radar import router as radar_router
@@ -24,6 +25,7 @@ from app.api.v1.routes.week_note import router as week_note_router
 router = APIRouter()
 router.include_router(system_router, tags=["system"])
 router.include_router(guest_sessions_router, tags=["guest"])
+router.include_router(money_consent_router, tags=["money-consent"])
 router.include_router(history_router, tags=["history"])
 router.include_router(data_export_router, tags=["privacy"])
 router.include_router(accounts_router, tags=["account"])

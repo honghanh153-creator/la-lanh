@@ -36,6 +36,7 @@ export type SavedMonthAnswer = components["schemas"]["SavedMonthAnswerView"];
 export type BirthReveal = components["schemas"]["BirthRevealResponse"];
 export type ZodiacSign = components["schemas"]["ZodiacSign"];
 export type DailyNote = components["schemas"]["DailyNoteResponse"];
+export type WeekNote = components["schemas"]["WeekNoteResponse"];
 export type BackgroundLens = "work" | "relationships" | "communication" | "energy" | "self_care";
 export type SignalContext = "auto" | BackgroundLens;
 export type ResonanceChoice = "hit" | "miss";
@@ -978,6 +979,11 @@ export async function getDailyNote(signal?: AbortSignal, voice?: AppVibe): Promi
       }
     : null;
   return note;
+}
+
+/** US-26 (#1115): the current week only. The route takes no parameter, so no other week can be asked for. */
+export async function getWeekNote(signal?: AbortSignal): Promise<WeekNote> {
+  return request<WeekNote>("/week-note", { signal });
 }
 
 export async function getContextualReading(
