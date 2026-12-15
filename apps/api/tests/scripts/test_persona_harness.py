@@ -272,6 +272,7 @@ def _run_rows(people: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "mood": "Chill",
             "headline": f"Tiêu đề ngày {day}",
             "action": "Uống một cốc nước.",
+            "mood_reaction": "Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn.",
         }
         for p in people
         for day in range(1, 30)
@@ -593,6 +594,86 @@ def test_day_disagreements_count_each_kind_and_spread_shows_a_flat_score() -> No
     assert spread["peaceful"] == [0, 0, 2, 0, 1]
 
 
+def test_the_rubric_version_is_v6_and_names_the_closed_lists() -> None:
+    from scripts.persona_stability import QA, RUBRIC_VERSION
+
+    assert RUBRIC_VERSION == "app-judge-v6-2026-12-15"
+    rubric = (QA / "judge-rubric-app.md").read_text(encoding="utf-8")
+    # The text judges read and the version the machine stamps on the report must agree.
+    assert f"Phiên bản: `{RUBRIC_VERSION}`" in rubric
+    # The machine formula is unchanged since v4; v5 and v6 only narrow the day conditions.
+    assert "3 + số ngày tốt" in rubric
+    # The two fixed Lá lines that split v4's judges stay named as not counting.
+    assert "Không cần đẩy mọi thứ đi nhanh hơn" in rubric
+    assert "Nhớ để dành một chút cho mình" in rubric
+    for list_name in ('Cụm "để lại"', "Động từ mở lời", "Chữ chỉ hạn"):
+        assert list_name in rubric
+    # v6: the two-pass reading for "want_return", the generic-word list and the closed lists
+    # that v5's judges read differently (see report-stability-v5.md).
+    for v6_part in (
+        "Thủ tục hai lượt đọc",
+        "Danh sách chữ chung",
+        "**Ý về màn khác**",
+        "**Ý khác**: chỉ các ý sau",
+        "**không** nằm trong danh sách (v5 có",
+    ):
+        assert v6_part in rubric, v6_part
+    # "gửi" and "trả lời" left the opener-verb list, "trong ngày" left the deadline list.
+    verbs = rubric.split("- **Động từ mở lời**")[1].split("- **Chữ chỉ hạn**")[0]
+    assert '"Trả lời" và "gửi" **không**' in verbs
+    deadline = rubric.split("- **Chữ chỉ hạn**:")[1].split("\n")[0]
+    assert deadline.startswith(' "trong hôm nay", "trước tối nay"')
+    assert '"Trong ngày" (v6: bỏ khỏi danh sách' in deadline
+    # Evidence of the earlier versions is kept next to the current report.
+    for kept in ("report-stability-v4.md", "report-stability-v5.md", "stability/judged-v5"):
+        assert kept in rubric or (QA / kept).exists(), kept
+
+
+def test_disagreements_are_grouped_by_the_fixed_la_line_of_the_day() -> None:
+    from scripts.persona_stability import day_disagreements_by_line, parse_scores
+
+    calm, push = "Nhịp này đẹp đấy.", "Hôm nay bớt một việc cũng là chăm mình."
+
+    def packet(pid: str, lines: list[str]) -> dict[str, Any]:
+        return {"persona": pid, "days": [{"la_reaction_to_mood": line} for line in lines]}
+
+    packets = {
+        "P001": packet("P001", [calm, calm, push, calm]),
+        "P002": packet("P002", [push, push, push, push]),
+        "P003": packet("P003", [calm] * 4),
+    }
+    ids = ["P001", "P002", "P003", "P004"]
+    first = parse_scores(
+        [
+            _score("P001", marks={"peaceful": ["good", "good", "none", "good"]}),
+            _score("P002"),
+            _score("P003", marks={"peaceful": ["none", "bad", "none", "none"]}),
+            _score("P900"),  # planted case: not in ids, never counted
+        ]
+    )
+    other = parse_scores(
+        [
+            # day 1 and day 2 of P001 differ on the calm line; day 3 differs on the other line
+            _score("P001", marks={"peaceful": ["none", "none", "good", "good"]}),
+            _score("P002"),
+            _score("P003", marks={"peaceful": ["none", "bad", "none", "none"]}),
+            _score("P004"),  # not in packets: nothing to read the line from
+        ]
+    )
+    rows = day_disagreements_by_line(first, other, ids, packets)
+    by_line = {row["line"]: row for row in rows}
+    # P004 is missing from the first pass and from the packets: left out, not guessed.
+    assert by_line[calm]["days"] == 7  # P001 three days, P003 four days
+    assert by_line[push]["days"] == 5  # P001 one day, P002 four days
+    assert by_line[calm]["peaceful"] == 2
+    assert by_line[push]["peaceful"] == 1
+    assert by_line[calm]["understood"] == 0
+    # The sentence with the most differing days comes first.
+    assert rows[0]["line"] == calm
+    # No overlap between the two passes: no rows, not a table of zeros.
+    assert day_disagreements_by_line(first, {}, ids, packets) == []
+
+
 def test_judge_breakdown_shows_which_judge_moved_the_mean() -> None:
     from scripts.persona_stability import judge_breakdown, parse_scores
 
@@ -642,7 +723,146 @@ def test_report_shows_spread_differing_days_and_each_judge(tmp_path: Path) -> No
     assert "| lượt 2, gói 2 | 6 | +1,00 | +0,00 | +0,00 | +0,00 |" in text
     assert "| lượt 1, gói 2 | 6 | -1,00 | +0,00 | +0,00 | +0,00 |" in text
     assert "| lượt 1, gói 1 | 6 | +0,00 | +0,00 | +0,00 | +0,00 |" in text
+    assert "## Ngày khác nhau rơi vào câu Lá nào" in text
+    # 12 people x 4 days carry the one fixed line; the six good-against-none days sit on it.
+    assert "| Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn. | 48 | 6 | 0 | 0 | 0 |" in text
     saved = json.loads((run / "stability.json").read_text(encoding="utf-8"))
+    assert saved["day_marks_differ_by_la_line"]["Lượt 1 và lượt 2"][0]["understood"] == 6
     assert saved["score_spread"]["again"]["understood"] == [0, 0, 6, 6, 0]
     assert saved["day_marks_differ"]["Lượt 1 và lượt 2"]["understood"]["good_none"] == 6
     assert len(saved["judge_breakdown"]) == 4
+
+
+# Issue #689: the held-out set. Same rubric and maths, other people, checked before any judging.
+def _heldout_files(tmp_path: Path, **change: Any) -> tuple[Path, Path, Path]:
+    """Copies of the set definition, the pool and the first set, with ``change`` applied."""
+
+    from scripts.persona_stability import FIRST_SET_PATH, HELDOUT_DEFINITION, POOL_PATH
+
+    defn = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))
+    defn.update(change)
+    defn_path = tmp_path / "set.json"
+    defn_path.write_text(json.dumps(defn, ensure_ascii=False), encoding="utf-8")
+    pool = tmp_path / "pool.json"
+    pool.write_text(POOL_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    first = tmp_path / "first.json"
+    first.write_text(FIRST_SET_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    return defn_path, pool, first
+
+
+def test_the_heldout_set_is_disjoint_from_the_first_set_and_drawn_by_the_seed() -> None:
+    from scripts.persona_metrics import JUDGED_DAYS, judged_days
+    from scripts.persona_stability import (
+        CONTROLS,
+        HELDOUT_CONTROLS,
+        HELDOUT_DEFINITION,
+        load_set,
+        make_controls,
+        select_set,
+    )
+
+    people, days_of = load_set()
+    ids = [str(p["id"]) for p in people]
+    first_ids = {str(p["id"]) for p in _personas()}
+    assert len(ids) == len(set(ids)) == 100
+    assert not set(ids) & first_ids  # disjoint from the 100 of stability-2026-11-20
+    defn = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))
+    assert defn["ids"] == ids
+    assert defn["excluded"]["count"] == len(first_ids) == 100
+    # The draw is the nightly mechanism: smallest sha256("<seed>:<id>") outside the first set.
+    pool_ids = [f"P{n:03d}" for n in range(1, 1001)]
+    assert select_set(pool_ids, first_ids, 100, defn["seed"]) == ids
+    assert select_set(pool_ids, first_ids, 100, "another seed") != ids
+    # Four judged days for everyone: the pool's one-day rule would break the day marks.
+    assert all(days_of(pid) == JUDGED_DAYS for pid in ids)
+    assert any(len(judged_days(pid)) == 1 for pid in ids)
+    # Planted cases: the first set's flags, days and lines, on other ids that no one can confuse
+    # with a pool id, copying people of this set.
+    planted = json.loads(HELDOUT_CONTROLS.read_text(encoding="utf-8"))["controls"]
+    base = json.loads(CONTROLS.read_text(encoding="utf-8"))["controls"]
+    assert planted == make_controls(ids, base)
+    assert all(c["id"].startswith("H") and c["copy_of"] in ids for c in planted)
+    assert [(c["expect"], c["field"], c["day_index"], c["text"]) for c in planted] == [
+        (c["expect"], c["field"], c["day_index"], c["text"]) for c in base
+    ]
+
+
+def test_the_heldout_set_is_refused_when_the_rubric_or_the_people_do_not_match(
+    tmp_path: Path,
+) -> None:
+    import pytest
+
+    from scripts.persona_stability import RUBRIC_VERSION, load_set
+
+    ok = _heldout_files(tmp_path)
+    assert len(load_set(*ok)[0]) == 100
+
+    defn = json.loads(ok[0].read_text(encoding="utf-8"))
+    first_id = str(_personas()[0]["id"])
+    cases: dict[str, dict[str, Any]] = {
+        "rubric": {"rubric": "app-judge-v5-2026-12-15"},
+        "overlap": {"ids": [first_id, *defn["ids"][1:]]},
+        "edited ids": {"ids": [*defn["ids"][1:], "P999"]},
+        "duplicate": {"ids": [defn["ids"][0], *defn["ids"][:-1]]},
+        "other seed": {"seed": "personas-heldout:other"},
+        "one day": {"judged_days": [1]},
+        "profiles": {"personas_sha256": "0" * 64},
+        "pool": {"pool_ids_sha256": "0" * 64},
+    }
+    for name, change in cases.items():
+        sub = tmp_path / name.replace(" ", "-")
+        sub.mkdir()
+        with pytest.raises(ValueError, match=r"rubric|trùng|id|hạt|ngày|Hồ sơ|1000"):
+            load_set(*_heldout_files(sub, **change))
+    # The refusal names both rubric versions, so it is clear which one is stale.
+    with pytest.raises(ValueError, match=RUBRIC_VERSION):
+        load_set(*_heldout_files(tmp_path, rubric="app-judge-v5-2026-12-15"))
+
+
+def test_packets_and_report_of_the_heldout_set_use_four_days_and_refuse_a_stale_rubric(
+    tmp_path: Path,
+) -> None:
+    import pytest
+
+    from scripts.persona_stability import (
+        HELDOUT_CONTROLS,
+        HELDOUT_DEFINITION,
+        build_packets,
+        cmd_packets,
+        cmd_report,
+        load_set,
+    )
+
+    people, days_of = load_set()
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "transcript.jsonl").write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in _run_rows(people)),
+        encoding="utf-8",
+    )
+    (run / "meta.json").write_text(json.dumps({"git_head": "0" * 40}), encoding="utf-8")
+    # Under the pool's own one-day rule the same rows would give one day, not four.
+    assert len(build_packets(people, _run_rows(people))[0]["days"]) == 1
+    assert len(build_packets(people, _run_rows(people), days_of)[0]["days"]) == 4
+
+    out = tmp_path / "packets"
+    cmd_packets(
+        run, tmp_path / "unused.json", out, ["first", "again", "second"], 4,
+        HELDOUT_CONTROLS, HELDOUT_DEFINITION,
+    )  # fmt: skip
+    for name in ("first", "again", "second"):
+        batches = [json.loads((out / f"{name}-{i}.json").read_text("utf-8")) for i in range(1, 5)]
+        seen = [p["persona"] for batch in batches for p in batch]
+        assert len(seen) == len(set(seen)) == 110  # 100 people + 10 planted cases
+        assert sum(pid.startswith("H") for pid in seen) == 10
+        assert all(len(p["days"]) == 4 for batch in batches for p in batch)
+
+    # A report on the set refuses a definition written for another rubric, before reading scores.
+    stale = tmp_path / "stale.json"
+    defn = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))
+    stale.write_text(json.dumps({**defn, "rubric": "app-judge-v5-2026-12-15"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="rubric"):
+        cmd_packets(run, tmp_path / "x.json", out, ["first"], 4, HELDOUT_CONTROLS, stale)
+    with pytest.raises(ValueError, match="rubric"):
+        cmd_report(run, tmp_path / "x.json", [], [], [], tmp_path / "r.md", None, None, stale)
+    assert not (tmp_path / "r.md").exists()
