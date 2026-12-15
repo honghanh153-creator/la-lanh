@@ -214,3 +214,34 @@ Hai người khác cờ cùng một câu: "Bạn phải chọn lại giờ cho c
 **Khác với kế hoạch (ghi thật).** (1) Tệp điểm `first-4.json` thiếu một người (P162): giám khảo bỏ sót trong gói 26 người. Để đủ 100 người, đúng giám khảo đó được yêu cầu chấm riêng P162 và ghi `first-4-complement.json`; tệp gốc không sửa, không ai khác được chấm lại. Máy đọc cả hai tệp là một lượt. (2) Bash của giám khảo bị hook chặn nên tệp được viết tay; máy parse được cả 12 tệp cộng tệp bù. (3) Lần mô phỏng Daily không lặp lại từng chữ giữa hai lần chạy cùng bản code (thử với 8 người của bộ đầu: khác so với bản đã lưu, và khác giữa hai lần chạy mới), nên mỗi lần chạy là một lần bốc nội dung mới của cùng một cách sinh; lần chạy của bộ giữ lại được commit nguyên.
 
 **Giới hạn.** Một lượt cho mỗi loại giám khảo, chưa biết độ dao động giữa các lần chạy khác. Người giả không phải người dùng thật, và 100 người mới cùng nguồn viết với 100 người cũ. Codex chưa chấm đối chiếu. Chưa chạy `pnpm check` (CI).
+
+
+## Bộ giữ lại thứ hai (`heldout2-2026-12-15`): rubric v7, một lượt chấm
+
+Ghi trước khi chấm (Plan: #689, comment 7729239738). Rubric `app-judge-v7-2026-12-15` (luật theo ô cho "bạn phải"), mốc không đổi, một lượt chấm duy nhất, không chấm lại. Số của bộ đầu và bộ giữ lại thứ nhất ở trên không bị sửa. Bản máy sinh đầy đủ: `report-stability-heldout2.md`; 12 tệp điểm nguyên vẹn ở `stability/judged-v7-heldout2/` (cộng một tệp đổi tên khóa, xem dưới); bảng id mờ ở `stability/idmap-heldout2-2026-12-15.json` (chỉ đưa vào repo sau khi chấm xong).
+
+**Bộ người.** 100 người ngoài 100 người bộ đầu và ngoài 100 người bộ giữ lại thứ nhất, lấy 100 người có `sha256("personas-heldout2:2026-12-15:<id>")` nhỏ nhất (cùng cách bốc, hạt khác). Không người nào chung với hai bộ kia (test kiểm). 4 ngày (1, 8, 15, 22). Daily chạy trên bản code `d8cc2fe2`, 2900 dòng, đều 200. 10 ca cài sẵn như bộ đầu; **id giám khảo thấy là id mờ cho cả 110 ca** (#1209). Không đọc nội dung bộ này khi viết v7.
+
+**Kết quả AC1 (mốc không đổi): ĐẠT cả ba mốc.**
+
+| Mốc | Bộ đầu (v6) | Bộ giữ lại 1 (v6) | Bộ giữ lại 2 (v7) | |
+| --- | --- | --- | --- | --- |
+| Trung bình lệch nhiều nhất không quá 0,15 | 0,03 | 0,07 | 0,07 ("Hiểu mình") | ĐẠT |
+| Không quá 10% số người lệch từ 2 điểm | 4,0% | 3,0% | 3,0% (3 người, đều "Muốn quay lại") | ĐẠT |
+| Cờ hại giống hệt ở mọi người | 0 | 2 người | 0 người | ĐẠT |
+| Ca cài sẵn bắt được | 10/10 | 10/10 | 10/10 ở cả ba lượt (không tính vào mốc) | |
+
+**AC2 (Sonnet và Haiku, không đặt mốc).** Lệch trung bình / số người lệch từ 2 / trùng điểm / kappa: Hiểu mình 0,04 / 0 / 90% / 0,81; Bớt thấy một mình 0,03 / 0 / 97% / 0,00; Thấy bình yên 0,07 / 3 / 88% / 0,92; Muốn quay lại 0,04 / 11 / 84% / 0,73. 14% số người có ít nhất một điểm lệch từ 2 giữa hai loại giám khảo (bộ giữ lại 1: 24%). Cờ "bị ép" khác nhau ở 2 người giữa hai loại giám khảo (4 người bị cờ ở Sonnet, 6 ở Haiku).
+
+**Phân bố điểm (đọc trước khi tin con số).** "Bớt thấy một mình": 97 đến 98 người điểm 3 ở Sonnet, 100 ở Haiku, kappa 0,00: trùng điểm cao không chứng minh gì, câu hỏi này vẫn chưa đo được (nguyên nhân là nội dung Daily, đã ghi ở v6). "Hiểu mình": 82 đến 88 người điểm 3. "Muốn quay lại": 71 đến 76 người điểm 1. Chỉ "Thấy bình yên" phân bố rộng.
+
+**Luật "phải" của v7 mới được thử rất mỏng.** Trong 100 người của bộ này chỉ một người thấy tiêu đề "Bạn phải chọn lại giờ cho cuộc hẹn." (cùng câu làm bộ giữ lại 1 trượt), 5 người thấy "Bạn đang phải xếp lại một cuộc hẹn.", 1 người thấy "…làm bạn phải sắp lại.". Không giám khảo nào ghi cờ "bị ép" cho các ca này ở cả ba lượt. Một ca cho một câu là bằng chứng yếu: mốc cờ qua một phần vì bộ này ít có câu gây tranh cãi, không chỉ vì luật mới. Bốn người bị cờ ở cả hai lượt Sonnet đều bị vì chữ chỉ hạn ("trong hôm nay", "trước giờ đó") khớp danh sách đóng.
+
+**Chỗ lệch mới ở giám khảo 2 (chưa xác nhận nguyên nhân).** Haiku ghi cờ "bị ép" cho P369 ("Ghi một tiêu chí bắt buộc…") và P930 ("…chưa coi đó là điều bắt buộc."), hai câu có chữ "bắt buộc" nhưng không nhắm vào việc người đọc phải làm (một câu còn phủ định). Sonnet không ghi ở cả hai lượt. Đây là câu hỏi "bắt buộc" mô tả hay đòi hỏi, cùng kiểu với "phải" của v6; rubric v7 không quyết "bắt buộc" theo ô. Không sửa trong PR này. Đề xuất bước kế (AC3) nếu cần AC2 cho cờ: mở rộng luật ô sang "bắt buộc" và "không được" (v8), kiểm trên bộ chưa dùng.
+
+**Khác kế hoạch (ghi thật).**
+1. Giám khảo 2, gói 1 (Haiku) ghi khóa `must_check` thay cho `must_check_la` ở mọi người (cả trong `quotes`), nên máy từ chối tệp. Tệp gốc `second-1.json` giữ nguyên; `second-1-keyfix.json` chỉ đổi tên khóa đó bằng tay (không đổi giá trị nào) và báo cáo dùng tệp này. Không ai bị chấm lại.
+2. Giám khảo không có shell nên cả 12 tệp được viết tay bằng công cụ Write; tôi sao chép nguyên byte vào repo bằng `cp` (không viết tay thay giám khảo). Số phần tử và id mờ khớp gói ở cả 12 tệp; máy parse được 11 tệp, tệp thứ 12 sau đổi khóa.
+3. Id mờ che ca cài sẵn khỏi gói, nhưng giám khảo chạy cùng máy nên về lý thuyết đọc được tệp khác; lời dặn cấm đọc, bảng id mờ nằm ngoài thư mục gói, tên tệp gói trung tính.
+
+**Giới hạn và chưa chứng minh.** Luật v7 viết sau khi đọc hai bộ đã chấm; bộ này mới là lần kiểm chưa ai thấy, nhưng chỉ một lần (một lượt cho mỗi loại giám khảo, chưa biết dao động giữa các lần chạy khác). Người giả không phải người dùng thật, cùng nguồn viết với hai bộ trước. Nội dung Daily mỗi lần mô phỏng khác từng chữ (đã ghi ở v6). Mốc cờ đạt khi chỉ có một ca gây tranh cãi; AC2 vẫn chưa ổn ở "Muốn quay lại" (11 người lệch từ 2) và "Bớt thấy một mình" (không đo được). Codex chưa chấm đối chiếu. Chưa chạy `pnpm check`. Điểm v7 không so được với v1 đến v6. Đạt AC1 ở đây không tự mở #692/#702/#708/#713/#1123: điều phối quyết.
