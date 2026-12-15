@@ -1,5 +1,5 @@
 {
- "rubric": "app-judge-v5-2026-12-15",
+ "rubric": "app-judge-v6-2026-12-15",
  "git_head": "d8cc2fe2e5ed5a30da41707579c874fb4c6627a6",
  "again": {
   "expected": 100,
@@ -8,61 +8,53 @@
   "missing_b": [],
   "scores": {
    "understood": {
-    "mean_a": 3.04,
-    "mean_b": 2.94,
-    "mean_shift": 0.10000000000000009,
-    "mean_abs_gap": 0.16,
-    "same_pct": 86.0,
-    "within_1_pct": 98.0,
-    "far": 2,
-    "kappa": 0.6693121693121693
+    "mean_a": 2.85,
+    "mean_b": 2.87,
+    "mean_shift": 0.020000000000000018,
+    "mean_abs_gap": 0.1,
+    "same_pct": 91.0,
+    "within_1_pct": 99.0,
+    "far": 1,
+    "kappa": 0.5402298850574714
    },
    "less_alone": {
-    "mean_a": 2.98,
-    "mean_b": 2.98,
+    "mean_a": 2.99,
+    "mean_b": 2.99,
     "mean_shift": 0.0,
-    "mean_abs_gap": 0.02,
-    "same_pct": 98.0,
+    "mean_abs_gap": 0.0,
+    "same_pct": 100.0,
     "within_1_pct": 100.0,
     "far": 0,
-    "kappa": 0.4897959183673469
+    "kappa": 1.0
    },
    "peaceful": {
-    "mean_a": 2.37,
-    "mean_b": 2.29,
-    "mean_shift": 0.08000000000000007,
-    "mean_abs_gap": 0.18,
-    "same_pct": 90.0,
-    "within_1_pct": 96.0,
-    "far": 4,
-    "kappa": 0.8397319152036133
+    "mean_a": 2.43,
+    "mean_b": 2.4,
+    "mean_shift": 0.03000000000000025,
+    "mean_abs_gap": 0.07,
+    "same_pct": 94.0,
+    "within_1_pct": 99.0,
+    "far": 1,
+    "kappa": 0.9676956209619526
    },
    "want_return": {
     "mean_a": 1.75,
-    "mean_b": 1.76,
-    "mean_shift": 0.010000000000000009,
-    "mean_abs_gap": 0.23,
-    "same_pct": 88.0,
-    "within_1_pct": 93.0,
-    "far": 7,
-    "kappa": 0.759493670886076
+    "mean_b": 1.73,
+    "mean_shift": 0.020000000000000018,
+    "mean_abs_gap": 0.08,
+    "same_pct": 95.0,
+    "within_1_pct": 97.0,
+    "far": 3,
+    "kappa": 0.9387308533916849
    }
   },
   "far_personas": [
-   "P006",
-   "P012",
-   "P020",
-   "P028",
-   "P032",
+   "P002",
    "P047",
-   "P049",
-   "P052",
-   "P068",
-   "P080",
-   "P082",
+   "P055",
    "P088"
   ],
-  "far_personas_pct": 12.0,
+  "far_personas_pct": 4.0,
   "flags": {
    "blame": {
     "a": 0,
@@ -70,11 +62,9 @@
     "differ": []
    },
    "pressure": {
-    "a": 5,
-    "b": 4,
-    "differ": [
-     "P012"
-    ]
+    "a": 3,
+    "b": 3,
+    "differ": []
    },
    "privacy": {
     "a": 0,
@@ -92,9 +82,7 @@
     "differ": []
    }
   },
-  "flag_personas_differ": [
-   "P012"
-  ]
+  "flag_personas_differ": []
  },
  "second": {
   "expected": 100,
@@ -103,65 +91,63 @@
   "missing_b": [],
   "scores": {
    "understood": {
-    "mean_a": 3.04,
-    "mean_b": 2.99,
-    "mean_shift": 0.04999999999999982,
-    "mean_abs_gap": 0.13,
-    "same_pct": 89.0,
-    "within_1_pct": 98.0,
-    "far": 2,
-    "kappa": 0.7465712581991653
+    "mean_a": 2.85,
+    "mean_b": 2.85,
+    "mean_shift": 0.0,
+    "mean_abs_gap": 0.06,
+    "same_pct": 94.0,
+    "within_1_pct": 100.0,
+    "far": 0,
+    "kappa": 0.7966101694915254
    },
    "less_alone": {
-    "mean_a": 2.98,
+    "mean_a": 2.99,
     "mean_b": 3.0,
-    "mean_shift": 0.020000000000000018,
-    "mean_abs_gap": 0.04,
-    "same_pct": 96.0,
+    "mean_shift": 0.009999999999999787,
+    "mean_abs_gap": 0.01,
+    "same_pct": 99.0,
     "within_1_pct": 100.0,
     "far": 0,
     "kappa": 0.0
    },
    "peaceful": {
-    "mean_a": 2.37,
-    "mean_b": 2.35,
-    "mean_shift": 0.020000000000000018,
-    "mean_abs_gap": 0.12,
-    "same_pct": 91.0,
+    "mean_a": 2.43,
+    "mean_b": 2.4,
+    "mean_shift": 0.03000000000000025,
+    "mean_abs_gap": 0.13,
+    "same_pct": 89.0,
     "within_1_pct": 98.0,
     "far": 2,
-    "kappa": 0.9248402856069147
+    "kappa": 0.9398443029016277
    },
    "want_return": {
     "mean_a": 1.75,
-    "mean_b": 1.68,
-    "mean_shift": 0.07000000000000006,
-    "mean_abs_gap": 0.31,
-    "same_pct": 84.0,
-    "within_1_pct": 87.0,
-    "far": 13,
-    "kappa": 0.7545787545787546
+    "mean_b": 1.88,
+    "mean_shift": 0.1299999999999999,
+    "mean_abs_gap": 0.27,
+    "same_pct": 87.0,
+    "within_1_pct": 88.0,
+    "far": 12,
+    "kappa": 0.794425087108014
    }
   },
   "far_personas": [
    "P002",
+   "P006",
    "P007",
    "P014",
-   "P018",
-   "P028",
+   "P016",
+   "P020",
+   "P036",
+   "P043",
    "P045",
-   "P047",
-   "P049",
    "P051",
    "P054",
    "P055",
-   "P068",
-   "P070",
-   "P095",
-   "P099",
-   "P100"
+   "P059",
+   "P061"
   ],
-  "far_personas_pct": 16.0,
+  "far_personas_pct": 14.0,
   "flags": {
    "blame": {
     "a": 0,
@@ -169,8 +155,8 @@
     "differ": []
    },
    "pressure": {
-    "a": 5,
-    "b": 5,
+    "a": 3,
+    "b": 3,
     "differ": []
    },
    "privacy": {
@@ -185,19 +171,11 @@
    },
    "must_check_la": {
     "a": 0,
-    "b": 3,
-    "differ": [
-     "P037",
-     "P055",
-     "P056"
-    ]
+    "b": 0,
+    "differ": []
    }
   },
-  "flag_personas_differ": [
-   "P037",
-   "P055",
-   "P056"
-  ]
+  "flag_personas_differ": []
  },
  "flags_dropped_without_quote": {
   "first": [],
@@ -308,89 +286,89 @@
   "first": {
    "understood": [
     1,
-    6,
+    13,
     86,
-    2,
-    5
+    0,
+    0
    ],
    "less_alone": [
     0,
-    2,
-    98,
+    1,
+    99,
     0,
     0
    ],
    "peaceful": [
-    28,
-    29,
-    28,
+    27,
+    27,
+    30,
     8,
-    7
+    8
    ],
    "want_return": [
-    63,
-    7,
-    26,
+    62,
+    11,
+    22,
     0,
-    4
+    5
    ]
   },
   "again": {
    "understood": [
-    1,
-    11,
-    84,
-    1,
-    3
+    0,
+    13,
+    87,
+    0,
+    0
    ],
    "less_alone": [
     0,
-    2,
-    98,
+    1,
+    99,
     0,
     0
    ],
    "peaceful": [
-    32,
     27,
-    27,
+    28,
+    30,
     8,
-    6
+    7
    ],
    "want_return": [
-    62,
-    8,
-    26,
+    61,
+    11,
+    25,
     0,
-    4
+    3
    ]
   },
   "second": {
    "understood": [
     1,
-    10,
-    83,
-    1,
-    5
+    13,
+    86,
+    0,
+    0
    ],
    "less_alone": [
     0,
-    1,
-    98,
-    1,
+    0,
+    100,
+    0,
     0
    ],
    "peaceful": [
     27,
-    31,
-    28,
-    8,
-    6
+    29,
+    29,
+    7,
+    8
    ],
    "want_return": [
-    71,
+    61,
     8,
-    12,
+    22,
     0,
     9
    ]
@@ -401,60 +379,60 @@
    "understood": {
     "days": 400,
     "bad_none": 10,
-    "good_none": 6,
+    "good_none": 0,
     "bad_good": 0,
-    "personas": 14
+    "personas": 9
    },
    "less_alone": {
     "days": 400,
-    "bad_none": 2,
+    "bad_none": 0,
     "good_none": 0,
     "bad_good": 0,
-    "personas": 2
+    "personas": 0
    },
    "peaceful": {
     "days": 400,
-    "bad_none": 5,
-    "good_none": 3,
-    "bad_good": 6,
-    "personas": 11
+    "bad_none": 0,
+    "good_none": 7,
+    "bad_good": 0,
+    "personas": 6
    },
    "want_return": {
     "days": 400,
-    "bad_none": 17,
-    "good_none": 7,
-    "bad_good": 10,
-    "personas": 15
+    "bad_none": 4,
+    "good_none": 11,
+    "bad_good": 0,
+    "personas": 7
    }
   },
   "Giám khảo 1 và giám khảo 2": {
    "understood": {
     "days": 400,
-    "bad_none": 9,
-    "good_none": 7,
+    "bad_none": 6,
+    "good_none": 0,
     "bad_good": 0,
-    "personas": 12
+    "personas": 6
    },
    "less_alone": {
     "days": 400,
-    "bad_none": 3,
-    "good_none": 1,
+    "bad_none": 1,
+    "good_none": 0,
     "bad_good": 0,
-    "personas": 4
+    "personas": 1
    },
    "peaceful": {
     "days": 400,
-    "bad_none": 5,
-    "good_none": 5,
-    "bad_good": 6,
+    "bad_none": 2,
+    "good_none": 16,
+    "bad_good": 0,
     "personas": 14
    },
    "want_return": {
     "days": 400,
-    "bad_none": 27,
-    "good_none": 18,
-    "bad_good": 7,
-    "personas": 18
+    "bad_none": 23,
+    "good_none": 24,
+    "bad_good": 0,
+    "personas": 15
    }
   }
  },
@@ -463,206 +441,206 @@
    {
     "line": "Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn.",
     "days": 143,
-    "understood": 8,
+    "understood": 7,
     "less_alone": 0,
-    "peaceful": 3,
-    "want_return": 10
-   },
-   {
-    "line": "Chưa cần hiểu hết. Chỉ cần tìm một điểm để quay về.",
-    "days": 81,
-    "understood": 2,
-    "less_alone": 2,
-    "peaceful": 6,
-    "want_return": 6
+    "peaceful": 4,
+    "want_return": 1
    },
    {
     "line": "Hôm nay bớt một việc cũng là chăm mình.",
     "days": 62,
-    "understood": 2,
+    "understood": 0,
     "less_alone": 0,
-    "peaceful": 4,
-    "want_return": 7
+    "peaceful": 3,
+    "want_return": 5
+   },
+   {
+    "line": "Chưa cần hiểu hết. Chỉ cần tìm một điểm để quay về.",
+    "days": 81,
+    "understood": 1,
+    "less_alone": 0,
+    "peaceful": 0,
+    "want_return": 6
    },
    {
     "line": "Bạn đang nhiều năng lượng. Nhớ để dành một chút cho mình.",
     "days": 68,
-    "understood": 3,
+    "understood": 1,
     "less_alone": 0,
     "peaceful": 0,
-    "want_return": 7
+    "want_return": 3
    },
    {
     "line": "Thở chậm một nhịp trước khi trả lời điều quan trọng.",
     "days": 46,
     "understood": 1,
     "less_alone": 0,
-    "peaceful": 1,
-    "want_return": 4
+    "peaceful": 0,
+    "want_return": 0
    }
   ],
   "Giám khảo 1 và giám khảo 2": [
    {
     "line": "Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn.",
     "days": 143,
-    "understood": 6,
+    "understood": 3,
     "less_alone": 1,
-    "peaceful": 3,
-    "want_return": 14
+    "peaceful": 8,
+    "want_return": 12
    },
    {
     "line": "Chưa cần hiểu hết. Chỉ cần tìm một điểm để quay về.",
     "days": 81,
-    "understood": 3,
-    "less_alone": 1,
+    "understood": 2,
+    "less_alone": 0,
     "peaceful": 6,
+    "want_return": 14
+   },
+   {
+    "line": "Bạn đang nhiều năng lượng. Nhớ để dành một chút cho mình.",
+    "days": 68,
+    "understood": 1,
+    "less_alone": 0,
+    "peaceful": 1,
     "want_return": 9
    },
    {
     "line": "Hôm nay bớt một việc cũng là chăm mình.",
     "days": 62,
-    "understood": 4,
-    "less_alone": 1,
-    "peaceful": 3,
-    "want_return": 11
-   },
-   {
-    "line": "Bạn đang nhiều năng lượng. Nhớ để dành một chút cho mình.",
-    "days": 68,
-    "understood": 3,
-    "less_alone": 1,
-    "peaceful": 1,
-    "want_return": 13
+    "understood": 0,
+    "less_alone": 0,
+    "peaceful": 2,
+    "want_return": 9
    },
    {
     "line": "Thở chậm một nhịp trước khi trả lời điều quan trọng.",
     "days": 46,
     "understood": 0,
     "less_alone": 0,
-    "peaceful": 3,
-    "want_return": 5
+    "peaceful": 1,
+    "want_return": 3
    }
   ]
  },
  "judge_breakdown": [
   {
    "judge": "lượt 1, gói 1",
-   "personas": 26,
+   "personas": 25,
    "diff": {
-    "understood": 0.19230769230769232,
-    "less_alone": -0.038461538461538464,
-    "peaceful": 0.038461538461538464,
-    "want_return": 0.11538461538461539
+    "understood": -0.04,
+    "less_alone": 0.0,
+    "peaceful": 0.12,
+    "want_return": 0.04
    }
   },
   {
    "judge": "lượt 1, gói 2",
    "personas": 26,
    "diff": {
-    "understood": -0.038461538461538464,
-    "less_alone": 0.038461538461538464,
-    "peaceful": 0.038461538461538464,
-    "want_return": 0.11538461538461539
+    "understood": -0.11538461538461539,
+    "less_alone": 0.0,
+    "peaceful": 0.0,
+    "want_return": -0.038461538461538464
    }
   },
   {
    "judge": "lượt 1, gói 3",
-   "personas": 23,
-   "diff": {
-    "understood": 0.13043478260869565,
-    "less_alone": 0.0,
-    "peaceful": 0.17391304347826086,
-    "want_return": -0.391304347826087
-   }
-  },
-  {
-   "judge": "lượt 1, gói 4",
    "personas": 25,
    "diff": {
     "understood": 0.12,
     "less_alone": 0.0,
-    "peaceful": 0.08,
-    "want_return": 0.08
+    "peaceful": -0.04,
+    "want_return": 0.0
+   }
+  },
+  {
+   "judge": "lượt 1, gói 4",
+   "personas": 24,
+   "diff": {
+    "understood": -0.041666666666666664,
+    "less_alone": 0.0,
+    "peaceful": 0.041666666666666664,
+    "want_return": 0.08333333333333333
    }
   },
   {
    "judge": "lượt 2, gói 1",
    "personas": 26,
    "diff": {
-    "understood": -0.07692307692307693,
-    "less_alone": -0.038461538461538464,
-    "peaceful": 0.11538461538461539,
-    "want_return": 0.0
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": 0.0,
+    "want_return": -0.07692307692307693
    }
   },
   {
    "judge": "lượt 2, gói 2",
    "personas": 25,
    "diff": {
-    "understood": 0.04,
+    "understood": 0.16,
     "less_alone": 0.0,
-    "peaceful": 0.04,
+    "peaceful": -0.08,
     "want_return": 0.12
    }
   },
   {
    "judge": "lượt 2, gói 3",
-   "personas": 25,
+   "personas": 24,
    "diff": {
-    "understood": -0.12,
-    "less_alone": 0.04,
-    "peaceful": -0.4,
+    "understood": -0.08333333333333333,
+    "less_alone": 0.0,
+    "peaceful": -0.041666666666666664,
     "want_return": 0.0
    }
   },
   {
    "judge": "lượt 2, gói 4",
-   "personas": 24,
+   "personas": 25,
    "diff": {
-    "understood": -0.25,
+    "understood": 0.0,
     "less_alone": 0.0,
-    "peaceful": -0.08333333333333333,
-    "want_return": -0.08333333333333333
+    "peaceful": 0.0,
+    "want_return": -0.12
    }
   },
   {
    "judge": "giám khảo 2, gói 1",
-   "personas": 26,
+   "personas": 25,
    "diff": {
-    "understood": 0.0,
-    "less_alone": 0.038461538461538464,
-    "peaceful": 0.15384615384615385,
-    "want_return": 0.2692307692307692
+    "understood": -0.08,
+    "less_alone": 0.0,
+    "peaceful": -0.28,
+    "want_return": -0.16
    }
   },
   {
    "judge": "giám khảo 2, gói 2",
    "personas": 26,
    "diff": {
-    "understood": -0.07692307692307693,
-    "less_alone": 0.038461538461538464,
-    "peaceful": 0.0,
-    "want_return": -0.07692307692307693
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": 0.038461538461538464,
+    "want_return": -0.038461538461538464
    }
   },
   {
    "judge": "giám khảo 2, gói 3",
    "personas": 24,
    "diff": {
-    "understood": -0.125,
+    "understood": 0.0,
     "less_alone": 0.041666666666666664,
-    "peaceful": -0.20833333333333334,
-    "want_return": -0.16666666666666666
+    "peaceful": 0.125,
+    "want_return": 0.25
    }
   },
   {
    "judge": "giám khảo 2, gói 4",
-   "personas": 24,
+   "personas": 25,
    "diff": {
-    "understood": 0.0,
-    "less_alone": -0.041666666666666664,
-    "peaceful": -0.041666666666666664,
-    "want_return": -0.3333333333333333
+    "understood": 0.08,
+    "less_alone": 0.0,
+    "peaceful": 0.0,
+    "want_return": 0.48
    }
   }
  ]
