@@ -207,6 +207,41 @@ def test_partly_approved_set_is_not_served(
     assert _post(client, headers, _money("month_end_shortfall")).status_code == 403
 
 
+def test_flag_off_serves_nothing_even_with_every_other_gate_open(approved: None) -> None:
+    # Keys, a live consent generation and fully approved copy are present; only the flag is off.
+    client, headers = _client(money_hmac_keys=TEST_KEYS)
+    client.app.state.money_consent = _Consent(True, sessions=client.app.state.database.sessions)  # type: ignore[attr-defined]
+    try:
+        for situation in SITUATIONS:
+            response = _post(client, headers, _money(situation))
+            assert response.status_code == 403
+            assert response.json()["code"] == "MONEY_LENS_DISABLED"
+            assert not any(sentence in response.text for sentence in SENTENCES.values())
+    finally:
+        client.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize("pending", money_lens_copy.MONEY_COPY_PARTS)
+@pytest.mark.parametrize("situation", SITUATIONS)
+def test_any_one_pending_part_withholds_the_whole_story(
+    on: tuple[TestClient, dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+    situation: str,
+    pending: str,
+) -> None:
+    client, headers = on
+    held_back = money_lens_copy.money_copy_id(situation, pending)
+    monkeypatch.setattr(
+        money_lens_copy,
+        "approved_copy",
+        lambda entry_id: None if entry_id == held_back else SENTENCES["note"],
+    )
+    response = _post(client, headers, _money(situation))
+    assert response.status_code == 403
+    assert response.json()["code"] == "MONEY_LENS_COPY_UNAPPROVED"
+    assert SENTENCES["note"] not in response.text
+
+
 def test_missing_consent_fails_closed(approved: None) -> None:
     client, headers = _client(money_lens_enabled=True, money_hmac_keys=TEST_KEYS)
     try:  # no checker installed: default refuses
