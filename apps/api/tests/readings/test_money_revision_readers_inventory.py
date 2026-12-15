@@ -44,6 +44,11 @@ EXPORT_TEST: Proof = (
     "test_an_export_without_a_live_consent_has_no_money_reading",
 )
 
+SAVED_TEST: Proof = (
+    "test_money_read_fence.py",
+    "test_the_saved_store_itself_refuses_a_money_revision",
+)
+
 RULES: dict[str, Rule] = {
     "domains/readings/postgres.py": ("owner", "stores money plan/revision", None),
     "domains/readings/money_erasure.py": (
@@ -62,11 +67,11 @@ RULES: dict[str, Rule] = {
         "money rows only with a live consent",
         EXPORT_TEST,
     ),
-    # Open in the repository, closed by the route: PUT saved only freezes the ordinary active
-    # reading, so a money revision cannot be saved (test_money_read_fence). It stays open here
-    # because the repository itself would accept a money id; the step that allows saving money
-    # (decision #709 section 5) must replace this with a fence at the commit.
-    "domains/saved/postgres.py": ("open", "only checks the revision exists", None),
+    "domains/saved/postgres.py": (
+        "blocked",
+        "refuses a money revision at the commit",
+        SAVED_TEST,
+    ),
     "domains/birth/postgres.py": ("delete-only", "birth edit deletes plans", None),
     "domains/content_rewrite/postgres.py": ("existence-only", "parent plan exists", None),
     "domains/content_rewrite/tables.py": ("fk-only", "foreign key", None),
@@ -106,8 +111,9 @@ def test_blocked_readers_name_a_test_that_exists(module: str) -> None:
 
 
 def test_open_readers_are_only_acceptable_while_the_flag_is_off() -> None:
+    # No reader is open any more (the saved store was the last, closed 15.12). The guard stays so
+    # that a future "open" rule cannot appear while the flag defaults to on.
     open_modules = sorted(m for m, r in RULES.items() if r[0] == "open")
-    assert open_modules, "when no reader is open, delete this guard"
     assert Settings.model_fields["money_lens_enabled"].default is False, (
         f"money_lens_enabled must stay OFF while these still read every revision: "
         f"{open_modules} (tracked on {OPEN_TRACKING})"

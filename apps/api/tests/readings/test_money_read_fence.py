@@ -17,6 +17,7 @@ Traced readers of a money revision (the others only delete, or refuse a money id
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -27,7 +28,9 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.domains.data_export import service as export_service
 from app.domains.money_consent import MoneyConsentService, PostgresMoneyConsentRepository
+from app.domains.readings.models import ReadingPurpose
 from app.domains.readings.money_erasure import PostgresMoneyDataEraser
+from app.domains.saved.errors import SavedRevisionUnavailable
 from app.main import create_app
 from tests.readings.test_money_lens_storage import (  # noqa: F401  (registry is a fixture)
     RING_OLD,
@@ -327,3 +330,45 @@ def test_a_money_revision_cannot_be_saved_and_the_saved_list_never_carries_it(
     _consent_service(client, version=V2)  # stale consent: the saved ordinary note is unaffected
     assert len(client.get("/v1/saved-notes").json()) == 1
     assert _note(STORY) not in _export_text(client, headers)
+
+
+def test_the_saved_store_itself_refuses_a_money_revision(world: Client) -> None:
+    """The fence is at the commit, not only in the route: a caller that hands the saved service
+    a money revision id (a future route) still cannot freeze it (#935 AC3, decision #709 s5)."""
+
+    client, headers = world
+    _with_money(client, headers)
+    note = client.get("/v1/daily-note").json()
+    money_revision = UUID(_money(client, headers, STORY).json()["active"]["revision_id"])
+    ordinary_revision = UUID(note["reading_projection"]["active"]["revision_id"])
+    state = _state(client)
+
+    async def attempt(revision_id: UUID) -> str:
+        verified = await state.guest_session_service.verify_csrf(
+            client.cookies.get(COOKIE), headers["X-CSRF-Token"]
+        )
+        snapshot = await state.daily_note_service.current_birth_snapshot(verified.id)
+        projection = await state.reading_application_service.project(
+            guest_id=verified.id,
+            snapshot=snapshot,
+            purpose=ReadingPurpose.DAILY_NOTE,
+            requested_at=datetime.now(UTC),
+        )
+        reading = projection.active.model_copy(update={"revision_id": revision_id})
+        try:
+            await state.saved_note_service.save(
+                guest_id=verified.id,
+                daily_note_id=UUID(note["id"]),
+                profile_id=snapshot.profile_id,
+                reading=reading,
+            )
+        except SavedRevisionUnavailable:
+            return "refused"
+        return "saved"
+
+    assert client.portal is not None
+    assert client.portal.call(attempt, money_revision) == "refused"
+    assert client.get("/v1/saved-notes").json() == []
+    # Control: the same call path saves the ordinary revision, so the refusal is the money fence.
+    assert client.portal.call(attempt, ordinary_revision) == "saved"
+    assert len(client.get("/v1/saved-notes").json()) == 1
