@@ -199,7 +199,11 @@ async function trace(page: Page) {
   return {
     url: page.url(),
     title: await page.title(),
-    storage: await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie })),
+    // Keys sorted: adding and removing the one device key (#707) may reorder the others in Web Storage.
+    storage: await page.evaluate(() => {
+      const sorted = (store: Storage) => Object.fromEntries(Object.entries({ ...store }).sort(([a], [b]) => a.localeCompare(b)));
+      return JSON.stringify({ local: sorted(localStorage), session: sorted(sessionStorage), cookie: document.cookie });
+    }),
     history: await page.evaluate(() => window.history.length),
   };
 }
