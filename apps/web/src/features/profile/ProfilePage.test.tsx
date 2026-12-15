@@ -150,6 +150,56 @@ describe("ProfilePage resonance privacy controls", () => {
     expect(lastLaLine("changed-plan")).toBeNull();
   });
 
+  it("forgets the remembered Mình đang… choice after a history clear, and keeps it when the clear is cancelled (#707)", async () => {
+    localStorage.clear();
+    // Written straight to the device key: the history clear removes it whether or not the chip is on.
+    localStorage.setItem("la-lanh-situation-chip-v1", JSON.stringify({ v: 1, scope: "epoch-a", situation: "money_tight" }));
+    const user = userEvent.setup(); renderPage();
+    await user.click(await screen.findByRole("button", { name: /Xoá lịch sử đã xem/ }));
+    await user.click(screen.getByRole("button", { name: "Giữ lịch sử" }));
+    expect(localStorage.getItem("la-lanh-situation-chip-v1")).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: /Xoá lịch sử đã xem/ }));
+    await user.click(screen.getByRole("button", { name: "Xoá lịch sử" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Đã xoá lịch sử");
+    expect(localStorage.getItem("la-lanh-situation-chip-v1")).toBeNull();
+  });
+
+  it("does not report the history clear as done when this device refuses to erase the remembered Mình đang… choice (#707)", async () => {
+    localStorage.clear();
+    localStorage.setItem("la-lanh-situation-chip-v1", JSON.stringify({ v: 1, scope: "epoch-a", situation: "money_tight" }));
+    const setItem = localStorage.setItem.bind(localStorage);
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string, value: string) => {
+      if (key === "la-lanh-situation-chip-clears-v1") throw new DOMException("full", "QuotaExceededError");
+      setItem(key, value);
+    });
+    const user = userEvent.setup(); renderPage();
+    await user.click(await screen.findByRole("button", { name: /Xoá lịch sử đã xem/ }));
+    await user.click(screen.getByRole("button", { name: "Xoá lịch sử" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(LOCAL_ERASE_FAILED.text);
+    expect(screen.queryByText(/Đã xoá lịch sử/)).not.toBeInTheDocument();
+    refuse.mockRestore();
+    await user.click(screen.getByRole("button", { name: "Xoá lịch sử" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Đã xoá lịch sử");
+    expect(localStorage.getItem("la-lanh-situation-chip-v1")).toBeNull();
+  });
+
+  it("forgets the remembered Mình đang… choice after the profile is deleted (#707)", async () => {
+    localStorage.clear();
+    vi.mocked(deleteGuest).mockResolvedValue(undefined);
+    localStorage.setItem("la-lanh-situation-chip-v1", JSON.stringify({ v: 1, scope: "epoch-a", situation: "money_tight" }));
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[{ pathname: "/profile", state: { confirmDelete: true } }]}>
+          <ProfilePage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa vĩnh viễn" }));
+    await waitFor(() => expect(deleteGuest).toHaveBeenCalledOnce());
+    await waitFor(() => expect(localStorage.getItem("la-lanh-situation-chip-v1")).toBeNull());
+  });
+
   it("does not report the history clear as done when this device refuses to erase Lá's line memory (Codex P1 on #734)", async () => {
     localStorage.clear();
     sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
