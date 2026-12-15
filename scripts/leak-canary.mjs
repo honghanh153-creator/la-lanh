@@ -19,8 +19,8 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  CANARY, SAFETY_TEXT, SURFACES, TAROT_QUESTION,
-  buildMarks, canaryServerEnv, dumpWebStorage, isLocalUrl, missingFiles, missingSends, pngMetadata, reportLines,
+  CANARY, CHIP_CANARY, SAFETY_TEXT, SURFACES, TAROT_QUESTION,
+  buildMarks, canaryServerEnv, chipStorageCheck, dumpWebStorage, findMarks, isLocalUrl, missingFiles, missingSends, pngMetadata, reportLines,
   scanSurfaces, sendsIn, svgTextOf,
 } from "./leak-canary-lib.mjs";
 import { drainOnStop } from "./qa-server.mjs";
@@ -47,6 +47,15 @@ const collected = new Set();
 const secrets = new Set();
 let placeId = null;
 let serverLog = "";
+// #1122: the chip "Mình đang…" step. "absent" = this build has no chip (flag off): the step is skipped
+// and reported as not checked. "ran" = the journey chose it, reloaded and cleared it.
+// chipStorage: "off" (no record expected or allowed to be explained), "selected", "cleared".
+let chipRun = "absent";
+let chipStorage = "off";
+let chipTexts = [];
+const chipProblems = new Set();
+// Request lines and headers, cookies, window.name and history.state, searched for the chip mark only.
+const chipWire = [];
 
 const server = spawn(process.execPath, ["scripts/qa-server.mjs"], {
   cwd: root,
@@ -79,6 +88,7 @@ function watch(context) {
       return;
     }
     surfaces["request-url"].push(url);
+    chipWire.push(`${request.method()} ${url}\n${request.postData() ?? ""}`);
     const path = new URL(url).pathname;
     for (const kind of sendsIn(request.method(), path, request.postData() ?? "")) sent.add(kind);
     if (path.endsWith("/birth-profile/supplement") && request.method() === "POST") {
@@ -89,6 +99,7 @@ function watch(context) {
       }
     }
     void request.allHeaders().then((headers) => {
+      chipWire.push(Object.entries(headers).map(([name, value]) => `${name}: ${value}`).join("\n"));
       if (headers.referer) surfaces["request-referer"].push(headers.referer);
       if (headers["x-csrf-token"]) secrets.add(headers["x-csrf-token"]);
     }).catch(() => {});
@@ -111,8 +122,30 @@ function watchPage(page) {
 }
 
 async function readStorage(page) {
-  surfaces["web-storage"].push(...await page.evaluate(dumpWebStorage));
+  const dump = await page.evaluate(dumpWebStorage);
+  if (chipStorage === "off") {
+    surfaces["web-storage"].push(...dump);
+    return;
+  }
+  // The chip's one documented record may hold the chosen id; its shape is checked and the id in it is
+  // masked. Everything else, including every other key, is searched for the id as usual.
+  const checked = chipStorageCheck(dump, { expect: chipStorage === "selected" ? "present" : "absent" });
+  for (const problem of checked.problems) chipProblems.add(problem);
+  surfaces["web-storage"].push(...checked.entries);
 }
+
+// window.name and history.state are state a page can leave behind besides storage (#1122 AC1).
+async function readPageState(page) {
+  chipWire.push(...await page.evaluate(() => [`window.name ${window.name}`, `history.state ${JSON.stringify(window.history.state)}`]));
+}
+
+const CHIP_SECTION = "section.situation-chip";
+const chipOptions = (page) => page.locator(`${CHIP_SECTION} .situation-chip__options button`);
+async function chipPresent(page) {
+  await page.locator(CHIP_SECTION).first().waitFor({ timeout: 4_000 }).catch(() => {});
+  return (await page.locator(CHIP_SECTION).count()) > 0;
+}
+const chipRecord = (page) => page.evaluate((key) => localStorage.getItem(key), CHIP_CANARY.storageKey);
 
 // --plant for a surface the run collects itself: the mark goes into the real place, so the run is
 // red only if the collector reads it. Web storage: the body of an answer kept in Cache Storage.
@@ -207,6 +240,25 @@ async function journey(page) {
     await page.locator(".mood-sheet__options button", { hasText: CANARY.mood }).click();
     await saved;
   });
+  // #1122 AC1 / #707 AC3: only when this build has the chip (flag on). Choose one, check the one
+  // documented record, reload (the choice must come back). The choice then stays on the device for the
+  // rest of the journey, so every later screen, share image and file is searched with it stored.
+  await mark("Home, chip Mình đang… (nếu bản build có chip)", async () => {
+    await go("/home");
+    if (!(await chipPresent(page))) return;
+    chipRun = "ran";
+    const picked = chipOptions(page).nth(CHIP_CANARY.optionIndex);
+    chipTexts = [(await picked.innerText()).trim()];
+    await picked.click();
+    await page.waitForFunction((key) => localStorage.getItem(key) !== null, CHIP_CANARY.storageKey, { timeout: 10_000 }).catch(() => {});
+    chipStorage = "selected";
+    chipTexts.push(...(await page.locator(`${CHIP_SECTION} .situation-chip__story`).locator("h3, p").allInnerTexts()).map((text) => text.trim()));
+    await readPageState(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await chipPresent(page);
+    if ((await chipOptions(page).nth(CHIP_CANARY.optionIndex).getAttribute("aria-pressed")) !== "true") chipProblems.add("chip-not-restored");
+    await readPageState(page);
+  });
   await mark("note hôm nay", () => go("/note/today"));
   await mark("chữ gõ vào lớp an toàn", async () => {
     await go("/tarot");
@@ -265,6 +317,25 @@ async function journey(page) {
     surfaces["file-name"].push((await downloading).suggestedFilename());
     collected.add("data-export-file");
   });
+  // #1122: after the whole journey the choice must still be there, and "Bỏ chọn" must remove the record.
+  await mark("chip: còn sau cả hành trình, rồi bỏ chọn", async () => {
+    if (chipRun !== "ran") return;
+    await go("/home");
+    await chipPresent(page);
+    const clear = page.locator(`${CHIP_SECTION} .situation-chip__clear`);
+    if ((await chipOptions(page).nth(CHIP_CANARY.optionIndex).getAttribute("aria-pressed")) !== "true" || (await clear.count()) === 0) {
+      chipProblems.add("chip-not-remembered");
+    } else {
+      await clear.first().click();
+    }
+    await page.waitForFunction((key) => localStorage.getItem(key) === null, CHIP_CANARY.storageKey, { timeout: 10_000 }).catch(() => {});
+    chipStorage = "cleared";
+    await readPageState(page);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await chipPresent(page);
+    const pressed = await chipOptions(page).evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-pressed")));
+    if (pressed.length === 0 || pressed.some((value) => value !== "false")) chipProblems.add("chip-not-cleared-after-reload");
+  });
 }
 
 let exitCode = 2;
@@ -285,7 +356,10 @@ try {
   watchPage(page);
   await journey(page);
   await plantInPage(page);
-  for (const cookie of await context.cookies()) secrets.add(cookie.value);
+  for (const cookie of await context.cookies()) {
+    secrets.add(cookie.value);
+    chipWire.push(`${cookie.name}=${cookie.value}`);
+  }
   await browser.close();
   browser = null;
 
@@ -295,12 +369,20 @@ try {
   surfaces["server-log"] = serverLog.split("\n").filter((line) => line.trim() !== "");
 
   if (planted && planted !== "web-storage") surfaces[planted].push(`planted ${CANARY.tarotMark}`);
-  const marks = buildMarks({ placeId, secrets: [...secrets] });
+  const chipOn = chipRun === "ran";
+  const marks = buildMarks({ placeId, secrets: [...secrets], chip: chipOn ? { code: CHIP_CANARY.situation, texts: chipTexts } : null });
   const findings = scanSurfaces(surfaces, marks);
+  // Request bodies and headers are the allowed way to the API, so they are not searched for the other
+  // marks; the chip choice is never sent, so for it they are (also cookies, window.name, history.state).
+  if (chipOn) {
+    const chipMark = marks.filter((mark) => mark.kind === "situation-chip");
+    if (chipWire.some((entry) => findMarks(entry, chipMark).length > 0)) chipProblems.add("chip-in-request-header-cookie-or-page-state");
+  }
+  const chip = { state: chipOn ? "ran" : "absent", problems: [...chipProblems] };
   const missing = missingSends(sent);
   const noFiles = missingFiles(collected);
-  for (const line of reportLines({ surfaces, findings, missing, missingFiles: noFiles, planted })) console.log(line);
-  exitCode = findings.length > 0 || missing.length > 0 || noFiles.length > 0 ? 1 : 0;
+  for (const line of reportLines({ surfaces, findings, missing, missingFiles: noFiles, planted, chip })) console.log(line);
+  exitCode = findings.length > 0 || missing.length > 0 || noFiles.length > 0 || chip.problems.length > 0 ? 1 : 0;
 } catch (error) {
   // Only the first line, without values: an error text can quote the page.
   console.error(`Lượt chạy hỏng: ${String(error?.message ?? error).split("\n")[0].slice(0, 200)}`);
