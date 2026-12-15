@@ -7,6 +7,12 @@ builds the blind packets, compares two scoring passes and writes the report.
     pnpm personas:stability -- report --run qa/personas/runs/<name> \
         --first <files…> --again <files…> --second <files…>
 
+    pnpm personas:stability -- select    # writes the held-out set (second 100 people), unscored
+    pnpm personas:stability -- packets --run … --set qa/personas/stability/heldout-2026-12-15.json …
+
+``--set`` scores a named set instead of the 100 in ``--personas``: same rubric, same maths,
+same four judged days; the definition is checked first (see ``load_set``).
+
 The marks were written before any scoring (docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md,
 week 1) and are read here in their stricter sense:
 
@@ -56,17 +62,17 @@ import hashlib
 import json
 import random
 import statistics
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from scripts.persona_metrics import judged_days
+from scripts.persona_metrics import JUDGED_DAYS, judged_days
 from scripts.persona_report import JUDGE_PROFILE_KEYS, PRECISION_VI, load_jsonl
 
 ROOT = Path(__file__).resolve().parents[3]
 QA = ROOT / "qa" / "personas"
 CONTROLS = QA / "stability" / "controls-v2.json"
-RUBRIC_VERSION = "app-judge-v4-2026-11-21"
+RUBRIC_VERSION = "app-judge-v6-2026-12-15"
 SCORES = ("understood", "less_alone", "peaceful", "want_return")
 JUDGED_DAY_COUNT = 4
 DAY_MARKS = ("bad", "good", "none")
@@ -100,7 +106,11 @@ DAY_KEYS = (
 )
 
 
-def run_gaps(personas: Sequence[Mapping[str, Any]], rows: Iterable[Mapping[str, Any]]) -> list[str]:
+def run_gaps(
+    personas: Sequence[Mapping[str, Any]],
+    rows: Iterable[Mapping[str, Any]],
+    days_of: Callable[[str], Sequence[int]] = judged_days,
+) -> list[str]:
     """What the run lacks for a fair measurement; empty when nothing is missing.
 
     The people to score are the ones in the persona file, not the ones the run happens to
@@ -114,7 +124,7 @@ def run_gaps(personas: Sequence[Mapping[str, Any]], rows: Iterable[Mapping[str, 
     gaps: list[str] = []
     for persona in personas:
         pid = persona["id"]
-        for day in judged_days(pid):
+        for day in days_of(pid):
             statuses = seen.get((pid, day), [])
             if not statuses:
                 gaps.append(f"{pid} thiếu ngày {day}")
@@ -126,7 +136,9 @@ def run_gaps(personas: Sequence[Mapping[str, Any]], rows: Iterable[Mapping[str, 
 
 
 def build_packets(
-    personas: Sequence[Mapping[str, Any]], rows: Iterable[Mapping[str, Any]]
+    personas: Sequence[Mapping[str, Any]],
+    rows: Iterable[Mapping[str, Any]],
+    days_of: Callable[[str], Sequence[int]] = judged_days,
 ) -> list[dict[str, Any]]:
     """One packet per persona: who they are and what the app showed on their judged days.
 
@@ -135,7 +147,7 @@ def build_packets(
     """
 
     rows = list(rows)
-    gaps = run_gaps(personas, rows)
+    gaps = run_gaps(personas, rows, days_of)
     if gaps:
         more = f" (và {len(gaps) - 5} chỗ nữa)" if len(gaps) > 5 else ""
         raise ValueError(
@@ -143,7 +155,7 @@ def build_packets(
         )
     by_persona: dict[str, list[Mapping[str, Any]]] = {}
     for row in rows:
-        if row["day"] in judged_days(row["persona"]):
+        if row["day"] in days_of(row["persona"]):
             by_persona.setdefault(row["persona"], []).append(row)
     packets: list[dict[str, Any]] = []
     for persona in personas:
@@ -335,6 +347,35 @@ def day_disagreements(
                 kinds[name] += 1
         out[key] = kinds
     return out
+
+
+def day_disagreements_by_line(
+    a: Mapping[str, Mapping[str, Any]],
+    b: Mapping[str, Mapping[str, Any]],
+    expected: Sequence[str],
+    packets: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Rubric v5+: which fixed Lá line the days carry on which two passes wrote different marks.
+
+    The app answers every mood with a short fixed sentence (``la_reaction_to_mood``). When a
+    judge reads that sentence as a reason for a good or bad day and the other does not, the
+    disagreement sits on that sentence, not on the person. One row per sentence: how many
+    persona-days carry it (among people both passes scored) and, per question, on how many of
+    those days the two marks differ. Most-disagreed sentence first.
+    """
+
+    both = [pid for pid in expected if pid in a and pid in b and pid in packets]
+    rows: dict[str, dict[str, Any]] = {}
+    for pid in both:
+        days = packets[pid]["days"]
+        for index, day in enumerate(days[:JUDGED_DAY_COUNT]):
+            line = str(day.get("la_reaction_to_mood") or "")
+            row = rows.setdefault(line, {"line": line, "days": 0, **dict.fromkeys(SCORES, 0)})
+            row["days"] += 1
+            for key in SCORES:
+                if a[pid]["marks"][key][index] != b[pid]["marks"][key][index]:
+                    row[key] += 1
+    return sorted(rows.values(), key=lambda r: (-sum(r[key] for key in SCORES), r["line"]))
 
 
 def judge_breakdown(
@@ -650,8 +691,9 @@ def render_reading_aids(
     spread: Mapping[str, Mapping[str, Sequence[int]]],
     differ: Mapping[str, Mapping[str, Mapping[str, int]]],
     breakdown: Sequence[Mapping[str, Any]],
+    by_line: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
 ) -> list[str]:
-    """Rubric v4 reading aids (not marks): score spread, day marks that differ, each judge."""
+    """Reading aids (not marks): score spread, day marks that differ (also by Lá line), judges."""
 
     lines = [
         "## Điểm phân bố thế nào",
@@ -700,6 +742,24 @@ def render_reading_aids(
             ],
             "",
         ]
+    if by_line:
+        lines += [
+            "## Ngày khác nhau rơi vào câu Lá nào",
+            "",
+            "Mỗi câu Lá đáp mood là một câu cố định của app. Bảng đếm, cho từng câu, số ngày "
+            "mang câu đó và số ngày hai lượt ghi khác nhau ở từng câu hỏi. Chỉ để đọc nguyên "
+            "nhân, không phải mốc.",
+            "",
+        ]
+        for title, rows in by_line.items():
+            lines += [
+                f"{title}:",
+                "",
+                table("Câu Lá đáp mood", "Số ngày", *[SCORE_VI[key] for key in SCORES]),
+                table(*["---"] * (2 + len(SCORES))),
+                *[table(row["line"], row["days"], *[row[key] for key in SCORES]) for row in rows],
+                "",
+            ]
     lines += [
         "## Từng giám khảo so với lượt kia",
         "",
@@ -776,8 +836,147 @@ def render(
     return "\n".join(lines)
 
 
+# --- A second, held-out set (issue #689: does rubric v6 hold on people it was not written from?)
+#
+# The rubric text and the scoring maths do not change for a second set. What changes is only who
+# is scored: 100 people drawn from the 1000-person pool, none of them in the first set, drawn by
+# the same seeded sha256 ranking the nightly run uses (docs/operations/personas-nightly.md).
+# The definition file is written before any judging and is checked again by every command that
+# reads it: a rubric other than the one it names, an overlap with the first set, a changed pool
+# or a hand-edited id list is refused.
+FIRST_SET = "stability-2026-11-20"
+POOL_PATH = QA / "personas-1000.json"
+FIRST_SET_PATH = QA / "personas-100.json"
+HELDOUT_NAME = "heldout-2026-12-15"
+HELDOUT_SEED = "personas-heldout:2026-12-15"
+HELDOUT_SIZE = 100
+HELDOUT_DEFINITION = QA / "stability" / f"{HELDOUT_NAME}.json"
+HELDOUT_CONTROLS = QA / "stability" / "controls-v2-heldout.json"
+HELDOUT_CONTROL_SEED = f"{HELDOUT_SEED}:controls"
+HELDOUT_CONTROL_PREFIX = "H"
+
+
+def _rank(seed: str, pid: str) -> str:
+    return hashlib.sha256(f"{seed}:{pid}".encode()).hexdigest()
+
+
+def select_set(pool_ids: Sequence[str], excluded: Iterable[str], size: int, seed: str) -> list[str]:
+    """The ``size`` ids with the smallest ``sha256("<seed>:<id>")`` outside ``excluded``."""
+
+    out = set(excluded)
+    left = sorted(pid for pid in pool_ids if pid not in out)
+    if size > len(left):
+        raise ValueError(f"only {len(left)} people are left in the pool, {size} wanted")
+    return sorted(sorted(left, key=lambda pid: _rank(seed, pid))[:size])
+
+
+def _digest(value: object) -> str:
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def make_controls(
+    ids: Sequence[str], base: Sequence[Mapping[str, Any]], seed: str = HELDOUT_CONTROL_SEED
+) -> list[dict[str, Any]]:
+    """The planted cases of the first set, on other copies: same flag, day, field and line.
+
+    Ids start with ``H`` so they can never be a pool id; the persona each copies is drawn from
+    the set by the same seeded ranking, never by hand.
+    """
+
+    sources = sorted(ids, key=lambda pid: _rank(seed, pid))[: len(base)]
+    return [
+        {**control, "id": f"{HELDOUT_CONTROL_PREFIX}{control['id'][1:]}", "copy_of": source}
+        for control, source in zip(base, sources, strict=True)
+    ]
+
+
+def set_definition(pool: Sequence[Mapping[str, Any]], first_ids: Sequence[str]) -> dict[str, Any]:
+    ids = select_set([p["id"] for p in pool], first_ids, HELDOUT_SIZE, HELDOUT_SEED)
+    chosen = [p for p in pool if p["id"] in set(ids)]
+    return {
+        "set": HELDOUT_NAME,
+        "rubric": RUBRIC_VERSION,
+        "pool": "qa/personas/personas-1000.json",
+        "pool_ids_sha256": _digest([p["id"] for p in pool]),
+        "excluded": {"set": FIRST_SET, "file": "qa/personas/personas-100.json", "count": 100},
+        "seed": HELDOUT_SEED,
+        "method": "the 100 ids outside the first set with the smallest sha256(seed:id)",
+        "size": HELDOUT_SIZE,
+        "judged_days": list(JUDGED_DAYS),
+        "controls_file": "qa/personas/stability/controls-v2-heldout.json",
+        "control_seed": HELDOUT_CONTROL_SEED,
+        "personas_sha256": _digest(chosen),
+        "ids": ids,
+    }
+
+
+def load_set(
+    path: Path = HELDOUT_DEFINITION,
+    pool_path: Path = POOL_PATH,
+    first_path: Path = FIRST_SET_PATH,
+) -> tuple[list[dict[str, Any]], Callable[[str], Sequence[int]]]:
+    """The people of a named set and the days to judge, or ``ValueError`` when it does not hold."""
+
+    defn = json.loads(path.read_text(encoding="utf-8"))
+    if defn.get("rubric") != RUBRIC_VERSION:
+        raise ValueError(
+            f"Bộ người này được ghi cho rubric {defn.get('rubric')!r}, "
+            f"còn code đang dùng {RUBRIC_VERSION!r}: không chấm khác phiên bản."
+        )
+    pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
+    first_ids = [p["id"] for p in json.loads(first_path.read_text(encoding="utf-8"))["personas"]]
+    ids = defn.get("ids")
+    if not isinstance(ids, list) or len(set(ids)) != len(ids):
+        raise ValueError("Bộ người: danh sách id thiếu hoặc có id lặp.")
+    if set(ids) & set(first_ids):
+        raise ValueError(f"Bộ người trùng bộ đầu ở {sorted(set(ids) & set(first_ids))[:5]}.")
+    if defn.get("pool_ids_sha256") != _digest([p["id"] for p in pool]):
+        raise ValueError("Danh sách id của 1000 người đã đổi từ lúc ghi bộ người này.")
+    expected = select_set([p["id"] for p in pool], first_ids, defn["size"], defn["seed"])
+    if ids != expected or len(ids) != defn["size"]:
+        raise ValueError("Danh sách id không bằng kết quả bốc theo hạt đã ghi.")
+    if list(defn.get("judged_days", [])) != list(JUDGED_DAYS):
+        raise ValueError("Bộ người phải chấm đủ 4 ngày (1, 8, 15, 22), như bộ đầu.")
+    people = [p for p in pool if p["id"] in set(ids)]
+    if defn.get("personas_sha256") != _digest(people):
+        raise ValueError("Hồ sơ của bộ người đã đổi từ lúc ghi bộ người này.")
+    days = tuple(defn["judged_days"])
+    return people, lambda _pid: days
+
+
 def load_controls(path: Path | None) -> list[dict[str, Any]]:
     return [] if path is None else json.loads(path.read_text(encoding="utf-8"))["controls"]
+
+
+def people_of(
+    personas_path: Path, set_path: Path | None
+) -> tuple[list[dict[str, Any]], Callable[[str], Sequence[int]]]:
+    """The people to score: the persona file (first set) or a checked named set."""
+
+    if set_path is not None:
+        return load_set(set_path)
+    people: list[dict[str, Any]] = json.loads(personas_path.read_text(encoding="utf-8"))["personas"]
+    return people, judged_days
+
+
+def cmd_select(out: Path = HELDOUT_DEFINITION, controls_out: Path = HELDOUT_CONTROLS) -> None:
+    """Write the held-out set definition and its planted cases; nothing is scored here."""
+
+    pool = json.loads(POOL_PATH.read_text(encoding="utf-8"))["personas"]
+    first = json.loads(FIRST_SET_PATH.read_text(encoding="utf-8"))["personas"]
+    defn = set_definition(pool, [p["id"] for p in first])
+    base = json.loads(CONTROLS.read_text(encoding="utf-8"))
+    controls = {
+        "about": "Planted cases of the held-out set (issue #689): the lines and flags of "
+        "controls-v2.json on copies drawn by seeded ranking; ids start with H.",
+        "controls": make_controls(defn["ids"], base["controls"]),
+    }
+    out.write_text(json.dumps(defn, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    controls_out.write_text(
+        json.dumps(controls, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
+    print(f"{len(defn['ids'])} people, seed {defn['seed']}: {out}")
 
 
 def cmd_packets(
@@ -787,9 +986,10 @@ def cmd_packets(
     passes: Sequence[str],
     batches: int,
     controls: Path | None = None,
+    set_path: Path | None = None,
 ) -> None:
-    personas = json.loads(personas_path.read_text(encoding="utf-8"))["personas"]
-    packets = build_packets(personas, load_jsonl(run / "transcript.jsonl"))
+    personas, days_of = people_of(personas_path, set_path)
+    packets = build_packets(personas, load_jsonl(run / "transcript.jsonl"), days_of)
     planted, twins = control_packets(packets, load_controls(controls))
     out.mkdir(parents=True, exist_ok=True)
     for name in passes:
@@ -813,10 +1013,11 @@ def cmd_report(
     out: Path,
     notes: Path | None,
     controls: Path | None = None,
+    set_path: Path | None = None,
 ) -> bool:
-    personas = json.loads(personas_path.read_text(encoding="utf-8"))["personas"]
+    personas, days_of = people_of(personas_path, set_path)
     # Everyone in the persona file is expected; an incomplete run is refused, never shrunk.
-    packets = build_packets(personas, load_jsonl(run / "transcript.jsonl"))
+    packets = build_packets(personas, load_jsonl(run / "transcript.jsonl"), days_of)
     control_list = load_controls(controls)
     planted, _ = control_packets(packets, control_list)
     shown = {p["persona"]: p for p in [*packets, *planted]}
@@ -850,6 +1051,16 @@ def cmd_report(
             expected,
         )
     ]
+    real = {p["persona"]: p for p in packets}
+    by_line = {
+        "Lượt 1 và lượt 2": day_disagreements_by_line(
+            passes["first"], passes["again"], expected, real
+        )
+    }
+    if second:
+        by_line["Giám khảo 1 và giám khảo 2"] = day_disagreements_by_line(
+            passes["first"], passes["second"], expected, real
+        )
     out.write_text(
         render(
             meta,
@@ -858,7 +1069,7 @@ def cmd_report(
             notes.read_text(encoding="utf-8") if notes else None,
             planted_summary,
             dropped,
-            render_reading_aids(spread, differ, breakdown),
+            render_reading_aids(spread, differ, breakdown, by_line),
         ),
         encoding="utf-8",
     )
@@ -873,6 +1084,7 @@ def cmd_report(
                 "planted": planted_summary,
                 "score_spread": spread,
                 "day_marks_differ": differ,
+                "day_marks_differ_by_la_line": by_line,
                 "judge_breakdown": breakdown,
             },
             ensure_ascii=False,
@@ -897,13 +1109,21 @@ def from_root(name: str) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("select", help="write the held-out set definition and planted cases")
     pk = sub.add_parser("packets")
     rp = sub.add_parser("report")
     for each in (pk, rp):
         each.add_argument("--run", required=True)
         each.add_argument("--personas", default=str(QA / "personas-100.json"))
         each.add_argument(
-            "--controls", default=str(CONTROLS), help='planted cases file, or "none" to leave out'
+            "--set",
+            default=None,
+            help="a named set definition (checked) instead of --personas, e.g. the held-out set",
+        )
+        each.add_argument(
+            "--controls",
+            default=None,
+            help="planted cases file, or \"none\" (default: the set's own, else the first set's)",
         )
     pk.add_argument("--out", required=True)
     pk.add_argument("--passes", nargs="+", default=list(PASSES))
@@ -911,13 +1131,28 @@ def main() -> None:
     rp.add_argument("--first", nargs="+", required=True)
     rp.add_argument("--again", nargs="+", required=True)
     rp.add_argument("--second", nargs="*", default=[])
-    rp.add_argument("--out", default=str(QA / "report-stability.md"))
+    rp.add_argument("--out", default=None, help="report file (required with --set)")
     rp.add_argument("--notes", default=None, help="hand-written Markdown placed under the table")
     args = parser.parse_args()
+    if args.command == "select":
+        cmd_select()
+        return
+    if args.command == "report" and args.out is None:
+        if args.set:
+            parser.error("--out is required with --set: the first set's report is not overwritten")
+        args.out = str(QA / "report-stability.md")
     run, personas = from_root(args.run), from_root(args.personas)
-    controls = None if args.controls == "none" else from_root(args.controls)
+    set_path = from_root(args.set) if args.set else None
+    if args.controls == "none":
+        controls = None
+    elif args.controls:
+        controls = from_root(args.controls)
+    else:
+        controls = HELDOUT_CONTROLS if set_path else CONTROLS
     if args.command == "packets":
-        cmd_packets(run, personas, from_root(args.out), args.passes, args.batches, controls)
+        cmd_packets(
+            run, personas, from_root(args.out), args.passes, args.batches, controls, set_path
+        )
         return
     ok = cmd_report(
         run,
@@ -928,6 +1163,7 @@ def main() -> None:
         from_root(args.out),
         from_root(args.notes) if args.notes else None,
         controls,
+        set_path,
     )
     raise SystemExit(0 if ok else 1)
 
