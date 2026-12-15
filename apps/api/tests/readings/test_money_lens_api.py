@@ -290,6 +290,52 @@ def test_requires_owner_csrf_and_origin(
     assert SENTENCES["note"] not in stranger.text
 
 
+def _reading_rows(client: TestClient) -> int:
+    from sqlalchemy import func, select
+
+    from app.domains.readings.tables import (
+        ReadingPlanRow,
+        ReadingProjectionRow,
+        ReadingRevisionRow,
+    )
+
+    async def count(sessions: Any) -> int:
+        total = 0
+        async with sessions() as session:
+            for row in (ReadingPlanRow, ReadingRevisionRow, ReadingProjectionRow):
+                total += int(await session.scalar(select(func.count()).select_from(row)) or 0)
+        return total
+
+    return int(client.portal.call(count, client.app.state.database.sessions))  # type: ignore[union-attr, attr-defined]
+
+
+def test_rejected_owner_csrf_origin_requests_serve_and_write_nothing_valid_one_does(
+    on: tuple[TestClient, dict[str, str]], approved: None
+) -> None:
+    # AC4 (#711, US-03 AC27) with every other gate open: the guard runs first, so a rejected
+    # request gets a no-store refusal, no sentence, and leaves no reading row behind. The last
+    # request is the positive control: the same body with valid headers is served and stored.
+    client, headers = on
+    body = _money("family_remittance")
+    before = _reading_rows(client)
+    rejected = {
+        "csrf missing": {"Origin": headers["Origin"]},
+        "csrf wrong": {**headers, "X-CSRF-Token": "x" * 43},
+        "origin foreign": {**headers, "Origin": "https://evil.example"},
+        "origin missing": {"X-CSRF-Token": headers["X-CSRF-Token"]},
+    }
+    for name, bad_headers in rejected.items():
+        response = client.post("/v1/daily-note/context", json=body, headers=bad_headers)
+        assert response.status_code in {400, 401, 403}, name
+        assert response.headers["cache-control"] == "no-store, max-age=0", name
+        assert SENTENCES["note"] not in response.text, name
+    assert _reading_rows(client) == before
+    served = client.post("/v1/daily-note/context", json=body, headers=headers)
+    assert served.status_code == 200, served.text
+    assert served.headers["cache-control"] == "no-store, max-age=0"
+    assert _reading_rows(client) > before
+
+
 def test_changing_lens_keeps_facts_factors_and_evidence(
     on: tuple[TestClient, dict[str, str]], approved: None
 ) -> None:
