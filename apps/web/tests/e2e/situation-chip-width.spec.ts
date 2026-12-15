@@ -407,12 +407,11 @@ test.describe("with the flag on in a throwaway build", () => {
 
     // Evidence of this revision (docs/reviews/2026-12-15-situation-chip-707-r1): restored after a
     // new tab opens, then a refused removal that keeps the choice visible with the approved sentence.
-    const shots = resolve(OUT_DIR, testInfo.project.name);
-    mkdirSync(shots, { recursive: true });
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
     for (const width of [390, 360]) {
       await second.setViewportSize({ width, height: 800 });
       await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
-      await second.locator(".situation-chip").screenshot({ path: resolve(shots, `r1-${width}-restored-in-new-tab.png`), animations: "disabled", scale: "css" });
+      await second.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `r1-${width}-restored-in-new-tab.png`), animations: "disabled", scale: "css" });
     }
     await second.evaluate(() => {
       // eslint-disable-next-line @typescript-eslint/unbound-method -- kept only to be put back, always called on Storage
@@ -424,7 +423,7 @@ test.describe("with the flag on in a throwaway build", () => {
       await second.getByRole("button", { name: CLEAR_LABEL }).click();
       await expect(second.getByRole("alert")).toBeVisible();
       await expect(secondGroup.getByRole("button", { name: LABELS[2] })).toHaveAttribute("aria-pressed", "true");
-      await second.locator(".situation-chip").screenshot({ path: resolve(shots, `r1-${width}-removal-refused.png`), animations: "disabled", scale: "css" });
+      await second.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `r1-${width}-removal-refused.png`), animations: "disabled", scale: "css" });
     }
     await second.evaluate(() => {
       Storage.prototype.removeItem = (window as unknown as { __remove: typeof Storage.prototype.removeItem }).__remove;
