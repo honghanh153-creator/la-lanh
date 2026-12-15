@@ -10,8 +10,9 @@
 //   signing in on a shared device never sees it; a record of another session is ignored.
 // - Anything that is not exactly `{ v: 1, scope, situation }` with a known situation is ignored
 //   and removed.
-// - A write belongs to the owner captured when the chip mounted. It is dropped when the session
-//   changed or the memory was cleared since (history clear, delete profile, sign-out), checked
+// - A write belongs to the owner captured when that choice was made (one capture per explicit
+//   choice, never once per mounted chip). It is dropped when the session changed or the memory was
+//   cleared after it began (history clear, delete profile, sign-out), checked
 //   under a Web Lock shared by all tabs, right before writing. Every erase advances a counter
 //   (a count only) under the same lock, so a tab opened before the erase cannot write it back.
 import { SITUATION_CHIP_ON } from "../../features/home/situation/flag";
@@ -22,7 +23,7 @@ export const SITUATION_MEMORY_KEY = "la-lanh-situation-chip-v1";
 export const SITUATION_MEMORY_CLEARS_KEY = "la-lanh-situation-chip-clears-v1";
 const LOCK = "la-lanh-situation-chip-v1";
 
-/** Who may write, captured when the chip mounts. */
+/** Who may write, captured when the choice is made. */
 export type SituationWriteOwner = { sessionEpoch: string; generation: number; clears: number };
 
 const isSituation = (value: unknown): value is Situation =>
@@ -101,7 +102,7 @@ export function readSituation(): Situation | null {
   }
 }
 
-/** Capture the writer when the chip mounts; `null` without a session or with the chip off. */
+/** Capture the writer for one explicit choice, at the moment it is made; `null` without a session or with the chip off. */
 export function beginSituationWrite(): SituationWriteOwner | null {
   if (!SITUATION_CHIP_ON) return null;
   const sessionEpoch = epoch();
@@ -116,7 +117,7 @@ const stillOwned = (owner: SituationWriteOwner) =>
 /**
  * Remember `situation` for the owner's session. Resolves `true` when stored; `false` when the chip
  * is off, the value is unknown, the caller no longer owns the session, the memory was cleared
- * since the chip mounted, or storage refused. It never throws.
+ * since the owner was captured, or storage refused. It never throws.
  */
 export function rememberSituation(owner: SituationWriteOwner | null, situation: Situation): Promise<boolean> {
   if (!SITUATION_CHIP_ON || !owner || !isSituation(situation)) return Promise.resolve(false);

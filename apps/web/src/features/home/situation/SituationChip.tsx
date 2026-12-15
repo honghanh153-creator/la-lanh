@@ -22,7 +22,6 @@ import "./situation-chip.css";
  */
 export function SituationChip({ dayNumber }: { dayNumber: number }) {
   const [situation, setSituation] = useState<Situation | null>(() => readSituation());
-  const owner = useRef(beginSituationWrite());
   const legendId = useId();
   const storyId = useId();
   const [removeFailed, setRemoveFailed] = useState(false);
@@ -57,7 +56,11 @@ export function SituationChip({ dayNumber }: { dayNumber: number }) {
     setRemoveFailed(false);
     if (next) {
       setSituation(next);
-      void rememberSituation(owner.current, next);
+      // The write owner is captured for this explicit choice, right now. One captured when the chip
+      // mounted would keep an older clear count and be refused for good after another tab cleared
+      // history (#707 review r2). A write that began before a clear keeps the count it captured,
+      // so it is still dropped.
+      void rememberSituation(beginSituationWrite(), next);
       return;
     }
     void forgetSituation().then((forgotten) => {

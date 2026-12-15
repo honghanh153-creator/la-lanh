@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PERSONAL_DATA_CLEARED_EVENT, clearPersonalDataOnDevice } from "../../../shared/storage/clearPersonalData";
 import { SESSION_EPOCH_KEY } from "../../../shared/session/sessionIdentity";
 import { testLocks } from "../../../shared/session/testLocks";
-import { SITUATION_MEMORY_CLEARS_KEY, SITUATION_MEMORY_KEY } from "../../../shared/storage/situationMemory";
+import { clearSituationMemory, SITUATION_MEMORY_CLEARS_KEY, SITUATION_MEMORY_KEY } from "../../../shared/storage/situationMemory";
 import { SituationChip } from "./SituationChip";
 import { localEraseFailedText } from "../../profile/historyClearCopy";
 import { dayNumberOf, SITUATION_CLEAR, SITUATIONS } from "./situations";
@@ -114,10 +114,53 @@ describe("#707 SituationChip remembers on this device", () => {
     await act(async () => { await clearPersonalDataOnDevice(); });
     expect(stored()).toBeNull();
     expect(pressed(money.label)).toBe("false");
-    // The tab's own click cannot write it back after the erase (fence).
+    // The erase also ends the session identity of this tab, so a click after it has no owner and
+    // writes nothing (session fence, unchanged by r2).
     await user.click(screen.getByRole("button", { name: money.label }));
     await act(async () => { await Promise.resolve(); });
     expect(stored()).toBeNull();
+  });
+
+  // #707 review r2 (P1): the write owner is captured for each explicit choice, not once at mount.
+  it("choosing again after another tab cleared history is remembered and comes back after a reload", async () => {
+    const user = userEvent.setup();
+    const first = render(<SituationChip dayNumber={day} />);
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(stored()).not.toBeNull());
+    // Tab B clears history: record removed and the fence counter advanced (same storage, same lock).
+    expect(await clearSituationMemory()).toBe(true);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_CLEARS_KEY, newValue: "1" })); });
+    expect(pressed(money.label)).toBe("false");
+
+    const other = SITUATIONS[1];
+    await user.click(screen.getByRole("button", { name: other.label }));
+    await waitFor(() => expect(JSON.parse(stored() ?? "null")).toEqual({ v: 1, scope: "epoch-a", situation: other.value }));
+    first.unmount();
+
+    render(<SituationChip dayNumber={day} />);
+    expect(pressed(other.label)).toBe("true");
+    expect(screen.getByRole("heading", { level: 3 })).toBeInTheDocument();
+  });
+
+  // Negative control: a write that began before the clear is still rejected even though a chip
+  // that chooses afterwards is not. The clear lands while the write waits for the shared lock.
+  it("a choice made before another tab's clear is still dropped, a later one is kept", async () => {
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const held = navigator.locks.request("la-lanh-situation-chip-v1", () => gate);
+    await act(async () => { await Promise.resolve(); });
+    await user.click(screen.getByRole("button", { name: money.label })); // owner captured here, write waits
+    localStorage.setItem(SITUATION_MEMORY_CLEARS_KEY, "1"); // the other tab's clear completes
+    release();
+    await held;
+    await act(async () => { await Promise.resolve(); });
+    expect(stored()).toBeNull();
+
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_CLEARS_KEY, newValue: "1" })); });
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(JSON.parse(stored() ?? "null")?.situation).toBe("money_tight"));
   });
 
   // #707 review r1 (P1 privacy): a refused removal must not look like a successful one.
