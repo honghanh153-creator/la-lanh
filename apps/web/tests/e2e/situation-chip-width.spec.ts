@@ -340,7 +340,8 @@ test.describe("with the flag on in a throwaway build", () => {
       // Inspected after EVERY selection, while the value is chosen, not only after it is cleared (#1171).
       expect(surfacesWithMarks(await readKept(page)), `surfaces while "${label}" is chosen`).toEqual([]);
       // #707: remembered on the device as the closed id only, tied to the session, nothing else.
-      await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered on the device").not.toBe("");
+      // Wait for THIS choice, not just any earlier one: from the second option on the key is already set.
+      await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered on the device").toContain(LABEL_IDS[label]);
       const record = JSON.parse((await readKept(page)).situationKey) as Record<string, unknown>;
       expect(Object.keys(record).sort(), "only version, scope and the closed id").toEqual(["scope", "situation", "v"]);
       expect(record.situation).toBe(LABEL_IDS[label]);
@@ -356,6 +357,9 @@ test.describe("with the flag on in a throwaway build", () => {
 
     // After a reload the chip is back to nothing chosen and the page still holds no value.
     await group.getByRole("button", { name: LABELS[1] }).click();
+    // The device write is asynchronous (Web Lock, then localStorage): wait for it before the reload, as above.
+    await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered before the reload").not.toBe("");
+    expect((JSON.parse((await readKept(page)).situationKey) as { situation?: unknown }).situation, "the closed id of the chosen option").toBe(LABEL_IDS[LABELS[1]]);
     await page.reload();
     await expect(group).toBeVisible();
     // #707: the choice is still there after the reload, and still nowhere but the one device key.
