@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import {
   CANARY, CHIP_CANARY, SAFETY_TEXT, SURFACES, TAROT_QUESTION,
   buildMarks, canaryServerEnv, chipStorageCheck, dumpWebStorage, findMarks, isLocalUrl, missingFiles, missingSends, pngMetadata, reportLines,
-  scanSurfaces, sendsIn, svgTextOf,
+  pageStateOf, sampleThenLeave, scanSurfaces, sendsIn, settleInspectReload, svgTextOf,
 } from "./leak-canary-lib.mjs";
 import { drainOnStop } from "./qa-server.mjs";
 
@@ -136,8 +136,20 @@ async function readStorage(page) {
 
 // window.name and history.state are state a page can leave behind besides storage (#1122 AC1).
 async function readPageState(page) {
-  chipWire.push(...await page.evaluate(() => [`window.name ${window.name}`, `history.state ${JSON.stringify(window.history.state)}`]));
+  chipWire.push(...await page.evaluate(pageStateOf));
 }
+
+// #1229: what a page holds is gone once it is left or reloaded (a full navigation replaces the
+// entry and its history.state). So every page is sampled (page state and storage) before it is left,
+// through sampleThenLeave in go(), and the last page after the journey. A sample that cannot be read
+// is a chip problem once the chip has run; before that there is no choice to find.
+async function sampleHere(page) {
+  if (page.url() === "about:blank") return;
+  await readPageState(page);
+  await readStorage(page);
+}
+const sampleFailed = () => { if (chipRun === "ran") chipProblems.add("page-state-unreadable"); };
+const waitFor = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 10_000 }).then(() => true, () => false);
 
 const CHIP_SECTION = "section.situation-chip";
 const chipOptions = (page) => page.locator(`${CHIP_SECTION} .situation-chip__options button`);
@@ -204,12 +216,17 @@ async function collectCard(page, { kind, downloadName, shareName }) {
 }
 
 async function journey(page) {
-  const go = (path) => page.goto(`${origin}${path}`, { waitUntil: "domcontentloaded" });
+  const go = (path) => sampleThenLeave({
+    sample: () => sampleHere(page),
+    leave: () => page.goto(`${origin}${path}`, { waitUntil: "domcontentloaded" }),
+    onFail: sampleFailed,
+  });
   const mark = async (name, action) => {
     await action();
     await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
     surfaces["current-url"].push(page.url());
     await readStorage(page);
+    await readPageState(page).catch(sampleFailed);
     console.log(`bước xong: ${name}`);
   };
 
@@ -249,15 +266,23 @@ async function journey(page) {
     chipRun = "ran";
     const picked = chipOptions(page).nth(CHIP_CANARY.optionIndex);
     chipTexts = [(await picked.innerText()).trim()];
-    await picked.click();
-    await page.waitForFunction((key) => localStorage.getItem(key) !== null, CHIP_CANARY.storageKey, { timeout: 10_000 }).catch(() => {});
-    chipStorage = "selected";
-    chipTexts.push(...(await page.locator(`${CHIP_SECTION} .situation-chip__story`).locator("h3, p").allInnerTexts()).map((text) => text.trim()));
-    await readPageState(page);
-    await page.reload({ waitUntil: "domcontentloaded" });
+    // #1229: storage and page state are read before the reload, which would erase or repair them.
+    await settleInspectReload({
+      act: () => picked.click(),
+      settled: () => waitFor(page, (key) => localStorage.getItem(key) !== null, CHIP_CANARY.storageKey),
+      onTimeout: () => chipProblems.add("chip-select-timeout"),
+      inspect: async () => {
+        chipStorage = "selected";
+        chipTexts.push(...(await page.locator(`${CHIP_SECTION} .situation-chip__story`).locator("h3, p").allInnerTexts()).map((text) => text.trim()));
+        await readStorage(page);
+        await readPageState(page);
+      },
+      reload: () => page.reload({ waitUntil: "domcontentloaded" }),
+    });
     await chipPresent(page);
     if ((await chipOptions(page).nth(CHIP_CANARY.optionIndex).getAttribute("aria-pressed")) !== "true") chipProblems.add("chip-not-restored");
     await readPageState(page);
+    await readStorage(page);
   });
   await mark("note hôm nay", () => go("/note/today"));
   await mark("chữ gõ vào lớp an toàn", async () => {
@@ -323,18 +348,27 @@ async function journey(page) {
     await go("/home");
     await chipPresent(page);
     const clear = page.locator(`${CHIP_SECTION} .situation-chip__clear`);
+    let clicked = false;
     if ((await chipOptions(page).nth(CHIP_CANARY.optionIndex).getAttribute("aria-pressed")) !== "true" || (await clear.count()) === 0) {
       chipProblems.add("chip-not-remembered");
-    } else {
-      await clear.first().click();
     }
-    await page.waitForFunction((key) => localStorage.getItem(key) === null, CHIP_CANARY.storageKey, { timeout: 10_000 }).catch(() => {});
-    chipStorage = "cleared";
-    await readPageState(page);
-    await page.reload({ waitUntil: "domcontentloaded" });
+    // #1229: a deletion that does not finish is a problem by name (never swallowed), and storage is read
+    // before the reload: reading a stored record can repair or drop it, which would hide a faulty clear.
+    await settleInspectReload({
+      act: async () => { if ((await clear.count()) > 0) { await clear.first().click(); clicked = true; } },
+      settled: async () => !clicked || waitFor(page, (key) => localStorage.getItem(key) === null, CHIP_CANARY.storageKey),
+      onTimeout: () => chipProblems.add("chip-clear-timeout"),
+      inspect: async () => {
+        chipStorage = "cleared";
+        await readStorage(page);
+        await readPageState(page);
+      },
+      reload: () => page.reload({ waitUntil: "domcontentloaded" }),
+    });
     await chipPresent(page);
     const pressed = await chipOptions(page).evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-pressed")));
     if (pressed.length === 0 || pressed.some((value) => value !== "false")) chipProblems.add("chip-not-cleared-after-reload");
+    await readPageState(page);
   });
 }
 
@@ -355,6 +389,7 @@ try {
   const page = await context.newPage();
   watchPage(page);
   await journey(page);
+  await sampleHere(page).catch(sampleFailed);
   await plantInPage(page);
   for (const cookie of await context.cookies()) {
     secrets.add(cookie.value);

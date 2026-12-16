@@ -5,8 +5,8 @@ import { deflateSync } from "node:zlib";
 
 import {
   CANARY, CHIP_CANARY, NOT_CHECKED, PNG_ALLOWED_CHUNKS, PNG_CHUNK_NOT_ALLOWED, REQUIRED_FILES, REQUIRED_SENDS, SAFETY_TEXT, SURFACES, TAROT_QUESTION,
-  buildMarks, canaryServerEnv, chipStorageCheck, dumpWebStorage, findMarks, isLocalUrl, maskLogTime, missingFiles, missingSends, notAllowedPngChunks, pngMetadata,
-  reportLines, scanSurfaces, sendsIn, svgTextOf,
+  buildMarks, canaryServerEnv, chipStorageCheck, dumpWebStorage, findMarks, isLocalUrl, maskLogTime, missingFiles, missingSends, notAllowedPngChunks, pageStateOf, pngMetadata,
+  reportLines, sampleThenLeave, scanSurfaces, sendsIn, settleInspectReload, svgTextOf,
 } from "./leak-canary-lib.mjs";
 import { prepareQaDatabase } from "./qa-server.mjs";
 
@@ -565,4 +565,106 @@ test("#1122 the canary journey goes through the chip only when the build has it"
   assert.match(source, /chipRun = "ran"/);
   const runbook = readFileSync(new URL("../docs/operations/leak-canary-runbook.md", import.meta.url), "utf8");
   assert.match(runbook, /Mình đang/);
+});
+
+// ---- #1229: state is read before a page is left or reloaded ------------------------------------
+
+const runnerSource = () => readFileSync(new URL("./leak-canary.mjs", import.meta.url), "utf8");
+const chipOnly = () => buildMarks({ chip: { code: CHIP_CANARY.situation, texts: [] } }).filter((mark) => mark.kind === "situation-chip");
+const leaks = (lines) => lines.some((line) => findMarks(line, chipOnly()).length > 0);
+
+// A browser stand-in: a full navigation replaces the current entry (and its history.state).
+function fakeBrowser() {
+  const page = { name: "", history: { state: null }, path: "about:blank" };
+  return {
+    page,
+    goto: async (path) => { page.history = { state: null }; page.path = path; },
+    sample: async () => pageStateOf(page),
+  };
+}
+
+test("#1229 pageStateOf reads window.name and history.state, and works without a history", () => {
+  assert.deepEqual(pageStateOf({ name: "n", history: { state: { a: 1 } } }), ["window.name n", 'history.state {"a":1}']);
+  assert.deepEqual(pageStateOf({ name: "" }), ["window.name ", "history.state null"]);
+});
+
+test("#1229 negative control: money_tight copied into history.state on /note/today is caught only when the page is sampled before it is left", async () => {
+  const run = async ({ samplePages }) => {
+    const browser = fakeBrowser();
+    const wire = [];
+    const go = (path) => (samplePages
+      ? sampleThenLeave({ sample: async () => wire.push(...await browser.sample()), leave: () => browser.goto(path) })
+      : browser.goto(path));
+    await go("/home");
+    wire.push(...await browser.sample()); // the old runner sampled Home only
+    await go("/note/today");
+    browser.page.history.state = { situation: CHIP_CANARY.situation }; // the regression
+    await go("/tarot");
+    await go("/saved");
+    return wire;
+  };
+  assert.equal(leaks(await run({ samplePages: false })), false, "the old way misses it: the next navigation replaced the entry");
+  assert.equal(leaks(await run({ samplePages: true })), true, "sampling before leaving finds it");
+});
+
+test("#1229 a sample that fails does not stop the navigation and is reported", async () => {
+  let left = false;
+  let failed = false;
+  await sampleThenLeave({ sample: async () => { throw new Error("context destroyed"); }, leave: async () => { left = true; }, onFail: () => { failed = true; } });
+  assert.deepEqual([left, failed], [true, true]);
+});
+
+test("#1229 a faulty clear that keeps the record with an extra field is reported when storage is read before the reload", async () => {
+  // The record after "Bỏ chọn" of a faulty clear: still there, with one more field. A reload makes the
+  // app drop malformed records, so only a read before the reload can see it.
+  const faulty = JSON.stringify({ v: 1, scope: "s", situation: CHIP_CANARY.situation, cleared: true });
+  const run = async ({ inspectBeforeReload }) => {
+    const store = { record: faulty };
+    const problems = new Set();
+    const inspect = async () => {
+      const dump = store.record === null ? ["title x"] : [`localStorage ${CHIP_CANARY.storageKey} ${store.record}`];
+      for (const problem of chipStorageCheck(dump, { expect: "absent" }).problems) problems.add(problem);
+    };
+    const reload = async () => { store.record = null; }; // readSituation removes the malformed record
+    if (inspectBeforeReload) {
+      await settleInspectReload({ act: async () => {}, settled: async () => true, inspect, reload, onTimeout: () => problems.add("chip-clear-timeout") });
+    } else {
+      await reload();
+      await inspect();
+    }
+    return [...problems];
+  };
+  assert.deepEqual(await run({ inspectBeforeReload: false }), [], "the old order reports a successful deletion");
+  assert.deepEqual(await run({ inspectBeforeReload: true }), ["chip-record-not-cleared"]);
+});
+
+test("#1229 settleInspectReload: order is act, settle, inspect, reload; a timeout is reported and inspection still runs", async () => {
+  const order = [];
+  const step = (name, value) => async () => { order.push(name); return value; };
+  await settleInspectReload({ act: step("act"), settled: step("settled", true), inspect: step("inspect"), reload: step("reload"), onTimeout: () => order.push("timeout") });
+  assert.deepEqual(order, ["act", "settled", "inspect", "reload"]);
+  order.length = 0;
+  await settleInspectReload({ act: step("act"), settled: step("settled", false), inspect: step("inspect"), reload: step("reload"), onTimeout: () => order.push("timeout") });
+  assert.deepEqual(order, ["act", "settled", "timeout", "inspect", "reload"]);
+});
+
+test("#1229 the runner goes through these helpers: no bare navigation, reload only as the last step of a settle, timeouts are named", () => {
+  const source = runnerSource();
+  const lines = source.split("\n");
+  // page.goto only as the leave step of sampleThenLeave; page.reload only as the reload step of settleInspectReload.
+  assert.equal(lines.filter((line) => line.includes("page.goto(")).length, 1);
+  assert.match(source, /sampleThenLeave\(\{\s*sample: \(\) => sampleHere\(page\),\s*leave: \(\) => page\.goto\(/);
+  const reloads = lines.filter((line) => line.includes("page.reload("));
+  assert.equal(reloads.length, 2);
+  for (const line of reloads) assert.match(line, /^\s*reload: \(\) => page\.reload\(/);
+  assert.equal((source.match(/settleInspectReload\(\{/g) ?? []).length, 2);
+  assert.match(source, /chip-select-timeout/);
+  assert.match(source, /chip-clear-timeout/);
+  // The waits are no longer swallowed.
+  assert.ok(!/waitForFunction\([^\n]*\.catch\(\(\) => \{\}\)/.test(source.slice(source.indexOf("async function journey"))));
+  // In the clear step, storage is read before the reload step is declared.
+  const clearBlock = source.slice(source.indexOf("chip-clear-timeout"));
+  assert.ok(clearBlock.indexOf("readStorage(page)") !== -1 && clearBlock.indexOf("readStorage(page)") < clearBlock.indexOf("reload: () => page.reload"));
+  // The last page of the journey is sampled too.
+  assert.match(source, /await journey\(page\);\s*await sampleHere\(page\)/);
 });
