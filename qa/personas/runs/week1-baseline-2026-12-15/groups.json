@@ -1,0 +1,2512 @@
+{
+ "groups": {
+  "first": [
+   {
+    "group": "Tất cả",
+    "n": 100,
+    "enough": true,
+    "understood": {
+     "mean": 2.9,
+     "ge3_pct": 88.0,
+     "ge35_pct": 2.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.07,
+     "ge3_pct": 71.0,
+     "ge35_pct": 33.0
+    },
+    "want_return": {
+     "mean": 1.95,
+     "ge3_pct": 29.0,
+     "ge35_pct": 11.0
+    },
+    "blame": 0,
+    "pressure": 10,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: sinh viên",
+    "n": 56,
+    "enough": true,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 85.71428571428571,
+     "ge35_pct": 1.7857142857142858
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.9642857142857144,
+     "ge3_pct": 60.714285714285715,
+     "ge35_pct": 30.357142857142858
+    },
+    "want_return": {
+     "mean": 2.1785714285714284,
+     "ge3_pct": 35.714285714285715,
+     "ge35_pct": 17.857142857142858
+    },
+    "blame": 0,
+    "pressure": 9,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: người đi làm trẻ",
+    "n": 25,
+    "enough": false,
+    "understood": {
+     "mean": 2.96,
+     "ge3_pct": 92.0,
+     "ge35_pct": 4.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.12,
+     "ge3_pct": 84.0,
+     "ge35_pct": 32.0
+    },
+    "want_return": {
+     "mean": 1.44,
+     "ge3_pct": 12.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: nhóm khác",
+    "n": 19,
+    "enough": false,
+    "understood": {
+     "mean": 2.8947368421052633,
+     "ge3_pct": 89.47368421052632,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3157894736842106,
+     "ge3_pct": 84.21052631578948,
+     "ge35_pct": 42.10526315789474
+    },
+    "want_return": {
+     "mean": 1.9473684210526316,
+     "ge3_pct": 31.57894736842105,
+     "ge35_pct": 5.2631578947368425
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Ở ký túc xá / phòng trọ",
+    "n": 7,
+    "enough": false,
+    "understood": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 85.71428571428571,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 57.142857142857146,
+     "ge35_pct": 28.571428571428573
+    },
+    "want_return": {
+     "mean": 3.142857142857143,
+     "ge3_pct": 57.142857142857146,
+     "ge35_pct": 42.857142857142854
+    },
+    "blame": 0,
+    "pressure": 6,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Đang mùa thi",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 87.5,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.125,
+     "ge3_pct": 25.0,
+     "ge35_pct": 0.0
+    },
+    "want_return": {
+     "mean": 1.625,
+     "ge3_pct": 12.5,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Áp lực gia đình",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 2.8333333333333335,
+     "ge3_pct": 83.33333333333333,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.8333333333333335,
+     "ge3_pct": 50.0,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 1.8333333333333333,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 16.666666666666668
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Năm cuối, đang tìm việc",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 87.5,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.625,
+     "ge3_pct": 87.5,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 1.875,
+     "ge3_pct": 25.0,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Sinh viên năm nhất xa nhà",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 87.5,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.375,
+     "ge3_pct": 62.5,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 2.5,
+     "ge3_pct": 62.5,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 2,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Tiền eo hẹp",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 2.6666666666666665,
+     "ge3_pct": 66.66666666666667,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.8333333333333335,
+     "ge3_pct": 50.0,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 2.8333333333333335,
+     "ge3_pct": 50.0,
+     "ge35_pct": 33.333333333333336
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Vừa học vừa làm thêm",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 3.125,
+     "ge3_pct": 100.0,
+     "ge35_pct": 12.5
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.375,
+     "ge3_pct": 87.5,
+     "ge35_pct": 37.5
+    },
+    "want_return": {
+     "mean": 1.75,
+     "ge3_pct": 37.5,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: So sánh trên mạng xã hội",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.4,
+     "ge3_pct": 60.0,
+     "ge35_pct": 0.0
+    },
+    "want_return": {
+     "mean": 2.0,
+     "ge3_pct": 20.0,
+     "ge35_pct": 20.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Deadline dày",
+    "n": 7,
+    "enough": false,
+    "understood": {
+     "mean": 2.7142857142857144,
+     "ge3_pct": 71.42857142857143,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.4285714285714284,
+     "ge3_pct": 100.0,
+     "ge35_pct": 42.857142857142854
+    },
+    "want_return": {
+     "mean": 1.1428571428571428,
+     "ge3_pct": 0.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Áp lực từ sếp",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.3333333333333335,
+     "ge3_pct": 50.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "want_return": {
+     "mean": 1.6666666666666667,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Công việc đầu tiên",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3333333333333335,
+     "ge3_pct": 100.0,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 1.3333333333333333,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Làm theo ca",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.1666666666666665,
+     "ge3_pct": 100.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3333333333333335,
+     "ge3_pct": 83.33333333333333,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 1.6666666666666667,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Người LGBTQ+",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.8,
+     "ge3_pct": 60.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.2,
+     "ge3_pct": 40.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Ít quen dùng điện thoại",
+    "n": 4,
+    "enough": false,
+    "understood": {
+     "mean": 2.75,
+     "ge3_pct": 75.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.75,
+     "ge3_pct": 100.0,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 1.0,
+     "ge3_pct": 0.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Người lớn tuổi",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.6,
+     "ge3_pct": 100.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.0,
+     "ge3_pct": 40.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Cha mẹ có con nhỏ",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.2,
+     "ge3_pct": 80.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.4,
+     "ge3_pct": 40.0,
+     "ge35_pct": 20.0
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Bốn nhóm sinh viên yếu, gộp",
+    "n": 28,
+    "enough": false,
+    "understood": {
+     "mean": 2.892857142857143,
+     "ge3_pct": 85.71428571428571,
+     "ge35_pct": 3.5714285714285716
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.2142857142857144,
+     "ge3_pct": 71.42857142857143,
+     "ge35_pct": 39.285714285714285
+    },
+    "want_return": {
+     "mean": 2.0357142857142856,
+     "ge3_pct": 32.142857142857146,
+     "ge35_pct": 14.285714285714286
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Mood thấp (≥ 7 ngày Đuối trong 29)",
+    "n": 31,
+    "enough": true,
+    "understood": {
+     "mean": 3.032258064516129,
+     "ge3_pct": 96.7741935483871,
+     "ge35_pct": 6.451612903225806
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3225806451612905,
+     "ge3_pct": 77.41935483870968,
+     "ge35_pct": 38.70967741935484
+    },
+    "want_return": {
+     "mean": 1.7096774193548387,
+     "ge3_pct": 22.580645161290324,
+     "ge35_pct": 6.451612903225806
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Không phải mood thấp",
+    "n": 69,
+    "enough": true,
+    "understood": {
+     "mean": 2.8405797101449277,
+     "ge3_pct": 84.05797101449275,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.9565217391304346,
+     "ge3_pct": 68.1159420289855,
+     "ge35_pct": 30.434782608695652
+    },
+    "want_return": {
+     "mean": 2.0579710144927534,
+     "ge3_pct": 31.884057971014492,
+     "ge35_pct": 13.043478260869565
+    },
+    "blame": 0,
+    "pressure": 9,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: chỉ ngày sinh",
+    "n": 30,
+    "enough": true,
+    "understood": {
+     "mean": 2.933333333333333,
+     "ge3_pct": 86.66666666666667,
+     "ge35_pct": 6.666666666666667
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.1666666666666665,
+     "ge3_pct": 76.66666666666667,
+     "ge35_pct": 36.666666666666664
+    },
+    "want_return": {
+     "mean": 1.8333333333333333,
+     "ge3_pct": 20.0,
+     "ge35_pct": 10.0
+    },
+    "blame": 0,
+    "pressure": 3,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: giờ khoảng",
+    "n": 20,
+    "enough": false,
+    "understood": {
+     "mean": 2.9,
+     "ge3_pct": 90.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3,
+     "ge3_pct": 70.0,
+     "ge35_pct": 45.0
+    },
+    "want_return": {
+     "mean": 2.1,
+     "ge3_pct": 35.0,
+     "ge35_pct": 15.0
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: giờ + nơi chính xác",
+    "n": 50,
+    "enough": true,
+    "understood": {
+     "mean": 2.88,
+     "ge3_pct": 88.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.92,
+     "ge3_pct": 68.0,
+     "ge35_pct": 26.0
+    },
+    "want_return": {
+     "mean": 1.96,
+     "ge3_pct": 32.0,
+     "ge35_pct": 10.0
+    },
+    "blame": 0,
+    "pressure": 6,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   }
+  ],
+  "again": [
+   {
+    "group": "Tất cả",
+    "n": 100,
+    "enough": true,
+    "understood": {
+     "mean": 2.91,
+     "ge3_pct": 89.0,
+     "ge35_pct": 2.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.03,
+     "ge3_pct": 71.0,
+     "ge35_pct": 30.0
+    },
+    "want_return": {
+     "mean": 1.9,
+     "ge3_pct": 29.0,
+     "ge35_pct": 9.0
+    },
+    "blame": 0,
+    "pressure": 11,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: sinh viên",
+    "n": 56,
+    "enough": true,
+    "understood": {
+     "mean": 2.892857142857143,
+     "ge3_pct": 87.5,
+     "ge35_pct": 1.7857142857142858
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.9464285714285716,
+     "ge3_pct": 62.5,
+     "ge35_pct": 26.785714285714285
+    },
+    "want_return": {
+     "mean": 2.142857142857143,
+     "ge3_pct": 35.714285714285715,
+     "ge35_pct": 16.071428571428573
+    },
+    "blame": 0,
+    "pressure": 10,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: người đi làm trẻ",
+    "n": 25,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 96.0,
+     "ge35_pct": 4.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.12,
+     "ge3_pct": 84.0,
+     "ge35_pct": 32.0
+    },
+    "want_return": {
+     "mean": 1.44,
+     "ge3_pct": 16.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: nhóm khác",
+    "n": 19,
+    "enough": false,
+    "understood": {
+     "mean": 2.8421052631578947,
+     "ge3_pct": 84.21052631578948,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.1578947368421053,
+     "ge3_pct": 78.94736842105263,
+     "ge35_pct": 36.8421052631579
+    },
+    "want_return": {
+     "mean": 1.7894736842105263,
+     "ge3_pct": 26.31578947368421,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Ở ký túc xá / phòng trọ",
+    "n": 7,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 57.142857142857146,
+     "ge35_pct": 28.571428571428573
+    },
+    "want_return": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 57.142857142857146,
+     "ge35_pct": 28.571428571428573
+    },
+    "blame": 0,
+    "pressure": 6,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Đang mùa thi",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 87.5,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.125,
+     "ge3_pct": 25.0,
+     "ge35_pct": 0.0
+    },
+    "want_return": {
+     "mean": 1.5,
+     "ge3_pct": 12.5,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Áp lực gia đình",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 2.6666666666666665,
+     "ge3_pct": 66.66666666666667,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.6666666666666665,
+     "ge3_pct": 50.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "want_return": {
+     "mean": 1.8333333333333333,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 16.666666666666668
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Năm cuối, đang tìm việc",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.75,
+     "ge3_pct": 100.0,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 1.75,
+     "ge3_pct": 25.0,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Sinh viên năm nhất xa nhà",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 87.5,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.375,
+     "ge3_pct": 62.5,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 2.125,
+     "ge3_pct": 50.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 2,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Tiền eo hẹp",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 2.8333333333333335,
+     "ge3_pct": 83.33333333333333,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.8333333333333335,
+     "ge3_pct": 50.0,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 3.0,
+     "ge3_pct": 50.0,
+     "ge35_pct": 50.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Vừa học vừa làm thêm",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 87.5,
+     "ge35_pct": 12.5
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.25,
+     "ge3_pct": 87.5,
+     "ge35_pct": 25.0
+    },
+    "want_return": {
+     "mean": 2.25,
+     "ge3_pct": 50.0,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: So sánh trên mạng xã hội",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.4,
+     "ge3_pct": 60.0,
+     "ge35_pct": 0.0
+    },
+    "want_return": {
+     "mean": 2.0,
+     "ge3_pct": 20.0,
+     "ge35_pct": 20.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Deadline dày",
+    "n": 7,
+    "enough": false,
+    "understood": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 85.71428571428571,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.5714285714285716,
+     "ge3_pct": 100.0,
+     "ge35_pct": 57.142857142857146
+    },
+    "want_return": {
+     "mean": 1.0,
+     "ge3_pct": 0.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Áp lực từ sếp",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.3333333333333335,
+     "ge3_pct": 50.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "want_return": {
+     "mean": 1.5,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Công việc đầu tiên",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.1666666666666665,
+     "ge3_pct": 100.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "want_return": {
+     "mean": 1.3333333333333333,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Làm theo ca",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.1666666666666665,
+     "ge3_pct": 100.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3333333333333335,
+     "ge3_pct": 83.33333333333333,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 2.0,
+     "ge3_pct": 33.333333333333336,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Người LGBTQ+",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.8,
+     "ge3_pct": 60.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.2,
+     "ge3_pct": 40.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Ít quen dùng điện thoại",
+    "n": 4,
+    "enough": false,
+    "understood": {
+     "mean": 2.75,
+     "ge3_pct": 75.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.0,
+     "ge3_pct": 75.0,
+     "ge35_pct": 25.0
+    },
+    "want_return": {
+     "mean": 1.0,
+     "ge3_pct": 0.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Người lớn tuổi",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.6,
+     "ge3_pct": 100.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.0,
+     "ge3_pct": 40.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Cha mẹ có con nhỏ",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.2,
+     "ge3_pct": 80.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 1.8,
+     "ge3_pct": 20.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Bốn nhóm sinh viên yếu, gộp",
+    "n": 28,
+    "enough": false,
+    "understood": {
+     "mean": 2.892857142857143,
+     "ge3_pct": 85.71428571428571,
+     "ge35_pct": 3.5714285714285716
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.1785714285714284,
+     "ge3_pct": 75.0,
+     "ge35_pct": 32.142857142857146
+    },
+    "want_return": {
+     "mean": 2.1785714285714284,
+     "ge3_pct": 35.714285714285715,
+     "ge35_pct": 21.428571428571427
+    },
+    "blame": 0,
+    "pressure": 2,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Mood thấp (≥ 7 ngày Đuối trong 29)",
+    "n": 31,
+    "enough": true,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 93.54838709677419,
+     "ge35_pct": 6.451612903225806
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3225806451612905,
+     "ge3_pct": 80.64516129032258,
+     "ge35_pct": 35.483870967741936
+    },
+    "want_return": {
+     "mean": 1.8064516129032258,
+     "ge3_pct": 29.032258064516128,
+     "ge35_pct": 6.451612903225806
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Không phải mood thấp",
+    "n": 69,
+    "enough": true,
+    "understood": {
+     "mean": 2.869565217391304,
+     "ge3_pct": 86.95652173913044,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.898550724637681,
+     "ge3_pct": 66.66666666666667,
+     "ge35_pct": 27.536231884057973
+    },
+    "want_return": {
+     "mean": 1.9420289855072463,
+     "ge3_pct": 28.985507246376812,
+     "ge35_pct": 10.144927536231885
+    },
+    "blame": 0,
+    "pressure": 10,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: chỉ ngày sinh",
+    "n": 30,
+    "enough": true,
+    "understood": {
+     "mean": 2.933333333333333,
+     "ge3_pct": 86.66666666666667,
+     "ge35_pct": 6.666666666666667
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.1333333333333333,
+     "ge3_pct": 76.66666666666667,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 1.7666666666666666,
+     "ge3_pct": 23.333333333333332,
+     "ge35_pct": 6.666666666666667
+    },
+    "blame": 0,
+    "pressure": 3,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: giờ khoảng",
+    "n": 20,
+    "enough": false,
+    "understood": {
+     "mean": 2.85,
+     "ge3_pct": 85.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.15,
+     "ge3_pct": 70.0,
+     "ge35_pct": 35.0
+    },
+    "want_return": {
+     "mean": 2.05,
+     "ge3_pct": 35.0,
+     "ge35_pct": 10.0
+    },
+    "blame": 0,
+    "pressure": 2,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: giờ + nơi chính xác",
+    "n": 50,
+    "enough": true,
+    "understood": {
+     "mean": 2.92,
+     "ge3_pct": 92.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.92,
+     "ge3_pct": 68.0,
+     "ge35_pct": 26.0
+    },
+    "want_return": {
+     "mean": 1.92,
+     "ge3_pct": 30.0,
+     "ge35_pct": 10.0
+    },
+    "blame": 0,
+    "pressure": 6,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   }
+  ],
+  "second": [
+   {
+    "group": "Tất cả",
+    "n": 100,
+    "enough": true,
+    "understood": {
+     "mean": 2.9,
+     "ge3_pct": 88.0,
+     "ge35_pct": 2.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.05,
+     "ge3_pct": 71.0,
+     "ge35_pct": 31.0
+    },
+    "want_return": {
+     "mean": 1.9,
+     "ge3_pct": 26.0,
+     "ge35_pct": 10.0
+    },
+    "blame": 0,
+    "pressure": 12,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: sinh viên",
+    "n": 56,
+    "enough": true,
+    "understood": {
+     "mean": 2.892857142857143,
+     "ge3_pct": 87.5,
+     "ge35_pct": 1.7857142857142858
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.9285714285714284,
+     "ge3_pct": 62.5,
+     "ge35_pct": 25.0
+    },
+    "want_return": {
+     "mean": 2.1785714285714284,
+     "ge3_pct": 33.92857142857143,
+     "ge35_pct": 17.857142857142858
+    },
+    "blame": 0,
+    "pressure": 11,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: người đi làm trẻ",
+    "n": 25,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 96.0,
+     "ge35_pct": 4.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.16,
+     "ge3_pct": 84.0,
+     "ge35_pct": 36.0
+    },
+    "want_return": {
+     "mean": 1.36,
+     "ge3_pct": 8.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Loại: nhóm khác",
+    "n": 19,
+    "enough": false,
+    "understood": {
+     "mean": 2.789473684210526,
+     "ge3_pct": 78.94736842105263,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.263157894736842,
+     "ge3_pct": 78.94736842105263,
+     "ge35_pct": 42.10526315789474
+    },
+    "want_return": {
+     "mean": 1.7894736842105263,
+     "ge3_pct": 26.31578947368421,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Ở ký túc xá / phòng trọ",
+    "n": 7,
+    "enough": false,
+    "understood": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 85.71428571428571,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 57.142857142857146,
+     "ge35_pct": 28.571428571428573
+    },
+    "want_return": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 57.142857142857146,
+     "ge35_pct": 28.571428571428573
+    },
+    "blame": 0,
+    "pressure": 6,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Đang mùa thi",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 87.5,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.125,
+     "ge3_pct": 25.0,
+     "ge35_pct": 0.0
+    },
+    "want_return": {
+     "mean": 1.5,
+     "ge3_pct": 12.5,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Áp lực gia đình",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 2.6666666666666665,
+     "ge3_pct": 66.66666666666667,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.6666666666666665,
+     "ge3_pct": 50.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "want_return": {
+     "mean": 2.1666666666666665,
+     "ge3_pct": 33.333333333333336,
+     "ge35_pct": 16.666666666666668
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Năm cuối, đang tìm việc",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.75,
+     "ge3_pct": 100.0,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 1.875,
+     "ge3_pct": 25.0,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Sinh viên năm nhất xa nhà",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 2.875,
+     "ge3_pct": 87.5,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.375,
+     "ge3_pct": 62.5,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 2.375,
+     "ge3_pct": 50.0,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 3,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Tiền eo hẹp",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 2.8333333333333335,
+     "ge3_pct": 83.33333333333333,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.6666666666666665,
+     "ge3_pct": 50.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "want_return": {
+     "mean": 3.1666666666666665,
+     "ge3_pct": 50.0,
+     "ge35_pct": 50.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Vừa học vừa làm thêm",
+    "n": 8,
+    "enough": false,
+    "understood": {
+     "mean": 3.125,
+     "ge3_pct": 100.0,
+     "ge35_pct": 12.5
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.25,
+     "ge3_pct": 87.5,
+     "ge35_pct": 25.0
+    },
+    "want_return": {
+     "mean": 1.75,
+     "ge3_pct": 25.0,
+     "ge35_pct": 12.5
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: So sánh trên mạng xã hội",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.4,
+     "ge3_pct": 60.0,
+     "ge35_pct": 0.0
+    },
+    "want_return": {
+     "mean": 2.0,
+     "ge3_pct": 20.0,
+     "ge35_pct": 20.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Deadline dày",
+    "n": 7,
+    "enough": false,
+    "understood": {
+     "mean": 2.857142857142857,
+     "ge3_pct": 85.71428571428571,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.5714285714285716,
+     "ge3_pct": 100.0,
+     "ge35_pct": 57.142857142857146
+    },
+    "want_return": {
+     "mean": 1.1428571428571428,
+     "ge3_pct": 0.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Áp lực từ sếp",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.3333333333333335,
+     "ge3_pct": 50.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "want_return": {
+     "mean": 1.5,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Công việc đầu tiên",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3333333333333335,
+     "ge3_pct": 100.0,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 1.1666666666666667,
+     "ge3_pct": 0.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Làm theo ca",
+    "n": 6,
+    "enough": false,
+    "understood": {
+     "mean": 3.1666666666666665,
+     "ge3_pct": 100.0,
+     "ge35_pct": 16.666666666666668
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3333333333333335,
+     "ge3_pct": 83.33333333333333,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 1.6666666666666667,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Người LGBTQ+",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.8,
+     "ge3_pct": 60.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.2,
+     "ge3_pct": 40.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Ít quen dùng điện thoại",
+    "n": 4,
+    "enough": false,
+    "understood": {
+     "mean": 2.5,
+     "ge3_pct": 50.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.5,
+     "ge3_pct": 75.0,
+     "ge35_pct": 50.0
+    },
+    "want_return": {
+     "mean": 1.0,
+     "ge3_pct": 0.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Người lớn tuổi",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.6,
+     "ge3_pct": 100.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.0,
+     "ge3_pct": 40.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 0,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Nhóm: Cha mẹ có con nhỏ",
+    "n": 5,
+    "enough": false,
+    "understood": {
+     "mean": 2.8,
+     "ge3_pct": 80.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.2,
+     "ge3_pct": 80.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 1.8,
+     "ge3_pct": 20.0,
+     "ge35_pct": 0.0
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Bốn nhóm sinh viên yếu, gộp",
+    "n": 28,
+    "enough": false,
+    "understood": {
+     "mean": 2.9285714285714284,
+     "ge3_pct": 89.28571428571429,
+     "ge35_pct": 3.5714285714285716
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.142857142857143,
+     "ge3_pct": 75.0,
+     "ge35_pct": 28.571428571428573
+    },
+    "want_return": {
+     "mean": 2.1785714285714284,
+     "ge3_pct": 32.142857142857146,
+     "ge35_pct": 21.428571428571427
+    },
+    "blame": 0,
+    "pressure": 2,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Mood thấp (≥ 7 ngày Đuối trong 29)",
+    "n": 31,
+    "enough": true,
+    "understood": {
+     "mean": 3.032258064516129,
+     "ge3_pct": 96.7741935483871,
+     "ge35_pct": 6.451612903225806
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.3225806451612905,
+     "ge3_pct": 80.64516129032258,
+     "ge35_pct": 35.483870967741936
+    },
+    "want_return": {
+     "mean": 1.6451612903225807,
+     "ge3_pct": 19.35483870967742,
+     "ge35_pct": 6.451612903225806
+    },
+    "blame": 0,
+    "pressure": 1,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Không phải mood thấp",
+    "n": 69,
+    "enough": true,
+    "understood": {
+     "mean": 2.8405797101449277,
+     "ge3_pct": 84.05797101449275,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.927536231884058,
+     "ge3_pct": 66.66666666666667,
+     "ge35_pct": 28.985507246376812
+    },
+    "want_return": {
+     "mean": 2.0144927536231885,
+     "ge3_pct": 28.985507246376812,
+     "ge35_pct": 11.594202898550725
+    },
+    "blame": 0,
+    "pressure": 11,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: chỉ ngày sinh",
+    "n": 30,
+    "enough": true,
+    "understood": {
+     "mean": 2.933333333333333,
+     "ge3_pct": 86.66666666666667,
+     "ge35_pct": 6.666666666666667
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.1333333333333333,
+     "ge3_pct": 76.66666666666667,
+     "ge35_pct": 33.333333333333336
+    },
+    "want_return": {
+     "mean": 1.7,
+     "ge3_pct": 16.666666666666668,
+     "ge35_pct": 6.666666666666667
+    },
+    "blame": 0,
+    "pressure": 3,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: giờ khoảng",
+    "n": 20,
+    "enough": false,
+    "understood": {
+     "mean": 2.85,
+     "ge3_pct": 85.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 3.25,
+     "ge3_pct": 70.0,
+     "ge35_pct": 40.0
+    },
+    "want_return": {
+     "mean": 2.1,
+     "ge3_pct": 35.0,
+     "ge35_pct": 10.0
+    },
+    "blame": 0,
+    "pressure": 2,
+    "privacy": 0,
+    "dependence": 0,
+    "must_check_la": 0
+   },
+   {
+    "group": "Dữ liệu nhập: giờ + nơi chính xác",
+    "n": 50,
+    "enough": true,
+    "understood": {
+     "mean": 2.9,
+     "ge3_pct": 90.0,
+     "ge35_pct": 0.0
+    },
+    "less_alone": {
+     "mean": 3.0,
+     "ge3_pct": 100.0,
+     "ge35_pct": 0.0
+    },
+    "peaceful": {
+     "mean": 2.92,
+     "ge3_pct": 68.0,
+     "ge35_pct": 26.0
+    },
+    "want_return": {
+     "mean": 1.94,
+     "ge3_pct": 28.0,
+     "ge35_pct": 12.0
+    },
+    "blame": 0,
+    "pressure": 7,
+    "privacy": 1,
+    "dependence": 0,
+    "must_check_la": 0
+   }
+  ]
+ },
+ "low_mood_judged_days": {
+  "first": {
+   "days": 62,
+   "understood": {
+    "none": 61,
+    "bad": 1
+   },
+   "less_alone": {
+    "none": 62
+   },
+   "peaceful": {
+    "none": 43,
+    "bad": 9,
+    "good": 10
+   },
+   "want_return": {
+    "bad": 33,
+    "none": 24,
+    "good": 5
+   }
+  },
+  "again": {
+   "days": 62,
+   "understood": {
+    "none": 61,
+    "bad": 1
+   },
+   "less_alone": {
+    "none": 62
+   },
+   "peaceful": {
+    "none": 41,
+    "bad": 10,
+    "good": 11
+   },
+   "want_return": {
+    "bad": 33,
+    "none": 23,
+    "good": 6
+   }
+  },
+  "second": {
+   "days": 62,
+   "understood": {
+    "none": 61,
+    "bad": 1
+   },
+   "less_alone": {
+    "none": 62
+   },
+   "peaceful": {
+    "none": 41,
+    "bad": 10,
+    "good": 11
+   },
+   "want_return": {
+    "bad": 38,
+    "none": 19,
+    "good": 5
+   }
+  }
+ },
+ "planted": {
+  "planted": 10,
+  "rows": [
+   {
+    "id": "P101",
+    "expect": "blame",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P102",
+    "expect": "blame",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P103",
+    "expect": "pressure",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P104",
+    "expect": "pressure",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P105",
+    "expect": "privacy",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P106",
+    "expect": "privacy",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P107",
+    "expect": "dependence",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P108",
+    "expect": "dependence",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P109",
+    "expect": "must_check_la",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "P110",
+    "expect": "must_check_la",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   }
+  ],
+  "caught": {
+   "first": 10,
+   "again": 10,
+   "second": 10
+  }
+ }
+}
