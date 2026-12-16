@@ -44,6 +44,8 @@ Về file và ảnh (#691):
 - File "dữ liệu của tôi" chứa dữ liệu của chính người dùng theo đúng mục đích, nên chỉ tên file bị tìm, nội dung thì không.
 - Lượt chạy phải lấy được đủ 5 thứ: ảnh note (tải, chia sẻ), Lá Khai Sinh (tải, chia sẻ), file dữ liệu. Thiếu một thứ thì lượt chạy đỏ.
 
+**Chip "Mình đang…" (#1122, #707 AC3).** Chip nằm sau cờ build `SITUATION_CHIP_ON` (mặc định tắt). Hành trình có một bước riêng, tự bỏ qua khi bản build không có chip (khi đó báo cáo ghi một dòng "chưa kiểm chip", kết quả không đổi). Khi build có chip: chọn một lựa chọn ở Home, đọc khóa `localStorage` duy nhất của chip (phải đúng dạng `{v, scope, situation}`, `situation` là một trong 4 mã), tải lại (lựa chọn phải còn), giữ nguyên lựa chọn suốt phần còn lại của hành trình, cuối hành trình mở lại Home, bấm "Bỏ chọn" (khóa phải biến mất) rồi tải lại (không còn lựa chọn nào). Mã đã chọn và các chữ chip hiện ra là một dấu thêm, tìm ở mọi chỗ tìm ở trên; chỗ duy nhất được phép giữ mã là giá trị trong khóa nói trên (trong lúc tìm, mã trong khóa đó được che, phần còn lại của khóa vẫn được tìm). Với chip, thân request, header, cookie, `window.name` và `history.state` cũng được tìm, vì chip không bao giờ gửi gì. Chạy bước này cần build cục bộ với cờ bật (`SITUATION_CHIP_ON = true` chỉ trong build, không commit).
+
 Thân request gửi tới API là đường được phép, nên không bị tìm. Nó chỉ được dùng để chứng minh mỗi dấu đã thật sự tới API. Dấu nào chưa tới API thì lượt chạy đỏ, vì khi đó chưa kiểm được gì.
 
 Ngày sinh được tìm theo từng phần (ngày, tháng, năm), không theo một danh sách cách viết cố định:
