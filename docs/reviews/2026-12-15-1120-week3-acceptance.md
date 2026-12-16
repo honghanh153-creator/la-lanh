@@ -1,6 +1,6 @@
 # #1120 Tuần 3: nghiệm thu output thật (15.12.2026)
 
-Đây là **mô phỏng và kiểm máy**, không phải người dùng thật. Kết luận: **chưa đạt, #1120 giữ OPEN**. Chỉ có một mốc đo được bằng máy (200 cặp tuần–ngày) và nó đạt. Mọi mốc cần điểm chấm hoặc tỉ lệ mở đều **chưa đo**, vì chưa có đường đo thật cho chúng (lý do ở từng mục).
+Đây là **mô phỏng và kiểm máy**, không phải người dùng thật. Kết luận: **chưa đạt, #1120 giữ OPEN**. Chỉ có một mốc đo được bằng máy (200 cặp tuần–ngày) và nó đạt, kèm một điều kiện: so với Daily phục vụ, 0 mâu thuẫn C4 chỉ đúng khi cắt hậu tố renderer của Daily; cách so này chờ root xác nhận (xem cập nhật 15.12 chiều). Mọi mốc cần điểm chấm hoặc tỉ lệ mở đều **chưa đo**, vì chưa có đường đo thật cho chúng (lý do ở từng mục).
 
 ## Điều kiện chạy (AC1, AC5)
 
@@ -20,9 +20,9 @@
 | Người mở chấm ≥ 3,5 | Không đo. Cần giám khảo AI (không dùng trong việc này) hoặc người thật | **Chưa đo** |
 | Mở tab Tuần ≥ 25% | Không đo. Mô phỏng người giả chưa có tab Tuần; thêm mô hình mở sẽ là luật tự đặt, không phải output thật. Tab sau cờ `week_note_enabled`=OFF nên chưa có người thật nào thấy | **Chưa đo** |
 
-**Cập nhật 15.12 chiều (SHA `6fa2659794cb`, collab/integration sau khi gộp #1160):** #1160 đã merge và có `apps/api/scripts/week_matrix_served.py`, so cùng 200 cặp với đường Daily thật được phục vụ (`ReadingApplicationService.project(DAILY_NOTE)`). Chạy lại qua `scripts/collab-test-guard.mjs`: 225 cặp xét, 225 có Daily phục vụ, **200 cặp đạt tính, 0 mâu thuẫn (C1–C6 đều 0)**, 5 đơn vị thiếu dữ kiện không tính, `reference_matrix_all_checks_pass` true. Số máy: `qa/personas/runs/week3-1120-2026-12-15/week_matrix_served-6fa2659794cb.json`. Lệnh: `uv run --directory apps/api python -m scripts.week_matrix_served --sha 6fa2659794cb --out ...`. Bảng trên vẫn là số của SHA `1a45bcccdd0f` (đường planner); câu "chưa so với Daily phục vụ" của bản đầu đã **lỗi thời**. Không bật cờ, không DB thật (kho đọc trong bộ nhớ). Không có chặn thống kê (`not_covered` trong tệp).
+**Cập nhật 15.12 chiều (SHA `6fa2659794cb`, collab/integration sau khi gộp #1160):** #1160 đã merge và có `apps/api/scripts/week_matrix_served.py`, so cùng 200 cặp với đường Daily thật được phục vụ (`ReadingApplicationService.project(DAILY_NOTE)`). Chạy lại qua `scripts/collab-test-guard.mjs`: 225 cặp xét, 225 có Daily phục vụ, **200 cặp đạt tính, 0 mâu thuẫn (C1–C6 đều 0) khi so renderer theo phiên bản gốc** (script cắt hậu tố kho nội dung Daily, hàm `renderer_base`), 5 đơn vị thiếu dữ kiện không tính, `reference_matrix_all_checks_pass` true. **Điều kiện:** nếu so nguyên chuỗi renderer thì C4 đỏ ở 225/225 cặp (`c4_pairs_if_renderer_compared_verbatim`: 225, dòng 73 của tệp số máy). Matrix §6 (`docs/foundation/la-lanh-week-day-consistency-matrix.md`) ghi việc chọn cách so chờ root xác nhận, nên "0 C4" **không phải** kết luận đã chốt rằng tuần và Daily tương thích đủ phiên bản. Số máy: `qa/personas/runs/week3-1120-2026-12-15/week_matrix_served-6fa2659794cb.json`. Lệnh: `uv run --directory apps/api python -m scripts.week_matrix_served --sha 6fa2659794cb --out ...`. Bảng trên vẫn là số của SHA `1a45bcccdd0f` (đường planner); câu "chưa so với Daily phục vụ" của bản đầu đã **lỗi thời**. Không bật cờ, không DB thật (kho đọc trong bộ nhớ). Không có chặn thống kê (`not_covered` trong tệp).
 
-Giới hạn còn lại của 200 cặp: cặp ban đầu lấy từ các hàm lập kế hoạch Daily dùng; nội dung tuần `week-content-v1-pending` và catalog `week-catalog-v0-pending` còn chờ duyệt; đổi phiên bản chỉ là một chuỗi giả; không có chặn số thống kê.
+Giới hạn còn lại của 200 cặp: cách so renderer ở trên chưa được root xác nhận (hậu quả: 0 C4 là có điều kiện, 225 nếu so nguyên chuỗi). Script hiện tại (sau #1227, 16.12) trả mã thoát 0 chỉ khi đủ ba cổng `exit_gates`: 0 cặp mâu thuẫn, ≥ 200 cặp `ready` đã phục vụ và đạt, ma trận tham chiếu xanh. Số 225 cặp so nguyên chuỗi chỉ được in ra, không phải một cổng, nên mã thoát 0 không chứng minh C4 sạch theo cách so nguyên chuỗi. Cặp ban đầu lấy từ các hàm lập kế hoạch Daily dùng; nội dung tuần `week-content-v1-pending` và catalog `week-catalog-v0-pending` còn chờ duyệt; đổi phiên bản chỉ là một chuỗi giả; không có chặn số thống kê.
 
 ## AC2, Không có giờ sinh
 
@@ -63,13 +63,15 @@ Ba bước gặp / mở / làm hết: cả ba chưa có số cho các tính năn
 ## Cổng (AGENTS.md)
 
 - Tài liệu/hợp đồng: đối chiếu Plan §Tuần 3 và §Cách đo, issue #1120 AC1–AC5. Không đổi API, migration hay copy người dùng.
+- Plan mức M có so phương án: [comment RECEIVED trên #1120](https://github.com/honghanh153-creator/la-lanh/issues/1120#issuecomment-7716714256), đăng 14.12 22:57 UTC, trước khi mở PR #1196 (22:59 UTC). Plan so hai phương án: thêm mô hình tab Tuần vào mô phỏng (loại) và chỉ chạy máy trên output thật (chọn). Body của #1196 không dẫn link này; link được bổ sung ở fix-forward #1210.
 - Bảo mật: chỉ chạy tại máy, không endpoint, không token, không log dữ liệu cá nhân mới.
 - Riêng tư: chỉ dùng hồ sơ giả; không thu hay suy thêm dữ liệu; Apple/Google/privacy policy không đổi.
 
 ## Việc còn mở (để #1120 giữ OPEN)
 
-1. Tuần: cần đường đo mở tab và điểm chấm (người thật hoặc giám khảo được cho phép); đường Daily thật đã so (200/200, xem cập nhật ở AC2); chờ duyệt nội dung tuần (`week-content-v1-pending`).
+1. Tuần: cần đường đo mở tab và điểm chấm (người thật hoặc giám khảo được cho phép); đường Daily thật đã so (200/200 khi so renderer theo phiên bản gốc, xem cập nhật ở AC2); chờ duyệt nội dung tuần (`week-content-v1-pending`).
 2. Không giờ sinh: #1140 đã merge nhưng hai câu lý do còn pending và ẩn; chờ duyệt copy và #1152 (fallback); cần lượt chấm trước/sau cùng cohort.
 3. Làm ca: duyệt nốt 13 dòng pending để có bó đủ 3 phần rồi mới chấm. Áp lực từ sếp: chữ đã phục vụ theo tình huống; cần lượt người giả đếm đúng nhóm nhận bó trước khi đo.
 4. Cả bốn nhóm: chưa nhóm nào có ≥ 30 người giả thực tới tính năng.
-5. Mô phỏng không thay người thật và không thay quyền release.
+5. C4 với Daily phục vụ: root xác nhận cách so renderer (phiên bản gốc hay nguyên chuỗi, matrix §6). Tới lúc đó "0 C4" chỉ là kết quả có điều kiện; nếu chọn nguyên chuỗi, 225/225 cặp đang đỏ và cần xử lý hậu tố Daily trước khi báo đạt.
+6. Mô phỏng không thay người thật và không thay quyền release.
