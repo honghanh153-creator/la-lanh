@@ -134,10 +134,6 @@ class PostgresMoneyDataEraser:
     ) -> tuple[list[UUID], set[UUID]]:
         """Projections (and the plans behind them) that belong to one of ``generations``."""
 
-        try:
-            ring = MoneyKeyRing.parse(self._money_keys)
-        except MoneyKeyRingError:
-            raise MoneyKeepUnprovable from None
         rows = (
             await session.execute(
                 select(
@@ -149,6 +145,14 @@ class PostgresMoneyDataEraser:
                 ).where(ReadingProjectionRow.guest_id == guest_id, keyed_lens_projection())
             )
         ).all()
+        if not rows:
+            # Nothing carries a keyed identity, so there is nothing to prove and no key is needed.
+            return [], set()
+        try:
+            ring = MoneyKeyRing.parse(self._money_keys)
+        except MoneyKeyRingError:
+            # Rows exist but cannot be proven without a key: fail closed, delete nothing.
+            raise MoneyKeepUnprovable from None
         kept: list[UUID] = []
         revisions: set[UUID] = set()
         for projection_id, profile_id, lens_variant, active, available in rows:

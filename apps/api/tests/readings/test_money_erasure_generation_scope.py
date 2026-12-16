@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.domains.money_consent.postgres import PostgresMoneyConsentRepository
-from app.domains.readings.money_erasure import PostgresMoneyDataEraser
+from app.domains.readings.money_erasure import MoneyKeepUnprovable, PostgresMoneyDataEraser
 from tests.readings.test_money_consent_wiring import (
     CONSENT_PATH,
     _accept,
@@ -125,3 +125,47 @@ def test_a_generation_that_cannot_be_proven_blocks_the_cleanup_and_keeps_both(
     assert client.delete(CONSENT_PATH, headers=headers).status_code == 204
     assert _money_rows(client)["plans"] == []  # E2 withdrawn too: nothing is live, all goes
     assert _all(client)["reading_plans"] >= 1  # the ordinary Daily reading stays
+
+
+class _Rows:
+    def __init__(self, rows: list[Any]) -> None:
+        self._rows = rows
+
+    def all(self) -> list[Any]:
+        return self._rows
+
+
+class _RecordingSession:
+    """Answers the one keyed-projection select and records every statement it is given."""
+
+    def __init__(self, rows: list[Any]) -> None:
+        self._rows = rows
+        self.statements: list[Any] = []
+
+    async def execute(self, statement: Any) -> _Rows:
+        self.statements.append(statement)
+        return _Rows(self._rows)
+
+
+def test_no_keyed_rows_need_no_key_ring_to_prove_nothing() -> None:
+    """A live generation but no keyed row: nothing to prove, so no key ring is needed."""
+
+    eraser = PostgresMoneyDataEraser(None, None)  # type: ignore[arg-type]
+    session = _RecordingSession([])
+    kept = asyncio.run(
+        eraser._proven_rows(session, UUID(int=1), frozenset({UUID(int=2)}))  # type: ignore[arg-type]
+    )
+    assert kept == ([], set())
+    assert len(session.statements) == 1
+
+
+def test_keyed_rows_without_a_key_ring_fail_closed_and_delete_nothing() -> None:
+    row = (UUID(int=3), UUID(int=4), "keyed-variant", None, None)
+    eraser = PostgresMoneyDataEraser(None, None)  # type: ignore[arg-type]
+    session = _RecordingSession([row])
+    with pytest.raises(MoneyKeepUnprovable):
+        asyncio.run(
+            eraser.erase(session, UUID(int=1), frozenset({UUID(int=2)}))  # type: ignore[arg-type]
+        )
+    # Only the keyed-projection select ran: no delete statement was issued.
+    assert len(session.statements) == 1
