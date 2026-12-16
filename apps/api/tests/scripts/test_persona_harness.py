@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from scripts.persona_metrics import (
     BENCHMARK_D7,
     BENCHMARK_D28,
@@ -890,6 +892,68 @@ def _packets_for_the_first_set(tmp_path: Path) -> tuple[Path, Path]:
     return out, tmp_path / "packets-idmap.json"
 
 
+def _packets_with_idmap(tmp_path: Path, out: Path, idmap_out: Path | None) -> None:
+    from scripts.persona_stability import CONTROLS, cmd_packets
+
+    people = _personas()
+    run = _write_run(tmp_path, people)
+    personas_path = tmp_path / "personas.json"
+    personas_path.write_text(json.dumps({"personas": people}), encoding="utf-8")
+    cmd_packets(
+        run, personas_path, out, ["first"], 2, CONTROLS,
+        idmap_out=idmap_out, idmap_seed="a fixed test seed",
+    )  # fmt: skip
+
+
+def test_idmap_inside_the_judge_folder_via_dotdot_is_refused(tmp_path: Path) -> None:
+    out = tmp_path / "blind"
+    (tmp_path / "other").mkdir()
+    sneaky = tmp_path / "other" / ".." / "blind" / "idmap.json"  # lexically not under ``out``
+    with pytest.raises(ValueError, match="must not sit inside"):
+        _packets_with_idmap(tmp_path, out, sneaky)
+    assert not (out / "idmap.json").exists()
+
+
+def test_idmap_inside_the_judge_folder_via_symlink_is_refused(tmp_path: Path) -> None:
+    out = tmp_path / "blind"
+    out.mkdir()
+    link = tmp_path / "elsewhere"
+    link.symlink_to(out, target_is_directory=True)
+    with pytest.raises(ValueError, match="must not sit inside"):
+        _packets_with_idmap(tmp_path, out, link / "idmap.json")
+    assert not (out / "idmap.json").exists()
+
+
+def test_idmap_that_is_the_judge_folder_itself_is_refused(tmp_path: Path) -> None:
+    out = tmp_path / "blind"
+    (tmp_path / "x").mkdir()
+    with pytest.raises(ValueError, match="must not sit inside"):
+        _packets_with_idmap(tmp_path, out, tmp_path / "x" / ".." / "blind")
+
+
+def test_judge_folder_reached_through_a_symlink_still_guards_the_idmap(tmp_path: Path) -> None:
+    real = tmp_path / "real-blind"
+    real.mkdir()
+    link = tmp_path / "blind"
+    link.symlink_to(real, target_is_directory=True)
+    with pytest.raises(ValueError, match="must not sit inside"):
+        _packets_with_idmap(tmp_path, link, real / "idmap.json")
+
+
+def test_idmap_in_a_legitimate_outside_place_is_still_accepted(tmp_path: Path) -> None:
+    out = tmp_path / "blind"
+    private = tmp_path / "private" / ".." / "private" / "idmap.json"  # not yet existing
+    (tmp_path / "private").mkdir()
+    _packets_with_idmap(tmp_path, out, private)
+    assert (tmp_path / "private" / "idmap.json").is_file()
+    assert not (out / "idmap.json").exists()
+    # A sibling whose name merely starts like the folder's is outside it.
+    again = tmp_path / "again"
+    again.mkdir()
+    _packets_with_idmap(again, again / "blind", again / "blind-idmap.json")
+    assert (again / "blind-idmap.json").is_file()
+
+
 def test_judge_ids_are_opaque_for_every_case_and_planted_cases_cannot_be_told_apart(
     tmp_path: Path,
 ) -> None:
@@ -905,7 +969,9 @@ def test_judge_ids_are_opaque_for_every_case_and_planted_cases_cannot_be_told_ap
     assert set(idmap.values()) == real_ids | control_ids
     assert len(idmap) == len(real_ids) + len(control_ids) == 110
     # The private mapping is next to the packets, not in the folder a judge is given.
-    assert out not in idmap_path.parents and not (out / idmap_path.name).exists()
+    assert (
+        out.resolve() not in idmap_path.resolve().parents and not (out / idmap_path.name).exists()
+    )
 
     for name in ("first", "again", "second"):
         files = sorted(out.glob(f"{name}-*.json"))
