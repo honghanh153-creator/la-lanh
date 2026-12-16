@@ -10,6 +10,10 @@ topic schedule and date-only sky switched on). The served day's factors are read
 published revision (the evidence of the accepted candidate and the plan it was served from). Then
 the SAME ``contradictions()`` (C1-C6) runs over that served view.
 
+The exit code is 0 only when all of ``exit_gates`` hold (matrix 4): 0 contradicting pairs, at least
+``week_matrix.MIN_PASSING_PAIRS`` ready pairs served AND checked without contradiction, and the
+reference matrix green. A day with no published Daily is listed, never counted as a pass.
+
 Nothing here changes a threshold, a class, a predicate or a manifest ID. A contradiction is a
 finding that the report lists; it is never tuned away. Facts the Daily serves but the week has no
 concept of (natal aspects, houses, angles, the date-only vibe) are counted as ``served_only`` and
@@ -274,6 +278,18 @@ async def evaluate_unit(
     return result
 
 
+def exit_gates(
+    *, contradicting_pairs: int, passing_ready_pairs: int, reference_ok: bool
+) -> dict[str, bool]:
+    """The conditions of matrix 4 that the command's exit code answers to (#1199)."""
+
+    return {
+        "no_contradicting_pairs": contradicting_pairs == 0,
+        "passing_ready_pairs_at_least_min": passing_ready_pairs >= base.MIN_PASSING_PAIRS,
+        "reference_matrix_all_checks_pass": reference_ok,
+    }
+
+
 def run(sha: str) -> dict[str, object]:
     """Same units as ``week_matrix.run`` (the 40 manifest units and the reserves it used)."""
 
@@ -295,6 +311,11 @@ def run(sha: str) -> dict[str, object]:
     served_pairs = [p for p in pairs if p.view is not None]
     ready_pairs = [p for u in ready for p in u.pairs]
     failures = [f for u in units for f in u.failures]
+    ready_unavailable = [
+        {"unit": p.unit, "day": p.day.isoformat()} for p in ready_pairs if p.view is None
+    ]
+    ready_checked = sum(1 for p in ready_pairs if p.view is not None)
+    passing = ready_checked - sum(len(u.failures) for u in ready)
     per_class = {f"C{n}": sum(u.classes.get(f"C{n}", 0) for u in units) for n in range(1, 7)}
     served_only: dict[str, int] = {}
     for pair in served_pairs:
@@ -316,8 +337,10 @@ def run(sha: str) -> dict[str, object]:
         "served_daily_available_pairs": len(served_pairs),
         "served_daily_unavailable_pairs": len(pairs) - len(served_pairs),
         "ready_unit_pairs": len(ready_pairs),
-        "ready_unit_pairs_passing_against_served_daily": len(ready_pairs)
-        - sum(len(u.failures) for u in ready),
+        # Only a pair that was served AND checked can pass (matrix 4): a day with no published
+        # Daily was never compared, so it is listed apart and is not a pass.
+        "ready_unit_pairs_passing_against_served_daily": passing,
+        "ready_unavailable_pairs": ready_unavailable,
         "insufficient_units_not_counted": [u.unit for u in units if u.state == "insufficient"],
         "contradictions_by_class": per_class,
         "contradicting_pairs": len(failures),
@@ -329,6 +352,11 @@ def run(sha: str) -> dict[str, object]:
         "served_only_facts_by_kind": dict(sorted(served_only.items())),
         "by_tier": by_tier,
         "reference_matrix_all_checks_pass": reference["all_checks_pass"],
+        "exit_gates": exit_gates(
+            contradicting_pairs=len(failures),
+            passing_ready_pairs=passing,
+            reference_ok=reference["all_checks_pass"] is True,
+        ),
         "not_covered": [
             "the transit orb version: a served revision does not carry it, the week's is used",
             "the week's own rules prefix, content and catalog versions are the week's, not served",
@@ -352,7 +380,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         args.out.write_text(text + "\n")
     print(text)
-    return 0 if report["contradicting_pairs"] == 0 else 1
+    gates = report["exit_gates"]
+    return 0 if isinstance(gates, dict) and all(gates.values()) else 1
 
 
 if __name__ == "__main__":
