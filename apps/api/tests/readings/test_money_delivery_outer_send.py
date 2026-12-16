@@ -127,6 +127,8 @@ class _Outer:
         self.resume = asyncio.Event()
         self.finished = asyncio.Event()
         self.fail_at_last = False
+        self.pause_at_prose = False  # hold the first NON-EMPTY body message instead
+        self.at_prose = asyncio.Event()
         self._served = False
 
     async def receive(self) -> Message:
@@ -137,6 +139,17 @@ class _Outer:
         return {"type": "http.disconnect"}
 
     async def send(self, message: Message) -> None:
+        if self.pause_at_prose and message["type"] == "http.response.body" and message.get("body"):
+            self._events.append("outer-prose-offered")
+            self.at_prose.set()
+            try:
+                await self.resume.wait()
+            except asyncio.CancelledError:
+                self._events.append("outer-send-cancelled")
+                raise
+            self._events.append("outer-prose-sent")
+            self.sent.append(message)
+            return
         if message["type"] == "http.response.body" and not message.get("more_body", False):
             self._events.append("outer-last-message-offered")
             self.at_last_message.set()
@@ -289,6 +302,37 @@ def test_a_stalled_outer_send_is_cut_at_the_time_limit(
 
     _run(client, work)
     assert events.index("release") < events.index("withdrawn")
+
+
+def test_prose_pending_at_the_outer_send_never_leaves_after_a_withdrawal(
+    world: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review auto-4 on #1127 (P1): past the time limit only the response's own wait was cut, so
+    the hold was released while the outer send still held a NON-EMPTY body message; once the
+    withdrawal had completed and the server resumed, the prose still left. The outer send must be
+    cancelled and have ended before the hold is released, and the prose must never leave."""
+
+    client, headers = world
+    _with_money(client, headers)
+    monkeypatch.setattr(money_delivery, "SEND_LIMIT_SECONDS", 0.3)
+    consent, events, outer, scope = _arm(client, headers)
+    outer.pause_at_prose = True
+
+    async def work() -> None:
+        app_call = asyncio.create_task(_serve(client, scope, outer))
+        await asyncio.wait_for(outer.at_prose.wait(), 10)
+        withdrawal = asyncio.create_task(consent.withdraw_when_free())
+        await asyncio.wait_for(withdrawal, 10)  # past the limit, the hold is let go
+        outer.resume.set()  # the server comes back after the withdrawal
+        await asyncio.wait_for(asyncio.gather(app_call, return_exceptions=True), 10)
+        outer.finished.set()
+
+    _run(client, work)
+    assert _note(STORY) not in outer.text(), "prose left after the withdrawal"
+    assert "outer-prose-sent" not in events, events
+    assert (
+        events.index("outer-send-cancelled") < events.index("release") < events.index("withdrawn")
+    )
 
 
 def test_the_final_send_layer_is_the_outermost_one() -> None:

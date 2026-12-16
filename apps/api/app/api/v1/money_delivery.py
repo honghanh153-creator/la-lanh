@@ -13,7 +13,8 @@ the app's own middleware buffers the body, so the end of the response's own send
 the response is not sent at all.
 
 The send has a time limit so a stalled client cannot hold a withdrawal for long; past it the
-response is cancelled (the connection is dropped), which is the "cancel pending responses" side.
+response is cancelled and so is the send at the outermost layer, which is awaited before the hold
+is released (review auto-4 on #1127), so no pending body message leaves after a withdrawal.
 Bytes that already reached the client cannot be recalled; that limit is documented, not hidden.
 Nothing is logged here.
 
@@ -45,10 +46,23 @@ SEND_LIMIT_SECONDS = 15.0
 _RELEASING: set["asyncio.Task[None]"] = set()
 
 
-async def _release(stack: AsyncExitStack) -> None:
-    """Close the hold to the end, whatever happens to the caller meanwhile."""
+async def _release(stack: AsyncExitStack, final_send: FinalSend | None) -> None:
+    """Close the hold to the end, whatever happens to the caller meanwhile.
 
-    task = asyncio.ensure_future(stack.aclose())
+    First the outer send is stopped and awaited (review auto-4 on #1127): a body message still
+    pending there must not leave once the hold is gone and a withdrawal can complete. A send that
+    already finished is untouched. ``final_send`` is ``None`` when no prose was handed over (the
+    refusal carries none and must be left to finish).
+    """
+
+    async def finish() -> None:
+        try:
+            if final_send is not None:
+                await final_send.abort()
+        finally:
+            await stack.aclose()
+
+    task = asyncio.ensure_future(finish())
     _RELEASING.add(task)
     task.add_done_callback(_RELEASING.discard)
     await asyncio.shield(task)
@@ -81,17 +95,21 @@ class MoneyDeliveryResponse(JSONResponse):
             raise RuntimeError("money delivery needs the outermost FinalSendMiddleware")
         stack = AsyncExitStack()
         live = await stack.enter_async_context(hold_money_generation(self._consent, self._guest_id))
+        prose_pending = False
         try:
             target: Response = (
                 self if live == self._generation else self._refused  # fail closed on any doubt
             )
             async with asyncio.timeout(SEND_LIMIT_SECONDS):
                 if target is self:
+                    final_send.arm()  # from here every message can be cancelled at the outer send
+                    prose_pending = True
                     await JSONResponse.__call__(self, scope, receive, send)
                     # Returning from the send above only means the middleware inside the app took
                     # the body. Keep the hold until the last byte was handed to the server.
                     await final_send.wait()
+                    prose_pending = False  # the last byte left: nothing is pending
                 else:
                     await target(scope, receive, send)
         finally:
-            await _release(stack)
+            await _release(stack, final_send if prose_pending else None)
