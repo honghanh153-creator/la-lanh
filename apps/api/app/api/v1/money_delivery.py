@@ -16,10 +16,17 @@ The send has a time limit so a stalled client cannot hold a withdrawal for long;
 response is cancelled (the connection is dropped), which is the "cancel pending responses" side.
 Bytes that already reached the client cannot be recalled; that limit is documented, not hidden.
 Nothing is logged here.
+
+The hold is released even when the response is cancelled. A client that goes away makes the app's
+middleware cancel this response while it leaves the hold; a release cut in half by that
+cancellation drops the database connection mid-way and leaves its close pending (on CI it kept the
+whole test run from ending, #1127). The release therefore runs as its own task that the
+cancellation cannot reach.
 """
 
 import asyncio
 from collections.abc import Mapping
+from contextlib import AsyncExitStack
 from typing import Any
 from uuid import UUID
 
@@ -33,6 +40,18 @@ __all__ = ["SEND_LIMIT_SECONDS", "MoneyDeliveryResponse", "hold_money_generation
 
 # Longest a hand-over may hold the owner lock (seconds). A normal response takes milliseconds.
 SEND_LIMIT_SECONDS = 15.0
+
+# Releases in progress: the event loop keeps only weak references to tasks.
+_RELEASING: set["asyncio.Task[None]"] = set()
+
+
+async def _release(stack: AsyncExitStack) -> None:
+    """Close the hold to the end, whatever happens to the caller meanwhile."""
+
+    task = asyncio.ensure_future(stack.aclose())
+    _RELEASING.add(task)
+    task.add_done_callback(_RELEASING.discard)
+    await asyncio.shield(task)
 
 
 class MoneyDeliveryResponse(JSONResponse):
@@ -60,7 +79,9 @@ class MoneyDeliveryResponse(JSONResponse):
             # Without the outermost layer nothing says when the bytes left: fail closed, before
             # the hold is taken and before any byte of the body is sent.
             raise RuntimeError("money delivery needs the outermost FinalSendMiddleware")
-        async with hold_money_generation(self._consent, self._guest_id) as live:
+        stack = AsyncExitStack()
+        live = await stack.enter_async_context(hold_money_generation(self._consent, self._guest_id))
+        try:
             target: Response = (
                 self if live == self._generation else self._refused  # fail closed on any doubt
             )
@@ -72,3 +93,5 @@ class MoneyDeliveryResponse(JSONResponse):
                     await final_send.wait()
                 else:
                     await target(scope, receive, send)
+        finally:
+            await _release(stack)

@@ -50,6 +50,7 @@ class _LockedConsent:
         self._holders = 0
         self._changed = asyncio.Condition()
         self.withdrawn = False
+        self.release_takes = 0.0  # the database release is an await too (rollback, close)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._real, name)
@@ -68,10 +69,19 @@ class _LockedConsent:
             try:
                 yield generation
             finally:
-                async with self._changed:
-                    self._holders -= 1
-                    self._events.append("release")
-                    self._changed.notify_all()
+                try:
+                    await asyncio.sleep(self.release_takes)
+                except asyncio.CancelledError:
+                    self._events.append("release-interrupted")  # a half-done database release
+                    raise
+                finally:
+                    await self._free()
+
+    async def _free(self) -> None:
+        async with self._changed:
+            self._holders -= 1
+            self._events.append("release")
+            self._changed.notify_all()
 
     async def withdraw_when_free(self) -> None:
         async with self._changed:
@@ -228,6 +238,34 @@ def test_an_outer_send_that_fails_releases_the_hold(world: Client) -> None:
 
     _run(client, work)
     assert "outer-send-failed" in events and "withdrawn" in events
+
+
+def test_a_response_cancelled_by_a_gone_client_still_finishes_releasing_the_hold(
+    world: Client,
+) -> None:
+    """The app's middleware cancels the response when the outer send fails. That cancellation must
+    not cut the release of the hold in half: a database connection dropped mid-release keeps its
+    close pending, which on CI kept the whole test run from ending (#1127, run 49763508538)."""
+
+    client, headers = world
+    _with_money(client, headers)
+    consent, events, outer, scope = _arm(client, headers)
+    consent.release_takes = 0.05
+    outer.fail_at_last = True
+
+    async def work() -> None:
+        app_call = asyncio.create_task(_serve(client, scope, outer))
+        await asyncio.wait_for(outer.at_last_message.wait(), 10)
+        withdrawal = asyncio.create_task(consent.withdraw_when_free())
+        outer.resume.set()
+        await asyncio.wait_for(asyncio.gather(app_call, return_exceptions=True), 10)
+        outer.finished.set()
+        await asyncio.wait_for(withdrawal, 10)  # the release ran to its end
+
+    _run(client, work)
+    assert "outer-send-failed" in events
+    assert "release-interrupted" not in events, events
+    assert events.index("release") < events.index("withdrawn")
 
 
 def test_a_stalled_outer_send_is_cut_at_the_time_limit(
