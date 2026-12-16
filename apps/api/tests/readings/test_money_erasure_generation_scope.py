@@ -24,6 +24,7 @@ from tests.readings.test_money_consent_wiring import (
     _generations,
     _money,
 )
+from tests.readings.test_money_lens_storage import _money as _money_story
 from tests.readings.test_money_lens_storage import _money_rows, _state
 from tests.readings.test_money_withdraw_erasure import _all, _base, _registry, on  # noqa: F401
 
@@ -169,3 +170,46 @@ def test_keyed_rows_without_a_key_ring_fail_closed_and_delete_nothing() -> None:
         )
     # Only the keyed-projection select ran: no delete statement was issued.
     assert len(session.statements) == 1
+
+
+SECOND_STORY = "month_end_shortfall"
+
+
+def test_cleanup_keeps_every_story_of_the_live_generation_not_only_the_pointed_one(
+    on: Client,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review auto-3 on #1127: E2 asks two different stories before the cleanup resumes. Both
+    plans share one projection whose pointer sits on the first revision; the second plan is not
+    pointed to by anything and must still survive, and both stories must replay unchanged."""
+
+    client, headers, _db = on
+    _accept(client, headers)
+    assert _money(client, headers).status_code == 200  # E1: one story, to be erased
+    assert len(_money_rows(client)["plans"]) == 1
+
+    seen: list[Any] = []
+    original = PostgresMoneyConsentRepository._cleanup
+
+    def second_generation_two_stories() -> None:
+        _accept(client, headers)
+        first = _money(client, headers)
+        second = _money_story(client, headers, SECOND_STORY)
+        assert first.status_code == 200 and second.status_code == 200, (first.text, second.text)
+        seen.extend([first.json(), second.json()])
+
+    async def cleanup(self: Any, eraser: Any, guest_id: UUID) -> None:
+        if not seen:
+            await asyncio.to_thread(second_generation_two_stories)
+        await original(self, eraser, guest_id)
+
+    monkeypatch.setattr(PostgresMoneyConsentRepository, "_cleanup", cleanup)
+    assert client.delete(CONSENT_PATH, headers=headers).status_code == 204
+
+    assert len(seen) == 2 and seen[0] != seen[1]
+    rows = _money_rows(client)
+    # E1's plan is gone; both E2 plans, their revisions and the one shared projection stay.
+    assert (len(rows["plans"]), len(rows["revisions"]), len(rows["projections"])) == (2, 2, 1)
+    assert _money(client, headers).json() == seen[0]
+    assert _money_story(client, headers, SECOND_STORY).json() == seen[1]
+    assert len(_money_rows(client)["plans"]) == 2  # replays, not new readings

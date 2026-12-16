@@ -16,6 +16,10 @@ proven to belong to one of them stays, by recomputing its keyed lens identity
 (a dropped key) is not kept, and without a usable key ring nothing can be proven, so the cleanup
 refuses (the caller reports it as pending) instead of deleting ``E2`` or leaving ``E1`` behind.
 
+A plan stays when one of its revisions re-derives (``stored_money_is_authentic``, the export's
+rule) to a live generation and a kept projection, not only when a projection points at it: one
+generation can hold several stories under one projection (review auto-3 on #1127).
+
 A money row is recognised without any HMAC key: the plan holds ``background_lens = money`` in
 its encrypted payload, and a money projection is the only one whose lens identity is neither
 empty nor one of the fixed unkeyed identities.
@@ -29,8 +33,19 @@ from sqlalchemy import ColumnElement, and_, delete, select
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domains.readings.models import BackgroundLens, canonical_lens_variant
-from app.domains.readings.money_lens import MoneyKeyRing, MoneyKeyRingError
+from app.domains.readings.models import (
+    BackgroundLens,
+    ReadingProjectionRecord,
+    canonical_lens_variant,
+)
+from app.domains.readings.money_lens import (
+    MoneyKeyRing,
+    MoneyKeyRingError,
+    stored_money_is_authentic,
+)
+from app.domains.readings.postgres import _plan_record as plan_record
+from app.domains.readings.postgres import _projection_record as projection_record
+from app.domains.readings.postgres import _revision_record as revision_record
 from app.domains.readings.tables import (
     ReadingPlanRow,
     ReadingProjectionRow,
@@ -173,7 +188,79 @@ class PostgresMoneyDataEraser:
                     )
                 )
             )
+        # A projection points at only one or two revisions, but one live generation can hold many
+        # plans under it (a second story of the same day shares the projection). Those are kept
+        # when they prove they belong to a live generation (review auto-3 on #1127).
+        plans.update(await self._authentic_plans(session, guest_id, ring, generations, kept))
         return kept, plans
+
+    async def _authentic_plans(
+        self,
+        session: AsyncSession,
+        guest_id: UUID,
+        ring: MoneyKeyRing,
+        generations: frozenset[UUID],
+        kept_projections: list[UUID],
+    ) -> set[UUID]:
+        """Money plans of the owner with a revision that re-derives, under a kept key, to a live
+        generation and one of its kept projections (the rule the export applies, one plan at a
+        time, whatever the projection pointers say). A plan that cannot be proven is absent."""
+
+        projection_rows = await session.scalars(
+            select(ReadingProjectionRow).where(
+                ReadingProjectionRow.guest_id == guest_id,
+                ReadingProjectionRow.id.in_(kept_projections),
+            )
+        )
+        by_profile: dict[UUID, list[ReadingProjectionRecord]] = {}
+        for projection_row in projection_rows:
+            by_profile.setdefault(projection_row.profile_id, []).append(
+                projection_record(projection_row)
+            )
+        found: set[UUID] = set()
+        last: UUID | None = None
+        while True:
+            page = (
+                select(ReadingPlanRow)
+                .where(ReadingPlanRow.guest_id == guest_id)
+                .order_by(ReadingPlanRow.id)
+                .limit(_PAGE)
+            )
+            if last is not None:
+                page = page.where(ReadingPlanRow.id > last)
+            plan_rows = list(await session.scalars(page))
+            if not plan_rows:
+                return found
+            for plan_row in plan_rows:
+                last = plan_row.id
+                projections = by_profile.get(plan_row.profile_id)
+                if projections is None:
+                    continue
+                plan = plan_record(plan_row, self._envelope)
+                if plan.plan.background_lens is not BackgroundLens.MONEY:
+                    continue
+                revision_rows = await session.scalars(
+                    select(ReadingRevisionRow).where(
+                        ReadingRevisionRow.guest_id == guest_id,
+                        ReadingRevisionRow.plan_id == plan_row.id,
+                    )
+                )
+                for revision_row in revision_rows:
+                    revision = revision_record(revision_row, self._envelope)
+                    if any(
+                        stored_money_is_authentic(
+                            ring,
+                            owner=guest_id,
+                            generation=generation,
+                            projection=projection,
+                            plan=plan,
+                            revision=revision,
+                        )
+                        for projection in projections
+                        for generation in generations
+                    ):
+                        found.add(plan_row.id)
+                        break
 
     async def _money_plan_ids(self, session: AsyncSession, guest_id: UUID) -> list[UUID]:
         found: list[UUID] = []

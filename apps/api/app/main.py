@@ -79,6 +79,7 @@ from app.infrastructure.log_redaction import install_log_redaction
 from app.middleware.admission import AdmissionControlMiddleware
 from app.middleware.body_limit import BodyLimitMiddleware
 from app.middleware.correlation import CorrelationIdMiddleware
+from app.middleware.final_send import FinalSendMiddleware
 from app.observability.metrics import MetricsMiddleware, metrics_response
 
 
@@ -467,6 +468,8 @@ def create_app(
         methods=["GET"],
         include_in_schema=False,
     )
+    # Last added = outermost: it must stay the last middleware added (see final_send.py).
+    application.add_middleware(FinalSendMiddleware)
     return application
 
 
