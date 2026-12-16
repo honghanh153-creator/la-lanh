@@ -1212,7 +1212,11 @@ def cmd_packets(
     judge_id = make_judge_ids([p["persona"] for p in [*packets, *planted]], idmap_seed)
     check_judge_ids(judge_id)
     idmap_path = idmap_out or default_idmap_path(out)
-    if out in idmap_path.parents:
+    # Compare real locations, not typed text: ``..``, symlinks, relative vs absolute and a file
+    # that does not exist yet must not let the mapping end up in the judge's folder.
+    real_out = out.resolve()
+    real_idmap = idmap_path.resolve()
+    if real_idmap == real_out or real_out in real_idmap.parents:
         raise ValueError("The id mapping must not sit inside the folder judges are given.")
     out.mkdir(parents=True, exist_ok=True)
     for name in passes:
