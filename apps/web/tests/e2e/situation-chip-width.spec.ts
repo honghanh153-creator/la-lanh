@@ -340,7 +340,8 @@ test.describe("with the flag on in a throwaway build", () => {
       // Inspected after EVERY selection, while the value is chosen, not only after it is cleared (#1171).
       expect(surfacesWithMarks(await readKept(page)), `surfaces while "${label}" is chosen`).toEqual([]);
       // #707: remembered on the device as the closed id only, tied to the session, nothing else.
-      await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered on the device").not.toBe("");
+      // Wait for THIS choice, not just any earlier one: from the second option on the key is already set.
+      await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered on the device").toContain(LABEL_IDS[label]);
       const record = JSON.parse((await readKept(page)).situationKey) as Record<string, unknown>;
       expect(Object.keys(record).sort(), "only version, scope and the closed id").toEqual(["scope", "situation", "v"]);
       expect(record.situation).toBe(LABEL_IDS[label]);
