@@ -356,6 +356,9 @@ test.describe("with the flag on in a throwaway build", () => {
 
     // After a reload the chip is back to nothing chosen and the page still holds no value.
     await group.getByRole("button", { name: LABELS[1] }).click();
+    // The device write is asynchronous (Web Lock, then localStorage): wait for it before the reload, as above.
+    await expect.poll(async () => (await readKept(page)).situationKey, "the choice is remembered before the reload").not.toBe("");
+    expect((JSON.parse((await readKept(page)).situationKey) as { situation?: unknown }).situation, "the closed id of the chosen option").toBe(LABEL_IDS[LABELS[1]]);
     await page.reload();
     await expect(group).toBeVisible();
     // #707: the choice is still there after the reload, and still nowhere but the one device key.
