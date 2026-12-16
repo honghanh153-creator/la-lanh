@@ -5,11 +5,13 @@ from app.domains.money_consent.service import (
     MoneyConsentService,
     MoneyConsentStatus,
     MoneyConsentUnavailable,
+    MoneyErasurePending,
 )
 
 __all__ = [
     "MoneyConsentService",
     "MoneyConsentStatus",
     "MoneyConsentUnavailable",
+    "MoneyErasurePending",
     "PostgresMoneyConsentRepository",
 ]

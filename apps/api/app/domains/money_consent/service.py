@@ -6,6 +6,8 @@ version. The client never names a generation; it can only name the version it wa
 that must equal the configured one.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
@@ -21,12 +23,27 @@ class MoneyConsentUnavailable(GuestDomainError):
     status_code = 503
 
 
+class MoneyErasurePending(GuestDomainError):
+    """The consent is ended and blocks every read and write, but deleting the data failed.
+
+    Fixed code, no detail: nothing about the cause or the data goes into the answer. The same
+    withdrawal can be asked again; it runs the deletion again (#709 section 6.6).
+    """
+
+    code = "MONEY_ERASURE_PENDING"
+    status_code = 503
+
+
 class MoneyConsentStore(Protocol):
     async def accept(self, guest_id: UUID, version: str, now: datetime) -> UUID: ...
 
     async def current(self, guest_id: UUID, version: str, now: datetime) -> UUID | None: ...
 
     async def withdraw(self, guest_id: UUID, now: datetime) -> int: ...
+
+    def hold(
+        self, guest_id: UUID, version: str, now: datetime
+    ) -> AbstractAsyncContextManager[UUID | None]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,3 +91,14 @@ class MoneyConsentService:
         if not self._enabled or self._version is None:
             return None
         return await self._store.current(guest_id, self._version, datetime.now(UTC))
+
+    @asynccontextmanager
+    async def hold_generation(self, guest_id: UUID) -> AsyncIterator[UUID | None]:
+        """The live generation with a withdrawal held off until the block ends (see
+        ``hold_money_generation``). ``None`` when the switch is off or nothing is live."""
+
+        if not self._enabled or self._version is None:
+            yield None
+            return
+        async with self._store.hold(guest_id, self._version, datetime.now(UTC)) as generation:
+            yield generation
