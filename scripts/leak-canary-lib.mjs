@@ -464,3 +464,35 @@ export function reportLines({ surfaces, findings, missing, missingFiles: noFiles
   lines.push(red ? "Kết quả: ĐỎ" : "Kết quả: đạt (các ca \"chưa kiểm\" không tính là đạt)");
   return lines;
 }
+
+// #1229 (finding of PR #1215): evidence a page holds is gone as soon as the page is left or reloaded
+// (a full navigation replaces the entry and its history.state; a reload re-reads and may repair or
+// drop a record). The runner therefore reads state BEFORE it leaves a page and BEFORE it reloads, and
+// these two helpers keep that order in one place so a test can pin it.
+
+// window.name and history.state: state a page can leave behind besides storage (#1122 AC1). Runs inside
+// the page through page.evaluate, so it uses nothing outside its own body; `env` is a stand-in in tests.
+export function pageStateOf(env = globalThis) {
+  return [`window.name ${env.name}`, `history.state ${JSON.stringify(env.history?.state ?? null)}`];
+}
+
+// Sample the page that is about to be left, then leave it. A failed sample is reported to `onFail`
+// and never hides the navigation.
+export async function sampleThenLeave({ sample, leave, onFail = () => {} }) {
+  try {
+    await sample();
+  } catch {
+    onFail();
+  }
+  return leave();
+}
+
+// One state change of the chip (choose, clear) in the only safe order: do it, wait until it has
+// settled (a timeout is a problem by name, never swallowed), read storage and page state while the
+// page is still the one that did it, and only then reload.
+export async function settleInspectReload({ act, settled, inspect, reload, onTimeout }) {
+  await act();
+  if (!(await settled())) onTimeout();
+  await inspect();
+  await reload();
+}
