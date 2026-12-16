@@ -2,7 +2,7 @@
 
 Ngày đọc: 12.12.2026. Người viết: Claude (line C, kế hoạch 7 tuần). Dữ liệu trong gói là dữ liệu giả. Gói này **không bật gì**: cờ `SITUATION_CHIP_ON` vẫn `false`, chip chưa nằm trong bản phát hành nào (`origin/main` `8d682aab` không có thư mục `home/situation`).
 
-**Cập nhật 15.12.2026 (#707).** Gói này viết khi chip chỉ nằm trong RAM của trang. Từ #707 (owner "ab2", 18.11), khi cờ bật chip còn được nhớ trên máy giữa các lần mở (một khóa `localStorage` chỉ giữ mã lựa chọn, gắn phiên, xóa qua đường xóa chung). Mọi câu "chip không lưu gì, lưu 0, không có gì để dọn" bên dưới đúng cho thời điểm 12–13.12 và **không còn đúng cho bản có #707**; mô tả hiện hành nằm ở mục "Situation chip delta" của `docs/legal/store-privacy-data-map.md`. Hai bằng chứng e2e ở mục 2 (storage không đổi khi chọn chip) cần chạy lại và sửa kỳ vọng trước khi bật cờ. Bản nháp câu privacy mới: `docs/content/2026-12-15-situation-chip-device-memory-privacy-draft.md`.
+**Cập nhật 15.12.2026 (#707).** Gói này viết khi chip chỉ nằm trong RAM của trang. Từ #707 (owner "ab2", 18.11), khi cờ bật chip còn được nhớ trên máy giữa các lần mở (một khóa `localStorage` chỉ giữ mã lựa chọn, gắn phiên, xóa qua đường xóa chung). Mọi câu "chip không lưu gì, lưu 0, không có gì để dọn" bên dưới đúng cho thời điểm 12–13.12 và **không còn đúng cho bản có #707**; mô tả hiện hành nằm ở mục "Situation chip delta" của `docs/legal/store-privacy-data-map.md` và ở **mục 8 của gói này (ghim hiện hành, 15.12 tối, line A)**. Hai bằng chứng e2e ở mục 2 đã được #1205 sửa kỳ vọng và chạy lại (8 passed); máy kiểm đầy đủ #690 đã chạy với chip bật (mục 8.3). Bản nháp câu privacy mới: `docs/content/2026-12-15-situation-chip-device-memory-privacy-draft.md`.
 
 Đầu vào tái dùng, không viết lại: PR #1080 (chip, cờ tắt), PR #1085 (bằng chứng trình duyệt 360/390, ảnh ở `docs/reviews/2026-12-06-situation-chip-706/`), việc #1084 (nợ tài liệu, đã xử lý ở #1085).
 
@@ -10,7 +10,7 @@ Ngày đọc: 12.12.2026. Người viết: Claude (line C, kế hoạch 7 tuần
 
 | Phần | Trạng thái |
 |---|---|
-| Chip không rời máy (request, header, log, URL, storage, Cache, IndexedDB, báo lỗi) khi cờ bật cục bộ | **Có bằng chứng hiện hành** (mục 2) |
+| Chip không rời máy (request, header, log, URL, storage, Cache, IndexedDB, báo lỗi) khi cờ bật cục bộ | **Có bằng chứng hiện hành** (mục 2 cho 12.12; mục 8.3 cho bản có #1205: máy kiểm đầy đủ #690 xanh với chip bật) |
 | 360/390 px, 44 px, focus, bàn phím; 320 px với chữ 200% | **Có bằng chứng hiện hành** (mục 2) |
 | Chữ 6 nhãn và 24 câu chuyện | Codex đã duyệt trong registry (mục 4); không phải chữ privacy |
 | Chữ thông báo/privacy đi kèm chip | **Chưa được duyệt.** Có bản nháp đề xuất ở mục 4.2, trạng thái pending, chờ owner theo R2 |
@@ -42,7 +42,7 @@ DoD của #1122: chứng cứ và phần chờ owner đã tách ở bảng trên
 
 Digest (12 ký tự đầu) của 6 nhãn: legend `a79db990510b`, job_search `41afca735d4b`, study_and_work `f389bf67cd02`, money_tight `3b80b48138d1`, family_pressure `defd57c48fa0`, clear `7d977bec7677`. 24 câu chuyện ghi digest từng dòng trong `apps/api/app/domains/content/copy_registry.json` (id `daily.bundle.<nhóm>.<số>.{headline,scene,action}`); `situations.test.ts` giữ câu trong code bằng câu trong registry.
 
-**Cách quay lại.** Chip không lưu gì nên không có dữ liệu cần dọn. Trước khi bật: không có gì để quay lại. Sau khi owner cho bật (một PR đổi `flag.ts` thành `true`, rồi một lần phát hành web): quay lại = PR đảo cờ về `false` rồi phát hành lại, hoặc đưa lại bản phát hành trước trong `docs/operations/lich-su-phat-hanh.md` (bản weekly 04.12 `8d682aabd435` không có chip). Người dùng đang mở trang thấy chip tới khi tải lại; chọn của họ chỉ nằm trong RAM của trang nên mất khi tải lại. Không có tài khoản, bảng hay file nào cần xoá. Quay lại cũng là một lần phát hành, nên cần owner theo R2 loại 2.
+**Cách quay lại.** *(Đoạn này đúng cho bản 12–13.12, khi chip chưa lưu gì. Từ #1205 chip nhớ một mã trên máy: cách quay lại hiện hành ở mục 8.5.)* Chip không lưu gì nên không có dữ liệu cần dọn. Trước khi bật: không có gì để quay lại. Sau khi owner cho bật (một PR đổi `flag.ts` thành `true`, rồi một lần phát hành web): quay lại = PR đảo cờ về `false` rồi phát hành lại, hoặc đưa lại bản phát hành trước trong `docs/operations/lich-su-phat-hanh.md` (bản weekly 04.12 `8d682aabd435` không có chip). Người dùng đang mở trang thấy chip tới khi tải lại; chọn của họ chỉ nằm trong RAM của trang nên mất khi tải lại. Không có tài khoản, bảng hay file nào cần xoá. Quay lại cũng là một lần phát hành, nên cần owner theo R2 loại 2.
 
 ## 2. AC1: đối chiếu head hiện tại với biên nhận #1080/#1085
 
@@ -56,7 +56,7 @@ Digest (12 ký tự đầu) của 6 nhãn: legend `a79db990510b`, job_search `41
 | `copy_registry.json` | Có nhiều lô chữ mới và nhiều lần trả về `pending` (`eda7ae47`, `496e9159`…). 30 mục của chip không bị đổi: ở `#1080` là `pending`, từ 2026-12-08 là `approved` bởi Codex, digest ở mục 1 |
 | `web/src` tổng | 3 file test đổi, 0 file chạy lúc dùng (`git diff --stat bd0815e6 HEAD -- apps/web/src`) |
 
-Kết luận: code chạy lúc dùng của chip không có delta so với bằng chứng #1080/#1085. Không chạy lại máy kiểm đầy đủ #690 (`scripts/leak-canary.mjs`): hành trình của nó không đi qua chip vì cờ tắt trong bản build thật, và đổi nó để vào chip là đổi công cụ dùng chung, ngoài vùng của việc này.
+Kết luận: code chạy lúc dùng của chip không có delta so với bằng chứng #1080/#1085. Không chạy lại máy kiểm đầy đủ #690 (`scripts/leak-canary.mjs`) ở thời điểm đó: hành trình của nó không đi qua chip vì cờ tắt trong bản build thật. *(Đã đổi 15.12 tối: máy kiểm có bước chip tùy chọn và đã chạy với chip bật, xem mục 8.3.)*
 
 ### 2.2 Chỗ hở thật và cách lấp
 
@@ -146,7 +146,7 @@ Có cần câu thông báo không là chuyện của owner. Căn cứ để owne
 
 ## 6. AC4: đối soát privacy, cửa hàng, data map (không trùng #1084)
 
-Kiểm kê dữ liệu của chip: thu thập 0, suy ra 0, gửi 0, lưu 0 (chỉ state của component, mất khi tải lại), cache 0, log 0, chia sẻ 0, xuất 0, SDK bên thứ ba 0. Giá trị chọn (một trong 4 hoàn cảnh) không bao giờ rời trang. Không dùng dữ liệu sinh, tâm trạng hay mã định danh.
+Kiểm kê dữ liệu của chip *(bản 12–13.12; từ #1205 "lưu" là một mã đóng trên máy, kiểm kê hiện hành ở mục 8.2)*: thu thập 0, suy ra 0, gửi 0, lưu 0 (chỉ state của component, mất khi tải lại), cache 0, log 0, chia sẻ 0, xuất 0, SDK bên thứ ba 0. Giá trị chọn (một trong 4 hoàn cảnh) không bao giờ rời trang. Không dùng dữ liệu sinh, tâm trạng hay mã định danh.
 
 Nguồn đã mở trong lần này (12.12.2026):
 
@@ -162,7 +162,7 @@ Nguồn đã mở trong lần này (12.12.2026):
 | Apple App Privacy / Google Data Safety | Không thêm dữ liệu khai báo | Không đổi; xét lại nếu chip gửi hay lưu gì |
 | Trang `/privacy` trong app | Không nhắc chip | Chờ owner theo R2 (mục 4) |
 | Chính sách quyền riêng tư (docs/legal) | Không nhắc chip | Cùng việc trên |
-| `docs/operations/leak-canary-runbook.md` | Không có hàng cho chip; hành trình canary không đi qua chip | Ca mới ở mục 2 là bằng chứng thay thế cho tới khi owner bật cờ; không sửa runbook ở đây |
+| `docs/operations/leak-canary-runbook.md` | *(12.12: không có hàng cho chip.)* Từ 15.12 tối có đoạn "Chip Mình đang…" và bước chip tùy chọn trong hành trình | Mục 8.3 |
 | US-03 | AC22, AC23, AC30 xem mục 3 | Không đổi |
 
 ## 7. Việc còn lại và chủ sở hữu
@@ -177,3 +177,77 @@ Nguồn đã mở trong lần này (12.12.2026):
 | Bằng chứng native (MASVS/MASTG) cho chip | Trước khi bật trên app native | Chưa có biên nhận |
 
 AC/DoD chưa hoàn tất của #1122: AC3 (thiếu biên nhận owner cho thông báo/privacy và lệnh bật, đúng thiết kế: cờ OFF; có bản nháp pending ở mục 4.2) và phần duyệt chữ của "Đang đi học" trong AC2 (nội dung nháp đã có, chưa duyệt, chưa vào code; phần "mỗi lựa chọn nhận chữ nào" của AC2 đã có test). AC4 hoàn tất cho gói ghim, đối soát và data map; còn bằng chứng native trước khi bật trên app native. Mục 2.1 trên vẫn đúng ở head này.
+
+*(Dòng trên là trạng thái 13.12. Trạng thái hiện hành, sau #1205, nằm ở mục 8.7.)*
+
+## 8. Cập nhật hiện hành sau #1205 (15.12.2026 tối, line A)
+
+Mục này thay các câu "chip không lưu gì" ở mục 1, 2.1, 6 và ở đoạn "Cách quay lại" của mục 1. Người viết: Claude (subagent, line A). Dữ liệu chỉ là dữ liệu giả. Gói vẫn **không bật gì**.
+
+### 8.1 Ghim code, chữ, cờ (AC4)
+
+| Mục | Giá trị |
+|---|---|
+| Base | `collab/integration` `9318d0838b9769bc7c25989a440272d56a1aa8ca` ("chip 'Mình đang…' được nhớ trên máy, sau cờ tắt", #1205, hợp nhất 15.12.2026). PR này chỉ thêm `scripts/leak-canary*.mjs`, runbook và gói này; không chạm `apps/` (`git diff 9318d083 -- apps/` rỗng) |
+| Code chip | `apps/web/src/features/home/situation/*` và `apps/web/src/shared/storage/situationMemory.ts` ở head trên; commit cuối chạm chúng là `5f06b13c2aa4` |
+| Cờ | `SITUATION_CHIP_ON = false` ở `situation/flag.ts`, hằng số lúc build. Bản build ở mục 8.3 bật cờ chỉ cục bộ, không commit; `git diff` của PR không đổi `flag.ts` |
+| `copy_registry.json` | 30 mục chip (6 nhãn trừ `in_school`, 24 dòng chuyện) `approved` bởi Codex 2026-12-08. **Chưa duyệt:** `web.chip.situation.in_school` (pending, không có trong code); trong nhóm `daily.bundle.*.14` của bản nháp "Đang đi học": `perfect-before-start.14.headline` và `too-many-open-loops.14.headline` pending, `.scene`/`.action` đã `approved`; `daily.{headline,scene}.too-many-open-loops.14`, `daily.{headline,scene}.perfect-before-start.14`, `daily.action.too-many-open-loops.14` pending (đọc từ registry ở head trên; không dòng nào được nối vào lựa chọn hay code, vì code chỉ có 4 lựa chọn). Không có mục `privacy.*` cho chip: hai câu thông báo/privacy chỉ là bản nháp pending trong `docs/content/2026-12-15-situation-chip-device-memory-privacy-draft.md`, người duyệt chưa có |
+| API / DB | Không đổi |
+
+### 8.2 Delta của #1205 so với gói 12–13.12 (kiểm kê hiện hành)
+
+Chip thu thập và lưu **một mã đóng** trên máy (bốn mã `job_search`, `study_and_work`, `money_tight`, `family_pressure`), chỉ khi cờ bật, người dùng tự chọn, không suy diễn. Bảng đầy đủ: mục "Situation chip delta" của `docs/legal/store-privacy-data-map.md`; quyết định: `docs/decisions/2026-12-15-chip-hoan-canh-nho-tren-may.md`.
+
+- Trí nhớ trên máy: khóa `localStorage` `la-lanh-situation-chip-v1` = `{ v: 1, scope, situation }` (`scope` là mã phiên hiện tại; không nhãn, giờ, id tài khoản); khóa đếm `la-lanh-situation-chip-clears-v1` chỉ là một số, ngăn tab mở trước lúc xóa ghi lại. Cờ tắt thì không đọc, không ghi.
+- Đường xóa: "Bỏ chọn" hoặc bấm lại lựa chọn đang chọn; `clearPersonalDataOnDevice` (xóa hồ sơ, đăng xuất, đổi phiên; chạy cả khi cờ tắt); xóa lịch sử ở Hồ sơ (báo lỗi nếu máy từ chối). Bản ghi của phiên khác bị bỏ qua; giá trị lạ bị bỏ và xóa.
+- Cross-tab: tab đang mở theo dõi sự kiện `storage` của hai khóa, nên xóa ở tab khác làm trống tab này; rào đếm xóa và Web Lock chặn tab cũ ghi lại sau khi xóa.
+- Gửi đi: không. Không request, header, log, báo lỗi, URL, tiêu đề, chia sẻ, ảnh, export. Không SDK. Apple App Privacy / Google Data Safety: không đổi trên cách đọc "dữ liệu chỉ xử lý trên máy" (mục 6; nguồn mở 12.12 và 15.12 theo PR #1205).
+
+### 8.3 Biên nhận máy kiểm không lộ (#690) với chip bật (AC1 của #1122, AC3 của #707)
+
+Việc thêm vào máy kiểm (đổi công cụ, không đổi runtime): `scripts/leak-canary.mjs` có một bước chip **tùy chọn**. Bản build không có chip (cờ tắt) bỏ qua bước, in một dòng "chưa kiểm chip", kết quả và mã thoát giữ như cũ. Bản có chip: chọn lựa chọn thứ ba ở Home (`money_tight`), đọc khóa duy nhất (phải đúng dạng `{v, scope, situation}`, mã trong bốn mã), tải lại (lựa chọn còn), giữ nguyên suốt hành trình (ghi chú, Tarot, lớp an toàn, Radar, ảnh note và Lá Khai Sinh tải và chia sẻ, file dữ liệu), cuối hành trình mở lại Home (vẫn còn), "Bỏ chọn" (khóa biến mất), tải lại (không còn lựa chọn). Mã đã chọn và các chữ chip hiện ra là một dấu thêm, tìm ở cả 12 chỗ tìm của máy kiểm; chỗ duy nhất được phép giữ mã là giá trị trong khóa nói trên (mã trong khóa được che trước khi tìm, phần còn lại của khóa, như mã phiên, vẫn được tìm). Với chip, thân request, header, cookie, `window.name` và `history.state` cũng được tìm. Chi tiết: `docs/operations/leak-canary-runbook.md`.
+
+Ngày chạy: 15.12.2026, trên `collab/integration` `9318d083` cộng thay đổi máy kiểm của PR này, bản build bật cờ cục bộ (`SITUATION_CHIP_ON = true` sửa tạm trong cây làm việc, hoàn tác bằng `git checkout`, không commit). Dữ liệu giả của máy kiểm. Lệnh (qua `collab-test-guard`): `pnpm qa:build`, rồi `node scripts/leak-canary.mjs`.
+
+| Lượt | Kết quả |
+|---|---|
+| Chip bật, code #1205 nguyên vẹn | **Mã thoát 0, "Kết quả: đạt".** 12 chỗ tìm đều "đạt": nhật ký máy chủ 9 mục, URL 490, Referer 0, request ra ngoài 0, báo lỗi 7, câu trả lời lỗi 7, lịch sử 34, URL hiện tại 17, bộ nhớ trình duyệt 138, tên file 6, ảnh chia sẻ 8, PNG 2. Dòng chip: đạt (chọn, một khóa đúng dạng, tải lại còn, bỏ chọn xóa hẳn). Mã đã chọn không xuất hiện ở đâu ngoài khóa nói trên |
+| Đối chứng âm N1: tạm thêm vào `SituationChip` một lần ghi mã vào `sessionStorage` | **Mã thoát 1, ĐỎ**: "bộ nhớ trình duyệt ... thấy dấu: situation-chip" |
+| Đối chứng âm N2: tạm thêm một request cùng origin có mã trong query | **Mã thoát 1, ĐỎ**: "đường mạng ... thấy dấu: situation-chip" và dòng chip "chip-in-request-header-cookie-or-page-state" |
+| Hoàn tác N1, N2 (`git checkout` hai file), build lại cờ tắt, chạy lại (mặc định) | Mã thoát 0, "Kết quả: đạt"; 12 chỗ tìm đạt; có dòng "chưa kiểm chip (bản build này không có chip: cờ tắt)" |
+
+Test thuần của máy kiểm (`node --test scripts/leak-canary-lib.test.mjs`): 77 passed, gồm 8 ca mới cho chip (danh sách mã chip khớp code web; không chip thì dấu và báo cáo là bản mặc định; khóa đúng dạng được phép giữ mã; mã ở khóa khác, ở Cache, ở tiêu đề là phát hiện; khóa sai dạng, thiếu, còn lại sau khi xóa là lỗi chỉ ghi tên; mã phiên trong khóa vẫn được tìm; báo cáo không in giá trị).
+
+Giới hạn thật của biên nhận: một trình duyệt (Chromium, 390 px, `serviceWorkers: "block"`, nên bộ nhớ của service worker và IndexedDB không đọc; IndexedDB và `window.name`/`history.state` của chip có ở e2e `situation-chip-width.spec.ts` của #1205, 8 passed); nhật ký ở mức mặc định trên máy cục bộ; máy kiểm không đọc chữ vẽ trong điểm ảnh; một lựa chọn trong bốn (`money_tight`), ba lựa chọn còn lại chỉ có test đơn vị và e2e của #1205.
+
+### 8.4 Còn chưa kiểm
+
+- Native Capacitor: MASVS-STORAGE (sao lưu app, vị trí lưu của WebView, ảnh app-switcher) cho khóa `localStorage` của chip. **Chưa làm**; chặn việc bật trên app native.
+- Safari (WebKit) và Firefox: chưa chạy máy kiểm, e2e hay Web Locks ở đó (chỉ Chromium).
+- QC thủ công 360/390 px: kịch bản có ở PR #1205, **chưa có người chạy tay**.
+- Chữ thông báo dưới chip và câu `/privacy` về trí nhớ trên máy: **pending, chờ owner** (R2 loại 3). Chữ chưa duyệt chặn phát hành, không chặn merge.
+- Lệnh bật cờ và thứ tự bật (mục 5): **chờ owner** (R2 loại 2 và 4). Gói này không tạo biên nhận nào của owner.
+- Luật Việt Nam: dùng kết quả đọc 05.12.2026 trong data map; không đọc lại ở lượt này.
+- Nợ tài liệu #1084 (việc mở, về #1080): giữ ở #1084, gói này không lặp lại.
+- Dọn chủ động bản ghi còn lại trên máy khi tắt cờ sau khi đã bật: chưa kiểm có cần (mục 8.5).
+
+### 8.5 Cách quay lại (hiện hành)
+
+- Hôm nay (cờ tắt): không ghi gì, không có gì để hoàn tác.
+- Sau khi owner cho bật rồi cần tắt: PR đảo `SITUATION_CHIP_ON` về `false` rồi phát hành lại (R2 loại 2), hoặc đưa lại bản phát hành trước trong `docs/operations/lich-su-phat-hanh.md`. Khi cờ tắt chip không đọc, không ghi, nên không hiện lựa chọn cũ; đường xóa chung vẫn chạy cả khi cờ tắt, nên xóa lịch sử, xóa hồ sơ, đăng xuất, đổi phiên vẫn dọn khóa. Bản ghi của người chưa chạm đường xóa nào còn trên máy tới lần xóa đầu tiên của họ (một mã đóng, không gửi đi). Chưa kiểm có cần bước dọn chủ động khi tắt.
+- Gỡ hẳn tính năng: revert #1205; khóa còn lại vô hại.
+
+### 8.6 Cách chạy lại biên nhận
+
+Trong một worktree sạch ở head cần kiểm: sửa tạm `SITUATION_CHIP_ON = true` trong `apps/web/src/features/home/situation/flag.ts`, `node scripts/collab-test-guard.mjs -- pnpm qa:build`, `node scripts/collab-test-guard.mjs -- node scripts/leak-canary.mjs`, rồi `git checkout -- apps/web/src/features/home/situation/flag.ts`. Phải thấy dòng `đạt  chip "Mình đang…"`; thấy "chưa kiểm chip" nghĩa là build chưa bật cờ và lượt chạy **không** chứng minh gì cho chip. Chạy lại sau mỗi thay đổi `home/situation/*`, `situationMemory.ts` hoặc đường xóa chung, và trước khi owner bật cờ.
+
+### 8.7 Trạng thái AC/DoD hiện hành
+
+| Yêu cầu | Trạng thái |
+|---|---|
+| #1122 AC1 (chip không rời máy với cờ bật cục bộ; leak canary) | **Xong cho web Chromium** ở head `9318d083` (mục 8.3). Chưa: native, Safari/Firefox, QC tay |
+| #1122 AC2 (nguồn "Đang đi học") | Như mục 0 và 3.2; registry còn pending (mục 8.1) |
+| #1122 AC3 (thông báo/privacy, lệnh bật) | **Chờ owner**; cờ `false` |
+| #1122 AC4 (ghim, data map, quay lại) | **Xong** ở head `9318d083` (mục 8.1, 8.5; data map đã có mục delta từ #1205) |
+| #707 AC3 (máy kiểm không lộ xanh) | **Xong** (mục 8.3), gồm máy kiểm đầy đủ chạy với chip bật và đối chứng âm |
+| DoD #1122 | Chứng cứ hiện hành và phần chờ owner đã tách (8.3, 8.4); không đóng bằng đổi cờ |
