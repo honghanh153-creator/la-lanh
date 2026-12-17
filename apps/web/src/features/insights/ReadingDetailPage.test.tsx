@@ -314,37 +314,74 @@ describe("ReadingDetailPage", () => {
 
   // #1201: what the API really returns for a profile without a stored exact-or-approximate time AND a birthplace
   // (birth/service.py `chart_for_config` returns no chart; routes/insights.py answers `locked` with both fields).
-  // These readers never reach a ready overview, so the reason sentences cannot show for them, approved or not.
-  describe("locked overview for an unknown time or a missing birthplace (#1201)", () => {
+  // These readers never reach a ready overview. #1117 AC1: the reason sentence shows on the locked screen instead,
+  // once the registry approves it; while pending the screen is unchanged.
+  describe("locked overview for an unknown time or a missing birthplace (#1201, #1117 AC1)", () => {
     const locked = { status: "locked", required_fields: ["birth_time", "birth_place"], reading: null, bodies: [], houses_available: false, time_precision: "unknown" } as never;
     const place = { place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh" };
     const noPlace = { place_display_name: null, timezone_id: null };
     const profiles = [
-      { name: "unknown time", supplement: { birth_time_mode: "unknown", time_precision: null, approx_window: null, ...noPlace }, cta: "Thêm giờ & nơi sinh" },
-      { name: "unknown time, place saved", supplement: { birth_time_mode: "unknown", time_precision: null, approx_window: null, ...place }, cta: "Thêm giờ sinh" },
-      { name: "exact time, no birthplace", supplement: { birth_time_mode: "exact", time_precision: "exact", approx_window: null, ...noPlace }, cta: "Thêm nơi sinh" },
-      { name: "approximate time, no birthplace", supplement: { birth_time_mode: "approx_window", time_precision: "approximate", approx_window: "morning", ...noPlace }, cta: "Làm rõ giờ sinh" },
-    ];
+      { name: "unknown time", supplement: { birth_time_mode: "unknown", time_precision: null, approx_window: null, ...noPlace }, cta: "Thêm giờ & nơi sinh", reason: "notExact" },
+      { name: "unknown time, place saved", supplement: { birth_time_mode: "unknown", time_precision: null, approx_window: null, ...place }, cta: "Thêm giờ sinh", reason: "notExact" },
+      { name: "exact time, no birthplace", supplement: { birth_time_mode: "exact", time_precision: "exact", approx_window: null, ...noPlace }, cta: "Thêm nơi sinh", reason: "noPlace" },
+      { name: "approximate time, no birthplace", supplement: { birth_time_mode: "approx_window", time_precision: "approximate", approx_window: "morning", ...noPlace }, cta: "Làm rõ giờ sinh", reason: "notExact" },
+    ] as const;
+    const openLocked = async (supplement: object, cta: string) => {
+      vi.mocked(getInsightOverview).mockResolvedValue(locked);
+      vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, ...supplement } as never);
+      renderPage("/insights/overview?tradition=western");
+      expect(await screen.findByRole("heading", { name: "Hiểu mình rõ hơn, từ lá số của bạn." })).toBeInTheDocument();
+      expect(await screen.findByRole("link", { name: cta })).toHaveAttribute("href", "/birth-time");
+    };
+    const expectOptional = () => {
+      // No claim or precision framing: there is no reading. Nothing implies a time must be entered.
+      expect(screen.queryByText("Nội dung tham khảo.")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Bạn biết giờ sinh chính xác/)).not.toBeInTheDocument();
+      expect(document.body.textContent ?? "").not.toMatch(/chắc chắn|nhất định|sẽ xảy ra|phải nhập|bắt buộc|bạn phải/i);
+      expect(screen.queryByRole("button", { name: /bắt buộc|tiếp tục/i })).not.toBeInTheDocument();
+    };
 
     afterEach(() => {
       for (const reason of Object.values(PRECISION_REASONS)) reason.approved = false;
     });
 
-    it.each(profiles)("shows the recovery, an optional way forward and no claim or reason sentence for $name", async ({ supplement, cta }) => {
-      for (const reason of Object.values(PRECISION_REASONS)) reason.approved = true;
-      vi.mocked(getInsightOverview).mockResolvedValue(locked);
-      vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, ...supplement } as never);
-      renderPage("/insights/overview?tradition=western");
-
-      expect(await screen.findByRole("heading", { name: "Hiểu mình rõ hơn, từ lá số của bạn." })).toBeInTheDocument();
-      expect(await screen.findByRole("link", { name: cta })).toHaveAttribute("href", "/birth-time");
-      // No claim, no precision framing and neither reason sentence: there is no reading to explain.
-      expect(screen.queryByText("Nội dung tham khảo.")).not.toBeInTheDocument();
-      expect(screen.queryByText(/Bạn biết giờ sinh chính xác/)).not.toBeInTheDocument();
+    it.each(profiles)("shows the recovery and no reason sentence while pending for $name", async ({ supplement, cta }) => {
+      await openLocked(supplement, cta);
       expect(screen.queryByText(PRECISION_REASONS.notExact.text)).not.toBeInTheDocument();
       expect(screen.queryByText(PRECISION_REASONS.noPlace.text)).not.toBeInTheDocument();
-      expect(document.body.textContent ?? "").not.toMatch(/chắc chắn|nhất định|sẽ xảy ra|phải nhập|bắt buộc|bạn phải/i);
-      expect(screen.queryByRole("button", { name: /bắt buộc|tiếp tục/i })).not.toBeInTheDocument();
+      expect(document.querySelector(".insight-precision-note")).toBeNull();
+      expectOptional();
+    });
+
+    it.each(profiles)("shows exactly one matching reason once approved for $name", async ({ supplement, cta, reason }) => {
+      for (const item of Object.values(PRECISION_REASONS)) item.approved = true;
+      await openLocked(supplement, cta);
+      const other = reason === "noPlace" ? "notExact" : "noPlace";
+      expect(screen.getByText(PRECISION_REASONS[reason].text)).toBeInTheDocument();
+      expect(screen.queryByText(PRECISION_REASONS[other].text)).not.toBeInTheDocument();
+      expect(document.querySelectorAll(".insight-precision-note")).toHaveLength(1);
+      // The way forward stays an optional link.
+      expect(screen.getByRole("link", { name: cta })).toHaveAttribute("href", "/birth-time");
+      expectOptional();
+    });
+
+    it("says nothing when the saved birth details cannot be read, even once approved", async () => {
+      for (const item of Object.values(PRECISION_REASONS)) item.approved = true;
+      vi.mocked(getInsightOverview).mockResolvedValue(locked);
+      vi.mocked(getBirthSupplement).mockRejectedValue(new Error("offline"));
+      renderPage("/insights/overview?tradition=western");
+      expect(await screen.findByRole("button", { name: "Thử tải lại bản đọc" })).toBeInTheDocument();
+      expect(document.querySelector(".insight-precision-note")).toBeNull();
+    });
+
+    it("says nothing for a reader who has both an exact time and a place", async () => {
+      for (const item of Object.values(PRECISION_REASONS)) item.approved = true;
+      vi.mocked(getInsightOverview).mockResolvedValue(locked);
+      vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, birth_time_mode: "exact", time_precision: "exact", approx_window: null, ...place } as never);
+      renderPage("/insights/overview?tradition=western");
+      expect(await screen.findByText("Đang kiểm tra thông tin bản đọc.")).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(document.querySelector(".insight-precision-note")).toBeNull();
     });
   });
 

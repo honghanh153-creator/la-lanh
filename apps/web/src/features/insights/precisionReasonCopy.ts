@@ -24,3 +24,18 @@ export const precisionReasonText = (key: keyof typeof PRECISION_REASONS): string
   const reason = PRECISION_REASONS[key];
   return reason.approved ? reason.text : null;
 };
+
+/**
+ * Which sentence fits a reader whose overview is locked (#1117 AC1, #1201): an exact time without a saved
+ * birthplace gets "no place"; any other time (unknown or approximate) gets "not exact". Null when the saved
+ * state is not known yet, so nothing is claimed from a failed or pending lookup.
+ */
+export const lockedReasonKey = (
+  state: { birth_time_mode?: string | null; time_precision?: string | null; place_display_name?: string | null; timezone_id?: string | null } | undefined,
+): keyof typeof PRECISION_REASONS | null => {
+  if (!state) return null;
+  const hasTime = state.birth_time_mode === "exact" && state.time_precision === "exact";
+  const hasPlace = Boolean(state.place_display_name && state.timezone_id);
+  if (hasTime) return hasPlace ? null : "noPlace";
+  return "notExact";
+};
