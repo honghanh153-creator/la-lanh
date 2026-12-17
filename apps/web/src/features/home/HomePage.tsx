@@ -108,6 +108,9 @@ const moods: readonly { value: MoodValue; emoji: string; hint: string }[] = [
 const MOOD_QUESTION = "Hôm nay bạn thấy sao?";
 const isMoodValue = (value: unknown): value is MoodValue => moods.some((item) => item.value === value);
 
+/** A stored money reading: bound to the session, the chart data and the Daily note it was asked for. */
+type MoneyStored = { note: DailyNote; revision: number; generation: number; epoch: string | null; noteId: string };
+
 export function HomePage() {
   const queryClient = useQueryClient();
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
@@ -132,8 +135,12 @@ export function HomePage() {
   const [contextSheetOpen, setContextSheetOpen] = useState(false);
   // #712: the money note lives only here, in memory. Never in the query cache, a store or a link;
   // it is dropped when the chart data or the session changes, and when any other angle is chosen.
-  const [moneyNote, setMoneyNote] = useState<{ note: DailyNote; revision: number; generation: number; epoch: string | null }>();
+  const [moneyNote, setMoneyNote] = useState<MoneyStored>();
+  // Bumped when the server says the consent is gone: an answer asked for before that is dropped.
+  const moneyWithdrawals = useRef(0);
   const moneyShown = moneyNote !== undefined
+    && baseNote !== undefined
+    && moneyNote.noteId === baseNote.id
     && moneyNote.revision === currentRevision
     && moneyNote.generation === sessionGeneration()
     && moneyNote.epoch === currentSessionEpoch();
@@ -266,16 +273,28 @@ export function HomePage() {
   // #712: absent unless the flag, the approved copy and the server all agree (useMoneyLens).
   const money = useMoneyLens({
     sheetOpen: contextSheetOpen,
-    stamp: () => ({ revision: chartDataRevision(queryClient), generation: sessionGeneration(), epoch: currentSessionEpoch() }),
+    stamp: () => ({
+      revision: chartDataRevision(queryClient),
+      generation: sessionGeneration(),
+      epoch: currentSessionEpoch(),
+      noteId: baseNote?.id ?? null,
+      withdrawals: moneyWithdrawals.current,
+    }),
+    onWithdrawn: () => {
+      moneyWithdrawals.current += 1;
+      setMoneyNote(undefined);
+    },
     onReading: (projection, asked) => {
       // A reading for another session or another chart must never reach this screen.
       if (
         asked.revision !== chartDataRevision(queryClient)
         || asked.generation !== sessionGeneration()
         || asked.epoch !== currentSessionEpoch()
+        || asked.withdrawals !== moneyWithdrawals.current
         || !baseNote
+        || asked.noteId !== baseNote.id
       ) return;
-      setMoneyNote({ note: { ...baseNote, reading_projection: projection }, ...asked });
+      setMoneyNote({ note: { ...baseNote, reading_projection: projection }, ...asked, noteId: baseNote.id });
       setContextSheetOpen(false);
       setResonance(null);
       setMessage("Đã đổi góc nhìn cho note này.");

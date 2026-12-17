@@ -47,6 +47,19 @@ vi.mock("./money/moneyCopy", async (original) => {
   };
 });
 
+// Keeps the options Home hands the hook, so a test can deliver an answer by hand at a chosen moment.
+const lens = vi.hoisted(() => ({ options: null as null | { stamp: () => unknown; onReading: (projection: unknown, stamp: unknown) => void } }));
+vi.mock("./money/useMoneyLens", async (original) => {
+  const actual = await original<typeof import("./money/useMoneyLens")>();
+  return {
+    ...actual,
+    useMoneyLens: (options: Parameters<typeof actual.useMoneyLens>[0]) => {
+      lens.options = options as never;
+      return actual.useMoneyLens(options);
+    },
+  };
+});
+
 vi.mock("../../shared/api/client", async (original) => {
   const actual = await original<typeof import("../../shared/api/client")>();
   const mocked = Object.fromEntries(
@@ -299,7 +312,8 @@ describe("#712 money lens in Đổi góc đọc", () => {
       const topics = await toTopics(user);
       await user.click(within(topics).getByRole("button", { name: SITUATION_TEXTS[2] }));
       await screen.findByRole("heading", { name: MONEY_HOOK });
-
+      // The consent was accepted above, so the server now reports it.
+      vi.mocked(api.getMoneyConsentStatus).mockResolvedValue({ ...statusReady, consented: true });
       await user.click(screen.getByRole("button", { name: `Góc đang đọc ${FIXTURE.lensName.text}` }));
       const group = await screen.findByRole("group", { name: "Chọn góc đọc" });
       expect(within(group).getByRole("button", { name: FIXTURE.lensName.text })).toHaveAttribute("aria-pressed", "true");
@@ -376,6 +390,78 @@ describe("#712 money lens in Đổi góc đọc", () => {
       const group = await screen.findByRole("group", { name: "Chọn góc đọc" });
       expect(within(group).getByRole("button", { name: FIXTURE.lensName.text })).toHaveAttribute("aria-pressed", "false");
       expect(api.getMoneyReading).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("consent withdrawn elsewhere while a money note is shown (US-03 §25 AC-MONEY-03, #709)", () => {
+    async function showMoneyNote(user: ReturnType<typeof userEvent.setup>) {
+      vi.mocked(api.getMoneyConsentStatus).mockResolvedValue({ ...statusReady, consented: true });
+      const group = await openPicker(user);
+      await user.click(await within(group).findByRole("button", { name: FIXTURE.lensName.text }));
+      const topics = await screen.findByRole("group", { name: FIXTURE.lensName.text });
+      await user.click(within(topics).getByRole("button", { name: SITUATION_TEXTS[2] }));
+      await screen.findByRole("heading", { name: MONEY_HOOK });
+    }
+    const reopen = (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(screen.getByRole("button", { name: `Góc đang đọc ${FIXTURE.lensName.text}` }));
+
+    it("a status answer with consented=false erases the money note and the plain note is back", async () => {
+      const user = userEvent.setup();
+      renderHome();
+      await showMoneyNote(user);
+      vi.mocked(api.getMoneyConsentStatus).mockResolvedValue({ ...statusReady, consented: false });
+      await reopen(user);
+      expect(await screen.findByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: MONEY_HOOK })).not.toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("group", { name: "Chọn góc đọc" })).not.toBeInTheDocument());
+      expect(screen.queryByRole("heading", { name: MONEY_HOOK })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+      expect(screen.queryByText(MONEY_ACTION)).not.toBeInTheDocument();
+    });
+
+    it("an answer asked for before the withdrawal is dropped when it arrives late", async () => {
+      const user = userEvent.setup();
+      renderHome();
+      await showMoneyNote(user);
+      const askedBefore = lens.options!.stamp();
+      vi.mocked(api.getMoneyConsentStatus).mockResolvedValue({ ...statusReady, consented: false });
+      await reopen(user);
+      await screen.findByRole("heading", { name: reading.sections.hook });
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("group", { name: "Chọn góc đọc" })).not.toBeInTheDocument());
+      await act(() => { lens.options!.onReading(moneyProjection, askedBefore); return Promise.resolve(); });
+      expect(screen.queryByRole("heading", { name: MONEY_HOOK })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+    });
+  });
+
+  describe("a money note belongs to the Daily note it was asked for", () => {
+    const nextDay: api.DailyNote = { ...note, id: "00000000-0000-4000-8000-000000000002", note_date: "2026-09-08" };
+
+    it("when the Daily note moves on, the earlier money note does not cover the new note", async () => {
+      vi.mocked(api.getMoneyConsentStatus).mockResolvedValue({ ...statusReady, consented: true });
+      const user = userEvent.setup();
+      const { client } = renderHome();
+      const group = await openPicker(user);
+      await user.click(await within(group).findByRole("button", { name: FIXTURE.lensName.text }));
+      await user.click(within(await screen.findByRole("group", { name: FIXTURE.lensName.text })).getByRole("button", { name: SITUATION_TEXTS[2] }));
+      await screen.findByRole("heading", { name: MONEY_HOOK });
+      vi.mocked(api.getDailyNote).mockResolvedValue(nextDay);
+      await act(() => client.invalidateQueries({ queryKey: ["daily-note"] }));
+      await waitFor(() => expect(screen.queryByRole("heading", { name: MONEY_HOOK })).not.toBeInTheDocument());
+      expect(screen.getByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+    });
+
+    it("an answer asked for under the earlier note is not merged into the next day's note", async () => {
+      const { client } = renderHome();
+      await screen.findByRole("heading", { name: reading.sections.hook });
+      const askedEarlier = lens.options!.stamp();
+      vi.mocked(api.getDailyNote).mockResolvedValue(nextDay);
+      await act(() => client.invalidateQueries({ queryKey: ["daily-note"] }));
+      await waitFor(() => expect(api.getDailyNote).toHaveBeenCalledTimes(2));
+      await act(() => { lens.options!.onReading(moneyProjection, askedEarlier); return Promise.resolve(); });
+      expect(screen.queryByRole("heading", { name: MONEY_HOOK })).not.toBeInTheDocument();
     });
   });
 

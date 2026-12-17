@@ -180,6 +180,38 @@ async function expectSheetFits(page: Page, width: number, step: string) {
   }
 }
 
+/**
+ * The note on the screen once the sheet has closed: heading and body fully inside the card and the
+ * viewport, the card not scrolled sideways, no horizontal scroll. toBeVisible alone accepts clipped text.
+ */
+async function expectNoteFits(page: Page, width: number) {
+  const layout = await page.evaluate(() => {
+    const box = (el: Element | null | undefined) => {
+      const r = el?.getBoundingClientRect();
+      return r ? { left: r.left, right: r.right } : null;
+    };
+    const paper = document.querySelector(".home-daily-signal__paper");
+    return {
+      vw: window.innerWidth,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      paperScrollLeft: paper?.scrollLeft ?? null,
+      paper: box(paper),
+      heading: box(Array.from(document.querySelectorAll(".home-daily-signal__paper h2")).find((e) => e.textContent?.includes("Dòng đầu"))),
+      body: box(document.querySelector(".home-daily-signal__body")),
+    };
+  });
+  expect(layout.overflow, `no horizontal scroll with the note shown at ${width}px`).toBeLessThanOrEqual(0);
+  expect(layout.paperScrollLeft, `the note card is not scrolled sideways at ${width}px`).toBe(0);
+  for (const name of ["heading", "body"] as const) {
+    const b = layout[name];
+    expect(b, `${name} is on the screen at ${width}px`).not.toBeNull();
+    expect(b!.left, `${name} left edge inside the card at ${width}px`).toBeGreaterThanOrEqual(layout.paper!.left);
+    expect(b!.right, `${name} right edge inside the card at ${width}px`).toBeLessThanOrEqual(layout.paper!.right);
+    expect(b!.left, `${name} left edge inside the viewport at ${width}px`).toBeGreaterThanOrEqual(0);
+    expect(b!.right, `${name} right edge inside the viewport at ${width}px`).toBeLessThanOrEqual(layout.vw);
+  }
+}
+
 const SIX = ["Để Lá chọn", "Việc cần chốt", "Một mối quan hệ", "Điều cần nói", "Nhịp cơ thể", "Điều mình cần"];
 
 test("the real build keeps the picker unchanged and asks for nothing about money at 360 and 390px (AC1, AC3)", async ({ page }) => {
@@ -273,6 +305,7 @@ test.describe("with the flag on in a throwaway build", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const bodies = posted.filter((line) => line.includes("/daily-note/context")).map((line) => line.slice(line.indexOf(" ") + 1));
       expect(bodies).toEqual([JSON.stringify({ background_lens: "money", money_situation: "month_end_shortfall" })]);
+      await expectNoteFits(page, width);
       await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-4-note.png`), animations: "disabled", scale: "css" });
 
       // Nothing of it in the link, title, storage or history (AC2, #690).

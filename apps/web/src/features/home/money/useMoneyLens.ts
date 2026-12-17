@@ -48,6 +48,7 @@ export function useMoneyLens<Stamp>({
   sheetOpen,
   stamp,
   onReading,
+  onWithdrawn,
   enabled = MONEY_LENS_ON,
   copy = MONEY_COPY,
 }: {
@@ -56,6 +57,12 @@ export function useMoneyLens<Stamp>({
   stamp: () => Stamp;
   /** Gets the reading the moment it arrives; the owner of the screen decides whether it is still current. */
   onReading: (projection: ReadingProjection, stamp: Stamp) => void;
+  /**
+   * The server says there is no consent any more (a status answer with consented=false, or a 403 on a
+   * reading): the owner of the screen must erase any money reading it shows and drop answers still on
+   * their way (US-03 §25 AC-MONEY-03).
+   */
+  onWithdrawn?: () => void;
   enabled?: boolean;
   copy?: MoneyCopySet;
 }): MoneyLens {
@@ -69,6 +76,8 @@ export function useMoneyLens<Stamp>({
   onReadingRef.current = onReading;
   const stampRef = useRef(stamp);
   stampRef.current = stamp;
+  const onWithdrawnRef = useRef(onWithdrawn);
+  onWithdrawnRef.current = onWithdrawn;
   const version = copy.consent?.version ?? "";
 
   // Leaving the screen cancels whatever is on its way; its answer is dropped.
@@ -92,6 +101,8 @@ export function useMoneyLens<Stamp>({
         if (controller.signal.aborted) return;
         // A version the owner has not approved here can never be accepted: not offered.
         setProbe(status.version === version ? { state: "ready", consented: status.consented } : { state: "unavailable" });
+        // Consent gone elsewhere: any money reading still on screen goes with it.
+        if (!status.consented) onWithdrawnRef.current?.();
       },
       () => {
         if (!controller.signal.aborted) setProbe({ state: "unavailable" });
@@ -154,6 +165,7 @@ export function useMoneyLens<Stamp>({
         if (error instanceof ApiProblem && error.status === 403) {
           setProbe({ state: "ready", consented: false });
           setView("consent");
+          onWithdrawnRef.current?.();
           return;
         }
         setFailed(true);
