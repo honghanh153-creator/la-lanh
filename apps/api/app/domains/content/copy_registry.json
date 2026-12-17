@@ -18846,6 +18846,24 @@
    "category": "reading",
    "text": "Chưa có nơi sinh nên Lá chỉ tính những gì không đổi theo nơi. Phần đọc vẫn chỉ là gợi ý để bạn tự đối chiếu.",
    "status": "pending"
+  },
+  {
+   "id": "web.money.lens.name",
+   "category": "reading",
+   "text": "Tiền bạc",
+   "status": "pending"
+  },
+  {
+   "id": "web.money.lens.detail",
+   "category": "reading",
+   "text": "Chọn một chuyện về tiền mà bạn đang nghĩ tới.",
+   "status": "pending"
+  },
+  {
+   "id": "web.money.back",
+   "category": "reading",
+   "text": "Quay lại",
+   "status": "pending"
   }
  ]
 }
