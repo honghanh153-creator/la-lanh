@@ -242,7 +242,7 @@ test.describe("with the flag on in a throwaway build", () => {
       const money = page.getByRole("group", { name: "Chọn góc đọc" }).getByRole("button", { name: "Tiền bạc" });
       await expect(money).toBeVisible();
       await expectSheetFits(page, width, "list with the money choice");
-      await page.getByRole("dialog").screenshot({ path: resolve(shots, `${width}-1-list.png`), animations: "disabled", scale: "css" });
+      await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-1-list.png`), animations: "disabled", scale: "css" });
 
       // Keyboard only from here: Enter on the money choice opens the consent; the heading takes focus.
       await money.focus();
@@ -251,7 +251,7 @@ test.describe("with the flag on in a throwaway build", () => {
       await expect(page.getByRole("button", { name: "Đồng ý (thử)", exact: true })).toBeVisible();
       expect(posted, "nothing is sent before a button is pressed").toEqual([]);
       await expectSheetFits(page, width, "consent");
-      await page.getByRole("dialog").screenshot({ path: resolve(shots, `${width}-2-consent.png`), animations: "disabled", scale: "css" });
+      await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-2-consent.png`), animations: "disabled", scale: "css" });
 
       // Declining sends nothing and returns to the list.
       await page.getByRole("button", { name: "Không đồng ý (thử)" }).click();
@@ -265,7 +265,7 @@ test.describe("with the flag on in a throwaway build", () => {
       expect(posted.filter((line) => line.includes("/session/money-consent")).map((line) => line.split(" ")[1])).toEqual([JSON.stringify({ consent_version: CONSENT_VERSION })]);
       await expect(page.locator("dialog input, dialog textarea, dialog select, dialog [contenteditable]")).toHaveCount(0);
       await expectSheetFits(page, width, "four buttons");
-      await page.getByRole("dialog").screenshot({ path: resolve(shots, `${width}-3-topics.png`), animations: "disabled", scale: "css" });
+      await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-3-topics.png`), animations: "disabled", scale: "css" });
 
       await page.getByRole("button", { name: "Cuối tháng còn ít tiền" }).focus();
       await page.keyboard.press("Enter");
@@ -273,7 +273,7 @@ test.describe("with the flag on in a throwaway build", () => {
       await expect(page.getByRole("dialog")).toHaveCount(0);
       const bodies = posted.filter((line) => line.includes("/daily-note/context")).map((line) => line.slice(line.indexOf(" ") + 1));
       expect(bodies).toEqual([JSON.stringify({ background_lens: "money", money_situation: "month_end_shortfall" })]);
-      await page.screenshot({ path: resolve(shots, `${width}-4-note.png`), animations: "disabled", scale: "css" });
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-4-note.png`), animations: "disabled", scale: "css" });
 
       // Nothing of it in the link, title, storage or history (AC2, #690).
       const after = await trace(page);
