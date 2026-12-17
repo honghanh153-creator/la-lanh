@@ -40,14 +40,19 @@ vi.mock("../../shared/api/client", async (original) => {
 });
 
 type Precision = "exact" | "approximate" | "unknown";
-type Profile = { name: string; precision: Precision; supplement: Record<string, unknown>; cta: string };
+// #1201: `precision` is the precision of the Home / Hôm nay reading the API really serves; `overview` is what
+// /v1/insights/overview returns. Without a stored time AND a birthplace there is no chart
+// (birth/service.py `chart_for_config` returns none; routes/insights.py answers `locked`), and the daily
+// reading comes from the date-only snapshot (mode `vibe_fallback`, precision `unknown`:
+// readings/application.py `_public_mode_and_precision`). So an exact time without a birthplace reads as unknown.
+type Profile = { name: string; precision: Precision; overview: "ready" | "locked"; supplement: Record<string, unknown>; cta: string };
 
 const place = { place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh" };
 const profiles: Profile[] = [
-  { name: "exact time and place", precision: "exact", supplement: { birth_time_mode: "exact", time_precision: "exact", ...place }, cta: "" },
-  { name: "approximate time", precision: "approximate", supplement: { birth_time_mode: "approx_window", time_precision: "approximate", ...place }, cta: "Làm rõ giờ sinh" },
-  { name: "unknown time", precision: "unknown", supplement: { birth_time_mode: "unknown", time_precision: null, place_display_name: null, timezone_id: null }, cta: "Thêm giờ & nơi sinh" },
-  { name: "exact time, no birthplace", precision: "exact", supplement: { birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null }, cta: "Thêm nơi sinh" },
+  { name: "exact time and place", precision: "exact", overview: "ready", supplement: { birth_time_mode: "exact", time_precision: "exact", ...place }, cta: "" },
+  { name: "approximate time", precision: "approximate", overview: "ready", supplement: { birth_time_mode: "approx_window", time_precision: "approximate", ...place }, cta: "Làm rõ giờ sinh" },
+  { name: "unknown time", precision: "unknown", overview: "locked", supplement: { birth_time_mode: "unknown", time_precision: null, place_display_name: null, timezone_id: null }, cta: "Thêm giờ & nơi sinh" },
+  { name: "exact time, no birthplace", precision: "unknown", overview: "locked", supplement: { birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null }, cta: "Thêm nơi sinh" },
 ];
 
 const falseCertainty = /chắc chắn|nhất định|sẽ xảy ra|phải nhập|bắt buộc|bạn phải/i;
@@ -56,7 +61,7 @@ const houseOrAspect = /cung mọc|góc chiếu|nhà số|nhà \d|ascendant/i;
 function reading(precision: Precision, purpose: ReadingContent["purpose"]): ReadingContent {
   return {
     revision_id: "00000000-0000-4000-8000-000000000010", source: "deterministic",
-    mode: "full_synthesis", purpose, tradition: "western", precision,
+    mode: precision === "unknown" ? "vibe_fallback" : "full_synthesis", purpose, tradition: "western", precision,
     sections: {
       hook: "Một câu mở của bản đọc.", thesis: "Một ý chính của bản đọc.",
       manifestation: "Ngoài đời có thể trông như một nhịp dừng.", transit: null, micro_action: "Chọn một việc nhỏ.",
@@ -153,9 +158,29 @@ describe("#1117 insights card without an exact birth time", () => {
     } as Awaited<ReturnType<typeof getInsightOverview>>;
   }
 
-  it.each(["exact", "approximate", "unknown"] as const)("keeps the same synthesis for %s time and offers the birth time only as a link", async (precision) => {
+  // Production shape of a profile without a chart (#1201): both fields named, no reading, no projection.
+  const lockedOverview = { status: "locked", required_fields: ["birth_time", "birth_place"], reading: null, bodies: [], houses_available: false, time_precision: "unknown" } as Awaited<ReturnType<typeof getInsightOverview>>;
+
+  it.each(profiles.filter((p) => p.overview === "locked"))("shows the locked recovery, not a reading, for $name, with the birth data only as a link", async ({ supplement, cta }) => {
+    vi.mocked(getInsightOverview).mockResolvedValue(lockedOverview);
+    vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, ...supplement } as never);
+    mount(<InsightsPage />);
+
+    expect(await screen.findByRole("heading", { name: "Hiểu mình rõ hơn, từ lá số của bạn." })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Một câu mở của bản đọc." })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Mở Lá đọc sâu/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: cta })).toHaveAttribute("href", "/birth-time");
+    // The locked card itself (the fixed tradition-switch label "nhà · góc chiếu" describes a method, as below).
+    const locked = screen.getByRole("heading", { name: "Hiểu mình rõ hơn, từ lá số của bạn." }).closest("section")!;
+    expect(locked).not.toHaveTextContent(falseCertainty);
+    expect(locked).not.toHaveTextContent(houseOrAspect);
+    expect(screen.getByRole("main")).not.toHaveTextContent(falseCertainty);
+    expect(screen.queryByRole("button", { name: /Thêm giờ|Nhập giờ/ })).not.toBeInTheDocument();
+  });
+
+  it.each(profiles.filter((p) => p.overview === "ready"))("keeps the same synthesis for $name and offers the birth time only as a link", async ({ precision, supplement }) => {
     vi.mocked(getInsightOverview).mockResolvedValue(overview(precision));
-    vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, birth_time_mode: "unknown", time_precision: null, place_display_name: null, timezone_id: null, approx_window: null } as never);
+    vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 3, ...supplement } as never);
     mount(<InsightsPage />);
 
     expect(await screen.findByRole("heading", { name: "Một câu mở của bản đọc." })).toBeInTheDocument();

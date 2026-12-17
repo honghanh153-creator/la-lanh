@@ -93,12 +93,14 @@ def test_withdraw_is_not_gated_by_the_switch_and_ignores_the_body(db: Path) -> N
 
 def test_off_under_admission_pressure_the_money_path_limits_but_a_missing_path_does_not(
     db: Path,
+    frozen_admission_window: None,
 ) -> None:
     # Documents what really happens (#1191, admission.py): the admission policy is chosen by path
     # alone, before routing, so it does not know the switch is off. Past the per-peer budget (30 a
     # minute) the disabled path answers 429 where a truly unknown path keeps answering 404.
     # Strict missing-path equivalence therefore does NOT hold under pressure; the difference is
     # reported on the issue and the middleware is deliberately not changed here.
+    # The admission clock is frozen so the whole burst stays in one minute window (#1193).
     client, _ = build(db, enabled=False)
     with client:
         csrf = new_guest(client, "synthetic-money-guest-key-0103")

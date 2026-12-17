@@ -16,19 +16,19 @@ const OUT_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-12-no-birth-time-1
 const NOTE_ID = "note-test";
 
 type Precision = "exact" | "approximate" | "unknown";
-type Profile = { key: string; precision: Precision; supplement: Record<string, unknown>; cta: string };
+type Profile = { key: string; precision: Precision; overview: "ready" | "locked"; supplement: Record<string, unknown>; cta: string };
 const place = { place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh" };
 const profiles: Profile[] = [
-  { key: "exact", precision: "exact", supplement: { birth_time_mode: "exact", time_precision: "exact", ...place }, cta: "" },
-  { key: "approx", precision: "approximate", supplement: { birth_time_mode: "approx_window", time_precision: "approximate", ...place }, cta: "Làm rõ giờ sinh" },
-  { key: "unknown", precision: "unknown", supplement: { birth_time_mode: "unknown", time_precision: null, place_display_name: null, timezone_id: null }, cta: "Thêm giờ & nơi sinh" },
-  { key: "no-place", precision: "exact", supplement: { birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null }, cta: "Thêm nơi sinh" },
+  { key: "exact", precision: "exact", overview: "ready", supplement: { birth_time_mode: "exact", time_precision: "exact", ...place }, cta: "" },
+  { key: "approx", precision: "approximate", overview: "ready", supplement: { birth_time_mode: "approx_window", time_precision: "approximate", ...place }, cta: "Làm rõ giờ sinh" },
+  { key: "unknown", precision: "unknown", overview: "locked", supplement: { birth_time_mode: "unknown", time_precision: null, place_display_name: null, timezone_id: null }, cta: "Thêm giờ & nơi sinh" },
+  { key: "no-place", precision: "unknown", overview: "locked", supplement: { birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null }, cta: "Thêm nơi sinh" },
 ];
 
 const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const reading = (precision: Precision) => ({
   revision_id: "00000000-0000-4000-8000-000000000010", source: "deterministic",
-  mode: "full_synthesis", purpose: "daily_note", tradition: "western", precision,
+  mode: precision === "unknown" ? "vibe_fallback" : "full_synthesis", purpose: "daily_note", tradition: "western", precision,
   sections: {
     hook: "Một câu mở của bản đọc.", thesis: "Một ý chính của bản đọc.",
     manifestation: "Ngoài đời có thể trông như một nhịp dừng.", transit: null, micro_action: "Chọn một việc nhỏ.",
@@ -63,6 +63,12 @@ const overview = (precision: Precision) => ({
   },
 });
 
+// #1201: the answer a profile without a stored time AND birthplace really gets (birth/service.py
+// `chart_for_config` returns no chart; routes/insights.py answers `locked` naming both fields; the
+// response has no reading and no projection). An unknown time and an exact time without a birthplace
+// are both here; only exact and approximate times with a birthplace reach a ready overview.
+const lockedOverview = { status: "locked", required_fields: ["birth_time", "birth_place"], reading: null, bodies: [], houses_available: false, time_precision: "unknown" };
+
 let unmocked: string[] = [];
 async function mockApi(page: Page, profile: Profile) {
   await page.route("**/v1/**", async (route) => {
@@ -81,7 +87,7 @@ async function mockApi(page: Page, profile: Profile) {
       case "GET /v1/radar/weekly": return json({ version: "radar-weekly-v1", items: [] });
       case "GET /v1/month/status": return json({ available: false, month: "2026-09", presets: [] });
       case "GET /v1/birth-profile/supplement": return json({ profile_id: "profile-test", profile_level: 1, ...profile.supplement });
-      case "GET /v1/insights/overview": return json(overview(profile.precision));
+      case "GET /v1/insights/overview": return json(profile.overview === "locked" ? lockedOverview : overview(profile.precision));
       case "GET /v1/week-note": return json({ type: "about:blank", title: "x", status: 404, code: "WEEK_NOTE_NOT_AVAILABLE" }, 404);
       default:
         unmocked.push(key);
@@ -142,7 +148,7 @@ const houseOrAspect = /cung mọc|góc chiếu|nhà số|nhà \d|ascendant/i;
 const screens = [
   { id: "home", path: "/home", ready: "Một câu mở của bản đọc." },
   { id: "today", path: "/note/today", ready: "Một câu mở của bản đọc." },
-  { id: "insight", path: "/insights/overview?tradition=western", ready: "Cách bạn thương" },
+  { id: "insight", path: "/insights/overview?tradition=western", ready: "Cách bạn thương", locked: "Hiểu mình rõ hơn, từ lá số của bạn." },
 ] as const;
 
 for (const profile of profiles) {
@@ -153,7 +159,10 @@ for (const profile of profiles) {
       for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(screen.path);
-        await expect(page.getByText(screen.ready).first()).toBeVisible();
+        // The overview of an unknown-time / no-birthplace profile is the locked recovery card (#1201).
+        const lockedInsight = screen.id === "insight" && profile.overview === "locked";
+        await expect(page.getByText(lockedInsight ? "Hiểu mình rõ hơn, từ lá số của bạn." : screen.ready).first()).toBeVisible();
+        if (lockedInsight) await expect(page.getByText("Cách bạn thương")).toHaveCount(0);
         await page.waitForLoadState("networkidle");
 
         const found = await page.evaluate(layout);
@@ -165,7 +174,9 @@ for (const profile of profiles) {
         const main = page.getByRole("main");
         await expect(main).not.toHaveText(falseCertainty);
         // Houses and aspects are only an exact-time reading, and only on the overview.
-        if (screen.id !== "insight" || profile.precision !== "exact") await expect(main).not.toHaveText(houseOrAspect);
+        // The locked card is checked on its own: the fixed tradition-switch label ("nhà · góc chiếu") names a method.
+        if (lockedInsight) await expect(page.locator(".cosmic-state--locked")).not.toHaveText(houseOrAspect);
+        else if (screen.id !== "insight" || profile.precision !== "exact") await expect(main).not.toHaveText(houseOrAspect);
 
         const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         expect(axe.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}`), `axe at ${width}px`).toEqual([]);
@@ -183,7 +194,11 @@ for (const profile of profiles) {
           for (let i = 1; i < stops.length; i += 1) {
             expect(stops[i].index, `"${stops[i].name}" comes after "${stops[i - 1].name}" in the page at ${width}px`).toBeGreaterThan(stops[i - 1].index);
           }
-          if (screen.id === "insight") {
+          if (lockedInsight) {
+            // The way forward is a link on the Tab path, never a gate (#1201).
+            expect(stops.some((s) => s.name.startsWith(profile.cta)), `"${profile.cta}" is on the tab path at ${width}px`).toBe(true);
+            await expect(page.locator(".cosmic-state--locked").getByRole("link", { name: profile.cta })).toHaveAttribute("href", "/birth-time");
+          } else if (screen.id === "insight") {
             expect(stops.some((s) => s.name === "Thêm vào nhé"), `optional link on the tab path at ${width}px`).toBe(profile.precision !== "exact");
           } else if (screen.id === "home" && profile.cta) {
             expect(stops.some((s) => s.name.startsWith(profile.cta)), `"${profile.cta}" is on the tab path at ${width}px`).toBe(true);
