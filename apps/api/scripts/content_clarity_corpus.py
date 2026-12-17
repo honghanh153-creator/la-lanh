@@ -62,7 +62,9 @@ DAILY_FOLLOW_START = date(2026, 10, 1)
 _SEED = 20261101
 # A fixed, non-secret key so stored Tarot variants are exercised deterministically.
 _TAROT_VARIETY_KEY = b"content-clarity-synthetic-variety-key"
-_LENSES = tuple(lens for lens in BackgroundLens if lens is not BackgroundLens.AUTO)
+_LENSES = tuple(
+    lens for lens in BackgroundLens if lens not in (BackgroundLens.AUTO, BackgroundLens.MONEY)
+)
 _SPREAD_CARDS = {TarotSpread.ONE_CARD: 1, TarotSpread.THREE_CARD: 3, TarotSpread.FIVE_CARD: 5}
 _TAROT_QUESTIONS: dict[TarotContext, tuple[str, ...]] = {
     TarotContext.GENERAL: (

@@ -116,16 +116,25 @@ def test_batch_is_unserved_until_a_whole_set_is_approved(monkeypatch: pytest.Mon
     assert all(copy_approval.approved_copy(key) is None for key in IDS)
 
 
-def test_no_runtime_code_serves_the_money_copy_yet() -> None:
-    """Flag OFF until #711 and the consent in #935: only the copy module itself may name it."""
+# The only runtime file allowed to name the copy module or ``money_copy(`` (#711). It reaches the
+# user solely through ``authorize``, behind four gates: flag, keys, live consent generation (#935)
+# and the whole approved set. Behaviour tests holding those gates shut: test_money_lens_api.py
+# (flag off even with approved copy, missing or withdrawn consent, any one of the four parts
+# pending) and test_money_consent_wiring.py. A new caller anywhere else must turn this test red;
+# add it here only after review.
+_MONEY_COPY_CALLERS = ["domains/readings/money_lens.py"]
+
+
+def test_only_the_reviewed_caller_names_the_money_copy() -> None:
+    """Exact allowlist: any other runtime file naming the money copy is a new, unreviewed path."""
     app_dir = Path(copy_approval.__file__).resolve().parents[2]
-    callers = [
+    callers = sorted(
         path.relative_to(app_dir).as_posix()
         for path in app_dir.rglob("*.py")
         if path.name != "money_lens_copy.py"
         and ("money_lens_copy" in path.read_text() or "money_copy(" in path.read_text())
-    ]
-    assert callers == []
+    )
+    assert callers == _MONEY_COPY_CALLERS
 
 
 @pytest.mark.parametrize("key", IDS)
