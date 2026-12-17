@@ -86,7 +86,7 @@ describe("InsightsPage", () => {
   });
 
   it("asks only for the missing place, not an already supplied birth time", async () => {
-    vi.mocked(getInsightOverview).mockResolvedValue({ status: "locked", required_fields: ["birth_place"], reading: null, bodies: [], houses_available: false, time_precision: "exact" });
+    vi.mocked(getInsightOverview).mockResolvedValue({ status: "locked", required_fields: ["birth_time", "birth_place"], reading: null, bodies: [], houses_available: false, time_precision: "unknown" }); // production shape (#1201): routes/insights.py always names both fields
     vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 2, birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null, approx_window: null });
     renderPage();
     expect(await screen.findByRole("link", { name: "Thêm nơi sinh" })).toHaveAttribute("href", "/birth-time");
