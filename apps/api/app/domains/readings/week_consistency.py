@@ -52,7 +52,7 @@ def day_view(
         note_date=day,
         precision=precision_of(result),
         factors=day_factor_keys(result, day, sky, date_only_sky_from=date_only_sky_from),
-        versions=current_versions(),
+        versions=current_versions(precision=precision_of(result)),
     )
 
 

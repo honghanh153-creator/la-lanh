@@ -1,5 +1,6 @@
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 from app.domains.readings.models import (
@@ -10,6 +11,40 @@ from app.domains.readings.models import (
     ReadingProjectionRecord,
     ReadingRevisionRecord,
 )
+from app.domains.readings.money_lens import MoneyIdentity
+
+
+@dataclass(frozen=True, slots=True)
+class MoneyReadingStored:
+    """One stored money reading as the repository returns it (new or replayed)."""
+
+    plan: ReadingPlanRecord
+    revision: ReadingRevisionRecord
+    projection: ReadingProjectionRecord
+    replayed: bool
+
+
+@runtime_checkable
+class MoneyReadingRepository(Protocol):
+    """Money lens storage (#711): one transaction for lookup on every key, create, activate.
+
+    ``identities`` holds the keyed identities under every accepted key, write key first. A
+    repository that cannot do this atomically must not claim to implement it.
+
+    ``generation`` is the consent generation the request was authorised with. Inside the owner
+    locked transaction the repository checks again that it is still live and otherwise raises
+    ``MoneyLensRefused(CONSENT_MISSING)`` writing nothing (#935 AC3, the fence at the commit).
+    """
+
+    async def save_or_replay_money_reading(
+        self,
+        *,
+        plan: ReadingPlanRecord,
+        revision: ReadingRevisionRecord,
+        projection: ReadingProjectionRecord,
+        identities: tuple[MoneyIdentity, ...],
+        generation: UUID,
+    ) -> MoneyReadingStored: ...
 
 
 class ReadingRepository(Protocol):

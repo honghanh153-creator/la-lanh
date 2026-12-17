@@ -39,6 +39,9 @@ export type DailyNote = components["schemas"]["DailyNoteResponse"];
 export type WeekNote = components["schemas"]["WeekNoteResponse"];
 export type BackgroundLens = "work" | "relationships" | "communication" | "energy" | "self_care";
 export type SignalContext = "auto" | BackgroundLens;
+/** #712: the four sub-stories of the money lens. A closed set of codes chosen by buttons, never typed. */
+export type MoneySituation = components["schemas"]["MoneySituation"];
+export type MoneyConsentStatus = components["schemas"]["MoneyConsentStatusResponse"];
 export type ResonanceChoice = "hit" | "miss";
 export type ResonanceResponse = {
   choice: ResonanceChoice;
@@ -778,7 +781,9 @@ async function acceptSessionEpoch(session: GuestSession, forceReset = false, sig
     if (generation !== sessionGeneration() || previousEpoch !== currentSessionEpoch()) {
       throw new DOMException("Session changed", "AbortError");
     }
-    await clearPersonalDataOnDevice();
+    // A tab with no epoch yet (reopened with the same cookie) is a cold start, not a session
+    // change: the situation choice of this very session survives; a real change erases it too.
+    await clearPersonalDataOnDevice(previousEpoch === null && !forceReset ? { keepSituationScope: epoch } : {});
     signal?.throwIfAborted();
     ownerClaimInFlight = null;
   }
@@ -1009,6 +1014,37 @@ export async function getContextualReading(
     revisionId: projection.active.revision_id,
   };
   return projection;
+}
+
+/**
+ * #712: whether the money lens may be offered. The server answers 404 while its switch is off, so
+ * any failure here reads as "not offered"; the caller never turns an error into a screen.
+ */
+export function getMoneyConsentStatus(signal?: AbortSignal): Promise<MoneyConsentStatus> {
+  return request<MoneyConsentStatus>("/session/money-consent", { signal });
+}
+
+/** #712: the separate consent. Sends only the version id the reader was shown (#935 AC2). */
+export function acceptMoneyConsent(consentVersion: string, signal?: AbortSignal): Promise<void> {
+  return request<void>("/session/money-consent", {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json", ...csrfHeader() },
+    body: JSON.stringify({ consent_version: consentVersion }),
+  });
+}
+
+/**
+ * #712: one money reading. The sub-story travels only in this private POST body: it is not kept in
+ * the module's active-reading slot, a URL or any store, and the answer is never cached here.
+ */
+export function getMoneyReading(situation: MoneySituation, signal?: AbortSignal): Promise<ReadingProjection> {
+  return request<ReadingProjection>("/daily-note/context", {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json", ...csrfHeader() },
+    body: JSON.stringify({ background_lens: "money", money_situation: situation }),
+  });
 }
 
 export function checkInMood(dailyNoteId: string, mood: MoodValue): Promise<MoodCheckIn> {

@@ -7,6 +7,7 @@ real route are exercised in ``test_week_note_api.py`` and the matrix run.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from functools import cache
 from uuid import UUID
@@ -241,6 +242,29 @@ def test_date_only_never_reads_moon_house_or_angle_and_needs_a_certain_sign() ->
     assert unconfigured.state is WeekState.INSUFFICIENT
 
 
+def test_the_week_names_the_planner_rules_its_daily_of_that_precision_runs_under() -> None:
+    # Exact/approx Dailies are planned with a daily_selection (v3); a date-only Daily is served
+    # under v2. The label follows the precision and never changes it (contract section 6, C4).
+    sky = _fake_sky(lambda _day: (_contact("saturn", "square", "sun"),))
+    exact = _build(_chart(), sky)
+    approx = _build(_approx_chart(), sky)
+    date_only = _build(_date_only(), sky, sky_from=date(2026, 1, 1))
+    assert (exact.precision, approx.precision, date_only.precision) == (
+        WeekPrecision.EXACT,
+        WeekPrecision.APPROX,
+        WeekPrecision.DATE_ONLY,
+    )
+    assert exact.versions.rules == "week-rules-v3+factor-planner-v3"
+    assert approx.versions.rules == "week-rules-v3+factor-planner-v3"
+    assert date_only.versions.rules == "week-rules-v3+factor-planner-v2"
+    # Only the rules label differs between precisions.
+    assert replace(date_only.versions, rules=exact.versions.rules) == exact.versions
+    # An insufficient date-only week carries the same label.
+    insufficient = _build(_date_only(), sky, sky_from=None)
+    assert insufficient.state is WeekState.INSUFFICIENT
+    assert insufficient.versions.rules == "week-rules-v3+factor-planner-v2"
+
+
 def test_replay_returns_identical_text_and_refs() -> None:
     sky = _fake_sky(lambda _day: (_contact("saturn", "square", "sun"),))
     first = _build(_chart(), sky)
@@ -409,6 +433,6 @@ def test_the_fix_changed_the_rendered_week_so_its_versions_changed_and_replay_is
     first = _build(_chart(), sky)
     again = _build(_chart(), sky)
     assert first == again
-    assert first.versions.rules.startswith("week-rules-v2+")
+    assert first.versions.rules == "week-rules-v3+factor-planner-v3"
     assert first.versions.content == "week-content-v1-pending"
     assert first.versions.week_catalog == "week-catalog-v0-pending"

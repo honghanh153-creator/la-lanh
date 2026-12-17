@@ -171,7 +171,9 @@ def build_catalog(engine: NatalChartEngine | None = None) -> SyntheticCatalog:
     """
 
     engine = engine or NatalChartEngine()
-    lenses = tuple(BackgroundLens)
+    lenses: tuple[BackgroundLens, ...] = tuple(
+        lens for lens in BackgroundLens if lens is not BackgroundLens.MONEY
+    )
     per_issue: Counter[str] = Counter()
     per_lens: Counter[BackgroundLens] = Counter()
     used_pairs: set[tuple[str, BackgroundLens]] = set()
@@ -351,7 +353,7 @@ def _targets(facts: CaseFacts) -> set[str]:
 def required_targets() -> set[str]:
     return {
         *(f"issue:{issue.key}" for issue in DAILY_ISSUES),
-        *(f"lens:{lens.value}" for lens in BackgroundLens),
+        *(f"lens:{lens.value}" for lens in BackgroundLens if lens is not BackgroundLens.MONEY),
         *(f"arena:{arena}" for arena in (*_ROAST_SHARP, *sorted(_GENTLE))),
         "kind:exact",
         "kind:date_only",

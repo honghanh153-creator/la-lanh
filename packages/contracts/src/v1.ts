@@ -1636,6 +1636,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/session/money-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Money Consent */
+        get: operations["get_money_consent_v1_session_money_consent_get"];
+        put?: never;
+        /** Accept Money Consent */
+        post: operations["accept_money_consent_v1_session_money_consent_post"];
+        /** Withdraw Money Consent */
+        delete: operations["withdraw_money_consent_v1_session_money_consent_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/session/onboarding-status": {
         parameters: {
             query?: never;
@@ -1958,7 +1977,7 @@ export interface components {
          * BackgroundLens
          * @enum {string}
          */
-        BackgroundLens: "auto" | "relationships" | "communication" | "work" | "energy" | "self_care";
+        BackgroundLens: "auto" | "relationships" | "communication" | "work" | "energy" | "self_care" | "money";
         /** BasicBirthConsentRequest */
         BasicBirthConsentRequest: {
             /**
@@ -2198,6 +2217,7 @@ export interface components {
         /** ContextProjectionRequest */
         ContextProjectionRequest: {
             background_lens: components["schemas"]["BackgroundLens"];
+            money_situation?: components["schemas"]["MoneySituation"] | null;
             /** @default direct */
             voice: components["schemas"]["ReadingVoice"];
         };
@@ -3460,6 +3480,37 @@ export interface components {
             verification_reason_code: string | null;
             verification_status: components["schemas"]["VerificationStatus"];
         };
+        /** MoneyConsentProblem */
+        MoneyConsentProblem: {
+            /** Code */
+            code: string;
+            /** Status */
+            status: number;
+            /** Title */
+            title: string;
+            /**
+             * Type
+             * @default about:blank
+             */
+            type: string;
+        };
+        /** MoneyConsentRequest */
+        MoneyConsentRequest: {
+            /** Consent Version */
+            consent_version: string;
+        };
+        /** MoneyConsentStatusResponse */
+        MoneyConsentStatusResponse: {
+            /** Consented */
+            consented: boolean;
+            /** Version */
+            version: string;
+        };
+        /**
+         * MoneySituation
+         * @enum {string}
+         */
+        MoneySituation: "tuition_or_rent_shortfall" | "month_end_shortfall" | "family_remittance" | "costly_social_invitation";
         /** MonthAnswerRequest */
         MonthAnswerRequest: {
             preset?: components["schemas"]["PresetId"] | null;
@@ -11132,6 +11183,160 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+        };
+    };
+    get_money_consent_v1_session_money_consent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentStatusResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+        };
+    };
+    accept_money_consent_v1_session_money_consent_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoneyConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+        };
+    };
+    withdraw_money_consent_v1_session_money_consent_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
+                };
+            };
+            /** @description Request input was rejected */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneyConsentProblem"];
                 };
             };
         };

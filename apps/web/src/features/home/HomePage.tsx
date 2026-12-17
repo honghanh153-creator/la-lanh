@@ -73,6 +73,8 @@ import { NightNudgeNotice, WeekRecapNotice } from "./HomeRituals";
 import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
+import { MoneyLensPanel } from "./money/MoneyLensPanel";
+import { useMoneyLens } from "./money/useMoneyLens";
 import { SITUATION_CHIP_ON } from "./situation/flag";
 import { SituationChip } from "./situation/SituationChip";
 import { dayNumberOf } from "./situation/situations";
@@ -106,6 +108,9 @@ const moods: readonly { value: MoodValue; emoji: string; hint: string }[] = [
 const MOOD_QUESTION = "Hôm nay bạn thấy sao?";
 const isMoodValue = (value: unknown): value is MoodValue => moods.some((item) => item.value === value);
 
+/** A stored money reading: bound to the session, the chart data and the Daily note it was asked for. */
+type MoneyStored = { note: DailyNote; revision: number; generation: number; epoch: string | null; noteId: string };
+
 export function HomePage() {
   const queryClient = useQueryClient();
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
@@ -128,11 +133,27 @@ export function HomePage() {
   const currentRevision = chartDataRevision(queryClient);
   const context = contextChoice.revision === currentRevision ? contextChoice.value : "auto";
   const [contextSheetOpen, setContextSheetOpen] = useState(false);
+  // #712: the money note lives only here, in memory. Never in the query cache, a store or a link;
+  // it is dropped when the chart data or the session changes, and when any other angle is chosen.
+  const [moneyNote, setMoneyNote] = useState<MoneyStored>();
+  // Bumped when the server says the consent is gone: an answer asked for before that is dropped.
+  const moneyWithdrawals = useRef(0);
+  const moneyShown = moneyNote !== undefined
+    && baseNote !== undefined
+    && moneyNote.noteId === baseNote.id
+    && moneyNote.revision === currentRevision
+    && moneyNote.generation === sessionGeneration()
+    && moneyNote.epoch === currentSessionEpoch();
+  useEffect(() => {
+    if (moneyNote && !moneyShown) setMoneyNote(undefined);
+  }, [moneyNote, moneyShown]);
   // One pause state for the whole app: a pause set during onboarding carries into Home,
   // and resuming here resumes the app shell's decoration too.
   const motion = useOnboardingMotion();
   const motionPaused = motion.paused;
-  const note = contextualNote?.revision === currentRevision ? contextualNote.note : baseNote;
+  const note = moneyShown && moneyNote
+    ? moneyNote.note
+    : contextualNote?.revision === currentRevision ? contextualNote.note : baseNote;
   const activeReading = note?.reading_projection?.active;
   const availableUpdate = note?.reading_projection?.available_update;
   const moodQuery = useQuery({
@@ -175,13 +196,14 @@ export function HomePage() {
   const [message, setMessage] = useState<string | null>(null);
   // The kept action is the same server state the note page uses (US-03 AC33). It is read only
   // when today's reading offers an action that can be kept.
-  const shownExperiment = (actionView.aloneShown
+  // A money note never offers to keep an action (US-03 §25, AC-MONEY-02).
+  const shownExperiment = moneyShown ? null : (actionView.aloneShown
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
       ? actionView.alternative?.experiment
       : activeReading?.experiment) ?? null;
   const dailyExperiment = useDailyExperiment({
-    enabled: Boolean(note?.id && offersKeepableAction(activeReading)),
+    enabled: Boolean(note?.id && !moneyShown && offersKeepableAction(activeReading)),
     onChosen: () => setMessage("Đã giữ một việc nhỏ để thử hôm nay. Bạn có thể dừng bất cứ lúc nào."),
     onUndone: () => setMessage("Đã bỏ giữ việc nhỏ. Không có streak hay đánh dấu hoàn thành nào được tạo."),
     onReflected: () => setMessage("Đã lưu phần nhìn lại riêng cho thử nghiệm này."),
@@ -195,6 +217,7 @@ export function HomePage() {
   const recapCount = useWeekRecap();
   const showGift = Boolean(
     context === "auto"
+    && !moneyShown
     && note?.reading_projection
     && availableUpdate
     && !isReadingUpdateDismissed(note.reading_projection.scope_key, availableUpdate.revision_id)
@@ -227,6 +250,7 @@ export function HomePage() {
         setContextualNote(undefined);
       }
       setContextChoice({ value: nextContext, revision: requestContext.revision });
+      setMoneyNote(undefined);
       setContextSheetOpen(false);
       setResonance(null);
       setMessage(nextContext === "auto" ? "Đã trở về góc tự động." : "Đã đổi góc nhìn cho note này.");
@@ -241,9 +265,41 @@ export function HomePage() {
   });
 
   const handleContextSelect = (nextContext: SignalContext) => {
-    if (nextContext === context) return;
+    // On a money note the angle underneath is still "auto": choosing it must leave the money note.
+    if (nextContext === context && !moneyShown) return;
     contextMutation.mutate(nextContext);
   };
+
+  // #712: absent unless the flag, the approved copy and the server all agree (useMoneyLens).
+  const money = useMoneyLens({
+    sheetOpen: contextSheetOpen,
+    stamp: () => ({
+      revision: chartDataRevision(queryClient),
+      generation: sessionGeneration(),
+      epoch: currentSessionEpoch(),
+      noteId: baseNote?.id ?? null,
+      withdrawals: moneyWithdrawals.current,
+    }),
+    onWithdrawn: () => {
+      moneyWithdrawals.current += 1;
+      setMoneyNote(undefined);
+    },
+    onReading: (projection, asked) => {
+      // A reading for another session or another chart must never reach this screen.
+      if (
+        asked.revision !== chartDataRevision(queryClient)
+        || asked.generation !== sessionGeneration()
+        || asked.epoch !== currentSessionEpoch()
+        || asked.withdrawals !== moneyWithdrawals.current
+        || !baseNote
+        || asked.noteId !== baseNote.id
+      ) return;
+      setMoneyNote({ note: { ...baseNote, reading_projection: projection }, ...asked, noteId: baseNote.id });
+      setContextSheetOpen(false);
+      setResonance(null);
+      setMessage("Đã đổi góc nhìn cho note này.");
+    },
+  });
 
   const resonanceMutation = useMutation({
     mutationFn: (choice: ResonanceChoice) => {
@@ -411,12 +467,25 @@ export function HomePage() {
       if (open) contextMutation.reset();
       setContextSheetOpen(open);
     }}
+    extra={money.available || moneyShown ? {
+      label: money.copy.lensName.text,
+      detail: money.copy.lensDetail.text,
+      showPanel: money.available && money.view !== "list",
+      panel: <MoneyLensPanel money={money} />,
+      selected: moneyShown,
+      // While the server has not (or no longer) confirmed the lens, a shown money note keeps its
+      // label but its button is not usable.
+      busy: money.busy,
+      disabled: contextMutation.isPending || !money.available,
+      onOpen: money.open,
+    } : null}
     onSelect={handleContextSelect}
     open={contextSheetOpen}
     pending={pendingContext}
     selected={context}
   />;
-  const quickActions = (
+  // A money note has no share, feedback or keep controls (US-03 §25): its text never leaves the screen.
+  const quickActions = moneyShown ? null : (
     <ResonanceFeedback
       sharePath={dailyContextPath("/card", context)}
       consented={resonanceQuery.data?.consented ?? false}
@@ -439,7 +508,7 @@ export function HomePage() {
           {motionPaused ? <Play aria-hidden="true" size={19} /> : <Pause aria-hidden="true" size={19} />}
         </button>
       } />
-      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={activeReading?.sections.transit ? `${dailyContextPath("/note/today", context)}#${WHY_TODAY_ID}` : undefined} />
+      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={!moneyShown && activeReading?.sections.transit ?`${dailyContextPath("/note/today", context)}#${WHY_TODAY_ID}` : undefined} />
 
       {noteQuery.isError ? (
         <p className="cache-status" role="status">
@@ -483,7 +552,7 @@ export function HomePage() {
               status={dailyExperiment.status}
             />
           ) : null}
-          detailPath={dailyContextPath("/note/today", context)}
+          detailPath={moneyShown ? undefined : dailyContextPath("/note/today", context)}
           decoration={noteDecoration}
           readOnlyToday={readOnlyToday}
           toolbar={quickActions}
@@ -682,7 +751,8 @@ function HomeDailySignal({
   actionView: DailyActionChoice;
   /** Keep / stop keeping / look back, when the action on screen can be kept. */
   kept: ReactNode;
-  detailPath: string;
+  /** Absent on a money note: the full note page would show a different, plain note. */
+  detailPath: string | undefined;
   decoration: ReactNode;
   /** "Hôm nay chỉ muốn đọc": folds the action box to one line for this note (#700). */
   readOnlyToday: ReadOnlyToday;
@@ -742,7 +812,7 @@ function HomeDailySignal({
               />
             </aside>
           ) : null}
-          <footer className="home-note-footer"><Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{toolbar}</footer>
+          <footer className="home-note-footer">{detailPath ? <Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link> : null}{toolbar}</footer>
         </div>
       </article>
     </section>

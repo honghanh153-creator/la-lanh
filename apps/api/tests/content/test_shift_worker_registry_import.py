@@ -2,7 +2,9 @@
 
 The 7 reviewed sets of ``docs/content/2026-12-11-shift-worker-daily-draft.json`` are in
 ``copy_registry.json`` (headline, scene, action) with a picture-group tag for each action. Nothing
-is approved and nothing is served: a pending line never reaches a card. The light sentences are not
+is served while pending: a pending line never reaches a card. The real registry holds these lines
+pending or, after Codex's copy review, approved with a full record (#1183); the never-served
+checks run on a registry copy forced to pending. The light sentences are not
 imported (the frozen light slots cannot take them); that gap is recorded in the PR and on #1118.
 
 Synthetic sentences only; no personal data.
@@ -16,7 +18,6 @@ from typing import Any
 
 import pytest
 
-from app.domains.content import copy_approval
 from app.domains.content.copy_approval import (
     BUNDLE_PARTS,
     approved_bundle_ordinals,
@@ -24,11 +25,17 @@ from app.domains.content.copy_approval import (
     bundle_problems,
     copy_digest,
     load_registry,
-    parse_registry,
     registry_problems,
 )
 from app.domains.readings import action_tags
 from app.domains.readings.lighter_action import ACTION_SHAPES
+from tests.content.copy_state import (
+    real_state_problems,
+    registry_with_approved,
+    registry_with_pending,
+    registry_with_status_flipped,
+    use_registry,
+)
 from tests.readings.test_daily_bundles import _notes
 from tests.readings.test_daily_rotation import OWNER_A, OWNER_B
 
@@ -41,30 +48,6 @@ TEXTS = {bundle[part]["text"] for bundle in BUNDLES for part in BUNDLE_PARTS}
 SCAN_DAYS = 400
 
 
-def _approved_registry() -> Any:
-    """The real registry with only the shift-worker lines flipped to approved (control)."""
-
-    entries: list[dict[str, Any]] = []
-    for entry in load_registry().values():
-        item: dict[str, Any] = {
-            "id": entry.id,
-            "category": entry.category,
-            "text": entry.text,
-            "status": entry.status,
-        }
-        if entry.id in IDS:
-            item.update(
-                status="approved",
-                approver="codex",
-                date="2026-12-13",
-                digest=copy_digest(entry.text),
-            )
-        elif entry.status == "approved":
-            item.update(approver=entry.approver, date=entry.date, digest=entry.digest)
-        entries.append(item)
-    return parse_registry({"version": copy_approval.REGISTRY_VERSION, "entries": entries})
-
-
 def _served_hits() -> int:
     return sum(
         1
@@ -74,7 +57,7 @@ def _served_hits() -> int:
     )
 
 
-def test_every_imported_line_is_the_reviewed_draft_text_and_pending() -> None:
+def test_every_imported_line_is_the_reviewed_draft_text_and_honest() -> None:
     registry = load_registry()
     assert len(IDS) == 21
     for bundle in BUNDLES:
@@ -84,9 +67,8 @@ def test_every_imported_line_is_the_reviewed_draft_text_and_pending() -> None:
             assert entry.text == item["text"], item["id"]
             assert copy_digest(entry.text) == item["digest"], item["id"]
             assert entry.category == "reading", item["id"]
-            assert entry.status == "pending" and not entry.servable, item["id"]
-            assert entry.approver is entry.date is entry.digest is None, item["id"]
-            assert approved_copy(item["id"]) is None, item["id"]
+    # Pending (no record) or approved with approver, date and the digest of this exact text.
+    assert real_state_problems(IDS) == []
 
 
 def test_registry_stays_valid_and_light_sentences_stay_out() -> None:
@@ -105,7 +87,14 @@ def test_each_action_has_a_picture_group_with_its_digest() -> None:
         assert bundle["light"]["id"] not in tags
 
 
-def test_pending_set_is_never_a_whole_approved_bundle() -> None:
+def test_pending_lines_are_not_served_and_never_a_whole_approved_bundle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 21 ids forced to pending in a copy: nothing is served, whatever the real one says."""
+
+    use_registry(monkeypatch, registry_with_pending(IDS))
+    for item_id in IDS:
+        assert approved_copy(item_id) is None, item_id
     for bundle in BUNDLES:
         ordinal = int(bundle["id"].rsplit(".", 1)[1])
         assert ordinal not in approved_bundle_ordinals(bundle["issue"]), bundle["id"]
@@ -113,9 +102,12 @@ def test_pending_set_is_never_a_whole_approved_bundle() -> None:
         assert texts not in approved_bundle_ordinals(bundle["issue"]).values()
 
 
-def test_real_daily_caller_never_serves_a_pending_shift_worker_line() -> None:
-    """Negative control through ``apply_daily_psychology`` with the real registry."""
+def test_real_daily_caller_never_serves_a_pending_shift_worker_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Negative control through ``apply_daily_psychology`` with the 21 ids forced to pending."""
 
+    use_registry(monkeypatch, registry_with_pending(IDS))
     assert _served_hits() == 0
 
 
@@ -124,9 +116,20 @@ def test_the_scan_goes_red_when_the_same_lines_are_approved(
 ) -> None:
     """Positive control: the scan above can see these lines, so its zero is not blind."""
 
-    registry = _approved_registry()
-    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+    use_registry(monkeypatch, registry_with_approved(IDS))
     for bundle in BUNDLES:
         ordinal = int(bundle["id"].rsplit(".", 1)[1])
         assert ordinal in approved_bundle_ordinals(bundle["issue"])
     assert _served_hits() > 0
+
+
+@pytest.mark.parametrize("flipped", IDS)
+def test_flipping_one_status_without_evidence_is_caught(flipped: str) -> None:
+    """Approving a line by editing only its status fails the approval-evidence guard."""
+
+    assert registry_problems(load_registry()) == []
+    registry = registry_with_status_flipped({flipped})
+    problems = registry_problems(registry)
+    assert any(p.startswith(f"{flipped}: approved entry needs approver") for p in problems)
+    assert any(p.startswith(f"{flipped}: digest does not match") for p in problems)
+    assert real_state_problems(IDS, registry)

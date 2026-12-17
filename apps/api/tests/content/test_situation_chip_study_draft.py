@@ -29,6 +29,7 @@ from app.domains.content.copy_approval import (
 from app.domains.content.learn_red_lines import red_line_hits
 from app.domains.content_rewrite.gates import _fold
 from app.domains.readings.lighter_action import ACTION_SHAPES
+from tests.content.copy_state import real_state_problems, registry_with_pending, use_registry
 from tests.content.test_daily_variants import (
     ISSUES,
     _check_action,
@@ -217,20 +218,32 @@ def test_draft_is_in_the_registry_once_and_nowhere_else() -> None:
     ]
 
 
-def test_draft_in_the_registry_is_a_valid_pending_registry() -> None:
-    """Copy lint, shape and whole-bundle completeness hold with the draft imported."""
+def _draft_ids() -> list[str]:
+    return [LABEL["id"], *(bundle[part]["id"] for bundle in BUNDLES for part in PARTS)]
+
+
+def test_draft_in_the_registry_is_a_valid_registry() -> None:
+    """Copy lint, shape and whole-bundle completeness hold with the draft imported.
+
+    Each entry is the draft sentence; its state is pending or, after Codex's review, approved with
+    a full record (#1183).
+    """
 
     registry = load_registry()
-    assert registry[LABEL["id"]] == CopyEntry(LABEL["id"], "reading", LABEL["text"], "pending")
+    label = registry[LABEL["id"]]
+    assert (label.id, label.category, label.text) == (LABEL["id"], "reading", LABEL["text"])
     for bundle in BUNDLES:
         for entry in _entries(bundle):
-            assert registry[entry.id] == entry
+            real = registry[entry.id]
+            assert (real.id, real.category, real.text) == (entry.id, entry.category, entry.text)
+    assert real_state_problems(_draft_ids()) == []
     assert registry_problems(registry) == []
 
 
-def test_draft_is_not_served_by_any_caller() -> None:
-    """Pending is not approved: no served bundle and no approved copy for a draft sentence."""
+def test_draft_is_not_served_by_any_caller(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pending is not approved: with the draft forced to pending nothing is served."""
 
+    use_registry(monkeypatch, registry_with_pending(_draft_ids()))
     for bundle in BUNDLES:
         texts = tuple(bundle[part]["text"] for part in PARTS)
         assert texts not in approved_bundles(bundle["issue"])

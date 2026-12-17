@@ -259,7 +259,7 @@ def test_no_table_is_added_for_the_week_so_nothing_needs_erasing() -> None:
     assert not [name for name in names if name.startswith(("week", "week_note"))]
 
 
-def test_week_reads_are_bounded_per_peer() -> None:
+def test_week_reads_are_bounded_per_peer(frozen_admission_window: None) -> None:
     """A read rebuilds seven days of sky, so one peer is capped (abuse control, #1114)."""
 
     from fastapi import FastAPI

@@ -178,7 +178,9 @@ def validate_matrix() -> list[str]:
     if not required_psychology_arenas.issubset(covered_psychology_arenas):
         failures.append("Daily psychology issue families do not cover every Home context")
 
-    explicit_background_lenses = set(BackgroundLens) - {BackgroundLens.AUTO}
+    # The money lens never uses these maps: its words come only from approved
+    # `lens.money.*` registry copy (#711), so it is not a hook/manifestation/action lens.
+    explicit_background_lenses = set(BackgroundLens) - {BackgroundLens.AUTO, BackgroundLens.MONEY}
     for name, context_mapping in {
         "LENS_HOOKS": LENS_HOOKS,
         "LENS_MANIFESTATIONS": LENS_MANIFESTATIONS,

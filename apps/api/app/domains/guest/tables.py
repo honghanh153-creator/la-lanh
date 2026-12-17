@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, LargeBinary, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, LargeBinary, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -32,9 +32,37 @@ class GuestSessionRow(Base):
     )
 
 
+# #935: the separate consent of the money lens. Unlike every other purpose, each acceptance is
+# its own immutable row (its id is the generation ``E``), so withdrawing and accepting again
+# never revives old rows or old data keyed to an older generation.
+MONEY_CONSENT_PURPOSE = "money_context"
+_NOT_MONEY = text("purpose <> 'money_context'")
+_MONEY_ACTIVE = text("purpose = 'money_context' AND revoked_at IS NULL")
+
+
 class ConsentRow(Base):
     __tablename__ = "consents"
-    __table_args__ = (Index("ix_consents_guest_purpose", "guest_id", "purpose", unique=True),)
+    __table_args__ = (
+        # One row per guest and purpose, as before, for every purpose except the money one.
+        Index(
+            "ix_consents_guest_purpose",
+            "guest_id",
+            "purpose",
+            unique=True,
+            postgresql_where=_NOT_MONEY,
+            sqlite_where=_NOT_MONEY,
+        ),
+        # Money: at most one row not yet withdrawn per guest and version. A retried acceptance
+        # reuses the same generation; after a withdrawal a new row is allowed.
+        Index(
+            "ix_consents_money_active_version",
+            "guest_id",
+            "version",
+            unique=True,
+            postgresql_where=_MONEY_ACTIVE,
+            sqlite_where=_MONEY_ACTIVE,
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     guest_id: Mapped[UUID] = mapped_column(

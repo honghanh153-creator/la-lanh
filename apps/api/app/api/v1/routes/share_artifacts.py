@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.domains.birth.errors import BirthDomainError
 from app.domains.daily.service import DailyNoteService
@@ -33,6 +33,14 @@ class ShareArtifactRequest(BaseModel):
     format: ShareFormat = ShareFormat.STORY_9_16
     revision_id: UUID | None = None
     background_lens: BackgroundLens = BackgroundLens.AUTO
+
+    @field_validator("background_lens")
+    @classmethod
+    def _no_money(cls, value: BackgroundLens) -> BackgroundLens:
+        # #709: a money reading is never shared; the share rebuilds a base reading instead.
+        if value is BackgroundLens.MONEY:
+            raise ValueError("lens not accepted here")
+        return value
 
 
 class SafeShareSnapshotResponse(BaseModel):
