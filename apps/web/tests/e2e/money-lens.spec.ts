@@ -237,7 +237,8 @@ test.describe("with the flag on in a throwaway build", () => {
   // eslint-disable-next-line no-empty-pattern
   test.beforeAll(async ({}, testInfo) => {
     testInfo.setTimeout(240_000);
-    dist = resolve(WEB_ROOT, "test-results/money-lens-build", testInfo.project.name);
+    // One build folder per worker: the two width tests may run on different workers at once.
+    dist = resolve(WEB_ROOT, "test-results/money-lens-build", `${testInfo.project.name}-w${testInfo.workerIndex}`);
     const hits = { flag: 0, copy: 0 };
     await build({
       root: WEB_ROOT,
@@ -251,7 +252,8 @@ test.describe("with the flag on in a throwaway build", () => {
     expect(hits.copy, "the throwaway build read the copy module").toBeGreaterThan(0);
   });
 
-  test("consent, then four buttons, then the note: fits at 360 and 390px, keyboard, nothing stored or linked (AC1, AC2, AC3)", async ({ page }, testInfo) => {
+  // One test per width (#712): the two widths in one test used over half of the 30 s budget on an idle CI runner.
+  for (const width of [360, 390]) test(`consent, then four buttons, then the note: fits at ${width}px, keyboard, nothing stored or linked (AC1, AC2, AC3)`, async ({ page }, testInfo) => {
     const posted: string[] = [];
     const logs: string[] = [];
     page.on("request", (request) => { if (request.method() === "POST") posted.push(`${request.url()} ${request.postData() ?? ""}`); });
@@ -261,61 +263,57 @@ test.describe("with the flag on in a throwaway build", () => {
     const shots = resolve(OUT_DIR, testInfo.project.name);
     mkdirSync(shots, { recursive: true });
 
-    for (const width of [360, 390]) {
-      consented = false;
-      posted.length = 0;
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto(`${ON_ORIGIN}/home`);
-      await expect(page.getByRole("heading", { name: HOOK })).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      const before = await trace(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${ON_ORIGIN}/home`);
+    await expect(page.getByRole("heading", { name: HOOK })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const before = await trace(page);
 
-      await page.getByRole("button", { name: "Góc đang đọc Lá chọn" }).click();
-      const money = page.getByRole("group", { name: "Chọn góc đọc" }).getByRole("button", { name: "Tiền bạc" });
-      await expect(money).toBeVisible();
-      await expectSheetFits(page, width, "list with the money choice");
-      await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-1-list.png`), animations: "disabled", scale: "css" });
+    await page.getByRole("button", { name: "Góc đang đọc Lá chọn" }).click();
+    const money = page.getByRole("group", { name: "Chọn góc đọc" }).getByRole("button", { name: "Tiền bạc" });
+    await expect(money).toBeVisible();
+    await expectSheetFits(page, width, "list with the money choice");
+    await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-1-list.png`), animations: "disabled", scale: "css" });
 
-      // Keyboard only from here: Enter on the money choice opens the consent; the heading takes focus.
-      await money.focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { name: "Tiền bạc" })).toBeFocused();
-      await expect(page.getByRole("button", { name: "Đồng ý (thử)", exact: true })).toBeVisible();
-      expect(posted, "nothing is sent before a button is pressed").toEqual([]);
-      await expectSheetFits(page, width, "consent");
-      await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-2-consent.png`), animations: "disabled", scale: "css" });
+    // Keyboard only from here: Enter on the money choice opens the consent; the heading takes focus.
+    await money.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Tiền bạc" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Đồng ý (thử)", exact: true })).toBeVisible();
+    expect(posted, "nothing is sent before a button is pressed").toEqual([]);
+    await expectSheetFits(page, width, "consent");
+    await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-2-consent.png`), animations: "disabled", scale: "css" });
 
-      // Declining sends nothing and returns to the list.
-      await page.getByRole("button", { name: "Không đồng ý (thử)" }).click();
-      await expect(page.getByRole("group", { name: "Chọn góc đọc" })).toBeVisible();
-      expect(posted, "declining sends nothing").toEqual([]);
+    // Declining sends nothing and returns to the list.
+    await page.getByRole("button", { name: "Không đồng ý (thử)" }).click();
+    await expect(page.getByRole("group", { name: "Chọn góc đọc" })).toBeVisible();
+    expect(posted, "declining sends nothing").toEqual([]);
 
-      await page.getByRole("group", { name: "Chọn góc đọc" }).getByRole("button", { name: "Tiền bạc" }).click();
-      await page.getByRole("button", { name: "Đồng ý (thử)", exact: true }).focus();
-      await page.keyboard.press("Space");
-      await expect(page.getByRole("group", { name: "Tiền bạc" }).getByRole("button")).toHaveCount(5);
-      expect(posted.filter((line) => line.includes("/session/money-consent")).map((line) => line.split(" ")[1])).toEqual([JSON.stringify({ consent_version: CONSENT_VERSION })]);
-      await expect(page.locator("dialog input, dialog textarea, dialog select, dialog [contenteditable]")).toHaveCount(0);
-      await expectSheetFits(page, width, "four buttons");
-      await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-3-topics.png`), animations: "disabled", scale: "css" });
+    await page.getByRole("group", { name: "Chọn góc đọc" }).getByRole("button", { name: "Tiền bạc" }).click();
+    await page.getByRole("button", { name: "Đồng ý (thử)", exact: true }).focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("group", { name: "Tiền bạc" }).getByRole("button")).toHaveCount(5);
+    expect(posted.filter((line) => line.includes("/session/money-consent")).map((line) => line.split(" ")[1])).toEqual([JSON.stringify({ consent_version: CONSENT_VERSION })]);
+    await expect(page.locator("dialog input, dialog textarea, dialog select, dialog [contenteditable]")).toHaveCount(0);
+    await expectSheetFits(page, width, "four buttons");
+    await page.getByRole("dialog").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-3-topics.png`), animations: "disabled", scale: "css" });
 
-      await page.getByRole("button", { name: "Cuối tháng còn ít tiền" }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { name: MONEY_HOOK })).toBeVisible();
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-      const bodies = posted.filter((line) => line.includes("/daily-note/context")).map((line) => line.slice(line.indexOf(" ") + 1));
-      expect(bodies).toEqual([JSON.stringify({ background_lens: "money", money_situation: "month_end_shortfall" })]);
-      await expectNoteFits(page, width);
-      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-4-note.png`), animations: "disabled", scale: "css" });
+    await page.getByRole("button", { name: "Cuối tháng còn ít tiền" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: MONEY_HOOK })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const bodies = posted.filter((line) => line.includes("/daily-note/context")).map((line) => line.slice(line.indexOf(" ") + 1));
+    expect(bodies).toEqual([JSON.stringify({ background_lens: "money", money_situation: "month_end_shortfall" })]);
+    await expectNoteFits(page, width);
+    await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${width}-4-note.png`), animations: "disabled", scale: "css" });
 
-      // Nothing of it in the link, title, storage or history (AC2, #690).
-      const after = await trace(page);
-      expect(after.url).toBe(before.url);
-      expect(after.title).toBe(before.title);
-      expect(after.storage).toBe(before.storage);
-      expect(after.history).toBe(before.history);
-      expect(after.url + after.storage).not.toMatch(/money|month_end|Cuối tháng/i);
-      for (const line of logs) expect(line).not.toMatch(/month_end|money|Cuối tháng|đồng ý/i);
-    }
+    // Nothing of it in the link, title, storage or history (AC2, #690).
+    const after = await trace(page);
+    expect(after.url).toBe(before.url);
+    expect(after.title).toBe(before.title);
+    expect(after.storage).toBe(before.storage);
+    expect(after.history).toBe(before.history);
+    expect(after.url + after.storage).not.toMatch(/money|month_end|Cuối tháng/i);
+    for (const line of logs) expect(line).not.toMatch(/month_end|money|Cuối tháng|đồng ý/i);
   });
 });
