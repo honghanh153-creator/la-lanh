@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { PRECISION_REASONS, precisionReasonText } from "./precisionReasonCopy";
+import { PRECISION_REASONS, lockedReasonKey, precisionReasonText } from "./precisionReasonCopy";
 
 type Entry = { id: string; text: string; category: string; status: string; digest?: string };
 const registry = JSON.parse(
@@ -27,5 +27,16 @@ describe("precision reason copy mirrors the registry (#1117 AC1)", () => {
     for (const key of Object.keys(PRECISION_REASONS) as (keyof typeof PRECISION_REASONS)[]) {
       expect(precisionReasonText(key)).toBe(PRECISION_REASONS[key].approved ? PRECISION_REASONS[key].text : null);
     }
+  });
+
+  it("picks the locked-screen sentence from the saved birth details only", () => {
+    const place = { place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh" };
+    const none = { place_display_name: null, timezone_id: null };
+    expect(lockedReasonKey(undefined)).toBeNull();
+    expect(lockedReasonKey({ birth_time_mode: "exact", time_precision: "exact", ...none })).toBe("noPlace");
+    expect(lockedReasonKey({ birth_time_mode: "exact", time_precision: "exact", ...place })).toBeNull();
+    expect(lockedReasonKey({ birth_time_mode: "unknown", time_precision: null, ...none })).toBe("notExact");
+    expect(lockedReasonKey({ birth_time_mode: "unknown", time_precision: null, ...place })).toBe("notExact");
+    expect(lockedReasonKey({ birth_time_mode: "approx_window", time_precision: "approximate", ...none })).toBe("notExact");
   });
 });

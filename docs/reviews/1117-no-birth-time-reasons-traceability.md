@@ -54,3 +54,11 @@ Hệ quả cho AC:
 - AC1: hai câu lý do chỉ có thể hiện ở Insights tổng quan cho giờ gần đúng có nơi sinh. Câu "chưa có nơi sinh" (`no-place`) và câu cho giờ không rõ **không có chỗ hiện nào đạt được** với API hiện tại, kể cả sau khi duyệt copy: người dùng đó thấy màn khóa. Đây là chỗ hở của AC1, chưa đạt cho nhóm giờ không rõ và thiếu nơi sinh; không đổi sản phẩm hay copy trong việc này.
 - AC3 và AC4: đạt cho hồ sơ chính xác và gần đúng; cho giờ không rõ và thiếu nơi sinh, màn Insights thật là màn khóa (có lối đi tiếp tùy chọn, không bắt nhập), và bản đọc Home/Hôm nay là bản từ ngày sinh. Các test và ảnh trước đây cho hồ sơ này một bản đọc Insights sẵn sàng; đã sửa fixture (`apps/web/tests/e2e/no-birth-time-cards.spec.ts`, `noBirthTimeCards.test.tsx`, `ReadingDetailPage.test.tsx`, `InsightsPage.test.tsx`) và chụp lại ảnh 390px của Insights hai hồ sơ này.
 - Còn lại của #1201 (chưa sửa ở đây): `kham-pha-portrait.spec.ts:60`, `reading-evidence-width.spec.ts:28`, `tests/screens/key-screens.spec.ts:166`, `tests/verify/fixtures.ts:211`.
+
+## Sửa 17.12 (#1117 AC1, phần còn lại): câu lý do trên màn khóa
+
+Chỗ hở ở mục "Sửa 16.12" được đóng bằng cách đổi chỗ hiện, chỉ ở web: `InsightQueryStates.tsx` (màn khóa của Insights tổng quan) hiện đúng một câu lý do dưới đoạn mời bổ sung, chọn bằng `lockedReasonKey` (`precisionReasonCopy.ts`) từ dữ liệu `getBirthSupplement` đã tải sẵn: giờ chính xác nhưng thiếu nơi sinh dùng câu `no-place`; giờ không rõ hoặc gần đúng dùng câu `not-exact`. Không đổi API, không dữ liệu mới, không lưu, không log, không URL. Không thêm mục sổ copy mới; hai câu cũ vẫn `pending`.
+- Khi còn pending: màn khóa giữ nguyên (test: không có phần tử `.insight-precision-note`). Khi được duyệt (mô phỏng trong test): đúng một câu khớp nhóm, liên kết thêm giờ/nơi vẫn tùy chọn, không chữ ép nhập.
+- Tải bản bổ sung lỗi hoặc đủ giờ và nơi: không câu nào.
+- Đối chứng âm: bỏ cổng `approved` làm 4 ca đỏ; bỏ phần hiển thị làm 4 ca đỏ; đã khôi phục.
+- Chưa đạt: Codex cần duyệt copy và xem câu `not-exact` có hợp trên màn khóa chưa có bản đọc (câu nhắc "phần đọc"); sau đó bật cờ `approved`. Chưa kiểm ảnh 360/390 vì khi pending màn không đổi nhìn thấy.
