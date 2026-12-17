@@ -62,8 +62,12 @@ describe("#712 money lens: shipped state is off and fail-closed", () => {
   });
 
   it("no consent, privacy, crisis or safety sentence is filed for this lens (the owner supplies it)", () => {
-    const ownerOnly = registry.entries.filter((entry) => entry.id.includes("money") && entry.id.startsWith("web."));
-    expect(ownerOnly.map((entry) => entry.id).sort()).toEqual(["web.money.back", "web.money.lens.detail", "web.money.lens.name"]);
+    const webMoney = registry.entries.filter((entry) => entry.id.startsWith("web.money."));
+    expect(webMoney.map((entry) => entry.id).sort()).toEqual(["web.money.back", "web.money.lens.detail", "web.money.lens.name"]);
+    const ownerOnly = new Set(["privacy", "consent", "crisis", "safety"]);
+    for (const entry of registry.entries.filter((candidate) => /^(web|lens)\.money\./.test(candidate.id))) {
+      expect(ownerOnly.has(entry.category), `${entry.id} category`).toBe(false);
+    }
   });
 
   it("one unapproved sentence, a missing version or empty text closes the lens", () => {
