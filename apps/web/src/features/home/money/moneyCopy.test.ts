@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { MONEY_LENS_ON } from "./flag";
 import { MONEY_COPY, MONEY_SITUATION_ORDER, moneyCopyEntries, moneyCopyReady } from "./moneyCopy";
 
-type Entry = { id: string; text: string; status: string; approver?: string; date?: string; digest?: string };
+type Entry = { id: string; category: string; text: string; status: string; approver?: string; date?: string; digest?: string };
 const registry = JSON.parse(
   readFileSync(join(process.cwd(), "../api/app/domains/content/copy_registry.json"), "utf8"),
 ) as { entries: Entry[] };
@@ -42,18 +42,28 @@ describe("#712 money lens: shipped state is off and fail-closed", () => {
       "tuition_or_rent_shortfall", "month_end_shortfall", "family_remittance", "costly_social_invitation",
     ]);
     for (const situation of MONEY_SITUATION_ORDER) {
-      const item = MONEY_COPY.situations[situation];
-      expect(item.id).toBe(`lens.money.${situation.replaceAll("_", "-")}.label`);
-      const registered = byId.get(item.id);
-      expect(registered, `${item.id} is in the registry`).toBeDefined();
-      expect(registered?.text).toBe(item.text);
+      expect(MONEY_COPY.situations[situation].id).toBe(`lens.money.${situation.replaceAll("_", "-")}.label`);
     }
   });
 
-  it("a sentence that is not in the registry yet can never be marked approved", () => {
-    for (const item of moneyCopyEntries(MONEY_COPY).filter((candidate) => !byId.has(candidate.id))) {
-      expect(item.approved, `${item.id}`).toBe(false);
+  it("every sentence is in the registry with this exact id and text, and says approved only when the registry does", () => {
+    expect(moneyCopyEntries(MONEY_COPY).map((item) => item.id)).toEqual([
+      "web.money.lens.name", "web.money.lens.detail", "web.money.back",
+      "lens.money.tuition-or-rent-shortfall.label", "lens.money.month-end-shortfall.label",
+      "lens.money.family-remittance.label", "lens.money.costly-social-invitation.label",
+    ]);
+    for (const item of moneyCopyEntries(MONEY_COPY)) {
+      const registered = byId.get(item.id);
+      expect(registered, `${item.id} is in the registry`).toBeDefined();
+      expect(registered?.text, `${item.id} text`).toBe(item.text);
+      expect(item.approved, `${item.id} approved`).toBe(registered?.status === "approved");
+      expect(registered?.category, `${item.id} category`).toBe("reading");
     }
+  });
+
+  it("no consent, privacy, crisis or safety sentence is filed for this lens (the owner supplies it)", () => {
+    const ownerOnly = registry.entries.filter((entry) => entry.id.includes("money") && entry.id.startsWith("web."));
+    expect(ownerOnly.map((entry) => entry.id).sort()).toEqual(["web.money.back", "web.money.lens.detail", "web.money.lens.name"]);
   });
 
   it("one unapproved sentence, a missing version or empty text closes the lens", () => {

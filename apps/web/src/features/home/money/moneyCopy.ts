@@ -40,11 +40,11 @@ export const MONEY_SITUATION_ORDER: readonly MoneySituation[] = [
 ];
 
 export const MONEY_COPY: MoneyCopySet = {
-  // New web sentences. Not in the registry yet: a copy-owner change adds them as `pending`.
+  // Web sentences, filed in the registry as `pending` (category reading).
   lensName: { id: "web.money.lens.name", text: "Tiền bạc", approved: false },
   lensDetail: { id: "web.money.lens.detail", text: "Chọn một chuyện về tiền mà bạn đang nghĩ tới.", approved: false },
   back: { id: "web.money.back", text: "Quay lại", approved: false },
-  // The four labels exist in the registry as `pending` (#710).
+  // The four labels were filed as `pending` in the registry by #710.
   situations: {
     tuition_or_rent_shortfall: { id: "lens.money.tuition-or-rent-shortfall.label", text: "Chưa đủ học phí hoặc tiền trọ", approved: false },
     month_end_shortfall: { id: "lens.money.month-end-shortfall.label", text: "Cuối tháng còn ít tiền", approved: false },
