@@ -153,3 +153,10 @@ def test_approved_bundles_are_seen_by_the_same_walk_and_replay_identically(
     assert hit is not None, "no boss persona was served a whole boss bundle in 29 days"
     person, first = hit
     assert _walk(person, tmp_path, flag=False, days=pr.WINDOW_DAYS) == first
+
+
+def test_report_renders_one_persona_per_line_and_round_trips() -> None:
+    report = {"a": {"x": 1}, "rows": [{"persona": "P1", "n": 1}, {"persona": "P2", "n": 2}]}
+    text = pr.render_report(report)
+    assert json.loads(text) == report
+    assert sum(1 for line in text.splitlines() if '"persona"' in line) == 2

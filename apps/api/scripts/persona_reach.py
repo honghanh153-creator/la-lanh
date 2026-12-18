@@ -664,6 +664,23 @@ def build_report(
     }
 
 
+def render_report(report: dict[str, Any]) -> str:
+    """JSON with the summary indented and one persona per line (a diff a person can read)."""
+
+    def one(value: Any) -> str:
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+    parts: list[str] = []
+    for key in sorted(report):
+        if key == "rows":
+            body = ",\n".join(f"  {one(row)}" for row in report[key])
+            parts.append(f' "rows": [\n{body}\n ]')
+        else:
+            text = json.dumps(report[key], ensure_ascii=False, sort_keys=True, indent=1)
+            parts.append(f" {one(key)}: " + text.replace("\n", "\n "))
+    return "{\n" + ",\n".join(parts) + "\n}\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, help="folder for reach-<config>.json")
@@ -702,9 +719,7 @@ def main() -> None:
     )
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"reach-{args.config}.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    (out / f"reach-{args.config}.json").write_text(render_report(report), encoding="utf-8")
     print(
         json.dumps(
             {
