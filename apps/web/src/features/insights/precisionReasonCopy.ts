@@ -9,12 +9,12 @@ export type PrecisionReason = { id: string; text: string; approved: boolean };
 export const PRECISION_REASONS: Record<"notExact" | "noPlace", PrecisionReason> = {
   notExact: {
     id: "web.insights.precision-reason.not-exact",
-    text: "Phần tính chỉ dùng những gì không đổi dù bạn sinh lúc mấy giờ. Phần đọc là cách Lá nói về chúng, bạn tự thấy hợp hay không.",
+    text: "Chưa có giờ sinh chính xác nên Lá chỉ nói điều đúng dù bạn sinh lúc mấy giờ. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
     approved: false,
   },
   noPlace: {
     id: "web.insights.precision-reason.no-place",
-    text: "Chưa có nơi sinh nên Lá chỉ tính những gì không đổi theo nơi. Phần đọc vẫn chỉ là gợi ý để bạn tự đối chiếu.",
+    text: "Chưa có nơi sinh nên Lá chỉ nói điều đúng dù bạn sinh ở đâu. Phần đọc chỉ là gợi ý, bạn tự đối chiếu.",
     approved: false,
   },
 };

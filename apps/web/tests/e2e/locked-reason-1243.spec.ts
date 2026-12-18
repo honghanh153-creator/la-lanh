@@ -27,8 +27,8 @@ const OUT_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-17-locked-reason-1
 // tsconfig.node.json (which holds the e2e files) cannot import from src, so the two sentences are written here
 // and the first test checks they are still the ones in precisionReasonCopy.ts.
 const PRECISION_REASONS = {
-  notExact: { text: "Phần tính chỉ dùng những gì không đổi dù bạn sinh lúc mấy giờ. Phần đọc là cách Lá nói về chúng, bạn tự thấy hợp hay không." },
-  noPlace: { text: "Chưa có nơi sinh nên Lá chỉ tính những gì không đổi theo nơi. Phần đọc vẫn chỉ là gợi ý để bạn tự đối chiếu." },
+  notExact: { text: "Chưa có giờ sinh chính xác nên Lá chỉ nói điều đúng dù bạn sinh lúc mấy giờ. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không." },
+  noPlace: { text: "Chưa có nơi sinh nên Lá chỉ nói điều đúng dù bạn sinh ở đâu. Phần đọc chỉ là gợi ý, bạn tự đối chiếu." },
 };
 
 test("the sentences used here are the ones in precisionReasonCopy.ts and still pending (#1243)", () => {

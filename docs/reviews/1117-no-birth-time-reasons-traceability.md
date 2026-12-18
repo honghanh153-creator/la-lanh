@@ -16,10 +16,12 @@ Tuần 3 của kế hoạch 7 tuần. Đối chiếu AC1 trước khi sửa; ph�
 
 Đường duyệt có sẵn (quyết định owner 06.11.2026, `docs/operations/decision-checklist.md` Q2): câu mới ghi vào `apps/api/app/domains/content/copy_registry.json` với `status: pending`, không người duyệt, không digest; lô copy hằng ngày (`scripts/codex-copy-review.mjs`) cho Codex chấm câu pending ngoài nhóm owner-only. Nhóm hai câu này là `reading`, không phải privacy, consent, crisis hay safety, nên không cần owner. Web theo mẫu `profile/historyClearCopy.ts`: bản sao chữ ở web có cờ `approved` (đang `false`), `precisionReasonCopy.test.ts` ghim cờ với sổ.
 
-- `web.insights.precision-reason.not-exact`, hiện khi giờ gần đúng hoặc không rõ, dưới ghi chú "Bạn biết giờ sinh chính xác?": "Phần tính chỉ dùng những gì không đổi dù bạn sinh lúc mấy giờ. Phần đọc là cách Lá nói về chúng, bạn tự thấy hợp hay không."
-- `web.insights.precision-reason.no-place`, hiện khi giờ chính xác nhưng chưa lưu nơi sinh: "Chưa có nơi sinh nên Lá chỉ tính những gì không đổi theo nơi. Phần đọc vẫn chỉ là gợi ý để bạn tự đối chiếu."
+- `web.insights.precision-reason.not-exact`, hiện khi giờ gần đúng hoặc không rõ, dưới ghi chú "Bạn biết giờ sinh chính xác?": "Chưa có giờ sinh chính xác nên Lá chỉ nói điều đúng dù bạn sinh lúc mấy giờ. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không."
+- `web.insights.precision-reason.no-place`, hiện khi giờ chính xác nhưng chưa lưu nơi sinh: "Chưa có nơi sinh nên Lá chỉ nói điều đúng dù bạn sinh ở đâu. Phần đọc chỉ là gợi ý, bạn tự đối chiếu."
 
-Kiểm R15 bằng mắt: chữ đời thường, ngắn, không câu thơ, không nêu nguyên nhân kỹ thuật (không nói múi giờ). Không ép nhập giờ, không từ khẳng định chắc, không dự đoán. Chưa kiểm: câu 1 nói "những gì không đổi dù bạn sinh lúc mấy giờ" là đúng với những gì máy tính hiện tại cho giờ gần đúng/không rõ; Codex duyệt copy cần đối chiếu điểm này với phía tính. Khi giờ gần đúng và cũng thiếu nơi sinh, chỉ hiện câu 1.
+Kiểm R15 bằng mắt: chữ đời thường, ngắn, không câu thơ, không nêu nguyên nhân kỹ thuật (không nói múi giờ). Không ép nhập giờ, không từ khẳng định chắc, không dự đoán. Chưa kiểm: câu 1 nói "điều đúng dù bạn sinh lúc mấy giờ" là đúng với những gì máy tính hiện tại cho giờ gần đúng/không rõ; Codex duyệt copy cần đối chiếu điểm này với phía tính. Khi giờ gần đúng và cũng thiếu nơi sinh, chỉ hiện câu 1.
+
+Viết lại 18.12.2026 (#1117 AC1): ngày 16.12 Codex loại cả hai câu ở lô copy hằng ngày. Lý do loại: `not-exact` "Giải thích cách tính kỹ thuật; “những gì không đổi” và “chúng” mơ hồ."; `no-place` "Giải thích cách tính theo nơi sinh; “những gì không đổi theo nơi” khó hiểu ngay lần đầu." Lô nhớ câu bị loại theo digest nên chữ cũ không thể tới người dùng; hai câu trên là chữ mới, vẫn `pending`, chưa duyệt, cờ `approved` vẫn `false`. Cách giải: không mô tả cách tính, chỉ nói phạm vi Lá chắc ("điều đúng dù bạn sinh lúc mấy giờ hoặc ở đâu") rồi nói phần đọc là gợi ý để người dùng tự xét; không bắt nhập giờ hay nơi.
 
 ## AC2: tín hiệu còn thiếu, ghi chính xác
 
