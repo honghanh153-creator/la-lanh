@@ -194,17 +194,34 @@ async def test_the_service_serves_the_approved_change_action_on_its_generic_day(
     """Minimal actual caller: the production service, a synthetic full chart, the census test's
     start. Before the change contract this day was rejected (`meaning_action_mismatch`)."""
 
+    from dataclasses import replace
+    from uuid import UUID
+
     from tests.readings.test_application import MemoryReadingRepository
-    from tests.readings.test_daily_rotation import START, _open, _served, _service, _snapshots
+    from tests.readings.test_daily_rotation import START, _open, _service, _snapshots
 
     change = "Đổi câu so sánh thành câu hỏi: Mình học được gì từ người đó?"
-    snapshot = _snapshots(24)[3]
     found = None
-    for offset in range(53, 53 + 120):  # 2026-12-12 onwards
-        day = START + timedelta(days=offset)
-        repository = MemoryReadingRepository()
-        projection = await _open(_service(repository, START), snapshot, day)
-        if _served(repository, projection).micro_action == change:
-            found = day
+    # 2026-12-12 onwards. The action is one line of one situation, and a situation walks its lines
+    # by calendar day with a per-person order (#1253), so which reader meets it, and when, depends
+    # on the reader: try a few synthetic readers (same chart, different owner) in a fixed order.
+    for owner_number in range(16):
+        owner = UUID(f"30000000-0000-4000-8000-{900 + owner_number:012d}")
+        snapshot = replace(_snapshots(24)[3], profile_id=owner)
+        for offset in range(53, 53 + 150):
+            day = START + timedelta(days=offset)
+            repository = MemoryReadingRepository()
+            projection = await _open(_service(repository, START), snapshot, day)
+            revision = next(
+                r
+                for key, r in repository.revisions.items()
+                if key[2] == projection.active.revision_id
+            )
+            served = revision.evaluation.publishable_candidate
+            assert served is not None
+            if served.micro_action == change:
+                found = day
+                break
+        if found is not None:
             break
     assert found is not None

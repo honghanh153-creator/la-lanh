@@ -28,7 +28,6 @@ from app.domains.readings.daily_rotation import (
     BUNDLE_WINDOW_DAYS,
     DAILY_TOP_K,
     LEGACY_BUNDLE_WINDOW_DAYS,
-    axis_slot,
     bundle_ordinal_on_day,
     staircase_slots,
     top_k_slot,
@@ -60,7 +59,7 @@ from app.domains.readings.models import (
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
 # fingerprint, so a stored note keeps its revision when the rule changes.
-DAILY_ROTATION_RULE = "date-only-staircase-by-appearance-v2"
+DAILY_ROTATION_RULE = "staircase-by-appearance-or-calendar-day-v3"
 # How approved bundles share the days with that rotation (``bundle_ordinal_on_day``). In the
 # fingerprint only while a bundle is approved, so a catalog without bundles keeps its revision.
 DAILY_BUNDLE_SCHEDULE_RULE = (
@@ -1454,18 +1453,18 @@ def apply_daily_psychology(
             ("scene", len(issue.scenes)),
             ("action", len(actions)),
         )
-        if occurrence is None:
-            headline_slot, scene_slot, advice_slot = (
-                axis_slot(variety.seed, axis, size, variety.day_index) for axis, size in axes
-            )
-        else:
-            # One fixed order per axis, walked as a staircase so the whole card repeats only
-            # after every combination (Codex auto-1 on #778, US-21 AC03).
-            headline_slot, scene_slot, advice_slot = staircase_slots(
-                variety.seed,
-                tuple((f"{axis}:{issue.key}", size) for axis, size in axes),
-                occurrence,
-            )
+        # One fixed order per axis, walked as a staircase so the whole card repeats only after
+        # every combination (Codex auto-1 on #778, US-21 AC03). Without an appearance count (a
+        # frozen natal selection, whose pool changes with the day's transits, or a one-situation
+        # pool) the step is the calendar day: a situation's card is then a function of the day
+        # alone, so it cannot come back before the product of the axis sizes (at least 384 days
+        # with today's catalog) whatever days the situation is served on (#1253). Independent
+        # per-axis cycles (``axis_slot``) repeated a whole card after 4 to 12 days.
+        headline_slot, scene_slot, advice_slot = staircase_slots(
+            variety.seed,
+            tuple((f"{axis}:{issue.key}", size) for axis, size in axes),
+            variety.day_index if occurrence is None else occurrence,
+        )
     headline = served_headline(issue.headlines[headline_slot])
     scene, action = issue.scenes[scene_slot], ""
     scene_key = f"psychology:{issue.key}:scene-{scene_slot}"
