@@ -422,10 +422,10 @@ def test_full_chart_reader_through_the_planner_keeps_bundles_90_days_apart(
         for offset in range(DAYS)
     ]
     with_bundles, rotation = _compare(monkeypatch, plans, count)
-    # The authored natal rotation walks reshuffled cycles per axis by calendar day, so whole
-    # cards and axes already come back without bundles (B0 debt, not claimed as AC03); bundles
-    # add no pair to it, keep their own 90 days and leave every other day unchanged.
-    assert _assert_schedule(with_bundles, rotation, count)  # the debt is real and measured
+    # #1253: the authored natal rotation walks the staircase by calendar day, so it carries no
+    # B0 debt any more (whole cards come back only after every combination, AC03); bundles add
+    # no pair to it, keep their own 90 days and leave every other day unchanged.
+    assert _assert_schedule(with_bundles, rotation, count) == set()
 
 
 @pytest.mark.parametrize("count", [1, 4, 9, 13])
