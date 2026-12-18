@@ -104,8 +104,8 @@ def test_week_flag_off_serves_nobody_and_on_serves_a_real_note(tmp_path: Path) -
     off = _walk(approx, tmp_path, flag=False, days=0)
     assert off["week"]["status"] == 404 and off["week"]["served"] is False
     on = _walk(approx, tmp_path, flag=True, days=0)
-    assert on["week"]["status"] == 200 and on["week"]["state"] in {"ready", "insufficient"}
-    assert on["week"]["served"] is (on["week"]["state"] == "ready")
+    assert on["week"]["status"] == 200
+    assert on["week"]["state"] == "ready" and on["week"]["served"] is True
 
 
 def test_pending_boss_and_shift_lines_reach_nobody_through_the_real_daily(
@@ -153,6 +153,91 @@ def test_approved_bundles_are_seen_by_the_same_walk_and_replay_identically(
     assert hit is not None, "no boss persona was served a whole boss bundle in 29 days"
     person, first = hit
     assert _walk(person, tmp_path, flag=False, days=pr.WINDOW_DAYS) == first
+
+
+def test_first_hit_on_the_last_day_counts_when_the_run_is_that_long() -> None:
+    last = _row(first_whole_day={"boss_pressure": 29}, whole_bundles=["boss_pressure:b1"])
+    assert pr.summarise([last], week_flag_on=True, days=30)["boss_pressure"]["served"] == 1
+    # The same row in the default 29-day window is outside it (index 29 was never walked).
+    assert pr.summarise([last], week_flag_on=True)["boss_pressure"]["served"] == 0
+    early = _row(first_whole_day={"boss_pressure": 28}, whole_bundles=["boss_pressure:b1"])
+    assert pr.summarise([early], week_flag_on=True)["boss_pressure"]["served"] == 1
+    report = pr.build_report([last], {"passed": True}, sha="x", days=30, count=1)
+    assert report["groups"]["boss_pressure"]["served"] == 1 and report["window"]["days"] == 30
+
+
+def test_cli_rejects_a_window_longer_than_a_guest_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    for days in ("31", "0"):
+        monkeypatch.setattr("sys.argv", ["persona_reach", "--out", "x", "--days", days])
+        with pytest.raises(SystemExit) as stop:
+            pr.main()
+        assert stop.value.code == 2
+
+
+def _good_controls() -> dict[str, Any]:
+    one = BUNDLES["boss_pressure"][0]["id"]
+    return {
+        "flag_off": {"personas": 5, "served": 0, "week_statuses": {"404": 5}},
+        "flag_on_same_personas": {"served": 2, "week_statuses": {"200": 5}},
+        "forced_pending_boss_and_shift": {
+            "personas": 18,
+            "whole_bundles_served": 0,
+            "any_line_days": 0,
+        },
+        "forced_approved_synthetic_registry": {
+            "boss_personas_with_whole_bundle": 3,
+            "shift_personas_with_whole_bundle": 3,
+        },
+        "broken_card_two_of_three_lines": {"whole": [], "full_card_whole": [one]},
+        "outside_group_not_counted": {"groups": ["week_note"]},
+    }
+
+
+def _gate(controls: dict[str, Any]) -> bool:
+    return pr.controls_passed(controls, full_bundle_id=BUNDLES["boss_pressure"][0]["id"])
+
+
+def test_gate_passes_good_controls_and_the_committed_run_files() -> None:
+    assert _gate(_good_controls()) is True
+    runs = pr.ROOT / "qa" / "personas" / "runs" / "week3-1120-reach-2026-12-18"
+    for name in ("reach-prod_like.json", "reach-date_only_sky_on.json"):
+        stored = json.loads((runs / name).read_text(encoding="utf-8"))
+        assert _gate(stored["negative_controls"]) is True
+        # The published counts follow from the stored rows under the same window.
+        again = pr.summarise(stored["rows"], week_flag_on=True, days=stored["window"]["days"])
+        assert again == stored["groups"]
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value"),
+    [
+        ("forced_approved_synthetic_registry", "shift_personas_with_whole_bundle", 0),
+        ("forced_approved_synthetic_registry", "boss_personas_with_whole_bundle", 0),
+        ("forced_pending_boss_and_shift", "any_line_days", 1),
+        ("forced_pending_boss_and_shift", "whole_bundles_served", 1),
+        ("forced_pending_boss_and_shift", "personas", 0),
+        ("flag_on_same_personas", "served", 0),
+        ("flag_on_same_personas", "week_statuses", {"404": 5}),
+        ("flag_off", "served", 1),
+        ("flag_off", "week_statuses", {"200": 5}),
+        ("broken_card_two_of_three_lines", "whole", ["x"]),
+        ("outside_group_not_counted", "groups", ["week_note", "boss_pressure"]),
+    ],
+    ids=lambda v: v if isinstance(v, str) else "value",
+)
+def test_gate_goes_false_for_each_failed_control(section: str, key: str, value: Any) -> None:
+    """Negative control of the gate: one failure mode at a time on otherwise good results."""
+
+    controls = _good_controls()
+    controls[section][key] = value
+    assert _gate(controls) is False
+
+
+def test_gate_goes_false_when_a_control_is_missing() -> None:
+    for key in _good_controls():
+        controls = _good_controls()
+        del controls[key]
+        assert _gate(controls) is False, key
 
 
 def test_report_renders_one_persona_per_line_and_round_trips() -> None:
