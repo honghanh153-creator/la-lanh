@@ -53,7 +53,11 @@ from tests.readings.test_daily_rotation import (
 )
 
 SUN_ANGLE_RULES = ("element-sun-", "modality-sun-", "extra-sun-")
-LENSES = [lens for lens in BackgroundLens if lens is not BackgroundLens.AUTO]
+# The money lens only exists for the Daily context request with a MoneySituation (#711); a plan
+# without one is refused, so it has its own tests and is not one of the reader-chosen lenses here.
+LENSES = [
+    lens for lens in BackgroundLens if lens not in (BackgroundLens.AUTO, BackgroundLens.MONEY)
+]
 
 
 def _approximate(snapshot: Any) -> Any:
