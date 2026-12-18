@@ -31,7 +31,7 @@ import {
 import { MONTH_STATUS_KEY } from "../month/monthQueries";
 import { monthCopy } from "../month/monthCopy";
 import { isMondayInVietnam, monthReminderOn } from "../month/monthReminder";
-import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, resetDailyActionChoice, useDailyActionView, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { currentSessionEpoch, sessionGeneration } from "../../shared/session/sessionIdentity";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
@@ -73,6 +73,11 @@ import { NightNudgeNotice, WeekRecapNotice } from "./HomeRituals";
 import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
+import { MoneyLensPanel } from "./money/MoneyLensPanel";
+import { useMoneyLens } from "./money/useMoneyLens";
+import { SITUATION_CHIP_ON } from "./situation/flag";
+import { SituationChip } from "./situation/SituationChip";
+import { dayNumberOf } from "./situation/situations";
 
 const RITUAL_KEY = "la-lanh-daily-ritual-v1";
 const UNLOCK_SNOOZE_KEY = "la-lanh-birth-supplement-snooze-until";
@@ -103,6 +108,9 @@ const moods: readonly { value: MoodValue; emoji: string; hint: string }[] = [
 const MOOD_QUESTION = "Hôm nay bạn thấy sao?";
 const isMoodValue = (value: unknown): value is MoodValue => moods.some((item) => item.value === value);
 
+/** A stored money reading: bound to the session, the chart data and the Daily note it was asked for. */
+type MoneyStored = { note: DailyNote; revision: number; generation: number; epoch: string | null; noteId: string };
+
 export function HomePage() {
   const queryClient = useQueryClient();
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
@@ -125,11 +133,27 @@ export function HomePage() {
   const currentRevision = chartDataRevision(queryClient);
   const context = contextChoice.revision === currentRevision ? contextChoice.value : "auto";
   const [contextSheetOpen, setContextSheetOpen] = useState(false);
+  // #712: the money note lives only here, in memory. Never in the query cache, a store or a link;
+  // it is dropped when the chart data or the session changes, and when any other angle is chosen.
+  const [moneyNote, setMoneyNote] = useState<MoneyStored>();
+  // Bumped when the server says the consent is gone: an answer asked for before that is dropped.
+  const moneyWithdrawals = useRef(0);
+  const moneyShown = moneyNote !== undefined
+    && baseNote !== undefined
+    && moneyNote.noteId === baseNote.id
+    && moneyNote.revision === currentRevision
+    && moneyNote.generation === sessionGeneration()
+    && moneyNote.epoch === currentSessionEpoch();
+  useEffect(() => {
+    if (moneyNote && !moneyShown) setMoneyNote(undefined);
+  }, [moneyNote, moneyShown]);
   // One pause state for the whole app: a pause set during onboarding carries into Home,
   // and resuming here resumes the app shell's decoration too.
   const motion = useOnboardingMotion();
   const motionPaused = motion.paused;
-  const note = contextualNote?.revision === currentRevision ? contextualNote.note : baseNote;
+  const note = moneyShown && moneyNote
+    ? moneyNote.note
+    : contextualNote?.revision === currentRevision ? contextualNote.note : baseNote;
   const activeReading = note?.reading_projection?.active;
   const availableUpdate = note?.reading_projection?.available_update;
   const moodQuery = useQuery({
@@ -154,17 +178,16 @@ export function HomePage() {
   //   save) goes through one ordering rule, `newerMoodRow`: it is applied only if it is not older,
   //   by the server's own time, than the row already applied. Answers arriving out of order (a
   //   slow save from before Home was reopened, a slow read) therefore cannot put an older mood back.
-  // - the unsaved pick: a mood picked here whose save is pending or failed, with its note id.
-  // The control shows the unsaved pick while there is one, otherwise the saved mood. A Home left
-  // open past midnight gets the next day's note; both are keyed by note, so yesterday's mood does
-  // not follow it (US-04 AC12).
-  const [unsavedPick, setUnsavedPick] = useState<{ noteId: string; value: MoodValue } | null>(null);
+  // - the waiting pick: a mood picked for this note whose save is pending or failed. It is shared
+  //   in memory with the note page and outlives this screen (#674, `PendingMoodPick`).
+  // The control and the suggested action both show the waiting pick while there is one, otherwise
+  // the saved mood, so picking "Đuối" shows the lighter action at once, also with no connection.
+  // A Home left open past midnight gets the next day's note; both are keyed by note, so
+  // yesterday's mood does not follow it (US-04 AC12).
+  const waitingPick = usePendingMoodPick(note?.id);
   const savedMood = moodQuery.data?.mood ?? null;
-  const unsavedMood = unsavedPick && unsavedPick.noteId === note?.id ? unsavedPick.value : null;
-  const mood = unsavedMood ?? savedMood;
-  // The lighter action follows the saved mood only (#627): never while a pick for this note is
-  // unsaved, whatever the saved mood is at that moment.
-  const actionView = useDailyActionView(note?.id, activeReading, unsavedMood ? null : savedMood);
+  const mood = waitingPick?.mood ?? savedMood;
+  const actionView = useDailyActionView(note?.id, activeReading, mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with the note page, in memory only.
   const readOnlyToday = useReadOnlyToday(note?.id);
   const moonLabel = useMemo(() => moonPhase().label, []);
@@ -173,13 +196,14 @@ export function HomePage() {
   const [message, setMessage] = useState<string | null>(null);
   // The kept action is the same server state the note page uses (US-03 AC33). It is read only
   // when today's reading offers an action that can be kept.
-  const shownExperiment = (actionView.aloneShown
+  // A money note never offers to keep an action (US-03 §25, AC-MONEY-02).
+  const shownExperiment = moneyShown ? null : (actionView.aloneShown
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
       ? actionView.alternative?.experiment
       : activeReading?.experiment) ?? null;
   const dailyExperiment = useDailyExperiment({
-    enabled: Boolean(note?.id && offersKeepableAction(activeReading)),
+    enabled: Boolean(note?.id && !moneyShown && offersKeepableAction(activeReading)),
     onChosen: () => setMessage("Đã giữ một việc nhỏ để thử hôm nay. Bạn có thể dừng bất cứ lúc nào."),
     onUndone: () => setMessage("Đã bỏ giữ việc nhỏ. Không có streak hay đánh dấu hoàn thành nào được tạo."),
     onReflected: () => setMessage("Đã lưu phần nhìn lại riêng cho thử nghiệm này."),
@@ -193,6 +217,7 @@ export function HomePage() {
   const recapCount = useWeekRecap();
   const showGift = Boolean(
     context === "auto"
+    && !moneyShown
     && note?.reading_projection
     && availableUpdate
     && !isReadingUpdateDismissed(note.reading_projection.scope_key, availableUpdate.revision_id)
@@ -225,6 +250,7 @@ export function HomePage() {
         setContextualNote(undefined);
       }
       setContextChoice({ value: nextContext, revision: requestContext.revision });
+      setMoneyNote(undefined);
       setContextSheetOpen(false);
       setResonance(null);
       setMessage(nextContext === "auto" ? "Đã trở về góc tự động." : "Đã đổi góc nhìn cho note này.");
@@ -239,9 +265,41 @@ export function HomePage() {
   });
 
   const handleContextSelect = (nextContext: SignalContext) => {
-    if (nextContext === context) return;
+    // On a money note the angle underneath is still "auto": choosing it must leave the money note.
+    if (nextContext === context && !moneyShown) return;
     contextMutation.mutate(nextContext);
   };
+
+  // #712: absent unless the flag, the approved copy and the server all agree (useMoneyLens).
+  const money = useMoneyLens({
+    sheetOpen: contextSheetOpen,
+    stamp: () => ({
+      revision: chartDataRevision(queryClient),
+      generation: sessionGeneration(),
+      epoch: currentSessionEpoch(),
+      noteId: baseNote?.id ?? null,
+      withdrawals: moneyWithdrawals.current,
+    }),
+    onWithdrawn: () => {
+      moneyWithdrawals.current += 1;
+      setMoneyNote(undefined);
+    },
+    onReading: (projection, asked) => {
+      // A reading for another session or another chart must never reach this screen.
+      if (
+        asked.revision !== chartDataRevision(queryClient)
+        || asked.generation !== sessionGeneration()
+        || asked.epoch !== currentSessionEpoch()
+        || asked.withdrawals !== moneyWithdrawals.current
+        || !baseNote
+        || asked.noteId !== baseNote.id
+      ) return;
+      setMoneyNote({ note: { ...baseNote, reading_projection: projection }, ...asked, noteId: baseNote.id });
+      setContextSheetOpen(false);
+      setResonance(null);
+      setMessage("Đã đổi góc nhìn cho note này.");
+    },
+  });
 
   const resonanceMutation = useMutation({
     mutationFn: (choice: ResonanceChoice) => {
@@ -277,7 +335,14 @@ export function HomePage() {
     onMutate: ({ mood: value, intent }) => {
       const previous = mood;
       // An older replay never takes the screen back from a newer pick (Codex #449).
-      const newest = intent.savedAt >= latestMoodAt.current;
+      // The shared waiting pick holds the same rule across a Home that was closed and reopened.
+      const shown = note && intent.savedAt >= latestMoodAt.current
+        ? showPendingMoodPick(queryClient, note.id, value, intent)
+        : "older";
+      const newest = shown !== "older";
+      // A newly picked mood starts from its own default action, at the moment it is picked. A
+      // pick that is only being sent again keeps the action the reader chose meanwhile (#674).
+      if (note && shown === "new") resetDailyActionChoice(queryClient, note.id);
       if (note) {
         // Offline, this request pauses in memory and onError never runs, so a reload before
         // reconnecting would lose both this choice and the older one retired below (Codex auto-3
@@ -285,7 +350,6 @@ export function HomePage() {
         // in flight, and a success acknowledges it. Online, nothing changes.
         if (!onlineManager.isOnline()) keepPendingMood(note.id, value, intent);
         retireOlderPendingMood(note.id, intent);
-        if (newest) setUnsavedPick({ noteId: note.id, value });
         // A mood read already on its way is older than this pick; drop it.
         void queryClient.cancelQueries({ queryKey: dailyMoodKey(note.id) });
       }
@@ -311,19 +375,24 @@ export function HomePage() {
       // save answered first, or another tab's save was read meanwhile), this answer changes
       // nothing. Then read the mood again: that replaces any read still on its way (which started
       // before this answer and could carry "no mood" from before the save) with a fresh one.
+      const waiting = readPendingMoodPick(queryClient, payload.daily_note_id);
       const accepted = applySavedMood(queryClient, payload);
       void queryClient.invalidateQueries({ queryKey: dailyMoodKey(payload.daily_note_id) });
-      // A rejected (older) answer changed nothing, so it must not undo the reader's own choice of
-      // which action to see either.
-      if (accepted) resetDailyActionChoice(queryClient, payload.daily_note_id);
-      // An older pick answering while a newer one on this screen still waits must not clear that
-      // newer pick or replace its message (Codex #449).
+      // With no pick waiting, the screen follows the saved row, so an accepted answer that changes
+      // it starts from that mood's default action. While a pick waits, the screen keeps showing the
+      // pick and its action was already reset when it was picked. A rejected (older) answer changed
+      // nothing, so it must not undo the reader's own choice of which action to see either.
+      if (accepted && !waiting) resetDailyActionChoice(queryClient, payload.daily_note_id);
+      // Answered: this pick (and any older one) stops waiting and the saved mood shows. If the
+      // answer was rejected because a newer row is already applied (another tab saved meanwhile),
+      // that newer saved mood shows. A later pick on this device keeps waiting (Codex #449).
+      settlePendingMoodPick(queryClient, payload.daily_note_id, intent);
+      // An older pick answering late must not replace the message of a newer one.
       if (intent.savedAt < latestMoodAt.current) return;
-      // Saved: the pick for that note is no longer unsaved; the control reads the saved mood.
-      setUnsavedPick((current) => (current?.noteId === payload.daily_note_id ? null : current));
       setMessage(laMoodReaction(payload.mood, vibe));
     },
     onError: (_error, { mood: value, intent }, context) => {
+      // The pick keeps waiting and stays on screen, with its action; it is sent again later.
       if (context?.noteId) keepPendingMood(context.noteId, value, intent);
       if (intent.savedAt < latestMoodAt.current) return;
       setMessage("Đã giữ cảm xúc trên máy. Lá Lành sẽ đồng bộ khi có mạng.");
@@ -398,12 +467,25 @@ export function HomePage() {
       if (open) contextMutation.reset();
       setContextSheetOpen(open);
     }}
+    extra={money.available || moneyShown ? {
+      label: money.copy.lensName.text,
+      detail: money.copy.lensDetail.text,
+      showPanel: money.available && money.view !== "list",
+      panel: <MoneyLensPanel money={money} />,
+      selected: moneyShown,
+      // While the server has not (or no longer) confirmed the lens, a shown money note keeps its
+      // label but its button is not usable.
+      busy: money.busy,
+      disabled: contextMutation.isPending || !money.available,
+      onOpen: money.open,
+    } : null}
     onSelect={handleContextSelect}
     open={contextSheetOpen}
     pending={pendingContext}
     selected={context}
   />;
-  const quickActions = (
+  // A money note has no share, feedback or keep controls (US-03 §25): its text never leaves the screen.
+  const quickActions = moneyShown ? null : (
     <ResonanceFeedback
       sharePath={dailyContextPath("/card", context)}
       consented={resonanceQuery.data?.consented ?? false}
@@ -426,7 +508,7 @@ export function HomePage() {
           {motionPaused ? <Play aria-hidden="true" size={19} /> : <Pause aria-hidden="true" size={19} />}
         </button>
       } />
-      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={activeReading?.sections.transit ? `${dailyContextPath("/note/today", context)}#${WHY_TODAY_ID}` : undefined} />
+      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={!moneyShown && activeReading?.sections.transit ?`${dailyContextPath("/note/today", context)}#${WHY_TODAY_ID}` : undefined} />
 
       {noteQuery.isError ? (
         <p className="cache-status" role="status">
@@ -470,7 +552,7 @@ export function HomePage() {
               status={dailyExperiment.status}
             />
           ) : null}
-          detailPath={dailyContextPath("/note/today", context)}
+          detailPath={moneyShown ? undefined : dailyContextPath("/note/today", context)}
           decoration={noteDecoration}
           readOnlyToday={readOnlyToday}
           toolbar={quickActions}
@@ -491,6 +573,9 @@ export function HomePage() {
           </article>
         </section>
       )}
+
+      {/* #706: "Mình đang…" stays off until the owner approves its notice and copy (AC2). */}
+      {SITUATION_CHIP_ON ? <SituationChip dayNumber={dayNumberOf(note.note_date)} /> : null}
 
       {/* US-04 AC-GWT-01 / US-03 AC21: a secondary check-in after the Note, never before it. */}
       <section aria-labelledby="home-mood-title" className="home-mood-check">
@@ -666,7 +751,8 @@ function HomeDailySignal({
   actionView: DailyActionChoice;
   /** Keep / stop keeping / look back, when the action on screen can be kept. */
   kept: ReactNode;
-  detailPath: string;
+  /** Absent on a money note: the full note page would show a different, plain note. */
+  detailPath: string | undefined;
   decoration: ReactNode;
   /** "Hôm nay chỉ muốn đọc": folds the action box to one line for this note (#700). */
   readOnlyToday: ReadOnlyToday;
@@ -726,7 +812,7 @@ function HomeDailySignal({
               />
             </aside>
           ) : null}
-          <footer className="home-note-footer"><Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{toolbar}</footer>
+          <footer className="home-note-footer">{detailPath ? <Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link> : null}{toolbar}</footer>
         </div>
       </article>
     </section>

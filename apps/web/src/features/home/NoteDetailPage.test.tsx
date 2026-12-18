@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import userEvent from "@testing-library/user-event";
 
@@ -17,8 +17,9 @@ import {
   type DailyNote,
   type ReadingProjection,
 } from "../../shared/api/client";
-import { dailyReadOnlyKey } from "../../shared/hooks/useDailyActionView";
+import { dailyReadOnlyKey, settlePendingMoodPick, showPendingMoodPick } from "../../shared/hooks/useDailyActionView";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
+import { captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY } from "../../shared/storage/pendingMood";
 import { FOLDED_ACTION_LABEL, READ_ONLY_TODAY, SHOW_ACTION_AGAIN } from "../../shared/ui/ReadingContent";
 import { NoteDetailPage } from "./NoteDetailPage";
 
@@ -203,6 +204,93 @@ describe("NoteDetailPage rich reading", () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText(note.reading_projection.active.sections.micro_action)).toBeInTheDocument();
     expect(getCurrentMood).not.toHaveBeenCalled();
+  });
+
+  it("shows the lighter action for a Đuối pick still waiting to be saved, over an older saved mood (#674)", async () => {
+    const light = { action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.", observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
+    const withLighter: DailyNote = {
+      ...note,
+      reading_projection: {
+        ...note.reading_projection,
+        active: { ...note.reading_projection.active, lighter_action: { action: light.action, weight: "light", experiment: light } },
+      },
+    };
+    vi.mocked(getDailyNote).mockResolvedValue(withLighter);
+    // The server still has the older mood; the pick made on Home has not been saved yet.
+    vi.mocked(getCurrentMood).mockResolvedValue({ id: "00000000-0000-4000-8000-000000000094", daily_note_id: note.id, mood: "Chill", checked_in_at: "2026-09-07T00:00:00Z" });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    showPendingMoodPick(client, note.id, "Đuối", captureMoodIntent());
+    const before = JSON.stringify({ ...localStorage, ...sessionStorage });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByText(light.action)).toBeInTheDocument();
+    await waitFor(() => expect(getCurrentMood).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", note.id])?.mood).toBe("Chill"));
+    expect(screen.getByText(light.action)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem việc ban đầu" })).toBeInTheDocument();
+    // Reading the pick here stores nothing on the device.
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).toBe(before);
+
+    // Once the pick is answered it stops waiting and the page follows the saved mood again.
+    settlePendingMoodPick(client, note.id, captureMoodIntent());
+    expect(await screen.findByText(note.reading_projection.active.sections.micro_action)).toBeInTheDocument();
+    expect(screen.queryByText(light.action)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Căng", "slow_action", "slow", "Đợi năm phút rồi mới gửi câu trả lời.", "Xem việc chậm lại"],
+    ["Lạc trôi", "clear_action", "clear", "Viết ra một việc duy nhất cần xong trước trưa.", "Xem một bước rõ"],
+  ] as const)("shows the %s action for a pick still waiting to be saved, over an older saved mood (#701, US-04 AC14)", async (mood, field, weight, text, label) => {
+    const offer = { action_key: "f".repeat(64), action: text, observation: "Bạn thấy thế nào?", permission: "Không hợp thì bỏ qua." };
+    const withOffer: DailyNote = {
+      ...note,
+      reading_projection: {
+        ...note.reading_projection,
+        active: { ...note.reading_projection.active, [field]: { action: text, weight, experiment: offer } },
+      },
+    };
+    vi.mocked(getDailyNote).mockResolvedValue(withOffer);
+    vi.mocked(getCurrentMood).mockResolvedValue({ id: "00000000-0000-4000-8000-000000000094", daily_note_id: note.id, mood: "Chill", checked_in_at: "2026-09-07T00:00:00Z" });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    showPendingMoodPick(client, note.id, mood, captureMoodIntent());
+    const before = JSON.stringify({ ...localStorage, ...sessionStorage });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await waitFor(() => expect(client.getQueryData<{ mood: string }>(["daily-note-mood", note.id])?.mood).toBe("Chill"));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Xem việc ban đầu" }));
+    expect(screen.getByText(note.reading_projection.active.sections.micro_action)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).toBe(before);
+  });
+
+  it("shows the lighter action after a reload, from the pick still waiting on the device (#674)", async () => {
+    const light = { action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.", observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
+    const withLighter: DailyNote = {
+      ...note,
+      reading_projection: {
+        ...note.reading_projection,
+        active: { ...note.reading_projection.active, lighter_action: { action: light.action, weight: "light", experiment: light } },
+      },
+    };
+    vi.mocked(getDailyNote).mockResolvedValue(withLighter);
+    // The save failed before the reload: the server has no mood, the device kept the pick (AC07).
+    vi.mocked(getCurrentMood).mockResolvedValue(null);
+    sessionStorage.setItem("la-lanh-session-epoch", "epoch-note-reload");
+    onTestFinished(() => { sessionStorage.removeItem("la-lanh-session-epoch"); clearPendingMood(); });
+    keepPendingMood(note.id, "Đuối", captureMoodIntent(Date.now() - 60_000));
+    const before = localStorage.getItem(PENDING_MOOD_KEY);
+    // A fresh client: nothing is in memory, as after a reload straight onto this page.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByText(light.action)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem việc ban đầu" })).toBeInTheDocument();
+    await waitFor(() => expect(getCurrentMood).toHaveBeenCalledTimes(1));
+    expect(screen.getByText(light.action)).toBeInTheDocument();
+    // This page only reads the stored pick: Home is still the one that sends it, once.
+    expect(localStorage.getItem(PENDING_MOOD_KEY)).toBe(before);
   });
 
   it("shows the action box folded when it was folded on Home, and opens it again here (#700)", async () => {

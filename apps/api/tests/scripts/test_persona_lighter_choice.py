@@ -118,8 +118,9 @@ def test_the_run_uses_the_moods_and_the_rule_the_web_uses() -> None:
     assert table is not None
     web = dict(re.findall(r'"([^"]+)": \{ field: "([a-z_]+)"', table.group(1)))
     assert web == persona_sim.MOOD_ALTERNATIVES
-    # The web shows the saved mood's offer when the reading carries it.
-    assert "const mapping = confirmedMood ? MOOD_ALTERNATIVES[confirmedMood] : undefined;" in source
+    # The web shows the offer of the mood on screen (the waiting pick if any, else the saved mood,
+    # #674) when the reading carries it. The run has no waiting pick: its mood is the saved one.
+    assert "const mapping = shownMood ? MOOD_ALTERNATIVES[shownMood] : undefined;" in source
     assert "const alternative = (mapping && reading?.[mapping.field]) || null;" in source
     assert 'lighterShown = canSwitch && view.choice !== "original"' in source
 

@@ -14,6 +14,7 @@ says what to do. Two layers of evidence:
 
 import re
 from collections.abc import Iterator
+from dataclasses import replace
 from itertools import pairwise
 
 import pytest
@@ -138,8 +139,24 @@ def personal_meanings() -> Iterator[tuple[str, str]]:
     yield "capacity-before-agreement", NO_PERSONAL_MEANING
 
 
+# Two-syllable words whose second syllable is also a word on its own. Kept whole, so
+# "xác nhận lại" (confirm again) does not read as "nhận lại" (receive back).
+_COMPOUNDS = frozenset({("xác", "nhận")})
+
+
+def _words(text: str) -> list[str]:
+    syllables = re.findall(r"[^\W\d_]+", text.casefold())
+    words: list[str] = []
+    for syllable in syllables:
+        if words and (words[-1], syllable) in _COMPOUNDS:
+            words[-1] = f"{words[-1]}_{syllable}"
+        else:
+            words.append(syllable)
+    return words
+
+
 def _phrases(text: str, issue: DailyIssuePattern) -> set[str]:
-    words = re.findall(r"[^\W\d_]+", text.casefold())
+    words = _words(text)
     pairs = {f"{a} {b}" for a, b in pairwise(words) if a not in _FUNCTION and b not in _FUNCTION}
     # The situation's own topic ("tin nhắn", "bản nháp") may be named everywhere.
     return pairs - {anchor.casefold() for anchor in issue.scene_anchors}
@@ -162,6 +179,20 @@ def test_takeaway_is_an_insight_not_the_action(issue: DailyIssuePattern) -> None
     for action in _actions(issue):
         shared = _phrases(issue.takeaway, issue) & _phrases(action, issue)
         assert not shared, (issue.key, issue.takeaway, action, shared)
+
+
+def test_a_compound_word_is_not_read_as_its_last_syllable() -> None:
+    """Through the contract test itself: "xác nhận lại" in an action does not repeat a takeaway
+    that says "nhận lại", and a real "nhận lại" in the action still does (negative control)."""
+
+    issue = _ISSUES["name-the-need"]
+    assert "nhận lại" in issue.takeaway
+    confirm = "Xác nhận lại việc cụ thể người kia nhận giúp để hai bên cùng rõ."
+    test_takeaway_is_an_insight_not_the_action(replace(issue, advice=(confirm,)))
+
+    repeat = "Nhận lại một lời hứa giúp cụ thể từ người kia."
+    with pytest.raises(AssertionError):
+        test_takeaway_is_an_insight_not_the_action(replace(issue, advice=(repeat,)))
 
 
 @pytest.mark.parametrize(("issue_key", "meaning"), list(personal_meanings()))

@@ -37,10 +37,21 @@ export function copyReview(files = []) {
 
 export const committedTurns = turns => turns.filter(t => t.turn !== 'hold').slice(0, planMax);
 
-export function planState(now, comments = []) {
+// Calendar day before `date` (YYYY-MM-DD), by UTC arithmetic so no host time zone enters.
+export const prevDate = date => new Date(Date.parse(`${date}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+
+// NIGHT-1 continuation (04.12): `night` is true only while a recorded owner overnight order is active
+// (collab-controller-contract.mjs orderActive, checked by the caller with the real clock). Outside
+// 06:50–23:35 it keeps the plan that already ran: from 23:35 today's plan, after midnight yesterday's.
+// It never makes a plan at night (no plan to continue → closed) and an owner Giữ still holds it.
+// Without an active order this is R9 unchanged.
+export function planState(now, comments = [], { night = false } = {}) {
   const at = minutes(now);
-  const plan = comments.filter(c => isTrusted(c) && String(c.body ?? '').includes(planMarker(now.date))).at(-1);
-  if (at < planOpensAt || at >= lastStartAt) return { state: 'closed', plan: plan ?? null, dropped: [] };
+  const normal = at >= planOpensAt && at < lastStartAt;
+  const planDate = !normal && night && at < planOpensAt ? prevDate(now.date) : now.date;
+  const plan = comments.filter(c => isTrusted(c) && String(c.body ?? '').includes(planMarker(planDate))).at(-1);
+  if (!normal && !night) return { state: 'closed', plan: plan ?? null, dropped: [] };
+  if (!normal && !plan) return { state: 'closed', reason: 'night-no-plan', plan: null, dropped: [], planDate };
   if (!plan) return { state: 'not-made', plan: null, dropped: [] };
   let action = null;
   const dropped = new Set();
@@ -52,8 +63,9 @@ export function planState(now, comments = []) {
     reply.dropped.forEach(n => dropped.add(n));
     if (reply.action !== 'drop') action = reply.action;
   }
-  const state = action === 'hold' ? 'held' : action === 'approve' ? 'open' : at >= autoStartAt ? 'open' : 'waiting';
-  return { state, reason: action ?? (state === 'open' ? 'auto-start' : 'waiting-owner'), plan, dropped: [...dropped].sort((a, b) => a - b) };
+  const state = action === 'hold' ? 'held' : action === 'approve' ? 'open' : !normal || at >= autoStartAt ? 'open' : 'waiting';
+  const out = { state, reason: action ?? (state === 'open' ? (normal ? 'auto-start' : 'night-order') : 'waiting-owner'), plan, dropped: [...dropped].sort((a, b) => a - b) };
+  return normal ? out : { ...out, planDate };
 }
 
 function copyLines(committed) {
@@ -149,10 +161,10 @@ export function planIssue(gh) {
   return number;
 }
 
-export function readPlanStatus(gh, now = vnNow()) {
+export function readPlanStatus(gh, now = vnNow(), { night = false } = {}) {
   const number = planIssue(gh);
   const issue = gh.json(['issue', 'view', String(number), '--repo', repo, '--json', 'comments']);
-  return { issue: number, comments: issue.comments ?? [], ...planState(now, issue.comments ?? []) };
+  return { issue: number, comments: issue.comments ?? [], ...planState(now, issue.comments ?? [], { night }) };
 }
 
 export function makePlan(gh, now, turns, { codexLeft, cap = codexDailyCap, gap = null, health = [], list = null }) {

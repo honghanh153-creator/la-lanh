@@ -56,7 +56,7 @@ test('every metric comes from its source and prints one plain line each', () => 
     'Khoảng cách tới người dùng: 42 commit ở integration chưa lên main; main cập nhật lần cuối 3 ngày trước.',
     'Thời gian từ mở PR tới merge vào integration (7 ngày qua): trung vị 3,0 giờ (1 PR).',
     'Tốc độ vòng (7 ngày qua; trong ngoặc là 7 ngày trước): mở tới merge trung vị 3,0 giờ (chưa có); chờ check chưa đo, chờ duyệt chưa đo, chờ merge chưa đo; 0,0 vòng duyệt/PR (chưa có); 100% được duyệt ngay lần đầu (chưa có); 1 PR.',
-    'Việc đang làm: 0/3, đang chờ review: 1/3 (kế hoạch 7 tuần 0/1 và 0/1; Daily 0/1 và 0/1; quy trình 0/1 và 1/1).',
+    'Việc đang làm: 0/4, đang chờ review: 1/5 (kế hoạch 7 tuần 0/3 và 0/3; Daily 0/1 và 0/1; quy trình tạm dừng mở việc mới (đang làm 0, chờ review 1/1)).',
     'Lời hứa sửa quy trình: 1/3 đã chạy thật (đã merge, Codex duyệt), 2 đang làm, **1 quá hạn** (L02).',
   ]);
 });
@@ -78,7 +78,7 @@ test('the WIP line counts against both lanes, with each lane after it', () => {
   const none = { error: 'x' };
   const rest = { bundles: none, copy: none, ahead: none, mainAge: none, leadTime: none };
   const base = renderMetrics({ ...rest, wip: { inProgress: 2, inReview: 1, lanes: { plan7w: { inProgress: 1, inReview: 1 }, process: { inProgress: 1, inReview: 0 } } } });
-  assert.ok(base.includes('Việc đang làm: 2/2, đang chờ review: 1/2 (kế hoạch 7 tuần 1/1 và 1/1; quy trình 1/1 và 0/1).'), base.join(' | '));
+  assert.ok(base.includes('Việc đang làm: 2/3, đang chờ review: 1/4 (kế hoạch 7 tuần 1/3 và 1/3; quy trình tạm dừng mở việc mới (đang làm 1, chờ review 0/1)).'), base.join(' | '));
   assert.ok(renderMetrics({ ...rest, wip: { inProgress: 0, inReview: 1 } }).includes('Việc đang làm: 0/1, đang chờ review: 1/1.'), 'a count without lanes reads as before');
 });
 

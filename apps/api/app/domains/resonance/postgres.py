@@ -12,6 +12,7 @@ from app.domains.daily.tables import DailyNoteRow
 from app.domains.erasure_journal.journal import ErasureJournal, ErasureKind
 from app.domains.guest.tables import ConsentRow, GuestSessionRow
 from app.domains.readings.models import BackgroundLens
+from app.domains.readings.postgres import is_money_revision
 from app.domains.readings.tables import ReadingRevisionRow
 from app.domains.resonance.errors import ResonanceTargetNotFound
 from app.domains.resonance.models import ResonanceChoice, ResonanceRecord, ResonanceStatus
@@ -212,6 +213,10 @@ class PostgresResonanceRepository:
                 )
             )
             if revision_id is None:
+                raise ResonanceTargetNotFound
+            # No feedback for a money reading, not even its revision id (#709 section 5): the
+            # lens is read from the encrypted plan, never from the request body.
+            if await is_money_revision(session, self._envelope, record.guest_id, revision_id):
                 raise ResonanceTargetNotFound
 
     async def _accept_consent(

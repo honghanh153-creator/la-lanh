@@ -371,7 +371,7 @@
 :root .ultraviolet-app :is(.home-la-notice__cta, .home-la-row .reading-gift .electric-button) { display: inline-flex; min-height: 2.75rem; padding: 0; border: 0; margin: 0; align-items: center; gap: 0.25rem; color: var(--uv-accent); background: none; box-shadow: none; font-size: 0.875rem; font-weight: 600; text-decoration: none; cursor: pointer; }
 :root .ultraviolet-app :is(.home-la-notice__cta, .home-la-row .reading-gift .electric-button) svg { width: 1rem; height: 1rem; }
 :root .ultraviolet-app .home-la-row .reading-gift .electric-button svg { display: none; }
-:root .ultraviolet-app :is(.home-la-notice__close, .home-la-row .reading-gift__close) { position: absolute; top: 2px; right: 2px; display: grid; width: 2.5rem; height: 2.5rem; min-height: 0; padding: 0; border: 0; place-items: center; color: var(--uv-muted); background: transparent; box-shadow: none; cursor: pointer; }
+:root .ultraviolet-app :is(.home-la-notice__close, .home-la-row .reading-gift__close) { position: absolute; top: 0; right: 0; display: grid; width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0; border: 0; place-items: center; color: var(--uv-muted); background: transparent; box-shadow: none; cursor: pointer; }
 :root .ultraviolet-app :is(.home-la-notice__close, .home-la-row .reading-gift__close) svg { width: 1rem; height: 1rem; }
 :root .ultraviolet-app .home-la-row .reading-gift { display: block; padding: 0; border: 0; margin: 0; background: none; box-shadow: none; }
 :root .ultraviolet-app .home-la-row .reading-gift__icon { display: none; }

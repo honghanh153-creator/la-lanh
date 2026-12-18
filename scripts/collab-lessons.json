@@ -83,7 +83,12 @@
    "title": "Đổi luật chặn lỗi nội dung theo từng nhóm lỗi",
    "from": "thỏa thuận 12.11 mục C",
    "who": "owner",
-   "status": "waiting-owner"
+   "status": "declined-owner",
+   "declined": {
+    "on": "2026-12-03",
+    "reason": "Owner 03.12 (kế hoạch 14 ngày bản cuối): đóng vì đã lạc hậu; luật chặn hiện theo R1/R2 và bộ lọc eligibility cứng trước khi gọi Codex chấm copy (D1a).",
+    "risk": "Không còn bài kiểm riêng cho việc đổi luật chặn theo từng nhóm lỗi nội dung; lỗi lọt chỉ bị bắt bởi bộ lọc eligibility và review thường."
+   }
   },
   {
    "id": "L06",
@@ -316,8 +321,12 @@
    "title": "Người lập plan ngày đổi theo tuần: Claude 16–22.11, Codex 23–29.11; Q1–Q5, ưu tiên nợ, luật vòng review ≥3 giống nhau cả hai tuần (owner 14.11, Codex SỬA)",
    "from": "owner 13.11: Codex kiểm soát, Claude thực thi",
    "who": "claude",
-   "status": "open",
-   "due": "2026-11-23"
+   "status": "declined-owner",
+   "declined": {
+    "on": "2026-12-03",
+    "reason": "Owner 03.12 (kế hoạch 14 ngày bản cuối): đóng vì đã lạc hậu; plan ngày theo R6, Codex giữ cổng và đối soát tự động 22:15 thay cho việc đổi người lập plan theo tuần.",
+    "risk": "Không còn luân phiên người lập plan; plan một người lập có thể lệch ưu tiên mà không có người lập thứ hai so sánh."
+   }
   },
   {
    "id": "L19",
@@ -344,8 +353,12 @@
    "title": "Kiểm chính Codex mỗi tuần: review một bản chụp cài lại lỗi #451/#462 ngoài mọi đường merge; lỗi lọt ghi riêng (không cộng M3), mở lại bài học gốc (owner 14.11, Codex SỬA)",
    "from": "Codex tự nhận 13.11",
    "who": "claude",
-   "status": "open",
-   "due": "2026-11-21"
+   "status": "declined-owner",
+   "declined": {
+    "on": "2026-12-03",
+    "reason": "Owner 03.12 (kế hoạch 14 ngày bản cuối): đóng vì đã lạc hậu; kiểm chéo Codex nay là lượt đối soát tự động 22:15 hằng ngày và kiểm toán độc lập của Antigravity ở 3 mốc 07.12, 11.12, 17.12.",
+    "risk": "Không còn bài cài lại lỗi #451/#462 mỗi tuần để đo Codex bỏ lọt; đối soát 22:15 kiểm báo cáo và nguồn, không đo tỉ lệ lọt của review."
+   }
   },
   {
    "id": "L21",

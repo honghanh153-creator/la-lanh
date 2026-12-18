@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     auth_supabase_url: str | None = None
     auth_supabase_publishable_key: SecretStr | None = None
     auth_supabase_admin_key: SecretStr | None = None
+    # #711: money lens ("Goc Tien bac"). OFF by default; needs its own HMAC key ring (never
+    # ``guest_hash_key``), consent and approved copy, else every money request is refused.
+    money_lens_enabled: bool = False
+    # "<key_id>:<64+ hex chars>,..." first entry writes, the rest only look up. Unset = no keys.
+    money_hmac_keys: SecretStr | None = None
     generation_enabled: bool = False
     generation_worker_enabled: bool = False
     generation_provider: Literal["disabled", "openai"] = "disabled"
@@ -107,6 +112,16 @@ class Settings(BaseSettings):
     # #841 follow-up (US-21 AC07): first date on which a birth-date-only Daily also reads today's
     # whole-sign contacts to the Sun sign (public sky positions only). Needs the topic schedule.
     daily_date_only_sky_from: date | None = Field(default=None, ge=date(2026, 1, 1))
+    # #1114 (US-26): the Note Tuần route. Off by default for real users; while off the route
+    # answers 404 and the reading is never built. Its sentences are pending copy.
+    week_note_enabled: bool = False
+    # #935 AC2: the separate consent for the money lens (Góc Tiền bạc). Both settings are the
+    # deploy-side record of the owner's decision (R2, new personal data): the switch stays off,
+    # and ``money_consent_version`` names the immutable owner-approved text by an opaque id.
+    # It has no default on purpose: with no approved version nothing accepts, reports or
+    # returns a consent generation. The id is never text shown to a user.
+    money_consent_enabled: bool = False
+    money_consent_version: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
     # #716: let date-only and approximate-time profiles keep the Daily note's action. It stores
     # kept actions and outcomes for people whose profile had none before, so it stays off until
     # the owner turns it on (R2 kind 4: new personal-data collection ships switched off). Off,
@@ -117,16 +132,17 @@ class Settings(BaseSettings):
     # (owner AQ1/AP2); it still needs the owner-approved privacy.radar.invite-first.* sentences.
     radar_invite_first_consent: bool = True
     # Hợp gu AL1 direction C: revocable links to a frozen share card. Owner AQ1 (21.11.2026)
-    # wants it on, but the privacy page has no approved line about card links yet (item for the
-    # owner), so it stays off at release until she approves that line. The image card needs no
-    # switch.
+    # wants it on and AT1 (21.11.2026) approved the privacy-page line about card links. It stays
+    # off at release until the other enablement conditions in the data map ("Hợp gu share card
+    # delta": the consent decision, export, store answers) are met and the owner turns it on. The
+    # image card needs no switch.
     radar_share_card_links: bool = False
-    # Hợp gu AL1 direction C, "Hai bạn tuần này": keeping a pair stores the other person's birth
-    # date (encrypted, at most 90 days), which is new personal-data collection (R2 kind 4). Owner
-    # AQ1 (21.11.2026) approved its three sentences and wants it on, but the conditions recorded
-    # before enablement (spec §1e; data map "Hợp gu weekly pair delta": the other person's own
-    # consent, a request channel, export, impact assessment) are not met and no screen can keep a
-    # pair now, so it stays off until they are done and the owner turns it on.
+    # Hợp gu AL1 direction C, "Hai bạn tuần này": keeping a pair stores the invited person's birth
+    # date (encrypted, at most 90 days), which is new personal-data collection (R2 kind 4). Only
+    # that person's own box on the link page keeps one (owner AR1, 21.11.2026), and owner AV1
+    # (21.11.2026) approved the sentences. The other conditions recorded before enablement (spec
+    # §1e; data map "Hợp gu weekly pair delta": a request channel, export, impact assessment) are
+    # not met, so it stays off until they are done and the owner turns it on.
     radar_weekly_pairs: bool = False
     # Owner AP2 (21.11.2026): no more "this person agreed" tick on any path; Hợp gu opens only when
     # the other person types their own birth date through the link. New self-attested private

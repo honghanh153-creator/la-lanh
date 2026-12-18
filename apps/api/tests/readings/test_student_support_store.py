@@ -7,12 +7,14 @@ later step (API, then web). Synthetic data only.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 
 import app
+from app.domains.content import copy_approval
 from app.domains.content.copy_approval import (
     OWNER_ONLY_CATEGORIES,
     CopyEntry,
@@ -110,8 +112,10 @@ def test_coverage_goes_red_when_an_alone_action_is_missing(
     assert alone_store_gaps(DAILY_ISSUES) == ["no-such-issue: not a Daily issue"]
 
 
-def test_catalogs_are_exactly_the_checked_in_pending_sentences() -> None:
-    """Editing, adding or dropping a sentence must be a deliberate catalog change (AC3)."""
+def test_catalogs_are_exactly_the_checked_in_sentences() -> None:
+    """Editing, adding or dropping a sentence must be a deliberate catalog change (AC3).
+
+    Approval is per entry: each sentence is pending, or approved at exactly its catalog digest."""
 
     alone = {
         entry_id: digest for issue in ISSUE_KEYS for entry_id, digest, _shape in alone_slots(issue)
@@ -121,7 +125,11 @@ def test_catalogs_are_exactly_the_checked_in_pending_sentences() -> None:
         key: copy_digest(entry.text) for key, entry in COMMON.items()
     }
     assert 2 <= len(COMMON_LINE_CATALOG) <= 4
-    assert {entry.status for entry in NEW_COPY.values()} == {"pending"}
+    assert {entry.status for entry in NEW_COPY.values()} <= {"pending", "approved"}
+    catalog = {**alone, **dict(COMMON_LINE_CATALOG)}
+    for key, entry in NEW_COPY.items():
+        if entry.status == "approved":
+            assert entry.digest == copy_digest(entry.text) == catalog[key], key
     assert {entry.category for entry in NEW_COPY.values()} == {"reading"}
     texts = [entry.text for entry in NEW_COPY.values()]
     others = {entry.text for key, entry in REGISTRY.items() if key not in NEW_COPY}
@@ -171,10 +179,52 @@ def _approve(monkeypatch: pytest.MonkeyPatch, entries: dict[str, CopyEntry]) -> 
     )
 
 
-def test_nothing_is_served_while_the_sentences_are_pending() -> None:
+def test_checked_in_registry_serves_a_sentence_exactly_when_it_is_approved() -> None:
+    """Per entry: an approved sentence is served at its catalog digest, a pending one never is."""
+
+    served = 0
     for issue in ISSUE_KEYS:
-        assert alone_action_for(REVISION, f"psychology:{issue}") is None
-        assert common_line_for(REVISION, f"psychology:{issue}") is None
+        slots = alone_slots(issue)
+        entry = ALONE.get(slots[0][0]) if slots else None
+        expected = entry.text if entry is not None and entry.status == "approved" else None
+        assert alone_action_for(REVISION, f"psychology:{issue}") == expected, issue
+        served += expected is not None
+        if not any(entry.status == "approved" for entry in COMMON.values()):
+            assert common_line_for(REVISION, f"psychology:{issue}") is None
+    pending = [key for key, entry in ALONE.items() if entry.status == "pending"]
+    if pending:
+        assert served < len(ALONE)
+
+
+def test_a_pending_alone_sentence_is_never_served_next_to_approved_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Negative control: withhold one issue's sentence; only that issue goes without."""
+
+    withheld = next(iter(sorted(ALONE_CATALOG)))
+    key = f"{ALONE_PREFIX}{withheld}.01"
+    _approve(monkeypatch, ALONE)
+    approved = copy_approval._runtime_registry()
+    pending = replace(ALONE[key], status="pending", approver=None, date=None, digest=None)
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: {**approved, key: pending})
+    for issue in ALONE_CATALOG:
+        served = alone_action_for(REVISION, f"psychology:{issue}")
+        if issue == withheld:
+            assert served is None
+        else:
+            assert served == ALONE[f"{ALONE_PREFIX}{issue}.01"].text
+
+
+def test_an_approved_sentence_with_a_different_text_is_not_served(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Negative control: approval at a digest the catalog does not name serves nothing."""
+
+    issue = next(iter(sorted(ALONE_CATALOG)))
+    key = f"{ALONE_PREFIX}{issue}.01"
+    edited = ALONE[key].text.rstrip(".") + " ngay."
+    _approve(monkeypatch, {key: replace(ALONE[key], text=edited)})
+    assert alone_action_for(REVISION, f"psychology:{issue}") is None
 
 
 def test_alone_action_is_the_issue_sentence_once_approved(

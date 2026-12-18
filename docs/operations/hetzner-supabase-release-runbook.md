@@ -5,7 +5,16 @@ operator or Codex session should be able to use it without relying on chat histo
 status checklist is
 `docs/plans/2026-09-26-hetzner-supabase-public-beta-deployment-plan.md`.
 
-## Current production — 2026-11-28
+## Current production — 2026-12-04
+
+Release `8d682aabd435` is live (`main` = `8d682aabd43597c22b7aad7de106a7f72d068ae6`, #1048: `collab/integration`
+`09ab4ddb` with `main` as its ancestor; tree identical to `09ab4ddb`; image `sha256:6bf30edfbb6c…`; Alembic head
+`20261120_0045` after the additive `0043`–`0045`, rehearsed first). Weekly release approved by the owner ("Cm1",
+04.12). AE1 stays set in `app.env`; no other switch is set. Staging runs the same image. Rollback anchor:
+`la-lanh:5518cca34786` (app only, the new tables are additive). Receipt:
+[production-release-2026-12-04](../reviews/production-release-2026-12-04/receipt.md).
+
+## Previous production — 2026-11-28
 
 Release `5518cca34786` is live (`main` = `5518cca3478649ed2b8cedf1e7c6f37ec8cd24ce`, #953: `collab/integration`
 `a3a12222` merged with `main`; tree identical to `a3a12222`; image `sha256:7517a74c5638…`; Alembic head unchanged at

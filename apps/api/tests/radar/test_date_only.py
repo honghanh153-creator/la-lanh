@@ -22,7 +22,7 @@ from app.config import Settings
 from app.domains.astro.engine import NatalChartEngine
 from app.domains.astro.models import CalculationConfig, ChartInput
 from app.domains.birth.service import date_only_reduction
-from app.domains.content.copy_approval import load_registry
+from app.domains.content.copy_approval import approved_copy, copy_digest, load_registry
 from app.domains.radar import consent_drafts
 from app.domains.radar import reading as radar
 from app.domains.radar.reading import build_radar_reading
@@ -116,7 +116,19 @@ def test_full_basis_reading_is_unchanged_by_al1() -> None:
 
 
 @pytest.mark.parametrize("context", ["coworker", "family"])
-def test_new_contexts_serve_approved_someone_copy_while_pending(context: str) -> None:
+def test_new_contexts_serve_approved_someone_copy_while_pending(
+    context: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the context lines pending, the "someone" sentences are served in their place.
+
+    Codex approved part of the coworker and family lines (2026-12-14), so the real registry no
+    longer shows this fallback everywhere; a synthetic copy holds those lines pending.
+    """
+
+    def pending(entry_id: str, fallback: str) -> str:
+        return fallback
+
+    monkeypatch.setattr(radar, "copy_text", pending)
     bundle = _date_only_bundle(date(1988, 5, 9), date(1991, 11, 30))
     new = build_radar_reading(bundle, context=context, basis=radar.BASIS_DATE_ONLY)
     someone = build_radar_reading(bundle, context="someone", basis=radar.BASIS_DATE_ONLY)
@@ -153,10 +165,40 @@ def test_invite_first_serves_the_owner_approved_sentences(monkeypatch: pytest.Mo
     assert consent_drafts.invite_first_sentences() is None
 
 
-def test_release_defaults_follow_ap2_and_aq1() -> None:
+def test_no_box_sentence_is_ap2_word_for_word_and_served_only_once_approved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex auto-1 on #830: AV1's line points at B's weekly box, so the page without that box
+    needs AP2 sentence 7 ("not stored"). It is the exact AP2 text (same digest as the 21.11
+    owner-approved entry), pending under its own id, and never served before the owner approves."""
+
+    entry = load_registry()[f"{consent_drafts.PREFIX}recipient-body-no-box"]
+    assert (entry.category, entry.status, entry.approver, entry.date, entry.digest) == (
+        "privacy",
+        "pending",
+        None,
+        None,
+        None,
+    )
+    assert copy_digest(entry.text) == (
+        "28edceb77199f3fdd0cbe94118fb9b1088917d78c213a6594280f96c65a1a507"
+    )
+    sentences = consent_drafts.invite_first_sentences()
+    assert sentences is not None and "recipient-body-no-box" not in sentences
+    # Once approved it is served next to the required sentences, and its absence never closes them.
+    monkeypatch.setattr(
+        consent_drafts,
+        "approved_copy",
+        lambda entry_id: entry.text if entry_id == entry.id else approved_copy(entry_id),
+    )
+    served = consent_drafts.invite_first_sentences()
+    assert served is not None and served["recipient-body-no-box"] == entry.text
+
+
+def test_release_defaults_follow_ap2_aq1_and_at1() -> None:
     settings = Settings(environment="test", radar_self_attested_checks=False)
     assert settings.radar_invite_first_consent is True
-    # Off until the owner approves the privacy-page line for card links (safe default).
+    # AT1 approved the privacy-page line; off until the data map's other conditions are met.
     assert settings.radar_share_card_links is False
     # Off until the enablement conditions of spec §1e and the data map are met (safe default).
     assert settings.radar_weekly_pairs is False

@@ -5,6 +5,8 @@ import {
 } from "../api/client";
 import { setPendingChartQuarantine } from "./chartQuarantineGate";
 import { clearMatchingIntroExposure } from "./matchingIntroExposure";
+import { clearLaLineMemory } from "./laLineMemory";
+import { clearSituationMemory } from "./situationMemory";
 import { clearCachedDailyNote } from "./noteCache";
 import { clearLocalSavedNotes } from "./savedNoteCache";
 import { PENDING_MOOD_ACK_KEY, PENDING_MOOD_KEY } from "./pendingMood";
@@ -33,7 +35,12 @@ const PERSONAL_LOCAL_KEY_PREFIXES = [
 // exact cache name here if a future feature persists personal responses.
 const PERSONAL_CACHE_NAMES: readonly string[] = [];
 
-export async function clearPersonalDataOnDevice(): Promise<void> {
+/**
+ * `keepSituationScope`: only for a cold start of a tab (no epoch remembered in this tab yet) whose
+ * server-confirmed session epoch is that value; the "Mình đang…" record of exactly that session is
+ * kept. Every real session change, sign-out and history clear leaves it unset.
+ */
+export async function clearPersonalDataOnDevice(options: { keepSituationScope?: string } = {}): Promise<void> {
   invalidateSessionRequests();
   const failures: unknown[] = [];
   const attempt = (operation: () => void) => {
@@ -76,6 +83,21 @@ export async function clearPersonalDataOnDevice(): Promise<void> {
   attempt(() => sessionStorage.removeItem("la-lanh-radar-owner-start"));
   attempt(() => sessionStorage.removeItem("la-lanh-tarot-start"));
   attempt(() => sessionStorage.removeItem("la-lanh-tarot-guest-key"));
+
+  // Which line Lá said last per Daily issue (W1): goes with delete profile, sign-out and any
+  // session change, through the one erase that also fences writers in other tabs (Codex P1, #734).
+  try {
+    if (!(await clearLaLineMemory())) failures.push(new Error("Lá's line memory could not be cleared"));
+  } catch (error) {
+    failures.push(error);
+  }
+
+  // The "Mình đang…" choice (#707) goes the same way, even when the chip is off.
+  try {
+    if (!(await clearSituationMemory({ keepScope: options.keepSituationScope }))) failures.push(new Error("The chosen situation could not be cleared"));
+  } catch (error) {
+    failures.push(error);
+  }
 
   try {
     await removeOrphanedNativeExport();

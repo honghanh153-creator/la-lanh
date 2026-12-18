@@ -36,8 +36,12 @@ export type SavedMonthAnswer = components["schemas"]["SavedMonthAnswerView"];
 export type BirthReveal = components["schemas"]["BirthRevealResponse"];
 export type ZodiacSign = components["schemas"]["ZodiacSign"];
 export type DailyNote = components["schemas"]["DailyNoteResponse"];
+export type WeekNote = components["schemas"]["WeekNoteResponse"];
 export type BackgroundLens = "work" | "relationships" | "communication" | "energy" | "self_care";
 export type SignalContext = "auto" | BackgroundLens;
+/** #712: the four sub-stories of the money lens. A closed set of codes chosen by buttons, never typed. */
+export type MoneySituation = components["schemas"]["MoneySituation"];
+export type MoneyConsentStatus = components["schemas"]["MoneyConsentStatusResponse"];
 export type ResonanceChoice = "hit" | "miss";
 export type ResonanceResponse = {
   choice: ResonanceChoice;
@@ -237,8 +241,8 @@ export type RadarPrivateCheckInput = {
   birth_time_local: string | null;
   place_id: string | null;
   authorization_attested: boolean;
-  /** Hợp gu C (off by default): keep this pair for "Hai bạn tuần này". */
-  keep_weekly?: boolean;
+  /** Always false since owner AR1 (21.11.2026): only the invited person's own box keeps a pair. */
+  keep_weekly?: false;
 };
 /** Which Hợp gu consent screens are live (AL1), with their owner-approved sentences only. */
 export type RadarConsentOptions = {
@@ -250,7 +254,7 @@ export type RadarConsentOptions = {
   card_links?: boolean;
   /** Hợp gu C: "Hai bạn tuần này" and its owner-approved sentences (off by default). */
   weekly?: boolean;
-  weekly_sentences?: Partial<Record<"optin-label" | "optin-help" | "home-note", string>>;
+  weekly_sentences?: Partial<Record<"privacy-page" | "home-note" | "recipient-optin", string>>;
 };
 export type RadarWeeklyItem = { id: string; context: string; initial?: string | null; week_of: string; easy?: string | null; watch?: string | null; try_line?: string | null; quiet?: string | null; expires_at: string };
 /** A Hợp gu card link as its owner sees it; never the token once created. */
@@ -259,7 +263,7 @@ export type RadarCardLink = { id: string; status: "active" | "revoked" | "expire
 export type PublicRadarCard = { version: string; context: string; tier: string; line: string; initial?: string | null };
 export type RadarInviteFirstSentence =
   | "owner-invite-heading" | "owner-invite-body" | "owner-attest-label" | "owner-attest-help"
-  | "owner-date-only-storage" | "recipient-heading" | "recipient-body" | "recipient-consent" | "recipient-decline";
+  | "owner-date-only-storage" | "recipient-heading" | "recipient-body" | "recipient-body-no-box" | "recipient-consent" | "recipient-decline";
 /** What a link holder sees: never the private label the sender set (issue #95). */
 export type PublicRadarInvite = {
   request_id: string;
@@ -269,6 +273,8 @@ export type PublicRadarInvite = {
   consent_version: string;
   requires_exact_birth_profile: boolean;
   privacy_note: string;
+  /** Owner AR1 (21.11.2026): whether the link page may offer the "Hai bạn tuần này" box. */
+  weekly_offer?: boolean;
 };
 export type RadarResult = {
   /** Owner views only (AL1): the relationship the owner chose. */
@@ -775,7 +781,9 @@ async function acceptSessionEpoch(session: GuestSession, forceReset = false, sig
     if (generation !== sessionGeneration() || previousEpoch !== currentSessionEpoch()) {
       throw new DOMException("Session changed", "AbortError");
     }
-    await clearPersonalDataOnDevice();
+    // A tab with no epoch yet (reopened with the same cookie) is a cold start, not a session
+    // change: the situation choice of this very session survives; a real change erases it too.
+    await clearPersonalDataOnDevice(previousEpoch === null && !forceReset ? { keepSituationScope: epoch } : {});
     signal?.throwIfAborted();
     ownerClaimInFlight = null;
   }
@@ -978,6 +986,11 @@ export async function getDailyNote(signal?: AbortSignal, voice?: AppVibe): Promi
   return note;
 }
 
+/** US-26 (#1115): the current week only. The route takes no parameter, so no other week can be asked for. */
+export async function getWeekNote(signal?: AbortSignal): Promise<WeekNote> {
+  return request<WeekNote>("/week-note", { signal });
+}
+
 export async function getContextualReading(
   backgroundLens: Exclude<SignalContext, "auto">,
   signal?: AbortSignal,
@@ -1001,6 +1014,37 @@ export async function getContextualReading(
     revisionId: projection.active.revision_id,
   };
   return projection;
+}
+
+/**
+ * #712: whether the money lens may be offered. The server answers 404 while its switch is off, so
+ * any failure here reads as "not offered"; the caller never turns an error into a screen.
+ */
+export function getMoneyConsentStatus(signal?: AbortSignal): Promise<MoneyConsentStatus> {
+  return request<MoneyConsentStatus>("/session/money-consent", { signal });
+}
+
+/** #712: the separate consent. Sends only the version id the reader was shown (#935 AC2). */
+export function acceptMoneyConsent(consentVersion: string, signal?: AbortSignal): Promise<void> {
+  return request<void>("/session/money-consent", {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json", ...csrfHeader() },
+    body: JSON.stringify({ consent_version: consentVersion }),
+  });
+}
+
+/**
+ * #712: one money reading. The sub-story travels only in this private POST body: it is not kept in
+ * the module's active-reading slot, a URL or any store, and the answer is never cached here.
+ */
+export function getMoneyReading(situation: MoneySituation, signal?: AbortSignal): Promise<ReadingProjection> {
+  return request<ReadingProjection>("/daily-note/context", {
+    method: "POST",
+    signal,
+    headers: { "Content-Type": "application/json", ...csrfHeader() },
+    body: JSON.stringify({ background_lens: "money", money_situation: situation }),
+  });
 }
 
 export function checkInMood(dailyNoteId: string, mood: MoodValue): Promise<MoodCheckIn> {
@@ -1499,11 +1543,12 @@ export function getRadarConsentOptions(signal?: AbortSignal): Promise<RadarConse
 }
 
 /** AL1 one-field invite: B's own birth date and consent; only live when the server says so. */
-export function acceptRadarInviteWithDate(requestId: string, birthDate: string, consentVersion: string): Promise<RadarResult> {
+/** AL1 one-field invite. ``keepWeekly`` is the invited person's own "Hai bạn tuần này" box (owner AR1), unticked by default. */
+export function acceptRadarInviteWithDate(requestId: string, birthDate: string, consentVersion: string, keepWeekly = false): Promise<RadarResult> {
   return request<RadarResult>("/public/radar/current/accept-date", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ request_id: requestId, birth_date: birthDate, consent_version: consentVersion }),
+    body: JSON.stringify({ request_id: requestId, birth_date: birthDate, consent_version: consentVersion, keep_weekly: keepWeekly }),
   });
 }
 

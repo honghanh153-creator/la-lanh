@@ -77,11 +77,17 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
   const [consented, setConsented] = useState(false);
+  // Owner AR1 (21.11.2026): a separate box, unticked by default and ticked only by this person. No tick, nothing kept.
+  const [keepWeekly, setKeepWeekly] = useState(false);
   const birthDate = adultBirthDate(day, month, year);
   const sentences = options.sentences;
+  const weeklyOptIn = invite.weekly_offer === true && options.weekly === true ? options.weekly_sentences?.["recipient-optin"] : undefined;
+  // "recipient-body" (owner AV1) points at the box below, so it shows only when that box is on the page.
+  // Without the box: AP2's "not stored" sentence once it is approved under its own id, else no line at all.
+  const body = weeklyOptIn ? sentences["recipient-body"] : sentences["recipient-body-no-box"];
   const outcome = useRadarAcceptOutcome(invite.request_id);
   const accept = useMutation({
-    mutationFn: () => outcome.send(() => acceptRadarInviteWithDate(invite.request_id, birthDate ?? "", options.date_consent_version)),
+    mutationFn: () => outcome.send(() => acceptRadarInviteWithDate(invite.request_id, birthDate ?? "", options.date_consent_version, Boolean(weeklyOptIn) && keepWeekly)),
     onSuccess: () => void navigate("/radar/receipt", { replace: true }),
   });
   // Only a 4xx the server itself answered proves it refused before recording anything. Once one attempt
@@ -91,11 +97,12 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   return <main className="matching-page radar-public">
     <header className="matching-header"><BrandMark /><span className="matching-signal"><LockKey /> link riêng</span></header>
     <RadarFlowSteps current={2} />
-    <section className="radar-public__signal"><span><Sparkle weight="fill" /></span><h1>{sentences["recipient-heading"]}</h1><p>{sentences["recipient-body"]}</p></section>
+    <section className="radar-public__signal"><span><Sparkle weight="fill" /></span><h1>{sentences["recipient-heading"]}</h1>{body ? <p>{body}</p> : null}</section>
     <form className="radar-public__card radar-one-field" onSubmit={(event) => { event.preventDefault(); if (birthDate && consented) accept.mutate(); }}>
       <fieldset className="radar-date-fieldset"><legend>Ngày sinh của bạn</legend><div className="radar-date-fields"><label><span>Ngày</span><input aria-label="Ngày sinh của bạn — ngày" inputMode="numeric" maxLength={2} onChange={(event) => setDay(event.target.value.replace(/\D/g, ""))} placeholder="DD" required value={day} /></label><i>/</i><label><span>Tháng</span><input aria-label="Ngày sinh của bạn — tháng" inputMode="numeric" maxLength={2} onChange={(event) => setMonth(event.target.value.replace(/\D/g, ""))} placeholder="MM" required value={month} /></label><i>/</i><label><span>Năm</span><input aria-label="Ngày sinh của bạn — năm" inputMode="numeric" maxLength={4} onChange={(event) => setYear(event.target.value.replace(/\D/g, ""))} placeholder="YYYY" required value={year} /></label></div></fieldset>
       {(day || month || year) && !birthDate ? <p className="radar-field-help">Nhập một ngày hợp lệ của người từ 18 tuổi trở lên.</p> : null}
       <label className="consent-check"><input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" /><span>{sentences["recipient-consent"]}</span></label>
+      {weeklyOptIn ? <label className="consent-check radar-weekly-optin"><input checked={keepWeekly} onChange={(event) => setKeepWeekly(event.target.checked)} type="checkbox" /><span>{weeklyOptIn}</span></label> : null}
       {invalid ? <p className="matching-message" role="alert">Kiểm tra lại ngày sinh rồi thử lại nhé.</p> : null}
       {refused && !invalid ? <p className="matching-message" role="alert">Radar chưa tính được. Lời đồng ý của bạn chưa được ghi lại. Bạn có thể thử lại.</p> : null}
       {outcome.unknown ? <><p className="matching-message" role="alert">Chưa rõ Radar đã tính xong hay chưa. Có thể lời đồng ý của bạn đã được ghi lại. Bấm “Kiểm tra lại” để xem; nếu đã ghi, bạn rút lại được ngay ở đó.</p><button className="matching-secondary" onClick={recheck} type="button">Kiểm tra lại</button></> : null}

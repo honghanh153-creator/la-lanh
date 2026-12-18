@@ -19,7 +19,7 @@ import {
   writeCachedDailyNote,
 } from "../../shared/storage/noteCache";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
-import { dailyMoodKey, offersMoodAlternative, readDailyMood, useDailyActionView, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { dailyMoodKey, offersMoodAlternative, readDailyMood, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { saveNoteLocally } from "../../shared/storage/savedNoteCache";
 import "../../shared/styles/signal-note.css";
@@ -29,6 +29,7 @@ import { ReadingDisclaimer } from "../../shared/ui/ReadingDisclaimer";
 import { ReadingUpdateGift } from "../../shared/ui/ReadingUpdateGift";
 import { LaLoading } from "../../shared/ui/la/LaLoading";
 import { useVibe } from "../../shared/vibe/useVibe";
+import { WeekNoteEntry } from "../week/WeekNoteEntry";
 
 export function NoteDetailPage() {
   const navigate = useNavigate();
@@ -94,7 +95,10 @@ export function NoteDetailPage() {
     enabled: Boolean(note?.id && offersMoodAlternative(activeReading)),
     retry: false,
   });
-  const actionView = useDailyActionView(note?.id, activeReading, moodQuery.data?.mood);
+  // A mood picked on Home that is still waiting to be saved shows here too, so both screens offer
+  // the same action (#674). Memory only; this page sends nothing for it.
+  const waitingPick = usePendingMoodPick(note?.id);
+  const actionView = useDailyActionView(note?.id, activeReading, waitingPick?.mood ?? moodQuery.data?.mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with Home, in memory only.
   const readOnlyToday = useReadOnlyToday(note?.id);
   const shownExperiment = actionView.aloneShown
@@ -191,6 +195,7 @@ export function NoteDetailPage() {
             </div>
           </section>
 
+          <WeekNoteEntry />
           <p className="sr-only" aria-live="polite" role="status">{message}</p>
           {message ? <p className="home-status" aria-hidden="true">{message}</p> : null}
           <footer className="note-detail-actions uv-sticky-action">

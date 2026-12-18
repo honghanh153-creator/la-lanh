@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
+import { nightWindow, orderActive, readOvernightOrder } from './collab-controller-contract.mjs';
 import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgent, urgentWith, itemLabels, withItem, workUnits } from './collab-quota.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
@@ -13,9 +14,10 @@ import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees }
 import { syncStatusLabels } from './collab-labels.mjs';
 import { deletionProblem, sizeProblem, withRepeatNote } from './collab-size.mjs';
 import { withFileLock } from './collab-lock.mjs';
-import { agentStatus, availableAgents, implementerOf, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
+import { agentStatus, antiHostBlocked, availableAgents, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
+import { failFamily, retryRounds, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
 import { afterDecision, disputeView, settleDisputes } from './collab-disagree.mjs';
 import { isMain } from './is-main.mjs';
 import { activeReservation, followHead, releaseReservation, reserve } from './collab-reservation.mjs';
@@ -395,10 +397,20 @@ export function independentWait(agents, nowMs) {
   return { reason: `${waitIndependent}: Codex chưa dùng được${state.codex?.until ? ` tới ${state.codex.until}` : ''}`, until: state.codex?.until ?? null };
 }
 
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {} } = {}) {
+// NIGHT-1 (04.12): no new start once the window is closed, or under an order with less than this left.
+export const orderStartReserveMs = 20 * 60000;
+export function tickLate({ time = () => vnNow(), nowMs = Date.now(), order = readOvernightOrder() } = {}) {
+  const w = nightWindow({ clock: () => time(), nowMs, order });
+  return !w.open || (w.byOrder && w.deadlineMs - nowMs < orderStartReserveMs);
+}
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, control = null, anti = null } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
+  // NIGHT-1 wiring (04.12): the recorded owner overnight order is re-read at every admission, so an
+  // order that ends (07:00) or is removed stops new work at once. A failed read is no order.
+  const orderNow = () => { try { return overnight(); } catch { return null; } };
+  const night = () => orderActive(orderNow(), nowMs());
   return withLock(() => {
     const dayPath = dayStatePath(now.date);
     const day = readJson(dayPath, { codexRuns: 0, failures: 0 });
@@ -435,6 +447,20 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
     // under the host writer lock. A write that does not land (lease lost, lock busy) throws
     // StateWriteError and ends the round; nothing is written around the lock.
     const epoch = held.lease?.epoch ?? null;
+    // ACK-1 (owner-accepted unified plan 05.12, §4): every round, open or closed, sweeps the dispatched
+    // tasks: the actual recipient's pickup by 30 minutes and a useful artifact by 60. Each overdue stage
+    // is warned once and kept on the task record; nothing is reassigned and no claim is touched.
+    let clockWarnings = [];
+    try { const w = taskClock({ claims: claimsByPr(), nowMs: nowMs() }); clockWarnings = Array.isArray(w) ? w : []; } catch (error) { log(`task clock: ${clean(error.message, 200)}`); }
+    for (const w of clockWarnings) log(`task clock: ${w.text}`);
+    // Codex auto-2/3 on #1073: the clock warns each stage once, and the control step runs only after
+    // the plan gate. A warning first seen on a round that leaves early (plan being made, waiting, held,
+    // closed, or any later early return) is handed to the control step here, record-only: it is kept
+    // as pending, and no model call starts. The open round sends it.
+    if (control && clockWarnings.length) {
+      try { control({ clockWarnings }, { nowMs: nowMs(), log, persistOnly: true, writer: { waitMs: 20000, ...fence, epoch } }); }
+      catch (error) { log(`codex control (giữ cảnh báo): ${clean(error.message, 200)}`); }
+    }
     const write = (path, mutate, fallback = day) => mustWrite(fencedWrite(path, mutate, { ...fence, epoch, fallback }), path);
     // #949 r5: a Codex run is counted by its caller (codex-review.mjs, codex-copy-review.mjs) before
     // the model is called, so the tick counts no run itself and never writes around the lease.
@@ -488,7 +514,12 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
           if (audit?.status === 'error') log(`merge audit stopped, retry next run: ${clean(audit.error, 200)}`);
         } catch (error) { log(`merge audit failed, retry next run: ${clean(error.message, 200)}`); }
       }
-      let plan = readPlanStatus(gh, now);
+      let plan = readPlanStatus(gh, now, { night: night() });
+      // After midnight under the order the plan that continues is yesterday's: its picks, drops and
+      // incidents stay in its own day file; the Codex quota stays on the actual day (dayPath).
+      const planDay = plan.planDate ?? now.date;
+      const planPath = planDay === now.date ? dayPath : dayStatePath(planDay);
+      const planDayState = planDay === now.date ? day : readJson(planPath, {});
       if (plan.state === 'not-made') {
         const prs = gh.openPrs();
         const turns = turnsFor(prs, { baseFiles: gh.compareFiles, issues: issueFacts(gh, log) });
@@ -504,12 +535,12 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         return { status: 'plan-made' };
       }
       // Owner `Bỏ #N` on a picked item: pick a replacement with the same rules, once per drop set.
-      if (plan.state !== 'closed') { try { replan({ gh, plan, dayPath, day, date: now.date, write }); } catch (error) { if (error instanceof StateWriteError) throw error; log(`replan failed, retry next run: ${clean(error.message, 200)}`); } }
+      if (plan.state !== 'closed') { try { replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write }); } catch (error) { if (error instanceof StateWriteError) throw error; log(`replan failed, retry next run: ${clean(error.message, 200)}`); } }
       if (plan.state !== 'open') {
         heartbeat(plan.state);
         if (plan.state === 'closed') { show({ status: plan.state, turns: [] }); return { status: plan.state }; }
         const prs = gh.openPrs();
-        const drops = dropSet(plan, prs, dayPath, day, write);
+        const drops = dropSet(plan, prs, planPath, planDayState, write);
         const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: issueFacts(gh, log) }), drops.keys);
         measure(prs, turns);
         show({ status: plan.state, turns });
@@ -524,7 +555,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // the claim is abandoned (L91: 3 hours with no commit or comment of its session).
       try { pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state), ...claimReads(gh, prs), log }); }
       catch (error) { log(`claim prune failed: ${clean(error.message, 200)}`); }
-      const drops = dropSet(plan, prs, dayPath, day, write);
+      const drops = dropSet(plan, prs, planPath, planDayState, write);
       const gone = drops.keys;
       // #978 follow-up: the issues are read before the file gate and serve the incident refresh below.
       const facts = issueFacts(gh, log);
@@ -533,7 +564,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       try { if (gh.raw) syncStatusLabels(gh, prs, turns); } catch (error) { log(`status labels: ${String(error.message ?? error).slice(0, 200)}`); }
       // #253: the scheduled tick samples the flow metric and owns the buffer top-up, so the
       // persisted queue and --status agree and the metric does not depend on report reads.
-      const { queue: startBuffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, now.date), claimed: Object.keys(claimsByPr()) });
+      const { queue: startBuffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, planDay), claimed: Object.keys(claimsByPr()) });
       measure(prs, turns);
       let area = activeArea(turns);
       // Owner 15.11: the kept 7-week items are worked first, or the seats are empty words. Since 21.11 (R7) the
@@ -541,11 +572,12 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // Codex r1 on #544: by stable key, so a PR opened later for a picked item counts; serious
       // incidents first, then the kept 7-week items, then the active area.
       const dayNow = readJson(dayPath, day);
+      const planNow = planPath === dayPath ? dayNow : readJson(planPath, planDayState);
       // Codex r5 on #544: a serious incident opened after the plan also goes first; the day's
       // selections and drops stay as they are. A failed read keeps the planned incidents only.
       const liveIncidents = facts ? workUnits({ turns, prs, issues: facts }).filter(u => u.ready && u.incident).map(u => u.key) : [];
-      const incidentKeys = new Set([...(dayNow.incidentKeys ?? []), ...liveIncidents]);
-      const kept = new Set(dayNow.planned7wKeys ?? []);
+      const incidentKeys = new Set([...(planNow.incidentKeys ?? []), ...liveIncidents]);
+      const kept = new Set(planNow.planned7wKeys ?? []);
       // A dropped item is not worked, even through another PR that names it (Codex r2 on #544).
       const live = turns.filter(t => !gone.has(unitKey(t)));
       // R7 lanes (21.11): incidents, kept 7-week items, Daily, then every other PR in the process lane.
@@ -554,7 +586,10 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       let work = lanePlan.work;
       area = work.find(t => machineTurns.has(t.turn))?.area ?? area;
       const done = [];
-      const late = () => { const t = time(); return t.hour * 60 + t.minute >= lastStartAt; };
+      // NIGHT-1: late means no new start. Without an order this is R9 (open 06:50–23:35); under an
+      // active order it is open until the order ends, minus orderStartReserveMs so nothing new starts
+      // that could not finish before the order's end. check and review still apply their own budgets.
+      const late = () => tickLate({ time, nowMs: nowMs(), order: orderNow() });
       // 17.11.2026 (#633): a PR ready to merge is merged whatever its area. Merging costs no Codex run
       // or heavy job, while waiting lets another area's merge move integration and void its check and
       // review (#633 waited 45 minutes behind content work, then needed a new check and review).
@@ -565,11 +600,27 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // stands, only the holder may be merged, from any area; a holder that left the queue or was
       // pushed to by someone else is released first.
       const waitingTurns = ['claude-check', 'codex-review', 'merge'];
+      // RETRY-1 (unified plan 05.12, §4): three failed rounds of one family stop the automatic check
+      // of this PR; a new commit, a new day or an ACK does not reset it (collab-task-clock.mjs).
+      // Codex r1 on #1066: read once per PR and tick, and applied before integration is reserved. A
+      // stopped PR is not checked, so it neither takes nor keeps the reservation: holding it would
+      // leave every other PR unsynced and refuse their merges for the whole window.
+      const stopSeen = new Map();
+      const retryStopped = t => {
+        if (t?.turn !== 'claude-check') return null;
+        if (!stopSeen.has(t.number)) {
+          let family = null;
+          try { family = rounds.stopped(t.number); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
+          stopSeen.set(t.number, family ?? null);
+        }
+        return stopSeen.get(t.number);
+      };
       let held = reservations.active(nowMs());
       if (held) {
         const t = live.find(x => x.number === held.pr);
         const why = !t ? 'không còn trong hàng' : !waitingTurns.includes(t.turn) ? `rời hàng (${t.turn})`
-          : t.head && t.head !== held.head ? 'head đổi ngoài tick' : null;
+          : t.head && t.head !== held.head ? 'head đổi ngoài tick'
+          : retryStopped(t) ? `ngắt tự thử (${retryStopped(t)})` : null;
         if (why) { reservations.release(held.pr, why); log(`reservation #${held.pr} released: ${why}`); held = null; }
         else work = [t, ...work.filter(x => x !== t)];
       }
@@ -606,9 +657,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // The holder merged in this tick (runMerge released it): integration is free for a new front.
       if (held && mergedNow.has(held.pr)) { reservations.release(held.pr, 'đã merge'); held = null; }
       let front = held && live.find(x => x.number === held.pr && ['claude-check', 'codex-review'].includes(x.turn) && mayTouch(x.number).ok)?.number || null;
-      // No new reservation from lastStartAt (23:35): nothing new starts, so nothing should wait.
-      if (!held && now.hour * 60 + now.minute < lastStartAt) {
-        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok)) {
+      // No new reservation from lastStartAt (23:35), or under an order too close to its end: nothing new starts, so nothing should wait.
+      if (!held && !tickLate({ time: () => now, nowMs: nowMs(), order: orderNow() })) {
+        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok && !retryStopped(x))) {
           const r = reservations.reserve(t.number, t.head, { nowMs: nowMs(), tip: mergedNow.size ? liveTip(t.number) : t.tip });
           if (r.refused) { log(`reservation #${t.number} refused: ${r.refused}`); continue; }
           if (r.reservation?.pr === t.number) { front = t.number; log(`reservation #${t.number} until ${new Date(r.reservation.expiresAtMs).toISOString()}`); }
@@ -629,6 +680,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       };
       for (const t of work.filter(t => t.turn === 'claude-check')) {
         if (late() || checks >= checksPerTick || nowMs() - startedMs > drainMinutes * 60000) break;
+        if (retryStopped(t)) continue;
         const pre = preflight(t.number);
         if (pre?.status === 'FAIL') { recordPreflight(t.number, t.head, { ...pre, bodyHash: pre.bodyHash ?? t.bodyHash }); done.push({ pr: t.number, preflight: pre }); markRechecked(t, 'preflight'); continue; }
         if (checks > 0 && !heavyFree()) break;
@@ -640,6 +692,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         markRechecked(t, result?.status);
         if (result?.status === 'preflight') { recordPreflight(t.number, t.head, { status: 'FAIL', reasons: result.reasons ?? [], bodyHash: result.bodyHash ?? t.bodyHash }); checks -= 1; continue; }
         if (result?.status === 'PASS') checked.push(t);
+        if (result?.status === 'FAIL') {
+          let r = null;
+          try { r = rounds.record(t.number, failFamily(result), t.head); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
+          if (r?.newlyStopped) { log(`retry stopped #${t.number}: ${failFamily(result)} ${r.rounds} rounds`); done.push({ pr: t.number, retryStopped: { family: failFamily(result), rounds: r.rounds } }); }
+        }
         // ci-pending: this head's CI is still running; the next PR may already have its result.
         // synced: the front got a new head (CI runs on it); the PRs behind it still read their CI.
         // waiting: a PR behind the front is behind integration too; it is synced on its own turn.
@@ -729,15 +786,47 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // #158/#159: after merges, checks or reviews the queue and buffer are read again, so the
       // top-up describes what is left now, not the list fetched before this run's work.
       const left = done.length ? gh.openPrs() : prs;
-      const leftTurns = done.length ? applyDrops(turnsFor(left, { dropped: dropSet(plan, left, null, readJson(dayPath, day)).prs, baseFiles: gh.compareFiles, issues: facts }), gone) : turns;
+      const leftTurns = done.length ? applyDrops(turnsFor(left, { dropped: dropSet(plan, left, null, readJson(planPath, planDayState)).prs, baseFiles: gh.compareFiles, issues: facts }), gone) : turns;
       // C5: the saved queue is the same admitted view --status and the lane lines show.
       // C6: live jobs are the claimed PRs; the unclaimed backlog does not take developer slots.
       // BT1 step 0 (#978): admittedQueue carries the drain of the open PRs that are left.
-      const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, now.date), late: late(), claimed: Object.keys(claimsByPr()) });
+      const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()) });
+      const stoppedNow = leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f, head: t.head ?? null, tip: t.tip ?? null }] : []; });
+      // 7-day plan step 2 (owner 05.12): the machine calls Codex once, short and read-only, only when
+      // this round has new facts that need a judgment (collab-codex-control.mjs). No facts, the same
+      // facts, outside hours or over its own budget: no call. Decisions go to the queue, not to writes.
+      let controlResult = null;
+      if (control) {
+        const headOf = n => gh.pr(n)?.headRefOid ?? null;
+        const taskOf = id => readJson(taskClockPath(), {}).tasks?.[id] ?? null;
+        // Anti P2 on #1073: no new control call once the night window is closing (tickLate, same rule as
+        // new starts); facts stay pending for the next open round.
+        const closing = late();
+        try { controlResult = control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }, { nowMs: nowMs(), log, headOf, taskOf, writer: { waitMs: 20000, ...fence, epoch }, ...(closing ? { window: { open: false } } : {}) }); }
+        catch (error) { log(`codex control: ${clean(error.message, 200)}`); }
+      }
+      // Anti review A/C (05.12): fix items split by their real writer; one queue file, one view each.
+      const fixes = partitionFixes(leftTurns.filter(t => t.turn === 'claude-fix'), left);
+      const brief = t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason, writer: t.writer });
+      // Anti review C: at most one Anti fix goes through Anti's own job path per round
+      // (collab-anti-dispatch.mjs). DEFAULT OFF; the result names each gate still missing.
+      let antiResult = null;
+      if (anti) {
+        // Anti interim review of 70acc3a0 (P1-B): no new job once the night window is closing, and the
+        // coordinator epoch is checked at every boundary, so a tick that lost its lease changes nothing.
+        try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null, late: late(), epoch, ...(fence.lease ? { lease: fence.lease } : {}) }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
+      }
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
-        at: new Date().toISOString(), plan: plan.state, area, items: leftTurns.filter(t => t.turn === 'claude-fix' && mayTouch(t.number, autopilotSession).ok),
+        at: new Date().toISOString(), plan: plan.state, area, items: fixes.claude.filter(t => mayTouch(t.number, autopilotSession).ok),
+        // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
+        // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
+        writers: {
+          anti: { items: fixes.anti.map(brief), blocked: fixes.anti.length ? antiHostBlocked : null, dispatch: antiResult ?? { status: 'off' } },
+          codex: { items: fixes.codex.map(brief) },
+          unknown: { items: fixes.unknown.map(brief), held: 'không rõ agent thực hiện (dòng "Agent thực hiện" và nhánh agent/<tên>/ phải khớp): giữ, không giao Claude' },
+        },
         claimed: Object.entries(claimsByPr()).map(([n, c]) => ({ pr: Number(n), session: c?.session ?? null, since: c?.at ?? null })),
         // Plan top-up (owner 31.10.2026), WIP 1 + 1 since 12.11: Claude opens the next backlog task
         // only when nothing is in progress and review has room, and never from lastStartAt on.
@@ -748,6 +837,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         topUpLanes: buffer.topUpLanes, lanes: buffer.lanes,
         // BT1 step 0: while the open queue drains, every top-up above is already off; the state says why.
         drain: buffer.drain ?? null,
+        // ACK-1 / RETRY-1: this round's new overdue warnings and the PRs whose auto check is stopped.
+        taskClock: clockWarnings,
+        retryStopped: stoppedNow.map(({ pr, family }) => ({ pr, family })),
+        // Record-only: `delivered: false` until a reader delivers them; the latest stay through idle rounds.
+        control: controlResult ? { status: controlResult.status, decisions: controlResult.latest ?? [], delivered: false } : null,
         idleRuns,
       }), {});
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {
@@ -826,10 +920,10 @@ export function tickGap(last, nowMs = Date.now()) {
 
 // #253: --status and --report count the same plan-aware turns as the tick, so a PR dropped from
 // today's plan is never sampled as actionable.
-export function planTurns(gh, now) {
-  const plan = readPlanStatus(gh, now);
+export function planTurns(gh, now, { order = readOvernightOrder(), nowMs = Date.now() } = {}) {
+  const plan = readPlanStatus(gh, now, { night: orderActive(order, nowMs) });
   const prs = gh.openPrs();
-  const drops = dropSet(plan, prs, null, readJson(dayStatePath((now ?? vnNow()).date), {}));
+  const drops = dropSet(plan, prs, null, readJson(dayStatePath(plan.planDate ?? (now ?? vnNow()).date), {}));
   return { plan, prs, turns: applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: issueFacts(gh) }), drops.keys) };
 }
 
@@ -884,12 +978,13 @@ if (isMain(import.meta.url)) {
       const { plan, prs, turns } = planTurns(gh);
       // C5: the live admitted view wins over the saved queue's counts; the saved file adds only its items.
       const t = vnNow();
-      const { queue: buffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, t.date), late: t.hour * 60 + t.minute >= lastStartAt, claimed: Object.keys(claimsByPr()) });
+      // #1054: after midnight under the order the seven-week picks are the continued plan's.
+      const { queue: buffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()) });
       process.stdout.write(`${JSON.stringify({ plan: plan.state, reason: plan.reason, dropped: plan.dropped, queue: { ...readJson(join(stateDir, 'claude-queue.json'), null), ...buffer } })}\n`);
     } else {
-      const { prs, turns } = planTurns(gh);
+      const { plan, prs, turns } = planTurns(gh);
       const t = vnNow();
-      const { lines } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, t.date), late: t.hour * 60 + t.minute >= lastStartAt, claimed: Object.keys(claimsByPr()) });
+      const { lines } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()) });
       process.stdout.write(`${args.includes('--json') ? JSON.stringify(turns, null, 2) : [renderReport(turns), ...lines].join('\n')}\n`);
     }
   } catch (error) { process.stderr.write(`collab-turn failed: ${clean(error.message, 500)}\n`); process.exitCode = 1; }

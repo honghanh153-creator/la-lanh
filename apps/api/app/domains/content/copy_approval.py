@@ -18,6 +18,8 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
+from app.domains.content.learn_red_lines import RedLinesUnavailable, red_line_hits
+
 REGISTRY_PATH = Path(__file__).with_name("copy_registry.json")
 REGISTRY_VERSION = "copy-registry/v1"
 STATUSES = frozenset({"pending", "approved"})
@@ -221,6 +223,7 @@ class CopyEntry:
         if not self.text.strip():
             found.append(f"{self.id}: empty text")
         found.extend(f"{self.id}: {reason}" for reason in text_lint_problems(self.text))
+        found.extend(learn_problems(self))
         if self.status == "approved":
             if self.approver not in APPROVERS:
                 found.append(f"{self.id}: approved entry needs approver codex or owner")
@@ -235,6 +238,47 @@ class CopyEntry:
     @property
     def servable(self) -> bool:
         return self.status == "approved" and not self.problems()
+
+
+# Học lessons (#693 AC3, owner rule 15.11): ``learn.<course>.<nn>.<part>``. The first lesson of a
+# course and the red-line list are approved by Codex; a sentence about privacy, consent, crisis
+# or safety is filed under that owner-only category and stays with the owner.
+LEARN_PREFIX = "learn."
+LEARN_CATEGORY = "learn"
+LEARN_COURSES = frozenset({"tan-crush", "tu-tin", "ket-ban", "ba-lo"})
+_LEARN_PART = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def learn_problems(entry: CopyEntry) -> list[str]:
+    """Rules for Học lesson sentences; empty for every other entry."""
+
+    is_learn_id = entry.id.startswith(LEARN_PREFIX)
+    if not is_learn_id and entry.category != LEARN_CATEGORY:
+        return []
+    found: list[str] = []
+    parts = entry.id.split(".")
+    if not (
+        is_learn_id
+        and len(parts) == 4
+        and parts[1] in LEARN_COURSES
+        and len(parts[2]) == 2
+        and parts[2].isascii()
+        and parts[2].isdigit()
+        and _LEARN_PART.fullmatch(parts[3])
+    ):
+        found.append(f"{entry.id}: learn id must be learn.<course>.<nn>.<part>")
+    elif entry.category == LEARN_CATEGORY and parts[3] in OWNER_ONLY_CATEGORIES:
+        found.append(f"{entry.id}: a {parts[3]} sentence must use the owner-only category")
+    if is_learn_id and entry.category not in {LEARN_CATEGORY, *OWNER_ONLY_CATEGORIES}:
+        found.append(f"{entry.id}: learn id needs category learn or an owner-only category")
+    if not is_learn_id:
+        found.append(f"{entry.id}: learn category needs a learn id")
+    try:
+        found.extend(f"{entry.id}: red line {number}" for number in red_line_hits(entry.text))
+    except RedLinesUnavailable:
+        # Fail closed: without the list a Học sentence cannot be shown to be clean.
+        found.append(f"{entry.id}: red lines unavailable")
+    return found
 
 
 _REQUIRED_TEXT = ("id", "category", "text", "status")
@@ -337,11 +381,14 @@ def approved_copy(entry_id: str) -> str | None:
 # Daily bundles (owner decision 10.11.2026): headline, scene and action written together as
 # ``daily.bundle.<situation>.<nn>.<part>`` and served only as a whole.
 BUNDLE_PREFIX = "daily.bundle."
+# A bundle number is its ordinal on the 97-day bundle calendar (``daily_rotation``), 01..97.
+BUNDLE_MAX_ORDINAL = 97
 BUNDLE_PARTS = ("headline", "scene", "action")
 
 
 def bundle_problems(entries: dict[str, CopyEntry]) -> list[str]:
-    """Every bundle id must be ``daily.bundle.<situation>.<nn>.<part>`` with all three parts."""
+    """Every bundle id must be ``daily.bundle.<situation>.<nn>.<part>`` with all three parts and
+    ``<nn>`` its calendar ordinal, two digits from 01 to ``BUNDLE_MAX_ORDINAL``."""
 
     groups: dict[str, set[str]] = {}
     found: list[str] = []
@@ -352,6 +399,9 @@ def bundle_problems(entries: dict[str, CopyEntry]) -> list[str]:
         if len(parts) != 3 or not all(parts) or parts[2] not in BUNDLE_PARTS:
             found.append(f"{key}: bundle id must be daily.bundle.<situation>.<nn>.<part>")
             continue
+        if bundle_ordinal(parts[1]) is None:
+            found.append(f"{key}: bundle number must be two digits from 01 to {BUNDLE_MAX_ORDINAL}")
+            continue
         groups.setdefault(f"{parts[0]}.{parts[1]}", set()).add(parts[2])
     for bundle, present in sorted(groups.items()):
         missing = [part for part in BUNDLE_PARTS if part not in present]
@@ -360,18 +410,41 @@ def bundle_problems(entries: dict[str, CopyEntry]) -> list[str]:
     return found
 
 
-def approved_bundles(situation: str) -> tuple[tuple[str, str, str], ...]:
-    """(headline, scene, action) bundles of ``situation`` whose three lines are all approved."""
+def bundle_ordinal(number: str) -> int | None:
+    """The canonical ordinal of a bundle number ``01``..``97``; ``None`` for anything else."""
+
+    if len(number) != 2 or not number.isascii() or not number.isdigit():
+        return None
+    ordinal = int(number)
+    return ordinal if 1 <= ordinal <= BUNDLE_MAX_ORDINAL else None
+
+
+def approved_bundle_ordinals(situation: str) -> dict[int, tuple[str, str, str]]:
+    """Whole approved bundles of ``situation`` keyed by their registry ordinal (``.05`` -> 5).
+
+    The ordinal is the bundle's identity on the calendar (#1078): approving or withdrawing another
+    bundle never renumbers it. A number outside ``01``..``97`` is never served (and is a registry
+    problem, see ``bundle_problems``); it is not remapped.
+    """
 
     registry = _runtime_registry()
     prefix = f"{BUNDLE_PREFIX}{situation}."
     numbers = sorted(
         {key[len(prefix) :].split(".")[0] for key in registry if key.startswith(prefix)}
     )
-    bundles: list[tuple[str, str, str]] = []
+    bundles: dict[int, tuple[str, str, str]] = {}
     for number in numbers:
+        ordinal = bundle_ordinal(number)
+        if ordinal is None:
+            continue
         found = [registry.get(f"{prefix}{number}.{part}") for part in BUNDLE_PARTS]
         lines = [line for line in found if line is not None and line.servable]
         if len(lines) == len(BUNDLE_PARTS):
-            bundles.append((lines[0].text, lines[1].text, lines[2].text))
-    return tuple(bundles)
+            bundles[ordinal] = (lines[0].text, lines[1].text, lines[2].text)
+    return bundles
+
+
+def approved_bundles(situation: str) -> tuple[tuple[str, str, str], ...]:
+    """(headline, scene, action) bundles of ``situation`` whose three lines are all approved."""
+
+    return tuple(approved_bundle_ordinals(situation).values())

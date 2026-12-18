@@ -17,7 +17,7 @@ Yêu cầu gốc: US-03 AC12 và mục 21 (DoD delta: network, URL, history, log
 | Mood | một lựa chọn cố định | Home |
 | Câu hỏi Tarot | một từ bịa | màn Tarot |
 | Chữ gõ vào lớp an toàn | một từ bịa, kèm câu mà lớp an toàn chặn | màn Tarot (API trả 422) |
-| Tên gọi (biệt danh) của người khác | một từ bịa | màn Radar riêng tư (`/radar/start`), cùng ngày, giờ, nơi sinh giả như trên |
+| Tên gọi (biệt danh) của người khác | một từ bịa | màn mời Hợp gu (`/radar/invite`); chủ không còn nhập ngày, giờ, nơi sinh thay người kia |
 | Cookie phiên và mã CSRF | đọc lúc chạy | mọi màn |
 
 3. Tìm các dấu đó, ở mọi cách viết (có dấu, không dấu, mã hoá URL một hoặc hai lần, chữ hoa), trong:
@@ -43,6 +43,8 @@ Về file và ảnh (#691):
 - Trình duyệt chạy thử không có bảng chia sẻ. Máy kiểm đặt một bảng chia sẻ giả để ghi lại app đưa gì vào đó (tên file, tiêu đề, chữ, link).
 - File "dữ liệu của tôi" chứa dữ liệu của chính người dùng theo đúng mục đích, nên chỉ tên file bị tìm, nội dung thì không.
 - Lượt chạy phải lấy được đủ 5 thứ: ảnh note (tải, chia sẻ), Lá Khai Sinh (tải, chia sẻ), file dữ liệu. Thiếu một thứ thì lượt chạy đỏ.
+
+**Chip "Mình đang…" (#1122, #707 AC3).** Chip nằm sau cờ build `SITUATION_CHIP_ON` (mặc định tắt). Hành trình có một bước riêng, tự bỏ qua khi bản build không có chip (khi đó báo cáo ghi một dòng "chưa kiểm chip", kết quả không đổi). Khi build có chip: chọn một lựa chọn ở Home, đọc khóa `localStorage` duy nhất của chip (phải đúng dạng `{v, scope, situation}`, `situation` là một trong 4 mã), tải lại (lựa chọn phải còn), giữ nguyên lựa chọn suốt phần còn lại của hành trình, cuối hành trình mở lại Home, bấm "Bỏ chọn" (khóa phải biến mất) rồi tải lại (không còn lựa chọn nào). Mã đã chọn và các chữ chip hiện ra là một dấu thêm, tìm ở mọi chỗ tìm ở trên; chỗ duy nhất được phép giữ mã là giá trị trong khóa nói trên (trong lúc tìm, mã trong khóa đó được che, phần còn lại của khóa vẫn được tìm). Với chip, thân request, header, cookie, `window.name` và `history.state` cũng được tìm, vì chip không bao giờ gửi gì. **Đọc trạng thái trước khi rời hoặc tải lại trang (#1229).** Bằng chứng trên một trang mất khi trang bị rời (điều hướng đầy đủ thay mục lịch sử và `history.state`) hoặc tải lại (đọc bản ghi hỏng có thể sửa hoặc xóa nó). Vì vậy máy kiểm đọc `window.name`, `history.state`, bộ nhớ trình duyệt và tiêu đề của MỌI trang đã mở TRƯỚC khi rời nó, đọc trang cuối sau hành trình, và ở bước chọn/bỏ chọn của chip thì đọc bộ nhớ và trạng thái trang TRƯỚC khi tải lại. Chờ chọn hoặc chờ xóa quá thời gian không bị nuốt nữa: báo `chip-select-timeout` hoặc `chip-clear-timeout`; không đọc được mẫu sau khi chip đã chạy báo `page-state-unreadable`. Thứ tự này nằm ở `sampleThenLeave` và `settleInspectReload` trong `scripts/leak-canary-lib.mjs`, có test kèm đối chứng (hồi quy chép lựa chọn vào `history.state` ở /note/today; xóa hỏng giữ bản ghi kèm trường thừa) trong `scripts/leak-canary-lib.test.mjs`. Chạy bước này cần build cục bộ với cờ bật (`SITUATION_CHIP_ON = true` chỉ trong build, không commit).
 
 Thân request gửi tới API là đường được phép, nên không bị tìm. Nó chỉ được dùng để chứng minh mỗi dấu đã thật sự tới API. Dấu nào chưa tới API thì lượt chạy đỏ, vì khi đó chưa kiểm được gì.
 

@@ -12,6 +12,7 @@ from app.domains.daily.tables import DailyNoteRow
 from app.domains.erasure_journal.journal import ErasureJournal, ErasureKind
 from app.domains.history.postgres import unavailable_daily
 from app.domains.readings.models import ReadingContentProjection
+from app.domains.readings.postgres import is_money_revision
 from app.domains.readings.tables import ReadingRevisionRow
 from app.domains.saved.errors import SavedRevisionUnavailable
 from app.domains.saved.models import SavedNoteRecord
@@ -59,6 +60,13 @@ class PostgresSavedNoteRepository:
                     )
                 )
                 if revision is None:
+                    raise SavedRevisionUnavailable
+                # A money reading is never saved (#709 section 5, #935 AC3): the fence sits at
+                # the commit, so it holds for any caller. The lens is read from the encrypted
+                # plan, never from the request.
+                if await is_money_revision(
+                    session, self._envelope, record.guest_id, record.revision_id
+                ):
                     raise SavedRevisionUnavailable
             try:
                 async with session.begin_nested():

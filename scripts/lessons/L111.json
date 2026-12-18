@@ -1,0 +1,20 @@
+{
+ "id": "L111",
+ "title": "Hết lượt nhà cung cấp giữa một đợt lỗi không mở lại lần gọi Codex điều phối khi không có gì mới",
+ "from": "Issue #1081 (fix-forward từ review PR #1073 @ ad523d06, 06.12): chặn gọi lặp dựa vào trạng thái lần gọi cuối, nên sau một lần hết lượt nhà cung cấp, khi việc đứng rời hàng, lô gồm toàn việc đã lỗi vẫn được gọi lại và tốn thêm lượt. Gốc: đợt lỗi được nhận ra qua trạng thái lần gọi cuối thay vì qua chính lịch sử lỗi",
+ "who": "claude",
+ "due": "2026-12-13",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-codex-control.test.mjs",
+  "name": "CTRL-1 episode (#1081, L111): a provider limit neither opens nor ends a failure episode"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }"
+ },
+ "progress": {
+  "done": "Trên nhánh agent/claude/1081-failure-episode: chặn gọi khi mọi việc trong lô đều đã nằm trong lịch sử lỗi, bất kể lần gọi cuối là lỗi hay hết lượt. Test đi đúng chuỗi của issue: 21 việc quá hạn và PR dừng A, lỗi hai lô, thêm PR dừng B rồi hết lượt, gỡ cả hai trước khi hết chờ, sau đó không gọi cho tới khi có việc mới hoặc câu trả lời hợp lệ. Test thêm: hết lượt khi chưa có đợt lỗi thì không giữ việc nào.",
+  "remaining": "Chưa merge vào collab/integration. Đóng bài học chỉ sau khi merge và Codex xác nhận."
+ }
+}

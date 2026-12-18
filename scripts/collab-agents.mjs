@@ -205,11 +205,17 @@ export function recordStop({ jobId, epoch, path = leasePath(), lockWaitMs }) {
 
 // B: who may approve a PR. The approver must be available and not the author.
 export const mayApprove = (agent, author) => approvers.includes(agent) && agent !== author;
-export function reviewPlan({ author, available }) {
+// Anti review B (05.12): `mayWork` follows the admitted tasks (the queue's writer partition), not a
+// static rule on Anti's name. With `admitted` given, an available agent may work exactly when it
+// holds an admitted task; without it the legacy rule stands (Anti alone writes nothing). Approval
+// stays independent either way: the author never approves its own PR. No tick caller reads
+// mayWork today; this keeps the one rule for when one does.
+export function reviewPlan({ author, available, admitted }) {
   const approver = approvers.find(a => available.includes(a) && mayApprove(a, author));
   if (approver) return { status: 'review', approver };
   const soleAgent = available.length === 1 ? available[0] : null;
-  return { status: 'wait', reason: waitIndependent, soleAgent, mayWork: available.filter(a => a !== 'anti') };
+  const mayWork = Array.isArray(admitted) ? available.filter(a => admitted.includes(a)) : available.filter(a => a !== 'anti');
+  return { status: 'wait', reason: waitIndependent, soleAgent, mayWork };
 }
 
 // #949 r1 (C4): every model call reserves its slot first. The check and the probe note are one
@@ -292,4 +298,18 @@ export function implementerOf(pr) {
   if (line && !fromBody) return null;
   if (fromBody && fromBranch && fromBody !== fromBranch) return null;
   return fromBody ?? fromBranch;
+}
+
+// Anti review A (05.12): a fix item goes to the agent that really wrote the PR (implementerOf: the
+// body's "Agent thực hiện" line and the agent/<name>/ branch, which must agree). An unknown or
+// conflicting writer is held (fail-closed), never defaulted to Claude. Claude's queue (`items`, read
+// by the autopilot) holds only Claude's PRs; an Anti PR is never fixed by Claude in Anti's place.
+export const antiHostBlocked = 'chưa có quyền đăng chung cho bản sửa của Anti (quyền riêng chỉ cho #950); host không sửa thay Anti';
+export function partitionFixes(turns = [], prs = []) {
+  const parts = { claude: [], anti: [], codex: [], unknown: [] };
+  for (const t of turns) {
+    const writer = implementerOf(prs.find(p => p.number === t.number) ?? t);
+    (parts[writer] ?? parts.unknown).push({ ...t, writer: writer ?? null });
+  }
+  return parts;
 }

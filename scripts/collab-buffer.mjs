@@ -6,11 +6,17 @@ import { join } from 'node:path';
 import { drainReason, drainState, label7w } from './collab-quota.mjs';
 import { integration, isOwnPr, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { admit } from './collab-writer.mjs';
+import { statusLabels } from './collab-labels.mjs';
 
 // Owner 16.11.2026 (5-fix package item 5, "tại sao ko chạy song song?"): two lanes run in parallel,
 // the 7-week plan and the process work, each with its own WIP 1 + 1. Where they share the Codex review
 // and merge queue the tick already orders incidents, then 7-week items, then the rest (#544).
 export const wipLimit = { inProgress: 1, inReview: 1 };
+// Owner 10.12.2026 (Anti inspection, "tôi mới chốt"): the 7-week lane stood still a whole day with
+// one slot and hand assignment. It now runs three lines, each in its own worktree: 3 in progress
+// and 3 in review. New non-urgent process tasks pause (incidents and safety items still reach the
+// day through `workUnits`, not through a backlog top-up). Daily keeps 1 + 1.
+export const laneWip = { plan7w: { inProgress: 3, inReview: 3 }, daily: wipLimit, process: { inProgress: 0, inReview: 1 } };
 // Owner 17.11.2026, trial 18–19.11 ("tôi đã update lên ultra, tôi nghĩ bạn nên thêm agent/phiên vào ngày
 // mai thử để giải quyết công việc nhanh hơn"): a third lane for Daily repetition work (issue rotation,
 // W1 line memory, its follow-ups), labelled `daily-lane`. Reviewed on 20.11.
@@ -38,14 +44,23 @@ export const laneOf = (pr, plan7wPrs = []) => (labelled(pr, label7w) || labelled
 // In review: the machine has the next move (check, review, merge). In progress: everything else
 // Claude still owns (a fix, a draft, a PR waiting on another PR's file). The totals stay as before
 // (the WIP metric reads them); `lanes` splits them.
-export function wipCount(prs = [], turns = [], { plan7wPrs = [] } = {}) {
+// PAUSE-1 (owner-accepted unified plan 05.12.2026, §4): a paused PR (a draft, or the `st: tạm dừng`
+// label the tick gives every draft) keeps its draft, label and holds but takes no doing or review
+// slot of its lane, unless a session holds a live claim on it (then it is being worked). #975 held
+// the 7-week slot as a paused draft and no plan item could start.
+export const pausedLabel = statusLabels.paused[0];
+export const isPaused = (pr, claimed = new Set()) => (pr.isDraft || labelled(pr, pausedLabel)) && !claimed.has(String(pr.number));
+// The one set of PRs both counts read: the lane WIP (wipCount) and the host admission (liveJobs).
+// Codex auto-1 on #1066: admission once counted paused PRs the lanes skipped (review 2/2, no top-up).
+export const countedWork = (prs = [], claimed = []) => { const held = new Set(claimed.map(String)); return prs.filter(pr => agentWork(pr) && !isPaused(pr, held)); };
+export function wipCount(prs = [], turns = [], { plan7wPrs = [], claimed = [] } = {}) {
   const next = new Map(turns.map(t => [t.number, t.turn]));
   const count = list => { const inReview = list.filter(pr => !pr.isDraft && machine.has(next.get(pr.number))).length; return { inProgress: list.length - inReview, inReview }; };
-  const work = prs.filter(agentWork);
+  const work = countedWork(prs, claimed);
   return { ...count(work), lanes: Object.fromEntries(lanes.map(lane => [lane, count(work.filter(pr => laneOf(pr, plan7wPrs) === lane))])) };
 }
 
-const roomFor = ({ inProgress, inReview }) => inProgress < wipLimit.inProgress && inReview <= wipLimit.inReview;
+const roomFor = ({ inProgress, inReview }, limit = wipLimit) => inProgress < limit.inProgress && inReview <= limit.inReview;
 // Each lane tops up on its own: a new task opens in a lane when nothing of that lane is in progress
 // and its review has room, whatever the other lane holds. `topUpLanes` says where (7-week first).
 // BT1 step 0 (Codex r1 on #978): while the open queue drains (`drain.on`, from `drainState` of the open
@@ -54,10 +69,10 @@ const roomFor = ({ inProgress, inReview }) => inProgress < wipLimit.inProgress &
 export function queueTopUp(count, { drain = null } = {}) {
   const { inProgress, inReview } = count;
   const held = Boolean(drain?.on);
-  const room = c => !held && roomFor(c);
+  const room = (c, limit) => !held && roomFor(c, limit);
   const extra = drain ? { drain } : {};
   if (!count.lanes) { const topUp = room(count); return { topUp, topUpCount: topUp ? 1 : 0, inProgress, inReview, buffer: inProgress + inReview, ...extra }; }
-  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: room(c) }]; }));
+  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: room(c, laneWip[lane]) }]; }));
   const topUpLanes = lanes.filter(lane => byLane[lane].topUp);
   return { topUp: topUpLanes.length > 0, topUpCount: topUpLanes.length, topUpLanes, inProgress, inReview, buffer: inProgress + inReview, lanes: byLane, ...extra };
 }
@@ -90,7 +105,7 @@ const laneName = { plan7w: 'Làn kế hoạch 7 tuần', daily: 'Làn Daily (th�
 export function liveJobs(prs = [], turns = [], claimed = []) {
   const next = new Map(turns.map(t => [t.number, t.turn]));
   const held = new Set(claimed.map(Number));
-  const work = prs.filter(agentWork);
+  const work = countedWork(prs, claimed);
   const reviewing = pr => !pr.isDraft && machine.has(next.get(pr.number));
   return { inProgress: work.filter(pr => held.has(pr.number) && !reviewing(pr)).length, inReview: work.filter(reviewing).length };
 }
@@ -109,7 +124,7 @@ export function admittedView(queue, { late = false, live = { inProgress: 0, inRe
 }
 // BT1 step 0 (#978): the drain of the open queue is part of the same admitted view. While it is on
 // queueTopUp opens no lane, so the host gate has nothing left to admit; `drain` says why.
-export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs }), { drain: drainState(prs) }), { late, live: liveJobs(prs, turns, claimed) });
+export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs, claimed }), { drain: drainState(prs) }), { late, live: liveJobs(prs, turns, claimed) });
 
 export function bufferStatus(prs, turns = [], options = {}) {
   const queue = admittedQueue(prs, turns, { plan7wPrs: options.plan7wPrs ?? [], late: options.late ?? false, claimed: options.claimed ?? [] });

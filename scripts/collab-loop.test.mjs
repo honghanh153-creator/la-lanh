@@ -1008,6 +1008,38 @@ test('#198 r2: real git history — a merge resolution and a rename-only change 
   rmSync(dir, { recursive: true, force: true });
 });
 
+// R14 incident 05.12 (R17 fix): an unpublished commit carried a private mailbox in its author and
+// committer fields; the patch, message and path scans never read them. Synthetic placeholders only.
+test('GUARD-ID: commit author/committer name and email are scanned like the patch; the label never shows the value', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'guard-id-'));
+  const as = (who, mail, args) => String(execFileSync('/usr/bin/git', ['-c', `user.name=${who}`, '-c', `user.email=${mail}`, '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).trim();
+  const run = args => as('clean-bot', 'clean-bot@example.invalid', args);
+  const terms = () => guardTerms('private-term@example.invalid\nPrivate Placeholder Name');
+  writeFileSync(join(dir, 'a.txt'), 'base\n');
+  run(['init', '-q', '-b', 'main']); run(['add', '.']); run(['commit', '-qm', 'base']);
+  run(['update-ref', 'refs/remotes/origin/collab/integration', 'HEAD']);
+  const commitAs = (who, mail, env = {}) => { writeFileSync(join(dir, 'a.txt'), `base\n${Math.random()}\n`); run(['add', '.']); String(execFileSync('/usr/bin/git', ['-c', 'commit.gpgsign=false', 'commit', '-qm', 'change'], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: who, GIT_AUTHOR_EMAIL: mail, GIT_COMMITTER_NAME: 'clean-bot', GIT_COMMITTER_EMAIL: 'clean-bot@example.invalid', ...env } })); };
+  commitAs('clean-bot', 'clean-bot@example.invalid');
+  assert.deepEqual(privateHits({}, run, terms), [], 'a clean identity passes');
+  commitAs('clean-bot', 'private-term@example.invalid');
+  assert.deepEqual(privateHits({}, run, terms), ['commit author/committer'], 'author email');
+  run(['reset', '-q', '--hard', 'HEAD~1']);
+  commitAs('Private Placeholder Name', 'clean-bot@example.invalid');
+  assert.deepEqual(privateHits({}, run, terms), ['commit author/committer'], 'author name');
+  run(['reset', '-q', '--hard', 'HEAD~1']);
+  commitAs('clean-bot', 'clean-bot@example.invalid', { GIT_COMMITTER_EMAIL: 'private-term@example.invalid' });
+  assert.deepEqual(privateHits({}, run, terms), ['commit author/committer'], 'committer email');
+  run(['reset', '-q', '--hard', 'HEAD~1']);
+  commitAs('clean-bot', 'clean-bot@example.invalid', { GIT_COMMITTER_NAME: 'Private Placeholder Name' });
+  const hits = privateHits({}, run, terms);
+  assert.deepEqual(hits, ['commit author/committer'], 'committer name');
+  assert.doesNotMatch(renderCheck({ head: A, status: 'FAIL', exitCode: 'guard', seconds: 0, date: 'd', guard: hits }), /private-term|placeholder name/i, 'the receipt names the field, never the value');
+  // Pre-push ranges are scanned the same way; a missing list still scans nothing (owner policy).
+  assert.deepEqual(privateHits({}, run, terms, [['HEAD', '--not', '--remotes=origin']]), ['commit author/committer']);
+  assert.deepEqual(privateHits({}, run, () => readGuardTerms(join(dir, 'absent.txt'))), [], 'no list: no guard');
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test('#198 r1: an unreadable guard list blocks instead of switching the guard off', () => {
   const dir = mkdtempSync(join(tmpdir(), 'guard-'));
   assert.deepEqual(readGuardTerms(join(dir, 'absent.txt')), [], 'no file: no guard');
@@ -1219,24 +1251,25 @@ test('busy check matches the running program, not a command line that mentions i
   assert.match(machineBusy(() => '  77 sh -c pnpm contracts:check && x\n'), /^77 sh -c pnpm contracts:check/);
 });
 
-test('WIP 1 + 1 (owner 12.11): the tick asks for a new task only when nothing is in progress and review has room', () => {
+test('WIP 1 + 1 (owner 12.11; the Daily lane since the process lane paused 10.12): the tick asks for a new task only when nothing is in progress and review has room', () => {
   const date = '2026-11-12';
   const queue = () => JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
-  const agent = (number, extra = {}) => pr({ number, headRefName: `agent/claude/t${number}`, ...extra });
+  const agent = (number, extra = {}) => pr({ number, headRefName: `agent/claude/t${number}`, labels: [{ name: 'daily-lane' }], ...extra });
   const inFix = [check(A), owner(`Review verdict: REQUEST_CHANGES @ ${A}`)];
   const run = (open, minute) => tick({ gh: plannedGh(open, date), now: { date, hour: 15, minute }, merge: () => ({}), check: () => ({ status: 'FAIL' }), review: () => ({ status: 'posted' }) });
   run([agent(1, { comments: inFix }), agent(2, { comments: [check(A)] })], 5);
-  assert.equal(queue().lanes.process.topUp, false, '1 in progress + 1 in review: no new task');
+  assert.equal(queue().lanes.daily.topUp, false, '1 in progress + 1 in review: no new task');
   assert.deepEqual([queue().inProgress, queue().inReview], [1, 1]);
   run([agent(3, { comments: [check(A)] })], 15);
-  assert.equal(queue().lanes.process.topUp, true, 'one in review and nothing in progress: Claude starts one task');
-  assert.deepEqual(queue().topUpLanes, ['plan7w', 'daily', 'process'], 'each lane with room may start one task (owner 16.11: lanes; 17.11 trial: three)');
+  assert.equal(queue().lanes.daily.topUp, true, 'one in review and nothing in progress: Claude starts one task');
+  assert.deepEqual(queue().topUpLanes, ['plan7w', 'daily'], 'each open lane with room may start (owner 16.11: lanes; 10.12: process paused)');
+  assert.equal(queue().lanes.process.topUp, false, 'the process lane opens nothing new (owner 10.12)');
   run([agent(4, { comments: [check(A)] }), agent(5, { comments: [check(A)] })], 25);
-  assert.equal(queue().lanes.process.topUp, false, 'two in review: finish before starting');
+  assert.equal(queue().lanes.daily.topUp, false, 'two in review: finish before starting');
   run([agent(6, { comments: inFix })], 35);
-  assert.equal(queue().lanes.process.topUp, false, 'a task in progress fills the slot even with review empty');
+  assert.equal(queue().lanes.daily.topUp, false, 'a task in progress fills the slot even with review empty');
   run([pr({ number: 7, comments: inFix })], 45);
-  assert.equal(queue().lanes.process.topUp, true, 'an owner branch is not agent work in progress');
+  assert.equal(queue().lanes.daily.topUp, true, 'an owner branch is not agent work in progress');
 });
 
 test('retro S1: runs in a row with no area ask for a top-up from the third and alert on the sixth', () => {
@@ -1247,13 +1280,13 @@ test('retro S1: runs in a row with no area ask for a top-up from the third and a
   for (let i = 1; i <= 7; i += 1) {
     run([], i);
     assert.equal(queue().idleRuns, i);
-    assert.equal(queue().lanes.process.topUp, true);
+    assert.equal(queue().lanes.plan7w.topUp, true);
   }
   assert.equal(alerts.length, 1, 'one alert at the sixth idle run, not on every run after it');
   assert.match(alerts[0], /chạy không 6 lượt liền/);
   run([7, 8, 9, 10, 11].map(number => pr({ number, headRefName: `agent/claude/t${number}` })), 30);
   assert.equal(queue().idleRuns, 0, 'a run with an area resets the count');
-  assert.equal(queue().lanes.process.topUp, false);
+  assert.equal(queue().lanes.process.topUp, false, 'the process lane is paused for new tasks (owner 10.12)');
 });
 
 test('#237: a failed idle alert is retried on the next idle run until it is delivered', () => {
@@ -1571,6 +1604,41 @@ test('reservation: the front reserves before its sync, a reserved PR stays the o
   tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 35 }, merge: () => ({}), review: () => ({ status: 'posted' }), reservations: d.reservations,
     check: () => ({ status: 'ci-pending' }) });
   assert.deepEqual(d.log[0], ['release', 60, 'head đổi ngoài tick']);
+});
+
+// Codex r1 on #1066 (RETRY-1): a PR whose automatic check is stopped is never checked, so it must
+// not hold integration either. Holding it gave every other PR sync:false and refused their merges.
+test('reservation: a PR whose auto check is stopped (RETRY-1) neither takes nor keeps the integration reservation', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2026-11-16';
+  const open = Array.from({ length: 3 }, (_, i) => pr({ number: 60 + i, createdAt: `2026-11-0${i + 1}T00:00:00Z` }));
+  const rounds = { stopped: n => (n === 60 ? 'ci:failure' : null), record: () => ({ rounds: 1, stopped: false, newlyStopped: false }) };
+  const fake = (start = null) => {
+    let held = start;
+    const log = [];
+    return { log, reservations: {
+      active: () => held,
+      reserve: (n, head) => { log.push(['reserve', n]); held = { pr: n, head, expiresAtMs: Date.now() + 3600000 }; return { reservation: held }; },
+      follow: (n, head) => { log.push(['follow', n, head]); held = { ...held, head }; return held; },
+      release: (n, why) => { log.push(['release', n, why]); held = null; return true; },
+    } };
+  };
+  // No reservation: the stopped front (60) is passed over; 61 reserves and is the one synced.
+  rmSync(leasePath(), { force: true });
+  const a = fake();
+  const calls = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), reservations: a.reservations, rounds,
+    check: (n, o) => { calls.push([n, o.sync]); return { status: 'ci-pending' }; } });
+  assert.deepEqual(a.log, [['reserve', 61]]);
+  assert.deepEqual(calls, [[61, true], [62, false]]);
+  // 60 held the reservation when its check stopped: it is released and the next PR reserves.
+  rmSync(leasePath(), { force: true });
+  const b = fake({ pr: 60, head: open[0].headRefOid, expiresAtMs: Date.now() + 3600000 });
+  const order = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 15 }, merge: () => ({}), review: () => ({ status: 'posted' }), reservations: b.reservations, rounds,
+    check: (n, o) => { order.push([n, o.sync]); return { status: 'ci-pending' }; } });
+  assert.deepEqual(b.log, [['release', 60, 'ngắt tự thử (ci:failure)'], ['reserve', 61]]);
+  assert.deepEqual(order, [[61, true], [62, false]]);
 });
 
 // L50 (incident 18.11.2026, Codex P1s on #736): the incident through the runtime callers. The real
@@ -2316,7 +2384,7 @@ test('#158/#159: top-up is computed from the queue left after this tick merges',
   const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
   assert.equal(queue.buffer, 0, 'WIP counts the PRs still open after the merges');
   assert.equal(queue.topUp, true, 'the emptied WIP asks Claude for the next task in the same tick');
-  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily', 'process'], 'every lane has room (owner 16.11; 17.11 trial: three lanes)');
+  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily'], 'every open lane has room; the process lane is paused for new tasks (owner 10.12)');
 });
 
 // BT1 step 0, Codex r1 on #978: the queue file the autopilot reads must not offer backlog work while
@@ -2334,7 +2402,7 @@ test('#978: with 15 open PRs the published queue offers no top-up; at 14 it does
   assert.deepEqual(busy.drain, { on: true, open: 15, at: 15, total: 15, held: 0 });
   const calm = run(14);
   assert.equal(calm.topUp, true);
-  assert.deepEqual(calm.topUpLanes, ['plan7w', 'daily', 'process']);
+  assert.deepEqual(calm.topUpLanes, ['plan7w', 'daily']);
   assert.equal(calm.drain.on, false);
 });
 
@@ -2345,7 +2413,7 @@ test('#253: the persisted queue uses the WIP rule and the tick samples the flow 
   tick({ gh: plannedGh(one, date), now: { date, hour: 15, minute: 5 }, merge: () => ({}), check: () => ({ status: 'FAIL' }), review: () => ({}) });
   const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
   assert.equal(queue.topUp, true, 'one PR in review and nothing in progress');
-  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily', 'process'], 'every lane has room (owner 16.11; 17.11 trial: three lanes)');
+  assert.deepEqual(queue.topUpLanes, ['plan7w', 'daily'], 'every open lane has room; the process lane is paused for new tasks (owner 10.12)');
   assert.equal(queue.buffer, 1);
   const flow = trust.readJson(join(trust.stateDir, 'beats', `flow-${trust.vnNow().date}.json`), null);
   assert.ok(flow?.samples >= 1, 'the scheduled tick records a flow sample without any CLI read');
@@ -3073,7 +3141,7 @@ test('#949 r6 (F6): status and report read drops without writing state', () => {
   assert.deepEqual(drops.prs, [81]);
   const source = readFileSync(new URL('./collab-turn.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes('const drops = dropSet(plan, prs, null, readJson(dayStatePath('), 'planTurns passes no day path');
-  assert.ok(source.includes('replan({ gh, plan, dayPath, day, date: now.date, write })'), 'the tick replans with its fenced writer');
+  assert.ok(source.includes('replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write })'), 'the tick replans with its fenced writer');
   assert.ok(source.includes('if (error instanceof StateWriteError) throw error; log(`replan failed'), 'a write that did not land is not swallowed');
 });
 
@@ -3234,4 +3302,308 @@ test('review r6 (F3): the locked count keeps fields another writer changed or re
   assert.equal(after.codexRuns, 4, 'counted once');
   assert.equal(after.note, 'new', 'the stale field is not restored');
   assert.equal('drop' in after, false, 'a removed field is not brought back');
+});
+
+// ---- NIGHT-1 wiring (04.12.2026, Codex census night-callers-census-2255): the plan gate and the tick's
+// late, reservation and top-up paths follow the recorded owner overnight order; check and review already did.
+// Synthetic order and dates only; frozen clock with matching nowMs.
+const NIGHT_ORDER = { quote: 'Chạy đến 07:00 (lời giả trong test)', from: '2026-12-04T15:55:21.430Z', until: '2026-12-05T00:00:00.000Z' };
+const vnAt = (date, hour, minute) => ({ date, hour, minute, ms: Date.parse(`${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+07:00`) });
+const dayPlan = date => ({ authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `${trust.agentMarker} daily-plan date=${date} -->` });
+const ownerReply = (body, createdAt) => ({ authorAssociation: 'OWNER', createdAt, body });
+
+test('NIGHT-1 plan gate: without an order R9 is unchanged; with one the plan that ran continues, never a new plan, Giữ still holds', () => {
+  const p4 = dayPlan('2026-12-04');
+  const t2340 = vnAt('2026-12-04', 23, 40); const t0005 = vnAt('2026-12-05', 0, 5); const t0700 = vnAt('2026-12-05', 7, 0);
+  assert.equal(planState(t2340, [p4]).state, 'closed', '23:40 without order: closed');
+  assert.deepEqual([planState(t2340, [p4], { night: true }).state, planState(t2340, [p4], { night: true }).reason, planState(t2340, [p4], { night: true }).planDate], ['open', 'night-order', '2026-12-04']);
+  assert.equal(planState(t0005, [p4]).state, 'closed', '00:05 without order: closed');
+  assert.deepEqual([planState(t0005, [p4], { night: true }).state, planState(t0005, [p4], { night: true }).planDate], ['open', '2026-12-04'], '00:05: yesterday\'s plan continues');
+  assert.deepEqual([planState(t0005, [], { night: true }).state, planState(t0005, [], { night: true }).reason], ['closed', 'night-no-plan'], 'no plan to continue: closed, not not-made');
+  assert.equal(planState(t0005, [dayPlan('2026-12-05')], { night: true }).state, 'closed', 'a plan dated today is not yesterday\'s plan');
+  assert.equal(planState(t0005, [p4, ownerReply('Giữ', '2026-12-04T10:00:00Z')], { night: true }).state, 'held');
+  assert.equal(planState(t0005, [p4, ownerReply('Giữ', '2026-12-04T17:01:00Z')], { night: true }).state, 'held', 'a Giữ after midnight holds');
+  assert.deepEqual(planState(t0005, [p4, ownerReply('Bỏ #5', '2026-12-04T17:01:00Z')], { night: true }).dropped, [5]);
+  assert.equal(planState(t0700, [p4], { night: false }).state, 'not-made', '07:00: normal day, today\'s plan is made as usual');
+  assert.equal(planState(vnAt('2026-12-04', 15, 0), [p4], { night: true }).planDate, undefined, 'day hours are not changed by an order');
+});
+
+test('NIGHT-1 tick late: 23:40/00:05 open only with an active order; 06:59 refused (under 20 min left); 07:00 is normal R9; bad orders closed', async () => {
+  const { tickLate, orderStartReserveMs } = await import('./collab-turn.mjs');
+  const late = (t, order) => tickLate({ time: () => t, nowMs: t.ms, order });
+  const t2340 = vnAt('2026-12-04', 23, 40); const t0005 = vnAt('2026-12-05', 0, 5); const t0645 = vnAt('2026-12-05', 6, 45); const t0659 = vnAt('2026-12-05', 6, 59); const t0700 = vnAt('2026-12-05', 7, 0);
+  assert.equal(orderStartReserveMs, 20 * 60000);
+  assert.deepEqual([late(t2340, null), late(t2340, NIGHT_ORDER)], [true, false]);
+  assert.deepEqual([late(t0005, null), late(t0005, NIGHT_ORDER)], [true, false]);
+  assert.equal(late(vnAt('2026-12-05', 6, 39), NIGHT_ORDER), false, '21 min left: may start');
+  assert.deepEqual([late(t0645, NIGHT_ORDER), late(t0659, NIGHT_ORDER)], [true, true], 'under 20 min before the order ends: nothing new starts');
+  assert.equal(late(t0700, NIGHT_ORDER), false, '07:00: the order ended (end exclusive) and R9 day hours are open');
+  assert.equal(late(vnAt('2026-12-05', 8, 0), null), false, 'day hours without order unchanged');
+  for (const bad of [{ ...NIGHT_ORDER, quote: '' }, { ...NIGHT_ORDER, quote: '-- agent' }, { ...NIGHT_ORDER, from: '2026-12-05T00:00:00Z', until: '2026-12-05T06:00:00Z' }, { ...NIGHT_ORDER, until: '2026-12-04T16:00:00Z' }, { ...NIGHT_ORDER, until: '2026-12-06T00:00:00Z' }, { ...NIGHT_ORDER, from: 'x' }, {}])
+    assert.deepEqual([late(t2340, bad), late(t0005, bad)], [true, true], JSON.stringify(bad));
+});
+
+test('NIGHT-1 caller: a scheduled tick at 00:05 under the order works yesterday\'s plan once, counts quota on the actual day, makes no plan', async () => {
+  // Frozen night clock: a lease another test took at the real time must not stand in for this round.
+  const { leasePath } = await import('./collab-agents.mjs');
+  const p4 = dayPlan('2026-12-04');
+  const ghWith = (open, comments) => ({ ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments } });
+  const run = ({ t, order, comments = [p4], open = [pr({ number: 1, comments: [check(A)] })] }) => {
+    rmSync(leasePath(), { force: true });
+    const started = [];
+    const gh = ghWith(open, comments);
+    const result = tick({ gh, clock: () => t, nowMs: () => t.ms, overnight: () => order, merge: () => ({}), review: n => { started.push(n); return { status: 'posted' }; } });
+    return { result, started, comments: gh.calls.filter(c => c[0] === 'comment') };
+  };
+  const t0005 = vnAt('2026-12-05', 0, 5);
+  const without = run({ t: t0005, order: null });
+  assert.deepEqual([without.result.status, without.started], ['closed', []]);
+  const withOrder = run({ t: t0005, order: NIGHT_ORDER });
+  assert.deepEqual([withOrder.result.status, withOrder.started], ['ran', [1]], 'one review, no duplicate');
+  assert.equal(withOrder.comments.some(c => String(c[3]).includes('daily-plan date=2026-12-05')), false, 'no plan made at night');
+  const noPlan = run({ t: t0005, order: NIGHT_ORDER, comments: [] });
+  assert.deepEqual([noPlan.result.status, noPlan.started, noPlan.comments.length], ['closed', [], 0], 'nothing to continue: closed, no plan posted');
+  const held = run({ t: t0005, order: NIGHT_ORDER, comments: [p4, ownerReply('Giữ', '2026-12-04T17:01:00Z')] });
+  assert.deepEqual([held.result.status, held.started], ['held', []]);
+  // Quota on the actual day: today (05.12) at its cap stops the review; yesterday's file is not read for it.
+  trust.writeJson(trust.dayStatePath('2026-12-05'), { codexRuns: trust.dayCap({}) });
+  const capped = run({ t: vnAt('2026-12-05', 0, 15), order: NIGHT_ORDER });
+  assert.deepEqual(capped.started, [], 'actual day at cap: no review');
+  rmSync(trust.dayStatePath('2026-12-05'), { force: true });
+  const late = run({ t: vnAt('2026-12-05', 6, 45), order: NIGHT_ORDER, comments: [p4] });
+  assert.deepEqual(late.started, [], 'under 20 min before 07:00: no review starts');
+  const at2340 = run({ t: vnAt('2026-12-04', 23, 40), order: NIGHT_ORDER });
+  assert.deepEqual([at2340.result.status, at2340.started], ['ran', [1]], '23:40 under the order: today\'s plan continues');
+});
+
+test('#1054 NIGHT-1: after midnight under the order the queue counts yesterday\'s seven-week picks in the plan7w lane', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  rmSync(leasePath(), { force: true });
+  const t = vnAt('2026-12-05', 0, 5);
+  trust.writeJson(trust.dayStatePath('2026-12-04'), { codexRuns: 0, planned7wKeys: ['pr:1'] });
+  const open = [pr({ number: 1, headRefName: 'agent/claude/x', comments: [check(A)] })];
+  const gh = { ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [dayPlan('2026-12-04')] } };
+  tick({ gh, clock: () => t, nowMs: () => t.ms, overnight: () => NIGHT_ORDER, merge: () => ({}), review: () => ({ status: 'error', reason: 'synthetic: keep the PR in review' }) });
+  const lanes = trust.readJson(join(trust.stateDir, 'claude-queue.json'), {}).lanes ?? {};
+  assert.deepEqual([lanes.plan7w?.inReview, lanes.process?.inReview], [1, 0], `PR 1 counted in plan7w: ${JSON.stringify(lanes)}`);
+  rmSync(trust.dayStatePath('2026-12-04'), { force: true });
+});
+
+test('RETRY-1 caller: the tick counts failed author checks per PR across new heads and days, and stops the auto check at three rounds', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { retryRounds } = await import('./collab-task-clock.mjs');
+  const rounds = retryRounds({ path: join(mkdtempSync(join(tmpdir(), 'rounds-')), 'retry-rounds.json') });
+  const calls = [];
+  const run = (head, date) => {
+    rmSync(leasePath(), { force: true });
+    const open = [pr({ number: 390, headRefName: 'agent/claude/x', headRefOid: head })];
+    return tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), rounds,
+      check: n => { calls.push(n); return { status: 'FAIL', ci: 'failure' }; } });
+  };
+  run('c'.repeat(40), '2026-11-19');
+  run('c'.repeat(40), '2026-11-19');
+  run('d'.repeat(40), '2026-11-20');
+  assert.equal(rounds.stopped(390), null, 'two rounds (the same head twice is one round): still retried');
+  const third = run('e'.repeat(40), '2026-11-20');
+  assert.deepEqual(third.done.filter(d => d.retryStopped).map(d => [d.pr, d.retryStopped.family, d.retryStopped.rounds]), [[390, 'ci:failure', 3]]);
+  assert.equal(rounds.stopped(390), 'ci:failure');
+  const before = calls.length;
+  run('f'.repeat(40), '2026-11-21');
+  assert.equal(calls.length, before, 'a new commit on a new day does not restart the stopped auto check');
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.retryStopped, [{ pr: 390, family: 'ci:failure' }]);
+});
+
+test('ACK-1 caller: every tick sweeps the task clock with the live PR claims; an overdue pickup is warned once', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const date = '2026-11-19';
+  const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+  trust.writeJson(taskClockPath(), { tasks: { 'CQ-2': { recipient: 'writer-1', dispatchedAt, pr: 391, events: [{ actor: 'coordinator', kind: 'ack', at: dispatchedAt }], warned: {} } } });
+  const logs = [];
+  const run = () => { rmSync(leasePath(), { force: true }); return tick({ gh: plannedGh([pr({ number: 391, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line) }); };
+  try {
+    run();
+    const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+    assert.deepEqual(queue.taskClock.map(w => [w.id, w.stage, w.recipient]), [['CQ-2', 'pickup', 'writer-1']]);
+    assert.equal(logs.filter(l => l.startsWith('task clock: việc CQ-2')).length, 1);
+    run();
+    assert.equal(logs.filter(l => l.startsWith('task clock: việc CQ-2')).length, 1, 'warned once, not every tick');
+    const task = JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks['CQ-2'];
+    assert.equal(task.recipient, 'writer-1', 'never reassigned');
+    assert.ok(task.warned.pickup);
+  } finally { rmSync(taskClockPath(), { force: true }); }
+});
+
+test('CTRL-1 caller: the tick hands the round\'s facts to the control step once a round; an unchanged round makes no second Codex call; OFF without a capability receipt', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const { runControl } = await import('./collab-codex-control.mjs');
+  const date = '2026-11-19';
+  const path = join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+  const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+  trust.writeJson(taskClockPath(), { tasks: { 'CQ-3': { recipient: 'writer-1', dispatchedAt, pr: 392, events: [], warned: {} } } });
+  const codexCalls = [];
+  const control = (facts, o) => runControl(facts, { ...o, path, date, window: { open: true }, gate: () => ({ on: true }),
+    count: () => ({ status: 'counted', path: 'x' }), refund: () => ({}),
+    codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [{ ref: 'task:CQ-3', action: 'nudge', reason: 'Cần commit đầu.' }] } }; } });
+  const run = () => { rmSync(leasePath(), { force: true }); return tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), control }); };
+  try {
+    run();
+    const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+    assert.equal(queue.control?.status, 'ok', JSON.stringify(queue.control));
+    assert.deepEqual(queue.control.decisions.map(d => [d.ref, d.action]), [['task:CQ-3', 'nudge']]);
+    assert.equal(codexCalls.length, 1);
+    run();
+    const second = codexCalls.length;
+    run();
+    assert.equal(codexCalls.length, second, 'the same facts again: no new Codex call');
+    assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control.decisions.map(d => d.ref), ['task:CQ-3'], 'the decision stays in the queue on the idle round');
+    assert.ok(second <= 2, `at most one call per change of facts (${second})`);
+    // The tick's default control step (no capability receipt on this machine) is OFF and calls nothing.
+    rmSync(leasePath(), { force: true });
+    const before = codexCalls.length;
+    tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }),
+      control: (facts, o) => runControl(facts, { ...o, path, codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [] } }; } }) });
+    assert.equal(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control?.status, 'disabled');
+    assert.equal(codexCalls.length, before);
+  } finally { rmSync(taskClockPath(), { force: true }); }
+});
+
+// Codex auto-2/3 on #1073 (finding 3): the clock warns once; a round that leaves before the control
+// step (plan being made, held by the owner, closed) must still keep the warning for the open round.
+test('CTRL-1 caller (auto-3): a warning first seen while the plan is being made, held or closed is kept without a model call and sent when the plan opens', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { taskClockPath } = await import('./collab-task-clock.mjs');
+  const { runControl } = await import('./collab-codex-control.mjs');
+  const cases = [
+    ['plan-made', '2026-11-23', { hour: 8, minute: 52 }, () => []],
+    ['held', '2026-11-24', { hour: 11, minute: 5 }, date => [{ authorAssociation: 'OWNER', createdAt: `${date}T01:50:00Z`, body: `${trust.agentMarker} daily-plan date=${date} -->` }, { authorAssociation: 'OWNER', createdAt: `${date}T02:10:00Z`, body: 'Giữ' }]],
+    ['closed', '2026-11-25', { hour: 2, minute: 5 }, () => []],
+  ];
+  for (const [state, date, at, start] of cases) {
+    const id = `CQ-${state}`;
+    const path = join(mkdtempSync(join(tmpdir(), 'control-')), 'codex-control.json');
+    const dispatchedAt = new Date(Date.now() - 31 * 60000).toISOString();
+    trust.writeJson(taskClockPath(), { tasks: { [id]: { recipient: 'writer-1', dispatchedAt, pr: 393, events: [], warned: {} } } });
+    const codexCalls = [];
+    const calls = [];
+    const control = (facts, o) => { calls.push(Boolean(o.persistOnly)); return runControl(facts, { ...o, path, window: { open: true }, gate: () => ({ on: true }),
+      count: () => ({ status: 'counted', path: 'x' }), refund: () => ({}),
+      codex: prompt => { codexCalls.push(prompt); return { status: 'ok', out: { decisions: [{ ref: `task:${id}`, action: 'nudge', reason: 'Cần commit đầu.' }] } }; } }); };
+    const open = [pr({ number: 393, comments: [check(A)] })];
+    const comments = start(date);
+    const gh = { ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments },
+      comment: (kind, number, body) => { trust.assertAgentBody(body); comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:50:00Z`, body }); } };
+    try {
+      rmSync(leasePath(), { force: true });
+      const early = tick({ gh, now: { date, ...at }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+      assert.equal(early.status, state, `${state}: the round leaves at the plan gate`);
+      assert.deepEqual(calls, [true], `${state}: the only control call is the record-only one`);
+      assert.equal(codexCalls.length, 0, `${state}: no model call before the plan is open`);
+      assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).pending.map(i => i.ref), [`task:${id}`], `${state}: the warning is pending`);
+      assert.ok(JSON.parse(readFileSync(taskClockPath(), 'utf8')).tasks[id].warned.pickup, 'the clock will not warn this stage again');
+      // The plan is open on the next round: the clock gives no new warning, the kept one is sent.
+      rmSync(leasePath(), { force: true });
+      const later = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+      assert.equal(later.status, 'ran', JSON.stringify(later));
+      assert.equal(codexCalls.length, 1, `${state}: sent once the plan is open`);
+      assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).control.decisions.map(d => d.ref), [`task:${id}`]);
+    } finally { rmSync(taskClockPath(), { force: true }); }
+  }
+});
+
+test('CTRL-1 caller (Anti P2): once the night window is closing the tick hands the control step a closed window; in the day it does not', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const date = '2026-11-19';
+  const seen = [];
+  const control = (facts, o) => { seen.push(o.window ?? null); return { status: 'outside-hours', latest: [] }; };
+  for (const [hour, minute] of [[11, 5], [23, 40]]) {
+    rmSync(leasePath(), { force: true });
+    tick({ gh: plannedGh([pr({ number: 392, comments: [check(A)] })], date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), control });
+  }
+  assert.equal(seen[0], null, 'day: the control step uses its own window');
+  // Closing: the tick either stops before the control step or hands it a closed window; never an open one.
+  assert.ok(seen.slice(1).every(w => w?.open === false), JSON.stringify(seen));
+  // tickLate is the same rule the caller reads (an order with less than orderStartReserveMs left is late too).
+  const { tickLate, orderStartReserveMs } = await import('./collab-turn.mjs');
+  assert.equal(orderStartReserveMs, 20 * 60000);
+  assert.equal(typeof tickLate, 'function');
+});
+
+test('ANTI-A/C caller: the tick puts only Claude\'s fixes in Claude\'s queue; an Anti PR goes to Anti\'s part, blocked; an unknown writer is held; the read view shows each part', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { queueView } = await import('./collab-queue-view.mjs');
+  rmSync(leasePath(), { force: true });
+  const date = '2026-11-19';
+  const inFix = [check(A), owner(`Review verdict: REQUEST_CHANGES @ ${A}`)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/950-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), comments: inFix }),
+    pr({ number: 403, headRefName: 'agent/claude/y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Anti'), comments: inFix }),
+  ];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.items.map(i => i.number), [401], 'Claude\'s queue: only Claude\'s PR');
+  assert.deepEqual(queue.writers.anti.items.map(i => i.number), [402]);
+  assert.ok(queue.writers.anti.blocked, 'Anti\'s fix is blocked, not handed to Claude');
+  assert.deepEqual(queue.writers.unknown.items.map(i => i.number), [403], 'conflicting writer: held');
+  assert.deepEqual(queueView(queue, 'anti').items.map(i => i.number), [402]);
+  assert.deepEqual(queueView(queue, 'claude').items.map(i => i.number), [401]);
+  assert.ok(queueView(queue, 'anti').blocked);
+});
+
+test('ANTI-C caller: the tick hands Anti\'s part to the dispatch step; default gates block it by name; with the run gates present it opens one job for the Anti PR only, on the live head, with sealed findings', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep, gates } = await import('./collab-anti-dispatch.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), requestChanges(A)];
+  const open = [
+    pr({ number: 401, headRefName: 'agent/claude/x', comments: inFix }),
+    pr({ number: 402, headRefName: 'agent/anti/1071-x', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/a.md' }], comments: inFix }),
+  ];
+  const queue = () => JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  const { readClaim, releasePr } = await import('./collab-pr-claim.mjs');
+  const run = anti => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), ...(anti ? { anti } : {}) }); };
+  run(null);
+  assert.deepEqual(queue().writers.anti.dispatch, { status: 'off' }, 'no dispatch step wired: off');
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => A };
+  run((part, prs, o) => antiDispatchStep({ part, prs, ...o, ...fakeJob }));
+  assert.deepEqual(queue().writers.anti.dispatch.missing, [gates.switch, gates.adapter, gates.publish]);
+  assert.equal(opened.length, 0);
+  let headSeen = null;
+  run((part, prs, o) => { headSeen = o?.headOf; return antiDispatchStep({ part, prs, ...o, switchOn: true, transport: { start: () => '', read: () => null }, ...fakeJob }); });
+  assert.equal(typeof headSeen, 'function', 'the tick passes the live head reader');
+  assert.deepEqual(opened.map(o => [o.issue, o.slug]), [[402, 'fix-pr402']], JSON.stringify(queue().writers.anti));
+  assert.deepEqual(opened[0].scope, ['docs/product/a.md']);
+  assert.deepEqual(queue().items.map(i => i.number), [401]);
+  assert.equal(opened[0].base, A);
+  assert.match(opened[0].task, /Review verdict: REQUEST_CHANGES/);
+  assert.equal(readClaim(402)?.session, 'anti-dispatch', 'the dispatcher holds the Anti PR');
+  releasePr(402, { session: 'anti-dispatch' });
+});
+
+test('ANTI-C caller P1-B: the tick hands the dispatch step its closing window and its lease epoch; after 23:35 no Anti job starts', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const { antiDispatchStep } = await import('./collab-anti-dispatch.mjs');
+  const { readClaim } = await import('./collab-pr-claim.mjs');
+  const date = '2026-11-19';
+  const inFix = [check(A), requestChanges(A)];
+  const open = [pr({ number: 403, headRefName: 'agent/anti/1071-y', body: goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Antigravity (viết mã)'), files: [{ path: 'docs/product/b.md' }], comments: inFix })];
+  const seen = [];
+  const opened = [];
+  const fakeJob = { job: () => null, open: o => { opened.push(o); return { status: 'started' }; }, step: () => null, repoRoot: () => '/synthetic', fetchHead: () => A, switchOn: true, transport: { start: () => '', read: () => null } };
+  const run = (hour, minute) => { rmSync(leasePath(), { force: true }); tick({ gh: plannedGh(open, date), now: { date, hour, minute }, merge: () => ({}), review: () => ({ status: 'posted' }), anti: (part, prs, o) => { seen.push({ late: o.late, epoch: o.epoch }); return antiDispatchStep({ part, prs, ...o, ...fakeJob }); } }); };
+  run(11, 5);
+  assert.equal(seen.at(-1).late, false, 'the open window reaches the dispatch step as not late');
+  assert.ok(Number.isInteger(seen.at(-1).epoch), 'the round\'s lease epoch reaches the dispatch step');
+  assert.deepEqual(opened.map(o => o.issue), [403]);
+  const { releasePr } = await import('./collab-pr-claim.mjs');
+  releasePr(403, { session: 'anti-dispatch' });
+  // After 23:35 the round either stops before the step or hands it late: no claim, no new job.
+  const calls = seen.length;
+  run(23, 40);
+  assert.ok(seen.length === calls || seen.at(-1).late === true, JSON.stringify(seen.at(-1)));
+  assert.deepEqual([opened.length, readClaim(403)], [1, null], 'no claim and no job after 23:35');
 });
