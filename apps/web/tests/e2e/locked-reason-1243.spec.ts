@@ -29,15 +29,17 @@ const OUT_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-17-locked-reason-1
 const PRECISION_REASONS = {
   notExact: { text: "Chưa có giờ sinh chính xác nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không." },
   noPlace: { text: "Chưa có nơi sinh nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự đối chiếu." },
+  approxTime: { text: "Giờ sinh của bạn chưa chắc chính xác nên Lá chỉ đọc những phần vẫn như nhau dù giờ sinh lệch một chút. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không." },
 };
 
 test("the sentences used here are the ones in precisionReasonCopy.ts and still pending (#1243)", () => {
   const source = readFileSync(resolve(WEB_ROOT, "src/features/insights/precisionReasonCopy.ts"), "utf8");
   for (const reason of Object.values(PRECISION_REASONS)) expect(source).toContain(reason.text);
-  expect(source.match(/approved: false/g)?.length, "both reasons still ship unapproved").toBe(2);
+  expect(source.match(/approved: false/g)?.length, "all three reasons still ship unapproved").toBe(3);
 });
 
-type Profile = { key: string; supplement: Record<string, unknown>; reason: keyof typeof PRECISION_REASONS; cta: string };
+type LockedReason = "notExact" | "noPlace";
+type Profile = { key: string; supplement: Record<string, unknown>; reason: LockedReason; cta: string };
 const place = { place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh" };
 const noPlace = { place_display_name: null, timezone_id: null };
 const profiles: Profile[] = [
@@ -72,10 +74,10 @@ async function mockApi(page: Page, profile: Profile) {
   });
 }
 
-/** Counts how many `approved:!1` flags of the two reason entries were turned into `approved:!0` in the served bundle. */
+/** Counts how many `approved:!1` flags of the three reason entries were turned into `approved:!0` in the served bundle. */
 async function approveReasonsInBundle(page: Page) {
   const state = { rewritten: 0 };
-  const flag = /(id:"web\.insights\.precision-reason\.(?:not-exact|no-place)",text:"[^"]*",approved:)!1/g;
+  const flag = /(id:"web\.insights\.precision-reason\.(?:not-exact|no-place|approx-time)",text:"[^"]*",approved:)!1/g;
   await page.route("**/assets/*.js", async (route) => {
     const response = await route.fetch();
     const body = await response.text();
@@ -114,6 +116,7 @@ for (const screen of screens) {
   for (const profile of profiles) {
     const sentence = PRECISION_REASONS[profile.reason].text;
     const other = PRECISION_REASONS[profile.reason === "notExact" ? "noPlace" : "notExact"].text;
+    const ready = PRECISION_REASONS.approxTime.text;
 
     test(`${screen.id} · ${profile.key} · pending: no reason paragraph, card unchanged at 360 and 390px (#1243)`, async ({ page, browserName }, testInfo) => {
       await mockApi(page, profile);
@@ -156,9 +159,10 @@ for (const screen of screens) {
         await expect(note, `the reason paragraph shows once approved at ${width}px`).toHaveCount(1);
         await expect(note).toHaveText(sentence);
         await expect(card).not.toContainText(other);
+        await expect(card).not.toContainText(ready);
         await page.waitForLoadState("networkidle");
         // The approval was simulated on exactly the two flags (guards the rewrite against a changed bundle).
-        expect(approved.rewritten, "the two approved flags were rewritten in the bundle").toBe(2);
+        expect(approved.rewritten, "the three approved flags were rewritten in the bundle").toBe(3);
 
         // The sentence is whole and inside the screen: visible, wrapped, never wider than the viewport.
         const box = await note.boundingBox();
@@ -251,3 +255,124 @@ for (const screen of screens) {
     });
   }
 }
+
+// #1117 AC1, Codex round 2 on PR #1258: the READY overview. An approximate time with a saved birthplace gets a real
+// chart reading kept to what holds across the time window (birth/service.py chart_for_config +
+// readings/service.py readable_chart), so it must never be told "Lá chỉ đọc từ ngày sinh". It gets its own sentence
+// (approxTime); an exact time with a place gets no reason at all. Synthetic profile, API mocked.
+const readyOverview = (precision: "exact" | "approximate") => ({
+  status: "ready", required_fields: [], houses_available: precision === "exact", time_precision: precision, bodies: [],
+  reading: {
+    tradition: "western", config_hash: "abc123456789", observed_at: "2026-11-06T00:00:00Z",
+    disclaimer: "Nội dung tham khảo.",
+    provenance: { engine: "swiss_ephemeris", version: "2.10.03", release_commit: "x", ephemeris_set: "se1", profile: "v2", tradition: "western", zodiac: "tropical", ayanamsa: null, config_hash: "abc123456789" },
+    claims: [{
+      id: "venus-sign", domain: "relationships", title: "Cách bạn thương", summary: "Sao Kim ở Song Tử.", confidence: "high",
+      hook: "Một tín hiệu riêng.", meaning: "Một lớp nghĩa.", manifestation: "Một biểu hiện đời thường.",
+      watch_for: "Một điểm cần quan sát.", micro_action: "Một việc nhỏ để thử.",
+      evidence: precision === "exact" ? ["Sao Kim ở Song Tử", "Sao Kim ở Nhà 7"] : ["Sao Kim ở Song Tử"],
+      factor_refs: ["natal:venus:sign:gemini"],
+    }],
+  },
+});
+
+async function mockReadyApi(page: Page, precision: "exact" | "approximate") {
+  const supplement = precision === "exact"
+    ? { birth_time_mode: "exact", time_precision: "exact", approx_window: null, ...place }
+    : { birth_time_mode: "approx_window", time_precision: "approximate", approx_window: "morning", ...place };
+  await page.route("**/v1/**", async (route) => {
+    const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, json: body });
+    switch (key) {
+      case "GET /v1/session":
+      case "POST /v1/session/renew": return json(active);
+      case "GET /v1/birth-profile/supplement": return json({ profile_id: "profile-test", profile_level: 1, ...supplement });
+      case "GET /v1/insights/overview": return json(readyOverview(precision));
+      case "GET /v1/month/status": return json({ available: false, month: "2026-09", presets: [] });
+      default:
+        unmocked.push(key);
+        return json({ code: "E2E_UNMOCKED", path: key }, 503);
+    }
+  });
+}
+
+const readyPath = "/insights/overview?tradition=western";
+const dateOnly = /chỉ đọc từ ngày sinh/;
+
+test("ready overview · approximate time with a place · pending: no reason sentence, current wording stays (#1117 AC1)", async ({ page }, testInfo) => {
+  await mockReadyApi(page, "approximate");
+  mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(readyPath);
+    await expect(page.getByText("Cách bạn thương")).toBeVisible();
+    await expect(page.getByText(/Bạn biết giờ sinh chính xác/)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    for (const reason of Object.values(PRECISION_REASONS)) await expect(page.locator("main")).not.toContainText(reason.text);
+    await expect(page.locator(".insight-precision-note")).toHaveCount(1);
+    const found = await page.evaluate(layout);
+    expect(found.overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
+    expect(found.beyond, `nothing past the viewport edge at ${width}px`).toEqual([]);
+    expect(found.clipped, `no clipped text at ${width}px`).toEqual([]);
+  }
+});
+
+test("ready overview · approximate time with a place · approved: the window sentence, never the date-only one (#1117 AC1)", async ({ page, browserName }, testInfo) => {
+  const approved = await approveReasonsInBundle(page);
+  await mockReadyApi(page, "approximate");
+  mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+  for (const width of [360, 390]) {
+    approved.rewritten = 0;
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(readyPath);
+    await expect(page.getByText("Cách bạn thương")).toBeVisible();
+    const note = page.locator(".insight-precision-note", { hasText: PRECISION_REASONS.approxTime.text });
+    await expect(note, `the window sentence shows once approved at ${width}px`).toHaveCount(1);
+    await expect(note).toHaveText(PRECISION_REASONS.approxTime.text);
+    await page.waitForLoadState("networkidle");
+    expect(approved.rewritten, "the three approved flags were rewritten in the bundle").toBe(3);
+    await expect(page.locator("main")).not.toContainText(PRECISION_REASONS.notExact.text);
+    await expect(page.locator("main")).not.toContainText(PRECISION_REASONS.noPlace.text);
+    expect(((await page.locator("main").textContent()) ?? "")).not.toMatch(dateOnly);
+    await expect(page.locator("main")).not.toHaveText(falseCertainty);
+    // The reading itself is still shown, and the optional link to add a time stays a link.
+    await expect(page.getByRole("link", { name: "Thêm vào nhé" })).toHaveAttribute("href", "/birth-time");
+
+    const box = await note.boundingBox();
+    expect(box, "the paragraph has a box").not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width + 0.5);
+    const text = await note.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const words = range.getBoundingClientRect();
+      const own = el.getBoundingClientRect();
+      return { overhang: Math.max(0, Math.round(words.right - own.right), Math.round(own.left - words.left)), overflowX: el.scrollWidth - el.clientWidth };
+    });
+    expect(text.overhang, `no word runs past the paragraph at ${width}px`).toBe(0);
+    expect(text.overflowX).toBeLessThanOrEqual(0);
+    const found = await page.evaluate(layout);
+    expect(found.overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
+    expect(found.beyond, `nothing past the viewport edge at ${width}px`).toEqual([]);
+    expect(found.clipped, `no clipped text at ${width}px`).toEqual([]);
+
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}`), `axe at ${width}px`).toEqual([]);
+
+    if (browserName === "webkit") {
+      await note.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `ready-approx-with-place-approved-${width}.png`), fullPage: false, animations: "disabled", scale: "css" });
+    }
+  }
+});
+
+test("ready overview · exact time with a place · approved: no reason sentence at all (#1117 AC1)", async ({ page }) => {
+  await approveReasonsInBundle(page);
+  await mockReadyApi(page, "exact");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(readyPath);
+  await expect(page.getByText("Cách bạn thương")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator(".insight-precision-note")).toHaveCount(0);
+  for (const reason of Object.values(PRECISION_REASONS)) await expect(page.locator("main")).not.toContainText(reason.text);
+});

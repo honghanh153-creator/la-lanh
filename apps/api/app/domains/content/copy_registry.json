@@ -18848,6 +18848,12 @@
    "status": "pending"
   },
   {
+   "id": "web.insights.precision-reason.approx-time",
+   "category": "reading",
+   "text": "Giờ sinh của bạn chưa chắc chính xác nên Lá chỉ đọc những phần vẫn như nhau dù giờ sinh lệch một chút. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
+   "status": "pending"
+  },
+  {
    "id": "web.money.lens.name",
    "category": "reading",
    "text": "Tiền bạc",
