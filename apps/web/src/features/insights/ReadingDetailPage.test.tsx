@@ -256,23 +256,27 @@ describe("ReadingDetailPage", () => {
   });
 
   // #1117 AC1: the reason sentences (calculation vs. reading) show only once the registry approves them.
-  describe("precision reason sentences (#1117 AC1)", () => {
+  describe("precision reason sentences on the ready overview (#1117 AC1)", () => {
     const place = { place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh" };
-    // Only profiles the API answers with a ready overview (#1201). The others are `locked`; the block
-    // "locked overview" below checks that neither sentence can show for them, even when approved.
+    const noPlace = { place_display_name: null, timezone_id: null };
+    // Only a ready overview is a real chart reading. An approximate time with a saved place is one: it rests on
+    // the facts that hold across the whole window, not on the birth date alone, so it must never get the
+    // date-only sentences. An exact time needs no reason. The date-only sentences belong to the locked screen
+    // (block below). Exact time without a place is `locked` (#1201), so its ready case is only a defensive control.
     const cases = [
       { name: "exact time with a place", precision: "exact", supplement: place, expected: null },
-      { name: "approximate time with a place", precision: "approximate", supplement: place, expected: "notExact" },
+      { name: "approximate time with a place", precision: "approximate", supplement: place, expected: "approxTime" },
+      { name: "approximate time, place lookup fails", precision: "approximate", supplement: null, expected: "approxTime" },
+      { name: "exact time, no place saved (defensive)", precision: "exact", supplement: noPlace, expected: null },
     ] as const;
 
-    const open = async (precision: string, supplement: object) => {
+    const open = async (precision: string, supplement: object | null) => {
       const base = await vi.mocked(getInsightOverview).getMockImplementation()?.({ tradition: "western" } as never);
       vi.mocked(getInsightOverview).mockResolvedValue({ ...base!, time_precision: precision, houses_available: precision === "exact" });
-      vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, ...supplement } as never);
+      if (supplement) vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, ...supplement } as never);
+      else vi.mocked(getBirthSupplement).mockRejectedValue(new Error("offline"));
       renderPage("/insights/overview?tradition=western");
       expect(await screen.findByText(base!.reading!.claims[0].meaning)).toBeInTheDocument();
-      // Let the place lookup settle before asserting an absence.
-      await vi.waitFor(() => expect(getBirthSupplement).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 20));
     };
     const seen = (key: keyof typeof PRECISION_REASONS) => screen.queryByText(PRECISION_REASONS[key].text) !== null;
@@ -281,34 +285,24 @@ describe("ReadingDetailPage", () => {
       for (const reason of Object.values(PRECISION_REASONS)) reason.approved = false;
     });
 
-    it.each(cases)("shows neither sentence while they are pending ($name)", async ({ precision, supplement }) => {
+    it.each(cases)("shows no reason sentence while they are pending ($name)", async ({ precision, supplement }) => {
       await open(precision, supplement);
-      expect(seen("notExact")).toBe(false);
-      expect(seen("noPlace")).toBe(false);
+      for (const key of Object.keys(PRECISION_REASONS) as (keyof typeof PRECISION_REASONS)[]) expect(seen(key)).toBe(false);
       // The current approved wording stays.
       expect(screen.queryByText(/Bạn biết giờ sinh chính xác/) !== null).toBe(precision !== "exact");
+      expect(document.querySelectorAll(".insight-precision-note").length).toBe(precision !== "exact" ? 1 : 0);
     });
 
     it.each(cases)("shows only the matching sentence once approved ($name)", async ({ precision, supplement, expected }) => {
       for (const reason of Object.values(PRECISION_REASONS)) reason.approved = true;
       await open(precision, supplement);
-      expect(seen("notExact")).toBe(expected === "notExact");
-      // The "no place" sentence needs an exact time without a birthplace, which is `locked` (#1201).
+      expect(seen("approxTime")).toBe(expected === "approxTime");
+      // The date-only sentences are never true for a ready reading.
+      expect(seen("notExact")).toBe(false);
       expect(seen("noPlace")).toBe(false);
       const page = document.body.textContent ?? "";
-      expect(page).not.toMatch(/chắc chắn|nhất định|sẽ xảy ra|phải nhập/i);
+      expect(page).not.toMatch(/chỉ đọc từ ngày sinh|chắc chắn|nhất định|sẽ xảy ra|phải nhập/i);
       expect(screen.queryByRole("button", { name: /bắt buộc|tiếp tục/i })).not.toBeInTheDocument();
-    });
-
-    it("says nothing about a missing place when the place lookup fails", async () => {
-      for (const reason of Object.values(PRECISION_REASONS)) reason.approved = true;
-      const base = await vi.mocked(getInsightOverview).getMockImplementation()?.({ tradition: "western" } as never);
-      vi.mocked(getBirthSupplement).mockRejectedValue(new Error("offline"));
-      renderPage("/insights/overview?tradition=western");
-      expect(await screen.findByText(base!.reading!.claims[0].meaning)).toBeInTheDocument();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(seen("noPlace")).toBe(false);
-      expect(seen("notExact")).toBe(false);
     });
   });
 
