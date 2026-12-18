@@ -62,6 +62,8 @@ START = date(2026, 12, 18)
 # its own day in a 97-day calendar (``daily_rotation.BUNDLE_WINDOW_DAYS``), so 29 days can reach
 # only part of it: the count is a floor of what one guest session can be served, not a ceiling.
 WINDOW_DAYS = 29
+# Day indexes 0..29 answer; index 30 is 401. A longer walk would silently count nothing.
+MAX_DAYS = 30
 MIN_REACHED = 30  # #1120 AC4
 CONTROL_SAMPLE = 30
 FLAG_OFF_SAMPLE = 5
@@ -176,8 +178,14 @@ def daily_no_time_view(status: int, body: Any) -> dict[str, Any]:
     }
 
 
-def summarise(rows: list[dict[str, Any]], *, week_flag_on: bool) -> dict[str, Any]:
-    """Counts per group from per-persona rows. Pure; used by the run and by its tests."""
+def summarise(
+    rows: list[dict[str, Any]], *, week_flag_on: bool, days: int = WINDOW_DAYS
+) -> dict[str, Any]:
+    """Counts per group from per-persona rows. Pure; used by the run and by its tests.
+
+    ``days`` is the Daily window the rows were walked for (day indexes 0..days-1): a first whole
+    bundle on any index inside it counts, so the count follows ``--days``.
+    """
 
     summary: dict[str, Any] = {}
     for name in GROUPS:
@@ -199,7 +207,7 @@ def summarise(rows: list[dict[str, Any]], *, week_flag_on: bool) -> dict[str, An
                 )
         else:
             entry["served"] = sum(
-                1 for row in usable if row["first_whole_day"].get(name, WINDOW_DAYS) < WINDOW_DAYS
+                1 for row in usable if row["first_whole_day"].get(name, days) < days
             )
             entry["any_line_served_either_group"] = sum(
                 1 for row in usable if row["any_line_days"] > 0
@@ -548,18 +556,41 @@ def controls_report(
         "groups": sorted(groups_of(outsider)),
         "expected": ["week_note"],
     }
-    out["passed"] = (
-        out["flag_off"]["served"] == 0
-        and out["forced_approved_synthetic_registry"]["boss_personas_with_whole_bundle"]
-        + out["forced_approved_synthetic_registry"]["shift_personas_with_whole_bundle"]
-        > 0
-        and set(out["flag_off"]["week_statuses"]) == {"404"}
-        and out["forced_pending_boss_and_shift"]["whole_bundles_served"] == 0
-        and out["broken_card_two_of_three_lines"]["whole"] == []
-        and out["broken_card_two_of_three_lines"]["full_card_whole"] == [one["id"]]
-        and out["outside_group_not_counted"]["groups"] == ["week_note"]
-    )
+    out["passed"] = controls_passed(out, full_bundle_id=one["id"])
     return out
+
+
+def controls_passed(controls: dict[str, Any], *, full_bundle_id: str) -> bool:
+    """The gate of the numbers: EVERY control must hold; a missing or odd value fails it.
+
+    Positive controls are checked per group (boss and shift each reached by someone, never as a
+    sum), the pending walk must leak neither a whole bundle nor a single line, and the flag-on walk
+    (the same personas as the flag-off one) must answer 200 to all of them and serve at least one.
+    """
+
+    def count(section: str, key: str) -> int:
+        value = controls.get(section, {}).get(key)
+        return value if isinstance(value, int) and not isinstance(value, bool) else -1
+
+    approved = "forced_approved_synthetic_registry"
+    pending = "forced_pending_boss_and_shift"
+    walked = count("flag_off", "personas")
+    broken = controls.get("broken_card_two_of_three_lines", {})
+    return bool(
+        walked > 0
+        and count("flag_off", "served") == 0
+        and controls["flag_off"].get("week_statuses") == {"404": walked}
+        and count("flag_on_same_personas", "served") > 0
+        and controls["flag_on_same_personas"].get("week_statuses") == {"200": walked}
+        and count(approved, "boss_personas_with_whole_bundle") > 0
+        and count(approved, "shift_personas_with_whole_bundle") > 0
+        and count(pending, "personas") > 0
+        and count(pending, "whole_bundles_served") == 0
+        and count(pending, "any_line_days") == 0
+        and broken.get("whole") == []
+        and broken.get("full_card_whole") == [full_bundle_id]
+        and controls.get("outside_group_not_counted", {}).get("groups") == ["week_note"]
+    )
 
 
 # ------------------------------------------------------------------ main
@@ -592,7 +623,7 @@ def build_report(
     count: int,
     config: str = "prod_like",
 ) -> dict[str, Any]:
-    summary = summarise(rows, week_flag_on=True)
+    summary = summarise(rows, week_flag_on=True, days=days)
     control_rows = [row for row in rows if row.get("control")]
     return {
         "report": "persona_reach",
@@ -686,12 +717,19 @@ def main() -> None:
     parser.add_argument("--out", required=True, help="folder for reach-<config>.json")
     parser.add_argument("--config", choices=sorted(CONFIGS), default="prod_like")
     parser.add_argument("--sha", default=None, help="SHA measured (default: git HEAD)")
-    parser.add_argument("--days", type=int, default=WINDOW_DAYS)
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=WINDOW_DAYS,
+        help=f"Daily days walked per persona, 1..{MAX_DAYS} (a guest session lives 30 days)",
+    )
     parser.add_argument("--workers", type=int, default=max(1, min(4, (os.cpu_count() or 2) - 1)))
     parser.add_argument("--only", nargs="*", help="persona ids (debug; not a valid measurement)")
     parser.add_argument("--personas", default=str(PERSONAS))
     parser.add_argument("--no-controls", action="store_true", help="debug: skip the controls")
     args = parser.parse_args()
+    if not 1 <= args.days <= MAX_DAYS:
+        parser.error(f"--days must be 1..{MAX_DAYS}: day index {MAX_DAYS} answers 401")
     install_seeded_uuids()  # before any app import in this process
     personas = json.loads(Path(args.personas).read_text(encoding="utf-8"))["personas"]
     if args.only:
