@@ -43,7 +43,7 @@ export const MONEY_COPY: MoneyCopySet = {
   // Web sentences, filed in the registry as `pending` (category reading).
   lensName: { id: "web.money.lens.name", text: "Tiền bạc", approved: false },
   lensDetail: { id: "web.money.lens.detail", text: "Chọn một chuyện về tiền mà bạn đang nghĩ tới.", approved: true },
-  back: { id: "web.money.back", text: "Quay lại", approved: true },
+  back: { id: "web.money.back", text: "Quay lại", approved: false },
   // The four labels were filed as `pending` in the registry by #710.
   situations: {
     tuition_or_rent_shortfall: { id: "lens.money.tuition-or-rent-shortfall.label", text: "Chưa đủ học phí hoặc tiền trọ", approved: false },
