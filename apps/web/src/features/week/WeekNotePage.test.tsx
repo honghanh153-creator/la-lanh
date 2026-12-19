@@ -521,7 +521,7 @@ describe("pending copy (R15, owner approval not given)", () => {
   it("is not in the approved registry, so no sentence here claims an approval it does not have", () => {
     // Two generic labels are reused verbatim from approved registry entries: "Thử lại" (month.ui.retry)
     // and "Quay lại" (web.money.back). All other sentences are new and must stay out of the registry.
-    const reused = [WEEK_COPY.retry, WEEK_COPY.backIcon];
+    const reused: string[] = [WEEK_COPY.retry, WEEK_COPY.backIcon];
     const sentences = [...Object.values(WEEK_COPY).filter((text) => !reused.includes(text)), ...Object.values(WEEK_PRECISION_COPY)];
     for (const text of sentences) {
       expect(registry.entries.filter((entry) => entry.text === text && entry.status === "approved"), text).toEqual([]);
