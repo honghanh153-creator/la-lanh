@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import {
-  getBirthSupplement,
   getInsightOverview,
   getPrivateReading,
 } from "../../shared/api/client";
@@ -38,16 +37,10 @@ export function ReadingDetailPage() {
     queryFn: ({ signal }) => getInsightOverview({ tradition, houseSystem, ayanamsa }, signal),
     retry: false,
   });
-  // Only used to tell whether a birthplace is saved; a failed read says nothing about it.
-  const supplementQuery = useQuery({
-    enabled: claimId === "overview",
-    queryKey: ["birth-supplement"],
-    queryFn: ({ signal }) => getBirthSupplement(signal),
-    retry: false,
-  });
-  const missingPlace = supplementQuery.isSuccess && !supplementQuery.data?.place_display_name;
-  // Not an exact time: say what the reading rests on. Exact time but no saved place: say that instead.
-  const reasonKey = overviewQuery.data?.time_precision !== "exact" ? "notExact" : missingPlace ? "noPlace" : null;
+  // A ready overview is a real chart reading, so only an inexact time (approximate window) gets a reason: it
+  // says the reading keeps to what holds across the window. "Date only" is true on the locked screen, never
+  // here, so no place sentence is chosen on this screen (exact time without a place is locked, not ready).
+  const reasonKey = overviewQuery.data?.time_precision !== "exact" ? "approxTime" : null;
   const precisionReason = reasonKey && overviewQuery.data ? precisionReasonText(reasonKey) : null;
   const focusedClaim = claimId === "synthesis" || claimId === "overview"
     ? null

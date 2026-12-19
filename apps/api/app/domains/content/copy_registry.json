@@ -18838,13 +18838,19 @@
   {
    "id": "web.insights.precision-reason.not-exact",
    "category": "reading",
-   "text": "Phần tính chỉ dùng những gì không đổi dù bạn sinh lúc mấy giờ. Phần đọc là cách Lá nói về chúng, bạn tự thấy hợp hay không.",
+   "text": "Chưa có giờ sinh chính xác nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
    "status": "pending"
   },
   {
    "id": "web.insights.precision-reason.no-place",
    "category": "reading",
-   "text": "Chưa có nơi sinh nên Lá chỉ tính những gì không đổi theo nơi. Phần đọc vẫn chỉ là gợi ý để bạn tự đối chiếu.",
+   "text": "Chưa có nơi sinh nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự đối chiếu.",
+   "status": "pending"
+  },
+  {
+   "id": "web.insights.precision-reason.approx-time",
+   "category": "reading",
+   "text": "Giờ sinh của bạn chưa chắc chính xác nên Lá chỉ đọc những phần vẫn như nhau dù giờ sinh lệch một chút. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
    "status": "pending"
   },
   {
@@ -18857,7 +18863,10 @@
    "id": "web.money.lens.detail",
    "category": "reading",
    "text": "Chọn một chuyện về tiền mà bạn đang nghĩ tới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-18",
+   "digest": "e6a0deb24101ca77d8eb14ff42ad0c8b85991d4fdfd8bc1e16fdcf71e55534a6"
   },
   {
    "id": "web.money.back",

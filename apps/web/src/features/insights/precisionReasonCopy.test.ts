@@ -29,6 +29,15 @@ describe("precision reason copy mirrors the registry (#1117 AC1)", () => {
     }
   });
 
+  it("never describes a ready approximate-time reading as date-only (#1117 AC1, Codex round 2)", () => {
+    // approxTime is chosen by the ready overview, which is a chart reading kept to what holds across the window.
+    expect(PRECISION_REASONS.approxTime.text).not.toMatch(/ngày sinh/);
+    expect(PRECISION_REASONS.approxTime.text).not.toMatch(/chỉ nói điều đúng|những gì không đổi|chúng/);
+    // The two date-only sentences are only for the locked screen, which has no reading.
+    expect(PRECISION_REASONS.notExact.text).toMatch(/chỉ đọc từ ngày sinh/);
+    expect(PRECISION_REASONS.noPlace.text).toMatch(/chỉ đọc từ ngày sinh/);
+  });
+
   it("picks the locked-screen sentence from the saved birth details only", () => {
     const place = { place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh" };
     const none = { place_display_name: null, timezone_id: null };
