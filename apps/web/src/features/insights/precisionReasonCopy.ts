@@ -1,20 +1,28 @@
 // Reason sentences for a reading made without an exact birth time or without a birthplace (#1117 AC1).
-// Both are registered in apps/api/app/domains/content/copy_registry.json as `pending` and are not
+// notExact and noPlace belong to the LOCKED screen only: no reading exists there, and Home and Today read
+// from the birth date alone. approxTime belongs to the READY overview of an approximate time, which is a
+// real chart reading kept to the facts that hold across the whole time window (readable_chart).
+// All three are registered in apps/api/app/domains/content/copy_registry.json as `pending` and are not
 // shown until the registry approves them. `approved` here and the registry status change together
 // (same pattern as profile/historyClearCopy.ts); precisionReasonCopy.test.ts pins the two, so a
 // copy batch that approves an entry makes that test fail until this flag is set to true.
 // While `approved` is false the screen keeps its current, already approved wording.
 export type PrecisionReason = { id: string; text: string; approved: boolean };
 
-export const PRECISION_REASONS: Record<"notExact" | "noPlace", PrecisionReason> = {
+export const PRECISION_REASONS: Record<"notExact" | "noPlace" | "approxTime", PrecisionReason> = {
   notExact: {
     id: "web.insights.precision-reason.not-exact",
-    text: "Phần tính chỉ dùng những gì không đổi dù bạn sinh lúc mấy giờ. Phần đọc là cách Lá nói về chúng, bạn tự thấy hợp hay không.",
+    text: "Chưa có giờ sinh chính xác nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
     approved: false,
   },
   noPlace: {
     id: "web.insights.precision-reason.no-place",
-    text: "Chưa có nơi sinh nên Lá chỉ tính những gì không đổi theo nơi. Phần đọc vẫn chỉ là gợi ý để bạn tự đối chiếu.",
+    text: "Chưa có nơi sinh nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự đối chiếu.",
+    approved: false,
+  },
+  approxTime: {
+    id: "web.insights.precision-reason.approx-time",
+    text: "Giờ sinh của bạn chưa chắc chính xác nên Lá chỉ đọc những phần vẫn như nhau dù giờ sinh lệch một chút. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
     approved: false,
   },
 };
