@@ -13,6 +13,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isMain } from './is-main.mjs';
 
 export const worktreeRoot = '.claude/worktrees';
@@ -107,11 +108,15 @@ if (isMain(import.meta.url)) {
   const repo = resolve(git(['rev-parse', '--git-common-dir'], process.cwd()).trim(), '..');
   const io = realIo(repo);
   const minAgeHours = Number(values('--min-age-hours')[0] ?? 24);
-  const { ctx, rows } = plan({ io, keep: values('--keep'), minAgeHours });
+  // --from-plan FILE reuses the rows of an earlier run (written by --out); every candidate is still checked
+  // again right before it is removed.
+  const earlier = values('--from-plan')[0];
+  const { ctx, rows } = earlier
+    ? { ctx: { keep: new Set(values('--keep')), self: process.cwd(), minAgeHours, openBranches: new Set(io.openPrBranches()), cwds: io.cwdPaths() }, rows: JSON.parse(readFileSync(earlier, 'utf8')).rows.filter(r => existsSync(r.path)) }
+    : plan({ io, keep: values('--keep'), minAgeHours });
   const candidates = rows.filter(r => r.candidate);
-  for (const r of candidates) r.sizeMb = 0;
   // Sizes only for candidates, one at a time (du over node_modules is the heavy part).
-  for (const r of candidates) r.sizeMb = Math.round(io.sizeKb(r.path) / 1024);
+  for (const r of candidates) if (r.sizeMb == null) r.sizeMb = Math.round(io.sizeKb(r.path) / 1024);
   const skipped = {};
   for (const r of rows.filter(x => !x.candidate)) skipped[r.reason] = (skipped[r.reason] ?? 0) + 1;
   const total = candidates.reduce((sum, r) => sum + r.sizeMb, 0);
@@ -124,7 +129,13 @@ if (isMain(import.meta.url)) {
     // plan no longer holds for a worktree (state changed), stop at once. A removal git refuses is noted
     // and skipped, never forced.
     const max = Math.min(Number(values('--max')[0] ?? maxPerRun), maxPerRun);
-    const free = () => spawnSync(process.execPath, [join(repo, 'scripts/collab-check.mjs'), '--busy'], { encoding: 'utf8' }).status === 0;
+    // Exit 0 = free, 1 = busy. Anything else (script missing, crash) is an error, never "busy": it stops the run.
+    const free = () => {
+      const r = spawnSync(process.execPath, [fileURLToPath(new URL('./collab-check.mjs', import.meta.url)), '--busy'], { encoding: 'utf8' });
+      if (r.status === 0) return true;
+      if (r.status === 1) return false;
+      process.stdout.write(`Không hỏi được collab-check --busy (mã ${r.status}): dừng.\n`); process.exit(5);
+    };
     const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
     const sizes = new Map(candidates.map(r => [r.name, r.sizeMb]));
     let pending = candidates.sort((a, b) => a.lastTouch.localeCompare(b.lastTouch)), freed = 0, removedAll = 0;
