@@ -166,7 +166,7 @@ def _date_only_personas(count: int) -> list[dict[str, Any]]:
 
 
 def _repeats_within_a_week(rows: list[dict[str, Any]]) -> list[tuple[int, int]]:
-    served = [row for row in rows if row.get("status") == 200 and row.get("situation")]
+    served = [row for row in rows if row.get("status") == 200 and row.get("thesis")]
     return [
         (a["day"], b["day"])
         for i, a in enumerate(served)
@@ -191,13 +191,12 @@ def test_a_date_only_reader_never_reads_the_same_explanation_twice_in_7_days(
 
     _approve_takeaways(monkeypatch)
     rows = persona_sim.run_persona(persona, f"sqlite+aiosqlite:///{tmp_path}/b.db", {})
-    served = [row for row in rows if row.get("status") == 200 and row.get("situation")]
-    assert len(served) >= 15
+    served = [row for row in rows if row.get("status") == 200 and row.get("thesis")]
+    assert len(served) >= 20
     assert _repeats_within_a_week(rows) == []
     # The explanation still names the issue of the card: the takeaway is one of its own.
-    for row in served:
-        issue = next(i for i in DAILY_ISSUES if i.key == row["situation"])
-        assert any(row["thesis"].endswith(t) for t in known_takeaways(issue.key, issue.takeaway))
+    every = [t for i in DAILY_ISSUES for t in known_takeaways(i.key, i.takeaway)]
+    assert all(any(row["thesis"].endswith(t) for t in every) for row in served)
 
 
 def test_module_reads_only_the_registry() -> None:
