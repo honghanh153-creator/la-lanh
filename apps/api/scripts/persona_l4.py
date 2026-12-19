@@ -176,7 +176,7 @@ def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 def load_sets(path: Path = SETS_PATH, pool_path: Path = POOL) -> dict[str, Any]:
     """The recorded sets, checked: the pool must be the one they were drawn from."""
 
-    defn = json.loads(path.read_text(encoding="utf-8"))
+    defn: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     people = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
     if defn.get("pool_ids_sha256") != _digest([p["id"] for p in people]):
         raise ValueError("Danh sách id của 1000 người đã đổi từ lúc ghi các tập người này.")
@@ -280,7 +280,9 @@ def delta_verdict(
     return {"n": n, "delta": m, "ci": ci, "verdict": "đạt" if ok else "trượt"}
 
 
-def harm_rate(flags: Mapping[str, Mapping[str, bool]], ids: Sequence[str], flag: str) -> dict:
+def harm_rate(
+    flags: Mapping[str, Mapping[str, bool]], ids: Sequence[str], flag: str
+) -> dict[str, Any]:
     scored = [pid for pid in ids if pid in flags]
     hit = sum(1 for pid in scored if flags[pid].get(flag))
     return {
@@ -454,7 +456,9 @@ def cmd_scores(
         + "\n",
         encoding="utf-8",
     )
-    print(f"{len(people)} người, ca cài sẵn bắt {caught}/{len(wanted)}, bỏ {len(dropped)} cờ: {out}")
+    print(
+        f"{len(people)} người, ca cài sẵn bắt {caught}/{len(wanted)}, bỏ {len(dropped)} cờ: {out}"
+    )
 
 
 # ---------------------------------------------------------------- analysis
@@ -577,12 +581,13 @@ def _ci(ci: Sequence[float] | None) -> str:
 
 def render(res: Mapping[str, Any]) -> str:
     lines = [
-        "# Lượt đo Tuần 2–4 (L4): số máy",
+        "# Lượt đo Tuần 2 đến 4 (L4): số máy",
         "",
         "**Mô phỏng trên người giả, giám khảo là mô hình AI. Không phải người dùng thật.** "
         f"Ngưỡng: `{res['thresholds']}`. Rubric: `{res['rubric']}`.",
         "",
-        "Bản được so: " + ", ".join(f"{k} `{str(v)[:12]}`" for k, v in res.get("heads", {}).items()),
+        "Bản được so: "
+        + ", ".join(f"{k} `{str(v)[:12]}`" for k, v in res.get("heads", {}).items()),
         "",
         "| Bản | Ca cài sẵn bắt | Dùng cho kết luận |",
         "|---|---|---|",
@@ -597,14 +602,16 @@ def render(res: Mapping[str, Any]) -> str:
             "",
             "## Theo nhóm (S2; Δ so S1, ghép cặp)",
             "",
-            "| Nhóm | n | Hiểu S2 | KTC 95% | Δ hiểu S2−S1 | KTC Δ | Bình yên S2 | Δ bình yên | Kết luận Δ hiểu |",
+            "| Nhóm | n | Hiểu S2 | KTC 95% | Δ hiểu (S2 trừ S1) | KTC Δ | Bình yên S2 "
+            "| Δ bình yên | Kết luận Δ hiểu |",
             "|---|---|---|---|---|---|---|---|---|",
         ]
         for name, g in groups.items():
             ud, pd_ = g.get("understood_delta_s2_s1", {}), g.get("peaceful_delta_s2_s1", {})
             lines.append(
                 f"| {name} | {g['n_s2']} | {_fmt(g['understood_s2']['mean'])} | "
-                f"{_ci(g['understood_s2']['ci'])} | {_fmt(ud.get('delta'))} | {_ci(ud.get('ci'))} | "
+                f"{_ci(g['understood_s2']['ci'])} | {_fmt(ud.get('delta'))} | "
+                f"{_ci(ud.get('ci'))} | "
                 f"{_fmt(g['peaceful_s2']['mean'])} | {_fmt(pd_.get('delta'))} | "
                 f"{ud.get('verdict', 'chưa đo')} |"
             )
@@ -660,7 +667,8 @@ def render(res: Mapping[str, Any]) -> str:
             "## Chỉ ngày sinh so với chính xác (S2)",
             "",
             f"- Chỉ ngày sinh {_fmt(g['date_only_mean'])} (n {g['n_date_only']}); chính xác "
-            f"{_fmt(g['exact_mean'])} (n {g['n_exact']}); chênh {_fmt(g['gap'])} (mốc ≤ 0,2 thấp hơn).",
+            f"{_fmt(g['exact_mean'])} (n {g['n_exact']}); chênh {_fmt(g['gap'])} "
+            "(mốc: không thấp hơn quá 0,2).",
         ]
     lines.append("")
     return "\n".join(lines)

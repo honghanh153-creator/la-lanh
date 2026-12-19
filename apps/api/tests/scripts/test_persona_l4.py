@@ -171,6 +171,4 @@ def test_scores_refuses_judges_who_left_somebody_out(tmp_path: Path) -> None:
     (run / "meta.json").write_text('{"git_head": "abc"}', encoding="utf-8")
     (run / "transcript.jsonl").write_text("", encoding="utf-8")
     with pytest.raises(ValueError):
-        l4.cmd_scores(
-            run, tmp_path / "idmap.json", [], tmp_path / "out.json", "R", controls=None
-        )
+        l4.cmd_scores(run, tmp_path / "idmap.json", [], tmp_path / "out.json", "R", controls=None)
