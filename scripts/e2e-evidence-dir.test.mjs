@@ -46,3 +46,17 @@ test('L116 (#1294): the spec that reads committed captures writes its screenshot
   for (const line of shots) assert.match(line, /path:\s*resolve\(SHOTS,/, `a screenshot path must start from SHOTS: ${line.trim().slice(0, 80)}`);
   assert.match(text, /const SHOTS = .*evidenceDir\(/);
 });
+
+// Nothing in the repository reads the images these specs write, so keeping them out of docs/reviews
+// by default loses no evidence. If a consumer is added later it must set LA_LANH_E2E_EVIDENCE=write
+// for the run that produces them; this test goes red first so that is decided on purpose, not by accident.
+test('L116 (#1294): no script, workflow or other test pipeline reads the e2e evidence folders', () => {
+  const folders = ['2026-12-17-locked-reason-1243', '2026-12-12-no-birth-time-1117', '2026-12-12-week-note-1115', '2026-12-13-week-note-1167', '2026-12-12-1123-student-groups-evidence'];
+  const files = [];
+  const walk = dir => { for (const entry of readdirSync(dir, { withFileTypes: true })) { const full = join(dir, entry.name); if (entry.isDirectory()) { if (entry.name !== 'node_modules') walk(full); } else files.push(full); } };
+  for (const dir of ['scripts', '.github', 'apps/web/tests/verify', 'apps/web/tests/screens']) walk(join(root, dir));
+  const readers = files
+    .filter(file => /\.(mjs|js|ts|sh|py|ya?ml)$/.test(file) && !file.endsWith('e2e-evidence-dir.test.mjs'))
+    .filter(file => { const text = readFileSync(file, 'utf8'); return folders.some(folder => text.includes(folder)); });
+  assert.deepEqual(readers.map(file => file.slice(root.length + 1)), [], 'a consumer of the e2e evidence images must set LA_LANH_E2E_EVIDENCE=write for the run that makes them');
+});
