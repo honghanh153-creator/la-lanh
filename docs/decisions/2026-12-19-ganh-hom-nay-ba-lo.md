@@ -2,7 +2,7 @@
 
 Ngày: 19.12.2026. Chốt do Claude theo lệnh chị 19.12.2026 (bảng kiểm Q1–Q5 của `docs/operations/decision-checklist.md`). Mức: **L** (tính năng mới, có dữ liệu hoàn cảnh sống nhạy cảm, có phần ghim chờ quyết định lưu trữ).
 
-US và AC: [US-27](../user-stories/US-27-ganh-hom-nay-ba-lo.md). Kế hoạch: `docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md` §Tuần 4 và §Sau tuần 4. Ý gốc: `docs/reviews/2026-11-15-sang-tao-viral.md` mục S1, S12.
+US và AC: [US-29](../user-stories/US-29-ganh-hom-nay-ba-lo.md). Kế hoạch: `docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md` §Tuần 4 và §Sau tuần 4. Ý gốc: `docs/reviews/2026-11-15-sang-tao-viral.md` mục S1, S12.
 
 ## Bối cảnh
 

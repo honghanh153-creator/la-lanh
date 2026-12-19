@@ -1,4 +1,4 @@
-# US-27 — Gánh hôm nay (ba lô): chọn bằng nút điều đang nặng, nhận một việc vừa sức
+# US-29 — Gánh hôm nay (ba lô): chọn bằng nút điều đang nặng, nhận một việc vừa sức
 
 > **Trạng thái: ĐỀ XUẤT HỢP ĐỒNG, CHƯA TRIỂN KHAI.** Tài liệu này mở đường cho các PR code của Tuần 4. Chưa có code, chưa có số đo, chưa bật cho ai. Chốt do Claude theo lệnh chị 19.12.2026, theo bảng kiểm Q1–Q5 (xem mục "Quyết định đã chốt").
 >
@@ -8,14 +8,14 @@
 
 ## Không nhầm với các việc khác
 
-| | US-27 Gánh hôm nay | Chip "Mình đang…" (#706) | Góc Tiền bạc (#712) | US-04 Mood |
+| | US-29 Gánh hôm nay | Chip "Mình đang…" (#706) | Góc Tiền bạc (#712) | US-04 Mood |
 |---|---|---|---|---|
 | Là gì | Một luồng ngắn: chọn món → mức nặng → điều muốn → Lá đáp | Một hàng chọn hoàn cảnh để đổi chuyện trong note | Một lăng kính đọc note | Ghi cảm xúc trong ngày |
 | Đầu ra | Một câu công nhận, một việc nhỏ hoặc không việc gì, câu mẫu khi hợp | Một chuyện cho hợp hoàn cảnh | Cách đọc note về tiền | Cá nhân hóa note |
 | Nhớ giữa các lần mở | Không (bản đầu) | Có, trên máy (#707) | Theo consent riêng | Theo US-04 |
 | Chạm server | Không | Không | Có | Có |
 
-US-27 **thay lối "Gỡ một chuyện"** theo kế hoạch (ba lối Nghỉ / Gỡ / Tarot vẫn đủ, số chạm ghi ở AC-B03). US-27 không phải chat và không nhận chữ gõ tự do.
+US-29 **thay lối "Gỡ một chuyện"** theo kế hoạch (ba lối Nghỉ / Gỡ / Tarot vẫn đủ, số chạm ghi ở AC-B03). US-29 không phải chat và không nhận chữ gõ tự do.
 
 ## User story
 
