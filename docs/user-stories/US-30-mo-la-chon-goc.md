@@ -1,4 +1,4 @@
-# US-27 — Mở lá chọn góc (Tuần 4)
+# US-30 — Mở lá chọn góc (Tuần 4)
 
 > **Trạng thái: ĐỀ XUẤT, CHƯA TRIỂN KHAI.** Tài liệu này mở đường cho phần web "Mở lá chọn góc". Chưa có code, chưa có số đo, chưa bật cho ai. Nguồn: [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4 và §Cách đo; ý tưởng S5 trong [`2026-11-15-sang-tao-viral.md`](../reviews/2026-11-15-sang-tao-viral.md); US-03 §"Đổi góc đọc" (AC22, AC23, AC27, AC30, AC39). Chốt do Claude theo lệnh chị 19.12.
 >
@@ -6,9 +6,9 @@
 
 ## Không nhầm với
 
-- **"Đổi góc đọc" (US-03):** chỗ chọn góc đã có trong app. US-27 **không thêm góc mới và không đổi cách máy chủ làm việc**. Nó chỉ là một cách chọn khác, ngay trên Trang chủ.
-- **Góc Tiền bạc (#709, #711, #712, #935):** một góc riêng có bước đồng ý riêng. Không nằm trong US-27 và không hiện trong ba lá.
-- **Trang chủ gọn (line L6):** L6 giữ bố cục Trang chủ. US-27 là **một khối riêng** (`LensCards`) để gắn vào chỗ L6 chừa sẵn. Không sửa bố cục Trang chủ trong việc này.
+- **"Đổi góc đọc" (US-03):** chỗ chọn góc đã có trong app. US-30 **không thêm góc mới và không đổi cách máy chủ làm việc**. Nó chỉ là một cách chọn khác, ngay trên Trang chủ.
+- **Góc Tiền bạc (#709, #711, #712, #935):** một góc riêng có bước đồng ý riêng. Không nằm trong US-30 và không hiện trong ba lá.
+- **Trang chủ gọn (line L6):** L6 giữ bố cục Trang chủ. US-30 là **một khối riêng** (`LensCards`) để gắn vào chỗ L6 mở sẵn (slot `angles` trong `homeSlots.tsx`). Không sửa bố cục Trang chủ trong việc này.
 
 ## User story
 
@@ -57,7 +57,7 @@ Người giả chỉ là mô phỏng. Tỉ lệ mở không được tăng bằn
 - **AC-LC-09 — Truy cập:** Given 320/360/390 px, chữ phóng 200%, bàn phím, trình đọc màn hình, giảm chuyển động, Then không cắt chữ, thứ tự Tab hợp lý, lá có `aria-pressed`, lật lá tắt khi giảm chuyển động (US-03 AC30).
 - **AC-LC-10 — Chữ đã duyệt:** Given chữ của ba lá và dòng giải thích, Then đều có mục trong kho câu chữ, trạng thái `pending` cho tới khi được duyệt; web ghim `approved` theo kho (cùng mẫu #712). Tiếng Việt đời thường, ngắn, không câu thơ, không hứa đoán tương lai.
 - **AC-LC-11 — Đo bằng máy trước khi chấm:** Given bộ đo người giả, Then đếm được bao nhiêu người giả gặp, mở, chọn lá; ba bước tách riêng (gặp, mở, làm hết); kết luận chỉ khi ≥ 30 người.
-- **AC-LC-12 — Không đụng bố cục Trang chủ:** Given PR của việc này, Then chỉ thêm khối `LensCards` và một chỗ gắn tối thiểu vào chỗ L6 chừa sẵn; không đổi thứ tự khối, không đổi thanh dưới.
+- **AC-LC-12 — Không đụng bố cục Trang chủ:** Given PR của việc này, Then chỉ thêm khối `LensCards` và một chỗ gắn tối thiểu vào chỗ L6 mở sẵn (slot `angles` trong `homeSlots.tsx`); không đổi thứ tự khối, không đổi thanh dưới.
 
 ## Edge cases
 
@@ -68,8 +68,8 @@ Người giả chỉ là mô phỏng. Tỉ lệ mở không được tăng bằn
 
 ## Phụ thuộc và vùng file
 
-- Phụ thuộc: API context hiện có (không đổi); chỗ gắn do L6 chừa sẵn; dòng lý do do L2 (#1117) đã có; đo người giả do L4.
-- Vùng file dự kiến: `apps/web/src/features/home/lensCards/**` (mới), `docs/user-stories/US-27-*`, ghi chú kho câu chữ. Chỗ gắn vào `HomePage.tsx` là một dòng, báo trên issue trước khi sửa.
+- Phụ thuộc: API context hiện có (không đổi); chỗ gắn do L6 mở sẵn (slot `angles` trong `homeSlots.tsx`); dòng lý do do L2 (#1117) đã có; đo người giả do L4.
+- Vùng file dự kiến: `apps/web/src/features/home/lensCards/**` (mới), `docs/user-stories/US-30-*`, ghi chú kho câu chữ. Chỉ gắn khối vào slot `angles` trong `homeSlots.tsx` (L6 mở PR); không sửa `HomePage.tsx`. Trước khi gộp, rebase theo PR của L6.
 
 ## Kiểm tra bản đồ dữ liệu (G-privacy)
 
