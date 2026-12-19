@@ -27,7 +27,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from app.domains.content.copy_approval import copy_text
+from app.domains.content.copy_approval import approved_copy, copy_text
 
 # Inputs are short (280 characters at most once validated); the guard runs before validation,
 # so it only reads a bounded prefix of whatever arrived.
@@ -44,6 +44,13 @@ CRISIS_NOTICE_TEXT = (
 )
 
 
+# The Nghỉ page has no typed box and is not about Tarot, so it cannot show the sentence above as is.
+# It shows only that sentence's last line, under its own id. The entry is owner-only (category
+# crisis) and stays pending until the owner approves it; until then ``rest_notice_text`` is None
+# and the page shows no support line. Draft text is in copy_registry.json (#1277).
+REST_COPY_ID = "crisis.rest.notice"
+
+
 @dataclass(frozen=True)
 class CrisisNotice:
     copy_id: str
@@ -52,6 +59,12 @@ class CrisisNotice:
 
 def crisis_notice() -> CrisisNotice:
     return CrisisNotice(copy_id=CRISIS_COPY_ID, text=copy_text(CRISIS_COPY_ID, CRISIS_NOTICE_TEXT))
+
+
+def rest_notice_text() -> str | None:
+    """The approved support line for the Nghỉ page, or None while the owner has not approved it."""
+
+    return approved_copy(REST_COPY_ID)
 
 
 # --- normalisation -------------------------------------------------------------------------

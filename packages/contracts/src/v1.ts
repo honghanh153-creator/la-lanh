@@ -4740,7 +4740,7 @@ export interface components {
             /** Copy Id */
             copy_id: string;
             /** Text */
-            text: string;
+            text: string | null;
         };
         /** SupportedConfigResponse */
         SupportedConfigResponse: {
