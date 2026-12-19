@@ -14,7 +14,7 @@
   "contains": "const channel = coordinatorState(nowMs);"
  },
  "progress": {
-  "done": "collab-watchdog.mjs đọc kênh điều phối mỗi tick, tìm dòng mới nhất do codex-root hoặc coordinator-claude gửi; quá 24 giờ thì alert một lần mỗi đợt im lặng qua cùng đường ops-alert và đóng khi có dòng mới. Không có file kênh thì không báo. Test đỏ-xanh: nâng ngưỡng lên thì test đỏ.",
+  "done": "collab-watchdog.mjs đọc kênh điều phối mỗi tick, tìm dòng mới nhất do codex-root hoặc coordinator-claude gửi; quá 24 giờ thì alert một lần mỗi đợt im lặng qua cùng đường ops-alert và đóng khi có dòng mới. Không có file kênh thì không báo. Test đỏ-xanh: nâng ngưỡng lên thì test đỏ. Chủ của approved.json (tác vụ codex-doi-soat) ghi ở docs/operations/codex-doi-soat.md: chỉ Codex.",
   "remaining": "Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận."
  }
 }
