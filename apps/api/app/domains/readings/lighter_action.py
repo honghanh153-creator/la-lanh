@@ -229,7 +229,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
             ),
         ),
         "automatic-caretaking": (
-            ("01", "e4f7869b76d5e77dd4ac4f6bff5618f9da6902b7a9e86ca817ba66d862685113", "boundary"),
+            ("01", "85480a3b2c77953b1b9903f3099c1c8d87f0a8bad680ebfe5ebe3002f41c3c6e", "boundary"),
         ),
         "decision-fatigue": (
             (

@@ -676,11 +676,8 @@
   {
    "id": "daily.action.changed-plan.09",
    "category": "reading",
-   "text": "Xin người kia báo giờ hẹn mới trước tối nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "379de801114ed6f7778db0066f3cdca80415f09f2e6bcfcc30bb4a79f08bade6"
+   "text": "Hỏi người kia khi nào họ báo được giờ hẹn mới.",
+   "status": "pending"
   },
   {
    "id": "daily.action.changed-plan.10",
@@ -1264,11 +1261,8 @@
   {
    "id": "daily.action.defend-old-choice.18",
    "category": "reading",
-   "text": "Chọn một phần nhỏ để thử cách khác trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "3f98e612c463d192a3adf30195aa86852d4858e98a16fd7bc7edaf303b6da934"
+   "text": "Chọn một phần nhỏ để thử cách khác, nếu bạn muốn.",
+   "status": "pending"
   },
   {
    "id": "daily.action.defend-old-choice.19",
@@ -1669,11 +1663,8 @@
   {
    "id": "daily.action.name-the-need.01",
    "category": "reading",
-   "text": "Nhắn nhờ giúp một việc cụ thể trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "e973e753c786b59b9005a0760fba4cff64e9be917d2fce7926b3a21b6bba5bbd"
+   "text": "Nếu muốn, nhắn nhờ giúp một việc cụ thể.",
+   "status": "pending"
   },
   {
    "id": "daily.action.name-the-need.02",
@@ -15772,11 +15763,8 @@
   {
    "id": "lighter.clear.automatic-caretaking.01",
    "category": "reading",
-   "text": "Ghi ra một việc của chính bạn cần xong trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-04",
-   "digest": "e4f7869b76d5e77dd4ac4f6bff5618f9da6902b7a9e86ca817ba66d862685113"
+   "text": "Ghi ra một việc nhỏ của riêng bạn, làm lúc nào bạn muốn.",
+   "status": "pending"
   },
   {
    "id": "lighter.clear.decision-fatigue.01",
