@@ -46,6 +46,10 @@ export const ruleDocs = [
   'docs/foundation/la-lanh-plain-vietnamese-content-standard.md',
   'docs/operations/decision-checklist.md',
 ];
+// #693: a Học line is reviewed against the red lines list (decision-checklist.md, "Bài Học"), so the
+// prompt names it only when the batch holds a `learn.*` line; other copy is not judged by it.
+export const learnRedLinesDoc = 'docs/content/learn-red-lines.md';
+export const hasLearnLine = pending => pending.some(e => String(e.id).startsWith('learn.'));
 
 // Same digest as app/domains/content/copy_approval.py (sha256 of the NFC text).
 export const digest = text => createHash('sha256').update(String(text).normalize('NFC')).digest('hex');
@@ -117,6 +121,7 @@ export function buildPrompt(pending, examples = []) {
     'Duyệt (approve) chỉ khi câu: êm, rõ, dễ hiểu ngay lần đầu; tiếng Việt đời thường; có chủ thể;',
     'không dự đoán sự kiện đời sống; không giải thích cơ chế kỹ thuật; không đụng quyền riêng tư,',
     'đồng ý, khủng hoảng hay an toàn. Nghi ngờ thì reject và nêu lý do ngắn.',
+    ...(hasLearnLine(pending) ? [`Câu có id bắt đầu bằng learn. là câu bài Học: đọc thêm ${learnRedLinesDoc}; câu chạm một lằn ranh đỏ (kể cả diễn đạt lại) thì reject và nêu lằn ranh nào.`] : []),
     ...renderExamples(examples),
     'Trả về đúng schema: một quyết định cho mỗi id dưới đây.',
     rows,
