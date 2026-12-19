@@ -9,7 +9,7 @@ vi.mock("./lensCardsCopy", async (importOriginal) => {
   const original = await importOriginal<typeof import("./lensCardsCopy")>();
   const approved = Object.fromEntries(
     Object.entries(original.LENS_CARDS_COPY).map(([key, entry]) => [key, { ...entry, approved: true }]),
-  ) as typeof original.LENS_CARDS_COPY;
+  ) as unknown as typeof original.LENS_CARDS_COPY;
   return { ...original, LENS_CARDS_COPY: approved };
 });
 
