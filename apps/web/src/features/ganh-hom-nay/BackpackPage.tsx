@@ -126,7 +126,7 @@ export function BackpackPage() {
             <button type="button" className="backpack__primary" disabled={items.length === 0} onClick={() => setStep("weight")}>
               {label("web.backpack.ui.next")}
             </button>
-            <button type="button" className="backpack__quiet" onClick={() => navigate(HOME_PATH)}>
+            <button type="button" className="backpack__quiet" onClick={() => void navigate(HOME_PATH)}>
               {label("web.backpack.ui.reply.later")}
             </button>
           </div>
@@ -231,7 +231,7 @@ export function BackpackPage() {
           ) : null}
 
           <div className="backpack__actions">
-            <button type="button" onClick={() => navigate(REST_PATH)}>
+            <button type="button" onClick={() => void navigate(REST_PATH)}>
               {label("web.backpack.ui.reply.sit")}
             </button>
             {reply.canChange ? (
@@ -254,7 +254,7 @@ export function BackpackPage() {
             >
               {label("web.backpack.ui.reply.not_mine")}
             </button>
-            <button type="button" className="backpack__quiet" onClick={() => navigate(HOME_PATH)}>
+            <button type="button" className="backpack__quiet" onClick={() => void navigate(HOME_PATH)}>
               {label("web.backpack.ui.reply.later")}
             </button>
           </div>

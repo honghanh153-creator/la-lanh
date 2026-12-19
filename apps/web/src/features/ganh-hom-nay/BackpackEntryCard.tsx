@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FC } from "react";
 import { Link } from "react-router-dom";
 
 import { copy } from "./copy";
@@ -12,7 +12,7 @@ export const BACKPACK_PATH = "/ganh-hom-nay";
  * (`homeSlotBlocks.ts`, props `{ noteDate }`). It reads nothing and keeps nothing: [Để sau] only folds
  * the card for this visit. With the flag off it renders nothing (AC-B01).
  */
-export function BackpackEntryCard(_props: { noteDate: string }) {
+export const BackpackEntryCard: FC<{ noteDate: string }> = () => {
   const [folded, setFolded] = useState(false);
   if (!GANH_HOM_NAY_ON || folded) return null;
   return (
@@ -28,4 +28,4 @@ export function BackpackEntryCard(_props: { noteDate: string }) {
       </div>
     </section>
   );
-}
+};

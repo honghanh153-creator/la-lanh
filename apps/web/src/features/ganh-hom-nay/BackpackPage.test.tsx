@@ -8,7 +8,7 @@ import { PERSONAL_DATA_CLEARED_EVENT } from "../../shared/storage/clearPersonalD
 import { BackpackEntryCard } from "./BackpackEntryCard";
 import { BackpackPage } from "./BackpackPage";
 import { BACKPACK_COPY } from "./copy";
-import { glyphCells } from "./ItemGlyph";
+import { glyphCells } from "./glyphCells";
 import { ITEM_CODES } from "./items";
 import { QUICK_HIDE_EVENT } from "./useBackpackLifetime";
 
@@ -62,9 +62,9 @@ describe("US-29 BackpackPage (AC-B03 to AC-B29)", () => {
     expect(screen.getByRole("button", { name: "Không gọi tên được" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("[Tiếp] needs at least one item", async () => {
+  it("[Tiếp] needs at least one item", () => {
     open();
-    expect((screen.getByRole("button", { name: "Tiếp" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Tiếp" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("reaches Lá's answer in 4 presses for one item and in 5 for two (AC-B03)", async () => {
