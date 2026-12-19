@@ -32,9 +32,85 @@ def test_groups_follow_the_profile_only() -> None:
     assert sum("no_birth_time" in pr.groups_of(p) for p in PERSONAS) == 300
     assert sum("shift_worker" in pr.groups_of(p) for p in PERSONAS) == 96
     assert sum("boss_pressure" in pr.groups_of(p) for p in PERSONAS) == 51
+    assert sum("job_hunt_student" in pr.groups_of(p) for p in PERSONAS) == 53
+    assert sum("part_time_student" in pr.groups_of(p) for p in PERSONAS) == 58
     assert all("week_note" in pr.groups_of(p) for p in PERSONAS)
     outsider = {"segment": "dorm_boarding", "birth": {"precision": "exact"}}
     assert pr.groups_of(outsider) == {"week_note"}
+    # A student group holds its own segment only: never the other student group, never boss/shift.
+    job = {"segment": "final_year_job_hunt", "birth": {"precision": "exact"}}
+    part = {"segment": "part_time_job", "birth": {"precision": "exact"}}
+    assert pr.groups_of(job) == {"week_note", "job_hunt_student"}
+    assert pr.groups_of(part) == {"week_note", "part_time_student"}
+
+
+def test_student_bundles_are_the_four_registry_bundles_in_full() -> None:
+    bundles = pr.load_student_bundles()
+    assert [b["id"] for b in bundles] == [
+        "perfect-before-start",
+        "defend-old-choice",
+        "changed-plan",
+        "decision-fatigue",
+    ]
+    assert all(b[part] for b in bundles for part in pr.BUNDLE_PARTS)
+    assert len({b["headline"] for b in bundles}) == 4
+    assert set(pr.all_bundles()) == {"shift_worker", "boss_pressure", "student"}
+
+
+def test_a_lead_before_the_scene_is_the_same_scene_but_a_partial_card_still_is_not_whole() -> None:
+    one = pr.load_student_bundles()[0]
+    scene = one["scene"]
+    assert scene.startswith("Khi ")
+    led = f"Trong công việc hoặc chuyện học, {scene[:1].lower()}{scene[1:]}"
+    card = {"hook": one["headline"], "manifestation": led, "micro_action": one["action"]}
+    assert pr.bundle_hits(card, [one])[1] == [one["id"]]
+    # The exact-text matcher of 18.12.2026 cannot see the lowered scene; it is kept for comparison.
+    assert pr.bundle_hits(card, [one], lead_aware=False) == ([one["id"]], [])
+    partial = {"hook": one["headline"], "manifestation": led}
+    assert pr.bundle_hits(partial, [one]) == ([one["id"]], [])
+    # A different bundle's lines never complete this one.
+    other = pr.load_student_bundles()[1]
+    assert pr.bundle_hits(card, [other]) == ([], [])
+
+
+def test_summary_counts_students_by_group_and_shows_own_bundles_and_matcher_split() -> None:
+    def row(group: str, **over: Any) -> dict[str, Any]:
+        return _row(groups=["week_note", group], **over)
+
+    job_hit = row(
+        "job_hunt_student",
+        first_whole_day={"student": 3},
+        first_whole_day_exact={},
+        whole_bundles=["student:defend-old-choice"],
+    )
+    job_other_bundle = row(
+        "job_hunt_student",
+        first_whole_day={"student": 9},
+        first_whole_day_exact={"student": 9},
+        whole_bundles=["student:changed-plan"],
+    )
+    part_hit = row(
+        "part_time_student",
+        first_whole_day={"student": 0},
+        first_whole_day_exact={"student": 0},
+        whole_bundles=["student:changed-plan"],
+    )
+    part_none = row("part_time_student")
+    boss = row(
+        "boss_pressure", first_whole_day={"boss_pressure": 4}, whole_bundles=["boss_pressure:b"]
+    )
+    summary = pr.summarise(
+        [job_hit, job_other_bundle, part_hit, part_none, boss], week_flag_on=True
+    )
+    job = summary["job_hunt_student"]
+    assert job["eligible"] == 2 and job["served"] == 2
+    assert job["own_group_bundle_served"] == 1  # only the persona served a job-hunt bundle
+    assert job["served_exact_text_matcher"] == 1
+    part = summary["part_time_student"]
+    assert part["eligible"] == 2 and part["served"] == 1 and part["own_group_bundle_served"] == 1
+    assert part["verdict"].startswith("thiếu bằng chứng")
+    # A boss row never counts for a student group and a student row never for the boss group.
+    assert summary["boss_pressure"]["served"] == 1 and summary["boss_pressure"]["eligible"] == 1
 
 
 def test_whole_bundle_needs_all_three_lines() -> None:
@@ -155,6 +231,50 @@ def test_approved_bundles_are_seen_by_the_same_walk_and_replay_identically(
     assert _walk(person, tmp_path, flag=False, days=pr.WINDOW_DAYS) == first
 
 
+def test_a_student_bundle_reaches_a_job_hunt_persona_through_the_real_daily_and_pending_stops_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Positive and negative control on the real Daily for the student groups (#1123 AC3).
+
+    Some student persona is served a whole student bundle inside the 29 days (ids are seeded per
+    persona, so the answer is the same every time). The same walk with the four bundles forced
+    pending on a registry copy is served none of them."""
+
+    monkeypatch.setattr(
+        birth_service, "uuid4", lambda: uuid.UUID(int=pr._ID_RNG.getrandbits(128), version=4)
+    )
+    bundles = pr.all_bundles()
+    students = [p for p in PERSONAS if p["segment"] in {"final_year_job_hunt", "part_time_job"}]
+
+    def walk(person: dict[str, Any]) -> dict[str, Any]:
+        _RUNS[0] += 1
+        return pr.run_persona(
+            person,
+            f"sqlite+aiosqlite:///{tmp_path / f'student-{_RUNS[0]}.db'}",
+            week_note_enabled=False,
+            daily_days=pr.WINDOW_DAYS,
+            bundles=bundles,
+        )
+
+    hit = None
+    for person in students[:60]:
+        row = walk(person)
+        if any(item.startswith("student:") for item in row["whole_bundles"]):
+            hit = (person, row)
+            break
+    assert hit is not None, "no student persona was served a whole student bundle in 29 days"
+    person, served = hit
+    assert "student" in served["first_whole_day"]
+    assert walk(person) == served  # deterministic
+    pending_ids = [line for lines in pr.student_line_ids().values() for line in lines]
+    monkeypatch.setattr(
+        copy_approval, "_runtime_registry", lambda: registry_with_pending(pending_ids)
+    )
+    stopped = walk(person)
+    assert not any(item.startswith("student:") for item in stopped["whole_bundles"])
+    assert "student" not in stopped["first_whole_day"]
+
+
 def test_first_hit_on_the_last_day_counts_when_the_run_is_that_long() -> None:
     last = _row(first_whole_day={"boss_pressure": 29}, whole_bundles=["boss_pressure:b1"])
     assert pr.summarise([last], week_flag_on=True, days=30)["boss_pressure"]["served"] == 1
@@ -190,22 +310,56 @@ def _good_controls() -> dict[str, Any]:
         },
         "broken_card_two_of_three_lines": {"whole": [], "full_card_whole": [one]},
         "outside_group_not_counted": {"groups": ["week_note"]},
+        "forced_pending_students": {
+            "personas": 24,
+            "whole_bundles_served": 0,
+            "any_line_days": 0,
+        },
+        "broken_card_students_two_of_three_lines": {
+            "whole": [],
+            "full_card_whole": [PR_STUDENT],
+        },
+        "student_groups_by_profile_only": {
+            "job_hunt": ["job_hunt_student", "week_note"],
+            "part_time": ["part_time_student", "week_note"],
+        },
+        "student_walk_sees_bundles": {"served_either_group": 7},
     }
 
 
+PR_STUDENT = pr.load_student_bundles()[0]["id"]
+
+
 def _gate(controls: dict[str, Any]) -> bool:
-    return pr.controls_passed(controls, full_bundle_id=BUNDLES["boss_pressure"][0]["id"])
+    return pr.controls_passed(
+        controls,
+        full_bundle_id=BUNDLES["boss_pressure"][0]["id"],
+        student_full_bundle_id=PR_STUDENT,
+    )
 
 
 def test_gate_passes_good_controls_and_the_committed_run_files() -> None:
     assert _gate(_good_controls()) is True
-    runs = pr.ROOT / "qa" / "personas" / "runs" / "week3-1120-reach-2026-12-18"
-    for name in ("reach-prod_like.json", "reach-date_only_sky_on.json"):
-        stored = json.loads((runs / name).read_text(encoding="utf-8"))
-        assert _gate(stored["negative_controls"]) is True
-        # The published counts follow from the stored rows under the same window.
-        again = pr.summarise(stored["rows"], week_flag_on=True, days=stored["window"]["days"])
-        assert again == stored["groups"]
+    for folder, has_students in (
+        ("week3-1120-reach-2026-12-18", False),
+        ("week3-1123-student-reach-2026-12-19", True),
+    ):
+        runs = pr.ROOT / "qa" / "personas" / "runs" / folder
+        for name in ("reach-prod_like.json", "reach-date_only_sky_on.json"):
+            stored = json.loads((runs / name).read_text(encoding="utf-8"))
+            controls = stored["negative_controls"]
+            if has_students:
+                assert _gate(controls) is True
+            else:  # made before the student controls existed: the older gate applies
+                assert (
+                    pr.controls_passed(controls, full_bundle_id=BUNDLES["boss_pressure"][0]["id"])
+                    is True
+                )
+            # The published counts follow from the stored rows under the same window.
+            again = pr.summarise(stored["rows"], week_flag_on=True, days=stored["window"]["days"])
+            assert set(again) >= set(stored["groups"])
+            for group, entry in stored["groups"].items():
+                assert {key: again[group][key] for key in entry} == entry
 
 
 @pytest.mark.parametrize(
@@ -222,6 +376,14 @@ def test_gate_passes_good_controls_and_the_committed_run_files() -> None:
         ("flag_off", "week_statuses", {"200": 5}),
         ("broken_card_two_of_three_lines", "whole", ["x"]),
         ("outside_group_not_counted", "groups", ["week_note", "boss_pressure"]),
+        ("forced_pending_students", "personas", 0),
+        ("forced_pending_students", "whole_bundles_served", 1),
+        ("forced_pending_students", "any_line_days", 1),
+        ("broken_card_students_two_of_three_lines", "whole", ["x"]),
+        ("broken_card_students_two_of_three_lines", "full_card_whole", []),
+        ("student_groups_by_profile_only", "job_hunt", ["job_hunt_student", "part_time_student"]),
+        ("student_groups_by_profile_only", "part_time", ["boss_pressure", "part_time_student"]),
+        ("student_walk_sees_bundles", "served_either_group", 0),
     ],
     ids=lambda v: v if isinstance(v, str) else "value",
 )
