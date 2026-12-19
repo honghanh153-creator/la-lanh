@@ -2,7 +2,7 @@
 
 > **Trạng thái: ĐỀ XUẤT, CHƯA TRIỂN KHAI, TẮT SẴN.** Tài liệu này mở đường cho việc "Trang chủ gọn" của Tuần 4. Chưa có code, chưa có số đo, chưa bật cho ai. Nguồn: issue "Tuần 4 · Trang chủ gọn" #1277; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4 và §Cách đo; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Trang chủ gọn" và S5.
 >
-> **Chữ trong tài liệu này là chữ giữ chỗ, đang chờ duyệt.** Chữ mới đi qua cờ chờ duyệt (Q2 trong `decision-checklist.md`); chữ về hỗ trợ khi khủng hoảng dùng lại câu đã duyệt, không viết câu mới.
+> **Chữ trong tài liệu này là chữ giữ chỗ, đang chờ duyệt.** Chữ mới đi qua cờ chờ duyệt (Q2 trong `decision-checklist.md`); chữ về hỗ trợ khi khủng hoảng không viết ở phía code (xem AC-HG11).
 >
 > Chốt do Claude theo lệnh chị 19.12 (Q1–Q5 đều "không": không thu dữ liệu mới, không đảo quyết định đã chốt, không tốn tiền, không ảnh hưởng người dùng thật vì tắt sẵn).
 
@@ -50,8 +50,8 @@ flowchart TD
 ### Bố cục
 
 - **AC-HG01 — Tắt sẵn:** Given `HOME_COMPACT_ON=false`, When mở Trang chủ, Then DOM và hành vi giống bản hiện tại (các test Trang chủ hiện có đều đạt không sửa), không có `data-home-block`.
-- **AC-HG02 — Tối đa 3 khối, đúng thứ tự:** Given cờ bật, When màn đầu hiện, Then có không quá 3 phần tử `data-home-block` theo thứ tự `lead`, `pack`, `note`; khối `pack` chỉ hiện khi có nội dung (không để khoảng trống). Đo bằng test đếm.
-- **AC-HG03 — Không thêm khối:** Given cờ bật, When so với Trang chủ hiện tại, Then các khối "Muốn hỏi chuyện khác?", thẻ Radar tuần, ô thông báo phụ và ô "Còn lá ẩn" không còn ở màn đầu. Chỗ nào còn cần thì dời theo AC-HG04, không mất đường vào.
+- **AC-HG02 — Tối đa 3 khối, đúng thứ tự:** Given cờ bật, When màn đầu hiện, Then có không quá 3 phần tử `data-home-block` theo thứ tự `lead`, `pack`, `note`; khối `pack` chỉ hiện khi có nội dung (không để khoảng trống); chỗ `angles` nằm trong khối `note` (`data-home-slot`), không phải khối riêng. Đo bằng test đếm.
+- **AC-HG03 — Không thêm khối:** Given cờ bật, When so với Trang chủ hiện tại, Then các khối "Muốn hỏi chuyện khác?", thẻ Radar tuần, ô thông báo phụ và ô "Còn lá ẩn" không còn ở màn đầu. Chỗ nào còn cần thì dời theo AC-HG04, không mất đường vào. Quyết định: thanh dưới khi bật cờ là Hôm nay · Tuần này · Tarot · Hợp gu · Khám phá; "Mình" đã có ở đầu Trang chủ; đường Hỏi tháng nằm dưới note khi tính năng đó mở. Ba ô nhắc phụ (Còn lá ẩn, recap, nhắc đêm) rời màn đầu; món quà bản đọc mới ở lại vì nó mở bản đọc của chính note.
 - **AC-HG04 — Không mất đường vào:** Given cờ bật, When tìm đường tới Tarot, Khám phá, Hợp gu, Tuần này, Mình, Hỏi tháng (nếu đang mở), Lưu, Then mỗi đường tới được trong **không quá 2 chạm** từ màn đầu. Đo bằng test duyệt bảng đường đi (một bảng khai báo, test đi hết bảng).
 - **AC-HG05 — Mood không đổi:** Given cờ bật, When chọn tâm trạng, Then ghi mood đúng như US-04 (cùng API, cùng cách ghi khi mất mạng) và câu của Lá đổi theo mood. Bộ test US-03/US-04 chạy với cờ bật vẫn đạt.
 - **AC-HG06 — Note thu gọn:** Given Note đã tải, When đọc khối 3, Then thấy tiêu đề và một dòng; chạm vào mở Note đầy đủ (US-03). Không cắt giữa chữ, không cuộn ngang; khi Note lỗi hay offline vẫn hiện bản đã có theo US-03.
@@ -62,7 +62,7 @@ flowchart TD
 - **AC-HG08 — 1 chạm:** Given mỗi trạng thái của "người rất mệt" (mood Đuối; chưa chọn mood; offline; Note đang tải; Note lỗi), When chạm [Nghỉ] một lần, Then trang Nghỉ hiện nội dung. Test Playwright đếm số lần chạm và phải bằng 1 ở cả năm trạng thái, ở hai kích thước màn.
 - **AC-HG09 — Không chờ mạng:** Given đang tải Note hay mất mạng, When chạm [Nghỉ], Then trang Nghỉ hiện không chờ bất kỳ yêu cầu mạng nào (đo: 0 request từ lúc chạm tới lúc hiện).
 - **AC-HG10 — Trang Nghỉ chỉ nghỉ:** Given trang Nghỉ, When xem hết, Then không có việc nhỏ, không nút giao việc, không ô nhập, không đếm giờ hay chuỗi ngày, không câu ra lệnh; có phần thở (vòng thở bằng CSS; ai tắt chuyển động thì chỉ có chữ tĩnh); có [Quay lại Hôm nay]. Test quét DOM: không `input`, `textarea`, `select`.
-- **AC-HG11 — Hỗ trợ luôn có:** Given trang Nghỉ, Then dòng thông tin hỗ trợ khi nghĩ tới việc làm hại mình hiện cố định, dùng lại thành phần đã có (`CrisisNotice`) với câu đã duyệt, không viết câu mới. Test: có đúng thành phần đó.
+- **AC-HG11 — Dòng hỗ trợ:** Given trang Nghỉ, Then có chỗ cho dòng thông tin hỗ trợ khi nghĩ tới việc làm hại mình, nhưng app **chưa có câu đã duyệt nào ở phía máy người dùng** (câu đó đi từ máy chủ) và trang Nghỉ không gọi mạng, nên dòng này để trống (`REST_SUPPORT_LINE = null`) và **chặn phát hành**: một test từ chối `HOME_COMPACT_ON=true` khi dòng còn trống. Việc cần chị: duyệt một câu cho trang này (nhãn `owner-release-check`, R2 loại 3). Không viết câu mới ở phía code.
 - **AC-HG12 — Trang Nghỉ không ghi gì:** Given vào và ra trang Nghỉ, Then không ghi `localStorage`, `sessionStorage`, IndexedDB, cookie; không gửi request; không đổi URL ngoài đường dẫn của trang. Đo bằng test so ảnh chụp storage trước và sau.
 
 ### Người ít quen điện thoại
@@ -83,7 +83,7 @@ flowchart TD
 
 ## Quyền riêng tư và an toàn
 
-Không thu, lưu, suy ra hay gửi dữ liệu cá nhân mới. Trang Nghỉ không đọc mood hay lá số để đổi nội dung (nên không lộ gì cho người nhìn qua vai). Chữ về hỗ trợ khủng hoảng dùng lại bản đã duyệt. Chữ mới về quyền riêng tư (nếu có) dán nhãn `owner-release-check`. Mô hình mối đe dọa: người cầm máy dùng chung thấy màn đầu; vì màn đầu gọn và Note chỉ hiện tiêu đề và một dòng, lượng chữ riêng lộ ra ít hơn; phần che hẳn là US-28.
+Không thu, lưu, suy ra hay gửi dữ liệu cá nhân mới. Trang Nghỉ không đọc mood hay lá số để đổi nội dung (nên không lộ gì cho người nhìn qua vai). Chữ về hỗ trợ khủng hoảng: chưa có câu để dùng lại, xem AC-HG11. Chữ mới về quyền riêng tư (nếu có) dán nhãn `owner-release-check`. Mô hình mối đe dọa: người cầm máy dùng chung thấy màn đầu; vì màn đầu gọn và Note chỉ hiện tiêu đề và một dòng, lượng chữ riêng lộ ra ít hơn; phần che hẳn là US-28.
 
 ## Cách đo và nguồn mốc
 
