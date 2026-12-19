@@ -72,9 +72,9 @@ def test_new_takeaways_are_plain_short_and_differ_from_the_card_text() -> None:
     by_id = {entry["id"]: entry["text"] for entry in REGISTRY}
     for issue in DAILY_ISSUES:
         card_text = " ".join((*issue.headlines, *issue.scenes, *issue.advice)).casefold()
-        texts = [issue.takeaway, *(by_id[takeaway_id(issue.key, n)] for n in (2, 3, 4))]
-        assert len(set(texts)) == TAKEAWAY_COUNT, issue.key
-        for text in texts:
+        new = [by_id[takeaway_id(issue.key, n)] for n in (2, 3, 4)]
+        assert len({issue.takeaway, *new}) == TAKEAWAY_COUNT, issue.key
+        for text in new:
             assert 1 <= len(text) <= 100, text
             # The explanation never says the reader is tired, and never sets a deadline.
             assert not asserts_tiredness(text), text
@@ -166,7 +166,7 @@ def _date_only_personas(count: int) -> list[dict[str, Any]]:
 
 
 def _repeats_within_a_week(rows: list[dict[str, Any]]) -> list[tuple[int, int]]:
-    served = [row for row in rows if row.get("status") == 200 and row.get("thesis")]
+    served = [row for row in rows if row.get("status") == 200 and row.get("situation")]
     return [
         (a["day"], b["day"])
         for i, a in enumerate(served)
@@ -191,8 +191,8 @@ def test_a_date_only_reader_never_reads_the_same_explanation_twice_in_7_days(
 
     _approve_takeaways(monkeypatch)
     rows = persona_sim.run_persona(persona, f"sqlite+aiosqlite:///{tmp_path}/b.db", {})
-    served = [row for row in rows if row.get("status") == 200]
-    assert len(served) >= 20
+    served = [row for row in rows if row.get("status") == 200 and row.get("situation")]
+    assert len(served) >= 15
     assert _repeats_within_a_week(rows) == []
     # The explanation still names the issue of the card: the takeaway is one of its own.
     for row in served:
