@@ -412,9 +412,9 @@ test('#229: a start seen first by the watchdog (no done beat) still alerts after
   assert.equal(stale[0].stuckSince, new Date(t0).toISOString());
 });
 
-// L115 (R17, 20.12.2026): from 10.12 to 19.12 sessions wrote 200+ lines to the coordinator head and the head
+// L117 (R17, 20.12.2026): from 10.12 to 19.12 sessions wrote 200+ lines to the coordinator head and the head
 // wrote almost none; nobody was told. The channel is silent when no line SENT by a head is newer than 24 hours.
-test('L115: no line sent by the coordinator head for over 24 hours opens an alert; lines addressed to it do not count; a new line ends it', async () => {
+test('L117: no line sent by the coordinator head for over 24 hours opens an alert; lines addressed to it do not count; a new line ends it', async () => {
   const { coordinatorLogPath, coordinatorState, lastHeadLineMs } = await import('./collab-watchdog.mjs');
   const fs = await import('node:fs');
   for (const file of ['alerts.json']) { try { rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', file)); } catch {} }

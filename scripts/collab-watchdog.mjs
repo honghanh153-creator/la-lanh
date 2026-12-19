@@ -18,7 +18,7 @@ export const watched = {
   'la-lanh-retro': { label: 'Báo cáo cuối ngày (23:35)', maxMinutes: 26 * 60 },
 };
 
-// L115 (20.12.2026, R17): the coordination channel is a log of lines "<time> [|] <sender> -> <receiver>: ...".
+// L117 (20.12.2026, R17): the coordination channel is a log of lines "<time> [|] <sender> -> <receiver>: ...".
 // From 10.12 to 19.12 other sessions wrote over 200 lines to the coordinator head and it wrote none, and
 // nobody was alerted. A line counts as the head's only when the head is the sender: lines addressed to it do not.
 export const coordinatorChannel = {
