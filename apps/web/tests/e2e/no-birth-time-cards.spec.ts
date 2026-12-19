@@ -1,9 +1,10 @@
 import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+
+import { evidenceDir } from "./evidence-dir";
 
 // #1117 AC4: the cards a reader without an exact birth time sees (Home, Hôm nay, the overview
 // reading in Insights) in the real browser at 360 and 390 px, for exact / approximate / unknown
@@ -11,8 +12,7 @@ import { expect, test, type Page } from "@playwright/test";
 // optional "add birth time" link and the buttons are reachable from the keyboard in reading order
 // with a visible focus ring, 44px targets for buttons, and axe (WCAG 2.2 AA) with no violations.
 // API answers are made up in this file (synthetic profiles only); no real birth data, no flags.
-const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const OUT_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-12-no-birth-time-1117");
+const OUT_DIR = evidenceDir("2026-12-12-no-birth-time-1117");
 const NOTE_ID = "note-test";
 
 type Precision = "exact" | "approximate" | "unknown";

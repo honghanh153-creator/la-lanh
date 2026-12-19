@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import { evidenceDir } from "./evidence-dir";
+
 
 // #1243 (fix-forward of PR #1242, #1117 AC1): the reason sentence on the locked overview, in the real
 // browser, for BOTH screens that render the shared InsightQueryStates component:
@@ -22,7 +24,7 @@ import { expect, test, type Page } from "@playwright/test";
 //    browser receives (Playwright route, nothing on disk or in the product changes, no production
 //    switch). It fails loudly if the bundle no longer has exactly the two flags to rewrite.
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const OUT_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-17-locked-reason-1243");
+const OUT_DIR = evidenceDir("2026-12-17-locked-reason-1243");
 
 // tsconfig.node.json (which holds the e2e files) cannot import from src, so the two sentences are written here
 // and the first test checks they are still the ones in precisionReasonCopy.ts.

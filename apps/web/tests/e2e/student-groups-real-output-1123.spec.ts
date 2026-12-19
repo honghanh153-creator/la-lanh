@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { evidenceDir } from "./evidence-dir";
+
 // #1123 AC2: 360/390px screenshots of REAL Daily output for the four approved #704 student
 // bundles. The API bodies in docs/reviews/2026-12-12-1123-student-groups-evidence/real-daily/
 // were captured from the real API (capture_real_daily.py): a body is kept only when the served
@@ -14,7 +16,7 @@ const EVIDENCE = resolve(HERE, "../../../../docs/reviews/2026-12-12-1123-student
 // A fresh run points these two at a scratch pair (report, "Chạy lại từ đầu"); unset, the committed
 // captures and screenshots are used. A relative value resolves against the working directory.
 const CAPTURES = process.env.LA_LANH_1123_CAPTURES ? resolve(process.env.LA_LANH_1123_CAPTURES) : resolve(EVIDENCE, "real-daily");
-const SHOTS = process.env.LA_LANH_1123_SHOTS ? resolve(process.env.LA_LANH_1123_SHOTS) : resolve(EVIDENCE, "screens");
+const SHOTS = process.env.LA_LANH_1123_SHOTS ? resolve(process.env.LA_LANH_1123_SHOTS) : resolve(evidenceDir("2026-12-12-1123-student-groups-evidence"), "screens");
 // The four approved bundles: each MUST have a capture, or its tests fail (a missing file is missing evidence).
 const ISSUES = ["perfect-before-start", "defend-old-choice", "changed-plan", "decision-fatigue"] as const;
 const VARIANT_SUFFIXES = [".vibe", ".pt", ".pt.vibe"] as const;

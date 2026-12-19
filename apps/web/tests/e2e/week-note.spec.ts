@@ -1,18 +1,19 @@
 import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+
+import { evidenceDir } from "./evidence-dir";
 
 // #1115 / US-26: the Note Tuần screen through the real UI, with the API mocked by synthetic answers.
 // Entry only when the server answers; read; back to the daily note; loading, insufficient, error, offline;
 // 360/390px, 44px targets, 200% text, keyboard, axe; nothing stored, nothing written, no URL parameter.
 // The open rate (>= 25%) cannot be measured here: these are synthetic runs, not people.
-const OUT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../docs/reviews/2026-12-12-week-note-1115");
+const OUT_DIR = evidenceDir("2026-12-12-week-note-1115");
 mkdirSync(OUT_DIR, { recursive: true });
 // #1167: captures of the clock-skew flows (fix-forward of #1165).
-const SKEW_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../docs/reviews/2026-12-13-week-note-1167");
+const SKEW_DIR = evidenceDir("2026-12-13-week-note-1167");
 mkdirSync(SKEW_DIR, { recursive: true });
 
 const NOTE_ID = "note-test";
