@@ -19470,6 +19470,156 @@
    "category": "reading",
    "text": "Hít vào, thở ra chậm ba lần.",
    "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.card.title",
+   "category": "reading",
+   "text": "Hôm nay bạn đang gánh gì?",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.card.open",
+   "category": "reading",
+   "text": "Mở ba lô",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.card.later",
+   "category": "reading",
+   "text": "Để sau",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.page.title",
+   "category": "reading",
+   "text": "Ba lô hôm nay",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.items.title",
+   "category": "reading",
+   "text": "Chọn điều đang nặng, tối đa 3",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.items.more",
+   "category": "reading",
+   "text": "Thêm món",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.items.limit",
+   "category": "reading",
+   "text": "Chọn tối đa 3 món. Bỏ một món để chọn món khác.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.next",
+   "category": "reading",
+   "text": "Tiếp",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.back",
+   "category": "reading",
+   "text": "Quay lại",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.weight.title",
+   "category": "reading",
+   "text": "Nặng cỡ nào?",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.want.title",
+   "category": "reading",
+   "text": "Lúc này bạn muốn gì?",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.reply.title",
+   "category": "reading",
+   "text": "Lá đáp",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.reply.sit",
+   "category": "reading",
+   "text": "Ngồi cùng Lá",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.reply.change",
+   "category": "reading",
+   "text": "Đổi việc khác",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.reply.not_mine",
+   "category": "reading",
+   "text": "Không đúng chuyện của mình",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.reply.later",
+   "category": "reading",
+   "text": "Để sau",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.copy",
+   "category": "reading",
+   "text": "Chép",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.copied",
+   "category": "reading",
+   "text": "Đã chép",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.copy_failed",
+   "category": "reading",
+   "text": "Chưa chép được. Bạn bấm giữ vào câu để chép.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.sentence_label",
+   "category": "reading",
+   "text": "Câu bạn có thể dùng",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.support.line",
+   "category": "crisis",
+   "text": "Nếu bạn đang nghĩ tới việc làm hại mình:",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.support.link",
+   "category": "crisis",
+   "text": "xem thông tin hỗ trợ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.support.body",
+   "category": "crisis",
+   "text": "Nếu bạn có thể làm hại bản thân lúc này, hãy tìm một người bạn tin cậy ở cạnh và nhờ hỗ trợ khẩn cấp.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.error",
+   "category": "reading",
+   "text": "Chưa mở được ba lô. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.retry",
+   "category": "reading",
+   "text": "Thử lại",
+   "status": "pending"
   }
  ]
 }
