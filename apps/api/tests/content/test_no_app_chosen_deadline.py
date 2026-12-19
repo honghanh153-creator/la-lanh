@@ -1,4 +1,4 @@
-"""A small action never carries a deadline the app chose (lesson L113, R17).
+"""A small action never carries a deadline the app chose (lesson L115, R17).
 
 The persona judge flags "bị ép" when a small action holds a closed list of deadline phrases
 (``qa/personas/judge-rubric-app.md``, "Chữ chỉ hạn"): "trong hôm nay", "trước tối nay", "trước"

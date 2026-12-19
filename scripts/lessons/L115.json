@@ -1,5 +1,5 @@
 {
- "id": "L113",
+ "id": "L115",
  "title": "Một việc nhỏ hay câu lighter không mang hạn do app chọn (\"trong hôm nay\", \"trước tối nay\", \"ngay bây giờ\"…); câu mới có cụm hạn làm test đỏ ngay khi vào registry, kể cả khi còn pending",
  "from": "Đo người giả S1 (20.12.2026, L4): 61/688 người bị gắn cờ \"bị ép\" (8,9%, ngưỡng 3%); sáu câu đã duyệt ở tuần 1 có chữ chỉ hạn. Gốc: lô duyệt câu chữ không có kiểm tra cụm hạn của rubric app-judge-v7",
  "who": "claude",
