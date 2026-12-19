@@ -51,7 +51,7 @@ flowchart TD
 
 ### Nút và tốc độ
 
-- **AC-CN01 — Có ở mọi màn riêng:** Given danh sách `privateScreens.ts`, When mở từng màn trong danh sách ở màn nhỏ, Then có đúng một nút [Che nhanh], cùng vị trí (góc trên phải), có chữ, từ 44×44 px, không bị che bởi bàn phím, sheet hay thanh dưới. Test đi hết danh sách.
+- **AC-CN01 — Có ở mọi màn riêng:** Given danh sách `privateScreens.ts`, When mở từng màn trong danh sách ở màn nhỏ, Then có đúng một nút [Che nhanh], cùng vị trí (một hàng ngay dưới đầu trang, căn phải), có chữ, từ 44×44 px, không bị che bởi bàn phím, sheet hay thanh dưới. Máy kiểm đi hết danh sách và đòi mọi màn đã nối phải có nút và đăng ký xóa. Danh sách ban đầu (khi viết tài liệu này): Tarot, khai ngày sinh, sửa ngày sinh, giờ và nơi sinh, mời Radar, trang mời Radar của người nhận. Công cụ nội bộ và màn không có đường vào ghi lý do miễn.
 - **AC-CN02 — Máy kiểm ô gõ mới:** Given mã nguồn web, When một màn mới thêm `textarea`, `input` loại chữ hay `contenteditable` mà không nằm trong `privateScreens.ts` và không có chú thích miễn có lý do, Then test đỏ. (Cùng tinh thần #951 cho lớp an toàn.)
 - **AC-CN03 — 1 chạm, không hỏi lại:** Given một màn riêng, When chạm [Che nhanh], Then màn trung tính hiện trong 300 ms (đo trong test, máy CI) và không có hộp xác nhận.
 - **AC-CN04 — Bàn phím và đọc màn hình:** Given dùng bàn phím hay trình đọc màn hình, Then nút đạt được bằng Tab, kích hoạt bằng Enter hay Space; sau khi che, tiêu điểm nằm ở tiêu đề trang trung tính; một thông báo ngắn "Đã che" cho trình đọc màn hình (không nhắc tới nội dung đã xóa).
