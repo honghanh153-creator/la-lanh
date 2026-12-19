@@ -19620,6 +19620,78 @@
    "category": "reading",
    "text": "Thử lại",
    "status": "pending"
+  },
+  {
+   "id": "web.backpack.receipt.title",
+   "category": "reading",
+   "text": "HÓA ĐƠN HÔM NAY",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.receipt.carried",
+   "category": "reading",
+   "text": "Đã gánh: vài thứ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.receipt.note",
+   "category": "reading",
+   "text": "Ghi chú: được phép ăn tối tử tế",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.receipt.done",
+   "category": "reading",
+   "text": "Đã làm: một việc nhỏ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.open",
+   "category": "reading",
+   "text": "Tạo ảnh hóa đơn",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.preview",
+   "category": "reading",
+   "text": "Xem trước",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.show_line",
+   "category": "reading",
+   "text": "Hiện dòng này trong ảnh",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.done_button",
+   "category": "reading",
+   "text": "Mình đã làm",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.save",
+   "category": "reading",
+   "text": "Lưu ảnh",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.warning",
+   "category": "privacy",
+   "text": "Ảnh đã lưu thì Lá không lấy lại được.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.failed",
+   "category": "reading",
+   "text": "Chưa tạo được ảnh. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.ui.receipt.alt",
+   "category": "reading",
+   "text": "Ảnh hóa đơn hôm nay",
+   "status": "pending"
   }
  ]
 }

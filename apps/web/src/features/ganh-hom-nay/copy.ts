@@ -179,6 +179,20 @@ export const BACKPACK_COPY = {
   "web.backpack.ui.support.link": "xem thông tin hỗ trợ",
   "web.backpack.ui.support.body":
     "Nếu bạn có thể làm hại bản thân lúc này, hãy tìm một người bạn tin cậy ở cạnh và nhờ hỗ trợ khẩn cấp.",
+  // "Hóa đơn hôm nay" picture (AC-B31). The default holds only the three general lines. The saved-picture
+  // warning is the privacy group: owner approves, blocks release not merge.
+  "web.backpack.receipt.title": "HÓA ĐƠN HÔM NAY",
+  "web.backpack.receipt.carried": "Đã gánh: vài thứ",
+  "web.backpack.receipt.note": "Ghi chú: được phép ăn tối tử tế",
+  "web.backpack.receipt.done": "Đã làm: một việc nhỏ",
+  "web.backpack.ui.receipt.open": "Tạo ảnh hóa đơn",
+  "web.backpack.ui.receipt.preview": "Xem trước",
+  "web.backpack.ui.receipt.show_line": "Hiện dòng này trong ảnh",
+  "web.backpack.ui.receipt.done_button": "Mình đã làm",
+  "web.backpack.ui.receipt.save": "Lưu ảnh",
+  "web.backpack.ui.receipt.warning": "Ảnh đã lưu thì Lá không lấy lại được.",
+  "web.backpack.ui.receipt.failed": "Chưa tạo được ảnh. Bạn thử lại nhé.",
+  "web.backpack.ui.receipt.alt": "Ảnh hóa đơn hôm nay",
   "web.backpack.ui.error": "Chưa mở được ba lô. Bạn thử lại nhé.",
   "web.backpack.ui.retry": "Thử lại",
 } as const;
@@ -186,14 +200,15 @@ export const BACKPACK_COPY = {
 export type CopyId = keyof typeof BACKPACK_COPY;
 
 /**
- * Registry category of the sentences that are not plain `reading`. `safety` and `crisis` are owner
+ * Registry category of the sentences that are not plain `reading`. `safety`, `crisis` and `privacy` are owner
  * only: the owner approves, and that blocks release, not merge (R2 kind 3).
  */
-export const CATEGORY_OVERRIDE: Partial<Record<CopyId, "safety" | "crisis">> = {
+export const CATEGORY_OVERRIDE: Partial<Record<CopyId, "safety" | "crisis" | "privacy">> = {
   "web.backpack.exit.parents": "safety",
   "web.backpack.ui.support.line": "crisis",
   "web.backpack.ui.support.link": "crisis",
   "web.backpack.ui.support.body": "crisis",
+  "web.backpack.ui.receipt.warning": "privacy",
 };
 
 export const copy = (id: CopyId): string => BACKPACK_COPY[id];

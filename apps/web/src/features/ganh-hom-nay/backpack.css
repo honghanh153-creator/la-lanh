@@ -26,3 +26,4 @@
 .backpack-card { display: grid; gap: 0.75rem; min-width: 0; padding: 1rem; border: 1px solid var(--uv-line); border-radius: var(--uv-radius-tile, 16px); background: var(--uv-surface); color: var(--uv-text); }
 .backpack-card h2 { margin: 0; font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) { .backpack__options button, .backpack__offers button { transition: background-color 120ms; } }
+.backpack__receipt-img { max-width: 100%; height: auto; border: 1px solid var(--uv-line); border-radius: 8px; }
