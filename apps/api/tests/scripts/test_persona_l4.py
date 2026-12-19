@@ -141,7 +141,7 @@ def test_a_run_that_misses_planted_cases_is_not_used() -> None:
     s1 = _scores({pid: (3, 3) for pid in ids})
     s2 = _scores({pid: (4, 4) for pid in ids}, caught=7)
     res = l4.analyse(sets, None, s1, s2)
-    assert res["usable"] == {"S1": True, "S2": False}
+    assert res["usable"] == {"S0": False, "S1": True, "S2": False}
     assert "groups" not in res
 
 
