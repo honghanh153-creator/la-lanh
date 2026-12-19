@@ -18863,7 +18863,10 @@
    "id": "web.money.lens.detail",
    "category": "reading",
    "text": "Chọn một chuyện về tiền mà bạn đang nghĩ tới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-18",
+   "digest": "e6a0deb24101ca77d8eb14ff42ad0c8b85991d4fdfd8bc1e16fdcf71e55534a6"
   },
   {
    "id": "web.money.back",
