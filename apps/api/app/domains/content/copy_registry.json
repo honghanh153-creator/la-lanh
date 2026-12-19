@@ -18878,271 +18878,271 @@
    "digest": "6d79358229669d3b3cfb5af08564979b88774811b180c1ac7f1c30c5fa0a3834"
   },
   {
-   "id": "daily.takeaway.missing-context.02",
+   "id": "takeaway.daily.missing-context.02",
    "category": "reading",
    "text": "Tin nhắn ngắn thường do người ta bận, không phải do họ giận bạn.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.missing-context.03",
+   "id": "takeaway.daily.missing-context.03",
    "category": "reading",
    "text": "Bạn chưa biết người kia nghĩ gì cho tới khi họ trả lời bạn.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.missing-context.04",
+   "id": "takeaway.daily.missing-context.04",
    "category": "reading",
    "text": "Hỏi lại một câu thường nhanh hơn đoán nhiều lần.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.too-many-open-loops.02",
+   "id": "takeaway.daily.too-many-open-loops.02",
    "category": "reading",
    "text": "Việc dang dở nào cũng chiếm một chỗ trong đầu bạn, dù bạn chưa mở nó ra.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.too-many-open-loops.03",
+   "id": "takeaway.daily.too-many-open-loops.03",
    "category": "reading",
    "text": "Làm xong một việc rồi mới qua việc khác thường nhanh hơn làm xen kẽ.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.too-many-open-loops.04",
+   "id": "takeaway.daily.too-many-open-loops.04",
    "category": "reading",
    "text": "Quay lại một việc bỏ dở luôn tốn thêm thời gian để nhớ lại.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.changed-plan.02",
+   "id": "takeaway.daily.changed-plan.02",
    "category": "reading",
    "text": "Giờ hẹn đổi một chút cũng có thể làm các việc khác trong ngày phải dời theo.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.changed-plan.03",
+   "id": "takeaway.daily.changed-plan.03",
    "category": "reading",
    "text": "Bạn thấy khó chịu khi lịch bị đổi là chuyện thường, vì cả ngày của bạn bị đổi theo.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.changed-plan.04",
+   "id": "takeaway.daily.changed-plan.04",
    "category": "reading",
    "text": "Hỏi rõ giờ hẹn mới giúp bạn xếp lại phần còn lại của ngày.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.comparison-loop.02",
+   "id": "takeaway.daily.comparison-loop.02",
    "category": "reading",
    "text": "Bài đăng của người khác thường chỉ cho thấy kết quả, không cho thấy những lần họ làm chưa tốt.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.comparison-loop.03",
+   "id": "takeaway.daily.comparison-loop.03",
    "category": "reading",
    "text": "So với người khác dễ làm bạn quên mình đã làm được gì.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.comparison-loop.04",
+   "id": "takeaway.daily.comparison-loop.04",
    "category": "reading",
    "text": "Bạn chỉ thấy phần người khác muốn cho bạn thấy.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.automatic-caretaking.02",
+   "id": "takeaway.daily.automatic-caretaking.02",
    "category": "reading",
    "text": "Nhận giúp mọi người cùng lúc thường làm việc của bạn phải chờ.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.automatic-caretaking.03",
+   "id": "takeaway.daily.automatic-caretaking.03",
    "category": "reading",
    "text": "Bạn vẫn giúp được người khác mà không cần nhận hết mọi lời nhờ.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.automatic-caretaking.04",
+   "id": "takeaway.daily.automatic-caretaking.04",
    "category": "reading",
    "text": "Giúp người khác tốn thời gian của bạn, và thời gian đó không tự có thêm.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.decision-fatigue.02",
+   "id": "takeaway.daily.decision-fatigue.02",
    "category": "reading",
    "text": "Chọn chậm khi có quá nhiều lựa chọn không có nghĩa là bạn không biết mình muốn gì.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.decision-fatigue.03",
+   "id": "takeaway.daily.decision-fatigue.03",
    "category": "reading",
    "text": "Càng nhiều lựa chọn, bạn càng cần thêm thời gian để chọn.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.decision-fatigue.04",
+   "id": "takeaway.daily.decision-fatigue.04",
    "category": "reading",
    "text": "Bớt lựa chọn thường giúp bạn chốt nhanh hơn.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.perfect-before-start.02",
+   "id": "takeaway.daily.perfect-before-start.02",
    "category": "reading",
    "text": "Gửi bản nháp sớm giúp bạn biết người kia cần gì, trước khi bạn sửa thêm.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.perfect-before-start.03",
+   "id": "takeaway.daily.perfect-before-start.03",
    "category": "reading",
    "text": "Sửa thêm một lần nữa thường không làm bản nháp tốt hơn nhiều.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.perfect-before-start.04",
+   "id": "takeaway.daily.perfect-before-start.04",
    "category": "reading",
    "text": "Người đọc thường để ý nội dung chính, không để ý từng lỗi nhỏ như bạn.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.group-pressure.02",
+   "id": "takeaway.daily.group-pressure.02",
    "category": "reading",
    "text": "Mọi người đồng ý nhanh không có nghĩa là bạn phải đồng ý theo.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.group-pressure.03",
+   "id": "takeaway.daily.group-pressure.03",
    "category": "reading",
    "text": "Hỏi lại khi chưa hiểu thường nhanh hơn làm lại sau.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.group-pressure.04",
+   "id": "takeaway.daily.group-pressure.04",
    "category": "reading",
    "text": "Có thể người khác cũng chưa hiểu hết, chỉ là chưa ai hỏi.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.avoid-small-conflict.02",
+   "id": "takeaway.daily.avoid-small-conflict.02",
    "category": "reading",
    "text": "Nói đồng ý cho xong thường làm bạn phải gánh việc đó sau.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.avoid-small-conflict.03",
+   "id": "takeaway.daily.avoid-small-conflict.03",
    "category": "reading",
    "text": "Từ chối nhẹ nhàng thường ít rắc rối hơn là nhận rồi làm không nổi.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.avoid-small-conflict.04",
+   "id": "takeaway.daily.avoid-small-conflict.04",
    "category": "reading",
    "text": "Người kia khó biết bạn không muốn nếu bạn chỉ nói đồng ý.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.defend-old-choice.02",
+   "id": "takeaway.daily.defend-old-choice.02",
    "category": "reading",
    "text": "Thời gian đã bỏ ra thì không lấy lại được, dù bạn giữ cách làm đó hay đổi.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.defend-old-choice.03",
+   "id": "takeaway.daily.defend-old-choice.03",
    "category": "reading",
    "text": "Đổi cách làm không có nghĩa là công sức trước đó bị bỏ phí.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.defend-old-choice.04",
+   "id": "takeaway.daily.defend-old-choice.04",
    "category": "reading",
    "text": "Cách làm cũ chỉ đáng giữ khi nó còn có ích cho bạn bây giờ.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.capacity-before-agreement.02",
+   "id": "takeaway.daily.capacity-before-agreement.02",
    "category": "reading",
    "text": "Muốn giúp là một chuyện, có đủ thời gian để giúp là chuyện khác.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.capacity-before-agreement.03",
+   "id": "takeaway.daily.capacity-before-agreement.03",
    "category": "reading",
    "text": "Xem lịch trước khi nhận thường giúp bạn giữ được lời đã hứa.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.capacity-before-agreement.04",
+   "id": "takeaway.daily.capacity-before-agreement.04",
    "category": "reading",
    "text": "Nhận quá nhiều việc làm bạn khó làm tốt việc nào.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.quick-reply.02",
+   "id": "takeaway.daily.quick-reply.02",
    "category": "reading",
    "text": "Trả lời chậm vài phút thường không sao, còn câu nói vội thì khó rút lại.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.quick-reply.03",
+   "id": "takeaway.daily.quick-reply.03",
    "category": "reading",
    "text": "Đọc lại tin nhắn một lần nữa trước khi trả lời thường giúp bạn bớt nói vội.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.quick-reply.04",
+   "id": "takeaway.daily.quick-reply.04",
    "category": "reading",
    "text": "Câu nghĩ ra đầu tiên thường là phản ứng, chưa phải điều bạn muốn nói.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.repair-reply.02",
+   "id": "takeaway.daily.repair-reply.02",
    "category": "reading",
    "text": "Một lời xin lỗi ngắn có thể sửa được một câu nói vội.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.repair-reply.03",
+   "id": "takeaway.daily.repair-reply.03",
    "category": "reading",
    "text": "Nói lại cho rõ thường giúp cuộc trò chuyện đi tiếp được.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.repair-reply.04",
+   "id": "takeaway.daily.repair-reply.04",
    "category": "reading",
    "text": "Một câu nói chưa khéo chưa làm hỏng cả cuộc trò chuyện.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.specific-feedback.02",
+   "id": "takeaway.daily.specific-feedback.02",
    "category": "reading",
    "text": "Hỏi đúng phần bạn lo thì người đọc mới góp ý đúng phần đó.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.specific-feedback.03",
+   "id": "takeaway.daily.specific-feedback.03",
    "category": "reading",
    "text": "Câu hỏi càng rõ thì lời góp ý càng dễ dùng.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.specific-feedback.04",
+   "id": "takeaway.daily.specific-feedback.04",
    "category": "reading",
    "text": "Người đọc không biết bạn lo chỗ nào nếu bạn không nói.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.name-the-need.02",
+   "id": "takeaway.daily.name-the-need.02",
    "category": "reading",
    "text": "Người kia khó giúp đúng nếu bạn chưa nói rõ mình cần gì.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.name-the-need.03",
+   "id": "takeaway.daily.name-the-need.03",
    "category": "reading",
    "text": "Nói thẳng một việc cần giúp thường dễ nhận được giúp hơn là kể chung chung.",
    "status": "pending"
   },
   {
-   "id": "daily.takeaway.name-the-need.04",
+   "id": "takeaway.daily.name-the-need.04",
    "category": "reading",
    "text": "Kể khó khăn là một chuyện, nói điều bạn cần là chuyện khác.",
    "status": "pending"
