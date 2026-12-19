@@ -3,6 +3,7 @@
 // server check a week before anyone saw it. Each run writes a start and a done beat; the tick,
 // which needs no AI and no prompt, reports a task whose done beat is older than its schedule allows.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deliverPendingAlerts } from './collab-heal.mjs';
 import { clean, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
@@ -16,6 +17,37 @@ export const watched = {
   'la-lanh-ops-watch': { label: 'Kiểm tra server (6 giờ/lần)', maxMinutes: 7 * 60 },
   'la-lanh-retro': { label: 'Báo cáo cuối ngày (23:35)', maxMinutes: 26 * 60 },
 };
+
+// L115 (20.12.2026, R17): the coordination channel is a log of lines "<time> [|] <sender> -> <receiver>: ...".
+// From 10.12 to 19.12 other sessions wrote over 200 lines to the coordinator head and it wrote none, and
+// nobody was alerted. A line counts as the head's only when the head is the sender: lines addressed to it do not.
+export const coordinatorChannel = {
+  label: 'Kênh điều phối',
+  task: 'dieu-phoi',
+  heads: ['codex-root', 'coordinator-claude'],
+  maxMinutes: 24 * 60,
+};
+export const coordinatorLogPath = () => join(stateDir, 'state', 'dieu-phoi-codex.log');
+const LINE_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\s*\|?\s*([\w.-]+)\s*->/;
+// Latest time (ms) of a line sent by a head; 0 when the log has none; null when there is no log text.
+export function lastHeadLineMs(text, heads = coordinatorChannel.heads) {
+  if (text == null) return null;
+  let last = 0;
+  for (const line of String(text).split('\n')) {
+    const m = LINE_RE.exec(line);
+    if (!m || !heads.includes(m[2])) continue;
+    const at = Date.parse(m[1].replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+    if (at > last) last = at;
+  }
+  return last;
+}
+export function coordinatorState(nowMs = Date.now(), read = () => readFileSync(coordinatorLogPath(), 'utf8')) {
+  let text = null;
+  try { text = read(); } catch {}
+  const lastMs = lastHeadLineMs(text);
+  if (lastMs === null) return null; // no channel on this machine: nothing to watch
+  return { lastMs, silent: nowMs - lastMs > coordinatorChannel.maxMinutes * 60000 };
+}
 
 const beatsDir = () => join(stateDir, 'beats');
 const beatPath = task => join(beatsDir(), `${task}.json`);
@@ -105,7 +137,15 @@ export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify,
   const stale = staleTasks(beats, nowMs);
   const stuck = markStuck(beats, nowMs);
   const sent = readJson(alertPath(), {});
-  const episode = task => beats[task]?.doneAt ?? 'none';
+  // The channel is one more watched thing: its episode is the time of the head's last line, so a new
+  // line from the head ends the episode and the next silence alerts again.
+  const channel = coordinatorState(nowMs);
+  if (channel?.silent) {
+    const last = channel.lastMs ? hhmm(channel.lastMs) : 'không có dòng nào';
+    stale.push({ task: coordinatorChannel.task, label: coordinatorChannel.label, lastDoneAt: channel.lastMs ? new Date(channel.lastMs).toISOString() : null, stuckSince: null,
+      message: `${coordinatorChannel.label}: đầu điều phối không có dòng mới quá 24 giờ (dòng cuối của đầu điều phối: ${last}). Các phiên khác vẫn có thể ghi vào kênh; việc nằm chờ ở đó không ai đọc.` });
+  }
+  const episode = task => (task === coordinatorChannel.task ? String(channel?.lastMs ?? 'none') : beats[task]?.doneAt ?? 'none');
   const recovered = [];
   for (const task of Object.keys(sent)) {
     if (sent[task]?.episode === episode(task)) continue;
@@ -116,10 +156,10 @@ export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify,
   for (const s of stale) {
     const mark = sent[s.task] ?? { episode: episode(s.task), notify: false, alert: false };
     if (mark.notify && mark.alert) continue;
-    const text = describeStale(s);
+    const text = s.message ?? describeStale(s);
     const channels = {
       notify: () => notify(text),
-      alert: () => alert(`${text}\n\nCách xử lý: mở Claude → Scheduled → mở tác vụ này, dừng hoặc duyệt lần chạy đang treo. Watchdog: scripts/collab-watchdog.mjs (tick 10 phút, không dùng AI).`),
+      alert: () => alert(`${text}\n\n${s.task === coordinatorChannel.task ? 'Cách xử lý: đầu điều phối (Codex hoặc Claude điều phối) ghi một dòng nhận việc vào kênh, hoặc phiên điều phối mới tiếp quản và ghi vào đó.' : 'Cách xử lý: mở Claude → Scheduled → mở tác vụ này, dừng hoặc duyệt lần chạy đang treo.'} Watchdog: scripts/collab-watchdog.mjs (tick 10 phút, không dùng AI).`),
     };
     for (const [name, send] of Object.entries(channels)) {
       if (mark[name]) continue;
@@ -133,8 +173,8 @@ export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify,
   let resolved = [];
   if (recovered.length) {
     if (!stale.length && !queued.sent && !queued.left) {
-      const labels = recovered.map(task => watched[task].label).join(', ');
-      try { resolve(`${labels}: đã chạy xong lại lúc ${hhmm(nowMs)}, không còn tác vụ hẹn giờ nào bị treo.`); resolved = recovered; } catch {}
+      const labels = recovered.map(task => watched[task]?.label ?? coordinatorChannel.label).join(', ');
+      try { resolve(`${labels}: đã chạy xong lại lúc ${hhmm(nowMs)}, không còn tác vụ hẹn giờ nào bị treo và kênh điều phối đã có dòng mới.`); resolved = recovered; } catch {}
     }
     // #373: closing was deferred (another task stalls, or an alert was queued) or GitHub was down.
     // Keep the marker so a later healthy tick closes the issue; a task stalled again keeps its new mark.

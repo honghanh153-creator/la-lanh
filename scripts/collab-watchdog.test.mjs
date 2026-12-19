@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -410,4 +410,37 @@ test('#229: a start seen first by the watchdog (no done beat) still alerts after
   const stale = staleTasks(beats, t0 + 40 * 60000, { date: '2026-11-10', hour: 10, minute: 40 });
   assert.deepEqual(stale.map(s => s.task), ['la-lanh-autopilot']);
   assert.equal(stale[0].stuckSince, new Date(t0).toISOString());
+});
+
+// L115 (R17, 20.12.2026): from 10.12 to 19.12 sessions wrote 200+ lines to the coordinator head and the head
+// wrote almost none; nobody was told. The channel is silent when no line SENT by a head is newer than 24 hours.
+test('L115: no line sent by the coordinator head for over 24 hours opens an alert; lines addressed to it do not count; a new line ends it', async () => {
+  const { coordinatorLogPath, coordinatorState, lastHeadLineMs } = await import('./collab-watchdog.mjs');
+  const fs = await import('node:fs');
+  for (const file of ['alerts.json']) { try { rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', file)); } catch {} }
+  const t0 = ms('2026-12-12T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const write = lines => { mkdirSync(join(process.env.LA_LANH_COLLAB_HOME, 'state'), { recursive: true }); writeFileSync(coordinatorLogPath(), lines.join('\n') + '\n'); };
+  // Both line shapes of the real log; the autopilot writes many lines TO the head, none by it.
+  const headAt = '2026-12-10T15:27:12+07:00 | codex-root -> coordinator-claude: ACK';
+  const toHead = i => `2026-12-1${1 + (i % 2)}T0${i % 9}:00:00+0700 la-lanh-autopilot -> codex-root: xong lượt ${i}`;
+  write([headAt, ...Array.from({ length: 30 }, (_, i) => toHead(i))]);
+  assert.equal(lastHeadLineMs(fs.readFileSync(coordinatorLogPath(), 'utf8')), ms('2026-12-10T08:27:12Z'), 'only the head as sender counts');
+  const alerts = [], resolved = [];
+  const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t) });
+  assert.deepEqual(run(ms('2026-12-11T08:00:00Z')).stale.filter(t => t === 'dieu-phoi'), [], 'under 24 hours is fine');
+  const late = run(ms('2026-12-12T09:00:00Z'));
+  assert.deepEqual(late.alerted, ['dieu-phoi']);
+  assert.match(alerts[0], /Kênh điều phối: đầu điều phối không có dòng mới quá 24 giờ/);
+  assert.match(alerts[0], /10\.12 15:27/);
+  assert.deepEqual(run(ms('2026-12-12T10:00:00Z')).alerted, [], 'one alert per silence');
+  // The head writes again (other shape: no pipe, +0700 without a colon): the episode ends and is resolved.
+  write([headAt, '2026-12-12T17:05:00+0700 coordinator-claude -> codex-root: nhận lại điều phối', ...Array.from({ length: 5 }, (_, i) => toHead(i))]);
+  const back = run(ms('2026-12-12T11:00:00Z'));
+  assert.deepEqual(back.stale.filter(t => t === 'dieu-phoi'), []);
+  assert.equal(resolved.length, 1, 'the alert issue is resolved once the head has written');
+  assert.match(resolved[0], /kênh điều phối đã có dòng mới/);
+  // No channel on this machine (fresh clone, CI): nothing to watch, never an alert.
+  rmSync(coordinatorLogPath());
+  assert.equal(coordinatorState(ms('2027-01-01T00:00:00Z')), null);
 });
