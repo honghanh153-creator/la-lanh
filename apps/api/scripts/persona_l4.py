@@ -302,6 +302,21 @@ def cmd_sets(pool_path: Path = POOL, out: Path = SETS_PATH) -> None:
     print(json.dumps(defn["sizes"], ensure_ascii=False))
 
 
+CONTROL_SEED = "l4-ctl:2026-12-20"
+CONTROL_PREFIX = "L"
+
+
+def controls_for(ids: Sequence[str], path: Path) -> list[dict[str, Any]]:
+    """The ten planted cases of ``controls-v2.json`` placed on copies drawn from ``ids``.
+
+    The file's own ids and sources belong to the first 100 people, so they are renamed (prefix
+    ``L``, never a pool id) and re-pointed by the same seeded ranking the held-out sets use.
+    """
+
+    base = ps.load_controls(path)
+    return ps.make_controls(ids, base, CONTROL_SEED, CONTROL_PREFIX)
+
+
 def all_days(_pid: str) -> Sequence[int]:
     return JUDGED_DAYS
 
@@ -328,7 +343,7 @@ def cmd_packets(
     planted: list[dict[str, Any]] = []
     twins: dict[str, str] = {}
     if controls is not None:
-        wanted = ps.load_controls(controls)
+        wanted = controls_for(ids, controls)
         sources = {c["copy_of"] for c in wanted}
         source_people = people_of(pool, sources)
         pool_packets = ps.build_packets(source_people, rows, all_days)
@@ -411,7 +426,7 @@ def cmd_scores(
     rows = load_jsonl(run / "transcript.jsonl")
     packets = ps.build_packets(people_of(pool, ids), rows, all_days)
     shown = {p["persona"]: p for p in packets}
-    wanted = ps.load_controls(controls) if controls else []
+    wanted = controls_for(ids, controls) if controls else []
     if wanted:
         src_packets = ps.build_packets(
             people_of(pool, {c["copy_of"] for c in wanted}), rows, all_days

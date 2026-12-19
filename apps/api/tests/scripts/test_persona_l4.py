@@ -172,3 +172,15 @@ def test_scores_refuses_judges_who_left_somebody_out(tmp_path: Path) -> None:
     (run / "transcript.jsonl").write_text("", encoding="utf-8")
     with pytest.raises(ValueError):
         l4.cmd_scores(run, tmp_path / "idmap.json", [], tmp_path / "out.json", "R", controls=None)
+
+
+def test_planted_cases_are_renamed_and_drawn_from_the_judged_people() -> None:
+    sets = l4.load_sets()
+    ids = sets["R"]
+    controls = l4.controls_for(ids, ps.CONTROLS)
+    assert len(controls) == 10
+    assert all(c["id"].startswith(l4.CONTROL_PREFIX) for c in controls)
+    pool_ids = {p["id"] for p in _pool()}
+    assert not {c["id"] for c in controls} & pool_ids
+    assert {c["copy_of"] for c in controls} <= set(ids)
+    assert controls == l4.controls_for(list(reversed(ids)), ps.CONTROLS)
