@@ -1,6 +1,6 @@
 # Ngưỡng đăng ký trước cho lượt đo Tuần 2–4 (L4, 20–21.12.2026)
 
-Phiên bản: `l4-thresholds-2026-12-20-v1`. Viết và push **trước** mọi lần chạy của lượt này (20.12.2026, sau 00:00). Sửa gì thì tăng phiên bản và ghi lý do ở cuối file; không sửa sau khi đã thấy điểm.
+Phiên bản: `l4-thresholds-2026-12-20-v2`. Viết và push **trước** mọi lần chạy của lượt này (20.12.2026, sau 00:00). Sửa gì thì tăng phiên bản và ghi lý do ở cuối file; không sửa sau khi đã thấy điểm.
 
 Đây là đo trên **người giả**, giám khảo là mô hình AI. Không phải số người dùng thật. Chốt do Claude theo lệnh chị 19.12; lý do ở [#1123](https://github.com/honghanh153-creator/la-lanh/issues/1123).
 
@@ -12,7 +12,7 @@ Phục vụ các issue: #1123, #1120, #708, #702, #713, #689, #692, và mốc "T
 |---|---|---|
 | S0 | `3c74ccbd7a39` | trước tuần 1 (lượt chạy 1000 ngày 14.11) |
 | S1 | `bfb43781f2a8` | số nền tuần 1 của #692 (có #503, #505) |
-| S2 | đầu `collab/integration` lúc 16:00 ngày 21.12; PR gộp sau mốc đó không tính, được liệt kê trong báo cáo | bản sau |
+| S2 | đầu `collab/integration` lúc 12:00 ngày 21.12; PR gộp sau mốc đó không tính, được liệt kê trong báo cáo | bản sau |
 
 Cùng 1000 người giả (`qa/personas/personas-1000.json`, hư cấu), cùng đồng hồ giả (29 ngày từ 2026-11-14, giờ chạy như `persona_sim`), cùng hạt. Daily không lặp lại từng chữ giữa hai lần chạy cùng code; đó là nhiễu chạy, báo bằng khoảng tin cậy.
 
@@ -79,3 +79,5 @@ Không hạ ngưỡng; không chấm lại để lấy số đẹp; không thêm
 ## 8. Ghi chú sửa
 
 - v1, 20.12.2026: bản đầu.
+- v2, 20.12.2026 (00:30, trước khi có bất kỳ điểm nào): mốc chạy S2 dời từ 16:00 sang 12:00 ngày 21.12. Lý do: đo thử thấy chạy 1000 người × 29 ngày mất cỡ 1–4 giờ khi máy bận, rồi còn chấm; bắt đầu lúc 16:00 thì không kịp tổng kết 22:00. Không đổi ngưỡng nào. Ghi thêm: S2a (chạy thử toàn đường ống trên đầu `collab/integration` tối 20.12) là chạy khô để bắt lỗi, **không dùng cho kết luận**.
+- Số kỹ thuật thêm ghi trước điểm: tập người ghi ở `qa/personas/stability/l4-sets-2026-12-20.json`, sinh bằng `python -m scripts.persona_l4 sets` (R 200, T 456, D 300, J 688, H 100); gói chấm 25 người × 4 ngày; ca cài sẵn là 10 ca của `controls-v2.json`, mỗi lượt chấm của một SHA có đủ 10 ca.

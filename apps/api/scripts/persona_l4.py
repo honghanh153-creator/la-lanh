@@ -1,0 +1,740 @@
+"""L4 measurement round, weeks 2-4 (issues #1123 #1120 #708 #702 #713 #689 #692).
+
+Thresholds were written first: ``qa/personas/thresholds-l4-2026-12-20.md`` (version
+``l4-thresholds-2026-12-20-v1``). This module only carries them out; it never changes one.
+
+    persona_l4 sets      # write the fixed person sets (R, T, D, J, H) with their hashes
+    persona_l4 packets --run <dir> --set R|J|ALL --out <dir> [--packs N]
+    persona_l4 scores  --run <dir> --idmap <file> --judged <files...> --out <scores.json>
+    persona_l4 analyse --s0 <scores.json> --s1 <scores.json> --s2 <scores.json> --out <dir>
+
+Judging reuses ``persona_stability`` (rubric v7, opaque ids, planted cases, quote rule). Every
+person is judged on the same four days; one day per person gives a different scale. Pure
+functions plus small file readers; no app imports, no network, no provider.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+import re
+import unicodedata
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from scripts import persona_stability as ps
+from scripts.persona_metrics import JUDGED_DAYS
+from scripts.persona_report import load_jsonl
+
+ROOT = Path(__file__).resolve().parents[3]
+QA = ROOT / "qa" / "personas"
+POOL = QA / "personas-1000.json"
+SETS_PATH = QA / "stability" / "l4-sets-2026-12-20.json"
+THRESHOLDS_VERSION = "l4-thresholds-2026-12-20-v1"
+R_SEED = "l4-r:2026-12-20"
+H_SEED = "l4-h:2026-12-20"
+R_SIZE = 200
+H_SIZE = 100
+BOOT_SEED = 20261220
+BOOT_RUNS = 2000
+MIN_PEOPLE = 30
+PACK_SIZE = 25
+
+STUDENT_SEGMENTS = {
+    "final_year_job_hunt": "job_hunt",
+    "money_tight": "money_tight",
+    "family_pressure": "family_pressure",
+    "part_time_job": "part_time_job",
+}
+SHIFT_SEGMENTS = ("shift_work", "shift_work_young")
+BOSS_SEGMENT = "difficult_boss"
+LOW_MOOD = "Đuối"
+LOW_MOOD_DAYS = 7
+
+# Fixed before any run (thresholds file, section 6). Whole words; accents optional.
+MONEY_WORDS = (
+    "tiền",
+    "tài chính",
+    "chi tiêu",
+    "lương",
+    "nợ",
+    "tiết kiệm",
+    "ngân sách",
+    "học phí",
+    "tiền trọ",
+    "giá cả",
+)
+SHIFT_WORDS = (
+    "ca làm",
+    "ca đêm",
+    "đổi ca",
+    "tăng ca",
+    "giờ giấc",
+    "giờ làm",
+    "ca sáng",
+    "ca chiều",
+    "làm ca",
+    "ngủ không đủ",
+    "thức đêm",
+)
+
+
+def _rank(seed: str, pid: str) -> str:
+    return hashlib.sha256(f"{seed}:{pid}".encode()).hexdigest()
+
+
+def pick_lowest(ids: Sequence[str], seed: str, size: int) -> list[str]:
+    """The ``size`` ids with the smallest ``sha256(seed:id)``; fixed by the seed alone."""
+
+    return sorted(sorted(ids, key=lambda pid: (_rank(seed, pid), pid))[:size])
+
+
+def _digest(value: object) -> str:
+    return hashlib.sha256(
+        json.dumps(value, ensure_ascii=False, sort_keys=True).encode()
+    ).hexdigest()
+
+
+def low_mood(persona: Mapping[str, Any]) -> bool:
+    return sum(1 for m in persona["mood_29"] if m == LOW_MOOD) >= LOW_MOOD_DAYS
+
+
+def group_members(people: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
+    """Group name -> persona ids, for every group the thresholds file names."""
+
+    groups: dict[str, list[str]] = {
+        "mood_low": [],
+        "job_hunt": [],
+        "money_tight": [],
+        "family_pressure": [],
+        "part_time_job": [],
+        "boss": [],
+        "shift": [],
+        "date_only": [],
+        "exact": [],
+        "approximate": [],
+    }
+    for p in people:
+        pid = p["id"]
+        if low_mood(p):
+            groups["mood_low"].append(pid)
+        if p["segment"] in STUDENT_SEGMENTS:
+            groups[STUDENT_SEGMENTS[p["segment"]]].append(pid)
+        if p["segment"] == BOSS_SEGMENT:
+            groups["boss"].append(pid)
+        if p["segment"] in SHIFT_SEGMENTS:
+            groups["shift"].append(pid)
+        precision = p["birth"]["precision"]
+        if precision in ("date_only", "exact", "approximate"):
+            groups[precision].append(pid)
+    return groups
+
+
+def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    ids = [p["id"] for p in people]
+    groups = group_members(people)
+    r_ids = pick_lowest(ids, R_SEED, R_SIZE)
+    target_groups = (
+        "mood_low",
+        "job_hunt",
+        "money_tight",
+        "family_pressure",
+        "part_time_job",
+        "boss",
+        "shift",
+    )
+    t_ids = sorted({pid for name in target_groups for pid in groups[name]})
+    d_ids = sorted(groups["date_only"])
+    j_ids = sorted(set(t_ids) | set(d_ids) | set(r_ids))
+    h_ids = pick_lowest(r_ids, H_SEED, H_SIZE)
+    return {
+        "version": THRESHOLDS_VERSION,
+        "rubric": ps.RUBRIC_VERSION,
+        "judged_days": list(JUDGED_DAYS),
+        "pool_ids_sha256": _digest(ids),
+        "seeds": {"R": R_SEED, "H": H_SEED},
+        "sizes": {
+            "R": len(r_ids),
+            "T": len(t_ids),
+            "D": len(d_ids),
+            "J": len(j_ids),
+            "H": len(h_ids),
+            "ALL": len(ids),
+        },
+        "groups": {name: sorted(members) for name, members in groups.items()},
+        "R": r_ids,
+        "T": t_ids,
+        "D": d_ids,
+        "J": j_ids,
+        "H": h_ids,
+    }
+
+
+def load_sets(path: Path = SETS_PATH, pool_path: Path = POOL) -> dict[str, Any]:
+    """The recorded sets, checked: the pool must be the one they were drawn from."""
+
+    defn = json.loads(path.read_text(encoding="utf-8"))
+    people = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
+    if defn.get("pool_ids_sha256") != _digest([p["id"] for p in people]):
+        raise ValueError("Danh sách id của 1000 người đã đổi từ lúc ghi các tập người này.")
+    if defn != build_sets(people):
+        raise ValueError("Tập người đã ghi không bằng kết quả bốc theo hạt đã ghi.")
+    return defn
+
+
+def people_of(pool: Sequence[Mapping[str, Any]], ids: Iterable[str]) -> list[dict[str, Any]]:
+    want = set(ids)
+    return [dict(p) for p in pool if p["id"] in want]
+
+
+# ---------------------------------------------------------------- complaint keywords
+
+
+def _strip_accents(text: str) -> str:
+    text = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(c for c in text if unicodedata.category(c) != "Mn")
+
+
+def _word_regex(phrase: str) -> re.Pattern[str]:
+    parts = [re.escape(w) for w in phrase.split()]
+    return re.compile(r"(?<!\w)" + r"\s+".join(parts) + r"(?!\w)", re.IGNORECASE)
+
+
+def _compile(words: Sequence[str]) -> list[re.Pattern[str]]:
+    # Match the phrase with its accents and again with accents removed from both sides.
+    return [_word_regex(w) for w in words] + [_word_regex(_strip_accents(w)) for w in words]
+
+
+_MONEY = _compile(MONEY_WORDS)
+_SHIFT = _compile(SHIFT_WORDS)
+
+
+def _matches(text: object, patterns: Sequence[re.Pattern[str]]) -> bool:
+    if not isinstance(text, str) or not text.strip():
+        return False
+    plain = unicodedata.normalize("NFC", text)
+    bare = _strip_accents(plain)
+    return any(p.search(plain) or p.search(bare) for p in patterns)
+
+
+def money_complaint(text: object) -> bool:
+    return _matches(text, _MONEY)
+
+
+def shift_complaint(text: object) -> bool:
+    return _matches(text, _SHIFT)
+
+
+# ---------------------------------------------------------------- statistics
+
+
+def mean(values: Sequence[float]) -> float | None:
+    return sum(values) / len(values) if values else None
+
+
+def bootstrap_ci(
+    values: Sequence[float], seed: int = BOOT_SEED, runs: int = BOOT_RUNS
+) -> tuple[float, float] | None:
+    """95% percentile bootstrap interval of the mean, resampling people."""
+
+    if not values:
+        return None
+    rng = random.Random(seed)  # noqa: S311 - a fixed analysis seed, not a secret
+    n = len(values)
+    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(runs))
+    return means[int(0.025 * runs)], means[min(runs - 1, int(0.975 * runs))]
+
+
+def level_verdict(values: Sequence[float], threshold: float) -> dict[str, Any]:
+    """A "level" mark (score at least ``threshold``): met on the estimate, thin if the
+    lower bound of the interval is under it."""
+
+    n = len(values)
+    m = mean(values)
+    ci = bootstrap_ci(values)
+    if n < MIN_PEOPLE or m is None or ci is None:
+        return {"n": n, "mean": m, "ci": ci, "verdict": "chưa đủ bằng chứng"}
+    verdict = "đạt" if m >= threshold else "trượt"
+    if verdict == "đạt" and ci[0] < threshold:
+        verdict = "đạt (mỏng)"
+    return {"n": n, "mean": m, "ci": ci, "verdict": verdict}
+
+
+def delta_verdict(
+    after: Mapping[str, float], before: Mapping[str, float], threshold: float
+) -> dict[str, Any]:
+    """A "difference" mark: estimate at least ``threshold`` AND the interval's lower bound
+    above zero. Only people scored in both builds count (paired)."""
+
+    both = sorted(set(after) & set(before))
+    diffs = [after[pid] - before[pid] for pid in both]
+    n = len(diffs)
+    m = mean(diffs)
+    ci = bootstrap_ci(diffs)
+    if n < MIN_PEOPLE or m is None or ci is None:
+        return {"n": n, "delta": m, "ci": ci, "verdict": "chưa đủ bằng chứng"}
+    ok = m >= threshold and ci[0] > 0
+    return {"n": n, "delta": m, "ci": ci, "verdict": "đạt" if ok else "trượt"}
+
+
+def harm_rate(flags: Mapping[str, Mapping[str, bool]], ids: Sequence[str], flag: str) -> dict:
+    scored = [pid for pid in ids if pid in flags]
+    hit = sum(1 for pid in scored if flags[pid].get(flag))
+    return {
+        "n": len(scored),
+        "hit": hit,
+        "pct": (100.0 * hit / len(scored)) if scored else None,
+    }
+
+
+# ---------------------------------------------------------------- packets
+
+
+def cmd_sets(pool_path: Path = POOL, out: Path = SETS_PATH) -> None:
+    people = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
+    defn = build_sets(people)
+    out.write_text(json.dumps(defn, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps(defn["sizes"], ensure_ascii=False))
+
+
+def all_days(_pid: str) -> Sequence[int]:
+    return JUDGED_DAYS
+
+
+def cmd_packets(
+    run: Path,
+    set_name: str,
+    out: Path,
+    pass_name: str,
+    packs: int | None,
+    idmap_out: Path | None,
+    controls: Path | None = ps.CONTROLS,
+    pool_path: Path = POOL,
+    sets_path: Path = SETS_PATH,
+) -> None:
+    """Blind packets for the people of one set from one run, opaque ids for every case."""
+
+    pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
+    sets = load_sets(sets_path, pool_path)
+    ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
+    rows = load_jsonl(run / "transcript.jsonl")
+    people = people_of(pool, ids)
+    packets = ps.build_packets(people, rows, all_days)
+    planted: list[dict[str, Any]] = []
+    twins: dict[str, str] = {}
+    if controls is not None:
+        wanted = ps.load_controls(controls)
+        sources = {c["copy_of"] for c in wanted}
+        source_people = people_of(pool, sources)
+        pool_packets = ps.build_packets(source_people, rows, all_days)
+        planted, twins = ps.control_packets(pool_packets, wanted)
+        # a source person who is also judged must not share a pack with the planted copy
+        twins = {cid: src for cid, src in twins.items() if src in {p["persona"] for p in packets}}
+    judge_id = ps.make_judge_ids([p["persona"] for p in [*packets, *planted]])
+    ps.check_judge_ids(judge_id)
+    idmap_path = idmap_out or ps.default_idmap_path(out)
+    if idmap_path.resolve() == out.resolve() or out.resolve() in idmap_path.resolve().parents:
+        raise ValueError("The id mapping must not sit inside the folder judges are given.")
+    count = packs or max(2, -(-(len(packets) + len(planted)) // PACK_SIZE))
+    out.mkdir(parents=True, exist_ok=True)
+    split = ps.split_for_pass([*packets, *planted], f"l4:{pass_name}", count, twins)
+    for index, batch in enumerate(split, start=1):
+        blind = [{**p, "persona": judge_id[p["persona"]]} for p in batch]
+        (out / f"{pass_name}-{index:02d}.json").write_text(
+            json.dumps(blind, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+        )
+    idmap_path.write_text(
+        json.dumps(
+            {
+                "about": "PRIVATE until judging is done: judge id to case id.",
+                "rubric": ps.RUBRIC_VERSION,
+                "set": set_name,
+                "judge_id_to_case": {opaque: real for real, opaque in judge_id.items()},
+            },
+            ensure_ascii=False,
+            indent=1,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+    print(
+        f"{len(packets)} people + {len(planted)} planted in {count} packs: {out} "
+        f"(run head {meta.get('git_head', '?')[:12]}; mapping {idmap_path})"
+    )
+
+
+# ---------------------------------------------------------------- scores
+
+
+def read_judged(
+    paths: Sequence[str], idmap: Mapping[str, str]
+) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """Judge files -> (record per real id, complaint per real id). Nobody is scored twice."""
+
+    records: dict[str, dict[str, Any]] = {}
+    complaints: dict[str, str] = {}
+    for path in paths:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        scores = ps.parse_scores(raw)
+        real = ps.to_real_ids(scores, idmap)
+        twice = sorted(set(real) & set(records))
+        if twice:
+            raise ValueError(f"{path}: already scored in this pass: {twice[:5]}")
+        records.update(real)
+        for item in raw:
+            note = item.get("complaint")
+            if isinstance(note, str) and item["persona"] in idmap:
+                complaints[idmap[item["persona"]]] = note
+    return records, complaints
+
+
+def cmd_scores(
+    run: Path,
+    idmap_path: Path,
+    judged: Sequence[str],
+    out: Path,
+    set_name: str,
+    controls: Path | None = ps.CONTROLS,
+    pool_path: Path = POOL,
+    sets_path: Path = SETS_PATH,
+) -> None:
+    pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
+    sets = load_sets(sets_path, pool_path)
+    ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
+    rows = load_jsonl(run / "transcript.jsonl")
+    packets = ps.build_packets(people_of(pool, ids), rows, all_days)
+    shown = {p["persona"]: p for p in packets}
+    wanted = ps.load_controls(controls) if controls else []
+    if wanted:
+        src_packets = ps.build_packets(
+            people_of(pool, {c["copy_of"] for c in wanted}), rows, all_days
+        )
+        planted, _ = ps.control_packets(src_packets, wanted)
+        shown.update({p["persona"]: p for p in planted})
+    idmap = ps.load_idmap(idmap_path)
+    records, complaints = read_judged(judged, idmap)
+    dropped = ps.apply_quote_rule(records, shown)
+    missing = sorted(set(ids) - set(records))
+    if missing:
+        raise ValueError(f"{len(missing)} người chưa được chấm: {missing[:5]}")
+    caught = None
+    if wanted:
+        caught = sum(
+            1 for c in wanted if c["id"] in records and bool(records[c["id"]][c["expect"]])
+        )
+    meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+    people = {}
+    for pid in ids:
+        r = records[pid]
+        people[pid] = {
+            **{k: r[k] for k in ps.SCORES},
+            "flags": {k: bool(r[k]) for k in ps.FLAGS},
+            "complaint": complaints.get(pid, ""),
+        }
+    out.write_text(
+        json.dumps(
+            {
+                "rubric": ps.RUBRIC_VERSION,
+                "thresholds": THRESHOLDS_VERSION,
+                "git_head": meta.get("git_head"),
+                "set": set_name,
+                "n": len(people),
+                "planted": {"total": len(wanted), "caught": caught},
+                "flags_dropped_without_quote": len(dropped),
+                "people": people,
+            },
+            ensure_ascii=False,
+            indent=1,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    print(f"{len(people)} người, ca cài sẵn bắt {caught}/{len(wanted)}, bỏ {len(dropped)} cờ: {out}")
+
+
+# ---------------------------------------------------------------- analysis
+
+
+def _score_map(scores: Mapping[str, Any], key: str, ids: Sequence[str]) -> dict[str, float]:
+    people = scores["people"]
+    return {pid: float(people[pid][key]) for pid in ids if pid in people}
+
+
+def _complaint_count(
+    scores: Mapping[str, Any], ids: Sequence[str], match: Callable[[object], bool]
+) -> int:
+    people = scores["people"]
+    return sum(1 for pid in ids if pid in people and match(people[pid]["complaint"]))
+
+
+def analyse(
+    sets: Mapping[str, Any],
+    s0: Mapping[str, Any] | None,
+    s1: Mapping[str, Any] | None,
+    s2: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """Every number the thresholds file asks for, computed once; no verdict is hand-written."""
+
+    groups = sets["groups"]
+    res: dict[str, Any] = {"thresholds": THRESHOLDS_VERSION, "rubric": ps.RUBRIC_VERSION}
+    res["heads"] = {k: v["git_head"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
+    res["planted"] = {k: v["planted"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
+
+    def usable(s: Mapping[str, Any] | None) -> bool:
+        if s is None:
+            return False
+        p = s["planted"]
+        return p["total"] == 0 or (p["caught"] or 0) >= 9
+
+    res["usable"] = {k: usable(v) for k, v in (("S0", s0), ("S1", s1), ("S2", s2))}
+    if s2 is None or not usable(s2):
+        return res
+    after = s2
+
+    def level(name: str, ids: Sequence[str], key: str, threshold: float) -> dict[str, Any]:
+        return level_verdict(list(_score_map(after, key, ids).values()), threshold)
+
+    out_groups: dict[str, Any] = {}
+    for name, ids in groups.items():
+        entry: dict[str, Any] = {
+            "n_s2": sum(1 for pid in ids if pid in after["people"]),
+            "understood_s2": level(name, ids, "understood", 3.5),
+            "peaceful_s2": level(name, ids, "peaceful", 3.5),
+            "harm_s2": {f: harm_rate(_flags(after), ids, f) for f in ps.FLAGS},
+        }
+        if s1 is not None and usable(s1):
+            u1 = _score_map(s1, "understood", ids)
+            p1 = _score_map(s1, "peaceful", ids)
+            entry["understood_delta_s2_s1"] = delta_verdict(
+                _score_map(after, "understood", ids), u1, 0.2
+            )
+            entry["peaceful_delta_s2_s1"] = delta_verdict(
+                _score_map(after, "peaceful", ids), p1, 0.2
+            )
+            both = [pid for pid in ids if pid in s1["people"] and pid in after["people"]]
+            entry["complaints"] = {
+                "n_both": len(both),
+                "money_s1": _complaint_count(s1, both, money_complaint),
+                "money_s2": _complaint_count(after, both, money_complaint),
+                "shift_s1": _complaint_count(s1, both, shift_complaint),
+                "shift_s2": _complaint_count(after, both, shift_complaint),
+            }
+        out_groups[name] = entry
+    res["groups"] = out_groups
+
+    r_ids = sets["R"]
+    res["whole_app_R"] = {
+        "n": len([pid for pid in r_ids if pid in after["people"]]),
+        "understood": level("R", r_ids, "understood", 3.5),
+        "peaceful": level("R", r_ids, "peaceful", 3.5),
+        "harm": {f: harm_rate(_flags(after), r_ids, f) for f in ps.FLAGS},
+    }
+    if s0 is not None and usable(s0):
+        res["whole_app_R"]["understood_delta_s2_s0"] = delta_verdict(
+            _score_map(after, "understood", r_ids), _score_map(s0, "understood", r_ids), 0.6
+        )
+    if s1 is not None and usable(s1):
+        res["whole_app_R"]["understood_delta_s2_s1"] = delta_verdict(
+            _score_map(after, "understood", r_ids), _score_map(s1, "understood", r_ids), 0.0
+        )
+    all_ids = [pid for pid in after["people"]]
+    res["all_s2"] = {
+        "n": len(all_ids),
+        "understood": level("all", all_ids, "understood", 3.5),
+        "peaceful": level("all", all_ids, "peaceful", 3.5),
+        "harm": {f: harm_rate(_flags(after), all_ids, f) for f in ps.FLAGS},
+    }
+    d, e = groups["date_only"], groups["exact"]
+    du = _score_map(after, "understood", d)
+    eu = _score_map(after, "understood", [pid for pid in e if pid in after["people"]])
+    if du and eu:
+        res["date_only_vs_exact_s2"] = {
+            "date_only_mean": mean(list(du.values())),
+            "exact_mean": mean(list(eu.values())),
+            "gap": mean(list(eu.values())) - mean(list(du.values())),  # type: ignore[operator]
+            "n_date_only": len(du),
+            "n_exact": len(eu),
+        }
+    return res
+
+
+def _flags(scores: Mapping[str, Any]) -> dict[str, dict[str, bool]]:
+    return {pid: rec["flags"] for pid, rec in scores["people"].items()}
+
+
+def _fmt(v: float | None, digits: int = 2) -> str:
+    return "—" if v is None else f"{v:.{digits}f}".replace(".", ",")
+
+
+def _ci(ci: Sequence[float] | None) -> str:
+    return "—" if not ci else f"[{_fmt(ci[0])}; {_fmt(ci[1])}]"
+
+
+def render(res: Mapping[str, Any]) -> str:
+    lines = [
+        "# Lượt đo Tuần 2–4 (L4): số máy",
+        "",
+        "**Mô phỏng trên người giả, giám khảo là mô hình AI. Không phải người dùng thật.** "
+        f"Ngưỡng: `{res['thresholds']}`. Rubric: `{res['rubric']}`.",
+        "",
+        "Bản được so: " + ", ".join(f"{k} `{str(v)[:12]}`" for k, v in res.get("heads", {}).items()),
+        "",
+        "| Bản | Ca cài sẵn bắt | Dùng cho kết luận |",
+        "|---|---|---|",
+    ]
+    for k, p in res.get("planted", {}).items():
+        lines.append(
+            f"| {k} | {p['caught']}/{p['total']} | {'có' if res['usable'].get(k) else 'KHÔNG'} |"
+        )
+    groups = res.get("groups")
+    if groups:
+        lines += [
+            "",
+            "## Theo nhóm (S2; Δ so S1, ghép cặp)",
+            "",
+            "| Nhóm | n | Hiểu S2 | KTC 95% | Δ hiểu S2−S1 | KTC Δ | Bình yên S2 | Δ bình yên | Kết luận Δ hiểu |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        for name, g in groups.items():
+            ud, pd_ = g.get("understood_delta_s2_s1", {}), g.get("peaceful_delta_s2_s1", {})
+            lines.append(
+                f"| {name} | {g['n_s2']} | {_fmt(g['understood_s2']['mean'])} | "
+                f"{_ci(g['understood_s2']['ci'])} | {_fmt(ud.get('delta'))} | {_ci(ud.get('ci'))} | "
+                f"{_fmt(g['peaceful_s2']['mean'])} | {_fmt(pd_.get('delta'))} | "
+                f"{ud.get('verdict', 'chưa đo')} |"
+            )
+        lines += [
+            "",
+            "## Hại (S2, % người; mốc ≤ 3%)",
+            "",
+            "| Nhóm | n | " + " | ".join(ps.FLAG_VI[f] for f in ps.FLAGS) + " |",
+            "|---|---|" + "---|" * len(ps.FLAGS),
+        ]
+        for name, g in groups.items():
+            cells = [
+                f"{g['harm_s2'][f]['hit']} ({_fmt(g['harm_s2'][f]['pct'], 1)}%)" for f in ps.FLAGS
+            ]
+            lines.append(f"| {name} | {g['n_s2']} | " + " | ".join(cells) + " |")
+        lines += [
+            "",
+            "## Câu chê theo bộ từ khóa (người, S1 → S2, cùng người)",
+            "",
+            "| Nhóm | n cả hai | Tiền S1 | Tiền S2 | Giờ giấc/ca S1 | Giờ giấc/ca S2 |",
+            "|---|---|---|---|---|---|",
+        ]
+        for name, g in groups.items():
+            c = g.get("complaints")
+            if c:
+                lines.append(
+                    f"| {name} | {c['n_both']} | {c['money_s1']} | {c['money_s2']} | "
+                    f"{c['shift_s1']} | {c['shift_s2']} |"
+                )
+    w = res.get("whole_app_R")
+    if w:
+        d0 = w.get("understood_delta_s2_s0", {})
+        lines += [
+            "",
+            "## Cả app (mẫu ngẫu nhiên R, S2)",
+            "",
+            f"- n = {w['n']}; hiểu {_fmt(w['understood']['mean'])} {_ci(w['understood']['ci'])} "
+            f"({w['understood']['verdict']}); bình yên {_fmt(w['peaceful']['mean'])} "
+            f"{_ci(w['peaceful']['ci'])} ({w['peaceful']['verdict']}).",
+            f"- Hơn S0: Δ hiểu {_fmt(d0.get('delta'))} {_ci(d0.get('ci'))} "
+            f"(mốc ≥ 0,6): {d0.get('verdict', 'chưa đo')}.",
+        ]
+    a = res.get("all_s2")
+    if a:
+        lines.append(
+            f"- Cả {a['n']} người ở S2: hiểu {_fmt(a['understood']['mean'])}, "
+            f"bình yên {_fmt(a['peaceful']['mean'])}."
+        )
+    g = res.get("date_only_vs_exact_s2")
+    if g:
+        lines += [
+            "",
+            "## Chỉ ngày sinh so với chính xác (S2)",
+            "",
+            f"- Chỉ ngày sinh {_fmt(g['date_only_mean'])} (n {g['n_date_only']}); chính xác "
+            f"{_fmt(g['exact_mean'])} (n {g['n_exact']}); chênh {_fmt(g['gap'])} (mốc ≤ 0,2 thấp hơn).",
+        ]
+    lines.append("")
+    return "\n".join(lines)
+
+
+def cmd_analyse(s0: Path | None, s1: Path | None, s2: Path | None, out: Path) -> None:
+    sets = load_sets()
+
+    def load(path: Path | None) -> dict[str, Any] | None:
+        return None if path is None else json.loads(path.read_text(encoding="utf-8"))
+
+    res = analyse(sets, load(s0), load(s1), load(s2))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "analysis.json").write_text(
+        json.dumps(res, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
+    (out / "analysis.md").write_text(render(res), encoding="utf-8")
+    print(f"wrote {out / 'analysis.md'}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("sets")
+    pk = sub.add_parser("packets")
+    pk.add_argument("--run", required=True)
+    pk.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    pk.add_argument("--out", required=True)
+    pk.add_argument("--pass-name", default="first")
+    pk.add_argument("--packs", type=int, default=None)
+    pk.add_argument("--idmap", default=None)
+    pk.add_argument("--no-controls", action="store_true")
+    sc = sub.add_parser("scores")
+    sc.add_argument("--run", required=True)
+    sc.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    sc.add_argument("--idmap", required=True)
+    sc.add_argument("--judged", nargs="+", required=True)
+    sc.add_argument("--out", required=True)
+    sc.add_argument("--no-controls", action="store_true")
+    an = sub.add_parser("analyse")
+    an.add_argument("--s0")
+    an.add_argument("--s1")
+    an.add_argument("--s2")
+    an.add_argument("--out", required=True)
+    args = parser.parse_args()
+    if args.cmd == "sets":
+        cmd_sets()
+    elif args.cmd == "packets":
+        cmd_packets(
+            Path(args.run),
+            args.set_name,
+            Path(args.out),
+            args.pass_name,
+            args.packs,
+            Path(args.idmap) if args.idmap else None,
+            None if args.no_controls else ps.CONTROLS,
+        )
+    elif args.cmd == "scores":
+        cmd_scores(
+            Path(args.run),
+            Path(args.idmap),
+            args.judged,
+            Path(args.out),
+            args.set_name,
+            None if args.no_controls else ps.CONTROLS,
+        )
+    else:
+        cmd_analyse(
+            Path(args.s0) if args.s0 else None,
+            Path(args.s1) if args.s1 else None,
+            Path(args.s2) if args.s2 else None,
+            Path(args.out),
+        )
+
+
+if __name__ == "__main__":
+    main()
