@@ -40,6 +40,8 @@ import { TarotRevealCeremony } from "./TarotRevealCeremony";
 import { useTarotMotion } from "./useTarotMotion";
 import "./tarot.css";
 import "./tarot-polish.css";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
 import { useVibe } from "../../shared/vibe/useVibe";
 import { CardName } from "./TarotCardLabel";
 import { cardName } from "./tarotCardName";
@@ -215,6 +217,17 @@ export function TarotPage() {
   useEffect(() => () => finishReveal(), [sessionId, finishReveal]);
   const [reframe, setReframe] = useState<{ explanation: string; question: string } | null>(null);
   const [crisis, setCrisis] = useState<string | null>(null);
+  // US-28: Che nhanh empties what is typed or chosen here; the saved session is not touched.
+  useQuickHideClearer(() => {
+    setQuestion("");
+    setContext("general");
+    setSpreadOverride(null);
+    setReframe(null);
+    setCrisis(null);
+    setShowStarters(false);
+    setConfirmDelete(false);
+    setRevealSessionId(null);
+  });
   const motion = useTarotMotion();
   const [flight, setFlight] = useState<PickFlight | null>(null);
   const endFlight = useCallback(() => setFlight(null), []);
@@ -522,7 +535,7 @@ export function TarotPage() {
 
 function TarotFrame({ children, step, scene = false }: { children: React.ReactNode; step: string; scene?: boolean }) {
   const navigate = useNavigate();
-  return <main className={scene ? "tarot-page tarot-page--scene uv-night-scene" : "tarot-page"}>{scene ? <NightSky orbits planet /> : null}<header className="tarot-header"><button aria-label="Quay lại" onClick={() => void navigate(-1)} type="button"><ArrowLeft aria-hidden="true" /></button><div className="tarot-header__title"><strong>Tarot</strong><span><LockKey aria-hidden="true" /> Riêng tư</span></div><BrandMark /><span className="sr-only">{step}</span></header>{children}</main>;
+  return <main className={scene ? "tarot-page tarot-page--scene uv-night-scene" : "tarot-page"}>{scene ? <NightSky orbits planet /> : null}<header className="tarot-header"><button aria-label="Quay lại" onClick={() => void navigate(-1)} type="button"><ArrowLeft aria-hidden="true" /></button><div className="tarot-header__title"><strong>Tarot</strong><span><LockKey aria-hidden="true" /> Riêng tư</span></div><BrandMark /><span className="sr-only">{step}</span></header><QuickHideButton />{children}</main>;
 }
 
 function TarotFan({ fanSize, selected, pendingIndex, busy, onPick }: {

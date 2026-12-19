@@ -43,6 +43,7 @@ import { WeekNotePage } from "../features/week/WeekNotePage";
 import { WelcomePage } from "../features/welcome/WelcomePage";
 import { TarotPage } from "../features/tarot/TarotPage";
 import { MonthAskPage } from "../features/month/MonthAskPage";
+import { QuickHideNeutralPage } from "../features/che/QuickHideNeutralPage";
 import { ContentStudioPage } from "../features/studio/ContentStudioPage";
 import { AppShell } from "./AppShell";
 
@@ -120,6 +121,7 @@ export const appRoutes: RouteObject[] = [
       { path: "auth/callback", element: <ExistingUserPage key="google-callback" /> },
       { path: "tarot", element: <TarotPage /> },
       { path: "hoi-thang", element: <MonthAskPage /> },
+      { path: "che", element: <QuickHideNeutralPage /> },
       { path: "tarot/:sessionId", element: <TarotPage /> },
     ],
   },

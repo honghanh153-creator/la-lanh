@@ -1,0 +1,18 @@
+.quick-hide-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.25rem 1rem 0;
+}
+
+.quick-hide-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}

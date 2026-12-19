@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
+import { QuickHideHost } from "../shared/privacy/QuickHideHost";
 import { OnboardingMotionContext } from "../shared/ui/onboardingMotion";
 import { SessionBoundary } from "./SessionBoundary";
 
 const PUBLIC_PATHS = new Set([
   "/", "/welcome", "/consent", "/privacy", "/demo", "/companion-lab", "/radar", "/vong-la",
-  "/tarot", "/existing-user", "/auth/callback",
+  "/tarot", "/existing-user", "/auth/callback", "/che",
 ]);
 
 export function AppShell() {
@@ -27,6 +28,7 @@ export function AppShell() {
         paused: motionPaused,
         toggle: () => setMotionPaused((value) => !value),
       }}>
+        <QuickHideHost />
         {privatePage ? <SessionBoundary><Outlet /></SessionBoundary> : <Outlet />}
       </OnboardingMotionContext.Provider>
     </div>
