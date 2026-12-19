@@ -1,0 +1,10 @@
+{
+  "note": "Chấm theo nội dung, giả định người dùng chọn chip; không phải mức dùng thật. Chip vẫn tắt cờ.",
+  "generated_from_integration_sha": "5988bab9961f",
+  "situation_stories_sha256": "e66d738126b3f02cf189276c2c7981cf5485139e6a8a640d8bc42fdd61cfb766",
+  "days": 14,
+  "rows": 56,
+  "not_covered": [
+    "in_school (Đang đi học): 7 mục chưa duyệt, chưa có trong chip"
+  ]
+}
