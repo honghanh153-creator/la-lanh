@@ -9,6 +9,8 @@ test.beforeEach(async () => (await import('./collab-reservation.mjs'))._resetRes
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-watchdog-'));
 const { beat, describeStale, healthLines, readBeats, staleTasks, watch } = await import('./collab-watchdog.mjs');
 const { tick } = await import('./collab-turn.mjs');
+// L118: the machine reading is real in production; these tests drive the beats and the channel, so it is off here.
+process.env.LA_LANH_MACHINE_WATCH = 'off';
 
 const ms = iso => Date.parse(iso);
 const vn = (hour, minute = 0) => ({ date: '2026-11-03', hour, minute });
@@ -443,4 +445,42 @@ test('L117: no line sent by the coordinator head for over 24 hours opens an aler
   // No channel on this machine (fresh clone, CI): nothing to watch, never an alert.
   rmSync(coordinatorLogPath());
   assert.equal(coordinatorState(ms('2027-01-01T00:00:00Z')), null);
+});
+
+// L118 (R17, 20.12.2026): the machine ran out of memory at 03:39. Jetsam reports of the week showed fseventsd at
+// 8.8 -> 25.7 GB, 198 worktrees and one git at 26-30 GB, and nobody looked. The watchdog reads the machine each tick.
+test('L118: too many worktrees, low free memory, a huge git or fseventsd each open one alert; the public text has no path; a quiet machine alerts nothing', async () => {
+  const { machineProblems, machineLimits } = await import('./collab-watchdog.mjs');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-12T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const calm = { worktrees: () => 12, free: () => 40, processes: () => [{ pid: 5, rssMB: 300, args: '/usr/bin/git -C /Users/x/repo status' }, { pid: 6, rssMB: 900, args: '/usr/libexec/fseventsd' }] };
+    assert.deepEqual(machineProblems({ ...calm, nowMs: t0 }), [], 'a quiet machine alerts nothing');
+    const bad = {
+      worktrees: () => 198,
+      free: () => 3,
+      processes: () => [{ pid: 28456, rssMB: 29600, args: '/usr/bin/git -C /Users/phamhanh/secret-folder/repo log -p --format= abc' }, { pid: 90, rssMB: 26300, args: '/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Support/fseventsd' }],
+    };
+    const found = machineProblems({ ...bad, nowMs: t0 });
+    assert.deepEqual(found.map(p => p.task).sort(), ['may-bo-nho', 'may-fseventsd', 'may-git', 'may-worktree']);
+    assert.ok(found.every(p => !/\/Users\/|secret-folder|phamhanh/.test(p.message)), 'the alert goes to a public issue: no path, no argument');
+    assert.match(found.find(p => p.task === 'may-git').message, /lệnh con: log\b/);
+    // An unreadable reading (no permission, tool missing) is not an alert.
+    assert.deepEqual(machineProblems({ worktrees: () => null, free: () => null, processes: () => null, nowMs: t0 }), []);
+    // Through the watch: one alert per problem, none again while it lasts, resolved when it ends.
+    const alerts = [], resolved = [];
+    let machine = () => machineProblems({ ...bad, nowMs: t0 });
+    const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine });
+    assert.deepEqual(run(t0 + 31 * H).alerted.sort(), ['may-bo-nho', 'may-fseventsd', 'may-git', 'may-worktree']);
+    assert.equal(alerts.length, 4);
+    assert.deepEqual(run(t0 + 31.1 * H).alerted, [], 'one alert per problem');
+    machine = () => [];
+    run(t0 + 32 * H);
+    assert.equal(resolved.length, 1, 'the shared alert issue closes when the machine is back under every limit');
+    assert.match(resolved[0], /máy không còn vượt ngưỡng/);
+    assert.ok(machineLimits.worktrees < 198 && machineLimits.processMB.git < 26000 && machineLimits.processMB.fseventsd < 25700, 'the limits catch the numbers of 20.12');
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
 });
