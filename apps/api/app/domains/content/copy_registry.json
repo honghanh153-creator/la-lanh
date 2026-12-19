@@ -18876,6 +18876,600 @@
    "approver": "codex",
    "date": "2026-12-19",
    "digest": "6d79358229669d3b3cfb5af08564979b88774811b180c1ac7f1c30c5fa0a3834"
+  },
+  {
+   "id": "web.backpack.reply.lead",
+   "category": "reading",
+   "text": "Hôm nay bạn đang gánh:",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.reply.many",
+   "category": "reading",
+   "text": "Nhiều thứ đến cùng một lúc.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.reply.unnamed",
+   "category": "reading",
+   "text": "Chưa gọi tên được cũng không sao.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.reply.truth",
+   "category": "reading",
+   "text": "Lá đáp theo những nút bạn vừa chọn. Lá không đoán thêm và không giữ lại.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.weight.light.label",
+   "category": "reading",
+   "text": "Nhẹ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.weight.heavy.label",
+   "category": "reading",
+   "text": "Nặng",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.weight.too_heavy.label",
+   "category": "reading",
+   "text": "Nặng quá",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.weight.light.ack",
+   "category": "reading",
+   "text": "Bạn chọn mức Nhẹ, vậy mình đi nhẹ thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.weight.heavy.ack",
+   "category": "reading",
+   "text": "Bạn chọn mức Nặng. Mệt là đúng, không phải do bạn yếu.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.weight.too_heavy.ack",
+   "category": "reading",
+   "text": "Bạn chọn mức Nặng quá. Nặng vậy thì mệt là đúng, hôm nay không cần làm hết.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.want.listen.label",
+   "category": "reading",
+   "text": "Chỉ cần được nghe",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.want.first_step.label",
+   "category": "reading",
+   "text": "Một bước đầu",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.want.rest.label",
+   "category": "reading",
+   "text": "Được phép nghỉ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.want.listen.close",
+   "category": "reading",
+   "text": "Bạn chỉ cần được nghe. Lá nghe rồi.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.want.rest.close",
+   "category": "reading",
+   "text": "Bạn muốn được nghỉ. Hôm nay bạn được phép nghỉ.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.offer.heading",
+   "category": "reading",
+   "text": "Chọn một:",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.offer.step.label",
+   "category": "reading",
+   "text": "Bước đầu thật",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.offer.light.label",
+   "category": "reading",
+   "text": "Bản nhẹ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.offer.light_only",
+   "category": "reading",
+   "text": "Hôm nay chỉ có một việc nhỏ, không cần nói với ai.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.listener.button",
+   "category": "reading",
+   "text": "Muốn nhờ ai đó nghe",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.listener.sentence",
+   "category": "reading",
+   "text": "Mình đang hơi nặng lòng. Bạn nghe mình một chút được không, không cần khuyên gì cả.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.listener.nobody",
+   "category": "reading",
+   "text": "Không có ai lúc này cũng không sao.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.exit.parents",
+   "category": "safety",
+   "text": "Nếu nói với nhà lúc này không an toàn, không cần gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.exit.boss",
+   "category": "reading",
+   "text": "Nếu thấy khó nói trực tiếp, giữ câu này cho mình cũng được.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.coursework.label",
+   "category": "reading",
+   "text": "Đồ án, bài tập lớn",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.coursework.short",
+   "category": "reading",
+   "text": "đồ án",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.coursework.step",
+   "category": "reading",
+   "text": "Mở file đồ án, chỉ đặt tên các mục lớn (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.coursework.light",
+   "category": "reading",
+   "text": "Viết một câu hỏi để hỏi nhóm hoặc thầy cô.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.coursework.template",
+   "category": "reading",
+   "text": "Mình đang kẹt ở phần đồ án và muốn hỏi một câu. Lúc nào bạn rảnh cho mình hỏi nhé?",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.exam.label",
+   "category": "reading",
+   "text": "Thi",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.exam.short",
+   "category": "reading",
+   "text": "kỳ thi",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.exam.step",
+   "category": "reading",
+   "text": "Mở đề cương, gạch ra ba mục mình ít chắc nhất (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.exam.light",
+   "category": "reading",
+   "text": "Chọn một trang để đọc lại, chỉ một trang.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.job_search.label",
+   "category": "reading",
+   "text": "Tìm việc, phỏng vấn",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.job_search.short",
+   "category": "reading",
+   "text": "chuyện tìm việc",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.job_search.step",
+   "category": "reading",
+   "text": "Mở CV, sửa đúng một dòng (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.job_search.light",
+   "category": "reading",
+   "text": "Mở CV và chỉ đọc lại dòng đầu.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.shift_work.label",
+   "category": "reading",
+   "text": "Ca làm, giờ giấc",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.shift_work.short",
+   "category": "reading",
+   "text": "ca làm và giờ giấc",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.shift_work.step",
+   "category": "reading",
+   "text": "Viết ra các ca tuần này, đánh dấu ca nặng nhất (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.shift_work.light",
+   "category": "reading",
+   "text": "Chọn một khoảng trong ngày chỉ để nghỉ, không làm gì.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.shift_work.template",
+   "category": "reading",
+   "text": "Anh chị ơi, em xin hỏi tuần này em có đổi được một ca không ạ? Nếu không đổi được em vẫn làm theo lịch.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.boss_pressure.label",
+   "category": "reading",
+   "text": "Áp lực từ sếp, chỗ làm",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.boss_pressure.short",
+   "category": "reading",
+   "text": "áp lực ở chỗ làm",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.boss_pressure.step",
+   "category": "reading",
+   "text": "Viết một câu về việc đang bị giao dồn, chỉ để mình đọc (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.boss_pressure.light",
+   "category": "reading",
+   "text": "Chọn một việc làm xong trước, các việc khác để sau.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.boss_pressure.template",
+   "category": "reading",
+   "text": "Em muốn hỏi anh chị việc nào cần làm trước trong tuần này ạ, để em sắp xếp cho đúng ý.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.side_job.label",
+   "category": "reading",
+   "text": "Việc làm thêm chen giờ học",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.side_job.short",
+   "category": "reading",
+   "text": "làm thêm chen giờ học",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.side_job.step",
+   "category": "reading",
+   "text": "Viết giờ học và giờ làm tuần này lên một tờ giấy (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.side_job.light",
+   "category": "reading",
+   "text": "Chọn một buổi muốn xin bớt, chưa cần gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.side_job.template",
+   "category": "reading",
+   "text": "Em xin phép bớt một tối trong mùa thi này ạ. Sau mùa thi em làm lại đủ ca.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tuition.label",
+   "category": "reading",
+   "text": "Thiếu học phí hoặc tiền nhà",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tuition.short",
+   "category": "reading",
+   "text": "học phí hoặc tiền nhà",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tuition.step",
+   "category": "reading",
+   "text": "Tìm xem có cách gia hạn hoặc trả góp không (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tuition.light",
+   "category": "reading",
+   "text": "Ghi ra số tiền và hạn, chỉ để mình nhìn thấy.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tuition.template",
+   "category": "reading",
+   "text": "Em muốn hỏi có cách gia hạn hoặc trả góp khoản này không ạ? Em cần làm thủ tục gì và liên hệ ai?",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.month_end.label",
+   "category": "reading",
+   "text": "Cuối tháng cạn",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.month_end.short",
+   "category": "reading",
+   "text": "tiền cuối tháng",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.month_end.step",
+   "category": "reading",
+   "text": "Ghi ba khoản phải trả trước, theo ngày (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.month_end.light",
+   "category": "reading",
+   "text": "Chỉ nhìn số dư hôm nay, chưa tính gì thêm.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.family_money.label",
+   "category": "reading",
+   "text": "Phải gửi về nhà hoặc đang nợ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.family_money.short",
+   "category": "reading",
+   "text": "tiền gửi về nhà hoặc nợ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.family_money.step",
+   "category": "reading",
+   "text": "Ghi một dòng: khoản nào có hạn gần nhất (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.family_money.light",
+   "category": "reading",
+   "text": "Chưa tính toán, chỉ ghi lại một khoản vào ghi chú.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.parents_expect.label",
+   "category": "reading",
+   "text": "Bố mẹ kỳ vọng",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.parents_expect.short",
+   "category": "reading",
+   "text": "kỳ vọng của bố mẹ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.parents_expect.step",
+   "category": "reading",
+   "text": "Viết một điều bạn muốn bố mẹ hiểu, chỉ để mình đọc (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.parents_expect.light",
+   "category": "reading",
+   "text": "Chọn một câu ngắn để nói khi cần, chưa cần nói bây giờ.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.parents_expect.template",
+   "category": "reading",
+   "text": "Con đang áp lực chuyện điểm số. Con vẫn cố, và con muốn kể bố mẹ nghe một chút.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.stay_or_leave.label",
+   "category": "reading",
+   "text": "Về quê hay ở lại",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.stay_or_leave.short",
+   "category": "reading",
+   "text": "về quê hay ở lại",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.stay_or_leave.step",
+   "category": "reading",
+   "text": "Viết hai cột: lý do về, lý do ở. Chỉ liệt kê, chưa chọn (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.stay_or_leave.light",
+   "category": "reading",
+   "text": "Viết một lý do cho mỗi bên.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tense_home.label",
+   "category": "reading",
+   "text": "Trong nhà đang căng",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tense_home.short",
+   "category": "reading",
+   "text": "chuyện trong nhà đang căng",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tense_home.light",
+   "category": "reading",
+   "text": "Tìm một chỗ yên trong ngày, ngồi năm phút, không cần nói gì.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.unsaid.label",
+   "category": "reading",
+   "text": "Có chuyện chưa dám nói",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.unsaid.short",
+   "category": "reading",
+   "text": "chuyện chưa dám nói",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.unsaid.light",
+   "category": "reading",
+   "text": "Uống một ly nước, ngồi yên năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.someone.label",
+   "category": "reading",
+   "text": "Một người làm mình nghĩ nhiều",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.someone.short",
+   "category": "reading",
+   "text": "một người làm bạn nghĩ nhiều",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.someone.step",
+   "category": "reading",
+   "text": "Viết điều mình muốn nói với người đó, chỉ để mình đọc (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.someone.light",
+   "category": "reading",
+   "text": "Chưa trả lời gì, đặt điện thoại xuống mười phút.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.someone.template",
+   "category": "reading",
+   "text": "Cho mình thêm chút thời gian để trả lời nhé. Mình sẽ nhắn lại khi mình sẵn sàng.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.roommates.label",
+   "category": "reading",
+   "text": "Phòng trọ, bạn cùng phòng",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.roommates.short",
+   "category": "reading",
+   "text": "chuyện phòng trọ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.roommates.step",
+   "category": "reading",
+   "text": "Ghi một điều muốn thay đổi trong phòng, chỉ một điều (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.roommates.light",
+   "category": "reading",
+   "text": "Dọn một góc nhỏ của riêng mình.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.compare.label",
+   "category": "reading",
+   "text": "So mình với người khác",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.compare.short",
+   "category": "reading",
+   "text": "so mình với người khác",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.compare.step",
+   "category": "reading",
+   "text": "Viết một điều mình đã làm được tuần này (10 phút).",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.compare.light",
+   "category": "reading",
+   "text": "Tắt một ứng dụng hay làm mình so sánh trong mười phút.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tired_body.label",
+   "category": "reading",
+   "text": "Cơ thể mệt",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tired_body.short",
+   "category": "reading",
+   "text": "cơ thể đang mệt",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.tired_body.light",
+   "category": "reading",
+   "text": "Ngồi hoặc nằm năm phút, uống một ly nước.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.unnamed.label",
+   "category": "reading",
+   "text": "Không gọi tên được",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.unnamed.short",
+   "category": "reading",
+   "text": "điều chưa gọi tên được",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.unnamed.light",
+   "category": "reading",
+   "text": "Hít vào, thở ra chậm ba lần.",
+   "status": "pending"
   }
  ]
 }
