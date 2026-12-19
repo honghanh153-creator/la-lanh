@@ -13,11 +13,14 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from app.domains.readings.models import ReadingPurpose
+import pytest
+
+from app.domains.readings.models import ReadingPlan, ReadingPurpose
 from app.domains.readings.planner import ReadingPlanner
-from app.domains.readings.week_consistency import contradictions
+from app.domains.readings.week_consistency import DayView, contradictions
 from app.domains.readings.week_note import (
     WEEK_RULES_VERSION,
+    WeekNote,
     WeekPrecision,
     current_versions,
 )
@@ -30,7 +33,7 @@ DOC = Path(__file__).resolve().parents[4] / "docs/foundation/la-lanh-week-day-co
 SUFFIXED = "+daily-4b89f720+ax1"
 
 
-def _served_day(renderer: str, *, verbatim: bool):
+def _served_day(renderer: str, *, verbatim: bool) -> tuple[ReadingPlan, DayView]:
     chart = _date_only_snapshot(GUEST, OWNER_A).result
     plan = ReadingPlanner().plan(chart, purpose=ReadingPurpose.DAILY_NOTE)
     day = date(2026, 12, 14)
@@ -40,7 +43,7 @@ def _served_day(renderer: str, *, verbatim: bool):
     return plan, view
 
 
-def _week_for(plan, precision: WeekPrecision = WeekPrecision.DATE_ONLY):
+def _week_for(plan: ReadingPlan, precision: WeekPrecision = WeekPrecision.DATE_ONLY) -> WeekNote:
     week = _week(precision)
     return replace(
         week,
@@ -77,7 +80,7 @@ def test_comparing_the_whole_string_would_flag_the_fingerprint_and_the_report_co
 
 
 def test_negative_control_if_the_suffix_were_not_stripped_the_first_test_would_fail(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Prove the first test can fail: with ``renderer_base`` made the identity, the fingerprint
     alone raises C4 on the very pair that is clean above."""
