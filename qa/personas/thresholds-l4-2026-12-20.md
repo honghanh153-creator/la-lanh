@@ -1,6 +1,6 @@
 # Ngưỡng đăng ký trước cho lượt đo Tuần 2–4 (L4, 20–21.12.2026)
 
-Phiên bản: `l4-thresholds-2026-12-20-v2`. Viết và push **trước** mọi lần chạy của lượt này (20.12.2026, sau 00:00). Sửa gì thì tăng phiên bản và ghi lý do ở cuối file; không sửa sau khi đã thấy điểm.
+Phiên bản: `l4-thresholds-2026-12-20-v3`. Viết và push **trước** mọi lần chạy của lượt này (20.12.2026, sau 00:00). Sửa gì thì tăng phiên bản và ghi lý do ở cuối file; không sửa sau khi đã thấy điểm.
 
 Đây là đo trên **người giả**, giám khảo là mô hình AI. Không phải số người dùng thật. Chốt do Claude theo lệnh chị 19.12; lý do ở [#1123](https://github.com/honghanh153-creator/la-lanh/issues/1123).
 
@@ -76,8 +76,19 @@ Phép hiệu chỉnh (không phải mốc): chạy cùng bộ từ khóa trên c
 
 Không hạ ngưỡng; không chấm lại để lấy số đẹp; không thêm người giả cho đủ 30; không mô hình hóa việc mở tab; không ép bó vào ngày của ai; không nói "người thật đã thấy"; không API trả phí, không nhà cung cấp, không cờ production, không dữ liệu thật; không sửa rubric trong lượt này.
 
+## 9. Note Tuần: kiểm ổn định của rubric mới (thêm v3, trước khi có điểm)
+
+Coordinator chốt 20.12: chấm Note Tuần bằng rubric riêng `week-judge-v1-2026-12-20` (`qa/personas/judge-rubric-week.md`) và **đo ổn định trước**, vì rubric Daily v7 không có điều kiện cho chữ của Note Tuần.
+
+- Tập người: **H** (100 người, mục 2). Chữ Note Tuần: `GET /v1/week-note` thật của tuần chứa ngày 1, 8, 15, 22 (cờ `week_note_enabled` bật chỉ trong tiến trình đo, các cờ khác như bản phát hành), thu bằng `persona_weeknote collect` trên đầu `collab/integration` lúc chạy. Người chưa có Note Tuần (`state` khác `ready`) được giám khảo ghi "none" cho tuần đó và đếm riêng số tuần có chữ.
+- Hai lượt chấm trên **cùng** chữ, cùng 100 người, Sonnet mỗi lượt, gói mù id mờ, thứ tự người khác nhau. Mốc ổn định giống rubric Daily, không đổi: trung bình `understood` lệch giữa hai lượt không quá 0,15; không quá 10% số người có điểm lệch từ 2; năm cờ hại giống hệt ở mọi người.
+- Máy bỏ mọi dấu "tốt/xấu" không có cả hai câu chép nguyên văn (`evidence`) và mọi cờ không có câu chép nguyên văn; số dấu và cờ bị bỏ ghi trong báo cáo.
+- **Ổn định (đạt cả ba mốc)**: điểm Note Tuần ở S2 chấm bằng chính rubric này trên R (200 người) và so với mốc ≥ 3,5 theo luật mục 4. Ghi "giả định mở 100%". **Không ổn định**: ghi "chấm thăm dò, không dùng để nói đạt" và không sửa rubric để cho qua; có thể ghi v2 của rubric cho lượt sau, không dùng cho kết luận lượt này.
+- Không có ca cài sẵn cho Note Tuần (rubric mới, chưa có bộ ca); điều này ghi là giới hạn.
+
 ## 8. Ghi chú sửa
 
 - v1, 20.12.2026: bản đầu.
 - v2, 20.12.2026 (00:30, trước khi có bất kỳ điểm nào): mốc chạy S2 dời từ 16:00 sang 12:00 ngày 21.12. Lý do: đo thử thấy chạy 1000 người × 29 ngày mất cỡ 1–4 giờ khi máy bận, rồi còn chấm; bắt đầu lúc 16:00 thì không kịp tổng kết 22:00. Không đổi ngưỡng nào. Ghi thêm: S2a (chạy thử toàn đường ống trên đầu `collab/integration` tối 20.12) là chạy khô để bắt lỗi, **không dùng cho kết luận**.
 - Số kỹ thuật thêm ghi trước điểm: tập người ghi ở `qa/personas/stability/l4-sets-2026-12-20.json`, sinh bằng `python -m scripts.persona_l4 sets` (R 200, T 456, D 300, J 688, H 100); gói chấm 25 người × 4 ngày; ca cài sẵn là 10 ca của `controls-v2.json`, mỗi lượt chấm của một SHA có đủ 10 ca.
+- v3, 20.12.2026 (trước khi có điểm): thêm mục 9 (Note Tuần: rubric `week-judge-v1`, mốc ổn định, tập H), theo lệnh coordinator. Không đổi mục 1 đến 7.
