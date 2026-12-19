@@ -27,3 +27,19 @@
 .backpack-card h2 { margin: 0; font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) { .backpack__options button, .backpack__offers button { transition: background-color 120ms; } }
 .backpack__receipt-img { max-width: 100%; height: auto; border: 1px solid var(--uv-line); border-radius: 8px; }
+
+.backpack__pins {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.backpack__pin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.backpack__pin-row p {
+  flex-basis: 100%;
+  margin: 0;
+}

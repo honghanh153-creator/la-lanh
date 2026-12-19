@@ -193,6 +193,20 @@ export const BACKPACK_COPY = {
   "web.backpack.ui.receipt.warning": "Ảnh đã lưu thì Lá không lấy lại được.",
   "web.backpack.ui.receipt.failed": "Chưa tạo được ảnh. Bạn thử lại nhé.",
   "web.backpack.ui.receipt.alt": "Ảnh hóa đơn hôm nay",
+  // "Ghim chuyện đang lo" (US-29 part 2, off). The consent sentence is the draft for "stored on this
+  // device"; it must be rewritten if the owner chooses the server. Consent group: owner approves.
+  "web.backpack.pin.button": "Ghim món này tới khi mình bỏ",
+  "web.backpack.pin.consent.device":
+    "Món ghim nằm trên máy này tới khi bạn bỏ. Người cầm máy này có thể thấy nếu mở ba lô.",
+  "web.backpack.pin.confirm": "Ghim",
+  "web.backpack.pin.cancel": "Thôi",
+  "web.backpack.pin.unpin": "Bỏ ghim",
+  "web.backpack.pin.full": "Ghim được tối đa 2 món. Bỏ một món để ghim món khác.",
+  "web.backpack.pin.failed": "Chưa ghim được. Bạn thử lại nhé.",
+  "web.backpack.pin.home_line.one": "Ba lô có 1 món đang ghim",
+  "web.backpack.pin.home_line.two": "Ba lô có 2 món đang ghim",
+  "web.backpack.reply.truth_pinned":
+    "Lá đáp theo những nút bạn vừa chọn. Lá không đoán thêm. Món bạn ghim thì còn cho tới khi bạn bỏ.",
   "web.backpack.ui.error": "Chưa mở được ba lô. Bạn thử lại nhé.",
   "web.backpack.ui.retry": "Thử lại",
 } as const;
@@ -203,12 +217,13 @@ export type CopyId = keyof typeof BACKPACK_COPY;
  * Registry category of the sentences that are not plain `reading`. `safety`, `crisis` and `privacy` are owner
  * only: the owner approves, and that blocks release, not merge (R2 kind 3).
  */
-export const CATEGORY_OVERRIDE: Partial<Record<CopyId, "safety" | "crisis" | "privacy">> = {
+export const CATEGORY_OVERRIDE: Partial<Record<CopyId, "safety" | "crisis" | "privacy" | "consent">> = {
   "web.backpack.exit.parents": "safety",
   "web.backpack.ui.support.line": "crisis",
   "web.backpack.ui.support.link": "crisis",
   "web.backpack.ui.support.body": "crisis",
   "web.backpack.ui.receipt.warning": "privacy",
+  "web.backpack.pin.consent.device": "consent",
 };
 
 export const copy = (id: CopyId): string => BACKPACK_COPY[id];
