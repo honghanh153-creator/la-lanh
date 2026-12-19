@@ -1,6 +1,7 @@
 // Author check: run `pnpm check` on the exact PR head, then post the receipt line.
-// Usage: node scripts/collab-check.mjs --pr N           (this checkout, must be at the PR head)
-//        node scripts/collab-check.mjs --pr N --clone   (dedicated clone ~/.cache/la-lanh-collab/author)
+// Usage: node scripts/collab-check.mjs --pr N --clone   (dedicated clone ~/.cache/la-lanh-collab/author; reads CI like the auto loop)
+//        node scripts/collab-check.mjs --pr N --clone --local   (the same clone, but `pnpm check` on this Mac)
+//        node scripts/collab-check.mjs --pr N --local   (this checkout, must be at the PR head; `pnpm check` on this Mac)
 //        node scripts/collab-check.mjs --guard          (private-data scan of this branch, for pre-push)
 // One check on the machine at a time: two checks share the API and e2e ports and give false receipts.
 import { guardListState } from './collab-hooks.mjs';
@@ -152,8 +153,19 @@ export function guardHits(terms, { diff = '', texts = {} } = {}) {
 
 // Where the author check comes from (owner 12.11.2026, trial): `ci` reads the `check` job of the
 // pr-check workflow at the exact head instead of running the PR's install/build/check on the Mac.
-// Anything else keeps the local `pnpm check`. Rollback: drop LA_LANH_CHECK_SOURCE from collab-cron.sh.
-export const checkSource = (env = process.env) => (env.LA_LANH_CHECK_SOURCE === 'ci' ? 'ci' : 'local');
+// L116 (#1294, 20.12.2026): the default is `ci`, the same as the auto loop, so a hand-run
+// `collab-check --pr N --clone` never takes the machine lock or runs `pnpm check` on the Mac by
+// accident. The local `pnpm check` needs an explicit `LA_LANH_CHECK_SOURCE=local` or the `--local` flag.
+export const checkSource = (env = process.env) => (env.LA_LANH_CHECK_SOURCE === 'local' ? 'local' : 'ci');
+
+// The command line: `--local` asks for the Mac's own `pnpm check`; `--pr N` without `--clone` runs in
+// this checkout, which is local by nature, so it needs `--local` too. Returns the way to run, or an error.
+export function cliMode(args, env = process.env) {
+  const local = args.includes('--local');
+  const clone = args.includes('--clone');
+  if (!clone && !local) return { error: 'Chạy `--pr N` không kèm `--clone` là chạy `pnpm check` ngay trên máy này: thêm `--local` nếu thật sự cần, hoặc dùng `--clone` để đọc kết quả CI như vòng tự động.' };
+  return { clone, source: local ? 'local' : checkSource(env) };
+}
 
 // The `check` job of the newest pr-check workflow run on this exact head. Only `success` passes; a
 // run or job that has not finished is pending; any other conclusion (failure, cancelled, skipped,
@@ -474,10 +486,12 @@ if (isMain(import.meta.url)) {
   }
   const number = Number(args[args.indexOf('--pr') + 1]);
   if (!args.includes('--pr') || !Number.isInteger(number) || number <= 0) {
-    process.stderr.write('Usage: node scripts/collab-check.mjs --pr N [--clone] | --busy | --guard\n'); process.exit(2);
+    process.stderr.write('Usage: node scripts/collab-check.mjs --pr N --clone [--local] | --pr N --local | --busy | --guard\n'); process.exit(2);
   }
+  const mode = cliMode(args);
+  if (mode.error) { process.stderr.write(`${mode.error}\n`); process.exit(2); }
   try {
-    const result = args.includes('--clone') ? runCheckInClone(number) : runCheck(number);
+    const result = mode.clone ? runCheckInClone(number, { source: mode.source }) : runCheck(number);
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (result.status !== 'PASS') process.exitCode = 3;
   } catch (error) { process.stderr.write(`collab-check failed: ${clean(error.message, 500)}\n`); process.exitCode = 1; }
