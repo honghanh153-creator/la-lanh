@@ -7343,6 +7343,24 @@
         "title": "SubmitResponseResult",
         "type": "object"
       },
+      "SupportNoticeResponse": {
+        "properties": {
+          "copy_id": {
+            "title": "Copy Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "copy_id",
+          "text"
+        ],
+        "title": "SupportNoticeResponse",
+        "type": "object"
+      },
       "SupportedConfigResponse": {
         "properties": {
           "ayanamsas": {
@@ -16443,6 +16461,27 @@
         "summary": "Readiness",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/v1/safety/support-notice": {
+      "get": {
+        "operationId": "getSupportNotice",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportNoticeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Support Notice",
+        "tags": [
+          "safety"
         ]
       }
     },

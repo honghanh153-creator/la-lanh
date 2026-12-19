@@ -1514,6 +1514,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/safety/support-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Support Notice */
+        get: operations["getSupportNotice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/saved-notes": {
         parameters: {
             query?: never;
@@ -4717,6 +4734,13 @@ export interface components {
              * Format: date-time
              */
             submitted_at: string;
+        };
+        /** SupportNoticeResponse */
+        SupportNoticeResponse: {
+            /** Copy Id */
+            copy_id: string;
+            /** Text */
+            text: string;
         };
         /** SupportedConfigResponse */
         SupportedConfigResponse: {
@@ -10800,6 +10824,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
+    getSupportNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportNoticeResponse"];
                 };
             };
         };

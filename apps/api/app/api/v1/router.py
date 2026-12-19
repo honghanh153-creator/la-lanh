@@ -16,6 +16,7 @@ from app.api.v1.routes.money_consent import router as money_consent_router
 from app.api.v1.routes.month_answers import router as month_answers_router
 from app.api.v1.routes.radar import public_router as radar_public_router
 from app.api.v1.routes.radar import router as radar_router
+from app.api.v1.routes.safety import router as safety_router
 from app.api.v1.routes.saved_notes import router as saved_notes_router
 from app.api.v1.routes.share_artifacts import router as share_artifacts_router
 from app.api.v1.routes.system import router as system_router
@@ -24,6 +25,7 @@ from app.api.v1.routes.week_note import router as week_note_router
 
 router = APIRouter()
 router.include_router(system_router, tags=["system"])
+router.include_router(safety_router, tags=["safety"])
 router.include_router(guest_sessions_router, tags=["guest"])
 router.include_router(money_consent_router, tags=["money-consent"])
 router.include_router(history_router, tags=["history"])
