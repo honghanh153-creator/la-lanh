@@ -34,11 +34,32 @@ Kiểm: smoke.sh, qa-public-smoke, journey, ảnh 360/390.
 
 ## Chưa phát hành
 
-Đã merge vào `collab/integration` sau ứng viên `09ab4ddb` của lần 04.12. Làm mới danh sách này vào sáng thứ Sáu tới bằng
-lệnh ở trên. Đã biết: #734 (Lá nhớ câu cuối của từng việc), #830 (Hợp gu: câu riêng tư AV1, ô của người được mời),
-#1043 (sửa bài kiểm tự hết hạn), #1036, #1038 (quy trình, tài liệu).
+Đã merge vào `collab/integration` sau ứng viên `95fffb9e` của lần 18.12. Làm mới danh sách này vào sáng thứ Sáu tới
+(25.12) bằng lệnh ở trên. Đã biết: #1256 (cả thẻ Daily không quay lại trong 90 ngày), #1250 (cổng đo tiếp cận),
+#1248 (đếm tiếp cận), #1246 (quy trình, tài liệu).
 
 ## Đã phát hành
+
+### 18.12.2026 — bản tuần `8f967bf74a9c`
+
+| Mục | Giá trị |
+|---|---|
+| main / image | `8f967bf74a9cf0052a2bba315eb319e229391026` / `la-lanh:8f967bf74a9c` (`sha256:35a5dee40850…`) |
+| Schema | `20261120_0045` → `20261214_0047` (0046: thêm 2 cột rỗng và 2 chỉ mục; 0047: đổi 2 chỉ mục bảng đồng ý; đã diễn tập trên bản sao) |
+| Cờ đổi | Không. AE1 giữ bật. Mọi tính năng mới giữ tắt: Note Tuần, Góc Tiền bạc và bước đồng ý của nó, cặp tuần, link thẻ, ô "Mình đang…" |
+| PR | #1260: ứng viên `95fffb9e` merge với `main` (cây giống hệt ứng viên); 108 PR kể từ ứng viên 04.12. Owner duyệt "phát hành" (LL-RELEASE-20261218) |
+| Quay lại | `la-lanh:8d682aabd435` (chỉ đổi image, không `alembic downgrade`) |
+| Biên nhận | [production-release-2026-12-18](../reviews/production-release-2026-12-18/receipt.md) |
+
+Người dùng sẽ thấy:
+- Bấm "Đuối" là việc nhẹ hiện ngay, kể cả mất mạng; tải lại trang vẫn giữ.
+- Người chỉ có giờ sinh gần đúng không còn nhận nhà hay cung Mọc khi chưa có giờ chắc.
+- Quay lại trang không còn bị trống nội dung riêng; nút X đóng câu của Lá dễ bấm hơn.
+- Thêm câu đã duyệt (kho 607 → 1306 câu; bộ Daily 107 → 507 so với bản trước).
+- Hợp gu dùng câu owner duyệt ở AV1; trang riêng tư có khối "Thẻ Hợp gu". Trang link của người được mời mất dòng "không lưu lại và không gửi cho người mời" vì câu thay còn chờ duyệt (owner đã chấp nhận).
+- Chưa thấy: Note Tuần, Góc Tiền bạc, "Hai bạn tuần này", link thẻ Hợp gu, ô "Mình đang…".
+
+Kiểm: `smoke.sh` đạt; `qa-public-smoke` 10/10; journey 22/22 ở 390 và 360 px, không tràn ngang, khách giả đã xóa; người giờ gần đúng không có nhà/góc; trang link Hợp gu và trang riêng tư không tràn ngang (ảnh nằm trên máy owner). Việc nhẹ lặp gấp đôi trong 7 ngày (cổng đo báo "giữ") vẫn còn, owner đã chấp nhận.
 
 ### 04.12.2026 — bản tuần `8d682aabd435`
 
