@@ -16,7 +16,7 @@ Là người dùng chung máy (với người nhà, bạn cùng phòng, đồng 
 - Nút [Che nhanh] ở mọi **màn có chuyện riêng** (định nghĩa dưới), cùng một chỗ, một chạm.
 - Trang trung tính hiện ra ngay sau khi che.
 - Xóa hết chữ và lựa chọn **đang có trong lúc mở** (ô gõ, món đã chọn, kết quả vừa nhận chưa lưu).
-- Một chỗ đăng ký chung (`useQuickHideClearer`) để màn nào có chuyện riêng thì khai báo cách xóa, kể cả màn do việc khác làm sau này (ba lô "Gánh hôm nay", lời mở, ô viết).
+- Một chỗ đăng ký chung (`QUICK_HIDE_EVENT`, `requestQuickHide`, `useQuickHideClearer`) để màn nào có chuyện riêng thì khai báo cách xóa, kể cả màn do việc khác làm sau này (ba lô "Gánh hôm nay", lời mở, ô viết).
 - Máy kiểm: màn nào có ô gõ tự do mà không khai báo thì test đỏ.
 
 **Không bao gồm:**
@@ -61,7 +61,7 @@ flowchart TD
 - **AC-CN05 — Canary biến mất:** Given một màn riêng đã có chuỗi canary được gõ hoặc chọn, When Che nhanh, Then sau đó không tìm thấy canary trong: DOM, `document.title`, URL, `history.state`, query cache của React Query, và state của các màn đã đóng. Test chạy cho từng màn trong danh sách.
 - **AC-CN06 — Không ghi lại:** Given Che nhanh, Then không ghi `localStorage`, `sessionStorage`, IndexedDB, cookie hay Cache Storage (test so ảnh chụp trước và sau); không gửi request nào (test đếm).
 - **AC-CN07 — Không khôi phục:** Given đã Che nhanh, When bấm Back, tải lại trang, hoặc đóng rồi mở app, Then không lấy lại được chữ đã xóa. Back từ trang trung tính không đưa về màn riêng với chữ cũ; màn riêng mở lại là màn trống.
-- **AC-CN08 — Đăng ký xóa:** Given một màn đăng ký hàm xóa bằng `useQuickHideClearer`, When Che nhanh, Then hàm chạy đúng một lần, kể cả khi hàm khác ném lỗi (lỗi một hàm không chặn hàm khác; test).
+- **AC-CN08 — Một sự kiện chung:** Given module `apps/web/src/shared/privacy/quickHide.ts` với `QUICK_HIDE_EVENT` (sự kiện trên `window`), `requestQuickHide()` (chỉ nút Che nhanh gọi) và `useQuickHideClearer(fn)` (màn đăng ký cách xóa), When Che nhanh, Then mỗi hàm đã đăng ký chạy đúng một lần, kể cả khi hàm khác ném lỗi (lỗi một hàm không chặn hàm khác; test). Màn khác chỉ lắng nghe, không bắn sự kiện.
 - **AC-CN09 — Ba lô gắn vào được:** Given việc "Gánh hôm nay" dùng `useQuickHideClearer`, When Che nhanh khi đang chọn món, Then mọi món và mức nặng đang chọn bị xóa (test chung với việc đó khi nó vào; trước đó test bằng màn giả).
 
 ### Trang trung tính
