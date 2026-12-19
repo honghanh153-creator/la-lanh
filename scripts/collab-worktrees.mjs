@@ -2,12 +2,14 @@
 // A worktree is a candidate only when ALL of these hold:
 //   1. its HEAD is already in origin/collab/integration (merged, nothing unique to lose);
 //   2. `git status` is clean (no changed or untracked-and-not-ignored file);
-//   3. nobody uses it: not the current session, not a --keep name, not the head branch of an open PR,
+//   3. every ignored entry is a regenerable cache or build output (node_modules, .venv, caches, dist, test-results...);
+//      an ignored file of any other kind (a captured transcript, a local note) could be the only copy;
+//   4. nobody uses it: not the current session, not a --keep name, not the head branch of an open PR,
 //      no process has its working directory there, and its HEAD did not move (commit, checkout, creation) for 24 hours.
 //      Only HEAD counts, not the index: `git status` itself would otherwise make every worktree look fresh.
 // `--apply` removes candidates one at a time with `git worktree remove` (never --force), at most 10 per
 // run, and checks every candidate again right before removing it. It never deletes a branch.
-// Usage: node scripts/collab-worktrees.mjs [--keep NAME]... [--min-age-hours 24] [--out FILE] [--apply [--max 10]]
+// Usage: node scripts/collab-worktrees.mjs [--keep NAME]... [--min-age-hours 24] [--out FILE] [--apply [--max 10] [--batches N]]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -31,6 +33,8 @@ export function realIo(repo) {
   return {
     list: () => parseWorktrees(git(['worktree', 'list', '--porcelain'], repo)),
     merged: head => spawnSync('/usr/bin/git', ['merge-base', '--is-ancestor', head, 'origin/collab/integration'], { cwd: repo }).status === 0,
+    // Ignored entries that are not on the list of regenerable output (see regenerable below).
+    unexpectedIgnored: path => git(['--no-optional-locks', 'status', '--ignored', '--porcelain'], path).split('\n').filter(l => l.startsWith('!! ')).map(l => l.slice(3)).filter(name => !regenerable.test(name)),
     dirty: path => git(['--no-optional-locks', 'status', '--porcelain', '--untracked-files=normal'], path).trim().length > 0,
     lastTouchMs: path => {
       const dir = gitdirOf(path);
@@ -52,6 +56,8 @@ export function realIo(repo) {
 }
 
 const nameOf = path => basename(path);
+// Output a build, test run or package install can make again. `.claude/` holds per-session settings.
+export const regenerable = /(^|\/)(node_modules|\.venv|\.ruff_cache|\.mypy_cache|\.pytest_cache|__pycache__|dist|build|test-results|playwright-report|\.claude)(\/|$)|\.tsbuildinfo$/;
 
 // Why this worktree is NOT a candidate; null when it is one. Cheap checks first, `git status` last.
 export function skipReason(wt, ctx, io) {
@@ -65,6 +71,8 @@ export function skipReason(wt, ctx, io) {
   if (io.nowMs() - io.lastTouchMs(wt.path) < ctx.minAgeHours * 3600000) return `có hoạt động trong ${ctx.minAgeHours} giờ qua`;
   if (!io.merged(wt.head)) return 'HEAD chưa nằm trong collab/integration';
   if (io.dirty(wt.path)) return 'có tệp sửa hoặc chưa theo dõi';
+  const unusual = io.unexpectedIgnored(wt.path);
+  if (unusual.length) return `có tệp bị ignore không phải đầu ra tạo lại được (${unusual.length})`;
   return null;
 }
 
@@ -82,7 +90,7 @@ export function plan({ io, keep = [], self = process.cwd(), minAgeHours = 24 } =
 
 export function applyPlan(rows, { io, run = (path, repo) => git(['worktree', 'remove', path], repo), repo, ctx, max = maxPerRun } = {}) {
   const removed = [], refused = [];
-  for (const row of rows.filter(r => r.candidate)) {
+  for (const row of rows.filter(r => r.candidate).sort((a, b) => a.lastTouch.localeCompare(b.lastTouch))) {
     if (removed.length >= Math.min(max, maxPerRun)) break;
     // Look again right before removing: a session may have started in it since the list was made.
     const wt = { path: row.path, head: row.head, branch: row.branch === '(detached)' ? null : row.branch, detached: row.branch === '(detached)', prunable: false, locked: false };
@@ -112,7 +120,25 @@ if (isMain(import.meta.url)) {
   const out = values('--out')[0];
   if (out) writeFileSync(out, JSON.stringify({ rows, totalMb: total }, null, 1));
   if (args.includes('--apply')) {
-    const result = applyPlan(rows, { io, repo, ctx, max: Number(values('--max')[0] ?? maxPerRun) });
-    process.stdout.write(`\nĐã xóa ${result.removed.length}: ${result.removed.join(', ') || '-'}\nBỏ qua ${result.refused.length}: ${result.refused.map(r => `${r.name} (${r.reason})`).join('; ') || '-'}\n`);
+    // Batches of at most 10, oldest first. Before each batch the machine must have no heavy job; if the
+    // plan no longer holds for a worktree (state changed), stop at once. A removal git refuses is noted
+    // and skipped, never forced.
+    const max = Math.min(Number(values('--max')[0] ?? maxPerRun), maxPerRun);
+    const free = () => spawnSync(process.execPath, [join(repo, 'scripts/collab-check.mjs'), '--busy'], { encoding: 'utf8' }).status === 0;
+    const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    const sizes = new Map(candidates.map(r => [r.name, r.sizeMb]));
+    let pending = candidates.sort((a, b) => a.lastTouch.localeCompare(b.lastTouch)), freed = 0, removedAll = 0;
+    const batchLimit = Number(values('--batches')[0] ?? 1);
+    for (let batch = 1; batch <= batchLimit && pending.length; batch += 1) {
+      for (let waited = 0; !free(); waited += 1) { if (waited >= 30) { process.stdout.write('Máy bận quá 30 phút: dừng.\n'); process.exit(3); } sleep(60000); }
+      const result = applyPlan(pending, { io, repo, ctx, max });
+      const mb = result.removed.reduce((sum, name) => sum + (sizes.get(name) ?? 0), 0);
+      freed += mb; removedAll += result.removed.length;
+      const changed = result.refused.filter(r => !/^git từ chối/.test(r.reason));
+      process.stdout.write(`Đợt ${batch}: xóa ${result.removed.length} (${(mb / 1024).toFixed(1)} GB); bỏ qua ${result.refused.length}${result.refused.length ? `: ${result.refused.map(r => `${r.name} (${r.reason})`).join('; ')}` : ''}\n`);
+      pending = pending.filter(r => !result.removed.includes(r.name) && !result.refused.some(x => x.name === r.name));
+      if (changed.length) { process.stdout.write('Có worktree đổi trạng thái giữa chừng: dừng.\n'); process.exit(4); }
+    }
+    process.stdout.write(`Tổng: xóa ${removedAll}, thu ${(freed / 1024).toFixed(1)} GB, còn ${pending.length} trong danh sách.\n`);
   } else process.stdout.write('\nChạy thử (dry run): chưa xóa gì.\n');
 }

@@ -2,7 +2,7 @@
 // or is in use. Every protection below is a way to lose a session's work if it breaks.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyPlan, maxPerRun, parseWorktrees, plan } from './collab-worktrees.mjs';
+import { applyPlan, maxPerRun, parseWorktrees, plan, regenerable } from './collab-worktrees.mjs';
 
 const ROOT = '/repo/.claude/worktrees';
 const NOW = Date.parse('2026-12-20T00:00:00Z');
@@ -17,6 +17,7 @@ const io = (worktrees, over = {}) => ({
   cwdPaths: () => [],
   openPrBranches: () => [],
   sizeKb: () => 1024,
+  unexpectedIgnored: () => [],
   nowMs: () => NOW,
   ...over,
 });
@@ -92,4 +93,19 @@ test('L118: the removal command never carries --force or -f, and branches are ne
   const code = readFileSync(new URL('./collab-worktrees.mjs', import.meta.url), 'utf8').split('\n').filter(line => !/^\s*\/\//.test(line)).join('\n');
   assert.match(code, /\['worktree', 'remove', path\]/);
   assert.doesNotMatch(code, /'--force'|'-f'|branch['"], ?['"]-[dD]/);
+});
+
+test('L118: an ignored file that is not regenerable output keeps the worktree; caches and installs do not', () => {
+  assert.match(verdict([wt('a')], { unexpectedIgnored: () => ['qa/personas/runs/x/transcript.jsonl'] }).a, /không phải đầu ra tạo lại được/);
+  for (const name of ['node_modules/', 'apps/web/node_modules/', 'apps/api/.venv/', 'apps/api/.pytest_cache/', 'apps/api/app/domains/x/__pycache__/', 'vendor/swisseph/build/', 'apps/web/dist/', 'apps/web/test-results/', 'apps/web/tsconfig.app.tsbuildinfo', '.claude/settings.local.json']) assert.ok(regenerable.test(name), name);
+  for (const name of ['qa/personas/runs/x/transcript.jsonl', '.env', 'notes.local.md', 'docs/reviews/x/shot.png']) assert.ok(!regenerable.test(name), name);
+});
+
+test('L118: apply goes oldest first', () => {
+  const list = [wt('new'), wt('old')];
+  const times = { new: OLD + 1000, old: OLD - 1000 };
+  const { ctx, rows } = plan({ io: io(list, { lastTouchMs: path => times[path.split('/').pop()] }), self: '/nowhere' });
+  const removed = [];
+  applyPlan(rows, { io: io(list), ctx, repo: '/repo', run: path => removed.push(path.split('/').pop()), max: 1 });
+  assert.deepEqual(removed, ['old']);
 });
