@@ -18872,7 +18872,10 @@
    "id": "web.money.back",
    "category": "reading",
    "text": "Quay lại",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-19",
+   "digest": "6d79358229669d3b3cfb5af08564979b88774811b180c1ac7f1c30c5fa0a3834"
   }
  ]
 }

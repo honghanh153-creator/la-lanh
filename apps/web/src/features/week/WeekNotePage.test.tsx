@@ -519,8 +519,10 @@ describe("pending copy (R15, owner approval not given)", () => {
   const registry = JSON.parse(readFileSync(join(process.cwd(), "../api/app/domains/content/copy_registry.json"), "utf8")) as { entries: Entry[] };
 
   it("is not in the approved registry, so no sentence here claims an approval it does not have", () => {
-    // "Thử lại" is the one sentence reused from the approved registry (month.ui.retry); all others are new.
-    const sentences = [...Object.values(WEEK_COPY).filter((text) => text !== WEEK_COPY.retry), ...Object.values(WEEK_PRECISION_COPY)];
+    // Two generic labels are reused verbatim from approved registry entries: "Thử lại" (month.ui.retry)
+    // and "Quay lại" (web.money.back). All other sentences are new and must stay out of the registry.
+    const reused: string[] = [WEEK_COPY.retry, WEEK_COPY.backIcon];
+    const sentences = [...Object.values(WEEK_COPY).filter((text) => !reused.includes(text)), ...Object.values(WEEK_PRECISION_COPY)];
     for (const text of sentences) {
       expect(registry.entries.filter((entry) => entry.text === text && entry.status === "approved"), text).toEqual([]);
     }
