@@ -1,0 +1,20 @@
+{
+ "id": "L116",
+ "title": "Phần giải thích của thẻ Daily không lặp trong 7 ngày: mỗi vấn đề có nhiều câu takeaway xoay theo lần xuất hiện, không chỉ một câu cố định",
+ "from": "Chấm người giả S1 (20.12.2026): 591/698 người thấy ít nhất hai ngày trùng đúng chữ giải thích, 305/305 người chỉ có ngày sinh. Mô phỏng 29 ngày: người chỉ có ngày sinh gặp 3 vấn đề, mỗi vấn đề một câu takeaway trong code, nên giải thích quay lại mỗi 3 ngày. Gốc: US-21 AC03 (#1256) chỉ phủ tiêu đề, cảnh và việc nhỏ, không phủ giải thích",
+ "who": "claude",
+ "due": "2026-12-23",
+ "status": "open",
+ "test": {
+  "file": "apps/api/tests/readings/test_takeaway_variants.py",
+  "name": "test_a_date_only_reader_never_reads_the_same_explanation_twice_in_7_days"
+ },
+ "caller": {
+  "file": "apps/api/app/domains/readings/daily_psychology.py",
+  "contains": "served_takeaway("
+ },
+ "progress": {
+  "done": "PR thêm 45 câu takeaway pending (15 vấn đề x 3), cơ chế xoay theo lần xuất hiện, và test chạy 29 ngày với ba người chỉ có ngày sinh (xanh khi duyệt, lượt đối chứng khi chưa duyệt vẫn lặp).",
+  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 45 câu (lô 08:00), và L4 đo lại tỉ lệ lặp giải thích ở lượt S2."
+ }
+}
