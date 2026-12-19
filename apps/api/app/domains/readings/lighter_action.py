@@ -229,7 +229,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
             ),
         ),
         "automatic-caretaking": (
-            ("01", "85480a3b2c77953b1b9903f3099c1c8d87f0a8bad680ebfe5ebe3002f41c3c6e", "boundary"),
+            ("01", "8314cdcdac76d1a8cd657a2421fac7364974f99a56370f070002b7e555100da8", "boundary"),
         ),
         "decision-fatigue": (
             (
@@ -258,7 +258,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
         "defend-old-choice": (
             (
                 "01",
-                "093acd193cbece456c33feea954d266773beca87d1848854b2d357b29c4b189d",
+                "ee29f913a97bc7c715c82cd19d11f1db5904deae794e10b8f736bebcf1d7bf79",
                 "study_work",
             ),
         ),
