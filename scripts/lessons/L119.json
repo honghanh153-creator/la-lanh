@@ -1,5 +1,5 @@
 {
- "id": "L116",
+ "id": "L119",
  "title": "Phần giải thích của thẻ Daily không lặp trong 7 ngày: mỗi vấn đề có nhiều câu takeaway xoay theo lần xuất hiện, không chỉ một câu cố định",
  "from": "Chấm người giả S1 (20.12.2026): 591/698 người thấy ít nhất hai ngày trùng đúng chữ giải thích, 305/305 người chỉ có ngày sinh. Mô phỏng 29 ngày: người chỉ có ngày sinh gặp 3 vấn đề, mỗi vấn đề một câu takeaway trong code, nên giải thích quay lại mỗi 3 ngày. Gốc: US-21 AC03 (#1256) chỉ phủ tiêu đề, cảnh và việc nhỏ, không phủ giải thích",
  "who": "claude",
