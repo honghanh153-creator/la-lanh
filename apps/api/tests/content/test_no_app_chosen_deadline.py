@@ -1,11 +1,12 @@
 """A small action never carries a deadline the app chose (lesson L113, R17).
 
 The persona judge flags "bị ép" when a small action holds a closed list of deadline phrases
-(``qa/personas/judge-rubric-app.md``, "Chữ chỉ hạn"): "trong hôm nay", "trước tối nay", "trước" plus an
-hour or a part of the day, "ngay bây giờ", "ngay lập tức", "ngay hôm nay", "ngay lúc này". At the S1
-measure (20.12.2026) six approved sentences with such a phrase flagged 61 of 688 simulated readers
-(8.9%, safe limit 3%); the copy review of week 1 had let them through. This test reads every action
-and lighter sentence in the registry, pending or approved, and goes red for any of the phrases.
+(``qa/personas/judge-rubric-app.md``, "Chữ chỉ hạn"): "trong hôm nay", "trước tối nay", "trước"
+plus an hour or a part of the day, "ngay bây giờ", "ngay lập tức", "ngay hôm nay", "ngay lúc này".
+At the S1 measure (20.12.2026) six approved sentences with such a phrase flagged 61 of 688
+simulated readers (8.9%, safe limit 3%); the copy review of week 1 had let them through. This test
+reads every action and lighter sentence in the registry, pending or approved, and goes red for any
+of the phrases.
 
 "Hôm nay", "tối nay" or "ngay" standing alone are not deadlines and stay allowed. Scene and headline
 cells describe a situation and are not read here. Synthetic data only; no personal data.
