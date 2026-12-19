@@ -55,6 +55,7 @@ from app.domains.readings.models import (
     ReadingPurpose,
     SemanticArena,
 )
+from app.domains.readings.takeaway_variants import served_takeaway
 
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
@@ -1517,7 +1518,18 @@ def apply_daily_psychology(
     # Limits (example scene, date-only reading) live in the evidence and the one
     # page disclaimer, never inside the main text.
     core_meaning = f"{personal_meaning} {issue.meaning}"
-    takeaway = issue.takeaway
+    # US-21 AC03 (extension): the takeaway takes turns per appearance, like headline and scene,
+    # so a date-only reader does not read the same explanation every third day.
+    takeaway = (
+        issue.takeaway
+        if variety is None
+        else served_takeaway(
+            variety.seed,
+            issue.key,
+            issue.takeaway,
+            variety.day_index if occurrence is None else occurrence,
+        )
+    )
     allowed_refs = {
         factor.id
         for factor in plan.factors

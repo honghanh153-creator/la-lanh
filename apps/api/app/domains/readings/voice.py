@@ -41,6 +41,7 @@ from app.domains.readings.models import (
     ReadingRevisionSource,
     SemanticArena,
 )
+from app.domains.readings.takeaway_variants import known_takeaways
 
 READING_VOICE_VERSION = "daily-roast-voice-v1"
 
@@ -665,7 +666,8 @@ class DailySections:
 
 def _thesis_matches(issue: DailyIssuePattern, thesis: str) -> bool:
     # Current theses end with the takeaway; saved v6 theses carry the meaning.
-    return f" {issue.takeaway} " in f" {thesis} " or f" {issue.meaning} " in f" {thesis} "
+    texts = (*known_takeaways(issue.key, issue.takeaway), issue.meaning)
+    return any(f" {text} " in f" {thesis} " for text in texts)
 
 
 def _resolve_issue(sections: DailySections) -> str | None:
@@ -696,10 +698,12 @@ def roast_daily_sections(sections: DailySections) -> DailySections:
 
     thesis = sections.thesis
     if _thesis_matches(issue, thesis):
-        if thesis.endswith(f" {issue.takeaway}"):
-            # The jab is Roast's insight sentence; keeping the direct takeaway
-            # after it would say the same thing twice.
-            thesis = thesis[: -len(issue.takeaway) - 1]
+        for takeaway in known_takeaways(issue.key, issue.takeaway):
+            if thesis.endswith(f" {takeaway}"):
+                # The jab is Roast's insight sentence; keeping the direct takeaway
+                # after it would say the same thing twice.
+                thesis = thesis[: -len(takeaway) - 1]
+                break
         if not gentle:
             for direct, roast in _PLACEMENT_ROAST.items():
                 # v7: the tendency is the whole remaining thesis; v6: it opens it.
