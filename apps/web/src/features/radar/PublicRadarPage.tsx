@@ -24,6 +24,8 @@ import { WithdrawSheet } from "./RadarReceivedPage";
 import { useRadarAcceptOutcome } from "./radarAcceptOutcome";
 import { adultBirthDate } from "./radarBirthDate";
 import { evictRadarReadings, isTerminalDenial } from "./radarReadingCache";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
 
 const RECIPIENT_KEYS: RadarInviteFirstSentence[] = ["recipient-heading", "recipient-body", "recipient-consent", "recipient-decline"];
 
@@ -79,6 +81,14 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   const [consented, setConsented] = useState(false);
   // Owner AR1 (21.11.2026): a separate box, unticked by default and ticked only by this person. No tick, nothing kept.
   const [keepWeekly, setKeepWeekly] = useState(false);
+  // US-28: Che nhanh empties the date typed here and the tick boxes.
+  useQuickHideClearer(() => {
+    setDay("");
+    setMonth("");
+    setYear("");
+    setConsented(false);
+    setKeepWeekly(false);
+  });
   const birthDate = adultBirthDate(day, month, year);
   const sentences = options.sentences;
   const weeklyOptIn = invite.weekly_offer === true && options.weekly === true ? options.weekly_sentences?.["recipient-optin"] : undefined;
@@ -96,6 +106,7 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   const invalid = refused && accept.error instanceof ApiProblem && accept.error.status === 422;
   return <main className="matching-page radar-public">
     <header className="matching-header"><BrandMark /><span className="matching-signal"><LockKey /> link riêng</span></header>
+    <QuickHideButton />
     <RadarFlowSteps current={2} />
     <section className="radar-public__signal"><span><Sparkle weight="fill" /></span><h1>{sentences["recipient-heading"]}</h1>{body ? <p>{body}</p> : null}</section>
     <form className="radar-public__card radar-one-field" onSubmit={(event) => { event.preventDefault(); if (birthDate && consented) accept.mutate(); }}>

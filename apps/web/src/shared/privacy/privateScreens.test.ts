@@ -58,9 +58,8 @@ describe("private screens list", () => {
     }
   });
 
-  it("keeps the unfinished list in view (empty means Che nhanh covers every screen)", () => {
+  it("has no screen left to wire (a new one starts as todo and must be finished)", () => {
     const todo = Object.entries(PRIVATE_SCREENS).filter(([, screen]) => screen.status === "todo").map(([path]) => path);
-    // Not a failure today: the list is the task list. It must only get shorter.
-    expect(todo.length).toBeLessThanOrEqual(6);
+    expect(todo).toEqual([]);
   });
 });

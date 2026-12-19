@@ -12,6 +12,8 @@ import { BirthDateEdit } from "./BirthDateEdit";
 import { isUnder18, validDate } from "./birthDateInput";
 import { OptionalBirthDetails } from "./OptionalBirthDetails";
 import { birthDetailsError, emptyBirthDetails, hasBirthDetails, type OptionalBirthInput } from "./optionalBirthInput";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
 
 export function BirthDatePage() {
   const [params] = useSearchParams();
@@ -34,6 +36,15 @@ function BirthDateOnboarding() {
   const [error, setError] = useState<string | null>(null);
   // Date validation errors sit under the date fields; submit errors stay above the primary action.
   const [errorAtField, setErrorAtField] = useState(false);
+  // US-28: Che nhanh empties what is typed here.
+  useQuickHideClearer(() => {
+    setDay("");
+    setMonth("");
+    setYear("");
+    setDetails({ ...emptyBirthDetails });
+    setError(null);
+    setErrorAtField(false);
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,6 +160,7 @@ function BirthDateOnboarding() {
 
   return (
     <SignalStationFrame act={1} actions={actions} loading={pending} titleId="birth-title">
+      <QuickHideButton />
       <h1 id="birth-title">Bạn sinh ngày nào?</h1>
       <p className="signal-station__lead">Chỉ cần ngày sinh để bắt đầu. Biết giờ và nơi sinh thì thêm luôn, chưa biết cứ để sau.</p>
       <form autoComplete="off" className="signal-date-form" id="birth-date-form" onSubmit={(event) => void submit(event)} noValidate>

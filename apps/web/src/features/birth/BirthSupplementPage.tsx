@@ -20,6 +20,8 @@ import { BirthTimeInput } from "../../shared/ui/BirthTimeInput";
 import { birthTimeWindows as windows } from "../../shared/ui/birthTimeOptions";
 import { RADAR_PENDING_REQUEST_KEY } from "../radar/radarOptions";
 import { clearRadarOwnerReturn, radarOwnerReturnPath, readRadarOwnerReturn } from "../radar/radarOwnerReturn";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
 
 function validTime(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -40,6 +42,19 @@ export function BirthSupplementPage() {
   const [consented, setConsented] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [awakenedNote, setAwakenedNote] = useState<DailyNote | null>(null);
+  // US-28: Che nhanh empties what is typed or chosen here, including the note shown after saving.
+  useQuickHideClearer(() => {
+    setStep("prompt");
+    setLearnMore(false);
+    setBirthTime("");
+    setPlaceQuery("");
+    setDebouncedPlaceQuery("");
+    setShowAllPlaces(false);
+    setSelectedPlace(null);
+    setConsented(false);
+    setError(null);
+    setAwakenedNote(null);
+  });
   const radarPending = Boolean(sessionStorage.getItem(RADAR_PENDING_REQUEST_KEY));
   const radarOwnerMode = readRadarOwnerReturn();
   const radarFlow = radarPending || radarOwnerMode !== null;
@@ -160,6 +175,7 @@ export function BirthSupplementPage() {
   return (
     <main className={`flow-page birth-supplement-page birth-supplement-page--${step}${step === "success" ? " uv-night-scene" : ""}`}>
       {step === "success" ? <NightSky moon planet orbits /> : null}
+      <QuickHideButton />
       <header className="flow-header uv-topbar">
         <button aria-label="Quay lại" className="icon-button uv-topbar__icon" onClick={() => void navigate(-1)} type="button"><ArrowLeft /></button>
         <span className="flow-header__step uv-topbar__title">{step === "prompt" ? "Mở thêm lớp" : "02 / 02"}</span>

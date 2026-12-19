@@ -14,12 +14,12 @@ export type PrivateScreen =
 
 export const PRIVATE_SCREENS: Record<string, PrivateScreen> = {
   "features/tarot/TarotPage.tsx": { status: "wired" },
-  "features/birth/BirthDatePage.tsx": { status: "todo", note: "ngày sinh của chính người dùng, đang gõ" },
-  "features/birth/BirthDateEdit.tsx": { status: "todo", note: "sửa ngày sinh" },
-  "features/birth/BirthSupplementPage.tsx": { status: "todo", note: "giờ và nơi sinh" },
-  "features/birth/OptionalBirthDetails.tsx": { status: "todo", note: "nơi sinh, nằm trong màn khai sinh" },
-  "features/radar/RadarStartPage.tsx": { status: "todo", note: "tên gọi và ngày sinh của người ấy" },
-  "features/radar/PublicRadarPage.tsx": { status: "todo", note: "ngày sinh của người nhận lời mời, nằm ngoài AppShell" },
+  "features/birth/BirthDatePage.tsx": { status: "wired" },
+  "features/birth/BirthDateEdit.tsx": { status: "wired" },
+  "features/birth/BirthSupplementPage.tsx": { status: "wired" },
+  "features/birth/OptionalBirthDetails.tsx": { status: "exempt", reason: "chỉ là một ô trong màn khai sinh; màn chứa nó (BirthDatePage) có nút và xóa luôn ô này" },
+  "features/radar/RadarStartPage.tsx": { status: "wired" },
+  "features/radar/PublicRadarPage.tsx": { status: "wired" },
   "features/studio/ContentStudioPage.tsx": { status: "exempt", reason: "công cụ nội bộ của người viết nội dung, không có dữ liệu người dùng" },
   "features/matching/MatchingPage.tsx": { status: "exempt", reason: "chưa có đường vào (US-14 Deferred), không nằm trong router" },
   "features/la-chung/InviteStartPage.tsx": { status: "exempt", reason: "La Chung đã ngừng, không nằm trong router (RetiredFeaturePage)" },

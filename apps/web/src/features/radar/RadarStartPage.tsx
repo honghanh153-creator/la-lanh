@@ -24,6 +24,8 @@ import { markRadarOwnerReturn } from "./radarOwnerReturn";
 import { RADAR_HISTORY_QUERY_KEY, useRadarOwnerBinding } from "./useRadarOwnerBinding";
 import { useRadarCreateKey, useRadarHistory } from "./useRadarHistory";
 import { useRadarOwnerPrecision } from "./useRadarOwnerPrecision";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
 
 export function RadarStartPage() {
   const navigate = useNavigate();
@@ -34,6 +36,12 @@ export function RadarStartPage() {
   const [voice, setVoice] = useState<RadarVoice>("straight_warm");
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // US-28: Che nhanh empties the name typed here and drops the share link shown on screen.
+  useQuickHideClearer(() => {
+    setLabel("");
+    setShareUrl(null);
+    setMessage(null);
+  });
   const activeOwnerEpoch = useRef<string | null>(null);
   const shareRequestSequence = useRef(0);
   const scrolledToHistory = useRef(false);
@@ -146,6 +154,7 @@ export function RadarStartPage() {
 
   return <main className="app-page matching-page radar-page radar-start">
     <header className="matching-header"><button aria-label="Quay lại" className="radar-back" onClick={() => void navigate(-1)} type="button"><ArrowLeft /></button><BrandMark /><span className="matching-signal"><HeartStraight weight="fill" /> lời mời riêng</span></header>
+    <QuickHideButton />
     <RadarFlowSteps current={2} />
     <section className="matching-hero matching-hero--compact"><p className="eyebrow">Hợp gu 1:1</p><h1>Bạn muốn mời ai?</h1><p>Chỉ nhập tên gọi để bạn dễ nhớ. Đừng nhập ngày sinh thay họ—link sẽ để chính họ tự quyết định.</p></section>
 

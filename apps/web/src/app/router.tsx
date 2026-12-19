@@ -43,6 +43,7 @@ import { WeekNotePage } from "../features/week/WeekNotePage";
 import { WelcomePage } from "../features/welcome/WelcomePage";
 import { TarotPage } from "../features/tarot/TarotPage";
 import { MonthAskPage } from "../features/month/MonthAskPage";
+import { QuickHideHost } from "../shared/privacy/QuickHideHost";
 import { QuickHideNeutralPage } from "../features/che/QuickHideNeutralPage";
 import { ContentStudioPage } from "../features/studio/ContentStudioPage";
 import { AppShell } from "./AppShell";
@@ -137,7 +138,7 @@ export const appRoutes: RouteObject[] = [
   },
   {
     path: "/radar/i/:token",
-    element: <PublicRadarPage />,
+    element: <><QuickHideHost /><PublicRadarPage /></>,
     errorElement: <RouteErrorPage />,
   },
   {

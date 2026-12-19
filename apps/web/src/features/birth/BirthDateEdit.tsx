@@ -11,6 +11,8 @@ import {
 } from "../../shared/storage/clearChartDerivedData";
 import { SignalStationFrame } from "../../shared/ui/SignalStationFrame";
 import { isUnder18, validDate } from "./birthDateInput";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
 
 type DateParts = { day: string; month: string; year: string };
 
@@ -98,6 +100,13 @@ export function BirthDateEdit() {
   const [stage, setStage] = useState<"edit" | "confirm">("edit");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ text: string; age?: boolean } | null>(null);
+  // US-28: Che nhanh empties what is typed here.
+  useQuickHideClearer(() => {
+    setValue(EMPTY);
+    setConfirm(EMPTY);
+    setStage("edit");
+    setError(null);
+  });
   const loaded = profile.data;
 
   useEffect(() => {
@@ -253,6 +262,7 @@ export function BirthDateEdit() {
 
   return (
     <SignalStationFrame act={1} actions={actions} loading={pending} titleId="birth-edit-title">
+      <QuickHideButton />
       <h1 id="birth-edit-title">Sửa ngày sinh</h1>
       <p className="signal-station__lead">Đổi ngày sinh sẽ tạo lại Lá của bạn. Giờ và nơi sinh được xoá; bạn có thể thêm lại sau.</p>
       {profile.isPending ? <p role="status">Đang tải ngày đã lưu…</p> : null}
