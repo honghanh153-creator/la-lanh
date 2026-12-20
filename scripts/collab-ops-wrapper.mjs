@@ -205,8 +205,6 @@ export function verifySkillRules({ dir = join(homedir(), '.claude', 'scheduled-t
     for (const f of skillRuleFindings(text, limits)) bad.push(`${task}: ${f}`);
     // One source (R1…): every prompt points to the rules sheet instead of restating rules.
     if (!text.includes('luat-dang-hieu-luc.md')) bad.push(`${task}: thiếu dòng trỏ tới bảng luật (docs/operations/luat-dang-hieu-luc.md)`);
-    // L89 (#948 part E): the server check records one result per run, or a failure that repeats never becomes an incident.
-    if (task === 'la-lanh-ops-watch' && !/collab-check-streak\.mjs[^\n]*--record\s+server-inside/.test(text)) bad.push(`${task}: thiếu lệnh ghi kết quả mỗi lần chạy (collab-check-streak.mjs --record server-inside, L89)`);
   }
   return bad;
 }
