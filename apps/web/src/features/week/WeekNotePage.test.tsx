@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiProblem, getWeekNote, type WeekNote } from "../../shared/api/client";
 import { clearChartDerivedData } from "../../shared/storage/clearChartDerivedData";
-import { WEEK_COPY, WEEK_PRECISION_COPY } from "./copy";
+import { WEEK_COPY, WEEK_COPY_IDS, WEEK_PRECISION_COPY, WEEK_PRECISION_COPY_IDS } from "./copy";
 import { WeekNoteEntry } from "./WeekNoteEntry";
 import { WeekNotePage } from "./WeekNotePage";
 import { currentWeekStart, formatWeekRange } from "./weekDates";
@@ -527,5 +527,29 @@ describe("pending copy (R15, owner approval not given)", () => {
       expect(registry.entries.filter((entry) => entry.text === text && entry.status === "approved"), text).toEqual([]);
     }
     expect(readFileSync(join(__dirname, "copy.ts"), "utf8")).toMatch(/PENDING copy/);
+  });
+
+  it("every new sentence is filed in the registry as web.week.* with this exact text, still pending", () => {
+    type Filed = { id: string; text: string; status: string };
+    const filed = new Map((registry as unknown as { entries: Filed[] }).entries.map((entry) => [entry.id, entry]));
+    const reused = new Set<string>(["retry", "backIcon"]);
+    for (const [key, id] of Object.entries(WEEK_COPY_IDS)) {
+      const entry = filed.get(id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.text, id).toBe(WEEK_COPY[key as keyof typeof WEEK_COPY]);
+      if (reused.has(key)) expect(entry?.status, id).toBe("approved");
+      else expect(entry?.status, id).toBe("pending");
+    }
+    for (const [precision, id] of Object.entries(WEEK_PRECISION_COPY_IDS)) {
+      const entry = filed.get(id);
+      expect(entry?.text, id).toBe(WEEK_PRECISION_COPY[precision as keyof typeof WEEK_PRECISION_COPY]);
+      expect(entry?.status, id).toBe("pending");
+    }
+    const ours = [...filed.keys()].filter((id) => id.startsWith("web.week.")).sort();
+    const known = [
+      ...Object.entries(WEEK_COPY_IDS).filter(([key]) => !reused.has(key)).map(([, id]) => id),
+      ...Object.values(WEEK_PRECISION_COPY_IDS),
+    ].sort();
+    expect(ours).toEqual(known);
   });
 });

@@ -26,6 +26,7 @@ from app.domains.astro.models import (
     TransitToNatalSnapshot,
     ZodiacSign,
 )
+from app.domains.readings import week_copy
 from app.domains.readings.week_note import (
     MAX_FACTORS,
     MIN_DAYS,
@@ -434,5 +435,5 @@ def test_the_fix_changed_the_rendered_week_so_its_versions_changed_and_replay_is
     again = _build(_chart(), sky)
     assert first == again
     assert first.versions.rules == "week-rules-v3+factor-planner-v3"
-    assert first.versions.content == "week-content-v1-pending"
+    assert first.versions.content == week_copy.content_version()
     assert first.versions.week_catalog == "week-catalog-v0-pending"
