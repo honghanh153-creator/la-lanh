@@ -63,6 +63,18 @@ test('L121: a branch or PR is matched to its line by name, then by issue number;
   assert.equal(problems(viaIssue)[0]?.task, 'line-L3');
 });
 
+test('L121: a line on hold is not reported until the hold ends, then it is reported again', () => {
+  const held = [{ ...lines[1], hold: { until: new Date(NOW + 60 * 60000).toISOString(), reason: 'chờ S2' } }, lines[0], lines[2]];
+  assert.equal(lineProblems({ nowMs: NOW, lines: held, read: stopped }).length, 0, 'hold still in force: quiet');
+  assert.equal(lineProblems({ nowMs: NOW + 61 * 60000, lines: held, read: stopped }).length, 1, 'hold over: reported again');
+  assert.equal(lineProblems({ nowMs: NOW, lines: [{ ...lines[0] }, { ...lines[1], hold: { until: 'khong-phai-ngay', reason: 'x' } }, lines[2]], read: stopped }).length, 1, 'an unreadable hold date holds nothing');
+  // The real file: L4 is held until after S2; a line taken over by another line is matched by name to the new one.
+  const real = readLines();
+  assert.equal(real.find(l => l.id === 'L4').hold.until, '2026-12-21T14:00:00+07:00');
+  assert.ok(real.every(l => !l.hold || (Number.isFinite(Date.parse(l.hold.until)) && l.hold.reason)), 'every hold has a valid date and a reason');
+  assert.equal(lineOf(real, { branch: 'agent/claude/693-learn-codex-prompt' }).id, 'L6', 'L3 work taken over by L6: its branch is now L6');
+});
+
 test('L121: LA_LANH_LINE_WATCH=off reads nothing; the line file is valid and has no shared issue', () => {
   process.env.LA_LANH_LINE_WATCH = 'off';
   try {

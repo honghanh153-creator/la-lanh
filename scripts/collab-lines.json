@@ -1,12 +1,12 @@
 {
-  "note": "Các line song song của làn kế hoạch 7 tuần (R7). Ai thêm hoặc đổi line trong kế hoạch ngày phải đổi file này. `branches`: biểu thức khớp tên nhánh sau `agent/claude/`. `issues`: số issue của line, dùng khi tên nhánh không khớp (khớp tên nhánh bắt đầu bằng số issue, hoặc PR nhắc #số). Không ghi issue dùng chung giữa hai line.",
+  "note": "Các line song song của làn kế hoạch 7 tuần (R7). Ai thêm hoặc đổi line trong kế hoạch ngày phải đổi file này. `branches`: biểu thức khớp tên nhánh sau `agent/claude/`. `issues`: số issue của line, dùng khi tên nhánh không khớp (khớp tên nhánh bắt đầu bằng số issue, hoặc PR nhắc #số). Không ghi issue dùng chung giữa hai line. `hold`: {until, reason} giữ có chủ ý một nhánh chưa mở PR; còn hạn thì không báo, hết hạn thì báo lại. Khi một line được giao cho line khác, thêm biểu thức nhánh vào line nhận (nhánh khớp tên thắng khớp issue).",
   "lines": [
     { "id": "L1", "thread": "note-tuan", "branches": ["^l1-", "note-tuan"], "issues": [1113, 1114, 1115] },
     { "id": "L2", "thread": "khong-gio-sinh", "branches": ["^l2-", "khong-gio"], "issues": [1116, 1117, 1152] },
     { "id": "L3", "thread": "nguoi-di-lam", "branches": ["^l3-", "nguoi-di-lam"], "issues": [1118, 1119, 693] },
-    { "id": "L4", "thread": "do-nghiem-thu", "branches": ["^l4-", "nghiem-thu"], "issues": [1120, 1123, 708, 702, 713, 689, 692] },
+    { "id": "L4", "thread": "do-nghiem-thu", "branches": ["^l4-", "nghiem-thu"], "issues": [1120, 1123, 708, 702, 713, 689, 692], "hold": { "until": "2026-12-21T14:00:00+07:00", "reason": "chờ S2" } },
     { "id": "L5", "thread": "ganh-hom-nay", "branches": ["^l5-", "ganh-hom-nay", "ba-lo"], "issues": [1276] },
-    { "id": "L6", "thread": "trang-chu-gon", "branches": ["^l6-", "trang-chu", "home-slots"], "issues": [1277] },
+    { "id": "L6", "thread": "trang-chu-gon", "branches": ["^l6-", "trang-chu", "home-slots", "^693-"], "issues": [1277] },
     { "id": "L7", "thread": "la-chon-goc", "branches": ["^l7-", "la-chon-goc"], "issues": [709, 711, 712, 935, 1121, 1275] },
     { "id": "L8", "thread": "chip-tuan-2", "branches": ["^l8-", "chip-tuan"], "issues": [706, 707, 1122, 703, 704] },
     { "id": "L9", "thread": "quy-trinh", "branches": ["^l9-", "^1264-", "^1270-", "^1294-", "coordinator-silence", "worktree-dryrun", "line-watch"], "issues": [1264, 1270, 1294, 1295, 1300] }

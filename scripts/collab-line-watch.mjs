@@ -3,6 +3,7 @@
 // so no message reached them and the next piece of work stopped. Two lines were lost until a person
 // noticed. This watches for the sign of it, without AI and without touching the app:
 //
+//   (a line may carry `hold: {until, reason}` in collab-lines.json: on purpose, no report until then)
 //   a line had a PR merged at least `minutes` ago (and not longer than `maxHours` ago), it has no
 //   open PR, and a branch that belongs to it is on the remote with commits integration does not have.
 //
@@ -55,6 +56,8 @@ export function lineProblems({ nowMs = Date.now(), lines = readLines(), read = r
   const out = [];
   for (const line of lines) {
     if (openBy.get(line.id).length) continue;
+    // A deliberate hold (`hold.until`, ISO time) keeps the line quiet; once it has passed the line is reported again.
+    if (line.hold && nowMs < Date.parse(line.hold.until)) continue;
     const last = mergedBy.get(line.id).filter(pr => pr.mergedAt).sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt))[0];
     if (!last) continue;
     const age = nowMs - Date.parse(last.mergedAt);
