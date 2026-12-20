@@ -110,4 +110,4 @@ Nhánh này đã gộp `collab/integration` `a2b3b835` và đọc lại các AC 
 | #1292 | 6 câu chữ thẻ chọn góc vào sổ ở `pending` (#1275) | **#1275: 0/12 thành 1/12** (AC-LC-10, kèm lưu ý chưa có chỗ gọi) |
 | #1296 | Viết lại 5 câu roast của tiêu đề "mệt" (liên quan #701, #1120) | Không đổi AC nào: PR tự ghi không đóng AC; 5 câu còn `pending` |
 
-Kết quả: **89/181 AC (49%)**, 72/153 (47%) khi bỏ issue hub. Số issue đủ để đóng vẫn **6** (#693, #694, #704, #709, #711, #1116), cộng #1213 và #674 đã có comment bằng chứng riêng ngoài bảng, và #1113, #1114 sau PR #1289. Chưa PR nào trong 5 PR nội dung/kế hoạch đang mở (#1280, #1287, #1289, #1299, #1303) được gộp, nên không AC nào khác tăng.
+Kết quả: **89/181 AC (49%)**, 72/153 (47%) khi bỏ issue hub. Số issue đủ để đóng vẫn **6** (#693, #694, #704, #709, #711, #1116), cộng #1213 và #674 đã có comment bằng chứng riêng ngoài bảng, và #1113, #1114 sau PR #1289. Chưa PR kế hoạch nào đang mở (#1280, #1283, #1287, #1289, #1299, #1303) được gộp, nên không AC nào khác tăng.
