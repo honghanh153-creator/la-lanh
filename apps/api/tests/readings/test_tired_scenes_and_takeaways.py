@@ -145,9 +145,10 @@ def test_an_approved_takeaway_rewrite_takes_its_turn_without_moving_the_others(
     monkeypatch.setattr(
         "app.domains.readings.takeaway_variants.approved_copy", lambda i: approved.get(i)
     )
-    # Only number 01 is approved: its turn shows the rewrite, the others keep the code sentence.
+    # Only number 01 is approved: the code sentence is never served, a pending number gives its
+    # turn to the rewrite.
     served = {served_takeaway(f"seed-{n}", key, code, step) for n in range(12) for step in range(4)}
-    assert served == {code, REGISTRY[rewrite_id].text}
+    assert served == {REGISTRY[rewrite_id].text}
     # With all four numbers approved the tired code sentence is never served.
     approved.update({takeaway_id(key, n): REGISTRY[takeaway_id(key, n)].text for n in (2, 3, 4)})
     served = {served_takeaway(f"seed-{n}", key, code, step) for n in range(12) for step in range(4)}

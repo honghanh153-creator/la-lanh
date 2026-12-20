@@ -37,12 +37,19 @@ def served_takeaway(seed: str, issue_key: str, code_takeaway: str, step: int) ->
     """The takeaway for appearance number ``step`` of ``issue_key``; the code one if unapproved."""
 
     slot = cycle_order(seed, f"takeaway:{issue_key}", 0, TAKEAWAY_COUNT)[step % TAKEAWAY_COUNT]
+    base = _code_or_its_rewrite(issue_key, code_takeaway)
     if slot == 0:
-        if not asserts_tiredness(code_takeaway):
-            return code_takeaway
-        rewrite = approved_copy(takeaway_id(issue_key, 1))
-        return code_takeaway if rewrite is None or asserts_tiredness(rewrite) else rewrite
-    return approved_copy(takeaway_id(issue_key, slot + 1)) or code_takeaway
+        return base
+    return approved_copy(takeaway_id(issue_key, slot + 1)) or base
+
+
+def _code_or_its_rewrite(issue_key: str, code_takeaway: str) -> str:
+    """The code takeaway, or its approved rewrite when the code one says the reader is tired."""
+
+    if not asserts_tiredness(code_takeaway):
+        return code_takeaway
+    rewrite = approved_copy(takeaway_id(issue_key, 1))
+    return code_takeaway if rewrite is None or asserts_tiredness(rewrite) else rewrite
 
 
 def known_takeaways(issue_key: str, code_takeaway: str) -> tuple[str, ...]:
