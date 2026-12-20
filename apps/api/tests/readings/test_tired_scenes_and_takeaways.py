@@ -135,13 +135,19 @@ def test_an_approved_takeaway_rewrite_takes_its_turn_without_moving_the_others(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     key, code = "decision-fatigue", _TIRED_TAKEAWAYS["decision-fatigue"]
-    approved = {takeaway_id(key, 1): REGISTRY[takeaway_id(key, 1)].text}
+    rewrite_id = takeaway_id(key, 1)
+    approved = {rewrite_id: REGISTRY[rewrite_id].text}
     monkeypatch.setattr(
         "app.domains.readings.takeaway_variants.approved_copy", lambda i: approved.get(i)
     )
+    # Only number 01 is approved: its turn shows the rewrite, the others keep the code sentence.
+    served = {served_takeaway(f"seed-{n}", key, code, step) for n in range(12) for step in range(4)}
+    assert served == {code, REGISTRY[rewrite_id].text}
+    # With all four numbers approved the tired code sentence is never served.
+    approved.update({takeaway_id(key, n): REGISTRY[takeaway_id(key, n)].text for n in (2, 3, 4)})
     served = {served_takeaway(f"seed-{n}", key, code, step) for n in range(12) for step in range(4)}
     assert code not in served
-    assert REGISTRY[takeaway_id(key, 1)].text in served
+    assert len(served) == 4
 
 
 def test_the_pool_keeps_the_scenes_it_needs() -> None:
