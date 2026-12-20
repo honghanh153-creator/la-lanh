@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
+import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
 
 const lines = [
   { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
@@ -112,7 +112,7 @@ test('L121: LA_LANH_LINE_WATCH=off reads nothing; the line file is valid and has
     for (const n of l.issues) assert.ok(Number.isInteger(n) && n > 0);
   }
   assert.equal(lineOf(real, { branch: 'agent/claude/l8-tired-rewrites' }).id, 'L8', 'the real file matches a real branch');
-  assert.deepEqual(readLines(() => 'not json'), [], 'an unreadable file reports nothing');
+  assert.throws(() => readLines(() => 'not json'), 'an unreadable file is an error, not an empty list');
 });
 
 test('L121: the channel line is sent by the watchdog, so it never counts as a head line', () => {
@@ -174,4 +174,31 @@ test('L121: a PR whose newest verdict at its current head is REQUEST_CHANGES is 
   const unknown = [];
   assert.deepEqual(fixStallProblems({ nowMs: NOW, lines, unknown, read: { fixPrs: () => [], verdictPrs: () => { throw new Error('gh down'); } } }), []);
   assert.deepEqual(unknown, ['sua-']);
+});
+
+test('L121 unknown: a failed comparison or an unreadable lines file is "unknown", never "all well"; a needs-owner PR is no stall by either path', () => {
+  // The comparison of the only branch failed: not reported, but the watchdog is told the reading is unknown.
+  const unknown = [];
+  assert.deepEqual(lineProblems({ nowMs: NOW, lines, read: remote({ ...stoppedData, ahead: { 'agent/claude/l3-nguoi-di-lam-2': null } }), unknown }), []);
+  assert.deepEqual(unknown, ['line-']);
+  // Another branch of the line that is clearly ahead still reports, so a failed one does not hide it.
+  const two = [];
+  const found = lineProblems({ nowMs: NOW, lines, read: remote({ ...stoppedData, branches: ['agent/claude/l3-a', 'agent/claude/l3-b'], ahead: { 'agent/claude/l3-a': null, 'agent/claude/l3-b': 2 } }), unknown: two });
+  assert.equal(found.length, 1);
+  assert.deepEqual(two, []);
+  // An unreadable lines file, for either watch.
+  const file = join(mkdtempSync(join(tmpdir(), 'line-watch-')), 'lines.json');
+  writeFileSync(file, '{ not json');
+  const old = process.env.LA_LANH_LINES_FILE;
+  process.env.LA_LANH_LINES_FILE = file;
+  try {
+    const result = lineWatchCheck({ nowMs: NOW, read: stopped });
+    assert.deepEqual(result.problems, [], 'nothing is reported on a guess');
+    assert.deepEqual(result.unknown, ['line-'], 'and the line alerts are held');
+  } finally { if (old === undefined) delete process.env.LA_LANH_LINES_FILE; else process.env.LA_LANH_LINES_FILE = old; }
+  // needs-owner on the label path: a PR held for the owner is not waiting for a line.
+  const labelled = { number: 1308, headRefName: 'agent/claude/l9-x', title: '', body: '', labeledAtMs: NOW - 3 * 3600000, lastCommitMs: 0, lastBodyEditMs: 0 };
+  const stalled = labels => fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => [{ ...labelled, labels }], verdictPrs: () => [] } });
+  assert.equal(stalled(['st: cần sửa']).length, 1);
+  assert.equal(stalled(['st: cần sửa', 'needs-owner']).length, 0);
 });

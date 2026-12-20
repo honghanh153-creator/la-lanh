@@ -19,7 +19,8 @@ import { clean, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
 export const lineWatch = { minutes: 60, maxHours: 72, fixLabel: 'st: cần sửa', fixMinutes: 30 };
 const here = dirname(fileURLToPath(import.meta.url));
 export const linesPath = () => process.env.LA_LANH_LINES_FILE || join(here, 'collab-lines.json');
-export const readLines = (read = () => readFileSync(linesPath(), 'utf8')) => { try { return JSON.parse(read()).lines ?? []; } catch { return []; } };
+// Throws when the file cannot be read or parsed: the callers turn that into "unknown", never into "no lines".
+export const readLines = (read = () => readFileSync(linesPath(), 'utf8')) => JSON.parse(read()).lines ?? [];
 
 const stripPrefix = branch => String(branch ?? '').replace(/^agent\/(claude|codex)\//, '');
 const mentions = (text, issue) => new RegExp(`(^|[^\\w/])#${issue}(?!\\d)`).test(String(text ?? ''));
@@ -40,12 +41,12 @@ export const readers = {
   open: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', 'number,headRefName,title,body'])),
   branches: () => run(['api', '--paginate', `repos/${repo}/git/matching-refs/heads/agent/`, '--jq', '.[].ref']).split('\n').map(s => s.replace(/^refs\/heads\//, '').trim()).filter(Boolean),
   // PRs that carry the "needs a fix" label now, each with when the label was put on and the time of the last commit and the last body edit.
-  fixPrs: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--label', lineWatch.fixLabel, '--limit', '50', '--json', 'number,headRefName,title,body'])).map(pr => {
+  fixPrs: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--label', lineWatch.fixLabel, '--limit', '50', '--json', 'number,headRefName,title,body,labels'])).map(pr => {
     const [owner, name] = repo.split('/');
     const query = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){commits(last:1){nodes{commit{committedDate}}} userContentEdits(first:1){nodes{createdAt}} timelineItems(last:50,itemTypes:[LABELED_EVENT]){nodes{... on LabeledEvent{createdAt label{name}}}}}}}';
     const node = JSON.parse(run(['api', 'graphql', '-f', `query=${query}`, '-f', `o=${owner}`, '-f', `r=${name}`, '-F', `n=${pr.number}`])).data.repository.pullRequest;
     const labeled = node.timelineItems.nodes.filter(e => e.label?.name === lineWatch.fixLabel).map(e => Date.parse(e.createdAt)).sort((a, b) => b - a)[0];
-    return { ...pr, labeledAtMs: labeled ?? null, lastCommitMs: Date.parse(node.commits.nodes[0]?.commit?.committedDate) || 0, lastBodyEditMs: Date.parse(node.userContentEdits.nodes[0]?.createdAt) || 0 };
+    return { ...pr, labels: (pr.labels ?? []).map(l => l.name ?? l), labeledAtMs: labeled ?? null, lastCommitMs: Date.parse(node.commits.nodes[0]?.commit?.committedDate) || 0, lastBodyEditMs: Date.parse(node.userContentEdits.nodes[0]?.createdAt) || 0 };
   }),
   // Open, non-draft PRs with what the fix watch needs without the label: the first line and time of the last comments
   // (only the owner's own account counts), the last commit and the last body edit. One call per PR, bodies cut to a line.
@@ -65,8 +66,12 @@ export const readers = {
  */
 // `unknown` (optional array) receives the task prefix of a reading that failed: a failed read is not "all well",
 // so the watchdog keeps an alert that is open for it instead of closing it.
-export function lineProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.minutes, maxHours = lineWatch.maxHours, unknown = [] } = {}) {
-  if (process.env.LA_LANH_LINE_WATCH === 'off' || !lines.length) return [];
+export function lineProblems({ nowMs = Date.now(), lines: given, read = readers, minutes = lineWatch.minutes, maxHours = lineWatch.maxHours, unknown = [] } = {}) {
+  if (process.env.LA_LANH_LINE_WATCH === 'off') return [];
+  // An unreadable lines file is not "no lines": an alert that is open must stay open (Codex r1 on #1328).
+  let lines;
+  try { lines = given ?? readLines(); } catch { unknown.push('line-'); return []; }
+  if (!lines.length) return [];
   let merged; let open; let branches;
   try { merged = read.merged(); open = read.open(); branches = read.branches(); } catch { unknown.push('line-'); return []; }
   const own = prs => { const m = new Map(lines.map(line => [line.id, []])); for (const pr of prs) { const line = lineOf(lines, { branch: pr.headRefName, text: `${pr.title}\n${pr.body}` }); if (line) m.get(line.id).push(pr); } return m; };
@@ -81,8 +86,11 @@ export function lineProblems({ nowMs = Date.now(), lines = readLines(), read = r
     if (!last) continue;
     const age = nowMs - Date.parse(last.mergedAt);
     if (!(age >= minutes * 60000 && age <= maxHours * 3600000)) continue;
-    const next = branches.filter(b => lineOf(lines, { branch: b })?.id === line.id).find(b => { const n = read.ahead(b); return n != null && n > 0; });
-    if (!next) continue;
+    // A comparison that failed (null) is unknown, not "nothing ahead": if no other branch of the line is ahead,
+    // the line is neither reported nor cleared, and the watchdog keeps an alert that is already open.
+    let unread = false;
+    const next = branches.filter(b => lineOf(lines, { branch: b })?.id === line.id).find(b => { const n = read.ahead(b); if (n == null || Number.isNaN(n)) unread = true; return n != null && n > 0; });
+    if (!next) { if (unread && !unknown.includes('line-')) unknown.push('line-'); continue; }
     const at = vnNow(new Date(Date.parse(last.mergedAt)));
     const since = `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
     out.push({
@@ -129,12 +137,18 @@ const howLong = minutes => (minutes >= 120 ? `${Math.floor(minutes / 60)} giờ`
  * says (`pendingFix`; that clock starts at the comment). One alert per PR, the comment first. The episode is that
  * start time, so a new round starts a new alert. The message names the line when it can be found.
  */
-export function fixStallProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.fixMinutes, unknown = [] } = {}) {
+export function fixStallProblems({ nowMs = Date.now(), lines: given, read = readers, minutes = lineWatch.fixMinutes, unknown = [] } = {}) {
   if (process.env.LA_LANH_LINE_WATCH === 'off') return [];
+  // Lines are only used to name the line in the message; a file that cannot be read leaves "chưa rõ line".
+  let lines;
+  try { lines = given ?? readLines(); } catch { lines = []; }
   let labelled; let verdicts;
   try { labelled = read.fixPrs(); verdicts = read.verdictPrs ? read.verdictPrs() : []; } catch { unknown.push('sua-'); return []; }
   const found = new Map();
+  // A PR held for the owner is not waiting for a line, by either way of seeing it (Codex r1 on #1328).
+  const heldForOwner = pr => (pr.labels ?? []).includes('needs-owner');
   for (const pr of labelled) {
+    if (heldForOwner(pr)) continue;
     if (!pr.labeledAtMs || pr.lastCommitMs > pr.labeledAtMs || pr.lastBodyEditMs > pr.labeledAtMs) continue;
     found.set(pr.number, { pr, sinceMs: pr.labeledAtMs, episode: `label:${pr.labeledAtMs}`, what: `có nhãn "${lineWatch.fixLabel}"` });
   }

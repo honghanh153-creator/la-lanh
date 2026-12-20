@@ -616,3 +616,32 @@ test('L121: a stopped line and a stalled fix open one alert each and one channel
   watch({ nowMs: t0 + 33.5 * H, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: () => [], lines: bad, postChannel: () => {} });
   assert.equal(resolved.length, 1, 'a provider that threw does not close the issue');
 });
+
+// Codex r1 on #1328: a comparison or a lines file that cannot be read used to look like "no stalled line", and the
+// watchdog closed an alert that was still true. This runs the real line watch (not a fixed reading) through the watchdog.
+test('L121: an open line alert survives a failed branch comparison and an unreadable lines file; a good reading closes it', async () => {
+  const { lineWatchCheck } = await import('./collab-line-watch.mjs');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-15T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const at = t0 + 31 * H;
+  const lines = [{ id: 'L3', thread: 'x', branches: ['^l3-'], issues: [] }];
+  const remote = ahead => ({ merged: () => [{ number: 1298, headRefName: 'agent/claude/l3-a', title: '', body: '', mergedAt: new Date(at - 90 * 60000).toISOString() }], open: () => [], branches: () => ['agent/claude/l3-b'], fixPrs: () => [], verdictPrs: () => [], ahead: () => ahead });
+  const alerts = [], resolved = [];
+  const run = (nowMs, options) => { const previous = process.env.LA_LANH_LINE_WATCH; delete process.env.LA_LANH_LINE_WATCH; try { return watch({ nowMs, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: () => [], lines: () => lineWatchCheck({ nowMs, ...options }), postChannel: () => {} }); } finally { if (previous !== undefined) process.env.LA_LANH_LINE_WATCH = previous; } };
+  assert.deepEqual(run(at, { lines, read: remote(2) }).alerted, ['line-L3']);
+  // The comparison fails: the line is still stalled as far as anyone knows, so the alert stays open.
+  run(at + 600000, { lines, read: remote(null) });
+  assert.equal(resolved.length, 0, 'a failed comparison does not close the alert');
+  // The lines file cannot be read.
+  const file = join(mkdtempSync(join(tmpdir(), 'line-watch-')), 'lines.json');
+  writeFileSync(file, '{ not json');
+  process.env.LA_LANH_LINES_FILE = file;
+  try { run(at + 1200000, { read: remote(2) }); } finally { delete process.env.LA_LANH_LINES_FILE; }
+  assert.equal(resolved.length, 0, 'an unreadable lines file does not close the alert');
+  // A clean reading: the branch is merged (nothing ahead). Now the issue closes.
+  run(at + 1800000, { lines, read: remote(0) });
+  assert.equal(resolved.length, 1);
+});
