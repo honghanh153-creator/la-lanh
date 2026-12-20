@@ -11507,6 +11507,18 @@
    "digest": "d68b618bc9b4151e4a143268c9991b6f46c3cf83ef6163951690a0bcbf09a7f3"
   },
   {
+   "id": "privacy.situation-chip-device-memory",
+   "category": "privacy",
+   "text": "Lá nhớ lựa chọn trong mục Mình đang… ngay trên máy này, để lần sau bạn không phải chọn lại. Lựa chọn đó không gửi đi đâu. Bạn bấm Bỏ chọn là xoá ngay; xoá lịch sử, xoá hồ sơ hay đăng xuất cũng xoá nó.",
+   "status": "pending"
+  },
+  {
+   "id": "privacy.situation-chip-notice",
+   "category": "privacy",
+   "text": "Lá nhớ lựa chọn này trên máy bạn. Bấm Bỏ chọn là xoá.",
+   "status": "pending"
+  },
+  {
    "id": "lighter.action.01",
    "category": "reading",
    "text": "Uống một cốc nước rồi ngồi yên hai phút.",
@@ -15922,7 +15934,7 @@
   {
    "id": "web.chip.situation.in_school",
    "category": "reading",
-   "text": "Đang đi học",
+   "text": "Đang là học sinh, sinh viên",
    "status": "pending"
   },
   {
@@ -16003,13 +16015,13 @@
   {
    "id": "lighter.alone.avoid-small-conflict.01",
    "category": "reading",
-   "text": "Viết ra giấy phần việc bạn không nhận được, giữ cho riêng mình.",
+   "text": "Viết ra giấy một việc bạn chưa muốn nhận thêm, giữ cho riêng mình.",
    "status": "pending"
   },
   {
    "id": "lighter.alone.defend-old-choice.01",
    "category": "reading",
-   "text": "Ghi ra giấy kết quả cách cũ đang cho bạn trong tuần này.",
+   "text": "Ghi ra giấy một điều cách làm cũ đã giúp bạn trong tuần này.",
    "status": "pending"
   },
   {
@@ -16042,7 +16054,7 @@
   {
    "id": "lighter.alone.specific-feedback.01",
    "category": "reading",
-   "text": "Chọn một đoạn trong bản nháp mà bạn thấy chưa ổn nhất rồi đánh dấu lại.",
+   "text": "Chọn một đoạn trong bản nháp bạn còn phân vân nhất rồi đánh dấu lại.",
    "status": "pending"
   },
   {
@@ -16201,7 +16213,7 @@
   {
    "id": "daily.bundle.perfect-before-start.14.headline",
    "category": "reading",
-   "text": "Khi bản nháp bài nhóm đủ ý mà chưa gửi.",
+   "text": "Khi bạn chưa gửi bản nháp bài nhóm dù đã đủ ý.",
    "status": "pending"
   },
   {
@@ -16855,7 +16867,7 @@
   {
    "id": "daily.bundle.too-many-open-loops.14.headline",
    "category": "reading",
-   "text": "Khi bài tập dở nhiều trước tuần thi.",
+   "text": "Khi gần tuần thi mà bạn còn nhiều bài chưa xong.",
    "status": "pending"
   },
   {

@@ -90,10 +90,10 @@ ALONE_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("01", "8f582e7c45a2211ad4a8b5c020eab19784625ea8a8bd3f99401e12943278b24a", "study_work"),
     ),
     "avoid-small-conflict": (
-        ("01", "500583084c05c2855ec01718571ee5d5f2031ac0a7f3acf159810899075312bd", "boundary"),
+        ("01", "462a39ca678c098af401de49fff80e0a4bbafb550fd840e42edd1b6d3067f30a", "boundary"),
     ),
     "defend-old-choice": (
-        ("01", "1678a99680a88421cb18f2eb6ce5c54a67170e3dd36a14c039234e2f26acd17f", "study_work"),
+        ("01", "a4e8a1b49b3b7cc659c8b3e0c1a256e37685175c027cebda94299dc64398cfdc", "study_work"),
     ),
     "capacity-before-agreement": (
         ("01", "6ed1d6bfac641c32aec0ae8d60a9b5a816689221cb99ba1b9b19960cc3f1a8f9", "boundary"),
@@ -105,7 +105,7 @@ ALONE_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("01", "e19001333d230b50a6a2ad89dc17a62adeab0e7c3b66877d540ecef1f34f339b", "connection"),
     ),
     "specific-feedback": (
-        ("01", "b333f1c4057c7b6b9e20e59d82ef55b4d91fb9e2b249837d7af44afd8501f82b", "study_work"),
+        ("01", "087736a13b85b189d13adf2eaedbd2f4cc3534d1d964b8f0b3ff6949ad22ed5e", "study_work"),
     ),
     "name-the-need": (
         ("01", "f9b9c8408e34e0e18552c2e1c572e1498cda865bbfa09690bcb4552eda458c36", "connection"),

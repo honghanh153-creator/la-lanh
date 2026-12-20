@@ -8,14 +8,14 @@ Nhãn đề xuất cho lựa chọn mới (mã `in_school`):
 
 | ID | Nhãn |
 |---|---|
-| `web.chip.situation.in_school` | Đang đi học |
+| `web.chip.situation.in_school` | Đang là học sinh, sinh viên |
 
 Hai chuyện đề xuất (cùng dạng với 2 chuyện của mỗi lựa chọn khác):
 
 | ID bộ | Tình huống | Tiêu đề | Cảnh | Việc làm (nhóm hình) |
 |---|---|---|---|---|
-| `daily.bundle.too-many-open-loops.14` | bài dồn trước tuần thi | Khi bài tập dở nhiều trước tuần thi. | Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước. | Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau. (study_work) |
-| `daily.bundle.perfect-before-start.14` | bản nháp bài nhóm gần hạn | Khi bản nháp bài nhóm đủ ý mà chưa gửi. | Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày. | Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần. (connection) |
+| `daily.bundle.too-many-open-loops.14` | bài dồn trước tuần thi | Khi gần tuần thi mà bạn còn nhiều bài chưa xong. | Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước. | Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau. (study_work) |
+| `daily.bundle.perfect-before-start.14` | bản nháp bài nhóm gần hạn | Khi bạn chưa gửi bản nháp bài nhóm dù đã đủ ý. | Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày. | Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần. (connection) |
 
 ## Khi duyệt và nhập kho
 
