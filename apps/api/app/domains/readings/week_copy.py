@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from hashlib import sha256
 
 from app.domains.content import copy_approval
-from app.domains.content.copy_approval import REGISTRY_PATH
+from app.domains.content.copy_approval import REGISTRY_PATH, copy_digest
 
 WEEK_PREFIX = "week."
 CONTENT_VERSION_PENDING = "week-content-v1-pending"
@@ -61,13 +61,13 @@ def approved_week_lines() -> Mapping[str, str]:
 
 def content_version(lines: Mapping[str, str] | None = None) -> str:
     """The content version of the week: pending while no registry sentence is served, otherwise
-    named after the exact approved set, so a replay never mixes two sets of sentences."""
+    named after the exact approved set, so a replay never mixes two sets of sentences.
 
-    served = _approved_with_digest() if lines is None else None
-    if served is not None:
-        pairs = sorted((key, digest) for key, (_, digest) in served.items())
-    else:
-        pairs = sorted((key, sha256(text.encode()).hexdigest()) for key, text in lines.items())  # type: ignore[union-attr]
+    Pass the lines a week was built from: the version is then derived from those very sentences,
+    never from a second read of the registry that an edit may have changed in between."""
+
+    served = approved_week_lines() if lines is None else lines
+    pairs = sorted((key, copy_digest(text)) for key, text in served.items())
     if not pairs:
         return CONTENT_VERSION_PENDING
     pin = sha256("\x1f".join(f"{key}={digest}" for key, digest in pairs).encode()).hexdigest()[:10]

@@ -171,17 +171,38 @@ def test_week_sentences_follow_the_owners_copy_rules() -> None:
 _OUTCOME_FORECAST = re.compile(
     r"đền đáp|cơ hội|đi êm|\bêm\b|suôn sẻ|thuận lợi|may mắn|hay được|được người|trôi chảy"
     r"|hay trôi|trôi hơn|thoải mái hơn|hay thấy thoải mái|hơn bạn nghĩ|việc nặng|hay thấy chật"
-    r"|\bchật\b|dễ hơn|tốt hơn|thành công|kết quả",
+    r"|\bchật\b|dễ hơn|tốt hơn|thành công|kết quả"
+    r"|bị nhắc|có thêm|thêm chỗ|chỗ để thử|mọi chuyện|nhẹ hơn|nhìn thẳng được|có sức|mềm hơn bạn"
+    r"|bạn mềm hơn|bạn nhìn",
     re.IGNORECASE,
 )
 
 
 def test_no_week_sentence_forecasts_an_outcome_without_a_future_marker() -> None:
+    # This is a keyword net over phrases seen in two review rounds. It does not prove that the
+    # whole set meets AC-W22: a forecast worded in a new way passes it. The set is therefore read
+    # line by line by the reviewer before any sentence is approved (see copy-pending.md).
     problems = [
         f"{key}: {m.group(0)}"
         for key, entry in _registry_week().items()
         if (m := _OUTCOME_FORECAST.search(entry.text))
     ]
+    assert problems == []
+
+
+_READER_FIRST = re.compile(r"^(Tuần này|Cả tuần) hợp\b|\bbạn\b|\bmình\b")
+
+
+def test_the_first_sentence_is_about_the_reader_not_about_events_or_other_people() -> None:
+    # Round 2 of the review of #1303 found "một chỗ nhạy cũ hay bị nhắc tới" and "có thêm chỗ để
+    # thử": subjects that are things happening to the reader. Every contact sentence either says
+    # what the week is good for ("Tuần này hợp …") or has the reader ("bạn", "mình") as its subject.
+    problems = []
+    for key, entry in _registry_week().items():
+        if key.startswith(("week.transit.", "week.sky.")):
+            first = entry.text.split(". ")[0]
+            if not _READER_FIRST.search(first):
+                problems.append(f"{key}: {first}")
     assert problems == []
 
 
@@ -192,6 +213,8 @@ def test_the_forecast_rule_catches_the_lines_the_review_named() -> None:
         "Tuần này có cơ hội, cũng có việc cần cân nhắc.",
         "Tuần này làm chắc từng bước hay được đền đáp.",
         "Tuần này có việc nặng, nên chọn trước cái cần làm.",
+        "Tuần này một chỗ nhạy cũ hay bị nhắc tới.",
+        "Tuần này có thêm chỗ để thử một việc mới.",
     ):
         assert _OUTCOME_FORECAST.search(text), text
 
@@ -455,3 +478,25 @@ def test_no_two_week_entries_share_a_sentence() -> None:
     # The same sentence may only repeat across neutral tones on purpose; flag every repeat.
     repeats = {t for t in texts if texts.count(t) > 1}
     assert repeats == set(), sorted(repeats)[:3]
+
+
+def test_an_update_during_the_build_cannot_pair_old_text_with_a_new_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # AC-W06: the registry changes between two reads while one week is built. The text and the
+    # content version of that week must come from the same read.
+    before = {key: entry.text for key, entry in _registry_week().items()}
+    after = {**before, "week.summary.exact": "Bản đọc này đã đổi chữ giữa chừng."}
+    reads = iter([before])
+
+    def reader() -> dict[str, tuple[str, str]]:
+        texts = next(reads, after)
+        return {key: (text, copy_digest(text)) for key, text in texts.items()}
+
+    monkeypatch.setattr(week_copy, "_approved_with_digest", reader)
+    sky = _constant_sky(("saturn", "square", "sun"))
+    note = _week_for(OWNER, date(2026, 12, 14), sky)
+    assert note.content is not None
+    assert note.content.summary == before["week.summary.exact"]
+    assert note.versions.content == week_copy.content_version(before)
+    assert note.versions.content != week_copy.content_version(after)

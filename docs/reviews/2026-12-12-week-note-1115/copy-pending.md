@@ -4,6 +4,8 @@ Mọi câu dưới đây là bản nháp, **chưa ai duyệt**. Từ 20.12 mỗi
 
 Ba câu mức chắc (`web.week.precision.*`) nhắc "giờ sinh" vì AC-W16..18 của US-26 đòi nói rõ bản đọc dựa trên gì; Codex cân nhắc khi duyệt. Các câu nội dung tuần do API trả về (`week.*`, 99 câu) nằm cùng registry, cũng `pending`.
 
+Giới hạn của việc kiểm chữ (ghi thật): test bằng từ khoá và test "câu đầu nói về người đọc" chỉ bắt các cách nói đã gặp ở hai vòng review. Chúng không chứng minh cả bộ 99 câu đạt AC-W22; một câu dự đoán viết theo cách mới vẫn lọt. Vì vậy người duyệt phải đọc từng câu trước khi duyệt, không chỉ dựa vào test.
+
 Plan so sánh các phương án (chỗ để chữ, cách đọc registry, giọng câu): https://github.com/honghanh153-creator/la-lanh/issues/1114#issuecomment-7892603460.
 
 Viết theo R15: đời thường, ngắn, không câu thơ, không giải thích nguyên nhân kỹ thuật. Việc nhập kho registry và duyệt do Codex làm (không thuộc phạm vi #1115).
