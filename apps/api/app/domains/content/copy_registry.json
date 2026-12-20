@@ -18836,6 +18836,12 @@
    "status": "pending"
   },
   {
+   "id": "daily-note.fallback.no-window-stable-factor",
+   "category": "reading",
+   "text": "Hôm nay Lá chưa chọn được bài theo lá số của bạn, nên chọn một chủ đề khác để bạn đọc.",
+   "status": "pending"
+  },
+  {
    "id": "web.insights.precision-reason.not-exact",
    "category": "reading",
    "text": "Chưa có giờ sinh chính xác nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
