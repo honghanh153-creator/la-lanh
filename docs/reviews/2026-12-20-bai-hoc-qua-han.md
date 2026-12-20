@@ -32,7 +32,7 @@ Mọi test dưới đây đã chạy hôm nay trên đầu nhánh: bốn file `c
 - Phần 1 (một kiểm tra hỏng lặp lại mở đúng một sự cố ở lần thứ 3, đóng khi đạt lại): đã có từ #954 trong `collab-check-streak.mjs`, 7 test trong `collab:test`, gồm đúng ca 26.11 (sáu lần bị chặn liền).
 - Phần 2 (ops-watch phải ghi kết quả mỗi lần chạy): chỗ gọi nằm trong lời nhắc của tác vụ hẹn giờ (ngoài repo). Lời nhắc hiện đã có lệnh `collab-check-streak.mjs --record server-inside` và file trạng thái trên máy cho thấy 10 lần ghi gần nhất, lần cuối "ok" lúc 10:28 ngày 20.12. Nhưng không có kiểm bằng máy nào giữ cho lệnh đó ở lại: ai sửa lời nhắc thì lỗi 26.11 quay lại im lặng.
 - Làm hôm nay: `verifySkillRules` (tick chạy mỗi 10 phút, đưa vào bảng buổi sáng) báo `la-lanh-ops-watch: thiếu lệnh ghi kết quả mỗi lần chạy` khi lời nhắc mất lệnh đó. Test mới đỏ khi bỏ điều kiện (thử: đổi tên tác vụ trong điều kiện thì test đỏ, đặt lại thì xanh) và xanh trên lời nhắc thật hôm nay (không báo gì).
-- `closedBy` của L89 là PR này; tick đóng bài sau khi PR merge với Codex APPROVE ở đúng head.
+- `closedBy` của L89 là PR này (#1315); tick đóng bài sau khi PR merge với Codex APPROVE ở đúng head.
 
 ## Chưa làm, còn lại
 

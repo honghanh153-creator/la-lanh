@@ -4,7 +4,7 @@
  "from": "#948 phần E: kiểm tra trong server bị chặn 6 lần liền ngày 26.11 mà không có sự cố nào",
  "who": "claude",
  "due": "2026-11-29",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-ops-wrapper.test.mjs",
   "name": "L89: the ops-watch prompt must record the inside-server result every run, or the tick names it"
@@ -12,5 +12,8 @@
  "caller": {
   "file": "scripts/collab-ops-wrapper.mjs",
   "contains": "collab-check-streak\\.mjs[^\\n]*--record\\s+server-inside"
+ },
+ "closedBy": {
+  "pr": 1315
  }
 }
