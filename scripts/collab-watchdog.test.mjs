@@ -486,3 +486,95 @@ test('L118: too many worktrees, low free memory, a huge git or fseventsd each op
     assert.ok(machineLimits.worktrees < 198 && machineLimits.processMB.git < 26000 && machineLimits.processMB.fseventsd < 25700, 'the limits catch the numbers of 20.12');
   } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
 });
+
+// L118 review fixes (Codex, 20.12.2026, PR #1308). The alert goes to a public issue, so a git command line
+// prints a name from a known list or "unknown": never a directory, an option value or any other word.
+test('L118: the git name in the public alert is on a known list; option values, paths with spaces and odd words print "unknown"', async () => {
+  const { gitSubcommand, knownGitCommands } = await import('./collab-watchdog.mjs');
+  assert.equal(gitSubcommand('/usr/bin/git log -p'), 'log');
+  assert.equal(gitSubcommand('/usr/bin/git -C /Users/x/repo status'), 'status');
+  assert.equal(gitSubcommand('/usr/bin/git --git-dir client-amber log'), 'log', 'the value of --git-dir is skipped, the command is the next word');
+  assert.equal(gitSubcommand('/usr/bin/git --git-dir=client-amber log'), 'log');
+  assert.equal(gitSubcommand('/usr/bin/git --git-dir client-amber'), 'unknown', 'a value is never taken for the command');
+  assert.equal(gitSubcommand('/usr/bin/git client-amber log'), 'unknown', 'a word not on the list is never printed');
+  assert.equal(gitSubcommand('/usr/bin/git -C /Users/x/Client Amber/repo log'), 'unknown', 'a -C path with a space leaves a tail that is not a command');
+  assert.equal(gitSubcommand('/usr/bin/git -c user.name=Client Amber log'), 'unknown', 'a -c value with a space leaves a tail that is not a command');
+  assert.equal(gitSubcommand('/usr/bin/git -c core.pager=less'), 'unknown');
+  assert.equal(gitSubcommand('git'), 'unknown');
+  for (const name of knownGitCommands) assert.match(name, /^[a-z][a-z-]*$/);
+  const { machineProblems } = await import('./collab-watchdog.mjs');
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const found = machineProblems({ worktrees: () => 1, free: () => 50, processes: () => [{ pid: 7, rssMB: 9000, args: '/usr/bin/git --git-dir client-amber log' }] });
+    assert.match(found[0].message, /lệnh con: log\./);
+    assert.ok(!/client-amber/.test(found[0].message));
+    const odd = machineProblems({ worktrees: () => 1, free: () => 50, processes: () => [{ pid: 7, rssMB: 9000, args: '/usr/bin/git -C /a/Client Amber/repo log' }] });
+    assert.match(odd[0].message, /lệnh con: unknown\./);
+    assert.ok(!/Client|Amber/.test(odd[0].message));
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});
+
+// A reading that fails (no permission, tool missing, file gone) is "unknown", not "back under the limit".
+test('L118: a failed reading after an alert opened keeps the alert open and the issue unresolved; a good reading under the limit then closes it', async () => {
+  const { machineCheck, coordinatorLogPath } = await import('./collab-watchdog.mjs');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-14T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const bad = { worktrees: () => 198, free: () => 3, processes: () => [{ pid: 9, rssMB: 29600, args: '/usr/bin/git log' }, { pid: 90, rssMB: 26300, args: '/usr/libexec/fseventsd' }] };
+    const failing = { worktrees: () => null, free: () => null, processes: () => null };
+    const good = { worktrees: () => 10, free: () => 50, processes: () => [] };
+    const alerts = [], resolved = [];
+    let probe = bad;
+    const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: ({ nowMs }) => machineCheck({ ...probe, nowMs }) });
+    assert.equal(run(t0 + 31 * H).alerted.length, 4);
+    probe = failing;
+    assert.deepEqual(run(t0 + 31.2 * H).alerted, [], 'no new alert for an unreadable machine');
+    run(t0 + 31.4 * H);
+    assert.equal(resolved.length, 0, 'unreadable is not recovered: the issue stays open');
+    probe = bad;
+    assert.deepEqual(run(t0 + 31.6 * H).alerted, [], 'the same problem seen again is still the same episode: no second alert');
+    probe = good;
+    run(t0 + 32 * H);
+    assert.equal(resolved.length, 1, 'a good reading under every limit closes it');
+    // The channel: an unreadable log after a silence alert is not a new head line.
+    const fs = await import('node:fs');
+    mkdirSync(join(process.env.LA_LANH_COLLAB_HOME, 'state'), { recursive: true });
+    fs.writeFileSync(coordinatorLogPath(), '2026-12-10T15:27:12+07:00 | codex-root -> coordinator-claude: ACK\n');
+    const runChannel = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: () => [] });
+    for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 100 * H);
+    assert.deepEqual(runChannel(t0 + 101 * H).alerted, ['dieu-phoi']);
+    rmSync(coordinatorLogPath());
+    runChannel(t0 + 101.5 * H);
+    assert.equal(resolved.length, 1, 'a log that cannot be read does not close the silence alert');
+    fs.writeFileSync(coordinatorLogPath(), '2026-12-10T15:27:12+07:00 | codex-root -> coordinator-claude: ACK\n2026-12-18T10:00:00+07:00 | coordinator-claude -> codex-root: tiếp quản\n');
+    runChannel(t0 + 102 * H);
+    assert.equal(resolved.length, 2, 'a new line from the head closes it');
+    rmSync(coordinatorLogPath());
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});
+
+// The episode key must not hold a date: at 00:00 Vietnam time the same unbroken problem would alert again.
+test('L118: an alert that is still over the limit stays one episode across midnight (23:55 to 00:05 Vietnam time, real clock passed to the probe)', async () => {
+  const { machineCheck } = await import('./collab-watchdog.mjs');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const before = ms('2026-12-19T16:55:00Z'); // 23:55 on 19.12 in Vietnam
+  const after = ms('2026-12-19T17:05:00Z'); // 00:05 on 20.12
+  assert.notEqual(new Date(before + 7 * H).getUTCDate(), new Date(after + 7 * H).getUTCDate(), 'the two times are on different Vietnam days');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', before);
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const bad = { worktrees: () => 100, free: () => 3, processes: () => [{ pid: 9, rssMB: 29600, args: '/usr/bin/git log' }, { pid: 90, rssMB: 26300, args: '/usr/libexec/fseventsd' }] };
+    const alerts = [], resolved = [];
+    // The probe gets the same nowMs the watch gets, so it is not frozen on one day.
+    const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: ({ nowMs }) => machineCheck({ ...bad, nowMs }) });
+    assert.deepEqual(run(before).alerted.sort(), ['may-bo-nho', 'may-fseventsd', 'may-git', 'may-worktree']);
+    assert.deepEqual(run(after).alerted, [], 'midnight does not start a second alert for a condition that never cleared');
+    assert.equal(alerts.length, 4);
+    assert.equal(resolved.length, 0);
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});

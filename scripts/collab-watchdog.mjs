@@ -87,33 +87,52 @@ const readFreePercent = () => {
     return m ? Number(m[1]) : null;
   } catch { return null; }
 };
-// The public alert names the git subcommand only: no paths, no arguments (the repository is public).
-const gitSubcommand = args => {
-  const words = String(args).split(/\s+/).slice(1);
+// The public alert names a git subcommand from this list only: no paths, no option values, no other word
+// of the command line (the repository is public). Anything else, or anything ambiguous, prints "unknown".
+export const knownGitCommands = new Set(['add', 'am', 'apply', 'archive', 'bisect', 'blame', 'branch', 'bundle', 'cat-file', 'checkout', 'cherry-pick', 'clean', 'clone',
+  'commit', 'commit-graph', 'config', 'count-objects', 'credential', 'describe', 'diff', 'diff-tree', 'fetch', 'for-each-ref', 'format-patch', 'fsck', 'gc', 'grep',
+  'hash-object', 'index-pack', 'init', 'log', 'ls-files', 'ls-remote', 'ls-tree', 'maintenance', 'merge', 'merge-base', 'mv', 'name-rev', 'notes', 'pack-objects',
+  'pack-refs', 'prune', 'pull', 'push', 'read-tree', 'rebase', 'receive-pack', 'reflog', 'remote', 'repack', 'reset', 'restore', 'rev-list', 'rev-parse', 'revert',
+  'rm', 'shortlog', 'show', 'show-ref', 'sparse-checkout', 'stash', 'status', 'submodule', 'switch', 'symbolic-ref', 'tag', 'unpack-objects', 'update-index',
+  'update-ref', 'upload-pack', 'worktree', 'write-tree']);
+// Global options that take their value as the next word. A value with spaces leaves its tail as the next word,
+// which is not on the list and so prints "unknown"; a value that equals a command name prints only that name.
+const gitValueOptions = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--super-prefix', '--config-env', '--attr-source']);
+export const gitSubcommand = args => {
+  const words = String(args).split(/\s+/).slice(1).filter(Boolean);
   for (let i = 0; i < words.length; i += 1) {
-    if (words[i] === '-C' || words[i] === '-c') { i += 1; continue; }
-    if (!words[i].startsWith('-')) return /^[a-z][a-z-]{1,24}$/.test(words[i]) ? words[i] : 'lệnh không rõ';
+    if (gitValueOptions.has(words[i])) { i += 1; continue; }
+    if (words[i].startsWith('-')) continue; // --opt=value, --no-pager and the like
+    return knownGitCommands.has(words[i]) ? words[i] : 'unknown';
   }
-  return 'lệnh không rõ';
+  return 'unknown';
 };
-// Each problem is one watched thing: `episode` ends when the condition ends, so the next one alerts again.
-export function machineProblems({ worktrees = readWorktreeCount, processes = readProcesses, free = readFreePercent, nowMs = Date.now(), limits = machineLimits } = {}) {
+// Each problem is one watched thing: `episode` ends only when the condition ends (a fixed key, never a date,
+// so it does not change at midnight), and the next time it is over the limit alerts again.
+// A reading that failed is not a recovery: machineCheck lists those tasks in `unknown` so the watch keeps the
+// alert that is open for them (a failed read is not "back under the limit").
+export function machineCheck({ worktrees = readWorktreeCount, processes = readProcesses, free = readFreePercent, limits = machineLimits } = {}) {
   const out = [];
+  const unknown = [];
   // Rollback and test switch: LA_LANH_MACHINE_WATCH=off reads nothing from the machine.
-  if (process.env.LA_LANH_MACHINE_WATCH === 'off') return out;
-  const day = vnNow(new Date(nowMs)).date;
+  if (process.env.LA_LANH_MACHINE_WATCH === 'off') return { problems: out, unknown };
   const count = worktrees();
-  if (count != null && count > limits.worktrees) out.push({ task: 'may-worktree', episode: `over:${day}`, message: `${machineLabels['may-worktree']}: ${count} worktree (ngưỡng ${limits.worktrees}). Mỗi worktree kèm node_modules; số lớn làm fseventsd và dịch vụ đồng bộ phình bộ nhớ.` });
+  if (count == null) unknown.push('may-worktree');
+  if (count != null && count > limits.worktrees) out.push({ task: 'may-worktree', episode: 'over', message: `${machineLabels['may-worktree']}: ${count} worktree (ngưỡng ${limits.worktrees}). Mỗi worktree kèm node_modules; số lớn làm fseventsd và dịch vụ đồng bộ phình bộ nhớ.` });
   const percent = free();
-  if (percent != null && percent < limits.freePercentMin) out.push({ task: 'may-bo-nho', episode: `low:${day}`, message: `${machineLabels['may-bo-nho']}: còn ${percent}% (ngưỡng ${limits.freePercentMin}%). Máy 16 GB đã sập vì hết bộ nhớ lúc 03:39 ngày 20.12.` });
-  const procs = processes() ?? [];
+  if (percent == null) unknown.push('may-bo-nho');
+  if (percent != null && percent < limits.freePercentMin) out.push({ task: 'may-bo-nho', episode: 'low', message: `${machineLabels['may-bo-nho']}: còn ${percent}% (ngưỡng ${limits.freePercentMin}%). Máy 16 GB đã sập vì hết bộ nhớ lúc 03:39 ngày 20.12.` });
+  const read = processes();
+  if (read == null) unknown.push('may-git', 'may-fseventsd');
+  const procs = read ?? [];
   const big = name => procs.filter(proc => basename(proc.args.split(/\s+/)[0]) === name && proc.rssMB > limits.processMB[name]).sort((a, b) => b.rssMB - a.rssMB)[0];
   const git = big('git');
   if (git) out.push({ task: 'may-git', episode: `pid:${git.pid}`, message: `${machineLabels['may-git']}: pid ${git.pid} dùng ${(git.rssMB / 1024).toFixed(1)} GB (ngưỡng ${(limits.processMB.git / 1024).toFixed(0)} GB), lệnh con: ${gitSubcommand(git.args)}.` });
   const fsev = big('fseventsd');
-  if (fsev) out.push({ task: 'may-fseventsd', episode: `over:${day}`, message: `${machineLabels['may-fseventsd']}: ${(fsev.rssMB / 1024).toFixed(1)} GB (ngưỡng ${(limits.processMB.fseventsd / 1024).toFixed(0)} GB). Ngày 13.12 là 8,8 GB, ngày 20.12 là 25,7 GB.` });
-  return out;
+  if (fsev) out.push({ task: 'may-fseventsd', episode: 'over', message: `${machineLabels['may-fseventsd']}: ${(fsev.rssMB / 1024).toFixed(1)} GB (ngưỡng ${(limits.processMB.fseventsd / 1024).toFixed(0)} GB). Ngày 13.12 là 8,8 GB, ngày 20.12 là 25,7 GB.` });
+  return { problems: out, unknown };
 }
+export const machineProblems = options => machineCheck(options).problems;
 
 const beatsDir = () => join(stateDir, 'beats');
 const beatPath = task => join(beatsDir(), `${task}.json`);
@@ -198,7 +217,7 @@ const osNotify = text => execFileSync('/usr/bin/osascript', ['-e', `display noti
 // S8 part 2 (retro 08.11, K35): every task shares one ops-alert issue, so it is resolved only when
 // a task whose alert reached GitHub has a new done beat AND no task is stale or has a queued alert
 // this tick. One task recovering while another still stalls keeps the issue open.
-export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify, resolve = () => {}, machine = machineProblems } = {}) {
+export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify, resolve = () => {}, machine = machineCheck } = {}) {
   const beats = readBeats(nowMs);
   const stale = staleTasks(beats, nowMs);
   const stuck = markStuck(beats, nowMs);
@@ -212,11 +231,18 @@ export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify,
       message: `${coordinatorChannel.label}: đầu điều phối không có dòng mới quá 24 giờ (dòng cuối của đầu điều phối: ${last}). Các phiên khác vẫn có thể ghi vào kênh; việc nằm chờ ở đó không ai đọc.` });
   }
   // L118: machine problems are watched the same way; an episode ends when the condition ends.
-  const problems = Object.fromEntries(machine({ nowMs }).map(p => [p.task, p]));
+  // The provider returns {problems, unknown}; a plain list of problems means every reading succeeded.
+  const reading = machine({ nowMs });
+  const machineList = Array.isArray(reading) ? reading : reading.problems;
+  const unreadable = new Set([...(Array.isArray(reading) ? [] : reading.unknown ?? []), ...(channel === null ? [coordinatorChannel.task] : [])]);
+  const problems = Object.fromEntries(machineList.map(p => [p.task, p]));
   for (const p of Object.values(problems)) stale.push({ task: p.task, label: machineLabels[p.task], lastDoneAt: null, stuckSince: null, message: p.message });
   const episode = task => (task === coordinatorChannel.task ? String(channel?.lastMs ?? 'none') : problems[task] ? problems[task].episode : machineLabels[task] ? 'none' : beats[task]?.doneAt ?? 'none');
   const recovered = [];
+  // A reading that failed is "unknown", not "recovered": the open alert and its marker stay as they are.
+  const held = [];
   for (const task of Object.keys(sent)) {
+    if (unreadable.has(task) && !problems[task]) { held.push(task); continue; }
     if (sent[task]?.episode === episode(task)) continue;
     if (sent[task]?.alert) recovered.push(task);
     delete sent[task];
@@ -241,7 +267,7 @@ export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify,
   const queued = deliverPendingAlerts({ alert });
   let resolved = [];
   if (recovered.length) {
-    if (!stale.length && !queued.sent && !queued.left) {
+    if (!stale.length && !queued.sent && !queued.left && !held.length) {
       const labels = recovered.map(task => watched[task]?.label ?? machineLabels[task] ?? coordinatorChannel.label).join(', ');
       try { resolve(`${labels}: đã chạy xong lại lúc ${hhmm(nowMs)}, không còn tác vụ hẹn giờ nào bị treo, kênh điều phối đã có dòng mới và máy không còn vượt ngưỡng.`); resolved = recovered; } catch {}
     }
