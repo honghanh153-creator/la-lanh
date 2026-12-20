@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+// L116: the default source is CI now. These tests drive the local flow (pnpm check on this machine) on purpose.
+process.env.LA_LANH_CHECK_SOURCE = 'local';
 // Incident 18.11.2026: a merge reservation written by one tick test must not steer the next.
 test.beforeEach(async () => (await import('./collab-reservation.mjs'))._resetReservation());
 

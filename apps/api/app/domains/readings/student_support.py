@@ -78,7 +78,7 @@ ALONE_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("01", "06239c79c84bc6dc3072a4790c215a9c0726ca51e3390aaa285a91fb907f2dd1", "study_work"),
     ),
     "automatic-caretaking": (
-        ("01", "284a5c83aee9a0908b5fac58459ba4324fc339f5fd9880ac2015d2c6c6c76359", "boundary"),
+        ("01", "3326087632b4cb02aac8b042c3215a0ecaf10227b59008fb6aabc5195009cc6d", "boundary"),
     ),
     "decision-fatigue": (
         ("01", "ca74b54d666e41af2023693f3bebb2d9abd9274ad6af15f8be30be11a1867a1d", "study_work"),
