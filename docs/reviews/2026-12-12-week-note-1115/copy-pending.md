@@ -1,6 +1,8 @@
 # #1115 Note Tuần (web): chữ mới đang chờ duyệt (PENDING)
 
-Mọi câu dưới đây là bản nháp, **chưa ai duyệt**. Không có câu nào trong `copy_registry.json` và không câu nào được đánh dấu đã duyệt. Nguồn trong code: `apps/web/src/features/week/copy.ts` (đầu file ghi "PENDING copy"). Test `WeekNotePage.test.tsx` kiểm các câu này **không** nằm trong registry ở trạng thái đã duyệt (trừ "Thử lại", câu đã duyệt sẵn ở `month.ui.retry`).
+Mọi câu dưới đây là bản nháp, **chưa ai duyệt**. Từ 20.12 mỗi câu đã có trong `copy_registry.json` dưới id `web.week.*` với trạng thái `pending` (nhãn "Quay lại" và "Thử lại" dùng lại câu đã duyệt `web.money.back` và `month.ui.retry`). Nguồn trong code: `apps/web/src/features/week/copy.ts` (đầu file ghi "PENDING copy", kèm bảng id). Test `WeekNotePage.test.tsx` kiểm từng câu có đúng id, đúng chữ, vẫn `pending` trong registry.
+
+Ba câu mức chắc (`web.week.precision.*`) nhắc "giờ sinh" vì AC-W16..18 của US-26 đòi nói rõ bản đọc dựa trên gì; Codex cân nhắc khi duyệt. Các câu nội dung tuần do API trả về (`week.*`, 99 câu) nằm cùng registry, cũng `pending`.
 
 Viết theo R15: đời thường, ngắn, không câu thơ, không giải thích nguyên nhân kỹ thuật. Việc nhập kho registry và duyệt do Codex làm (không thuộc phạm vi #1115).
 

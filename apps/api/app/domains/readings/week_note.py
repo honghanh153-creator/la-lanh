@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import hmac
 from asyncio import to_thread
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
@@ -38,6 +38,7 @@ from app.domains.astro.models import (
     TransitToNatalSnapshot,
 )
 from app.domains.birth.models import BirthSnapshotRecord
+from app.domains.readings import week_copy
 from app.domains.readings.application import DAILY_OBSERVED_HOUR_UTC, MVP_TIMEZONE
 from app.domains.readings.date_only_sky import local_day_sky_contacts
 from app.domains.readings.knowledge import ASPECTS as ASPECT_MEANINGS
@@ -183,7 +184,7 @@ def current_versions(
         rules=f"{WEEK_RULES_VERSION}+{planner_rules_of(precision)}",
         knowledge=INTERPRETATION_KNOWLEDGE_VERSION,
         renderer=DETERMINISTIC_RENDERER_VERSION,
-        content=WEEK_CONTENT_VERSION,
+        content=week_copy.content_version(),
         week_catalog=week_catalog,
         transit=TRANSIT_ORB_VERSION,
     )
@@ -387,7 +388,37 @@ def _label(body: str) -> str | None:
         return None
 
 
-def _claim_for(factor: WeekFactor) -> WeekClaim | None:
+def _registry_claim(factor: WeekFactor, lines: Mapping[str, str]) -> WeekClaim | None:
+    """The approved registry sentence(s) for this factor, or None while any is not approved."""
+
+    parts = factor.ref.split(":")
+    tone = factor.tone.value
+    if factor.kind is FactorKind.TRANSIT and len(parts) == 4:
+        first_id, second_id = week_copy.transit_ids(parts[1], tone, parts[3])
+        first, second = lines.get(first_id), lines.get(second_id)
+        if first is None or second is None:
+            return None
+        return WeekClaim(factor_ref=factor.ref, text=f"{first} {second}")
+    if factor.kind is FactorKind.NATAL_STABLE and len(parts) == 3:
+        text = lines.get(week_copy.stable_id(parts[1]))
+    elif factor.kind is FactorKind.SKY and len(parts) == 4:
+        text = lines.get(week_copy.sky_id(parts[1], tone))
+    else:
+        return None
+    return WeekClaim(factor_ref=factor.ref, text=text) if text else None
+
+
+def _claim_for(factor: WeekFactor, lines: Mapping[str, str] | None = None) -> WeekClaim | None:
+    """The approved registry sentence when there is one, else a pending placeholder sentence
+    built from the existing knowledge tables only. ``lines`` is the approved registry set; None
+    means "none approved" here, so a caller that does not pass it keeps the placeholder."""
+
+    if lines and (claim := _registry_claim(factor, lines)) is not None:
+        return claim
+    return _placeholder_claim(factor)
+
+
+def _placeholder_claim(factor: WeekFactor) -> WeekClaim | None:
     """A pending placeholder sentence built from the existing knowledge tables only."""
 
     parts = factor.ref.split(":")
@@ -416,17 +447,43 @@ def _claim_for(factor: WeekFactor) -> WeekClaim | None:
     return WeekClaim(factor_ref=factor.ref, text=text)
 
 
-def render(factors: tuple[WeekFactor, ...]) -> WeekContent | None:
-    """Placeholder renderer. Every claim carries a factor; no factor, no sentence."""
+def _headline_group(factors: tuple[WeekFactor, ...]) -> str:
+    """easy / tense / mixed from the contact tones; steady when the week names only placements."""
 
-    claims = tuple(claim for factor in factors if (claim := _claim_for(factor)) is not None)
+    if all(factor.kind is FactorKind.NATAL_STABLE for factor in factors):
+        return "steady"
+    tones = {factor.tone for factor in factors}
+    if Tone.EASY in tones and Tone.TENSE not in tones:
+        return "easy"
+    if Tone.TENSE in tones and Tone.EASY not in tones:
+        return "tense"
+    return "mixed"
+
+
+def render(
+    factors: tuple[WeekFactor, ...],
+    lines: Mapping[str, str] | None = None,
+    variant: int = 0,
+) -> WeekContent | None:
+    """Every claim carries a factor; no factor, no sentence. Registry sentences are used where
+    Codex has approved them; the rest keep the placeholder frames (``lines`` None or empty)."""
+
+    approved = lines or {}
+    claims = tuple(
+        claim for factor in factors if (claim := _claim_for(factor, approved)) is not None
+    )
     if not claims:
         return None
-    return WeekContent(
-        headline="Hướng cho tuần này",
-        summary="Bản đọc tuần này dựa trên các yếu tố bền cả tuần trong lá số của bạn.",
-        claims=claims,
-    )
+    headline = "Hướng cho tuần này"
+    summary = "Bản đọc tuần này dựa trên các yếu tố bền cả tuần trong lá số của bạn."
+    if approved:
+        options = week_copy.headline_ids(approved, _headline_group(factors))
+        if options:
+            headline = approved[options[variant % len(options)]]
+        served_summary = approved.get(week_copy.summary_id(factors[0].precision.value))
+        if served_summary:
+            summary = served_summary
+    return WeekContent(headline=headline, summary=summary, claims=claims)
 
 
 def build_week(
@@ -443,17 +500,20 @@ def build_week(
     """Pure and synchronous: the whole Note Tuần from its identity tuple (contract §3.1)."""
 
     start = week_start_of(local_date)
+    lines = week_copy.approved_week_lines()
     # A factor with no sentence is dropped BEFORE the cut to MAX_FACTORS, so it never takes the
     # place of a lower-ranked factor that can be stated (week-rules-v2).
     candidates = tuple(
         factor
         for factor in durable_factors(result, start, sky, date_only_sky_from=date_only_sky_from)
-        if _claim_for(factor) is not None
+        if _claim_for(factor, lines) is not None
     )
-    selected = select_factors(
-        candidates, week_seed(variety_key, owner_scope, catalog_version), start
-    )
-    content = render(selected)
+    seed = week_seed(variety_key, owner_scope, catalog_version)
+    selected = select_factors(candidates, seed, start)
+    # Which of the approved headlines this week uses: fixed by the seed and the week, so a replay
+    # is the same and two weeks of one reader differ.
+    variant = int(sha256(f"{seed}\x1f{week_index(start)}\x1fheadline".encode()).hexdigest()[:8], 16)
+    content = render(selected, lines, variant)
     # Every selected factor has a sentence now; this keeps "no claim, no factor listed" explicit.
     shown = tuple(
         f for f in selected if content and any(c.factor_ref == f.ref for c in content.claims)
