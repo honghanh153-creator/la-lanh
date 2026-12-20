@@ -1,0 +1,20 @@
+{
+ "id": "L122",
+ "title": "Tác vụ hẹn giờ từ chối chạy quá 2 đêm liền (codex-doi-soat ghi 'chưa chạy model' mỗi đêm) hoặc không ghi dòng nào quá 2 ngày thì tick mở một ops-alert, một lần mỗi đợt, đóng khi tác vụ chạy lại; chữ alert không có đường dẫn hay nội dung phiếu",
+ "from": "Phiếu thanh tra Anti 12:57 ngày 20.12.2026: com.lalanh.codex-doi-soat (launchd 22:15) từ chối chạy 15 đêm liền từ 05.12 vì thiếu approved.json v2 (phiếu Codex phải ký, chưa từng có); không ai nhìn thấy cho tới khi thanh tra đọc file kết quả",
+ "who": "claude",
+ "due": "2026-12-23",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-task-out-watch.test.mjs",
+  "name": "L122: more than two nights of the same refusal is a problem; two nights is not"
+ },
+ "caller": {
+  "file": "scripts/collab-tick.mjs",
+  "contains": "outWatch({ alert: text => opsAlert(gh, text, outSubject)"
+ },
+ "progress": {
+  "done": "scripts/collab-task-out-watch.mjs đọc file kết quả của tác vụ (chỉ đọc), đếm số đêm liền 'chưa chạy model' tính từ dòng cuối (dòng khác loại cắt chuỗi), và đếm tác vụ không ghi dòng nào quá 2 ngày; tick gọi outWatch trong bước watchdog (một alert mỗi đợt, đóng khi chạy lại) và đưa một dòng vào bảng buổi sáng. Thử trên log thật 05.12–19.12: báo 15 đêm. Đỏ-xanh đã thử: nâng ngưỡng lên 9 đêm thì 4 test đỏ; tháo dòng gọi trong tick thì test đỏ.",
+  "remaining": "Nguyên nhân gốc là việc của Codex, không phải Claude: nghiệm thu bản kê (node codex-doi-soat.mjs --manifest) rồi ghi approved.json v2; đóng băng bản sao script ops cho tác vụ để phiếu không lệch mỗi lần ops đổi. Mã tác vụ nằm ngoài repo nên PR này không sửa được. Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận."
+ }
+}
