@@ -57,7 +57,7 @@ export function recordJudgements(decisions, reviewed, date, path = judgeLogPath(
   return lines.length;
 }
 
-const readLog = path => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : []);
+export const readLog = path => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : []);
 
 export function agreement(log, registry) {
   const entries = new Map((registry?.entries ?? []).map(e => [e.id, e]));

@@ -1,0 +1,20 @@
+{
+ "id": "L123",
+ "title": "Một câu Codex đã duyệt mà registry vẫn pending (cổng nội dung giữ, hoặc PR lô chưa merge) không bị gửi chấm lại khi chữ không đổi; câu bị cổng giữ có dòng ghi lý do trong docs/operations/copy-held-by-gate.json, và dòng ghi giữ cũ hoặc thiếu lý do làm test đỏ",
+ "from": "L11 đọc sổ phán quyết 20.12.2026 (phiên điều phối giao): 911 trên 2106 phán quyết 01–20.12 là chấm lại cùng id và cùng chữ (318 cặp trên 1195; 274 cặp duyệt mọi lần mà vẫn pending, 44 cặp lúc duyệt lúc loại); Claude trả hàng loạt câu đã duyệt về pending bằng tay khi Author check đỏ (5a1b172f, db5565f0, 029be912) mà không nơi nào ghi lại, và thân PR lô vẫn ghi approve",
+ "who": "claude",
+ "due": "2026-12-28",
+ "status": "open",
+ "test": {
+  "file": "scripts/codex-copy-review.test.mjs",
+  "name": "L123: a line Codex approved that the registry still holds pending is not judged again until its text changes"
+ },
+ "caller": {
+  "file": "scripts/codex-copy-review.mjs",
+  "contains": "skipped = skipMap(registry, readHeld(), judgeLog ? readLog(judgeLog) : [], at.date)"
+ },
+ "progress": {
+  "done": "codex-copy-review.mjs: skipMap bỏ khỏi lô câu pending có phán quyết cuối là approve cùng hash chữ trong 7 ngày, và câu ghi giữ trong docs/operations/copy-held-by-gate.json cùng hash; chữ đổi thì chấm lại. Lệnh --hold <id,...> --gate \"<lý do>\" ghi dòng giữ (từ chối chữ owner-only, câu không pending, thiếu lý do). pendingCount của tick dùng cùng bộ lọc. Thân PR lô nói số câu không chấm lại. Test: lô, --hold, và dòng giữ trong checkout khớp registry thật. Đỏ-xanh đã thử: bỏ điều kiện skip trong unreviewed thì test đỏ; tháo skipped khỏi batchFor thì test đỏ.",
+  "remaining": "Chưa có PR (hàng chờ quá tải, viết sẵn trên nhánh). Cần: mở PR khi hàng chờ còn tối đa 8; lần Claude trả câu đã duyệt về pending, chạy --hold với lý do cổng. Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận."
+ }
+}

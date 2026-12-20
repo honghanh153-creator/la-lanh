@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { reserveCall, noteCallResult } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
-import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
+import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions, heldPath, heldProblems, holdCli, holdEntries, readHeld, readLocalRegistry, skipMap } from './codex-copy-review.mjs';
 import { bodyProblems } from './collab-preflight.mjs';
 
 // Synthetic sentences only.
@@ -589,4 +589,60 @@ test('#693: the prompt names the Học red lines only when the batch holds a lea
   assert.ok(withLearn.includes('lằn ranh đỏ'));
   // The file the prompt points at exists, so Codex can read it.
   assert.ok(existsSync(new URL(`../${learnRedLinesDoc}`, import.meta.url)));
+});
+
+// L123 (21.12.2026): 911 of 2106 judgements 01-20.12 were repeats of the same id and text; 274 pairs were
+// approved every time yet stayed pending (gates returned them by hand), 44 flipped between approve and reject.
+const heldReg = {
+  version: 'copy-registry/v1',
+  entries: ['a', 'b', 'c', 'd', 'e', 'f'].map(k => ({ id: `q.${k}`, category: 'reading', text: `Câu giữ ${k}.`, status: 'pending' })),
+};
+const judged = (id, date, decision = 'approve', text = null) => ({ date, id, digest: digest(text ?? heldReg.entries.find(e => e.id === id).text), decision });
+test('L123: a line Codex approved that the registry still holds pending is not judged again until its text changes', () => {
+  const log = [
+    judged('q.a', '2026-12-18'),                        // approved 2 days ago, never applied: skip
+    judged('q.b', '2026-12-18', 'approve', 'Chữ cũ.'),  // approved, then the text changed: judge again
+    judged('q.c', '2026-12-05'),                        // approved 15 days ago: judged once more
+    judged('q.e', '2026-12-18', 'reject'),              // rejected is handled by the rejected map, not here
+  ];
+  const held = { 'q.d': { digest: digest('Câu giữ d.'), gate: 'cổng test', since: '2026-12-10' }, 'q.f': { digest: digest('Chữ cũ.'), gate: 'cổng test', since: '2026-12-10' } };
+  const skip = skipMap(heldReg, held, log, '2026-12-20');
+  assert.deepEqual(Object.keys(skip).sort(), ['q.a', 'q.d']);
+  assert.deepEqual(batchFor(heldReg, {}, skip).map(e => e.id).sort(), ['q.b', 'q.c', 'q.e', 'q.f']);
+  assert.equal(pendingCount(heldReg, {}, skip), 4);
+  // The latest judgement counts: approve, then reject of the same text is judged again by the rejected map, not skipped here.
+  assert.deepEqual(Object.keys(skipMap(heldReg, {}, [judged('q.a', '2026-12-17'), judged('q.a', '2026-12-18', 'reject')], '2026-12-20')), []);
+  // The batch PR says how many were left out, and an empty skip adds no line.
+  assert.match(renderBody([], '2026-12-20', { skipped: 2 }), /Không chấm lại 2 câu/);
+  assert.doesNotMatch(renderBody([], '2026-12-20'), /Không chấm lại/);
+  // The caller: the batch reads the judge log and the held file before it picks the lines.
+  const source = readFileSync(new URL('./codex-copy-review.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {}, skipped)'));
+  assert.ok(source.includes('skipped = skipMap(registry, readHeld(), judgeLog ? readLog(judgeLog) : [], at.date)'));
+});
+
+test('L123: --hold records the digest and the gate; owner-only, non-pending and reasonless holds are refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'held-'));
+  const path = join(dir, 'held.json');
+  const reg = { entries: [...heldReg.entries, { id: 'privacy.x', category: 'privacy', text: 'Riêng tư.', status: 'pending' }, { id: 'ok.y', category: 'reading', text: 'Đã duyệt.', status: 'approved' }] };
+  const out = { chunks: [], write(t) { this.chunks.push(t); } };
+  assert.equal(holdCli(['--hold', 'q.a,q.b', '--gate', 'cổng nhóm: tình huống chỉ còn 4 thẻ'], { out, registry: reg, path, date: '2026-12-21' }).status, 'held');
+  const held = readHeld(path);
+  assert.deepEqual(Object.keys(held), ['q.a', 'q.b']);
+  assert.deepEqual(held['q.a'], { digest: digest('Câu giữ a.'), gate: 'cổng nhóm: tình huống chỉ còn 4 thẻ', since: '2026-12-21' });
+  assert.deepEqual(heldProblems(held, reg), []);
+  assert.throws(() => holdEntries(reg, {}, ['privacy.x'], 'x', '2026-12-21'), /chữ của owner/);
+  assert.throws(() => holdEntries(reg, {}, ['ok.y'], 'x', '2026-12-21'), /không phải pending/);
+  assert.throws(() => holdEntries(reg, {}, ['q.a'], '  ', '2026-12-21'), /thiếu --gate/);
+  assert.throws(() => holdEntries(reg, {}, ['nope'], 'x', '2026-12-21'), /không có trong registry/);
+  // A held line that is later approved, edited or removed is reported until the entry is dropped.
+  const later = { entries: [{ ...reg.entries[0], status: 'approved' }, { ...reg.entries[1], text: 'Chữ mới.' }] };
+  assert.deepEqual(heldProblems(held, later).map(p => p.replace(/^\S+: /, '')), ['đang approved, bỏ khỏi danh sách giữ', 'chữ đã đổi sau khi ghi giữ, bỏ khỏi danh sách giữ để chấm lại']);
+  assert.match(heldProblems({ 'q.c': { digest: digest('Câu giữ c.'), gate: '', since: 'x' } }, reg).join(';'), /thiếu lý do cổng.*thiếu ngày ghi giữ/);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test('L123: the held file in this checkout matches the real registry (no stale or reasonless hold)', () => {
+  assert.ok(existsSync(heldPath), 'docs/operations/copy-held-by-gate.json must exist');
+  assert.deepEqual(heldProblems(readHeld(), readLocalRegistry()), []);
 });

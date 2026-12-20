@@ -19,7 +19,7 @@ import { isMain } from './is-main.mjs';
 import { agentsPath, cancelCall, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
 import { applyOnce, leaseHolds } from './collab-writer.mjs';
 import { isLimit } from './codex-review.mjs';
-import { calibrationExamples, judgeLogPath, recordJudgements, renderExamples } from './codex-copy-calibration.mjs';
+import { calibrationExamples, judgeLogPath, readLog, recordJudgements, renderExamples } from './codex-copy-calibration.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const root = join(here, '..');
@@ -66,7 +66,65 @@ export const batchSize = 200;
 // Without this, 200 rejected entries would fill every later batch and nothing after them is read.
 export const rejectedPath = join(stateDir, 'copy-rejected.json');
 export const readRejected = (path = rejectedPath) => { try { return JSON.parse(readFileSync(path, 'utf8')) ?? {}; } catch { return {}; } };
-const unreviewed = (registry, rejected) => selectPending(registry).filter(e => rejected[e.id] !== digest(e.text));
+// L123 (21.12.2026): Codex says "approve" in the batch, but the entry can still stay pending: the API
+// and content gates (Author check) refuse some lines once approved, and the line is then returned to
+// pending by hand. Nothing recorded that, the next batch sent the same text to Codex again, and the
+// judge log shows 911 of 2106 judgements (01-20.12) were repeats of the same id and text (318 pairs;
+// 274 approved every time, 44 flipped between approve and reject). Two skips, both keyed by the text's
+// digest so an edited line is judged again:
+//  - held-by-gate: docs/operations/copy-held-by-gate.json, written by `--hold <ids> --gate "<reason>"`
+//    when a line is returned to pending on purpose; it is reviewed in the PR like any file;
+//  - judged-approve: the last judgement for the same text was "approve" within judgedApproveDays
+//    and the registry is still pending (an open batch PR, or a hold nobody recorded).
+export const heldPath = join(root, 'docs', 'operations', 'copy-held-by-gate.json');
+export const readHeld = (path = heldPath) => { try { return JSON.parse(readFileSync(path, 'utf8'))?.held ?? {}; } catch { return {}; } };
+export const judgedApproveDays = 7;
+export function skipMap(registry, held = {}, log = [], today = vnNow().date) {
+  const skip = {};
+  const pending = new Map(selectPending(registry).map(e => [e.id, digest(e.text)]));
+  const last = new Map();
+  for (const j of log) last.set(j.id, j);
+  for (const [id, now] of pending) {
+    const j = last.get(id);
+    const age = (Date.parse(today) - Date.parse(j?.date)) / 86400000;
+    if (j?.decision === 'approve' && j.digest === now && age >= 0 && age <= judgedApproveDays) skip[id] = now;
+    if (held[id]?.digest === now) skip[id] = now;
+  }
+  return skip;
+}
+// Shape and freshness of the held file against the registry: a held line must still be pending with
+// the same text, or the entry is stale and must be removed (the gate was lifted or the text changed).
+export function heldProblems(held, registry) {
+  const entries = new Map((registry.entries ?? []).map(e => [e.id, e]));
+  const out = [];
+  for (const [id, h] of Object.entries(held ?? {})) {
+    const e = entries.get(id);
+    if (!e) out.push(`${id}: không còn trong registry`);
+    else if (e.status !== 'pending') out.push(`${id}: đang ${e.status}, bỏ khỏi danh sách giữ`);
+    else if (h?.digest !== digest(e.text)) out.push(`${id}: chữ đã đổi sau khi ghi giữ, bỏ khỏi danh sách giữ để chấm lại`);
+    if (!String(h?.gate ?? '').trim()) out.push(`${id}: thiếu lý do cổng`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(h?.since ?? '')) out.push(`${id}: thiếu ngày ghi giữ`);
+  }
+  return out;
+}
+// `--hold`: record that these pending lines were approved by Codex and are kept pending on purpose.
+export function holdEntries(registry, held, ids, gate, date) {
+  const entries = new Map((registry.entries ?? []).map(e => [e.id, e]));
+  const next = { ...held };
+  for (const id of ids) {
+    const e = entries.get(id);
+    if (!e) throw new Error(`${id}: không có trong registry`);
+    if (e.status !== 'pending') throw new Error(`${id}: không phải pending, không cần giữ`);
+    if (ownerOnly.has(e.category)) throw new Error(`${id}: chữ của owner, không ghi giữ ở đây`);
+    next[id] = { digest: digest(e.text), gate: clean(String(gate), 200), since: date };
+  }
+  if (!String(gate ?? '').trim()) throw new Error('thiếu --gate "<lý do cổng>"');
+  return next;
+}
+export function writeHeld(held, path = heldPath) {
+  writeFileSync(path, `${JSON.stringify({ version: 1, held: Object.fromEntries(Object.entries(held).sort(([a], [b]) => a.localeCompare(b))) }, null, 1)}\n`);
+}
+const unreviewed = (registry, rejected, skip = {}) => selectPending(registry).filter(e => rejected[e.id] !== digest(e.text) && skip[e.id] !== digest(e.text));
 // 20.11.2026 (returning-user persona run, #777): the batch read pending copy in registry order, so
 // the lighter Daily actions for a "Đuối" day (lighter.*, #627/#699: built, served as soon as they are
 // approved) sat behind about 500 bundle lines and no persona ever saw one. Copy that a finished
@@ -77,8 +135,8 @@ const unreviewed = (registry, rejected) => selectPending(registry).filter(e => r
 // same way; both go first too. Owner-only copy never enters the batch (selectPending).
 export const firstInBatch = [/^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./];
 const rank = e => (firstInBatch.some(re => re.test(String(e.id ?? ''))) ? 0 : 1);
-export const batchFor = (registry, rejected = {}) =>
-  unreviewed(registry, rejected).map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , e]) => e).slice(0, batchSize);
+export const batchFor = (registry, rejected = {}, skip = {}) =>
+  unreviewed(registry, rejected, skip).map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , e]) => e).slice(0, batchSize);
 export function recordRejected(decisions, reviewed, path = rejectedPath) {
   const rejected = readRejected(path);
   for (const d of decisions) if (d.decision === 'reject' && reviewed.has(d.id)) rejected[d.id] = reviewed.get(d.id);
@@ -110,7 +168,7 @@ export function writeSaved(path, saved) {
 export const dropSaved = path => { try { rmSync(path, { force: true }); } catch {} };
 
 export const readLocalRegistry = () => JSON.parse(readFileSync(join(root, registryRel), 'utf8'));
-export const pendingCount = (registry = readLocalRegistry(), rejected = readRejected()) => unreviewed(registry, rejected).length;
+export const pendingCount = (registry = readLocalRegistry(), rejected = readRejected(), skip = skipMap(registry, readHeld(), readLog(judgeLogPath()))) => unreviewed(registry, rejected, skip).length;
 
 // Research item 7 (owner 21.11): the owner's own decisions as labelled examples (codex-copy-calibration.mjs).
 export function buildPrompt(pending, examples = []) {
@@ -161,11 +219,12 @@ export function applyDecisions(registry, decisions, date, reviewed = null) {
   return { ...registry, entries };
 }
 
-export function renderBody(decisions, date) {
+export function renderBody(decisions, date, { skipped = 0 } = {}) {
   const rows = decisions.map(d => `| \`${d.id}\` | ${d.decision} | ${String(d.reason).replace(/[|\n]/g, ' ')} |`);
   return assertAgentBody([
     `Lô copy chờ duyệt ngày ${date}, do Codex (read-only) chấm theo chuẩn tiếng Việt dễ hiểu.`,
     'Câu bị reject vẫn ở trạng thái pending; app vẫn dùng câu đã duyệt hiện tại.',
+    ...(skipped ? [`Không chấm lại ${skipped} câu Codex đã duyệt trong 7 ngày qua mà registry vẫn pending (đang chờ PR lô, hoặc bị cổng giữ: docs/operations/copy-held-by-gate.json). Chữ đổi thì được chấm lại.`] : []),
     'Copy về quyền riêng tư, đồng ý, khủng hoảng, an toàn không có trong lô này (chỉ owner duyệt).',
     '', '| Mục | Kết quả | Lý do |', '| --- | --- | --- |', ...rows, '',
     '## Cổng (docs/operations/product-development-process.md §3–4)', '',
@@ -262,13 +321,15 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
   }
   const saved = dryRun || !savedFile ? null : readSaved(savedFile, at.date);
   let date, decisions, reviewed;
+  let skipped = {};
   if (saved) {
     // Publish what Codex already decided; no new Codex run.
     progress.reused = true;
     ({ date, decisions } = saved);
     reviewed = new Map(saved.reviewed);
   } else {
-    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {});
+    skipped = skipMap(registry, readHeld(), judgeLog ? readLog(judgeLog) : [], at.date);
+    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {}, skipped);
     if (!pending.length) { out.write('no pending copy\n'); return { status: 'empty' }; }
     date = at.date;
     // #949 r1 (C4): the slot is reserved under the agents lock; a kept limit calls nothing.
@@ -338,7 +399,7 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
   }
   const next = applyDecisions(registry, decisions, date, reviewed);
   const changed = next.entries.some((e, i) => e !== registry.entries[i]);
-  const body = renderBody(decisions, date);
+  const body = renderBody(decisions, date, { skipped: Object.keys(skipped).length });
   if (!dryRun && rejectedFile) recordRejected(decisions, reviewed, rejectedFile);
   if (dryRun) { out.write(`${JSON.stringify({ registry: next, body }, null, 1)}\n`); return { status: 'dry-run', registry: next, body }; }
   if (!changed) {
@@ -377,11 +438,24 @@ export function runCopyBatch({ epoch = null, writer = {}, lock = reviewLock,
   finally { release(); }
 }
 
+// `--hold id1,id2 --gate "<reason>"`: no Codex call. Records lines kept pending on purpose in the
+// held file of this checkout; the change goes into the batch PR (or its own PR) and is reviewed.
+export function holdCli(argv, { out = process.stdout, registry = readLocalRegistry(), path = heldPath, date = vnNow().date } = {}) {
+  const value = flag => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
+  const ids = String(value('--hold') ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  if (!ids.length) throw new Error('--hold needs ids separated by commas');
+  const next = holdEntries(registry, readHeld(path), ids, value('--gate'), date);
+  writeHeld(next, path);
+  out.write(`held ${ids.length} line(s) in ${path}\n`);
+  return { status: 'held', ids };
+}
+
 // #949 r6 (direct-copy-cap): a direct run that may call Codex holds review.lock like every other
 // Codex caller (review, audit, personas, the tick's batch), so it never runs beside them. A
 // --dry-run still calls Codex (it only skips publishing), so it takes the lock too; only a
 // --fake-codex run calls no model and needs no lock.
 export function cli(argv, { lock = reviewLock, out = process.stdout, run = (a, o) => main(a, o) } = {}) {
+  if (argv.includes('--hold')) return holdCli(argv, { out });
   if (argv.includes('--fake-codex')) return run(argv, { out });
   const release = lock();
   if (!release) { out.write('review.lock đang bận (một lượt Codex khác đang chạy); chưa gọi Codex\n'); return { status: 'busy' }; }
