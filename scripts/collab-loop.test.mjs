@@ -1448,17 +1448,37 @@ test('12.11 trial: ciCheck passes only a completed success of the pr-check check
 });
 
 test('L116 (#1294): a hand-run collab-check needs --clone or an explicit --local before it can use the Mac', () => {
-  assert.match(cliMode(['--pr', '5'], {}).error ?? '', /--local/, 'no flag: refused, never a silent local run');
-  assert.equal(cliMode(['--pr', '5', '--clone'], {}).source, 'ci', '--clone alone reads CI');
-  assert.equal(cliMode(['--pr', '5', '--clone'], { LA_LANH_CHECK_SOURCE: 'ci' }).source, 'ci');
-  assert.equal(cliMode(['--pr', '5', '--clone', '--local'], {}).source, 'local', '--local is the explicit way to the Mac');
-  assert.equal(cliMode(['--pr', '5', '--local'], {}).clone, false);
+  const held = { pr: 5 };
+  assert.match(cliMode(['--pr', '5'], {}, held).error ?? '', /--local/, 'no flag: refused, never a silent local run');
+  assert.equal(cliMode(['--pr', '5', '--clone'], {}, held).source, 'ci', '--clone alone reads CI');
+  assert.equal(cliMode(['--pr', '5', '--clone'], { LA_LANH_CHECK_SOURCE: 'ci' }, held).source, 'ci');
+  assert.equal(cliMode(['--pr', '5', '--clone', '--local'], {}, held).source, 'local', '--local is the explicit way to the Mac');
+  assert.equal(cliMode(['--pr', '5', '--local'], {}, held).clone, false);
   // The CLI path really takes a clone run in CI mode: the machine-busy question is never asked and nothing of the PR runs.
   const never = () => { throw new Error('nothing may run on the Mac in CI mode'); };
   const gh = { ...fakeGh({ pr: pr() }), comment: () => {} };
   const ci = () => ({ state: 'PASS', conclusion: 'success', url: 'https://github.com/x/actions/runs/1', base: BASE });
-  const result = runCheckInClone(7, { gh, run: (cmd, args) => (args[0] === 'rev-parse' ? A : ''), group: never, spawn: never, busy: never, terms: () => [], preflight: () => null, source: cliMode(['--pr', '7', '--clone'], {}).source, ci });
+  const result = runCheckInClone(7, { gh, run: (cmd, args) => (args[0] === 'rev-parse' ? A : ''), group: never, spawn: never, busy: never, terms: () => [], preflight: () => null, source: cliMode(['--pr', '7', '--clone'], {}, { pr: 7 }).source, ci });
   assert.equal(result.status, 'PASS');
+});
+
+test('L116 (coordinator 20.12): a hand-run check for a PR the tick is not holding integration for is refused unless --manual-override', () => {
+  // No reservation, or another PR's: refused with the reason, for --clone and --local alike.
+  for (const reservation of [null, { pr: 9 }]) {
+    for (const flag of ['--clone', '--local']) {
+      const r = cliMode(['--pr', '5', flag], {}, reservation);
+      assert.match(r.error ?? '', /vòng tự động lấy lượt/, `${flag} with ${JSON.stringify(reservation)}: refused`);
+      assert.equal(r.source, undefined, 'a refusal never names a way to run');
+    }
+  }
+  assert.match(cliMode(['--pr', '5', '--clone'], {}, { pr: 9 }).error, /#9/, 'names the PR integration is held for');
+  // The tick's own PR may be run by hand; the explicit override goes through for any PR.
+  assert.equal(cliMode(['--pr', '5', '--clone'], {}, { pr: 5 }).source, 'ci');
+  assert.equal(cliMode(['--pr', '5', '--clone', '--manual-override'], {}, null).source, 'ci');
+  assert.equal(cliMode(['--pr', '5', '--clone', '--manual-override'], {}, { pr: 9 }).clone, true);
+  assert.equal(cliMode(['--pr', '5', '--local', '--manual-override'], {}, null).source, 'local');
+  // The tick itself never goes through cliMode: it calls runCheckInClone, so the loop is unaffected.
+  assert.equal(typeof runCheckInClone, 'function');
 });
 
 test('Codex #443 r1: a check job of another workflow never passes a head whose pr-check failed', () => {

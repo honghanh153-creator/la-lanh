@@ -2,6 +2,7 @@
 // Usage: node scripts/collab-check.mjs --pr N --clone   (dedicated clone ~/.cache/la-lanh-collab/author; reads CI like the auto loop)
 //        node scripts/collab-check.mjs --pr N --clone --local   (the same clone, but `pnpm check` on this Mac)
 //        node scripts/collab-check.mjs --pr N --local   (this checkout, must be at the PR head; `pnpm check` on this Mac)
+//   A hand run is refused unless the tick holds integration for PR N, or `--manual-override` is added (20.12.2026).
 //        node scripts/collab-check.mjs --guard          (private-data scan of this branch, for pre-push)
 // One check on the machine at a time: two checks share the API and e2e ports and give false receipts.
 import { guardListState } from './collab-hooks.mjs';
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import { bindReceipt, boundedTimeout, checkSeal, clean, cutoffAt, cutoffMs, hhmmOf, integration, isOwnPr, isSha, lastStartAt, makeGh, planOpensAt, repo, signReceipt, stateDir, vnNow } from './collab-trust.mjs';
 import { orderActive, readOvernightOrder } from './collab-controller-contract.mjs';
 import { withFileLock } from './collab-lock.mjs';
+import { activeReservation } from './collab-reservation.mjs';
 import { mayTouch, readClaim, sessionId, withPrLock } from './collab-pr-claim.mjs';
 import { preflightFailure, readPreflight, recordPreflight, runPreflight } from './collab-preflight.mjs';
 import { runGroup, syncWithIntegration } from './collab-heal.mjs';
@@ -160,10 +162,20 @@ export const checkSource = (env = process.env) => (env.LA_LANH_CHECK_SOURCE === 
 
 // The command line: `--local` asks for the Mac's own `pnpm check`; `--pr N` without `--clone` runs in
 // this checkout, which is local by nature, so it needs `--local` too. Returns the way to run, or an error.
-export function cliMode(args, env = process.env) {
+//
+// Coordinator 20.12.2026 (#1289 converged twice too late): a hand-run check syncs the branch, changes the head and
+// restarts CI for about 35 minutes while integration moves on. The tick holds integration for the PR whose turn
+// it is (collab-reservation.mjs), so a hand-run for any other PR, or when nothing is reserved, is refused with
+// "để vòng tự động lấy lượt". Only the explicit `--manual-override` goes past. `reservation` is the one in force
+// (default: read from the state dir); tests pass it in.
+export function cliMode(args, env = process.env, reservation = activeReservation()) {
   const local = args.includes('--local');
   const clone = args.includes('--clone');
   if (!clone && !local) return { error: 'Chạy `--pr N` không kèm `--clone` là chạy `pnpm check` ngay trên máy này: thêm `--local` nếu thật sự cần, hoặc dùng `--clone` để đọc kết quả CI như vòng tự động.' };
+  const number = Number(args[args.indexOf('--pr') + 1]);
+  if (!args.includes('--manual-override') && reservation?.pr !== number) {
+    return { error: `Để vòng tự động lấy lượt: chạy tay sẽ đồng bộ nhánh, đổi head và bắt CI chạy lại khoảng 35 phút trong lúc integration đổi, nên PR không hội tụ. ${reservation ? `Integration đang giữ cho #${reservation.pr}.` : 'Hiện chưa giữ lượt cho PR nào.'} Chỉ chạy tay khi thật cần, kèm cờ \`--manual-override\`.` };
+  }
   return { clone, source: local ? 'local' : checkSource(env) };
 }
 
@@ -486,7 +498,7 @@ if (isMain(import.meta.url)) {
   }
   const number = Number(args[args.indexOf('--pr') + 1]);
   if (!args.includes('--pr') || !Number.isInteger(number) || number <= 0) {
-    process.stderr.write('Usage: node scripts/collab-check.mjs --pr N --clone [--local] | --pr N --local | --busy | --guard\n'); process.exit(2);
+    process.stderr.write('Usage: node scripts/collab-check.mjs --pr N --clone [--local] --manual-override | --pr N --local --manual-override | --busy | --guard\n'); process.exit(2);
   }
   const mode = cliMode(args);
   if (mode.error) { process.stderr.write(`${mode.error}\n`); process.exit(2); }
