@@ -36,6 +36,7 @@ class FallbackReason(StrEnum):
     INCOMPLETE_NATAL_CHART = "incomplete_natal_chart"
     MISSING_SUN = "missing_sun"
     LEGACY_ROW = "legacy_row"
+    NO_WINDOW_STABLE_FACTOR = "no_window_stable_factor"
 
 
 @dataclass(frozen=True, slots=True)

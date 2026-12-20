@@ -64,10 +64,26 @@ describe("US-29 composeReply (AC-B10 to AC-B20)", () => {
       const primary = c.items[c.variant % c.items.length];
       expect(reply.kind).toBe("offer");
       const kinds = reply.offers.map((o) => o.kind);
-      const lightOnly = c.weight === "too_heavy" || !hasStep(primary) || isSensitive(primary);
+      const lightOnly = c.weight === "too_heavy" || !hasStep(primary) || c.items.some(isSensitive);
       expect(kinds, `${c.items.join("+")}|${c.weight}`).toEqual(lightOnly ? ["light"] : ["step", "light"]);
       expect(reply.offerHeading !== null).toBe(!lightOnly);
     }
+  });
+
+  // Written from AC-B16 alone, not from the code: a sensitive item anywhere in the pick means no real step
+  // and no ready-made sentence, whichever item is first and whichever "Đổi việc khác" variant is shown.
+  it("no real step and no ready-made sentence whenever ANY picked item is sensitive (AC-B16)", () => {
+    const tender = ["tense_home", "unsaid", "tired_body"] as const;
+    let checked = 0;
+    for (const c of everything()) {
+      if (!c.items.some((code) => (tender as readonly string[]).includes(code))) continue;
+      const reply = composeReply(c);
+      checked += 1;
+      expect(reply.offers.map((o) => o.kind), JSON.stringify(c)).not.toContain("step");
+      expect(reply.template, JSON.stringify(c)).toBeNull();
+      expect(reply.ids.filter((id) => id.endsWith(".step") || id.endsWith(".template")), JSON.stringify(c)).toEqual([]);
+    }
+    expect(checked).toBeGreaterThan(1000);
   });
 
   it("a ready-made sentence appears only when it is allowed, and always with its way out (AC-B16, B17)", () => {
