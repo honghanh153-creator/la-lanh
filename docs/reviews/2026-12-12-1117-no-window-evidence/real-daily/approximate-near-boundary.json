@@ -1,0 +1,85 @@
+{
+  "id": "82e69e16-d8c3-42d3-918c-4fa6a703148d",
+  "note_date": "2026-11-14",
+  "title": "Đừng vội rep.",
+  "body": "Hôm nay cảm xúc có thể đi trước lý trí một nhịp. Cho mình vài phút trước khi nói điều sẽ phải giải thích cả tối.",
+  "full_body": "Hôm nay cảm xúc có thể đi trước lý trí một nhịp. Cho mình vài phút trước khi nói điều sẽ phải giải thích cả tối. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Chưa chốt được cung Mặt Trời",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Mềm",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": true,
+  "fallback_reason": "no_window_stable_factor",
+  "created_at": "2026-11-14T05:01:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+    "scope_key": "e1906fd4d255a0d1610f913a29fd3558d5f7b090a0cafcc51cc42b90bf189c23",
+    "active": {
+      "revision_id": "deda746b-c7e7-44f3-8d93-88d4f7876a24",
+      "source": "deterministic",
+      "mode": "full_synthesis",
+      "purpose": "daily_note",
+      "tradition": "western",
+      "precision": "approximate",
+      "sections": {
+        "hook": "Bạn định trả lời khi chưa đọc hết.",
+        "thesis": "Bạn dễ muốn trả lời nhanh hơn thời gian cần để hiểu rõ. Câu bật ra đầu tiên chưa chắc là điều bạn thật sự muốn nói.",
+        "manifestation": "Khi một tin nhắn làm bạn khó chịu, bạn có thể gõ câu trả lời ngay dù chưa đọc hết.",
+        "transit": null,
+        "micro_action": "Dừng gõ khi thấy người kia còn đang nhắn, đọc hết rồi mới trả lời.",
+        "companion": "Đọc hết tin rồi hẵng trả lời, chậm vài giây thôi."
+      },
+      "evidence": {
+        "title": "Căn cứ trong lá số",
+        "claims": [
+          "Sao Kim ở Bảo Bình",
+          "Sao Hỏa ở Bảo Bình",
+          "Sao Thủy ở Bạch Dương",
+          "Sao Thổ ở Ma Kết"
+        ],
+        "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+      },
+      "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+      "created_at": "2026-11-14T05:01:00Z",
+      "experiment": null,
+      "lighter_action": {
+        "action": "Úp điện thoại xuống bàn, thở chậm năm hơi rồi mới cầm lại.",
+        "weight": "light",
+        "experiment": null
+      },
+      "slow_action": {
+        "action": "Đợi mười phút rồi mới gửi câu trả lời đang gõ dở.",
+        "weight": "slow",
+        "experiment": null
+      },
+      "clear_action": {
+        "action": "Gõ câu trả lời vào ghi chú trước, đọc lại một lần rồi mới gửi.",
+        "weight": "clear",
+        "experiment": null
+      },
+      "alone_action": {
+        "action": "Viết câu bạn định đáp vào ghi chú, để đó mười phút rồi đọc lại.",
+        "replaces": [
+          "card",
+          "slow",
+          "clear"
+        ],
+        "experiment": null
+      },
+      "common_line": null
+    },
+    "available_update": null,
+    "aura_transition": {
+      "profile_readiness": "aura_ready",
+      "transition_id": "c627e169bd529d81fe26503d47849e180f16a50bace66904271d72dc42ad5abd",
+      "acknowledged": true,
+      "unlock_layers": [
+        "multi_factor"
+      ]
+    }
+  }
+}
