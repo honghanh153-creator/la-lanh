@@ -26,6 +26,7 @@ from app.domains.content import copy_approval
 from app.domains.content.copy_approval import (
     BUNDLE_MAX_ORDINAL,
     BUNDLE_PARTS,
+    approved_bundle_ordinals,
     approved_bundles,
     load_registry,
 )
@@ -37,7 +38,6 @@ from app.domains.readings.daily_psychology import (
     DAILY_PSYCHOLOGY_MATRIX_VERSION,
     apply_daily_psychology,
     daily_content_fingerprint,
-    served_bundle_ordinals,
     split_scene_lead,
 )
 from app.domains.readings.daily_rotation import (
@@ -705,7 +705,7 @@ async def test_production_service_end_to_end_with_the_real_registry(
             zip(with_bundles, b0, strict=True)
         ):
             assert situation == authored[0]
-            bundles = served_bundle_ordinals(situation)
+            bundles = approved_bundle_ordinals(situation)
             ordinal = bundle_ordinal_on_day(
                 seed,
                 situation,

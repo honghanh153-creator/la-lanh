@@ -8,8 +8,9 @@ mechanism (#777); scenes (``SCENE_REWRITES``) and the explanation (``takeaway.da
 follow it: the rewrite is a pending registry sentence that replaces the code sentence once a Codex
 copy batch approves it, and the code sentence stays until then.
 
-A student bundle (headline, scene and action approved together) whose headline or scene says so is
-not served either; its day falls back to the rotation, whose scenes are rewritten.
+A student bundle (headline, scene and action approved and served together, owner decision of
+10.11.2026) is out of reach of a rewrite: six of them say "mệt" in the headline or scene and stay
+as approved (#704 content, 97-day calendar). They are listed below and reported as an open item.
 
 The scene pool is built when the Daily module is imported, so the end-to-end check runs in a fresh
 process over a registry file, once as checked in and once with the rewrites approved.
@@ -215,8 +216,23 @@ def _light_days(registry: Path) -> list[dict[str, Any]]:
     return days
 
 
+def _bundle_scenes() -> set[str]:
+    return {
+        entry.text
+        for entry_id, entry in REGISTRY.items()
+        if entry_id.startswith("daily.bundle.") and entry_id.endswith(".scene")
+    }
+
+
 def _tired_scenes(days: list[dict[str, Any]]) -> list[str]:
-    return [d["scene"] for d in days if asserts_tiredness(d["scene"] or "")]
+    """Tired scenes served from the rotation (a whole approved bundle is not counted)."""
+
+    bundles = _bundle_scenes()
+    return [
+        d["scene"]
+        for d in days
+        if asserts_tiredness(d["scene"] or "") and not any(b in d["scene"] for b in bundles)
+    ]
 
 
 def _tired_explanations(days: list[dict[str, Any]]) -> list[str]:

@@ -39,11 +39,7 @@ from app.domains.readings.daily_topics import (
     pick_topic,
     rotation_order,
 )
-from app.domains.readings.headline_rewrites import (
-    asserts_tiredness,
-    served_headline,
-    served_scene,
-)
+from app.domains.readings.headline_rewrites import served_headline, served_scene
 from app.domains.readings.interpretive_lenses import (
     daily_editorial_value,
     daily_mixed_radix_slots,
@@ -1036,20 +1032,6 @@ _RELATIONSHIP_ACTIONS = {
 }
 
 
-def served_bundle_ordinals(situation: str) -> dict[int, tuple[str, str, str]]:
-    """Approved whole bundles of ``situation`` that may be served, by calendar ordinal.
-
-    A bundle whose headline or scene says the reader is tired is not served: the card is chosen
-    before the mood, and that day falls back to the rotation, whose scenes are rewritten.
-    """
-
-    return {
-        ordinal: bundle
-        for ordinal, bundle in approved_bundle_ordinals(situation).items()
-        if not (asserts_tiredness(bundle[0]) or asserts_tiredness(bundle[1]))
-    }
-
-
 def _expand_daily_issue(issue: DailyIssuePattern) -> DailyIssuePattern:
     titles, scenes, actions = _DAILY_VARIATIONS[issue.key]
     # Daily v2 variants live in copy_registry.json as pending until Codex approves the
@@ -1504,7 +1486,7 @@ def apply_daily_psychology(
     # rotation). Serving
     # only bundles brought a card back after (bundles x days between appearances): 18 days.
     # A reader who chose the Relationships lens keeps the actions written for the other person.
-    bundles = served_bundle_ordinals(issue.key)
+    bundles = approved_bundle_ordinals(issue.key)
     if arena is SemanticArena.RELATIONSHIPS and issue.relationship_advice:
         bundles = {}
     ordinal = (
