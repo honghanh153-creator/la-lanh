@@ -1,0 +1,20 @@
+{
+ "id": "L120",
+ "title": "Cảnh và giải thích của thẻ Daily không nói người đọc đang mệt khi họ chọn mood nhẹ: câu có chữ mệt có câu viết lại, và câu mới có chữ mệt phải có câu viết lại",
+ "from": "Chấm người giả S1 (20.12.2026): 119/147 ngày bị chấm xấu là mood Chill hoặc Rực, và 236/1455 ngày mood nhẹ có chữ mệt trong tiêu đề, cảnh hoặc giải thích. Mô phỏng 20 người x 29 ngày: 29 cảnh và 34 giải thích nói mệt trên ngày mood nhẹ. Thẻ được chọn trước khi người dùng chọn mood, nên chỉ có cách thôi phát câu nói mệt. Tiêu đề đã có cơ chế (#777), cảnh và giải thích thì chưa",
+ "who": "claude",
+ "due": "2026-12-24",
+ "status": "open",
+ "test": {
+  "file": "apps/api/tests/readings/test_tired_scenes_and_takeaways.py",
+  "name": "test_every_code_scene_that_says_tired_has_a_rewrite_in_the_registry"
+ },
+ "caller": {
+  "file": "apps/api/app/domains/readings/daily_psychology.py",
+  "contains": "served_scene("
+ },
+ "progress": {
+  "done": "PR thêm 13 câu viết lại pending (11 cảnh, 2 giải thích), cơ chế thay khi được duyệt (câu code giữ nguyên tới lúc đó), và test chạy 20 người x 29 ngày: lượt đối chứng còn câu mệt, lượt duyệt đủ thì hết.",
+  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 13 câu, và L4 đo lại số ngày mood nhẹ có chữ mệt ở lượt S2. Còn mở: tiêu đề mệt (#1296), việc nhỏ nói mệt, câu ý nghĩa hành tinh 'Bạn dễ thấy mệt vì chưa rõ…' (situation.pair.mars-neptune.tense)."
+ }
+}

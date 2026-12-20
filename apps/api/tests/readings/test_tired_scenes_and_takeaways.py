@@ -8,6 +8,9 @@ mechanism (#777); scenes (``SCENE_REWRITES``) and the explanation (``takeaway.da
 follow it: the rewrite is a pending registry sentence that replaces the code sentence once a Codex
 copy batch approves it, and the code sentence stays until then.
 
+A student bundle (headline, scene and action approved together) whose headline or scene says so is
+not served either; its day falls back to the rotation, whose scenes are rewritten.
+
 The scene pool is built when the Daily module is imported, so the end-to-end check runs in a fresh
 process over a registry file, once as checked in and once with the rewrites approved.
 """
@@ -89,7 +92,9 @@ def test_a_scene_rewrite_is_plain_names_the_habit_and_passes_the_scene_gates(sce
     siblings = [s for s in _ISSUES[issue].scenes if s != scene]
     assert text not in siblings
     others = [
-        REGISTRY[scene_rewrite_id(*found)].text for old, found in SCENE_REWRITES.items() if old != scene
+        REGISTRY[scene_rewrite_id(*found)].text
+        for old, found in SCENE_REWRITES.items()
+        if old != scene
     ]
     assert text not in others
     # Hedged like every scene ("bạn có thể"); nothing about what will happen to the reader.
@@ -164,13 +169,15 @@ from app.domains.content import copy_approval
 copy_approval.REGISTRY_PATH = Path(sys.argv[1])
 from scripts import persona_sim
 
-people = json.loads(persona_sim.PERSONAS.read_text(encoding="utf-8"))["personas"][::5][:int(sys.argv[2])]
+everyone = json.loads(persona_sim.PERSONAS.read_text(encoding="utf-8"))["personas"]
+people = everyone[::5][: int(sys.argv[2])]
 work = Path(tempfile.mkdtemp())
 days = []
 for index, person in enumerate(people):
     for row in persona_sim.run_persona(person, f"sqlite+aiosqlite:///{work}/{index}.db", {}):
         if row.get("status") == 200 and row.get("mood") in ("Chill", "Rực"):
-            days.append({k: row.get(k) for k in ("persona", "day", "mood", "headline", "thesis", "scene")})
+            keep = ("persona", "day", "mood", "headline", "thesis", "scene")
+            days.append({k: row.get(k) for k in keep})
 print(json.dumps(days, ensure_ascii=False))
 """
 

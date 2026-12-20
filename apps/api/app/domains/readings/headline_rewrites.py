@@ -52,7 +52,8 @@ SCENE_REWRITES: dict[str, tuple[str, str]] = {
         "automatic-caretaking",
         "02",
     ),
-    "Khi đã mệt mà vẫn phải chọn giữa nhiều phương án, bạn có thể xem đi xem lại nhưng chưa chốt được.": (
+    "Khi đã mệt mà vẫn phải chọn giữa nhiều phương án, "
+    "bạn có thể xem đi xem lại nhưng chưa chốt được.": (
         "decision-fatigue",
         "01",
     ),
