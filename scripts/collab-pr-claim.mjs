@@ -23,6 +23,9 @@ import { isMain } from './is-main.mjs';
 export const claimDir = () => join(stateDir, 'pr-claims');
 const pathOf = n => join(claimDir(), `pr-${Number(n)}.json`);
 const sessionPattern = /^[A-Za-z0-9._-]{4,64}$/;
+// A claim without a usable session name fails with this hint (20.12.2026: two lines edited PRs without a claim
+// because the bare error `session-id` did not say what to set).
+export const sessionHint = 'Đặt LA_LANH_SESSION=<tên line> (4-64 ký tự A-Za-z0-9._-, ví dụ l9-quy-trinh) trước lệnh, rồi chạy lại. Dùng tên line, không dùng mã phiên Claude vì mã đó đổi mỗi phiên.';
 export const sessionId = (env = process.env) => (sessionPattern.test(String(env.LA_LANH_SESSION ?? '')) ? env.LA_LANH_SESSION : null);
 
 // Codex r1 on #597: every change of a claim, and every write to its branch (the sync), runs under one
@@ -182,6 +185,6 @@ if (isMain(import.meta.url)) {
   else if (args.includes('--force-release')) result = releasePr(Number(arg('--force-release')), { session, force: arg('--reason') || null });
   else if (args.includes('--status')) result = arg('--status') ? { claim: readClaim(Number(arg('--status'))) } : { claims: claimsByPr() };
   else { process.stderr.write('Usage: node scripts/collab-pr-claim.mjs --claim N [--branch B] | --release N | --force-release N --reason "<why>" | --status [N]\n'); process.exit(2); }
-  process.stdout.write(`${JSON.stringify(result)}\n`);
+  process.stdout.write(`${JSON.stringify(result.reason === 'session-id' ? { ...result, hint: sessionHint } : result)}\n`);
   if (result.ok === false) process.exitCode = 3;
 }
