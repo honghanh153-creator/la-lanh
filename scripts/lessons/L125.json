@@ -15,6 +15,6 @@
  },
  "progress": {
   "done": "laneWork và fileRank đọc nhãn kế hoạch trên PR và trên issue việc. Test đỏ-xanh qua turnsFor và laneWork: PR feature có Việc: #77 (issue có nhãn) đứng trước PR ops; sự cố vẫn đứng đầu, Daily sau kế hoạch, quy trình cuối; thứ tự trong một làn giữ nguyên.",
-  "remaining": "PR không ghi Việc: #N và không gắn nhãn (như #1283, #1289 ghi Related:) vẫn nằm làn quy trình: gắn nhãn ke-hoach-7-tuan hoặc ghi Việc: #N. Đếm WIP (collab-buffer.mjs) vẫn chỉ biết nhãn PR và danh sách ngày. Đóng bài học sau khi PR merge và Codex xác nhận."
+  "remaining": "PR không ghi Việc: #N và không gắn nhãn (như #1283, #1289 ghi Related:) vẫn nằm làn quy trình: gắn nhãn ke-hoach-7-tuan hoặc ghi Việc: #N. Cảnh báo preflight/watchdog khi PR có Việc: #N trỏ tới issue kế hoạch mà thiếu nhãn: chưa làm, vì sau bản sửa này xếp làn đã đọc nhãn trên issue việc nên thiếu nhãn không còn làm PR bị xếp sau; chỉ còn đếm WIP (collab-buffer.mjs) vẫn đọc nhãn PR và danh sách ngày, nên sửa đếm WIP ở đó thay cho cảnh báo. Đóng bài học sau khi PR merge và Codex xác nhận."
  }
 }
