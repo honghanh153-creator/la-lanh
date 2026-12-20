@@ -1,4 +1,7 @@
 # #873: two keep requests at once on a real PostgreSQL, for every kind of profile.
+# #711 AC2 adds the money lens: the guest-locked save_or_replay_money_reading, same sub-story twice,
+# two sub-stories, money against the ordinary Daily read, and two guests, plus a control that shows
+# the test fails when the lock is removed.
 # Keeping a Daily action relies on the guest row lock (SELECT ... FOR UPDATE) and the version
 # compare-and-swap; SQLite cannot exercise that (two writers fail with "database is locked"), so
 # this job runs the gated test against a throwaway PostgreSQL container started in the job.
@@ -16,6 +19,11 @@ on:
       - apps/api/migrations/**
       - apps/api/app/domains/experiments/**
       - apps/api/app/domains/readings/lighter_action.py
+      - apps/api/app/domains/readings/postgres.py
+      - apps/api/app/domains/readings/money_lens.py
+      - apps/api/app/domains/readings/money_lens_copy.py
+      - apps/api/app/domains/readings/money_erasure.py
+      - apps/api/tests/readings/test_money_lens_*.py
       - apps/api/app/domains/money_consent/**
       - apps/api/app/domains/guest/postgres.py
       - apps/api/app/domains/guest/tables.py
@@ -92,6 +100,13 @@ jobs:
       - name: Two keep requests at once, for every kind of profile
         working-directory: apps/api
         run: uv run --frozen pytest -q -p no:cacheprovider tests/daily/test_keep_action_postgres.py
+      - name: Money lens storage, requests at once (#711 AC2)
+        working-directory: apps/api
+        run: uv run --frozen pytest -q -p no:cacheprovider tests/readings/test_money_lens_postgres.py
+      # #935 AC3/AC4: the withdrawal deletes the money rows and fences the save, on the same database.
+      - name: Money withdrawal deletes and fences the save
+        working-directory: apps/api
+        run: uv run --frozen pytest -q -p no:cacheprovider -rs tests/readings/test_money_lens_withdraw_postgres.py
       # #935 AC2: money consent migration 0047 and its accept/withdraw races on the same database.
       - name: Money consent migration and races
         working-directory: apps/api

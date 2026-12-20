@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { deflateSync } from "node:zlib";
 
 import {
-  CANARY, NOT_CHECKED, PNG_ALLOWED_CHUNKS, PNG_CHUNK_NOT_ALLOWED, REQUIRED_FILES, REQUIRED_SENDS, SAFETY_TEXT, SURFACES, TAROT_QUESTION,
-  buildMarks, canaryServerEnv, dumpWebStorage, findMarks, isLocalUrl, maskLogTime, missingFiles, missingSends, notAllowedPngChunks, pngMetadata,
-  reportLines, scanSurfaces, sendsIn, svgTextOf,
+  CANARY, CHIP_CANARY, NOT_CHECKED, PNG_ALLOWED_CHUNKS, PNG_CHUNK_NOT_ALLOWED, REQUIRED_FILES, REQUIRED_SENDS, SAFETY_TEXT, SURFACES, TAROT_QUESTION,
+  buildMarks, canaryServerEnv, chipStorageCheck, dumpWebStorage, findMarks, isLocalUrl, maskLogTime, missingFiles, missingSends, notAllowedPngChunks, pageStateOf, pngMetadata,
+  reportLines, sampleThenLeave, scanSurfaces, sendsIn, settleInspectReload, svgTextOf,
 } from "./leak-canary-lib.mjs";
 import { prepareQaDatabase } from "./qa-server.mjs";
 
@@ -473,4 +473,198 @@ test("the check runs in the author check and its runbook exists", () => {
   const runbook = readFileSync(new URL("../docs/operations/leak-canary-runbook.md", import.meta.url), "utf8");
   assert.match(runbook, /pnpm verify:leak/);
   assert.match(runbook, /--plant/);
+});
+
+// #1122 AC1 / #707 AC3: the chip step. Flag off (no chip in the build) must leave the default run as it
+// was; flag on, the chosen id may be in one documented localStorage record and nowhere else.
+const chipRecord = (extra = {}) => `localStorage la-lanh-situation-chip-v1 ${JSON.stringify({ v: 1, scope: "scope-abc", situation: "money_tight", ...extra })}`;
+const chipMarks = () => buildMarks({ chip: { code: "money_tight", texts: ["Tiền đang eo hẹp", "Khi đồng lương chưa kịp tới."] } });
+
+test("#1122 the chip ids in the canary equal the ids in the web code", () => {
+  const source = readFileSync(new URL("../apps/web/src/features/home/situation/situations.ts", import.meta.url), "utf8");
+  const union = source.match(/export type Situation = ([^;]+);/)?.[1] ?? "";
+  const ids = [...union.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(ids, [...CHIP_CANARY.situations]);
+  assert.equal(CHIP_CANARY.situations[CHIP_CANARY.optionIndex], CHIP_CANARY.situation);
+  const memory = readFileSync(new URL("../apps/web/src/shared/storage/situationMemory.ts", import.meta.url), "utf8");
+  assert.ok(memory.includes(`"${CHIP_CANARY.storageKey}"`));
+  assert.ok(memory.includes(`"${CHIP_CANARY.clearsKey}"`));
+});
+
+test("#1122 without a chip the marks and the report are the default ones", () => {
+  assert.ok(!buildMarks().some((mark) => mark.kind === "situation-chip"));
+  assert.ok(buildMarks({ chip: { code: "money_tight", texts: [] } }).some((mark) => mark.kind === "situation-chip"));
+  const lines = reportLines({ surfaces: clean(), findings: [], missing: [], chip: { state: "absent", problems: [] } });
+  assert.ok(lines.some((line) => line.startsWith("chưa kiểm chip")));
+  assert.match(lines.at(-1), /Kết quả: đạt/);
+  assert.equal(reportLines({ surfaces: clean(), findings: [], missing: [] }).some((line) => line.includes("chip")), false);
+});
+
+test("#1122 the documented record is allowed to hold the chosen id, in exactly that shape", () => {
+  const dump = ["localStorage la-lanh-session x", chipRecord(), "localStorage la-lanh-situation-chip-clears-v1 2", "title Lá Lành"];
+  const checked = chipStorageCheck(dump, { expect: "present" });
+  assert.deepEqual(checked.problems, []);
+  const surfaces = clean();
+  surfaces["web-storage"].push(...checked.entries);
+  assert.deepEqual(scanSurfaces(surfaces, chipMarks()), []);
+});
+
+test("#1122 negative control: the chosen id anywhere else in storage is a finding", () => {
+  for (const leaked of [
+    "sessionStorage draft money_tight",
+    "localStorage other-key {\"situation\":\"money_tight\"}",
+    "cache c https://x/y\nct: text/plain\nTiền đang eo hẹp",
+    "title Tiền đang eo hẹp",
+  ]) {
+    const checked = chipStorageCheck([chipRecord(), leaked], { expect: "present" });
+    const surfaces = clean();
+    surfaces["web-storage"].push(...checked.entries);
+    assert.deepEqual(scanSurfaces(surfaces, chipMarks()).map((finding) => finding.kind), ["situation-chip"], leaked);
+  }
+  // The record with a second copy of the id in it (a label, a story line) is not the documented shape.
+  assert.deepEqual(chipStorageCheck([chipRecord({ label: "Tiền đang eo hẹp" })], { expect: "present" }).problems, ["chip-record-wrong"]);
+});
+
+test("#1122 a record of another shape, a missing one, or one left after clearing is a problem, by name only", () => {
+  assert.deepEqual(chipStorageCheck([chipRecord({ situation: "job_search" })], { expect: "present" }).problems, ["chip-record-wrong"]);
+  assert.deepEqual(chipStorageCheck([chipRecord({ situation: "Tiền đang eo hẹp" })], { expect: "present" }).problems, ["chip-record-wrong"]);
+  assert.deepEqual(chipStorageCheck(["localStorage la-lanh-situation-chip-v1 not json"], { expect: "present" }).problems, ["chip-record-wrong"]);
+  assert.deepEqual(chipStorageCheck([], { expect: "present" }).problems, ["chip-record-missing"]);
+  assert.deepEqual(chipStorageCheck([chipRecord()], { expect: "absent" }).problems, ["chip-record-not-cleared"]);
+  assert.deepEqual(chipStorageCheck(["title x"], { expect: "absent" }).problems, []);
+  assert.deepEqual(chipStorageCheck(["localStorage la-lanh-situation-chip-clears-v1 money_tight"], { expect: "absent" }).problems, ["chip-counter-wrong"]);
+});
+
+test("#1122 the id inside the record is hidden from the search, but the session scope in it is still searched", () => {
+  const checked = chipStorageCheck([chipRecord({ scope: "s3cr3t-session-value-0123456789" })], { expect: "present" });
+  const surfaces = clean();
+  surfaces["web-storage"].push(...checked.entries);
+  const all = buildMarks({ secrets: ["s3cr3t-session-value-0123456789"], chip: { code: "money_tight", texts: [] } });
+  assert.deepEqual(scanSurfaces(surfaces, all).map((finding) => finding.kind), ["session-secret"]);
+});
+
+test("#1122 a chip finding is red, a chip problem is red, and the report names a problem without any value", () => {
+  const ok = reportLines({ surfaces: clean(), findings: [], missing: [], chip: { state: "ran", problems: [] } });
+  assert.ok(ok.some((line) => line.startsWith("đạt  chip")));
+  assert.match(ok.at(-1), /Kết quả: đạt/);
+  const bad = reportLines({ surfaces: clean(), findings: [], missing: [], chip: { state: "ran", problems: ["chip-not-restored"] } });
+  assert.ok(bad.some((line) => line.startsWith("ĐỎ") && line.includes("chip-not-restored")));
+  assert.match(bad.at(-1), /Kết quả: ĐỎ/);
+  const surfaces = clean();
+  surfaces["request-url"].push("http://127.0.0.1:5180/v1/x?situation=money_tight");
+  const findings = scanSurfaces(surfaces, chipMarks());
+  assert.deepEqual(findings.map((finding) => finding.kind), ["situation-chip"]);
+  const lines = reportLines({ surfaces, findings, missing: [], chip: { state: "ran", problems: [] } }).join("\n");
+  assert.ok(!lines.includes("money_tight"));
+  assert.match(lines, /thấy dấu: situation-chip/);
+});
+
+test("#1122 the canary journey goes through the chip only when the build has it", () => {
+  const source = readFileSync(new URL("./leak-canary.mjs", import.meta.url), "utf8");
+  assert.match(source, /if \(!\(await chipPresent\(page\)\)\) return;/);
+  assert.match(source, /chipRun = "ran"/);
+  const runbook = readFileSync(new URL("../docs/operations/leak-canary-runbook.md", import.meta.url), "utf8");
+  assert.match(runbook, /Mình đang/);
+});
+
+// ---- #1229: state is read before a page is left or reloaded ------------------------------------
+
+const runnerSource = () => readFileSync(new URL("./leak-canary.mjs", import.meta.url), "utf8");
+const chipOnly = () => buildMarks({ chip: { code: CHIP_CANARY.situation, texts: [] } }).filter((mark) => mark.kind === "situation-chip");
+const leaks = (lines) => lines.some((line) => findMarks(line, chipOnly()).length > 0);
+
+// A browser stand-in: a full navigation replaces the current entry (and its history.state).
+function fakeBrowser() {
+  const page = { name: "", history: { state: null }, path: "about:blank" };
+  return {
+    page,
+    goto: async (path) => { page.history = { state: null }; page.path = path; },
+    sample: async () => pageStateOf(page),
+  };
+}
+
+test("#1229 pageStateOf reads window.name and history.state, and works without a history", () => {
+  assert.deepEqual(pageStateOf({ name: "n", history: { state: { a: 1 } } }), ["window.name n", 'history.state {"a":1}']);
+  assert.deepEqual(pageStateOf({ name: "" }), ["window.name ", "history.state null"]);
+});
+
+test("#1229 negative control: money_tight copied into history.state on /note/today is caught only when the page is sampled before it is left", async () => {
+  const run = async ({ samplePages }) => {
+    const browser = fakeBrowser();
+    const wire = [];
+    const go = (path) => (samplePages
+      ? sampleThenLeave({ sample: async () => wire.push(...await browser.sample()), leave: () => browser.goto(path) })
+      : browser.goto(path));
+    await go("/home");
+    wire.push(...await browser.sample()); // the old runner sampled Home only
+    await go("/note/today");
+    browser.page.history.state = { situation: CHIP_CANARY.situation }; // the regression
+    await go("/tarot");
+    await go("/saved");
+    return wire;
+  };
+  assert.equal(leaks(await run({ samplePages: false })), false, "the old way misses it: the next navigation replaced the entry");
+  assert.equal(leaks(await run({ samplePages: true })), true, "sampling before leaving finds it");
+});
+
+test("#1229 a sample that fails does not stop the navigation and is reported", async () => {
+  let left = false;
+  let failed = false;
+  await sampleThenLeave({ sample: async () => { throw new Error("context destroyed"); }, leave: async () => { left = true; }, onFail: () => { failed = true; } });
+  assert.deepEqual([left, failed], [true, true]);
+});
+
+test("#1229 a faulty clear that keeps the record with an extra field is reported when storage is read before the reload", async () => {
+  // The record after "Bỏ chọn" of a faulty clear: still there, with one more field. A reload makes the
+  // app drop malformed records, so only a read before the reload can see it.
+  const faulty = JSON.stringify({ v: 1, scope: "s", situation: CHIP_CANARY.situation, cleared: true });
+  const run = async ({ inspectBeforeReload }) => {
+    const store = { record: faulty };
+    const problems = new Set();
+    const inspect = async () => {
+      const dump = store.record === null ? ["title x"] : [`localStorage ${CHIP_CANARY.storageKey} ${store.record}`];
+      for (const problem of chipStorageCheck(dump, { expect: "absent" }).problems) problems.add(problem);
+    };
+    const reload = async () => { store.record = null; }; // readSituation removes the malformed record
+    if (inspectBeforeReload) {
+      await settleInspectReload({ act: async () => {}, settled: async () => true, inspect, reload, onTimeout: () => problems.add("chip-clear-timeout") });
+    } else {
+      await reload();
+      await inspect();
+    }
+    return [...problems];
+  };
+  assert.deepEqual(await run({ inspectBeforeReload: false }), [], "the old order reports a successful deletion");
+  assert.deepEqual(await run({ inspectBeforeReload: true }), ["chip-record-not-cleared"]);
+});
+
+test("#1229 settleInspectReload: order is act, settle, inspect, reload; a timeout is reported and inspection still runs", async () => {
+  const order = [];
+  const step = (name, value) => async () => { order.push(name); return value; };
+  await settleInspectReload({ act: step("act"), settled: step("settled", true), inspect: step("inspect"), reload: step("reload"), onTimeout: () => order.push("timeout") });
+  assert.deepEqual(order, ["act", "settled", "inspect", "reload"]);
+  order.length = 0;
+  await settleInspectReload({ act: step("act"), settled: step("settled", false), inspect: step("inspect"), reload: step("reload"), onTimeout: () => order.push("timeout") });
+  assert.deepEqual(order, ["act", "settled", "timeout", "inspect", "reload"]);
+});
+
+test("#1229 the runner goes through these helpers: no bare navigation, reload only as the last step of a settle, timeouts are named", () => {
+  const source = runnerSource();
+  const lines = source.split("\n");
+  // page.goto only as the leave step of sampleThenLeave; page.reload only as the reload step of settleInspectReload.
+  assert.equal(lines.filter((line) => line.includes("page.goto(")).length, 1);
+  assert.match(source, /sampleThenLeave\(\{\s*sample: \(\) => sampleHere\(page\),\s*leave: \(\) => page\.goto\(/);
+  const reloads = lines.filter((line) => line.includes("page.reload("));
+  assert.equal(reloads.length, 2);
+  for (const line of reloads) assert.match(line, /^\s*reload: \(\) => page\.reload\(/);
+  assert.equal((source.match(/settleInspectReload\(\{/g) ?? []).length, 2);
+  assert.match(source, /chip-select-timeout/);
+  assert.match(source, /chip-clear-timeout/);
+  // The waits are no longer swallowed.
+  assert.ok(!/waitForFunction\([^\n]*\.catch\(\(\) => \{\}\)/.test(source.slice(source.indexOf("async function journey"))));
+  // In the clear step, storage is read before the reload step is declared.
+  const clearBlock = source.slice(source.indexOf("chip-clear-timeout"));
+  assert.ok(clearBlock.indexOf("readStorage(page)") !== -1 && clearBlock.indexOf("readStorage(page)") < clearBlock.indexOf("reload: () => page.reload"));
+  // The last page of the journey is sampled too.
+  assert.match(source, /await journey\(page\);\s*await sampleHere\(page\)/);
 });

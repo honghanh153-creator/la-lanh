@@ -453,3 +453,49 @@ def test_the_loser_of_a_raw_insert_race_reads_the_winners_generation(
     generations = client.portal.call(both)  # type: ignore[union-attr]
     assert len(set(generations)) == 1
     assert _live(guest.rows()) == [generations[0]]
+
+
+def test_a_withdrawal_waits_for_a_handover_that_holds_the_consent(
+    client: TestClient, guest: Guest
+) -> None:
+    """#709 section 6.5 (auto-2 on #1127): while a response carrying money prose is handed over
+    under ``hold``, a withdrawal cannot commit; once the hand-over ends it does, and a hold taken
+    after it sees no generation. SQLite cannot show this (no row locks): PostgreSQL only."""
+
+    assert guest.accept().status_code == 204
+    repository = PostgresMoneyConsentRepository(client.app.state.database.sessions)  # type: ignore[attr-defined]
+    gid = guest.guest_id()
+
+    async def scenario() -> tuple[UUID | None, bool, UUID | None]:
+        now = datetime.now(UTC)
+        async with repository.hold(gid, V1, now) as held:
+            waiter = asyncio.ensure_future(repository.withdraw(gid, now))
+            done, _ = await asyncio.wait({waiter}, timeout=1.0)
+            blocked = not done  # the withdrawal is still waiting for the hand-over
+        await asyncio.wait_for(waiter, timeout=15)
+        async with repository.hold(gid, V1, datetime.now(UTC)) as after:
+            return held, blocked, after
+
+    held, blocked, after = client.portal.call(scenario)  # type: ignore[union-attr]
+    assert held is not None and blocked is True
+    assert after is None  # the withdrawal committed after the hand-over; nothing is live now
+    assert _live(guest.rows()) == []
+
+
+def test_hand_overs_of_one_owner_share_the_hold(client: TestClient, guest: Guest) -> None:
+    """Two responses in flight for one owner do not block each other (shared lock)."""
+
+    assert guest.accept().status_code == 204
+    repository = PostgresMoneyConsentRepository(client.app.state.database.sessions)  # type: ignore[attr-defined]
+    gid = guest.guest_id()
+
+    async def one() -> UUID | None:
+        async with repository.hold(gid, V1, datetime.now(UTC)) as held:
+            await asyncio.sleep(0.5)
+            return held
+
+    async def both() -> list[UUID | None]:
+        return list(await asyncio.wait_for(asyncio.gather(one(), one()), timeout=10))
+
+    first, second = client.portal.call(both)  # type: ignore[union-attr]
+    assert first is not None and first == second

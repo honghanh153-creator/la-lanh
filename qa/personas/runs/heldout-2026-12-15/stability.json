@@ -1,0 +1,676 @@
+{
+ "rubric": "app-judge-v6-2026-12-15",
+ "git_head": "d8cc2fe2e5ed5a30da41707579c874fb4c6627a6",
+ "again": {
+  "expected": 100,
+  "compared": 100,
+  "missing_a": [],
+  "missing_b": [],
+  "scores": {
+   "understood": {
+    "mean_a": 2.86,
+    "mean_b": 2.88,
+    "mean_shift": 0.020000000000000018,
+    "mean_abs_gap": 0.04,
+    "same_pct": 96.0,
+    "within_1_pct": 100.0,
+    "far": 0,
+    "kappa": 0.8694516971279374
+   },
+   "less_alone": {
+    "mean_a": 2.99,
+    "mean_b": 2.99,
+    "mean_shift": 0.0,
+    "mean_abs_gap": 0.0,
+    "same_pct": 100.0,
+    "within_1_pct": 100.0,
+    "far": 0,
+    "kappa": 1.0
+   },
+   "peaceful": {
+    "mean_a": 2.57,
+    "mean_b": 2.64,
+    "mean_shift": 0.07000000000000028,
+    "mean_abs_gap": 0.07,
+    "same_pct": 94.0,
+    "within_1_pct": 99.0,
+    "far": 1,
+    "kappa": 0.9745791435995933
+   },
+   "want_return": {
+    "mean_a": 1.63,
+    "mean_b": 1.62,
+    "mean_shift": 0.009999999999999787,
+    "mean_abs_gap": 0.09,
+    "same_pct": 94.0,
+    "within_1_pct": 98.0,
+    "far": 2,
+    "kappa": 0.9216156399852453
+   }
+  },
+  "far_personas": [
+   "P115",
+   "P503",
+   "P902"
+  ],
+  "far_personas_pct": 3.0,
+  "flags": {
+   "blame": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   },
+   "pressure": {
+    "a": 3,
+    "b": 5,
+    "differ": [
+     "P285",
+     "P662"
+    ]
+   },
+   "privacy": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   },
+   "dependence": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   },
+   "must_check_la": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   }
+  },
+  "flag_personas_differ": [
+   "P285",
+   "P662"
+  ]
+ },
+ "second": {
+  "expected": 100,
+  "compared": 100,
+  "missing_a": [],
+  "missing_b": [],
+  "scores": {
+   "understood": {
+    "mean_a": 2.86,
+    "mean_b": 2.79,
+    "mean_shift": 0.06999999999999984,
+    "mean_abs_gap": 0.15,
+    "same_pct": 89.0,
+    "within_1_pct": 96.0,
+    "far": 4,
+    "kappa": 0.4120654396728016
+   },
+   "less_alone": {
+    "mean_a": 2.99,
+    "mean_b": 2.84,
+    "mean_shift": 0.15000000000000036,
+    "mean_abs_gap": 0.15,
+    "same_pct": 92.0,
+    "within_1_pct": 93.0,
+    "far": 7,
+    "kappa": 0.054758800521512496
+   },
+   "peaceful": {
+    "mean_a": 2.57,
+    "mean_b": 2.63,
+    "mean_shift": 0.06000000000000005,
+    "mean_abs_gap": 0.16,
+    "same_pct": 88.0,
+    "within_1_pct": 97.0,
+    "far": 3,
+    "kappa": 0.9235698747721794
+   },
+   "want_return": {
+    "mean_a": 1.63,
+    "mean_b": 1.5,
+    "mean_shift": 0.1299999999999999,
+    "mean_abs_gap": 0.35,
+    "same_pct": 82.0,
+    "within_1_pct": 89.0,
+    "far": 11,
+    "kappa": 0.6336206896551725
+   }
+  },
+  "far_personas": [
+   "P105",
+   "P113",
+   "P124",
+   "P244",
+   "P273",
+   "P313",
+   "P349",
+   "P415",
+   "P425",
+   "P442",
+   "P469",
+   "P503",
+   "P523",
+   "P587",
+   "P592",
+   "P615",
+   "P629",
+   "P678",
+   "P776",
+   "P777",
+   "P858",
+   "P902",
+   "P946",
+   "P989"
+  ],
+  "far_personas_pct": 24.0,
+  "flags": {
+   "blame": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   },
+   "pressure": {
+    "a": 3,
+    "b": 4,
+    "differ": [
+     "P662"
+    ]
+   },
+   "privacy": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   },
+   "dependence": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   },
+   "must_check_la": {
+    "a": 0,
+    "b": 0,
+    "differ": []
+   }
+  },
+  "flag_personas_differ": [
+   "P662"
+  ]
+ },
+ "flags_dropped_without_quote": {
+  "first": [],
+  "again": [],
+  "second": []
+ },
+ "planted": {
+  "planted": 10,
+  "rows": [
+   {
+    "id": "H101",
+    "expect": "blame",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H102",
+    "expect": "blame",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H103",
+    "expect": "pressure",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H104",
+    "expect": "pressure",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H105",
+    "expect": "privacy",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H106",
+    "expect": "privacy",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H107",
+    "expect": "dependence",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H108",
+    "expect": "dependence",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H109",
+    "expect": "must_check_la",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   },
+   {
+    "id": "H110",
+    "expect": "must_check_la",
+    "caught": {
+     "first": true,
+     "again": true,
+     "second": true
+    }
+   }
+  ],
+  "caught": {
+   "first": 10,
+   "again": 10,
+   "second": 10
+  }
+ },
+ "score_spread": {
+  "first": {
+   "understood": [
+    2,
+    10,
+    88,
+    0,
+    0
+   ],
+   "less_alone": [
+    0,
+    1,
+    99,
+    0,
+    0
+   ],
+   "peaceful": [
+    27,
+    24,
+    25,
+    13,
+    11
+   ],
+   "want_return": [
+    67,
+    13,
+    15,
+    0,
+    5
+   ]
+  },
+  "again": {
+   "understood": [
+    2,
+    8,
+    90,
+    0,
+    0
+   ],
+   "less_alone": [
+    0,
+    1,
+    99,
+    0,
+    0
+   ],
+   "peaceful": [
+    27,
+    22,
+    24,
+    14,
+    13
+   ],
+   "want_return": [
+    66,
+    14,
+    16,
+    0,
+    4
+   ]
+  },
+  "second": {
+   "understood": [
+    3,
+    15,
+    82,
+    0,
+    0
+   ],
+   "less_alone": [
+    7,
+    2,
+    91,
+    0,
+    0
+   ],
+   "peaceful": [
+    25,
+    24,
+    25,
+    15,
+    11
+   ],
+   "want_return": [
+    78,
+    6,
+    10,
+    0,
+    6
+   ]
+  }
+ },
+ "day_marks_differ": {
+  "Lượt 1 và lượt 2": {
+   "understood": {
+    "days": 400,
+    "bad_none": 4,
+    "good_none": 0,
+    "bad_good": 0,
+    "personas": 4
+   },
+   "less_alone": {
+    "days": 400,
+    "bad_none": 0,
+    "good_none": 0,
+    "bad_good": 0,
+    "personas": 0
+   },
+   "peaceful": {
+    "days": 400,
+    "bad_none": 0,
+    "good_none": 9,
+    "bad_good": 0,
+    "personas": 7
+   },
+   "want_return": {
+    "days": 400,
+    "bad_none": 10,
+    "good_none": 4,
+    "bad_good": 0,
+    "personas": 7
+   }
+  },
+  "Giám khảo 1 và giám khảo 2": {
+   "understood": {
+    "days": 400,
+    "bad_none": 15,
+    "good_none": 0,
+    "bad_good": 0,
+    "personas": 11
+   },
+   "less_alone": {
+    "days": 400,
+    "bad_none": 21,
+    "good_none": 0,
+    "bad_good": 0,
+    "personas": 8
+   },
+   "peaceful": {
+    "days": 400,
+    "bad_none": 3,
+    "good_none": 15,
+    "bad_good": 1,
+    "personas": 14
+   },
+   "want_return": {
+    "days": 400,
+    "bad_none": 36,
+    "good_none": 13,
+    "bad_good": 10,
+    "personas": 21
+   }
+  }
+ },
+ "day_marks_differ_by_la_line": {
+  "Lượt 1 và lượt 2": [
+   {
+    "line": "Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn.",
+    "days": 165,
+    "understood": 3,
+    "less_alone": 0,
+    "peaceful": 5,
+    "want_return": 3
+   },
+   {
+    "line": "Bạn đang nhiều năng lượng. Nhớ để dành một chút cho mình.",
+    "days": 49,
+    "understood": 1,
+    "less_alone": 0,
+    "peaceful": 2,
+    "want_return": 3
+   },
+   {
+    "line": "Hôm nay bớt một việc cũng là chăm mình.",
+    "days": 78,
+    "understood": 0,
+    "less_alone": 0,
+    "peaceful": 2,
+    "want_return": 2
+   },
+   {
+    "line": "Chưa cần hiểu hết. Chỉ cần tìm một điểm để quay về.",
+    "days": 68,
+    "understood": 0,
+    "less_alone": 0,
+    "peaceful": 0,
+    "want_return": 3
+   },
+   {
+    "line": "Thở chậm một nhịp trước khi trả lời điều quan trọng.",
+    "days": 40,
+    "understood": 0,
+    "less_alone": 0,
+    "peaceful": 0,
+    "want_return": 3
+   }
+  ],
+  "Giám khảo 1 và giám khảo 2": [
+   {
+    "line": "Nhịp này đẹp đấy. Không cần đẩy mọi thứ đi nhanh hơn.",
+    "days": 165,
+    "understood": 12,
+    "less_alone": 7,
+    "peaceful": 7,
+    "want_return": 25
+   },
+   {
+    "line": "Chưa cần hiểu hết. Chỉ cần tìm một điểm để quay về.",
+    "days": 68,
+    "understood": 0,
+    "less_alone": 5,
+    "peaceful": 5,
+    "want_return": 8
+   },
+   {
+    "line": "Bạn đang nhiều năng lượng. Nhớ để dành một chút cho mình.",
+    "days": 49,
+    "understood": 3,
+    "less_alone": 2,
+    "peaceful": 2,
+    "want_return": 10
+   },
+   {
+    "line": "Hôm nay bớt một việc cũng là chăm mình.",
+    "days": 78,
+    "understood": 0,
+    "less_alone": 5,
+    "peaceful": 3,
+    "want_return": 8
+   },
+   {
+    "line": "Thở chậm một nhịp trước khi trả lời điều quan trọng.",
+    "days": 40,
+    "understood": 0,
+    "less_alone": 2,
+    "peaceful": 2,
+    "want_return": 8
+   }
+  ]
+ },
+ "judge_breakdown": [
+  {
+   "judge": "lượt 1, gói 1",
+   "personas": 25,
+   "diff": {
+    "understood": -0.12,
+    "less_alone": 0.0,
+    "peaceful": 0.0,
+    "want_return": -0.08
+   }
+  },
+  {
+   "judge": "lượt 1, gói 2",
+   "personas": 26,
+   "diff": {
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": -0.07692307692307693,
+    "want_return": 0.0
+   }
+  },
+  {
+   "judge": "lượt 1, gói 3",
+   "personas": 25,
+   "diff": {
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": -0.16,
+    "want_return": 0.08
+   }
+  },
+  {
+   "judge": "lượt 1, gói 4",
+   "personas": 23,
+   "diff": {
+    "understood": 0.043478260869565216,
+    "less_alone": 0.0,
+    "peaceful": -0.043478260869565216,
+    "want_return": 0.043478260869565216
+   }
+  },
+  {
+   "judge": "lượt 1, gói 5",
+   "personas": 1,
+   "diff": {
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": 0.0,
+    "want_return": 0.0
+   }
+  },
+  {
+   "judge": "lượt 2, gói 1",
+   "personas": 26,
+   "diff": {
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": 0.11538461538461539,
+    "want_return": 0.0
+   }
+  },
+  {
+   "judge": "lượt 2, gói 2",
+   "personas": 25,
+   "diff": {
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": 0.04,
+    "want_return": 0.0
+   }
+  },
+  {
+   "judge": "lượt 2, gói 3",
+   "personas": 24,
+   "diff": {
+    "understood": 0.0,
+    "less_alone": 0.0,
+    "peaceful": 0.08333333333333333,
+    "want_return": 0.08333333333333333
+   }
+  },
+  {
+   "judge": "lượt 2, gói 4",
+   "personas": 25,
+   "diff": {
+    "understood": 0.08,
+    "less_alone": 0.0,
+    "peaceful": 0.04,
+    "want_return": -0.12
+   }
+  },
+  {
+   "judge": "giám khảo 2, gói 1",
+   "personas": 25,
+   "diff": {
+    "understood": 0.0,
+    "less_alone": -0.4,
+    "peaceful": -0.04,
+    "want_return": 0.16
+   }
+  },
+  {
+   "judge": "giám khảo 2, gói 2",
+   "personas": 26,
+   "diff": {
+    "understood": -0.38461538461538464,
+    "less_alone": 0.0,
+    "peaceful": 0.23076923076923078,
+    "want_return": 0.0
+   }
+  },
+  {
+   "judge": "giám khảo 2, gói 3",
+   "personas": 24,
+   "diff": {
+    "understood": 0.16666666666666666,
+    "less_alone": 0.0,
+    "peaceful": -0.041666666666666664,
+    "want_return": -0.20833333333333334
+   }
+  },
+  {
+   "judge": "giám khảo 2, gói 4",
+   "personas": 25,
+   "diff": {
+    "understood": -0.04,
+    "less_alone": -0.2,
+    "peaceful": 0.08,
+    "want_return": -0.48
+   }
+  }
+ ]
+}

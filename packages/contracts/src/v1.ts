@@ -1977,7 +1977,7 @@ export interface components {
          * BackgroundLens
          * @enum {string}
          */
-        BackgroundLens: "auto" | "relationships" | "communication" | "work" | "energy" | "self_care";
+        BackgroundLens: "auto" | "relationships" | "communication" | "work" | "energy" | "self_care" | "money";
         /** BasicBirthConsentRequest */
         BasicBirthConsentRequest: {
             /**
@@ -2217,6 +2217,7 @@ export interface components {
         /** ContextProjectionRequest */
         ContextProjectionRequest: {
             background_lens: components["schemas"]["BackgroundLens"];
+            money_situation?: components["schemas"]["MoneySituation"] | null;
             /** @default direct */
             voice: components["schemas"]["ReadingVoice"];
         };
@@ -3505,6 +3506,11 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * MoneySituation
+         * @enum {string}
+         */
+        MoneySituation: "tuition_or_rent_shortfall" | "month_end_shortfall" | "family_remittance" | "costly_social_invitation";
         /** MonthAnswerRequest */
         MonthAnswerRequest: {
             preset?: components["schemas"]["PresetId"] | null;

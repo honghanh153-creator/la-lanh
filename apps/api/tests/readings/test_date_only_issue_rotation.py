@@ -213,7 +213,9 @@ def test_a_lens_that_excludes_the_signs_situation_keeps_the_fallback_without_rot
 
 
 @pytest.mark.parametrize("sign", SIGNS)
-@pytest.mark.parametrize("lens", [lens for lens in BackgroundLens if lens.value != "auto"])
+@pytest.mark.parametrize(
+    "lens", [lens for lens in BackgroundLens if lens.value not in ("auto", "money")]
+)
 def test_no_lens_brings_the_element_situation_in_without_rotation(
     sign: str, lens: BackgroundLens
 ) -> None:
