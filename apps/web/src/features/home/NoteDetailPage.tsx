@@ -30,6 +30,7 @@ import { ReadingUpdateGift } from "../../shared/ui/ReadingUpdateGift";
 import { LaLoading } from "../../shared/ui/la/LaLoading";
 import { useVibe } from "../../shared/vibe/useVibe";
 import { WeekNoteEntry } from "../week/WeekNoteEntry";
+import { noWindowReasonText } from "./noWindowReasonCopy";
 
 export function NoteDetailPage() {
   const navigate = useNavigate();
@@ -149,6 +150,7 @@ export function NoteDetailPage() {
               update={availableUpdate}
             />
           ) : null}
+          {noWindowReasonText(note.fallback_reason) ? <p className="note-fallback-reason" data-testid="no-window-reason">{noWindowReasonText(note.fallback_reason)}</p> : null}
           {activeReading ? <ReadingContent
             content={activeReading}
             currentExperiment={dailyExperiment.experiment}

@@ -1,0 +1,77 @@
+{
+  "id": "7911bf79-89bc-47e2-b620-4d394b1aabd7",
+  "note_date": "2026-11-14",
+  "title": "Một lỗi nhỏ chưa làm hỏng cả việc.",
+  "body": "Sửa đúng chỗ đang sai rồi đi tiếp. Đừng vì một chi tiết mà làm lại từ đầu.",
+  "full_body": "Sửa đúng chỗ đang sai rồi đi tiếp. Đừng vì một chi tiết mà làm lại từ đầu. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Mặt Trời Xử Nữ",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Gọn",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": true,
+  "fallback_reason": "incomplete_natal_chart",
+  "created_at": "2026-11-14T05:01:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+    "scope_key": "e1906fd4d255a0d1610f913a29fd3558d5f7b090a0cafcc51cc42b90bf189c23",
+    "active": {
+      "revision_id": "e68fd45b-43ce-48d6-bf0d-97b4cf5d4d7d",
+      "source": "deterministic",
+      "mode": "full_synthesis",
+      "purpose": "daily_note",
+      "tradition": "western",
+      "precision": "approximate",
+      "sections": {
+        "hook": "Bạn nhận việc để khỏi phải nói không.",
+        "thesis": "Bạn dễ muốn giữ hòa khí dù có điều mình không muốn nhận. Một câu đồng ý cho xong dễ làm người kia hiểu sai điều bạn muốn.",
+        "manifestation": "Khi chưa muốn nhận một việc, bạn có thể vẫn đồng ý để cuộc nói chuyện kết thúc nhanh.",
+        "transit": null,
+        "micro_action": "Nhắn lại bạn chưa nhận được việc này để người kia sắp xếp.",
+        "companion": "Từ chối nhẹ nhàng vẫn là từ chối. Bạn làm được."
+      },
+      "evidence": {
+        "title": "Căn cứ trong lá số",
+        "claims": [
+          "Mặt Trời ở Xử Nữ",
+          "Sao Kim ở Sư Tử",
+          "Sao Thủy ở Xử Nữ",
+          "Sao Thổ ở Ma Kết"
+        ],
+        "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+      },
+      "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+      "created_at": "2026-11-14T05:01:00Z",
+      "experiment": null,
+      "lighter_action": {
+        "action": "Ghi một dòng cho riêng mình: chuyện gì đang làm bạn khó chịu.",
+        "weight": "light",
+        "experiment": null
+      },
+      "slow_action": {
+        "action": "Thở chậm năm hơi trước khi nói điều làm bạn khó chịu.",
+        "weight": "slow",
+        "experiment": null
+      },
+      "clear_action": {
+        "action": "Viết ra đúng một câu bạn muốn người kia biết.",
+        "weight": "clear",
+        "experiment": null
+      },
+      "alone_action": null,
+      "common_line": "Chuyện này nhiều bạn cũng gặp."
+    },
+    "available_update": null,
+    "aura_transition": {
+      "profile_readiness": "aura_ready",
+      "transition_id": "b68d7d965ee88afa3b0c0942d1756c7cf9834e4c8f2253752d0587719786c0a0",
+      "acknowledged": true,
+      "unlock_layers": [
+        "multi_factor"
+      ]
+    }
+  }
+}

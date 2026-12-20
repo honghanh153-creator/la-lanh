@@ -13,7 +13,7 @@
   {
    "id": "rewrite.headline.automatic-caretaking.01.roast",
    "category": "reading",
-   "text": "Lịch kín mít rồi mà vẫn nhận thêm một vụ giúp người khác.",
+   "text": "Lịch đã kín mà bạn vẫn nhận thêm một việc giúp người khác.",
    "status": "pending"
   },
   {
@@ -28,7 +28,7 @@
   {
    "id": "rewrite.headline.automatic-caretaking.02.roast",
    "category": "reading",
-   "text": "Việc người ta thì làm ngay, việc của mình thì để sau.",
+   "text": "Giúp người ta thì nhanh, việc của mình thì để sau.",
    "status": "pending"
   },
   {
@@ -43,7 +43,7 @@
   {
    "id": "rewrite.headline.decision-fatigue.01.roast",
    "category": "reading",
-   "text": "Đi tìm đáp án hoàn hảo mà chưa chốt được cái nào.",
+   "text": "Muốn chọn cho thật đúng, bạn mất cả buổi mà chưa chốt.",
    "status": "pending"
   },
   {
@@ -58,7 +58,7 @@
   {
    "id": "rewrite.headline.decision-fatigue.02.roast",
    "category": "reading",
-   "text": "Danh sách lựa chọn dài như thực đơn trà sữa, chưa gạch nổi món nào.",
+   "text": "Danh sách lựa chọn vẫn dài, bạn chưa gạch được cái nào.",
    "status": "pending"
   },
   {
@@ -73,7 +73,7 @@
   {
    "id": "rewrite.headline.name-the-need.01.roast",
    "category": "reading",
-   "text": "Bạn kể khổ rồi, còn cần giúp gì thì vẫn bí mật.",
+   "text": "Bạn kể khó khăn rồi, còn cần giúp gì thì chưa nói.",
    "status": "pending"
   },
   {
@@ -499,11 +499,8 @@
   {
    "id": "daily.action.capacity-before-agreement.08",
    "category": "reading",
-   "text": "Nói: Để mình xem lịch rồi báo bạn trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "ad23a276cdda2d45a04fb2b836021971d695b33a0f8931cb73fc2555614a7323"
+   "text": "Nói: Để mình xem lịch rồi báo bạn.",
+   "status": "pending"
   },
   {
    "id": "daily.action.capacity-before-agreement.09",
@@ -562,7 +559,7 @@
   {
    "id": "daily.action.capacity-before-agreement.17",
    "category": "reading",
-   "text": "Kiểm tra lịch trước khi trả lời lời nhờ nào trong hôm nay.",
+   "text": "Kiểm tra lịch trước khi trả lời lời nhờ nào.",
    "status": "pending"
   },
   {
@@ -676,11 +673,8 @@
   {
    "id": "daily.action.changed-plan.09",
    "category": "reading",
-   "text": "Xin người kia báo giờ hẹn mới trước tối nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "379de801114ed6f7778db0066f3cdca80415f09f2e6bcfcc30bb4a79f08bade6"
+   "text": "Xin người kia báo giờ hẹn mới.",
+   "status": "pending"
   },
   {
    "id": "daily.action.changed-plan.10",
@@ -805,11 +799,8 @@
   {
    "id": "daily.action.comparison-loop.03",
    "category": "reading",
-   "text": "Ghi một bước tiến nhỏ của mình trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "79455a1573478bdb17d90ba2aa55ee075546568f3aa4f7ccba685ad28ef961a1"
+   "text": "Ghi một bước tiến nhỏ của mình.",
+   "status": "pending"
   },
   {
    "id": "daily.action.comparison-loop.04",
@@ -892,7 +883,7 @@
   {
    "id": "daily.action.comparison-loop.14",
    "category": "reading",
-   "text": "Chọn một bước tiếp theo của mình có thể làm trong hôm nay.",
+   "text": "Chọn một bước tiếp theo của mình mà bạn có thể làm.",
    "status": "pending"
   },
   {
@@ -1264,11 +1255,8 @@
   {
    "id": "daily.action.defend-old-choice.18",
    "category": "reading",
-   "text": "Chọn một phần nhỏ để thử cách khác trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "3f98e612c463d192a3adf30195aa86852d4858e98a16fd7bc7edaf303b6da934"
+   "text": "Chọn một phần nhỏ để thử cách khác.",
+   "status": "pending"
   },
   {
    "id": "daily.action.defend-old-choice.19",
@@ -1669,11 +1657,8 @@
   {
    "id": "daily.action.name-the-need.01",
    "category": "reading",
-   "text": "Nhắn nhờ giúp một việc cụ thể trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "e973e753c786b59b9005a0760fba4cff64e9be917d2fce7926b3a21b6bba5bbd"
+   "text": "Nhắn nhờ giúp một việc cụ thể.",
+   "status": "pending"
   },
   {
    "id": "daily.action.name-the-need.02",
@@ -1864,11 +1849,8 @@
   {
    "id": "daily.action.perfect-before-start.02",
    "category": "reading",
-   "text": "Đặt giờ gửi trong hôm nay và chỉ sửa lỗi chính tả trước giờ đó.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "e0ae8b84059cc4a0e3f4a15fe8495ace97f9fac9e9c3e2e36fa85997c7910d54"
+   "text": "Đặt giờ gửi và chỉ sửa lỗi chính tả cho tới giờ đó.",
+   "status": "pending"
   },
   {
    "id": "daily.action.perfect-before-start.03",
@@ -3013,11 +2995,8 @@
   {
    "id": "daily.bundle.comparison-loop.11.action",
    "category": "reading",
-   "text": "Chọn một bài học của mình để làm xong trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-16",
-   "digest": "0fc03a696b3358d0670556cc2085e40de4536c5f25a573f9f1d583dd693a64e2"
+   "text": "Chọn một bài học của mình để làm xong.",
+   "status": "pending"
   },
   {
    "id": "daily.bundle.comparison-loop.11.headline",
@@ -10027,11 +10006,8 @@
   {
    "id": "daily.bundle.too-many-open-loops.05.action",
    "category": "reading",
-   "text": "Chọn một tờ khai, điền xong và mang đi nộp trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-05",
-   "digest": "d5504e73d5fd4f382a25c60e063c067eeeae2189dca7baf6f9898257d461d4ac"
+   "text": "Chọn một tờ khai, điền xong và mang đi nộp.",
+   "status": "pending"
   },
   {
    "id": "daily.bundle.too-many-open-loops.05.headline",
@@ -11122,11 +11098,8 @@
   {
    "id": "daily.bundle.perfect-before-start.11.action",
    "category": "reading",
-   "text": "Gửi tin nhắn xin đổi ca cho quản lý trước giờ nghỉ trưa.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-08",
-   "digest": "6634a149e818ceed72f4118a52e3a9afc41705d9a17d413be1667db43d067121"
+   "text": "Gửi tin nhắn xin đổi ca cho quản lý.",
+   "status": "pending"
   },
   {
    "id": "daily.bundle.perfect-before-start.11.headline",
@@ -15772,11 +15745,8 @@
   {
    "id": "lighter.clear.automatic-caretaking.01",
    "category": "reading",
-   "text": "Ghi ra một việc của chính bạn cần xong trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-04",
-   "digest": "e4f7869b76d5e77dd4ac4f6bff5618f9da6902b7a9e86ca817ba66d862685113"
+   "text": "Ghi ra một việc nhỏ của riêng bạn.",
+   "status": "pending"
   },
   {
    "id": "lighter.clear.decision-fatigue.01",
@@ -15811,7 +15781,7 @@
   {
    "id": "lighter.clear.defend-old-choice.01",
    "category": "reading",
-   "text": "Viết ra một kết quả mới bạn cần kiểm tra lại trong hôm nay.",
+   "text": "Viết ra một kết quả mới để kiểm tra lại.",
    "status": "pending"
   },
   {
@@ -16000,11 +15970,8 @@
   {
    "id": "lighter.alone.automatic-caretaking.01",
    "category": "reading",
-   "text": "Ghi ra giấy phần việc bạn còn đủ sức giúp trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-06",
-   "digest": "284a5c83aee9a0908b5fac58459ba4324fc339f5fd9880ac2015d2c6c6c76359"
+   "text": "Ghi ra giấy phần việc bạn còn đủ sức giúp.",
+   "status": "pending"
   },
   {
    "id": "lighter.alone.decision-fatigue.01",
@@ -16486,7 +16453,7 @@
   {
    "id": "situation.sun.aries.comparison-loop",
    "category": "reading",
-   "text": "Bạn dễ muốn về nhất nên hay so mình với người đi nhanh hơn.",
+   "text": "Bạn dễ thấy mình chậm khi bạn bè hay đồng nghiệp xong việc trước.",
    "status": "pending"
   },
   {
@@ -16579,7 +16546,7 @@
   {
    "id": "situation.sun.scorpio.defend-old-choice",
    "category": "reading",
-   "text": "Bạn dễ giữ chặt điều mình đã quyết, khó đổi dù có thông tin mới.",
+   "text": "Bạn dễ giữ nguyên kế hoạch đã chọn dù nghe cách khác hợp lý hơn.",
    "status": "pending"
   },
   {
@@ -18836,6 +18803,12 @@
    "status": "pending"
   },
   {
+   "id": "daily-note.fallback.no-window-stable-factor",
+   "category": "reading",
+   "text": "Hôm nay Lá chưa chọn được bài theo lá số của bạn, nên chọn một chủ đề khác để bạn đọc.",
+   "status": "pending"
+  },
+  {
    "id": "web.insights.precision-reason.not-exact",
    "category": "reading",
    "text": "Chưa có giờ sinh chính xác nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
@@ -18876,6 +18849,42 @@
    "approver": "codex",
    "date": "2026-12-19",
    "digest": "6d79358229669d3b3cfb5af08564979b88774811b180c1ac7f1c30c5fa0a3834"
+  },
+  {
+   "id": "web.lens-cards.heading",
+   "category": "reading",
+   "text": "Hôm nay bạn muốn đọc về gì?",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.rest",
+   "category": "reading",
+   "text": "Nghỉ",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.people",
+   "category": "reading",
+   "text": "Người",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.work",
+   "category": "reading",
+   "text": "Việc",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.note",
+   "category": "reading",
+   "text": "Bạn chọn góc, Lá không đoán tương lai.",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.other",
+   "category": "reading",
+   "text": "Đang đọc theo một góc khác.",
+   "status": "pending"
   }
  ]
 }
