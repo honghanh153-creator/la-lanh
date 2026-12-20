@@ -569,6 +569,19 @@ def _with_registry(registry: Any, run: Callable[[], Any]) -> Any:
         setattr(copy_approval, "_runtime_registry", original)  # noqa: B010 - restore the cache
 
 
+def walk_completeness(rows: list[dict[str, Any]], days: int) -> dict[str, int]:
+    """How many walked personas finished the whole window: no ``setup_error`` and a successful
+    Daily on every requested day (``daily_days_ok == days``). A pending control that read zero
+    hits from a walk that failed (exception or 500) proves nothing, so the gate counts these."""
+
+    complete = sum(1 for r in rows if not r.get("setup_error") and r.get("daily_days_ok") == days)
+    return {
+        "days_required": days,
+        "complete_walks": complete,
+        "incomplete_walks": len(rows) - complete,
+    }
+
+
 def controls_report(
     personas: list[dict[str, Any]], *, days: int, flags: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -644,6 +657,7 @@ def controls_report(
             "personas": len(pending),
             "whole_bundles_served": sum(len(r["whole_bundles"]) for r in pending),
             "any_line_days": sum(r["any_line_days"] for r in pending),
+            **walk_completeness(pending, days),
             "expected": 0,
         }
         approved = _with_registry(
@@ -685,6 +699,7 @@ def controls_report(
                 if item.startswith("student:")
             ),
             "any_line_days": sum(r["any_line_days"] for r in student_pending),
+            **walk_completeness(student_pending, days),
             "expected": 0,
         }
     one = bundles["boss_pressure"][0]
@@ -755,12 +770,16 @@ def controls_passed(
     *,
     full_bundle_id: str,
     student_full_bundle_id: str | None = None,
+    require_complete_walks: bool = True,
 ) -> bool:
     """The gate of the numbers: EVERY control must hold; a missing or odd value fails it.
 
     Positive controls are checked per group (boss and shift each reached by someone, never as a
     sum), the pending walk must leak neither a whole bundle nor a single line, and the flag-on walk
     (the same personas as the flag-off one) must answer 200 to all of them and serve at least one.
+    A pending walk only counts when every persona finished it: no ``setup_error`` and a successful
+    Daily on every requested day, so zero hits from failed walks cannot pass (#1266).
+    ``require_complete_walks=False`` is only for run files stored before that field existed.
     """
 
     def count(section: str, key: str) -> int:
@@ -770,6 +789,18 @@ def controls_passed(
     approved = "forced_approved_synthetic_registry"
     pending = "forced_pending_boss_and_shift"
     walked = count("flag_off", "personas")
+
+    def walks_complete(section: str) -> bool:
+        if not require_complete_walks:
+            return True
+        personas_ = count(section, "personas")
+        return (
+            personas_ > 0
+            and count(section, "days_required") > 0
+            and count(section, "complete_walks") == personas_
+            and count(section, "incomplete_walks") == 0
+        )
+
     broken = controls.get("broken_card_two_of_three_lines", {})
     students_ok = True
     if student_full_bundle_id is not None:  # runs made before #1123 AC3 have no student controls
@@ -781,6 +812,7 @@ def controls_passed(
             and not isinstance(sees, bool)
             and sees > 0
             and count("forced_pending_students", "personas") > 0
+            and walks_complete("forced_pending_students")
             and count("forced_pending_students", "whole_bundles_served") == 0
             and count("forced_pending_students", "any_line_days") == 0
             and stu_broken.get("whole") == []
@@ -797,6 +829,7 @@ def controls_passed(
         and count(approved, "boss_personas_with_whole_bundle") > 0
         and count(approved, "shift_personas_with_whole_bundle") > 0
         and count(pending, "personas") > 0
+        and walks_complete(pending)
         and count(pending, "whole_bundles_served") == 0
         and count(pending, "any_line_days") == 0
         and broken.get("whole") == []
