@@ -95,7 +95,8 @@ export function composeReply(selection: Selection): ComposedReply {
   const variant = Number.isInteger(selection.variant) && (selection.variant ?? 0) >= 0 ? (selection.variant ?? 0) : 0;
   const primary = items[variant % items.length];
   const sensitive = items.some(isSensitive);
-  const lightOnly = selection.weight === "too_heavy" || !hasStep(primary) || isSensitive(primary);
+  // AC-B16: any sensitive item anywhere in the pick keeps the whole reply to the light version.
+  const lightOnly = selection.weight === "too_heavy" || !hasStep(primary) || sensitive;
   const ids = itemIds(primary);
 
   const offers: Offer[] = [];

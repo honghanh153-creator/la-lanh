@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BACKPACK_COPY, SAFETY_IDS } from "./copy";
+import { BACKPACK_COPY, CATEGORY_OVERRIDE, type CopyId } from "./copy";
 import { hasStep, ITEM_CODES, itemIds, templateOf } from "./items";
 
 type Entry = { id: string; text: string; category: string; status: string; approver?: string; date?: string; digest?: string };
@@ -31,7 +31,7 @@ describe("US-29 sentences", () => {
     for (const [id, text] of Object.entries(BACKPACK_COPY)) {
       const entry = byId.get(id);
       expect(entry?.text, id).toBe(text);
-      expect(entry?.category, id).toBe((SAFETY_IDS as readonly string[]).includes(id) ? "safety" : "reading");
+      expect(entry?.category, id).toBe(CATEGORY_OVERRIDE[id as CopyId] ?? "reading");
       expect(approvalProblem(entry, text), id).toBeNull();
     }
   });

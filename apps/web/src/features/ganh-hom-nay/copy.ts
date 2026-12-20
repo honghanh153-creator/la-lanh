@@ -155,7 +155,14 @@ export const BACKPACK_COPY = {
 
 export type CopyId = keyof typeof BACKPACK_COPY;
 
-/** Ids whose registry category is `safety` (owner approves; blocks release, not merge). Others are `reading`. */
-export const SAFETY_IDS: readonly CopyId[] = ["web.backpack.exit.parents"];
+/**
+ * Registry category of the sentences that are not plain `reading`. `safety` and `privacy` are owner
+ * only: the owner approves, and that blocks release, not merge (R2 kind 3). The "Lá không giữ lại"
+ * line is a promise about what is kept, so it is `privacy`: the automated copy review may not approve it.
+ */
+export const CATEGORY_OVERRIDE: Partial<Record<CopyId, "safety" | "privacy">> = {
+  "web.backpack.exit.parents": "safety",
+  "web.backpack.reply.truth": "privacy",
+};
 
 export const copy = (id: CopyId): string => BACKPACK_COPY[id];
