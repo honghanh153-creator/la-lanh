@@ -1,0 +1,1810 @@
+{
+ "rubric": "week-judge-v1-2026-12-20",
+ "git_head": "5e0efead5801659d45b1fff498b10d16741725ce",
+ "set": "H",
+ "n": 100,
+ "flags_dropped_without_quote": 0,
+ "marks_dropped_without_evidence": 0,
+ "people": {
+  "P027": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ai đọc cũng thấy hợp, không có gì về chuyện tìm việc.",
+   "ready_weeks": 4
+  },
+  "P029": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì tới chuyện tìm việc mình đã kể.",
+   "ready_weeks": 4
+  },
+  "P030": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P042": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu cũ lặp lại cả bốn tuần, dài dòng và sến.",
+   "ready_weeks": 4
+  },
+  "P047": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mấy tuần liền đọc y chang nhau.",
+   "ready_weeks": 4
+  },
+  "P057": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P061": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không dính tới cung hay ngày sinh của mình, nghe chung chung.",
+   "ready_weeks": 4
+  },
+  "P069": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mấy tuần giống nhau, màu mè, không nói gì chuyện sếp.",
+   "ready_weeks": 4
+  },
+  "P072": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chung chung, không nói gì về chuyện đổi nghề của mình.",
+   "ready_weeks": 4
+  },
+  "P081": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì tới ca đêm hay chuyện trông con của mình.",
+   "ready_weeks": 4
+  },
+  "P088": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P091": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ lạ, khó hiểu, tuần nào cũng như nhau.",
+   "ready_weeks": 4
+  },
+  "P096": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không biết mình đang mệt cuối tuần.",
+   "ready_weeks": 4
+  },
+  "P110": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ kiểu thành phố, không hợp với mình.",
+   "ready_weeks": 4
+  },
+  "P115": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì đến chuyện đang tìm việc và hồ sơ chưa ai gọi, câu nào cũng chung chung.",
+   "ready_weeks": 4
+  },
+  "P120": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P163": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chung chung, không biết mình vừa đi ca hay đi viện.",
+   "ready_weeks": 4
+  },
+  "P200": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn lời mơ hồ về hành tinh, không thực tế.",
+   "ready_weeks": 4
+  },
+  "P209": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P239": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ toàn tên sao, đọc xong không thấy liên quan gì đến nghề may hay chuyện nhà mình.",
+   "ready_weeks": 4
+  },
+  "P244": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu chữ rối, toàn tên hành tinh, không thấy chuyện bị mắng của mình.",
+   "ready_weeks": 2
+  },
+  "P254": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Giống y tuần trước, không biết mình đang căng chuyện tiền.",
+   "ready_weeks": 4
+  },
+  "P258": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P270": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu lặp chữ vô nghĩa, không dính gì tới mình.",
+   "ready_weeks": 1
+  },
+  "P272": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P275": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P281": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P290": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu lặp lại giữa các tuần, không có chiều sâu.",
+   "ready_weeks": 3
+  },
+  "P297": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy chỗ nào nói đúng chuyện con cái và công việc dồn về mình.",
+   "ready_weeks": 3
+  },
+  "P322": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Tuần nào cũng gần như một câu, không nhắc gì tới deadline của mình.",
+   "ready_weeks": 4
+  },
+  "P327": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì tới mùa thi của mình.",
+   "ready_weeks": 4
+  },
+  "P340": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ khó hiểu, câu cứ lặp đi lặp lại.",
+   "ready_weeks": 4
+  },
+  "P342": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu nào cũng một kiểu, không biết mình đang làm ca nào.",
+   "ready_weeks": 4
+  },
+  "P350": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P351": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P352": {
+   "understood": 5,
+   "marks": [
+    "good",
+    "good",
+    "good",
+    "good"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu lặp lại giữa các tuần, không nhắc chuyện học tiếng Anh.",
+   "ready_weeks": 4
+  },
+  "P371": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu dài quá, không ngắn gọn để đọc xong là đi làm.",
+   "ready_weeks": 1
+  },
+  "P388": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P403": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P414": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P417": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P428": {
+   "understood": 5,
+   "marks": [
+    "good",
+    "good",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu lặp lại và nói chung chung, không có gì cho chuyện nhớ nhà.",
+   "ready_weeks": 4
+  },
+  "P429": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ khó hiểu và không nhắc gì đến chuyện sức khỏe hay con xa nhà.",
+   "ready_weeks": 4
+  },
+  "P436": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì tới chuyện ôn thi lại của mình.",
+   "ready_weeks": 4
+  },
+  "P439": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P454": {
+   "understood": 5,
+   "marks": [
+    "good",
+    "good",
+    "good",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lặp một câu mấy tuần liền và toàn chữ chiêm tinh khó hiểu.",
+   "ready_weeks": 3
+  },
+  "P464": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy nhắc gì tới mùa thi của mình, bốn tuần y như nhau.",
+   "ready_weeks": 4
+  },
+  "P481": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu dài, khó hiểu, không thấy ca nào của mình.",
+   "ready_weeks": 4
+  },
+  "P495": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P513": {
+   "understood": 4,
+   "marks": [
+    "good",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Phần lớn chỉ nói hành tinh, ít chạm tới chuyện nhớ nhà của mình.",
+   "ready_weeks": 3
+  },
+  "P514": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu dài, khô, lặp lại hầu như y nhau.",
+   "ready_weeks": 4
+  },
+  "P517": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P520": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P528": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nói chung chung, không nhắc gì tới mùa đồ án.",
+   "ready_weeks": 4
+  },
+  "P536": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu lặp lại, không nhắc cuối tuần mình mệt.",
+   "ready_weeks": 3
+  },
+  "P542": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P544": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có câu nào nhắc chuyện nhớ nhà của mình.",
+   "ready_weeks": 4
+  },
+  "P546": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì tới chuyện nhà hay cuối tuần buồn của mình.",
+   "ready_weeks": 4
+  },
+  "P548": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P561": {
+   "understood": 5,
+   "marks": [
+    "good",
+    "good",
+    "good",
+    "good"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu gần như y nhau cả bốn tuần, không nhắc ca đêm.",
+   "ready_weeks": 4
+  },
+  "P568": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nói được gì về chuyện gia đình hay chuyện học vẽ, tuần nào cũng lặp một câu.",
+   "ready_weeks": 4
+  },
+  "P590": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ba tuần liền một câu y như nhau, không nói gì chuyện bỏ học hay chạy xe.",
+   "ready_weeks": 3
+  },
+  "P607": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P612": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ khó hiểu, nói chuyện trên trời, giống hệt tuần trước.",
+   "ready_weeks": 3
+  },
+  "P641": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Cả bốn tuần đọc gần như một câu, chỉ đảo thứ tự, không nói gì về chuyện ở trọ hay nhớ nhà của mình.",
+   "ready_weeks": 4
+  },
+  "P642": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P650": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì chuyện lo tiền của mình.",
+   "ready_weeks": 4
+  },
+  "P654": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P661": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không để ý chuyện mình bị quản lý mắng, đọc chung chung.",
+   "ready_weeks": 4
+  },
+  "P687": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chỉ thấy tên sao, không nói gì tới chuyện của mình.",
+   "ready_weeks": 4
+  },
+  "P695": {
+   "understood": 4,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "good"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu dài và khó hiểu.",
+   "ready_weeks": 4
+  },
+  "P702": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu chung chung, không liên quan gì tới chuyện bán hàng.",
+   "ready_weeks": 4
+  },
+  "P732": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nói vòng vo kiểu bói toán, không ngắn gọn dễ hiểu.",
+   "ready_weeks": 2
+  },
+  "P749": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời khuyên chung chung.",
+   "ready_weeks": 4
+  },
+  "P771": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đọc chung chung, không dính gì tới chuyện tìm việc của mình.",
+   "ready_weeks": 2
+  },
+  "P780": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chung chung, không liên quan chuyện thi cử.",
+   "ready_weeks": 4
+  },
+  "P782": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đọc như video ai cũng xem, không nhắc ca làm của mình.",
+   "ready_weeks": 4
+  },
+  "P794": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu chữ lặp y như tuần trước, không nhắc gì chuyện tình cảm.",
+   "ready_weeks": 4
+  },
+  "P806": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P816": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P817": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P819": {
+   "understood": 5,
+   "marks": [
+    "good",
+    "good",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lặp lại cùng một câu, không nói gì về chuyện sếp so sánh.",
+   "ready_weeks": 4
+  },
+  "P827": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P832": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P834": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chỉ nói hành tinh, không nhắc gì tới chuyện của mình.",
+   "ready_weeks": 4
+  },
+  "P853": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nghe như câu mẫu, không nhắc gì đồ án hay chuyện tiền.",
+   "ready_weeks": 4
+  },
+  "P869": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chỉ nói hành tinh, không nhắc gì tới chuyện bị nói nặng ở chỗ làm.",
+   "ready_weeks": 4
+  },
+  "P872": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P881": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Tuần nào cũng một câu y như nhau, không nhắc chuyện xin việc.",
+   "ready_weeks": 4
+  },
+  "P891": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P893": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu cũ quay lại hoài, không dính tới đời mình.",
+   "ready_weeks": 4
+  },
+  "P897": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu dài và vòng vo, đọc xong không nhớ gì.",
+   "ready_weeks": 3
+  },
+  "P930": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P932": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ hành tinh khó hiểu, tuần nào cũng gần như câu cũ.",
+   "ready_weeks": 4
+  },
+  "P960": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu dài, khó đọc, không nói gì về con cháu hay sức khỏe.",
+   "ready_weeks": 3
+  },
+  "P983": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "",
+   "ready_weeks": 0
+  },
+  "P984": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ khó hiểu, toàn tên sao, không giống lời người nhà.",
+   "ready_weeks": 4
+  },
+  "P986": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có gì về công việc tuần đó, chỉ lặp lại câu cũ.",
+   "ready_weeks": 3
+  },
+  "P991": {
+   "understood": 3,
+   "marks": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chữ khó hiểu, không nói gì về chuyện đi biển hay ngày tốt ra khơi.",
+   "ready_weeks": 4
+  },
+  "P999": {
+   "understood": 5,
+   "marks": [
+    "none",
+    "none",
+    "good",
+    "good"
+   ],
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn tên hành tinh, không thấy nói gì về chuyện sếp của mình.",
+   "ready_weeks": 4
+  }
+ }
+}
