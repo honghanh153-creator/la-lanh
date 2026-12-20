@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { clean, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
 
-export const lineWatch = { minutes: 60, maxHours: 72 };
+export const lineWatch = { minutes: 60, maxHours: 72, fixLabel: 'st: cần sửa', fixMinutes: 30 };
 const here = dirname(fileURLToPath(import.meta.url));
 export const linesPath = () => process.env.LA_LANH_LINES_FILE || join(here, 'collab-lines.json');
 export const readLines = (read = () => readFileSync(linesPath(), 'utf8')) => { try { return JSON.parse(read()).lines ?? []; } catch { return []; } };
@@ -39,6 +39,14 @@ export const readers = {
   merged: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', integration, '--limit', '100', '--json', 'number,headRefName,mergedAt,title,body'])),
   open: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', 'number,headRefName,title,body'])),
   branches: () => run(['api', '--paginate', `repos/${repo}/git/matching-refs/heads/agent/`, '--jq', '.[].ref']).split('\n').map(s => s.replace(/^refs\/heads\//, '').trim()).filter(Boolean),
+  // PRs that carry the "needs a fix" label now, each with when the label was put on and the time of the last commit and the last body edit.
+  fixPrs: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--label', lineWatch.fixLabel, '--limit', '50', '--json', 'number,headRefName,title,body'])).map(pr => {
+    const [owner, name] = repo.split('/');
+    const query = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){commits(last:1){nodes{commit{committedDate}}} userContentEdits(first:1){nodes{createdAt}} timelineItems(last:50,itemTypes:[LABELED_EVENT]){nodes{... on LabeledEvent{createdAt label{name}}}}}}}';
+    const node = JSON.parse(run(['api', 'graphql', '-f', `query=${query}`, '-f', `o=${owner}`, '-f', `r=${name}`, '-F', `n=${pr.number}`])).data.repository.pullRequest;
+    const labeled = node.timelineItems.nodes.filter(e => e.label?.name === lineWatch.fixLabel).map(e => Date.parse(e.createdAt)).sort((a, b) => b - a)[0];
+    return { ...pr, labeledAtMs: labeled ?? null, lastCommitMs: Date.parse(node.commits.nodes[0]?.commit?.committedDate) || 0, lastBodyEditMs: Date.parse(node.userContentEdits.nodes[0]?.createdAt) || 0 };
+  }),
   ahead: branch => { try { return Number(run(['api', `repos/${repo}/compare/${integration}...${branch}`, '--jq', '.ahead_by']).trim()); } catch { return null; } },
 };
 
@@ -82,3 +90,29 @@ export function appendChannelLine(text, nowMs = Date.now(), path = channelLogPat
   const stamp = `${t.date}T${String(t.hour).padStart(2, '0')}:${String(t.minute).padStart(2, '0')}:00+07:00`;
   appendFileSync(path, `${stamp} | la-lanh-watchdog -> coordinator-claude: ${clean(String(text).replace(/\s+/g, ' '), 400)}\n`);
 }
+
+/**
+ * A PR that has carried the "needs a fix" label for `fixMinutes` with no new commit and no body edit since the label
+ * was put on is waiting for nobody (#1308 and #1309 sat two hours on 20.12 and nobody saw it). The episode is the
+ * time the label went on, so the next label starts a new alert. The message names the line when it can be found.
+ */
+export function fixStallProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.fixMinutes } = {}) {
+  if (process.env.LA_LANH_LINE_WATCH === 'off') return [];
+  let prs; try { prs = read.fixPrs(); } catch { return []; }
+  const out = [];
+  for (const pr of prs) {
+    if (!pr.labeledAtMs || nowMs - pr.labeledAtMs < minutes * 60000) continue;
+    if (pr.lastCommitMs > pr.labeledAtMs || pr.lastBodyEditMs > pr.labeledAtMs) continue;
+    const line = lineOf(lines, { branch: pr.headRefName, text: `${pr.title}\n${pr.body}` });
+    const waited = Math.floor((nowMs - pr.labeledAtMs) / 60000);
+    out.push({
+      task: `sua-${pr.number}`, label: `PR #${pr.number} chờ sửa`, episode: `label:${pr.labeledAtMs}`,
+      message: `PR #${pr.number} (${line ? `line ${line.id} ${line.thread}` : 'chưa rõ line'}) có nhãn "${lineWatch.fixLabel}" đã ${waited >= 120 ? `${Math.floor(waited / 60)} giờ` : `${waited} phút`}, chưa có commit hay sửa thân PR nào sau đó.`,
+      fix: 'Cách xử lý: line của PR đọc lý do kiểm FAIL hoặc REQUEST_CHANGES trên PR, sửa rồi đẩy commit hoặc sửa thân PR; nếu line đã mất thì phiên điều phối giao PR cho line khác.',
+    });
+  }
+  return out;
+}
+
+/** Everything this watch reports: lines that stopped between PRs, and PRs left waiting for a fix. */
+export const lineWatchProblems = options => [...lineProblems(options), ...fixStallProblems(options)];

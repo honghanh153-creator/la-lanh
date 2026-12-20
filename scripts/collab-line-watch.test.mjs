@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { appendChannelLine, lineOf, lineProblems, lineWatch, readLines } from './collab-line-watch.mjs';
+import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchProblems, readLines } from './collab-line-watch.mjs';
 
 const lines = [
   { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
@@ -14,7 +14,7 @@ const NOW = Date.parse('2026-12-20T05:00:00Z');
 const ago = minutes => new Date(NOW - minutes * 60000).toISOString();
 const pr = (number, headRefName, extra = {}) => ({ number, headRefName, title: '', body: '', ...extra });
 // What the remote looks like: merged PRs, open PRs, branches, and how far each branch is ahead of integration.
-const remote = ({ merged = [], open = [], branches = [], ahead = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, ahead: b => (b in ahead ? ahead[b] : 0) });
+const remote = ({ merged = [], open = [], branches = [], ahead = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, fixPrs: () => [], ahead: b => (b in ahead ? ahead[b] : 0) });
 const stoppedData = {
   merged: [pr(1280, 'agent/claude/l3-nguoi-di-lam-1', { mergedAt: ago(90) })],
   branches: ['agent/claude/l3-nguoi-di-lam-2'],
@@ -73,6 +73,26 @@ test('L121: a line on hold is not reported until the hold ends, then it is repor
   assert.equal(real.find(l => l.id === 'L4').hold.until, '2026-12-21T14:00:00+07:00');
   assert.ok(real.every(l => !l.hold || (Number.isFinite(Date.parse(l.hold.until)) && l.hold.reason)), 'every hold has a valid date and a reason');
   assert.equal(lineOf(real, { branch: 'agent/claude/693-learn-codex-prompt' }).id, 'L6', 'L3 work taken over by L6: its branch is now L6');
+});
+
+test('L121: a PR left 30 minutes with the fix label and no commit or body edit after it is reported with its line; a fix or a short wait is not', () => {
+  const labeled = ago(45);
+  const base = { number: 1308, headRefName: 'agent/claude/l3-nguoi-di-lam-9', title: '', body: '', labeledAtMs: Date.parse(labeled), lastCommitMs: Date.parse(labeled) - 3600000, lastBodyEditMs: 0 };
+  const fix = (extra, now = NOW) => fixStallProblems({ nowMs: now, lines, read: { fixPrs: () => [{ ...base, ...extra }] } });
+  const [p] = fix({});
+  assert.equal(p.task, 'sua-1308');
+  assert.equal(p.episode, `label:${base.labeledAtMs}`);
+  assert.match(p.message, /line L3 nguoi-di-lam/);
+  assert.match(p.message, /45 phút/);
+  assert.match(fix({ headRefName: 'agent/claude/other' })[0].message, /chưa rõ line/);
+  assert.equal(fix({}, Date.parse(labeled) + 20 * 60000).length, 0, 'under 30 minutes: still being read');
+  assert.equal(fix({ lastCommitMs: Date.parse(labeled) + 1000 }).length, 0, 'a commit after the label: being fixed');
+  assert.equal(fix({ lastBodyEditMs: Date.parse(labeled) + 1000 }).length, 0, 'a body edit after the label: being fixed');
+  assert.equal(fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => { throw new Error('gh down'); } } }).length, 0);
+  // Both kinds go through one call, and the one switch turns both off.
+  assert.equal(lineWatchProblems({ nowMs: NOW, lines, read: { ...stopped, fixPrs: () => [{ ...base }] } }).map(x => x.task).sort().join(), 'line-L3,sua-1308');
+  process.env.LA_LANH_LINE_WATCH = 'off';
+  try { assert.equal(fix({}).length, 0); } finally { delete process.env.LA_LANH_LINE_WATCH; }
 });
 
 test('L121: LA_LANH_LINE_WATCH=off reads nothing; the line file is valid and has no shared issue', () => {
