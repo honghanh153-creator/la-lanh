@@ -64,6 +64,8 @@ def test_every_issue_has_three_pending_takeaways_with_no_gap() -> None:
             assert entry is not None, f"{issue.key}: takeaway {number:02d} is missing"
             assert entry["category"] == "reading"
     known = {takeaway_id(issue.key, n) for issue in DAILY_ISSUES for n in range(2, 5)}
+    # A code takeaway that says "mệt" has its own rewrite as number 01 (test_tired_scenes_...).
+    known |= {takeaway_id(i.key, 1) for i in DAILY_ISSUES if asserts_tiredness(i.takeaway)}
     stray = [i for i in by_id if i.startswith(TAKEAWAY_PREFIX) and i not in known]
     assert not stray
 
@@ -135,7 +137,9 @@ def test_a_pending_number_gives_its_turn_to_the_code_takeaway_and_moves_no_other
 def test_every_takeaway_of_an_issue_is_recognised_by_the_voice_matcher() -> None:
     for issue in DAILY_ISSUES:
         texts = known_takeaways(issue.key, issue.takeaway)
-        assert issue.takeaway in texts and len(texts) == TAKEAWAY_COUNT, issue.key
+        # The code sentence, three more, and the rewrite of the code sentence when it says "mệt".
+        expected = TAKEAWAY_COUNT + int(asserts_tiredness(issue.takeaway))
+        assert issue.takeaway in texts and len(texts) == expected, issue.key
         # Longest first, so a takeaway that contains another is cut whole.
         assert list(texts) == sorted(texts, key=len, reverse=True)
 
