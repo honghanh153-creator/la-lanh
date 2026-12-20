@@ -1,9 +1,10 @@
 """Rewrites after Codex's 15.12 / 02.12 rejects, and the chip notice drafts (#703, #1122, #707).
 
-Codex rejected seven sentences (batches 2026-12-02, 2026-12-03 and 2026-12-15). Each was rewritten once and stays pending until the next batch. "giữ cho riêng mình" touches
-privacy content (Codex, 03.12), so no alone sentence may carry it. A rejected sentence must not come back, and the two chip notice
-sentences from the 15.12 draft sit in the registry as pending privacy copy: privacy text is the
-owner's to approve, so a pending line is never served.
+Codex rejected seven sentences (batches 2026-12-02, 2026-12-03 and 2026-12-15). Each was
+rewritten once and stays pending until the next batch. "giữ cho riêng mình" touches privacy
+content (Codex, 03.12), so no alone sentence may carry it. A rejected sentence must not come
+back. The two chip notice sentences from the 15.12 draft sit in the registry as pending privacy
+copy: privacy text is the owner's to approve, so a pending line is never served.
 
 Synthetic sentences only; no personal data.
 """
