@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { appendChannelLine, lineOf, lineProblems, lineWatch, readLines } from './collab-line-watch.mjs';
+
+const lines = [
+  { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
+  { id: 'L3', thread: 'nguoi-di-lam', branches: ['^l3-', 'nguoi-di-lam'], issues: [1118, 693] },
+  { id: 'L7', thread: 'la-chon-goc', branches: ['^l7-'], issues: [1275] },
+];
+const NOW = Date.parse('2026-12-20T05:00:00Z');
+const ago = minutes => new Date(NOW - minutes * 60000).toISOString();
+const pr = (number, headRefName, extra = {}) => ({ number, headRefName, title: '', body: '', ...extra });
+// What the remote looks like: merged PRs, open PRs, branches, and how far each branch is ahead of integration.
+const remote = ({ merged = [], open = [], branches = [], ahead = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, ahead: b => (b in ahead ? ahead[b] : 0) });
+const stoppedData = {
+  merged: [pr(1280, 'agent/claude/l3-nguoi-di-lam-1', { mergedAt: ago(90) })],
+  branches: ['agent/claude/l3-nguoi-di-lam-2'],
+  ahead: { 'agent/claude/l3-nguoi-di-lam-2': 3 },
+};
+const stopped = remote(stoppedData);
+const problems = (read, extra = {}) => lineProblems({ nowMs: NOW, lines, read, ...extra });
+
+test('L121: a line with a merged PR, no open PR and an unmerged branch on the remote after 60 minutes is reported once per last merge', () => {
+  const [p, ...rest] = problems(stopped);
+  assert.equal(rest.length, 0);
+  assert.equal(p.task, 'line-L3');
+  assert.equal(p.episode, 'pr:1280');
+  assert.match(p.message, /Line L3 \(nguoi-di-lam\) đứng/);
+  assert.match(p.message, /#1280/);
+  assert.match(p.message, /l3-nguoi-di-lam-2/);
+  assert.match(p.fix, /không mở phiên/, 'it reports only: no session is opened, no app setting is changed');
+  assert.doesNotMatch(`${p.message} ${p.fix}`, /\/Users|\/private|~\//, 'public text has no paths');
+  // A newer PR of the line ends the episode: the next stop is a new alert.
+  const newer = remote({ ...stoppedData, merged: [pr(1290, 'agent/claude/l3-x', { mergedAt: ago(70) }), pr(1280, 'agent/claude/l3-y', { mergedAt: ago(500) })], branches: ['agent/claude/l3-z'], ahead: { 'agent/claude/l3-z': 1 } });
+  assert.equal(problems(newer)[0].episode, 'pr:1290');
+});
+
+test('L121: each condition keeps the line quiet when it fails', () => {
+  const base = { ...stoppedData };
+  assert.equal(problems(remote({ ...base, merged: [pr(1280, 'agent/claude/l3-a', { mergedAt: ago(30) })], branches: ['agent/claude/l3-b'], ahead: { 'agent/claude/l3-b': 3 } })).length, 0, 'merged under 60 minutes ago: the next PR is still being opened');
+  assert.equal(problems(remote({ ...base, merged: [pr(1280, 'agent/claude/l3-a', { mergedAt: ago(4 * 24 * 60) })], branches: ['agent/claude/l3-b'], ahead: { 'agent/claude/l3-b': 3 } })).length, 0, 'merged over 72 hours ago: not a fresh stop');
+  assert.equal(problems(remote({ ...base, open: [pr(1281, 'agent/claude/l3-nguoi-di-lam-2')] })).length, 0, 'the line has an open PR');
+  assert.equal(problems(remote({ ...base, ahead: { 'agent/claude/l3-nguoi-di-lam-2': 0 } })).length, 0, 'the branch has nothing new: it is merged');
+  assert.equal(problems(remote({ ...base, branches: [] })).length, 0, 'no branch on the remote: nothing to see (the stated limit)');
+  assert.equal(problems(remote({ ...base, ahead: { 'agent/claude/l3-nguoi-di-lam-2': null } })).length, 0, 'unknown distance is not a report');
+  assert.equal(problems(remote({ merged: [], branches: ['agent/claude/l3-b'], ahead: { 'agent/claude/l3-b': 3 } })).length, 0, 'no merged PR: the line has not had a stop yet');
+  assert.equal(problems({ merged: () => { throw new Error('gh down'); } }).length, 0, 'a failed read reports nothing');
+});
+
+test('L121: a branch or PR is matched to its line by name, then by issue number; an unclear match belongs to no line', () => {
+  assert.equal(lineOf(lines, { branch: 'agent/claude/l7-la-chon-goc' }).id, 'L7');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/1275-lens-cards-copy' }).id, 'L7', 'branch starting with the line issue number');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/copy-batch', text: 'Related: #1117' }).id, 'L2', 'PR text naming the line issue');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/copy-batch', text: 'Related: #11170' }), null, 'a longer number is not the issue');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/l3-nguoi-di-lam', text: '#1116' }).id, 'L3', 'the branch name wins over text');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/l2-nguoi-di-lam' }), null, 'two lines match: none');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/other' }), null);
+  // Issue fallback finds a line whose branch name does not match.
+  const viaIssue = remote({ merged: [pr(1280, 'agent/claude/copy-a', { body: 'Related: #1118', mergedAt: ago(90) })], branches: ['agent/claude/1118-more'], ahead: { 'agent/claude/1118-more': 2 } });
+  assert.equal(problems(viaIssue)[0]?.task, 'line-L3');
+});
+
+test('L121: LA_LANH_LINE_WATCH=off reads nothing; the line file is valid and has no shared issue', () => {
+  process.env.LA_LANH_LINE_WATCH = 'off';
+  try {
+    const never = () => { throw new Error('must not read the remote'); };
+    assert.deepEqual(lineProblems({ nowMs: NOW, lines, read: { merged: never, open: never, branches: never, ahead: never } }), []);
+  } finally { delete process.env.LA_LANH_LINE_WATCH; }
+  const real = readLines();
+  assert.ok(real.length >= 9, 'L1 to L9');
+  assert.equal(new Set(real.map(l => l.id)).size, real.length, 'ids are unique');
+  const issues = real.flatMap(l => l.issues);
+  assert.equal(new Set(issues).size, issues.length, 'an issue belongs to one line');
+  for (const l of real) {
+    assert.match(l.id, /^L\d+$/); assert.ok(l.thread);
+    for (const p of l.branches) assert.doesNotThrow(() => new RegExp(p));
+    for (const n of l.issues) assert.ok(Number.isInteger(n) && n > 0);
+  }
+  assert.equal(lineOf(real, { branch: 'agent/claude/l8-tired-rewrites' }).id, 'L8', 'the real file matches a real branch');
+  assert.deepEqual(readLines(() => 'not json'), [], 'an unreadable file reports nothing');
+});
+
+test('L121: the channel line is sent by the watchdog, so it never counts as a head line', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'line-watch-'));
+  const file = join(dir, 'dieu-phoi-codex.log');
+  writeFileSync(file, '');
+  appendChannelLine('Line L3 đứng: PR #1280\nxuống dòng', NOW, file);
+  const text = readFileSync(file, 'utf8');
+  assert.equal(text.trim().split('\n').length, 1, 'one line, even if the text had a line break');
+  assert.match(text, /^2026-12-20T12:00:00\+07:00 \| la-lanh-watchdog -> coordinator-claude: Line L3 đứng/);
+  assert.equal(lineWatch.minutes, 60);
+});
