@@ -52,7 +52,7 @@ from app.domains.readings.planner import (
 from app.domains.readings.renderers import DETERMINISTIC_RENDERER_VERSION
 
 WEEK_TIMEZONE = "Asia/Ho_Chi_Minh"
-WEEK_RULES_VERSION = "week-rules-v3"
+WEEK_RULES_VERSION = "week-rules-v4"
 WEEK_CONTENT_VERSION = "week-content-v1-pending"
 WEEK_CATALOG_VERSION = "week-catalog-v0-pending"
 # Epoch of ``week_index`` (contract §2): the first Monday of 2026.
@@ -372,13 +372,26 @@ def week_seed(key: bytes, owner_scope: UUID, catalog_version: str = WEEK_CATALOG
 def select_factors(
     candidates: tuple[WeekFactor, ...], seed: str, week_start: date
 ) -> tuple[WeekFactor, ...]:
-    """Longest-holding factors first; ties broken by the owner's seed and the week."""
+    """Up to MAX_FACTORS durable factors, rotating through the candidates week by week.
+
+    Every candidate already holds at least MIN_DAYS days, so each is fair to name. With more than
+    MAX_FACTORS of them, the week takes the next MAX_FACTORS in a fixed order, starting from a
+    point set by the owner's seed and moving MAX_FACTORS places each week: two weeks in a row
+    name different factors whenever there are at least twice MAX_FACTORS candidates, and the
+    same inputs always give the same weeks (week-rules-v4). Within the pick, longest-holding
+    first, ties broken by the seed and the week."""
 
     def order(factor: WeekFactor) -> tuple[int, str]:
         tie = sha256(f"{seed}\x1f{week_index(week_start)}\x1f{factor.ref}".encode()).hexdigest()
         return (-factor.days, tie)
 
-    return tuple(sorted(candidates, key=order)[:MAX_FACTORS])
+    if len(candidates) <= MAX_FACTORS:
+        return tuple(sorted(candidates, key=order))
+    ring = sorted(candidates, key=lambda factor: factor.ref)
+    offset = int(sha256(f"{seed}\x1frotation".encode()).hexdigest()[:8], 16)
+    first = (offset + week_index(week_start) * MAX_FACTORS) % len(ring)
+    picked = [ring[(first + step) % len(ring)] for step in range(MAX_FACTORS)]
+    return tuple(sorted(picked, key=order))
 
 
 def _label(body: str) -> str | None:
