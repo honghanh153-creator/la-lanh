@@ -15,6 +15,6 @@
  },
  "progress": {
   "done": "PR thêm 13 câu viết lại pending (11 cảnh, 2 giải thích), cơ chế thay khi được duyệt (câu code giữ nguyên tới lúc đó), và test chạy 20 người x 29 ngày: lượt đối chứng còn câu mệt, lượt duyệt đủ thì hết.",
-  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 13 câu, và L4 đo lại số ngày mood nhẹ có chữ mệt ở lượt S2. Còn mở: tiêu đề mệt (#1296), việc nhỏ nói mệt, câu ý nghĩa hành tinh 'Bạn dễ thấy mệt vì chưa rõ…' (situation.pair.mars-neptune.tense)."
+  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 13 câu, và L4 đo lại số ngày mood nhẹ có chữ mệt ở lượt S2. Còn mở: tiêu đề mệt (#1296), việc nhỏ nói mệt, sáu bó học sinh đã duyệt có chữ mệt (daily.bundle.decision-fatigue.04/12/13, name-the-need.02/05/07), câu hành tinh 'Bạn dễ thấy mệt vì chưa rõ…' (situation.pair.mars-neptune.tense)."
  }
 }
