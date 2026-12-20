@@ -18849,6 +18849,42 @@
    "approver": "codex",
    "date": "2026-12-19",
    "digest": "6d79358229669d3b3cfb5af08564979b88774811b180c1ac7f1c30c5fa0a3834"
+  },
+  {
+   "id": "web.lens-cards.heading",
+   "category": "reading",
+   "text": "Hôm nay bạn muốn đọc về gì?",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.rest",
+   "category": "reading",
+   "text": "Nghỉ",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.people",
+   "category": "reading",
+   "text": "Người",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.work",
+   "category": "reading",
+   "text": "Việc",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.note",
+   "category": "reading",
+   "text": "Bạn chọn góc, Lá không đoán tương lai.",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.other",
+   "category": "reading",
+   "text": "Đang đọc theo một góc khác.",
+   "status": "pending"
   }
  ]
 }
