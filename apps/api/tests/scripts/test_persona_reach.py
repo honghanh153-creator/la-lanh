@@ -196,7 +196,7 @@ def test_pending_boss_and_shift_lines_reach_nobody_through_the_real_daily(
     pending = registry_with_pending(ids)
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: pending)
     row = _walk(BOSS[0], tmp_path, flag=False, days=pr.WINDOW_DAYS)
-    assert row["daily_days_ok"] == pr.WINDOW_DAYS
+    assert "setup_error" not in row and row["daily_days_ok"] == pr.WINDOW_DAYS
     assert row["whole_bundles"] == [] and row["any_line_days"] == 0
 
 
@@ -271,6 +271,8 @@ def test_a_student_bundle_reaches_a_job_hunt_persona_through_the_real_daily_and_
         copy_approval, "_runtime_registry", lambda: registry_with_pending(pending_ids)
     )
     stopped = walk(person)
+    # A failed walk also reads zero hits: only a walk that finished every day counts (#1266).
+    assert "setup_error" not in stopped and stopped["daily_days_ok"] == pr.WINDOW_DAYS
     assert not any(item.startswith("student:") for item in stopped["whole_bundles"])
     assert "student" not in stopped["first_whole_day"]
 
@@ -303,6 +305,9 @@ def _good_controls() -> dict[str, Any]:
             "personas": 18,
             "whole_bundles_served": 0,
             "any_line_days": 0,
+            "days_required": 29,
+            "complete_walks": 18,
+            "incomplete_walks": 0,
         },
         "forced_approved_synthetic_registry": {
             "boss_personas_with_whole_bundle": 3,
@@ -314,6 +319,9 @@ def _good_controls() -> dict[str, Any]:
             "personas": 24,
             "whole_bundles_served": 0,
             "any_line_days": 0,
+            "days_required": 29,
+            "complete_walks": 24,
+            "incomplete_walks": 0,
         },
         "broken_card_students_two_of_three_lines": {
             "whole": [],
@@ -348,11 +356,27 @@ def test_gate_passes_good_controls_and_the_committed_run_files() -> None:
         for name in ("reach-prod_like.json", "reach-date_only_sky_on.json"):
             stored = json.loads((runs / name).read_text(encoding="utf-8"))
             controls = stored["negative_controls"]
+            # Both runs were stored before the pending walks recorded completeness (#1266): the
+            # file cannot show it, so it is checked with the older rule and strict mode refuses it.
+            assert "complete_walks" not in controls["forced_pending_boss_and_shift"]
+            assert _gate(controls) is False
             if has_students:
-                assert _gate(controls) is True
+                assert (
+                    pr.controls_passed(
+                        controls,
+                        full_bundle_id=BUNDLES["boss_pressure"][0]["id"],
+                        student_full_bundle_id=PR_STUDENT,
+                        require_complete_walks=False,
+                    )
+                    is True
+                )
             else:  # made before the student controls existed: the older gate applies
                 assert (
-                    pr.controls_passed(controls, full_bundle_id=BUNDLES["boss_pressure"][0]["id"])
+                    pr.controls_passed(
+                        controls,
+                        full_bundle_id=BUNDLES["boss_pressure"][0]["id"],
+                        require_complete_walks=False,
+                    )
                     is True
                 )
             # The published counts follow from the stored rows under the same window.
@@ -377,6 +401,12 @@ def test_gate_passes_good_controls_and_the_committed_run_files() -> None:
         ("broken_card_two_of_three_lines", "whole", ["x"]),
         ("outside_group_not_counted", "groups", ["week_note", "boss_pressure"]),
         ("forced_pending_students", "personas", 0),
+        ("forced_pending_boss_and_shift", "complete_walks", 17),
+        ("forced_pending_boss_and_shift", "incomplete_walks", 1),
+        ("forced_pending_boss_and_shift", "days_required", 0),
+        ("forced_pending_students", "complete_walks", 0),
+        ("forced_pending_students", "incomplete_walks", 24),
+        ("forced_pending_students", "days_required", 0),
         ("forced_pending_students", "whole_bundles_served", 1),
         ("forced_pending_students", "any_line_days", 1),
         ("broken_card_students_two_of_three_lines", "whole", ["x"]),
@@ -393,6 +423,46 @@ def test_gate_goes_false_for_each_failed_control(section: str, key: str, value: 
     controls = _good_controls()
     controls[section][key] = value
     assert _gate(controls) is False
+
+
+def _failed_row(**changes: Any) -> dict[str, Any]:
+    row = _row(daily_days_ok=0)
+    row["setup_error"] = "RuntimeError: pending registry fallback failed"
+    row.update(changes)
+    return row
+
+
+def test_walk_completeness_needs_no_setup_error_and_every_requested_day() -> None:
+    days = pr.WINDOW_DAYS
+    whole = [_row(daily_days_ok=days) for _ in range(3)]
+    assert pr.walk_completeness(whole, days) == {
+        "days_required": days,
+        "complete_walks": 3,
+        "incomplete_walks": 0,
+    }
+    mixed = [*whole, _row(daily_days_ok=days - 1), _failed_row(), _failed_row(daily_days_ok=days)]
+    got = pr.walk_completeness(mixed, days)
+    assert (got["complete_walks"], got["incomplete_walks"]) == (3, 3)
+
+
+def test_zero_hits_from_failed_or_partial_pending_walks_never_pass_the_gate() -> None:
+    """Negative control for #1266: 24 failed rows read zero hits, and zero is not coverage."""
+
+    days = pr.WINDOW_DAYS
+    failed = pr.walk_completeness([_failed_row() for _ in range(24)], days)
+    assert failed["complete_walks"] == 0 and failed["incomplete_walks"] == 24
+    partial = pr.walk_completeness([_row(daily_days_ok=days - 1) for _ in range(24)], days)
+    assert partial["complete_walks"] == 0
+    for section in ("forced_pending_boss_and_shift", "forced_pending_students"):
+        for walks in (failed, partial):
+            controls = _good_controls()
+            controls[section].update(personas=24, whole_bundles_served=0, any_line_days=0, **walks)
+            assert _gate(controls) is False, section
+        controls = _good_controls()  # positive: full walks and zero hits pass
+        controls[section].update(
+            personas=24, **pr.walk_completeness([_row(daily_days_ok=days)] * 24, days)
+        )
+        assert _gate(controls) is True, section
 
 
 def test_gate_goes_false_when_a_control_is_missing() -> None:
