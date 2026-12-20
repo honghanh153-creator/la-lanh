@@ -7,6 +7,7 @@ database file is copied as the dump. All rows are synthetic.
 
 from __future__ import annotations
 
+import re
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -82,6 +83,16 @@ async def _pairs(database: Database) -> set[UUID]:
         return set(await session.scalars(select(RadarWeeklyPairRow.id)))
 
 
+def _leaks(exported: str, pair_id: UUID) -> bool:
+    """True when an exported journal line names the pair or carries its synthetic birth year.
+
+    L124 (20.12.2026): the journal holds random hex digests, and a digest can contain "1990" by
+    chance (about one run in a few hundred), so a substring check failed CI for no reason. The
+    year is compared as a whole token: "1990" or "1990-01-01" leaks, "...c81990b6..." does not.
+    """
+    return str(pair_id) in exported or "1990" in re.findall(r"[0-9A-Za-z]+", exported)
+
+
 async def _journal(database: Database) -> set[tuple[str, bytes]]:
     async with database.sessions() as session:
         rows = await session.scalars(select(ErasureJournalRow))
@@ -108,9 +119,18 @@ async def test_turning_a_pair_off_records_one_digest_and_refusals_record_nothing
             await _radar(database).delete_weekly(principal_id, pair_id)  # already gone
         assert len(await _journal(database)) == 1
         exported = "\n".join(await export_entries(database.sessions))
-        assert str(pair_id) not in exported and "1990" not in exported
+        assert not _leaks(exported, pair_id)
     finally:
         await database.dispose()
+
+
+def test_a_digest_that_happens_to_contain_the_year_is_not_a_leak() -> None:
+    pair_id = uuid4()
+    digest_line = '{"kind": "radar_weekly_pair_deleted", "subject_digest": "00c81990b66a23f245"}'
+    assert not _leaks(digest_line, pair_id), "a hex digest with 1990 inside is not the birth year"
+    assert _leaks('{"birth_date": "1990-01-01"}', pair_id), "the year as its own token still fails"
+    assert _leaks('{"year": 1990}', pair_id)
+    assert _leaks(f'{{"subject": "{pair_id}"}}', pair_id), "the pair id still fails"
 
 
 async def test_restore_then_replay_keeps_a_deleted_pair_deleted(tmp_path: Path) -> None:
