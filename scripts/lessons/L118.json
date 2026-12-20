@@ -11,7 +11,7 @@
  },
  "caller": {
   "file": "scripts/collab-watchdog.mjs",
-  "contains": "machine({ nowMs }).map(p => [p.task, p])"
+  "contains": "const reading = machine({ nowMs });"
  },
  "progress": {
   "done": "collab-watchdog.mjs có machineProblems (đọc số worktree, memory_pressure, ps), nối vào watch qua cùng đường ops-alert; ngưỡng đặt để bắt đúng số liệu 20.12; đọc không được thì không báo; LA_LANH_MACHINE_WATCH=off là công tắc quay lui. Đỏ-xanh đã thử: nâng ngưỡng worktree lên thì test đỏ.",
