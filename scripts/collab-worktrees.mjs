@@ -43,7 +43,9 @@ export function realIo(repo) {
     list: () => parseWorktrees(git(['worktree', 'list', '--porcelain'], repo)),
     merged: head => spawnSync('/usr/bin/git', ['merge-base', '--is-ancestor', head, 'origin/collab/integration'], { cwd: repo }).status === 0,
     // Ignored entries that are not on the list of regenerable output (see regenerable below).
-    unexpectedIgnored: path => git(['--no-optional-locks', 'status', '--ignored', '--porcelain'], path).split('\n').filter(l => l.startsWith('!! ')).map(l => l.slice(3)).filter(name => !regenerable.test(name)),
+    // --untracked-files=normal is forced: with status.showUntrackedFiles=no git would leave ignored entries out
+    // of this list too, and an ignored .env would pass as "nothing unusual" (Codex r3 on #1325).
+    unexpectedIgnored: path => git(['--no-optional-locks', 'status', '--ignored', '--porcelain', '--untracked-files=normal'], path).split('\n').filter(l => l.startsWith('!! ')).map(l => l.slice(3)).filter(name => !regenerable.test(name)),
     dirty: path => git(['--no-optional-locks', 'status', '--porcelain', '--untracked-files=normal'], path).trim().length > 0,
     lastTouchMs: path => {
       const dir = gitdirOf(path);
@@ -89,6 +91,7 @@ export function skipReason(wt, ctx, io) {
   if (wt.branch && ctx.openBranches.has(wt.branch)) return 'nhánh đang có PR mở';
   if (ctx.cwds.some(p => p === wt.path || p.startsWith(`${wt.path}/`))) return 'có tiến trình đang chạy trong thư mục';
   if (io.claimed(wt.path)) return 'có claim workspace đang giữ';
+  if (!Number.isFinite(ctx.minAgeHours) || ctx.minAgeHours < 0) return 'số giờ tối thiểu không hợp lệ';
   if (io.nowMs() - io.lastTouchMs(wt.path) < ctx.minAgeHours * 3600000) return `có hoạt động trong ${ctx.minAgeHours} giờ qua`;
   if (!io.merged(wt.head)) return 'HEAD chưa nằm trong collab/integration';
   if (io.dirty(wt.path)) return 'có tệp sửa hoặc chưa theo dõi';
@@ -97,7 +100,16 @@ export function skipReason(wt, ctx, io) {
   return null;
 }
 
+// A number from the command line: only a plain non-negative decimal. NaN would make every "is it too fresh /
+// is the limit reached" comparison false, so a typo would switch the protection off (Codex r3 on #1325).
+export function numberArg(raw, fallback, name) {
+  if (raw === undefined) return fallback;
+  if (!/^\d+(\.\d+)?$/.test(String(raw))) throw new Error(`${name} phải là số không âm, nhận được "${String(raw).slice(0, 20)}"`);
+  return Number(raw);
+}
+
 export function plan({ io, keep = [], self = process.cwd(), minAgeHours = 24 } = {}) {
+  if (!Number.isFinite(minAgeHours) || minAgeHours < 0) throw new Error('minAgeHours phải là số hữu hạn không âm');
   const ctx = { keep: new Set(keep), self, minAgeHours, openBranches: new Set(io.openPrBranches()), cwds: io.cwdPaths() };
   const rows = [];
   for (const wt of io.list()) {
@@ -111,8 +123,10 @@ export function plan({ io, keep = [], self = process.cwd(), minAgeHours = 24 } =
 
 export function applyPlan(rows, { io, run = (path, repo) => git(['worktree', 'remove', path], repo), repo, ctx, max = maxPerRun } = {}) {
   const removed = [], refused = [];
+  // The limit is checked here, not only on the command line: anything that is not a finite number removes nothing.
+  const limit = Number.isFinite(max) && max >= 0 ? Math.min(Math.floor(max), maxPerRun) : 0;
   for (const row of rows.filter(r => r.candidate).sort((a, b) => a.lastTouch.localeCompare(b.lastTouch))) {
-    if (removed.length >= Math.min(max, maxPerRun)) break;
+    if (removed.length >= limit) break;
     // The saved row is only a name. Under the workspace lock, read everything again (Codex r1 on #1325):
     // the worktree's current HEAD and branch, the process list and the open PRs. A reading that fails
     // stops this removal; the plan is never evidence.
@@ -139,7 +153,8 @@ if (isMain(import.meta.url)) {
   const values = flag => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []));
   const repo = resolve(git(['rev-parse', '--git-common-dir'], process.cwd()).trim(), '..');
   const io = realIo(repo);
-  const minAgeHours = Number(values('--min-age-hours')[0] ?? 24);
+  let minAgeHours, maxArg;
+  try { minAgeHours = numberArg(values('--min-age-hours')[0], 24, '--min-age-hours'); maxArg = numberArg(values('--max')[0], maxPerRun, '--max'); } catch (error) { process.stdout.write(`${error.message}\n`); process.exit(2); }
   // --from-plan FILE reuses the rows of an earlier run (written by --out); every candidate is still checked
   // again right before it is removed.
   const earlier = values('--from-plan')[0];
@@ -164,7 +179,7 @@ if (isMain(import.meta.url)) {
     // Batches of at most 10, oldest first. Before each batch the machine must have no heavy job; if the
     // plan no longer holds for a worktree (state changed), stop at once. A removal git refuses is noted
     // and skipped, never forced.
-    const max = Math.min(Number(values('--max')[0] ?? maxPerRun), maxPerRun);
+    const max = Math.min(maxArg, maxPerRun);
     // Exit 0 = free, 1 = busy. Anything else (script missing, crash) is an error, never "busy": it stops the run.
     const free = () => {
       const r = spawnSync(process.execPath, [fileURLToPath(new URL('./collab-check.mjs', import.meta.url)), '--busy'], { encoding: 'utf8' });

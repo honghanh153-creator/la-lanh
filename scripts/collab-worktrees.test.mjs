@@ -2,7 +2,7 @@
 // or is in use. Every protection below is a way to lose a session's work if it breaks.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyPlan, cwdScan, maxPerRun, parseWorktrees, plan, regenerable } from './collab-worktrees.mjs';
+import { applyPlan, cwdScan, maxPerRun, numberArg, parseWorktrees, plan, regenerable } from './collab-worktrees.mjs';
 
 const ROOT = '/repo/.claude/worktrees';
 const NOW = Date.parse('2026-12-20T00:00:00Z');
@@ -172,4 +172,41 @@ test('L118 claims and lock: a worktree with a live claim is no candidate; a clai
   assert.deepEqual(result.removed, ['d']);
   assert.deepEqual(result.refused.map(r => [r.name, r.reason.slice(0, 22)]), [['a', 'có claim workspace đan'], ['b', 'workspace đang bị khóa'], ['c', 'git từ chối: git says ']]);
   assert.deepEqual(held, ['+a', '-a', '+c', '-c', '+d', '-d'], 'the lock is taken before the second reading and always released');
+});
+
+// Codex r3 on #1325: the tests above mock the Git readers, so they could not see this. These run the real ones.
+test('L118 real reader: an ignored .env is found even when git is set not to show untracked files', async () => {
+  const { mkdtempSync, writeFileSync, mkdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const { realIo } = await import('./collab-worktrees.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'wt-ignored-'));
+  const run = (...args) => assert.equal(spawnSync('/usr/bin/git', args, { cwd: dir }).status, 0, args.join(' '));
+  run('init', '-q');
+  run('config', 'status.showUntrackedFiles', 'no');
+  writeFileSync(join(dir, '.gitignore'), '.env\nnode_modules/\n');
+  writeFileSync(join(dir, '.env'), 'x=1\n');
+  mkdirSync(join(dir, 'node_modules'));
+  writeFileSync(join(dir, 'node_modules', 'a.js'), '');
+  run('add', '.gitignore');
+  run('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'x');
+  assert.deepEqual(realIo(dir).unexpectedIgnored(dir), ['.env']);
+});
+
+test('L118 numbers: a typo in --max or --min-age-hours stops the run; applyPlan removes nothing on a bad limit', () => {
+  assert.equal(numberArg(undefined, 24, '--min-age-hours'), 24);
+  assert.equal(numberArg('0', 24, '--min-age-hours'), 0);
+  assert.equal(numberArg('1.5', 24, '--min-age-hours'), 1.5);
+  for (const bad of ['abc', '', '-1', 'NaN', 'Infinity', '1e3', '5 ']) assert.throws(() => numberArg(bad, 24, '--max'), /--max/, bad);
+  const list = Array.from({ length: 14 }, (_, i) => wt(`w${String(i).padStart(2, '0')}`));
+  const { ctx, rows } = plan({ io: io(list), self: '/nowhere' });
+  for (const max of [NaN, Infinity - Infinity, -1, 'x']) {
+    assert.equal(applyPlan(rows, { io: io(list), ctx, repo: '/repo', run: () => { throw new Error('must not run'); }, max }).removed.length, 0, String(max));
+  }
+  assert.throws(() => plan({ io: io(list), self: '/nowhere', minAgeHours: NaN }), /minAgeHours/);
+  // A bad value inside a ready-made ctx (the --from-plan path) cannot switch the freshness check off either.
+  assert.match(Object.values(verdict([wt('a')], {}, { minAgeHours: 24 }))[0], /OK/);
+  const badCtx = { ...ctx, minAgeHours: NaN };
+  assert.equal(applyPlan(rows, { io: io(list), ctx: badCtx, repo: '/repo', run: () => { throw new Error('must not run'); } }).removed.length, 0);
 });
