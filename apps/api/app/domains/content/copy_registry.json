@@ -13,7 +13,7 @@
   {
    "id": "rewrite.headline.automatic-caretaking.01.roast",
    "category": "reading",
-   "text": "Lịch kín mít rồi mà vẫn nhận thêm một vụ giúp người khác.",
+   "text": "Lịch đã kín mà bạn vẫn nhận thêm một việc giúp người khác.",
    "status": "pending"
   },
   {
@@ -28,7 +28,7 @@
   {
    "id": "rewrite.headline.automatic-caretaking.02.roast",
    "category": "reading",
-   "text": "Việc người ta thì làm ngay, việc của mình thì để sau.",
+   "text": "Giúp người ta thì nhanh, việc của mình thì để sau.",
    "status": "pending"
   },
   {
@@ -43,7 +43,7 @@
   {
    "id": "rewrite.headline.decision-fatigue.01.roast",
    "category": "reading",
-   "text": "Đi tìm đáp án hoàn hảo mà chưa chốt được cái nào.",
+   "text": "Muốn chọn cho thật đúng, bạn mất cả buổi mà chưa chốt.",
    "status": "pending"
   },
   {
@@ -58,7 +58,7 @@
   {
    "id": "rewrite.headline.decision-fatigue.02.roast",
    "category": "reading",
-   "text": "Danh sách lựa chọn dài như thực đơn trà sữa, chưa gạch nổi món nào.",
+   "text": "Danh sách lựa chọn vẫn dài, bạn chưa gạch được cái nào.",
    "status": "pending"
   },
   {
@@ -73,7 +73,7 @@
   {
    "id": "rewrite.headline.name-the-need.01.roast",
    "category": "reading",
-   "text": "Bạn kể khổ rồi, còn cần giúp gì thì vẫn bí mật.",
+   "text": "Bạn kể khó khăn rồi, còn cần giúp gì thì chưa nói.",
    "status": "pending"
   },
   {
