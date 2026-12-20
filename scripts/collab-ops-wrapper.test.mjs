@@ -315,6 +315,23 @@ test('scheduled-task prompts: a dropped report slot is caught and every prompt p
   assert.deepEqual(verifySkillRules({ dir }), []);
 });
 
+// L89 (#948 part E): the server check task must record one result per run; the 26.11 outage was six
+// blocked runs in a row with no incident because nothing recorded them.
+test('L89: the ops-watch prompt must record the inside-server result every run, or the tick names it', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'skills-l89-')));
+  mkdirSync(join(dir, 'la-lanh-ops-watch'));
+  const write = text => writeFileSync(join(dir, 'la-lanh-ops-watch', 'SKILL.md'), `Rules: /x/ops/docs/operations/luat-dang-hieu-luc.md\n${text}\n`);
+  write('Check the server and reply with a short summary.');
+  assert.deepEqual(verifySkillRules({ dir }), ['la-lanh-ops-watch: thiếu lệnh ghi kết quả mỗi lần chạy (collab-check-streak.mjs --record server-inside, L89)']);
+  assert.match(skillRuleHealth({ prompts: dir })[0], /^- ⚠️ .*la-lanh-ops-watch: thiếu lệnh ghi kết quả/);
+  write('- Command: `f="$HOME/.cache/la-lanh-collab/ops/scripts/collab-check-streak.mjs"; [ -f "$f" ] && node "$f" --record server-inside --ok || true`');
+  assert.deepEqual(verifySkillRules({ dir }), []);
+  // Another task needs no such line.
+  mkdirSync(join(dir, 'la-lanh-autopilot'));
+  writeFileSync(join(dir, 'la-lanh-autopilot', 'SKILL.md'), 'Rules: /x/ops/docs/operations/luat-dang-hieu-luc.md\n');
+  assert.deepEqual(verifySkillRules({ dir }), []);
+});
+
 test('L37: the tick opens one alert a day while the rules hook is broken and closes it when fixed', () => {
   const marker = join(realpathSync(mkdtempSync(join(tmpdir(), 'rules-watch-'))), 'm.json');
   const sent = [];

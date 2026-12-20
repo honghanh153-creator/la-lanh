@@ -4,7 +4,7 @@
  "from": "Codex 01.12 (LEASE-1): việc bị chuyển đi khi người giữ còn chạy; Codex auto-1 trên #1015: thế hệ thiếu được coi là khớp",
  "who": "claude",
  "due": "2026-12-05",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-controller-contract.test.mjs",
   "name": "LEASE-1: missing generations, out-of-range PIDs and probe errors are no proof"
@@ -12,5 +12,8 @@
  "caller": {
   "file": "scripts/collab-controller-contract.mjs",
   "contains": "const r = handOverDecision({ task: input.task, stopRecords: input.stopRecords ?? [] });"
+ },
+ "closedBy": {
+  "pr": 1015
  }
 }

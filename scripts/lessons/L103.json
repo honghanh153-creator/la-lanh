@@ -4,7 +4,7 @@
  "from": "Codex 01.12 (R8-1): lượt Codex chạy tay và tự động đếm ở hai chỗ, có lúc vượt trần R8 mà không có lời owner",
  "who": "claude",
  "due": "2026-12-05",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-controller-contract.test.mjs",
   "name": "R8-1: a retry with the same key counts once; a refund gives the count back once"
@@ -12,5 +12,8 @@
  "caller": {
   "file": "scripts/codex-review.mjs",
   "contains": "counted = countCodexRun({ key: runKey"
+ },
+ "closedBy": {
+  "pr": 1015
  }
 }
