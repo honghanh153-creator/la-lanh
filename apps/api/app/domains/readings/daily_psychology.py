@@ -39,7 +39,7 @@ from app.domains.readings.daily_topics import (
     pick_topic,
     rotation_order,
 )
-from app.domains.readings.headline_rewrites import served_headline
+from app.domains.readings.headline_rewrites import served_headline, served_scene
 from app.domains.readings.interpretive_lenses import (
     daily_editorial_value,
     daily_mixed_radix_slots,
@@ -1049,8 +1049,16 @@ def _expand_daily_issue(issue: DailyIssuePattern) -> DailyIssuePattern:
                 )
             )
         ),
+        # A scene that says the reader is tired gives way to its approved rewrite too.
         scenes=tuple(
-            dict.fromkeys((*issue.scenes, *scenes, *approved_texts(f"daily.scene.{issue.key}.")))
+            dict.fromkeys(
+                served_scene(scene)
+                for scene in (
+                    *issue.scenes,
+                    *scenes,
+                    *approved_texts(f"daily.scene.{issue.key}."),
+                )
+            )
         ),
         # Approved action variants join the general pool; relationship actions stay matched.
         advice=tuple(

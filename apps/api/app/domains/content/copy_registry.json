@@ -19146,6 +19146,84 @@
    "category": "reading",
    "text": "Kể khó khăn là một chuyện, nói điều bạn cần là chuyện khác.",
    "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.automatic-caretaking.01",
+   "category": "reading",
+   "text": "Khi ai đó nhờ giúp, bạn có thể nhận lời ngay dù hôm nay mình còn nhiều việc riêng.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.automatic-caretaking.02",
+   "category": "reading",
+   "text": "Khi được nhờ làm thay, bạn có thể bỏ việc của mình sang bên dù lịch đã kín.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.decision-fatigue.01",
+   "category": "reading",
+   "text": "Khi phải chọn giữa nhiều phương án, bạn có thể xem đi xem lại nhưng chưa chốt được.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.decision-fatigue.02",
+   "category": "reading",
+   "text": "Khi danh sách lựa chọn quá dài, bạn có thể tìm thêm thông tin dù đã đủ để chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.decision-fatigue.03",
+   "category": "reading",
+   "text": "Khi phải chốt một quyết định nhỏ, bạn có thể mất nhiều thời gian dù việc vốn không lớn.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.decision-fatigue.04",
+   "category": "reading",
+   "text": "Khi còn so nhiều phương án, bạn có thể đọc lại cùng một thông tin.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.decision-fatigue.05",
+   "category": "reading",
+   "text": "Khi cần chọn một món đồ nhỏ, bạn có thể mở thêm lựa chọn thay vì chốt.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.decision-fatigue.06",
+   "category": "reading",
+   "text": "Khi danh sách phương án cứ dài thêm, bạn có thể chưa chọn được dù đã biết mình cần gì.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.name-the-need.01",
+   "category": "reading",
+   "text": "Khi thấy nhiều việc đè lên nhau, bạn có thể nói mình rối nhưng chưa nói việc nào cần người kia giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.name-the-need.02",
+   "category": "reading",
+   "text": "Khi cần người kia giúp, bạn có thể chỉ nói là nhiều việc quá mà chưa nói cần làm việc gì.",
+   "status": "pending"
+  },
+  {
+   "id": "rewrite.scene.name-the-need.03",
+   "category": "reading",
+   "text": "Khi có nhiều việc còn dở, bạn có thể kể hết với người kia mà chưa nói việc nào cần giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.decision-fatigue.01",
+   "category": "reading",
+   "text": "Khó chọn không có nghĩa là bạn thiếu quyết đoán.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.name-the-need.01",
+   "category": "reading",
+   "text": "Nói chung chung thường chỉ nhận lại lời an ủi, chưa phải sự giúp đỡ.",
+   "status": "pending"
   }
  ]
 }

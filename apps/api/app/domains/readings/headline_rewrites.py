@@ -11,6 +11,10 @@ approved does the code headline give way, in the served pool and in the Roast vo
 an approval can never leave a direct headline without its roast pair (the 16.11.2026 incident with
 ``daily.headline.*``). Anything else keeps the code headline (fail closed). A saved note that shows
 the old headline keeps it, with its old roast wording.
+
+The same mechanism covers the scenes that say "mệt" (``SCENE_REWRITES``, 20.12.2026). A scene is
+written once for both voices, so its rewrite is a single sentence, ``rewrite.scene.<issue>.<nn>``.
+The explanation that ends a card is covered the same way in ``takeaway_variants``.
 """
 
 from __future__ import annotations
@@ -33,6 +37,57 @@ HEADLINE_REWRITES: dict[str, tuple[str, str]] = {
     "Bạn đang mệt mà vẫn cố chọn cho đúng.": ("decision-fatigue", "01"),
     "Bạn đã mệt, danh sách lựa chọn còn dài.": ("decision-fatigue", "02"),
     "Bạn nói mệt, chưa nói muốn được giúp gì.": ("name-the-need", "01"),
+}
+
+
+# Code scene -> (issue, number) of its rewrite in the copy registry. Dropping these scenes would
+# leave three issues with fewer than the eight scenes a Daily issue needs, so they are replaced.
+SCENE_REWRITE_PREFIX = "rewrite.scene."
+SCENE_REWRITES: dict[str, tuple[str, str]] = {
+    "Khi ai đó nhờ giúp, bạn có thể nhận lời ngay dù hôm nay mình đã mệt và còn việc riêng.": (
+        "automatic-caretaking",
+        "01",
+    ),
+    "Khi được nhờ làm thay, bạn có thể bỏ việc của mình sang bên dù đang khá mệt.": (
+        "automatic-caretaking",
+        "02",
+    ),
+    "Khi đã mệt mà vẫn phải chọn giữa nhiều phương án, bạn có thể xem đi xem lại nhưng chưa chốt được.": (
+        "decision-fatigue",
+        "01",
+    ),
+    "Khi danh sách lựa chọn quá dài, bạn có thể tìm thêm thông tin dù đã khá mệt.": (
+        "decision-fatigue",
+        "02",
+    ),
+    "Khi phải chọn vào lúc mệt, bạn có thể mất nhiều thời gian cho một quyết định vốn không lớn.": (
+        "decision-fatigue",
+        "03",
+    ),
+    "Khi đã mệt mà còn so nhiều phương án, bạn có thể đọc lại cùng một thông tin.": (
+        "decision-fatigue",
+        "04",
+    ),
+    "Khi cần chọn một việc nhỏ lúc mệt, bạn có thể mở thêm lựa chọn thay vì chốt.": (
+        "decision-fatigue",
+        "05",
+    ),
+    "Khi danh sách phương án cứ dài thêm, bạn có thể chưa chọn được dù đã khá mệt.": (
+        "decision-fatigue",
+        "06",
+    ),
+    "Khi thấy quá tải, bạn có thể nói mình mệt nhưng chưa nói việc nào cần người kia giúp.": (
+        "name-the-need",
+        "01",
+    ),
+    "Khi cần người kia giúp, bạn có thể chỉ nói mệt quá mà chưa nói cần làm việc gì.": (
+        "name-the-need",
+        "02",
+    ),
+    "Khi có nhiều việc còn dở, bạn có thể than mệt mà chưa nói việc nào cần giúp.": (
+        "name-the-need",
+        "03",
+    ),
 }
 
 
@@ -77,3 +132,19 @@ def rewrite_pairs() -> dict[str, tuple[str, str, str]]:
         if rewrite is not None:
             pairs[rewrite[0]] = (rewrite[1], issue, headline)
     return pairs
+
+
+def scene_rewrite_id(issue: str, number: str) -> str:
+    return f"{SCENE_REWRITE_PREFIX}{issue}.{number}"
+
+
+def served_scene(scene: str) -> str:
+    """The scene a reader sees for a code ``scene``: its approved rewrite, else itself."""
+
+    found = SCENE_REWRITES.get(scene)
+    if found is None:
+        return scene
+    rewrite = approved_copy(scene_rewrite_id(*found))
+    if rewrite is None or rewrite == scene or asserts_tiredness(rewrite):
+        return scene
+    return rewrite

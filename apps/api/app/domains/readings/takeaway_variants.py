@@ -13,12 +13,16 @@ order, one step per appearance, so two appearances in a row never show the same 
 cycle takes four appearances. A number that is not approved yet gives its turn to the code
 takeaway (fail closed): nothing changes for a reader until an approval, and an approval never
 moves another number.
+
+A code takeaway that says the reader is tired ("Khó chọn lúc mệt …") would land on a "Rực" or
+"Chill" day too, so its own number 01 holds a rewrite in the registry and replaces it once approved.
 """
 
 from __future__ import annotations
 
 from app.domains.content.copy_approval import approved_copy, registry_texts
 from app.domains.readings.daily_rotation import cycle_order
+from app.domains.readings.headline_rewrites import asserts_tiredness
 
 TAKEAWAY_PREFIX = "takeaway.daily."
 # The takeaway written in code is number 01; the registry holds 02 to 04.
@@ -34,7 +38,10 @@ def served_takeaway(seed: str, issue_key: str, code_takeaway: str, step: int) ->
 
     slot = cycle_order(seed, f"takeaway:{issue_key}", 0, TAKEAWAY_COUNT)[step % TAKEAWAY_COUNT]
     if slot == 0:
-        return code_takeaway
+        if not asserts_tiredness(code_takeaway):
+            return code_takeaway
+        rewrite = approved_copy(takeaway_id(issue_key, 1))
+        return code_takeaway if rewrite is None or asserts_tiredness(rewrite) else rewrite
     return approved_copy(takeaway_id(issue_key, slot + 1)) or code_takeaway
 
 
