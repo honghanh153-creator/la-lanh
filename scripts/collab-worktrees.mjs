@@ -5,15 +5,23 @@
 //   3. every ignored entry is a regenerable cache or build output (node_modules, .venv, caches, dist, test-results...);
 //      an ignored file of any other kind (a captured transcript, a local note) could be the only copy;
 //   4. nobody uses it: not the current session, not a --keep name, not the head branch of an open PR,
-//      no process has its working directory there, and its HEAD did not move (commit, checkout, creation) for 24 hours.
+//      no process has its working directory there, no live workspace claim, and its HEAD did not move
+//      (commit, checkout, creation) for 24 hours.
 //      Only HEAD counts, not the index: `git status` itself would otherwise make every worktree look fresh.
 // `--apply` removes candidates one at a time with `git worktree remove` (never --force), at most 10 per
-// run, and checks every candidate again right before removing it. It never deletes a branch.
+// run. Right before each removal it takes the workspace lock of collab-dispatch.mjs and reads the worktree's
+// HEAD, branch, the process list and the open PRs again (a saved plan is only a list of names, never evidence);
+// a reading that fails stops that removal. It never deletes a branch.
+// L118 (Codex r1 on #1325): a failed `lsof` is never "no process"; only generated output (not `.claude/`) is
+// exempt from the ignored-file check.
 // Usage: node scripts/collab-worktrees.mjs [--keep NAME]... [--min-age-hours 24] [--out FILE] [--apply [--max 10] [--batches N]]
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { acquireLock } from './collab-lock.mjs';
+import { liveClaim, lockFor } from './collab-dispatch.mjs';
+import { stateDir } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
 export const worktreeRoot = '.claude/worktrees';
@@ -42,10 +50,11 @@ export function realIo(repo) {
       const times = dir ? ['HEAD', 'logs/HEAD'].map(f => { try { return statSync(join(dir, f)).mtimeMs; } catch { return 0; } }) : [Date.now()];
       return Math.max(...times);
     },
-    cwdPaths: () => {
-      const r = spawnSync('/usr/sbin/lsof', ['-w', '-d', 'cwd', '-Fn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60000 });
-      return String(r.stdout ?? '').split('\n').filter(l => l.startsWith('n')).map(l => l.slice(1));
-    },
+    cwdPaths: () => cwdScan(spawnSync('/usr/sbin/lsof', ['-w', '-d', 'cwd', '-Fn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60000 })),
+    // A workspace claim of another agent (collab-agent-gate.mjs); an unreadable claim counts as held.
+    claimed: path => { try { return liveClaim(realpathSync(path)); } catch { return true; } },
+    // The same lock the dispatcher holds while a worker runs in a workspace; null when it is held.
+    lock: path => { mkdirSync(join(stateDir, 'dispatch'), { recursive: true }); return acquireLock(lockFor(realpathSync(path)), { staleMs: Infinity }); },
     openPrBranches: () => {
       const r = spawnSync('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'headRefName', '--jq', '.[].headRefName'], { encoding: 'utf8', timeout: 60000 });
       if (r.status !== 0) throw new Error('không đọc được danh sách PR đang mở');
@@ -56,9 +65,19 @@ export function realIo(repo) {
   };
 }
 
+// The result of the `lsof` scan, or a throw: a timeout, a spawn error, a signal, a non-zero exit or an empty
+// answer (this very process always has a working directory) is an unread scan, never "no process".
+export function cwdScan(r) {
+  if (!r || r.error || r.signal || r.status !== 0) throw new Error('không quét được tiến trình đang chạy (lsof)');
+  const paths = String(r.stdout ?? '').split('\n').filter(l => l.startsWith('n')).map(l => l.slice(1));
+  if (!paths.length) throw new Error('lsof không trả về tiến trình nào');
+  return paths;
+}
+
 const nameOf = path => basename(path);
-// Output a build, test run or package install can make again. `.claude/` holds per-session settings.
-export const regenerable = /(^|\/)(node_modules|\.venv|\.ruff_cache|\.mypy_cache|\.pytest_cache|__pycache__|dist|build|test-results|playwright-report|\.claude)(\/|$)|\.tsbuildinfo$/;
+// Output a build, test run or package install can make again. Not `.claude/`: local settings and notes there
+// can be the only copy (Codex r1 on #1325).
+export const regenerable = /(^|\/)(node_modules|\.venv|\.ruff_cache|\.mypy_cache|\.pytest_cache|__pycache__|dist|build|test-results|playwright-report)(\/|$)|\.tsbuildinfo$/;
 
 // Why this worktree is NOT a candidate; null when it is one. Cheap checks first, `git status` last.
 export function skipReason(wt, ctx, io) {
@@ -69,6 +88,7 @@ export function skipReason(wt, ctx, io) {
   if (ctx.self && (resolve(ctx.self) === resolve(wt.path) || resolve(ctx.self).startsWith(`${resolve(wt.path)}/`))) return 'phiên hiện tại';
   if (wt.branch && ctx.openBranches.has(wt.branch)) return 'nhánh đang có PR mở';
   if (ctx.cwds.some(p => p === wt.path || p.startsWith(`${wt.path}/`))) return 'có tiến trình đang chạy trong thư mục';
+  if (io.claimed(wt.path)) return 'có claim workspace đang giữ';
   if (io.nowMs() - io.lastTouchMs(wt.path) < ctx.minAgeHours * 3600000) return `có hoạt động trong ${ctx.minAgeHours} giờ qua`;
   if (!io.merged(wt.head)) return 'HEAD chưa nằm trong collab/integration';
   if (io.dirty(wt.path)) return 'có tệp sửa hoặc chưa theo dõi';
@@ -93,11 +113,23 @@ export function applyPlan(rows, { io, run = (path, repo) => git(['worktree', 're
   const removed = [], refused = [];
   for (const row of rows.filter(r => r.candidate).sort((a, b) => a.lastTouch.localeCompare(b.lastTouch))) {
     if (removed.length >= Math.min(max, maxPerRun)) break;
-    // Look again right before removing: a session may have started in it since the list was made.
-    const wt = { path: row.path, head: row.head, branch: row.branch === '(detached)' ? null : row.branch, detached: row.branch === '(detached)', prunable: false, locked: false };
-    const again = skipReason(wt, { ...ctx, cwds: io.cwdPaths() }, io);
-    if (again) { refused.push({ name: row.name, reason: again }); continue; }
-    try { run(row.path, repo); removed.push(row.name); } catch (error) { refused.push({ name: row.name, reason: `git từ chối: ${String(error.message).split('\n')[0].slice(0, 120)}` }); }
+    // The saved row is only a name. Under the workspace lock, read everything again (Codex r1 on #1325):
+    // the worktree's current HEAD and branch, the process list and the open PRs. A reading that fails
+    // stops this removal; the plan is never evidence.
+    const release = io.lock(row.path);
+    if (!release) { refused.push({ name: row.name, reason: 'workspace đang bị khóa bởi phiên khác' }); continue; }
+    try {
+      let live, cwds, openBranches;
+      try {
+        live = io.list().find(w => w.path === row.path);
+        cwds = io.cwdPaths();
+        openBranches = new Set(io.openPrBranches());
+      } catch (error) { refused.push({ name: row.name, reason: `không đọc lại được trạng thái: ${String(error.message).split('\n')[0].slice(0, 100)}` }); continue; }
+      if (!live) { refused.push({ name: row.name, reason: 'không còn là worktree' }); continue; }
+      const again = skipReason(live, { ...ctx, cwds, openBranches }, io);
+      if (again) { refused.push({ name: row.name, reason: again }); continue; }
+      try { run(row.path, repo); removed.push(row.name); } catch (error) { refused.push({ name: row.name, reason: `git từ chối: ${String(error.message).split('\n')[0].slice(0, 120)}` }); }
+    } finally { release(); }
   }
   return { removed, refused };
 }
@@ -111,9 +143,13 @@ if (isMain(import.meta.url)) {
   // --from-plan FILE reuses the rows of an earlier run (written by --out); every candidate is still checked
   // again right before it is removed.
   const earlier = values('--from-plan')[0];
-  const { ctx, rows } = earlier
-    ? { ctx: { keep: new Set(values('--keep')), self: process.cwd(), minAgeHours, openBranches: new Set(io.openPrBranches()), cwds: io.cwdPaths() }, rows: JSON.parse(readFileSync(earlier, 'utf8')).rows.filter(r => existsSync(r.path)) }
-    : plan({ io, keep: values('--keep'), minAgeHours });
+  // A reading that fails (lsof, open PRs, git) stops the whole run: nothing is listed or removed on a guess.
+  let ctx, rows;
+  try {
+    ({ ctx, rows } = earlier
+      ? { ctx: { keep: new Set(values('--keep')), self: process.cwd(), minAgeHours, openBranches: new Set(io.openPrBranches()), cwds: io.cwdPaths() }, rows: JSON.parse(readFileSync(earlier, 'utf8')).rows.filter(r => existsSync(r.path)) }
+      : plan({ io, keep: values('--keep'), minAgeHours }));
+  } catch (error) { process.stdout.write(`Không đọc được trạng thái máy, dừng: ${String(error.message).split('\n')[0].slice(0, 120)}\n`); process.exit(6); }
   const candidates = rows.filter(r => r.candidate);
   // Sizes only for candidates, one at a time (du over node_modules is the heavy part).
   for (const r of candidates) if (r.sizeMb == null) r.sizeMb = Math.round(io.sizeKb(r.path) / 1024);
