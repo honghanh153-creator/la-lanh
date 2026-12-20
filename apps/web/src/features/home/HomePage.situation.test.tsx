@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../../shared/api/client";
+import { SESSION_EPOCH_KEY } from "../../shared/session/sessionIdentity";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
+import { SITUATION_MEMORY_KEY } from "../../shared/storage/situationMemory";
 import { HomePage } from "./HomePage";
 import { SITUATION_CLEAR, SITUATION_LEGEND, SITUATIONS } from "./situation/situations";
 
@@ -146,5 +148,46 @@ describe("#706 chip on Home", () => {
         for (const option of SITUATIONS) expect(text).not.toContain(option.value);
       }
     }
+  });
+
+  // #707: with a session the choice is remembered on the device. The one local key is the only
+  // thing that changes; the API, the query cache, the logs and every other surface do not.
+  it("with a session, remembers the choice on the device and shows it again on the next open (#707, AC3)", async () => {
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+    const user = userEvent.setup();
+    const first = renderHome();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    const chip = await screen.findByRole("region", { name: SITUATION_LEGEND });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const callsBefore = apiCalls();
+    const traceBefore = JSON.parse(trace()) as Record<string, Record<string, string>>;
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level));
+
+    await user.click(within(chip).getByRole("button", { name: SITUATIONS[2].label }));
+    await waitFor(() => expect(localStorage.getItem(SITUATION_MEMORY_KEY)).not.toBeNull());
+
+    expect(apiCalls()).toBe(callsBefore);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    for (const spy of logs) expect(spy).not.toHaveBeenCalled();
+    const after = JSON.parse(trace()) as Record<string, Record<string, string>>;
+    expect({ ...after, storage: undefined }).toEqual({ ...traceBefore, storage: undefined });
+    expect(Object.keys(after.storage).filter((key) => !(key in traceBefore.storage))).toEqual([SITUATION_MEMORY_KEY]);
+    expect(JSON.stringify(first.client.getQueryCache().getAll().map((query) => query.state.data))).not.toContain(SITUATIONS[2].value);
+
+    first.unmount();
+    renderHome();
+    const again = await screen.findByRole("region", { name: SITUATION_LEGEND });
+    expect(within(again).getByRole("button", { name: SITUATIONS[2].label })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("with the flag off, a stored choice is not shown and nothing is written (#707)", async () => {
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+    localStorage.setItem(SITUATION_MEMORY_KEY, JSON.stringify({ v: 1, scope: "epoch-a", situation: "money_tight" }));
+    flag.on = false;
+    renderHome();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    expect(screen.queryByRole("region", { name: SITUATION_LEGEND })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(SITUATION_MEMORY_KEY) ?? "null")).toEqual({ v: 1, scope: "epoch-a", situation: "money_tight" });
   });
 });

@@ -2,7 +2,9 @@ import type { WeekNote } from "../../shared/api/client";
 
 /**
  * PENDING copy (#1115, US-26): every sentence below is a draft that no one has approved.
- * It is not in copy_registry.json and must not be marked approved here; the list for review is
+ * It is not in copy_registry.json and must not be marked approved here, except two generic labels reused
+ * verbatim from approved registry entries: `retry` "Thử lại" (month.ui.retry) and `backIcon` "Quay lại"
+ * (web.money.back). Those two are not new copy; the list for review is
  * docs/reviews/2026-12-12-week-note-1115/copy-pending.md. Plain everyday speech (R15), no technical cause.
  */
 export const WEEK_COPY = {

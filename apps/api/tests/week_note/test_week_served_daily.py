@@ -36,6 +36,7 @@ from app.domains.readings.week_note import (
     current_versions,
     planner_rules_of,
 )
+from scripts import week_matrix as reference_matrix
 from scripts import week_matrix_served as served
 from scripts.week_matrix import MANIFEST_PATH
 from tests.readings.test_application import _date_only_snapshot
@@ -175,3 +176,141 @@ def test_the_served_check_can_see_a_version_a_house_and_a_precision_mismatch() -
 def test_the_renderer_pool_suffix_is_only_stripped_in_one_place() -> None:
     assert served.renderer_base("deterministic-vi-v12+daily-4b89f720+ax1") == "deterministic-vi-v12"
     assert served.renderer_base("deterministic-vi-v12") == "deterministic-vi-v12"
+
+
+# ------------------------------------------------- the COMMAND's exit code (#1199, matrix 4)
+
+
+def _served_unit(index: int, *, unavailable: int = 0, state: str = "ready") -> served.ServedUnit:
+    unit = served.ServedUnit(unit=f"U{index:02d}", tier="exact", state=state)
+    for offset in range(5):
+        day = date(2026, 12, 14) + timedelta(days=offset)
+        if offset < unavailable:
+            pair = served.ServedPair(unit.unit, day, None, unavailable=True)
+        else:
+            pair = served.ServedPair(unit.unit, day, object())  # type: ignore[arg-type]
+        unit.pairs.append(pair)
+    return unit
+
+
+class _NoEngine:
+    def calculate_transit_to_natal(self) -> None: ...
+
+    def transiting_positions(self) -> None: ...
+
+
+def _command(
+    monkeypatch: pytest.MonkeyPatch,
+    units: list[served.ServedUnit],
+    *,
+    reference_ok: bool = True,
+) -> tuple[int, dict[str, object]]:
+    """Run the real ``main`` and ``run`` counting over synthetic served units (no chart engine)."""
+
+    async def fake_unit(_engine: object, _sky: object, _unit: dict[str, object]) -> object:
+        return units.pop(0)
+
+    assert len(units) == len(json.loads(MANIFEST_PATH.read_text())["units"])
+    monkeypatch.setattr(
+        reference_matrix,
+        "run",
+        lambda _sha: {"all_checks_pass": reference_ok, "reserve_units_used": []},
+    )
+    monkeypatch.setattr(served, "NatalChartEngine", _NoEngine)
+    monkeypatch.setattr(served, "SkyReader", lambda *_a, **_k: object())
+    monkeypatch.setattr(served, "evaluate_unit", fake_unit)
+    out: dict[str, object] = {}
+    real_run = served.run
+
+    def capture(sha: str) -> dict[str, object]:
+        out.update(real_run(sha))
+        return out
+
+    monkeypatch.setattr(served, "run", capture)
+    code = served.main(["--sha", "test"])
+    return code, out
+
+
+def _forty(**odd: dict[str, int | str]) -> list[served.ServedUnit]:
+    """40 ready units x 5 pairs = the 200 pairs of matrix 4; ``odd`` overrides single units."""
+
+    return [_served_unit(i, **odd.get(f"U{i:02d}", {})) for i in range(40)]  # type: ignore[arg-type]
+
+
+def test_the_command_exits_zero_when_every_gate_holds(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, report = _command(monkeypatch, _forty())
+    capsys.readouterr()
+    assert report["ready_unit_pairs_passing_against_served_daily"] == 200
+    assert report["contradicting_pairs"] == 0
+    assert code == 0
+
+
+def test_the_command_fails_when_fewer_than_200_ready_pairs_pass_with_zero_contradictions(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # One more unit turns "insufficient": 195 ready pairs, nothing contradicts, but matrix 4 asks
+    # for 200 that PASS. A green exit here is the #1199 finding.
+    code, report = _command(monkeypatch, _forty(U39={"state": "insufficient"}))
+    capsys.readouterr()
+    assert report["contradicting_pairs"] == 0
+    assert report["ready_unit_pairs_passing_against_served_daily"] == 195
+    assert code != 0
+
+
+def test_the_command_fails_when_the_reference_matrix_does_not_pass(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, report = _command(monkeypatch, _forty(), reference_ok=False)
+    capsys.readouterr()
+    assert report["reference_matrix_all_checks_pass"] is False
+    assert report["contradicting_pairs"] == 0
+    assert report["ready_unit_pairs_passing_against_served_daily"] == 200
+    assert code != 0
+
+
+def test_unavailable_pairs_are_not_counted_as_passing_and_fail_the_command(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # One ready day has no published Daily: it was never checked, so it cannot pass.
+    code, report = _command(monkeypatch, _forty(U05={"unavailable": 1}))
+    capsys.readouterr()
+    assert code != 0
+    assert report["served_daily_unavailable_pairs"] == 1
+    assert report["ready_unit_pairs"] == 200
+    assert report["ready_unit_pairs_passing_against_served_daily"] == 199
+    assert report["ready_unavailable_pairs"] == [{"unit": "U05", "day": "2026-12-14"}]
+
+
+def test_a_contradiction_still_fails_the_command(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    units = _forty()
+    units[3].failures.append({"unit": "U03", "day": "2026-12-14", "classes": ("C1",)})
+    code, report = _command(monkeypatch, units)
+    capsys.readouterr()
+    assert report["ready_unit_pairs_passing_against_served_daily"] == 199
+    assert code != 0
+
+
+def test_an_unavailable_served_day_is_recorded_and_never_scored_as_a_pass(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import asyncio
+
+    from app.domains.astro.engine import NatalChartEngine
+    from app.domains.readings.week_note import SkyReader
+
+    unit = next(u for u in json.loads(MANIFEST_PATH.read_text())["units"] if u["tier"] == "exact")
+    engine = NatalChartEngine()
+    sky = SkyReader(engine.calculate_transit_to_natal, engine.transiting_positions)
+
+    async def nothing_served(_s: object, _r: object, _snap: object, day: date) -> served.ServedPair:
+        return served.ServedPair(unit="", day=day, view=None, unavailable=True)
+
+    monkeypatch.setattr(served, "served_daily", nothing_served)
+    result = asyncio.run(served.evaluate_unit(engine, sky, unit))
+    assert len(result.pairs) == 5
+    assert all(p.view is None and p.unavailable for p in result.pairs)
+    assert {p.unit for p in result.pairs} == {unit["unit"]}

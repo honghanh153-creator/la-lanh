@@ -1,0 +1,198 @@
+{
+ "base_integration_95fffb9e8d5b": {
+  "non_200_rows": 0,
+  "groups": {
+   "approximate": {
+    "personas": 37,
+    "windows": 74,
+    "ge5": 0,
+    "dist": {
+     "2": 4,
+     "3": 34,
+     "4": 36
+    },
+    "persons_all_windows_ge5": 0
+   },
+   "date_only": {
+    "personas": 51,
+    "windows": 102,
+    "ge5": 44,
+    "dist": {
+     "1": 6,
+     "3": 12,
+     "4": 40,
+     "5": 36,
+     "6": 8
+    },
+    "persons_all_windows_ge5": 22
+   },
+   "exact": {
+    "personas": 112,
+    "windows": 224,
+    "ge5": 196,
+    "dist": {
+     "3": 3,
+     "4": 25,
+     "5": 60,
+     "6": 84,
+     "7": 41,
+     "8": 9,
+     "9": 2
+    },
+    "persons_all_windows_ge5": 88
+   },
+   "all": {
+    "personas": 200,
+    "windows": 400,
+    "ge5": 240,
+    "dist": {
+     "1": 6,
+     "2": 4,
+     "3": 49,
+     "4": 101,
+     "5": 96,
+     "6": 92,
+     "7": 41,
+     "8": 9,
+     "9": 2
+    },
+    "persons_all_windows_ge5": 110
+   }
+  }
+ },
+ "head_pr_with_merge": {
+  "non_200_rows": 0,
+  "groups": {
+   "approximate": {
+    "personas": 37,
+    "windows": 74,
+    "ge5": 64,
+    "dist": {
+     "3": 4,
+     "4": 6,
+     "5": 16,
+     "6": 48
+    },
+    "persons_all_windows_ge5": 32
+   },
+   "date_only": {
+    "personas": 51,
+    "windows": 102,
+    "ge5": 44,
+    "dist": {
+     "1": 6,
+     "3": 12,
+     "4": 40,
+     "5": 36,
+     "6": 8
+    },
+    "persons_all_windows_ge5": 22
+   },
+   "exact": {
+    "personas": 112,
+    "windows": 224,
+    "ge5": 197,
+    "dist": {
+     "3": 5,
+     "4": 22,
+     "5": 58,
+     "6": 81,
+     "7": 41,
+     "8": 16,
+     "9": 1
+    },
+    "persons_all_windows_ge5": 90
+   },
+   "all": {
+    "personas": 200,
+    "windows": 400,
+    "ge5": 305,
+    "dist": {
+     "1": 6,
+     "3": 21,
+     "4": 68,
+     "5": 110,
+     "6": 137,
+     "7": 41,
+     "8": 16,
+     "9": 1
+    },
+    "persons_all_windows_ge5": 144
+   }
+  }
+ },
+ "approximate_personas_still_below_5_at_head": [
+  {
+   "persona": "P089",
+   "birth_date": "1971-07-25",
+   "approx_window": "morning",
+   "windows_head": [
+    4,
+    4
+   ],
+   "windows_base": [
+    4,
+    4
+   ]
+  },
+  {
+   "persona": "P135",
+   "birth_date": "2004-04-16",
+   "approx_window": "evening",
+   "windows_head": [
+    4,
+    4
+   ],
+   "windows_base": [
+    2,
+    2
+   ]
+  },
+  {
+   "persona": "P508",
+   "birth_date": "2008-10-21",
+   "approx_window": "night",
+   "windows_head": [
+    3,
+    3
+   ],
+   "windows_base": [
+    3,
+    3
+   ]
+  },
+  {
+   "persona": "P690",
+   "birth_date": "2006-11-04",
+   "approx_window": "evening",
+   "windows_head": [
+    4,
+    4
+   ],
+   "windows_base": [
+    3,
+    3
+   ]
+  },
+  {
+   "persona": "P698",
+   "birth_date": "1992-10-24",
+   "approx_window": "night",
+   "windows_head": [
+    3,
+    3
+   ],
+   "windows_base": [
+    3,
+    3
+   ]
+  }
+ ],
+ "method": {
+  "personas": "200 of personas-1000.json by scripts/personas-nightly.mjs pickIds for date 2026-12-08 (37 approximate = 74 windows, as in the 09.12 census)",
+  "days": "29 days from 2026-11-14, windows = consecutive 14-day windows after day 0 (scripts.persona_metrics.distinct_in_windows)",
+  "switches": "PERSONA_SIM_TOPIC_SCHEDULE_FROM and PERSONA_SIM_DATE_ONLY_SKY_FROM = 2026-10-01 in the local sim process only",
+  "tool": "apps/api python -m scripts.persona_sim (unchanged); head = this branch, base = same tree with daily_personalization.py from origin/collab/integration 95fffb9e8d5b",
+  "noise": "each sim run draws new random guest ids, so per-day sequences of date-only and exact readers differ between runs; window counts of date-only were identical, exact differed by 1 window (197 vs 196 of 224)"
+ }
+}

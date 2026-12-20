@@ -1,0 +1,12 @@
+{
+ "git_head": "bfb43781f2a8bb96aabb13acd2bed7f582612c5b",
+ "start": "2026-11-14",
+ "days": 29,
+ "personas": 100,
+ "rows": 2900,
+ "seconds": 265.8,
+ "database": "local SQLite per worker (synthetic, deleted with the temp dir)",
+ "clock": "time_machine.travel per call, 12:01-12:05 Asia/Ho_Chi_Minh",
+ "generation": "off (Settings default); no provider call",
+ "daily_variety_from": "2026-10-19"
+}

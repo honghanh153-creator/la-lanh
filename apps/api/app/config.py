@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     auth_supabase_url: str | None = None
     auth_supabase_publishable_key: SecretStr | None = None
     auth_supabase_admin_key: SecretStr | None = None
+    # #711: money lens ("Goc Tien bac"). OFF by default; needs its own HMAC key ring (never
+    # ``guest_hash_key``), consent and approved copy, else every money request is refused.
+    money_lens_enabled: bool = False
+    # "<key_id>:<64+ hex chars>,..." first entry writes, the rest only look up. Unset = no keys.
+    money_hmac_keys: SecretStr | None = None
     generation_enabled: bool = False
     generation_worker_enabled: bool = False
     generation_provider: Literal["disabled", "openai"] = "disabled"

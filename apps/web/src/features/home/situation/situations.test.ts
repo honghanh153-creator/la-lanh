@@ -102,7 +102,24 @@ describe("#706 chip 'Mình đang…'", () => {
     expect(dayNumberOf("not a date")).toBe(0);
   });
 
-  it("the chip code cannot store, send, log or put the choice in a link (AC1)", () => {
+  it("the one place that stores the choice is situationMemory: device storage only, no network, log, link or share (#707)", () => {
+    const memory = readFileSync(join(process.cwd(), "src/shared/storage/situationMemory.ts"), "utf8");
+    const code = memory.split("\n").filter((line) => !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*")).join("\n");
+    // Only localStorage, never another store; and none of the ways to send or show the value elsewhere.
+    for (const pattern of [
+      /sessionStorage|indexedDB|caches\b|document\.cookie|window\.name/,
+      /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/,
+      /document\.title|console\.|reportError|captureException|navigator\.share|toDataURL|toBlob/,
+      /history\.|location\.|URLSearchParams|useSearchParams|navigate\(/,
+      /shared\/api|useMutation|useQuery|queryClient/,
+    ]) expect(pattern.test(code), `situationMemory.ts ${pattern}`).toBe(false);
+    // The chip reaches storage only through that module, and the module gates on the flag itself.
+    expect(code).toContain("SITUATION_CHIP_ON");
+    const chip = Object.entries(sources).find(([path]) => path === "./SituationChip.tsx")?.[1] ?? "";
+    expect(chip).toContain("shared/storage/situationMemory");
+  });
+
+  it("the chip code cannot store, send, log or put the choice in a link (AC1; storage only through situationMemory, #707)", () => {
     const files = Object.entries(sources).filter(([path]) => !path.endsWith(".test.ts") && !path.endsWith(".test.tsx"));
     expect(files.map(([path]) => path).sort()).toEqual(["./SituationChip.tsx", "./flag.ts", "./situations.ts"]);
     const forbidden = [
