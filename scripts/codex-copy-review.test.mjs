@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { reserveCall, noteCallResult } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
-import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
+import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
 import { bodyProblems } from './collab-preflight.mjs';
 
 // Synthetic sentences only.
@@ -576,4 +576,17 @@ test('copy cli r6: a direct run (also --dry-run) takes review.lock; only --fake-
   assert.equal(seen.length, 1, 'busy: main is not run, so no model call');
   assert.match(busyOut.join(''), /review\.lock/);
   assert.equal(cli(['--fake-codex', 'x.json'], { lock: () => null, out: { write() {} }, run }).status, 'ran', 'a fake run needs no lock');
+});
+
+test('#693: the prompt names the Học red lines only when the batch holds a learn.* line', () => {
+  const learn = { id: 'learn.tan-crush.01.mo-bai', category: 'learn', text: 'Câu thử L.', status: 'pending' };
+  const plain = buildPrompt(selectPending(registry));
+  assert.ok(!plain.includes(learnRedLinesDoc));
+  assert.equal(hasLearnLine([learn]), true);
+  assert.equal(hasLearnLine(selectPending(registry)), false);
+  const withLearn = buildPrompt([...selectPending(registry), learn]);
+  assert.ok(withLearn.includes(learnRedLinesDoc));
+  assert.ok(withLearn.includes('lằn ranh đỏ'));
+  // The file the prompt points at exists, so Codex can read it.
+  assert.ok(existsSync(new URL(`../${learnRedLinesDoc}`, import.meta.url)));
 });

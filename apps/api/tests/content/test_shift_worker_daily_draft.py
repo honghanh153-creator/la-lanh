@@ -51,7 +51,7 @@ DRAFT: dict[str, Any] = json.loads(DRAFT_PATH.read_text(encoding="utf-8"))
 BUNDLES: list[dict[str, Any]] = DRAFT["bundles"]
 BUNDLE_IDS = [bundle["id"] for bundle in BUNDLES]
 PARTS = ("headline", "scene", "action")
-SITUATIONS = ("ca đêm", "xoay sang", "nghỉ giữa ca", "ở lại thêm", "đổi ca", "hết ca", "ngủ ngày")
+SITUATIONS = ("ca đêm", "chuyển sang", "nghỉ giữa ca", "ở lại thêm", "đổi ca", "hết ca", "ban ngày")
 
 # A card never guesses the reader's job, pay or past, never blames tiredness, never pushes a big
 # decision or a contact. Folded (no accents) because the gates fold too.
