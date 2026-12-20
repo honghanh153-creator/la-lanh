@@ -13,6 +13,8 @@ const { beat, describeStale, healthLines, readBeats, staleTasks, watch } = await
 const { tick } = await import('./collab-turn.mjs');
 // L118: the machine reading is real in production; these tests drive the beats and the channel, so it is off here.
 process.env.LA_LANH_MACHINE_WATCH = 'off';
+// L121: the line watch reads GitHub; these tests inject their own readings.
+process.env.LA_LANH_LINE_WATCH = 'off';
 
 const ms = iso => Date.parse(iso);
 const vn = (hour, minute = 0) => ({ date: '2026-11-03', hour, minute });
@@ -577,4 +579,40 @@ test('L118: an alert that is still over the limit stays one episode across midni
     assert.equal(alerts.length, 4);
     assert.equal(resolved.length, 0);
   } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});
+
+// L121 (R17, 20.12.2026): a line that stopped between PRs, and a PR left waiting for a fix, are reported to the ops-alert
+// issue and to the coordination channel; a failed reading keeps the alert open; a good reading with no problem closes it.
+test('L121: a stopped line and a stalled fix open one alert each and one channel line each; a failed reading holds them; recovery closes the issue', async () => {
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-15T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const stopped = { task: 'line-L3', label: 'Line L3 (x) đứng', episode: 'pr:1298', message: 'Line L3 (x) đứng: PR #1298 đã gộp.', fix: 'Cách xử lý: phiên điều phối mở lại line.' };
+  const stalled = { task: 'sua-1308', label: 'PR #1308 chờ sửa', episode: 'label:1', message: 'PR #1308 (line L9 quy-trinh) có nhãn đã 2 giờ.', fix: 'Cách xử lý: sửa PR.' };
+  let reading = { problems: [stopped, stalled], unknown: [] };
+  const alerts = [], resolved = [], channel = [], banners = [];
+  const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: t => banners.push(t), resolve: t => resolved.push(t), machine: () => [], lines: () => reading, postChannel: t => channel.push(t) });
+  assert.deepEqual(run(t0 + 31 * H).alerted.sort(), ['line-L3', 'sua-1308']);
+  assert.equal(alerts.length, 2);
+  assert.equal(channel.length, 2, 'one channel line for each');
+  assert.equal(banners.length, 0, 'the Mac banner is for stuck scheduled runs');
+  assert.match(alerts[0], /Cách xử lý: (phiên điều phối mở lại line|sửa PR)/);
+  assert.deepEqual(run(t0 + 31.1 * H).alerted, [], 'one alert per episode');
+  // A failed read of GitHub is "unknown": the issue stays open and nothing is re-sent.
+  reading = { problems: [], unknown: ['line-', 'sua-'] };
+  assert.deepEqual(run(t0 + 31.2 * H).alerted, []);
+  assert.equal(resolved.length, 0, 'unreadable is not recovered');
+  reading = { problems: [stopped, stalled], unknown: [] };
+  assert.deepEqual(run(t0 + 31.3 * H).alerted, [], 'the same problem again is the same episode');
+  // The line opens a PR, the stalled PR gets its commit: both gone, a good reading closes the issue.
+  reading = { problems: [], unknown: [] };
+  run(t0 + 32 * H);
+  assert.equal(resolved.length, 1);
+  assert.equal(channel.length, 2);
+  // The provider itself failing is also "unknown", never recovery.
+  reading = { problems: [stopped], unknown: [] };
+  run(t0 + 33 * H);
+  const bad = () => { throw new Error('gh down'); };
+  watch({ nowMs: t0 + 33.5 * H, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: () => [], lines: bad, postChannel: () => {} });
+  assert.equal(resolved.length, 1, 'a provider that threw does not close the issue');
 });

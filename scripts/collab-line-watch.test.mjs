@@ -125,3 +125,15 @@ test('L121: the channel line is sent by the watchdog, so it never counts as a he
   assert.match(text, /^2026-12-20T12:00:00\+07:00 \| la-lanh-watchdog -> coordinator-claude: Line L3 đứng/);
   assert.equal(lineWatch.minutes, 60);
 });
+
+// Codex lesson on #1308 applied here: a failed read of GitHub is "unknown", not "no problem".
+test('L121: a failed GitHub reading is listed as unknown, so the watchdog keeps an open alert instead of closing it', async () => {
+  const { lineWatchCheck } = await import('./collab-line-watch.mjs');
+  const broken = { merged: () => { throw new Error('gh down'); }, open: () => [], branches: () => [], fixPrs: () => { throw new Error('gh down'); }, ahead: () => 0 };
+  const result = lineWatchCheck({ nowMs: NOW, lines, read: broken });
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.unknown.sort(), ['line-', 'sua-']);
+  const fine = lineWatchCheck({ nowMs: NOW, lines, read: stopped });
+  assert.deepEqual(fine.unknown, []);
+  assert.equal(fine.problems.length, 1);
+});

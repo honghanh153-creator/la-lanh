@@ -54,10 +54,12 @@ export const readers = {
  * Lines that stopped between two PRs. Each is one watched thing: the episode is the line's last merged
  * PR, so a new PR (merged or open) or no branch left ends it and the next stop alerts again.
  */
-export function lineProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.minutes, maxHours = lineWatch.maxHours } = {}) {
+// `unknown` (optional array) receives the task prefix of a reading that failed: a failed read is not "all well",
+// so the watchdog keeps an alert that is open for it instead of closing it.
+export function lineProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.minutes, maxHours = lineWatch.maxHours, unknown = [] } = {}) {
   if (process.env.LA_LANH_LINE_WATCH === 'off' || !lines.length) return [];
   let merged; let open; let branches;
-  try { merged = read.merged(); open = read.open(); branches = read.branches(); } catch { return []; }
+  try { merged = read.merged(); open = read.open(); branches = read.branches(); } catch { unknown.push('line-'); return []; }
   const own = prs => { const m = new Map(lines.map(line => [line.id, []])); for (const pr of prs) { const line = lineOf(lines, { branch: pr.headRefName, text: `${pr.title}\n${pr.body}` }); if (line) m.get(line.id).push(pr); } return m; };
   const mergedBy = own(merged);
   const openBy = own(open);
@@ -96,9 +98,9 @@ export function appendChannelLine(text, nowMs = Date.now(), path = channelLogPat
  * was put on is waiting for nobody (#1308 and #1309 sat two hours on 20.12 and nobody saw it). The episode is the
  * time the label went on, so the next label starts a new alert. The message names the line when it can be found.
  */
-export function fixStallProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.fixMinutes } = {}) {
+export function fixStallProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.fixMinutes, unknown = [] } = {}) {
   if (process.env.LA_LANH_LINE_WATCH === 'off') return [];
-  let prs; try { prs = read.fixPrs(); } catch { return []; }
+  let prs; try { prs = read.fixPrs(); } catch { unknown.push('sua-'); return []; }
   const out = [];
   for (const pr of prs) {
     if (!pr.labeledAtMs || nowMs - pr.labeledAtMs < minutes * 60000) continue;
@@ -116,3 +118,9 @@ export function fixStallProblems({ nowMs = Date.now(), lines = readLines(), read
 
 /** Everything this watch reports: lines that stopped between PRs, and PRs left waiting for a fix. */
 export const lineWatchProblems = options => [...lineProblems(options), ...fixStallProblems(options)];
+/** The same, with the readings that failed: {problems, unknown: ['line-' and/or 'sua-']}. */
+export function lineWatchCheck(options = {}) {
+  const unknown = [];
+  const problems = [...lineProblems({ ...options, unknown }), ...fixStallProblems({ ...options, unknown })];
+  return { problems, unknown };
+}
