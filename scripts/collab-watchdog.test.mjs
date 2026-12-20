@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+// L116: the default source is CI now. These tests drive the local flow (pnpm check on this machine) on purpose.
+process.env.LA_LANH_CHECK_SOURCE = 'local';
 // Incident 18.11.2026: a merge reservation written by one tick test must not steer the next.
 test.beforeEach(async () => (await import('./collab-reservation.mjs'))._resetReservation());
 
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-watchdog-'));
 const { beat, describeStale, healthLines, readBeats, staleTasks, watch } = await import('./collab-watchdog.mjs');
 const { tick } = await import('./collab-turn.mjs');
+// L118: the machine reading is real in production; these tests drive the beats and the channel, so it is off here.
+process.env.LA_LANH_MACHINE_WATCH = 'off';
 
 const ms = iso => Date.parse(iso);
 const vn = (hour, minute = 0) => ({ date: '2026-11-03', hour, minute });
@@ -410,4 +414,167 @@ test('#229: a start seen first by the watchdog (no done beat) still alerts after
   const stale = staleTasks(beats, t0 + 40 * 60000, { date: '2026-11-10', hour: 10, minute: 40 });
   assert.deepEqual(stale.map(s => s.task), ['la-lanh-autopilot']);
   assert.equal(stale[0].stuckSince, new Date(t0).toISOString());
+});
+
+// L117 (R17, 20.12.2026): from 10.12 to 19.12 sessions wrote 200+ lines to the coordinator head and the head
+// wrote almost none; nobody was told. The channel is silent when no line SENT by a head is newer than 24 hours.
+test('L117: no line sent by the coordinator head for over 24 hours opens an alert; lines addressed to it do not count; a new line ends it', async () => {
+  const { coordinatorLogPath, coordinatorState, lastHeadLineMs } = await import('./collab-watchdog.mjs');
+  const fs = await import('node:fs');
+  for (const file of ['alerts.json']) { try { rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', file)); } catch {} }
+  const t0 = ms('2026-12-12T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const write = lines => { mkdirSync(join(process.env.LA_LANH_COLLAB_HOME, 'state'), { recursive: true }); writeFileSync(coordinatorLogPath(), lines.join('\n') + '\n'); };
+  // Both line shapes of the real log; the autopilot writes many lines TO the head, none by it.
+  const headAt = '2026-12-10T15:27:12+07:00 | codex-root -> coordinator-claude: ACK';
+  const toHead = i => `2026-12-1${1 + (i % 2)}T0${i % 9}:00:00+0700 la-lanh-autopilot -> codex-root: xong lượt ${i}`;
+  write([headAt, ...Array.from({ length: 30 }, (_, i) => toHead(i))]);
+  assert.equal(lastHeadLineMs(fs.readFileSync(coordinatorLogPath(), 'utf8')), ms('2026-12-10T08:27:12Z'), 'only the head as sender counts');
+  const alerts = [], resolved = [];
+  const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t) });
+  assert.deepEqual(run(ms('2026-12-11T08:00:00Z')).stale.filter(t => t === 'dieu-phoi'), [], 'under 24 hours is fine');
+  const late = run(ms('2026-12-12T09:00:00Z'));
+  assert.deepEqual(late.alerted, ['dieu-phoi']);
+  assert.match(alerts[0], /Kênh điều phối: đầu điều phối không có dòng mới quá 24 giờ/);
+  assert.match(alerts[0], /10\.12 15:27/);
+  assert.deepEqual(run(ms('2026-12-12T10:00:00Z')).alerted, [], 'one alert per silence');
+  // The head writes again (other shape: no pipe, +0700 without a colon): the episode ends and is resolved.
+  write([headAt, '2026-12-12T17:05:00+0700 coordinator-claude -> codex-root: nhận lại điều phối', ...Array.from({ length: 5 }, (_, i) => toHead(i))]);
+  const back = run(ms('2026-12-12T11:00:00Z'));
+  assert.deepEqual(back.stale.filter(t => t === 'dieu-phoi'), []);
+  assert.equal(resolved.length, 1, 'the alert issue is resolved once the head has written');
+  assert.match(resolved[0], /kênh điều phối đã có dòng mới/);
+  // No channel on this machine (fresh clone, CI): nothing to watch, never an alert.
+  rmSync(coordinatorLogPath());
+  assert.equal(coordinatorState(ms('2027-01-01T00:00:00Z')), null);
+});
+
+// L118 (R17, 20.12.2026): the machine ran out of memory at 03:39. Jetsam reports of the week showed fseventsd at
+// 8.8 -> 25.7 GB, 198 worktrees and one git at 26-30 GB, and nobody looked. The watchdog reads the machine each tick.
+test('L118: too many worktrees, low free memory, a huge git or fseventsd each open one alert; the public text has no path; a quiet machine alerts nothing', async () => {
+  const { machineProblems, machineLimits } = await import('./collab-watchdog.mjs');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-12T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const calm = { worktrees: () => 12, free: () => 40, processes: () => [{ pid: 5, rssMB: 300, args: '/usr/bin/git -C /Users/x/repo status' }, { pid: 6, rssMB: 900, args: '/usr/libexec/fseventsd' }] };
+    assert.deepEqual(machineProblems({ ...calm, nowMs: t0 }), [], 'a quiet machine alerts nothing');
+    const bad = {
+      worktrees: () => 198,
+      free: () => 3,
+      processes: () => [{ pid: 28456, rssMB: 29600, args: '/usr/bin/git -C /Users/phamhanh/secret-folder/repo log -p --format= abc' }, { pid: 90, rssMB: 26300, args: '/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Support/fseventsd' }],
+    };
+    const found = machineProblems({ ...bad, nowMs: t0 });
+    assert.deepEqual(found.map(p => p.task).sort(), ['may-bo-nho', 'may-fseventsd', 'may-git', 'may-worktree']);
+    assert.ok(found.every(p => !/\/Users\/|secret-folder|phamhanh/.test(p.message)), 'the alert goes to a public issue: no path, no argument');
+    assert.match(found.find(p => p.task === 'may-git').message, /lệnh con: log\b/);
+    // An unreadable reading (no permission, tool missing) is not an alert.
+    assert.deepEqual(machineProblems({ worktrees: () => null, free: () => null, processes: () => null, nowMs: t0 }), []);
+    // Through the watch: one alert per problem, none again while it lasts, resolved when it ends.
+    const alerts = [], resolved = [];
+    let machine = () => machineProblems({ ...bad, nowMs: t0 });
+    const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine });
+    assert.deepEqual(run(t0 + 31 * H).alerted.sort(), ['may-bo-nho', 'may-fseventsd', 'may-git', 'may-worktree']);
+    assert.equal(alerts.length, 4);
+    assert.deepEqual(run(t0 + 31.1 * H).alerted, [], 'one alert per problem');
+    machine = () => [];
+    run(t0 + 32 * H);
+    assert.equal(resolved.length, 1, 'the shared alert issue closes when the machine is back under every limit');
+    assert.match(resolved[0], /máy không còn vượt ngưỡng/);
+    assert.ok(machineLimits.worktrees < 198 && machineLimits.processMB.git < 26000 && machineLimits.processMB.fseventsd < 25700, 'the limits catch the numbers of 20.12');
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});
+
+// L118 review fixes (Codex, 20.12.2026, PR #1308). The alert goes to a public issue, so a git command line
+// prints a name from a known list or "unknown": never a directory, an option value or any other word.
+test('L118: the git name in the public alert is on a known list; option values, paths with spaces and odd words print "unknown"', async () => {
+  const { gitSubcommand, knownGitCommands } = await import('./collab-watchdog.mjs');
+  assert.equal(gitSubcommand('/usr/bin/git log -p'), 'log');
+  assert.equal(gitSubcommand('/usr/bin/git -C /Users/x/repo status'), 'status');
+  assert.equal(gitSubcommand('/usr/bin/git --git-dir client-amber log'), 'log', 'the value of --git-dir is skipped, the command is the next word');
+  assert.equal(gitSubcommand('/usr/bin/git --git-dir=client-amber log'), 'log');
+  assert.equal(gitSubcommand('/usr/bin/git --git-dir client-amber'), 'unknown', 'a value is never taken for the command');
+  assert.equal(gitSubcommand('/usr/bin/git client-amber log'), 'unknown', 'a word not on the list is never printed');
+  assert.equal(gitSubcommand('/usr/bin/git -C /Users/x/Client Amber/repo log'), 'unknown', 'a -C path with a space leaves a tail that is not a command');
+  assert.equal(gitSubcommand('/usr/bin/git -c user.name=Client Amber log'), 'unknown', 'a -c value with a space leaves a tail that is not a command');
+  assert.equal(gitSubcommand('/usr/bin/git -c core.pager=less'), 'unknown');
+  assert.equal(gitSubcommand('git'), 'unknown');
+  for (const name of knownGitCommands) assert.match(name, /^[a-z][a-z-]*$/);
+  const { machineProblems } = await import('./collab-watchdog.mjs');
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const found = machineProblems({ worktrees: () => 1, free: () => 50, processes: () => [{ pid: 7, rssMB: 9000, args: '/usr/bin/git --git-dir client-amber log' }] });
+    assert.match(found[0].message, /lệnh con: log\./);
+    assert.ok(!/client-amber/.test(found[0].message));
+    const odd = machineProblems({ worktrees: () => 1, free: () => 50, processes: () => [{ pid: 7, rssMB: 9000, args: '/usr/bin/git -C /a/Client Amber/repo log' }] });
+    assert.match(odd[0].message, /lệnh con: unknown\./);
+    assert.ok(!/Client|Amber/.test(odd[0].message));
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});
+
+// A reading that fails (no permission, tool missing, file gone) is "unknown", not "back under the limit".
+test('L118: a failed reading after an alert opened keeps the alert open and the issue unresolved; a good reading under the limit then closes it', async () => {
+  const { machineCheck, coordinatorLogPath } = await import('./collab-watchdog.mjs');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-14T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const bad = { worktrees: () => 198, free: () => 3, processes: () => [{ pid: 9, rssMB: 29600, args: '/usr/bin/git log' }, { pid: 90, rssMB: 26300, args: '/usr/libexec/fseventsd' }] };
+    const failing = { worktrees: () => null, free: () => null, processes: () => null };
+    const good = { worktrees: () => 10, free: () => 50, processes: () => [] };
+    const alerts = [], resolved = [];
+    let probe = bad;
+    const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: ({ nowMs }) => machineCheck({ ...probe, nowMs }) });
+    assert.equal(run(t0 + 31 * H).alerted.length, 4);
+    probe = failing;
+    assert.deepEqual(run(t0 + 31.2 * H).alerted, [], 'no new alert for an unreadable machine');
+    run(t0 + 31.4 * H);
+    assert.equal(resolved.length, 0, 'unreadable is not recovered: the issue stays open');
+    probe = bad;
+    assert.deepEqual(run(t0 + 31.6 * H).alerted, [], 'the same problem seen again is still the same episode: no second alert');
+    probe = good;
+    run(t0 + 32 * H);
+    assert.equal(resolved.length, 1, 'a good reading under every limit closes it');
+    // The channel: an unreadable log after a silence alert is not a new head line.
+    const fs = await import('node:fs');
+    mkdirSync(join(process.env.LA_LANH_COLLAB_HOME, 'state'), { recursive: true });
+    fs.writeFileSync(coordinatorLogPath(), '2026-12-10T15:27:12+07:00 | codex-root -> coordinator-claude: ACK\n');
+    const runChannel = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: () => [] });
+    for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 100 * H);
+    assert.deepEqual(runChannel(t0 + 101 * H).alerted, ['dieu-phoi']);
+    rmSync(coordinatorLogPath());
+    runChannel(t0 + 101.5 * H);
+    assert.equal(resolved.length, 1, 'a log that cannot be read does not close the silence alert');
+    fs.writeFileSync(coordinatorLogPath(), '2026-12-10T15:27:12+07:00 | codex-root -> coordinator-claude: ACK\n2026-12-18T10:00:00+07:00 | coordinator-claude -> codex-root: tiếp quản\n');
+    runChannel(t0 + 102 * H);
+    assert.equal(resolved.length, 2, 'a new line from the head closes it');
+    rmSync(coordinatorLogPath());
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});
+
+// The episode key must not hold a date: at 00:00 Vietnam time the same unbroken problem would alert again.
+test('L118: an alert that is still over the limit stays one episode across midnight (23:55 to 00:05 Vietnam time, real clock passed to the probe)', async () => {
+  const { machineCheck } = await import('./collab-watchdog.mjs');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const before = ms('2026-12-19T16:55:00Z'); // 23:55 on 19.12 in Vietnam
+  const after = ms('2026-12-19T17:05:00Z'); // 00:05 on 20.12
+  assert.notEqual(new Date(before + 7 * H).getUTCDate(), new Date(after + 7 * H).getUTCDate(), 'the two times are on different Vietnam days');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', before);
+  const saved = process.env.LA_LANH_MACHINE_WATCH;
+  delete process.env.LA_LANH_MACHINE_WATCH;
+  try {
+    const bad = { worktrees: () => 100, free: () => 3, processes: () => [{ pid: 9, rssMB: 29600, args: '/usr/bin/git log' }, { pid: 90, rssMB: 26300, args: '/usr/libexec/fseventsd' }] };
+    const alerts = [], resolved = [];
+    // The probe gets the same nowMs the watch gets, so it is not frozen on one day.
+    const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: ({ nowMs }) => machineCheck({ ...bad, nowMs }) });
+    assert.deepEqual(run(before).alerted.sort(), ['may-bo-nho', 'may-fseventsd', 'may-git', 'may-worktree']);
+    assert.deepEqual(run(after).alerted, [], 'midnight does not start a second alert for a condition that never cleared');
+    assert.equal(alerts.length, 4);
+    assert.equal(resolved.length, 0);
+  } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
 });

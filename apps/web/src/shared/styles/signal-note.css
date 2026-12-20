@@ -1311,3 +1311,12 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
+
+/* #1117 AC2: the line shown when the API chose another topic (hidden until its sentence is approved). */
+.note-detail-page .note-fallback-reason {
+  margin: 0 0 1rem;
+  color: var(--uv-muted, inherit);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
