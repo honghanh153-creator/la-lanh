@@ -38,7 +38,12 @@ def _approved_with_digest() -> dict[str, tuple[str, str]]:
     stamp = (stat.st_mtime_ns, stat.st_size)
     if _cache is not None and _cache[0] == stamp:
         return _cache[1]
-    registry = copy_approval._runtime_registry()
+    # A fresh read, never ``copy_approval._runtime_registry()``: that one is cached for the life of
+    # the process, so a changed file would keep serving the old approvals and text. Fail closed.
+    try:
+        registry = copy_approval.load_registry(REGISTRY_PATH)
+    except (OSError, ValueError, TypeError):
+        registry = {}
     found = {
         key: (entry.text, entry.digest or "")
         for key, entry in registry.items()

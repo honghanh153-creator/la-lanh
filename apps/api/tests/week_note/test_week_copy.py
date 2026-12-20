@@ -8,14 +8,18 @@ reader of approved lines, never by editing the registry.
 
 from __future__ import annotations
 
+import json
+import os
 import re
 from collections.abc import Callable, Iterator
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
 from app.domains.astro.models import BodyName
 from app.domains.content.copy_approval import (
+    REGISTRY_VERSION,
     CopyEntry,
     copy_digest,
     load_registry,
@@ -160,6 +164,38 @@ def test_week_sentences_follow_the_owners_copy_rules() -> None:
     assert problems == []
 
 
+# The review of #1303 (AC-W22): a line that predicts how the week will go, what others will do or
+# what effort will earn is a forecast even without a future marker ("hay đi êm", "được đền đáp").
+# A transit alone gives no evidence for such an outcome, so a line may only say what is worth
+# looking at ("hợp để …") or describe the reader's own habit, then offer one small thing to try.
+_OUTCOME_FORECAST = re.compile(
+    r"đền đáp|cơ hội|đi êm|\bêm\b|suôn sẻ|thuận lợi|may mắn|hay được|được người|trôi chảy"
+    r"|hay trôi|trôi hơn|thoải mái hơn|hay thấy thoải mái|hơn bạn nghĩ|việc nặng|hay thấy chật"
+    r"|\bchật\b|dễ hơn|tốt hơn|thành công|kết quả",
+    re.IGNORECASE,
+)
+
+
+def test_no_week_sentence_forecasts_an_outcome_without_a_future_marker() -> None:
+    problems = [
+        f"{key}: {m.group(0)}"
+        for key, entry in _registry_week().items()
+        if (m := _OUTCOME_FORECAST.search(entry.text))
+    ]
+    assert problems == []
+
+
+def test_the_forecast_rule_catches_the_lines_the_review_named() -> None:
+    for text in (
+        "Tuần này việc bạn làm hay được người khác để ý.",
+        "Tuần này chuyện với người thân quen hay đi êm.",
+        "Tuần này có cơ hội, cũng có việc cần cân nhắc.",
+        "Tuần này làm chắc từng bước hay được đền đáp.",
+        "Tuần này có việc nặng, nên chọn trước cái cần làm.",
+    ):
+        assert _OUTCOME_FORECAST.search(text), text
+
+
 def test_every_contact_sentence_is_a_small_thing_the_reader_chooses() -> None:
     # A transit sentence says what is surfacing and then offers one small thing to try; it never
     # tells the reader what will happen.
@@ -173,6 +209,64 @@ def test_each_sentence_stands_alone_and_ends_like_a_sentence() -> None:
         text = entry.text
         assert text[0].isupper() and text[-1] == ".", key
         assert "  " not in text, key
+
+
+# ------------------------------------------------------------------ the real loader
+
+
+def _write_registry(path: Path, status: str, text: str) -> None:
+    entry: dict[str, str] = {
+        "id": "week.summary.exact",
+        "category": "reading",
+        "text": text,
+        "status": status,
+    }
+    if status == "approved":
+        entry.update(approver="codex", date="2026-12-21", digest=copy_digest(text))
+    path.write_text(
+        json.dumps({"version": REGISTRY_VERSION, "entries": [entry]}, ensure_ascii=False), "utf-8"
+    )
+
+
+def test_approval_edit_and_withdrawal_reach_the_week_through_the_real_loader(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # No fixture replaces the reader here: the registry file changes on disk and the week must
+    # follow it, never keep the first registry read in the process (review of #1303).
+    registry = tmp_path / "copy_registry.json"
+    monkeypatch.setattr(week_copy, "REGISTRY_PATH", registry)
+    monkeypatch.setattr(week_copy, "_cache", None)
+
+    def served() -> dict[str, str]:
+        return dict(week_copy.approved_week_lines())
+
+    def touch(n: int) -> None:
+        os.utime(registry, ns=(n, n))  # a file stamp that differs from the one read before
+
+    _write_registry(registry, "pending", "Bản đọc này chỉ nói điều chung của cả tuần với bạn.")
+    touch(1_000_000_000)
+    assert served() == {}
+    assert week_copy.content_version() == "week-content-v1-pending"
+
+    _write_registry(registry, "approved", "Bản đọc này chỉ nói điều chung của cả tuần với bạn.")
+    touch(2_000_000_000)
+    assert served() == {"week.summary.exact": "Bản đọc này chỉ nói điều chung của cả tuần với bạn."}
+    approved_version = week_copy.content_version()
+    assert approved_version.startswith("week-content-v2-")
+
+    _write_registry(registry, "approved", "Bản đọc này nói những điều giữ nguyên cả tuần.")
+    touch(3_000_000_000)
+    assert served() == {"week.summary.exact": "Bản đọc này nói những điều giữ nguyên cả tuần."}
+    assert week_copy.content_version() != approved_version
+
+    _write_registry(registry, "pending", "Bản đọc này nói những điều giữ nguyên cả tuần.")
+    touch(4_000_000_000)
+    assert served() == {}
+    assert week_copy.content_version() == "week-content-v1-pending"
+
+    registry.write_text("not json", "utf-8")
+    touch(5_000_000_000)
+    assert served() == {}  # an unreadable registry serves nothing
 
 
 # ------------------------------------------------------------------ the approval gate

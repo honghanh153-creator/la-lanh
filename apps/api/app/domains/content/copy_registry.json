@@ -18889,8 +18889,9 @@
   {
    "id": "week.transit.sun.easy",
    "category": "reading",
-   "text": "Tuần này việc bạn làm hay được người khác để ý. Thử nhận một việc có tên mình trên đó.",
-   "status": "pending"
+   "text": "Tuần này hợp để xem lại việc nào đang mang tên mình. Thử nhận một việc có tên mình trên đó.",
+   "status": "pending",
+   "digest": "2737e8a865065228bfe5f4cf5ae555a2db7e03630a605e6cdbe2bdf1cbc894fa"
   },
   {
    "id": "week.transit.sun.tense",
@@ -18907,8 +18908,9 @@
   {
    "id": "week.transit.mercury.easy",
    "category": "reading",
-   "text": "Tuần này nói và viết hay trôi hơn. Thử gửi đi một tin còn để dở.",
-   "status": "pending"
+   "text": "Tuần này hợp để nói hoặc viết ra một điều còn để dở. Thử gửi đi một tin.",
+   "status": "pending",
+   "digest": "b4a490a2bc2b6004944074a66cc1fd5ed55770950ad26895c4f39a9e3c24492c"
   },
   {
    "id": "week.transit.mercury.tense",
@@ -18925,8 +18927,9 @@
   {
    "id": "week.transit.venus.easy",
    "category": "reading",
-   "text": "Tuần này chuyện với người thân quen hay đi êm. Thử nói một lời cảm ơn rõ ràng.",
-   "status": "pending"
+   "text": "Tuần này hợp để nhìn lại chuyện với người thân quen. Thử nói một lời cảm ơn rõ ràng.",
+   "status": "pending",
+   "digest": "5e9497665aa252c4c8cf3f7deb57244873b4ea430b58ce0179f8458d88fd2ee1"
   },
   {
    "id": "week.transit.venus.tense",
@@ -18973,14 +18976,16 @@
   {
    "id": "week.transit.jupiter.neutral",
    "category": "reading",
-   "text": "Tuần này có cơ hội, cũng có việc cần cân nhắc. Thử nhận từng việc một.",
-   "status": "pending"
+   "text": "Tuần này hợp để xem việc nào nên nhận, việc nào nên cân nhắc. Thử nhận từng việc một.",
+   "status": "pending",
+   "digest": "a9be963159144ca439ef3f8f479a86d15706c6fed9642368d732292ebbe18013"
   },
   {
    "id": "week.transit.saturn.easy",
    "category": "reading",
-   "text": "Tuần này làm chắc từng bước hay được đền đáp. Thử giữ một thói quen nhỏ.",
-   "status": "pending"
+   "text": "Tuần này hợp để làm chắc từng bước. Thử giữ một thói quen nhỏ.",
+   "status": "pending",
+   "digest": "c73d082a4b4e48e5e5de146b182a2d21ba8d4a04343a31e3f1b1a940a36c4cc3"
   },
   {
    "id": "week.transit.saturn.tense",
@@ -18997,8 +19002,9 @@
   {
    "id": "week.transit.uranus.easy",
    "category": "reading",
-   "text": "Tuần này một cách làm mới hay thấy thoải mái hơn cách cũ. Thử đổi đúng một điều nhỏ.",
-   "status": "pending"
+   "text": "Tuần này hợp để làm một chuyện theo cách mới. Thử đổi đúng một điều nhỏ.",
+   "status": "pending",
+   "digest": "910b6e27ccd28902bfbf438de53990da5211d895e693fabb4213b1854d6bbc45"
   },
   {
    "id": "week.transit.uranus.tense",
@@ -19069,8 +19075,9 @@
   {
    "id": "week.transit.true_node.easy",
    "category": "reading",
-   "text": "Tuần này một cách phản ứng mới hay trôi chảy hơn. Thử dùng nó ở một chuyện nhỏ.",
-   "status": "pending"
+   "text": "Tuần này hợp để thử một cách phản ứng mới. Thử dùng nó ở một chuyện nhỏ.",
+   "status": "pending",
+   "digest": "2d8594c75879e959e907003b9f7ca8b170cb123fbb82faa7aaf236c01737f2e4"
   },
   {
    "id": "week.transit.true_node.tense",
@@ -19231,8 +19238,9 @@
   {
    "id": "week.sky.mercury.easy",
    "category": "reading",
-   "text": "Cả tuần nói và viết hay trôi hơn với bạn. Thử gửi đi một tin còn để dở.",
-   "status": "pending"
+   "text": "Cả tuần hợp để nói hoặc viết ra một điều còn để dở. Thử gửi đi một tin.",
+   "status": "pending",
+   "digest": "ac4c9f4a7e35c17ed94fd374235b0856d69d25036a8262448979afe686eaf069"
   },
   {
    "id": "week.sky.mercury.tense",
@@ -19249,8 +19257,9 @@
   {
    "id": "week.sky.venus.easy",
    "category": "reading",
-   "text": "Cả tuần chuyện với người thân quen hay đi êm. Thử nói một lời cảm ơn rõ ràng.",
-   "status": "pending"
+   "text": "Cả tuần hợp để nhìn lại chuyện với người thân quen. Thử nói một lời cảm ơn rõ ràng.",
+   "status": "pending",
+   "digest": "ac2845a5635e972595759a95d58b5693ec7861efaba15e65583e10dc310b0ca8"
   },
   {
    "id": "week.sky.venus.tense",
@@ -19297,20 +19306,23 @@
   {
    "id": "week.sky.jupiter.neutral",
    "category": "reading",
-   "text": "Cả tuần có cơ hội, cũng có việc cần cân nhắc. Thử nhận từng việc một.",
-   "status": "pending"
+   "text": "Cả tuần hợp để xem việc nào nên nhận, việc nào nên cân nhắc. Thử nhận từng việc một.",
+   "status": "pending",
+   "digest": "e3a94177d8a137c6c8d55aca6eec7af6a6de9e9a6ec9a9850b1575b84926b24e"
   },
   {
    "id": "week.sky.saturn.easy",
    "category": "reading",
-   "text": "Cả tuần làm chắc từng bước hay được đền đáp. Thử giữ một thói quen nhỏ.",
-   "status": "pending"
+   "text": "Cả tuần hợp để làm chắc từng bước. Thử giữ một thói quen nhỏ.",
+   "status": "pending",
+   "digest": "b124702f4e68af5afd3e41aa1d7b574f578df1e14f486fbbbd3933663ada3c04"
   },
   {
    "id": "week.sky.saturn.tense",
    "category": "reading",
-   "text": "Cả tuần bạn hay thấy mình gánh nhiều. Thử đặt một chỗ dừng rõ cho việc nặng nhất.",
-   "status": "pending"
+   "text": "Cả tuần bạn hay thấy mình gánh nhiều. Thử đặt một chỗ dừng rõ cho việc bạn thấy nặng nhất.",
+   "status": "pending",
+   "digest": "4950202947fe3cb7b176bcbc81b42d02735aac6fff76e8e61420572ec10bb46d"
   },
   {
    "id": "week.sky.saturn.neutral",
@@ -19321,8 +19333,9 @@
   {
    "id": "week.sky.uranus.easy",
    "category": "reading",
-   "text": "Cả tuần một cách làm mới hay thấy thoải mái. Thử đổi đúng một điều nhỏ.",
-   "status": "pending"
+   "text": "Cả tuần hợp để làm một chuyện theo cách mới. Thử đổi đúng một điều nhỏ.",
+   "status": "pending",
+   "digest": "2a37b270788e62195e66007d2d80ad1eba797953fe892d71f8394a42e40d6662"
   },
   {
    "id": "week.sky.uranus.tense",
@@ -19399,8 +19412,9 @@
   {
    "id": "week.headline.easy.02",
    "category": "reading",
-   "text": "Tuần này nhiều việc hay đi êm hơn bạn nghĩ.",
-   "status": "pending"
+   "text": "Tuần này hợp để làm những việc còn dở.",
+   "status": "pending",
+   "digest": "1a18d331a7b9cc2caacabe28c711a5dcb0263b4224f80f09ea335ff16bda1ae9"
   },
   {
    "id": "week.headline.easy.03",
@@ -19417,14 +19431,16 @@
   {
    "id": "week.headline.tense.02",
    "category": "reading",
-   "text": "Tuần này có việc nặng, nên chọn trước cái cần làm.",
-   "status": "pending"
+   "text": "Tuần này hợp để chọn trước việc cần làm.",
+   "status": "pending",
+   "digest": "a775cfdfa484392ab597307c96b3fc958cb63334172f10375ac548b18814065d"
   },
   {
    "id": "week.headline.tense.03",
    "category": "reading",
-   "text": "Tuần này hay thấy chật, nên chia nhỏ việc ra.",
-   "status": "pending"
+   "text": "Tuần này hợp để chia nhỏ việc ra.",
+   "status": "pending",
+   "digest": "9f3aa3a9bd6ba15143af5641456d248b999bf2a92f27a4821c1dfd47afc46b44"
   },
   {
    "id": "week.headline.steady.01",
@@ -19447,8 +19463,9 @@
   {
    "id": "week.headline.mixed.01",
    "category": "reading",
-   "text": "Tuần này có lúc êm, có lúc chật.",
-   "status": "pending"
+   "text": "Tuần này có việc nên làm sớm, có việc nên để chậm.",
+   "status": "pending",
+   "digest": "a3e10b1ac68e8ee02a7b8e8bf10659acb7c8d8652cbc082359bc4ac8c8852f17"
   },
   {
    "id": "week.headline.mixed.02",
