@@ -1,7 +1,7 @@
 """Rewrites after Codex's 15.12 / 02.12 rejects, and the chip notice drafts (#703, #1122, #707).
 
-Codex rejected six sentences (batches 2026-12-02 and 2026-12-15). Each was rewritten once and stays
-pending until the next batch. A rejected sentence must not come back, and the two chip notice
+Codex rejected seven sentences (batches 2026-12-02, 2026-12-03 and 2026-12-15). Each was rewritten once and stays pending until the next batch. "giữ cho riêng mình" touches
+privacy content (Codex, 03.12), so no alone sentence may carry it. A rejected sentence must not come back, and the two chip notice
 sentences from the 15.12 draft sit in the registry as pending privacy copy: privacy text is the
 owner's to approve, so a pending line is never served.
 
@@ -19,11 +19,13 @@ REJECTED_TEXTS = (
     "Khi bài tập dở nhiều trước tuần thi.",
     "Khi bản nháp bài nhóm đủ ý mà chưa gửi.",
     "Đang đi học",
+    "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn, giữ cho riêng mình.",
 )
 REWRITTEN_IDS = (
     "lighter.alone.avoid-small-conflict.01",
     "lighter.alone.defend-old-choice.01",
     "lighter.alone.specific-feedback.01",
+    "lighter.alone.missing-context.01",
     "daily.bundle.too-many-open-loops.14.headline",
     "daily.bundle.perfect-before-start.14.headline",
     "web.chip.situation.in_school",
@@ -53,3 +55,9 @@ def test_chip_notice_drafts_are_pending_privacy_copy() -> None:
         assert entry.category == "privacy" and entry.status == "pending", entry_id
         assert not entry.approver
     assert registry_problems(load_registry()) == []
+
+
+def test_no_alone_sentence_carries_the_phrase_codex_sent_to_the_owner() -> None:
+    for entry_id, entry in _entries().items():
+        if entry_id.startswith("lighter.alone."):
+            assert "giữ cho riêng mình" not in entry.text, entry_id

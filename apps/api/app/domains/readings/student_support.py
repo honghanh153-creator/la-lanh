@@ -66,7 +66,7 @@ def needs_contact(text: str) -> bool:
 # Frozen per issue: (number, text digest, picture group). See the module docstring.
 ALONE_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
     "missing-context": (
-        ("01", "32f799fe3e8c52799ff1624b42baa1b4d1a07383230744f9096a2d3eb37e2710", "study_work"),
+        ("01", "7e72d2ec6338bec0e62a8628a3977fba0423ce662e21201d5443e92b1cca93fa", "study_work"),
     ),
     "too-many-open-loops": (
         ("01", "393452dfc42b9c78484e62219ea1ff8d25e657d2211bd51226e782c5acb6c424", "study_work"),
@@ -90,7 +90,7 @@ ALONE_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("01", "8f582e7c45a2211ad4a8b5c020eab19784625ea8a8bd3f99401e12943278b24a", "study_work"),
     ),
     "avoid-small-conflict": (
-        ("01", "462a39ca678c098af401de49fff80e0a4bbafb550fd840e42edd1b6d3067f30a", "boundary"),
+        ("01", "95b669dbab97ecdab2fbb293c36f7c7a20ddcd17cf9b2f87b380db0fa3a4d9f4", "boundary"),
     ),
     "defend-old-choice": (
         ("01", "a4e8a1b49b3b7cc659c8b3e0c1a256e37685175c027cebda94299dc64398cfdc", "study_work"),

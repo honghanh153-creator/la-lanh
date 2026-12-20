@@ -15949,7 +15949,7 @@
   {
    "id": "lighter.alone.missing-context.01",
    "category": "reading",
-   "text": "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn, giữ cho riêng mình.",
+   "text": "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn.",
    "status": "pending"
   },
   {
@@ -16015,7 +16015,7 @@
   {
    "id": "lighter.alone.avoid-small-conflict.01",
    "category": "reading",
-   "text": "Viết ra giấy một việc bạn chưa muốn nhận thêm, giữ cho riêng mình.",
+   "text": "Viết ra giấy một việc bạn chưa muốn nhận thêm.",
    "status": "pending"
   },
   {
