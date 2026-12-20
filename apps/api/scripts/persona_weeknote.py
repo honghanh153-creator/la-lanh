@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts import persona_l4 as l4
+from scripts import persona_preflight
 from scripts import persona_stability as ps
 from scripts.persona_metrics import JUDGED_DAYS
 from scripts.persona_report import JUDGE_PROFILE_KEYS, PRECISION_VI, load_jsonl
@@ -95,6 +96,7 @@ def cmd_collect(set_name: str, out: Path, workers: int) -> None:
     pool = json.loads(l4.POOL.read_text(encoding="utf-8"))["personas"]
     sets = l4.load_sets()
     people = l4.people_of(pool, sets[set_name])
+    persona_preflight.require(people)
     out.mkdir(parents=True, exist_ok=True)
     batches = [people[i::workers] for i in range(workers)]
     with ProcessPoolExecutor(max_workers=workers) as executor:
@@ -120,6 +122,7 @@ def cmd_collect(set_name: str, out: Path, workers: int) -> None:
         json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
     print(json.dumps(meta, ensure_ascii=False))
+    persona_preflight.require(people, rows)  # after the files: a bad run stays readable
 
 
 def _git_head() -> str:

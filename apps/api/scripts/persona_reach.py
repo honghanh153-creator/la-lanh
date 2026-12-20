@@ -59,6 +59,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from scripts import persona_preflight
+
 ROOT = Path(__file__).resolve().parents[3]
 PERSONAS = ROOT / "qa" / "personas" / "personas-1000.json"
 DRAFTS = {
@@ -956,6 +958,7 @@ def main() -> None:
     personas = json.loads(Path(args.personas).read_text(encoding="utf-8"))["personas"]
     if args.only:
         personas = [p for p in personas if p["id"] in set(args.only)]
+    persona_preflight.require(personas)
     started = time.monotonic()
     flags = CONFIGS[args.config]
     rows = _run(

@@ -1,0 +1,16 @@
+{
+ "id": "L126",
+ "title": "Lượt chạy người giả không có số đo thì phải thoát mã khác 0 và nói rõ vì sao: chọn ra 0 người, không có dòng kết quả, mọi dòng đều lỗi, hoặc thư viện lá số chưa build",
+ "from": "Chạy khô S2a 20.12: persona_sim ghi personas 0 và thoát mã 0 khi --only không khớp bộ mặc định 100 người; worktree mới thiếu libswe làm mọi người giả lỗi 503 CHART_ENGINE_UNAVAILABLE",
+ "who": "claude",
+ "due": "2026-12-22",
+ "status": "open",
+ "test": {
+  "file": "apps/api/tests/scripts/test_persona_preflight.py",
+  "name": "test_run_with_zero_people_exits_non_zero"
+ },
+ "caller": {
+  "file": "apps/api/scripts/persona_sim.py",
+  "contains": "persona_preflight.require(personas)"
+ }
+}
