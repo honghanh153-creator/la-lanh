@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchProblems, readLines } from './collab-line-watch.mjs';
+import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
 
 const lines = [
   { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
@@ -136,4 +136,42 @@ test('L121: a failed GitHub reading is listed as unknown, so the watchdog keeps 
   const fine = lineWatchCheck({ nowMs: NOW, lines, read: stopped });
   assert.deepEqual(fine.unknown, []);
   assert.equal(fine.problems.length, 1);
+});
+
+// Incident 20.12.2026: #1287 stayed in REQUEST_CHANGES from 11:31 to 21:20 while the machine labelled it
+// "chờ PR khác" (it shares a file with another PR), so a watch that only reads the "cần sửa" label never saw it.
+test('L121: a PR whose newest verdict at its current head is REQUEST_CHANGES is reported although its label says it waits for another PR', () => {
+  const head = 'a'.repeat(40);
+  const old = 'b'.repeat(40);
+  const at = ago(600);
+  const c = (firstLine, minutesAgo, owner = true) => ({ atMs: Date.parse(ago(minutesAgo)), owner, firstLine });
+  const base = { number: 1287, headRefName: 'agent/claude/l3-nguoi-di-lam-9', title: '', body: '', headRefOid: head, labels: ['area:feature', 'st: chờ PR khác'], lastCommitMs: Date.parse(at) - 3600000, lastBodyEditMs: 0,
+    comments: [c(`Author check: PASS @ ${head}`, 605), c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600)] };
+  const run = (extra, now = NOW) => fixStallProblems({ nowMs: now, lines, read: { fixPrs: () => [], verdictPrs: () => [{ ...base, ...extra }] } });
+  const [p] = run({});
+  assert.equal(p.task, 'sua-1287');
+  assert.equal(p.episode, `verdict:${Date.parse(at)}`);
+  assert.match(p.message, /REQUEST_CHANGES/);
+  assert.match(p.message, /nhãn trạng thái đang là "st: chờ PR khác"/);
+  assert.match(p.message, /10 giờ/);
+  // A PR that already carries the fix label for the same wait gives one alert, the comment's.
+  const both = fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => [{ number: 1287, headRefName: base.headRefName, title: '', body: '', labeledAtMs: Date.parse(ago(300)), lastCommitMs: 0, lastBodyEditMs: 0 }], verdictPrs: () => [base] } });
+  assert.deepEqual(both.map(x => [x.task, x.episode.split(':')[0]]), [['sua-1287', 'verdict']]);
+  // Not owed: a verdict for an older head (the line pushed a fix), a commit or body edit after it, under 30 minutes,
+  // APPROVE, a draft's needs-owner label, a comment from someone who is not the owner.
+  assert.equal(run({ comments: [c(`Review verdict: REQUEST_CHANGES @ ${old}`, 600)] }).length, 0, 'verdict for an older head');
+  assert.equal(run({ lastCommitMs: Date.parse(at) + 1000 }).length, 0, 'commit after the verdict');
+  assert.equal(run({ lastBodyEditMs: Date.parse(at) + 1000 }).length, 0, 'body edit after the verdict');
+  assert.equal(run({}, Date.parse(at) + 20 * 60000).length, 0, 'under 30 minutes');
+  assert.equal(run({ comments: [c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600), c(`Review verdict: APPROVE @ ${head}`, 100)] }).length, 0, 'a later APPROVE at the same head');
+  assert.equal(run({ labels: ['needs-owner'] }).length, 0, 'waiting for the owner, not a line');
+  assert.equal(run({ comments: [c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600, false)] }).length, 0, 'not the owner account');
+  // The check alone: a FAIL at this head is owed; a later PASS at the same head is not; a verdict decides when there is one.
+  assert.equal(run({ comments: [c(`Author check: FAIL @ ${head}`, 600)] })[0].message.includes('Author check đỏ'), true);
+  assert.equal(run({ comments: [c(`Author check: FAIL @ ${head}`, 600), c(`Author check: PASS @ ${head}`, 500)] }).length, 0);
+  assert.equal(pendingFix({ ...base, comments: [c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600), c(`Author check: PASS @ ${head}`, 500)] }).kind, 'verdict', 'a later PASS does not lift REQUEST_CHANGES');
+  // A failed reading holds the alert instead of reporting nothing.
+  const unknown = [];
+  assert.deepEqual(fixStallProblems({ nowMs: NOW, lines, unknown, read: { fixPrs: () => [], verdictPrs: () => { throw new Error('gh down'); } } }), []);
+  assert.deepEqual(unknown, ['sua-']);
 });

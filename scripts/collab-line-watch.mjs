@@ -47,6 +47,15 @@ export const readers = {
     const labeled = node.timelineItems.nodes.filter(e => e.label?.name === lineWatch.fixLabel).map(e => Date.parse(e.createdAt)).sort((a, b) => b - a)[0];
     return { ...pr, labeledAtMs: labeled ?? null, lastCommitMs: Date.parse(node.commits.nodes[0]?.commit?.committedDate) || 0, lastBodyEditMs: Date.parse(node.userContentEdits.nodes[0]?.createdAt) || 0 };
   }),
+  // Open, non-draft PRs with what the fix watch needs without the label: the first line and time of the last comments
+  // (only the owner's own account counts), the last commit and the last body edit. One call per PR, bodies cut to a line.
+  verdictPrs: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '50', '--json', 'number,headRefName,headRefOid,title,body,isDraft,labels'])).filter(pr => !pr.isDraft).map(pr => {
+    const [owner, name] = repo.split('/');
+    const query = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){commits(last:1){nodes{commit{committedDate}}} userContentEdits(first:1){nodes{createdAt}} comments(last:30){nodes{createdAt authorAssociation body}}}}}';
+    const node = JSON.parse(run(['api', 'graphql', '-f', `query=${query}`, '-f', `o=${owner}`, '-f', `r=${name}`, '-F', `n=${pr.number}`])).data.repository.pullRequest;
+    return { ...pr, labels: (pr.labels ?? []).map(l => l.name ?? l), lastCommitMs: Date.parse(node.commits.nodes[0]?.commit?.committedDate) || 0, lastBodyEditMs: Date.parse(node.userContentEdits.nodes[0]?.createdAt) || 0,
+      comments: node.comments.nodes.map(c => ({ atMs: Date.parse(c.createdAt), owner: c.authorAssociation === 'OWNER', firstLine: String(c.body ?? '').split('\n')[0].slice(0, 200) })) };
+  }),
   ahead: branch => { try { return Number(run(['api', `repos/${repo}/compare/${integration}...${branch}`, '--jq', '.ahead_by']).trim()); } catch { return null; } },
 };
 
@@ -93,23 +102,56 @@ export function appendChannelLine(text, nowMs = Date.now(), path = channelLogPat
   appendFileSync(path, `${stamp} | la-lanh-watchdog -> coordinator-claude: ${clean(String(text).replace(/\s+/g, ' '), 400)}\n`);
 }
 
+const reading = /^(?:Review verdict: (APPROVE|REQUEST_CHANGES)|Author check: (PASS|FAIL)) @ ([0-9a-f]{40})\b/;
 /**
- * A PR that has carried the "needs a fix" label for `fixMinutes` with no new commit and no body edit since the label
- * was put on is waiting for nobody (#1308 and #1309 sat two hours on 20.12 and nobody saw it). The episode is the
- * time the label went on, so the next label starts a new alert. The message names the line when it can be found.
+ * The fix a PR is waiting for, read from the PR's own comments and not from its label: the newest owner comment
+ * `Review verdict: ... @ <head>` or `Author check: ... @ <head>` for the CURRENT head. REQUEST_CHANGES at this head
+ * (a later PASS of the check does not lift it) or, with no verdict, an Author check FAIL at this head means the
+ * line has to fix. A new commit changes the head, so a fixed PR no longer matches. null when nothing is owed.
+ * #1287 sat in REQUEST_CHANGES from 11:31 to 21:20 on 20.12 while the machine labelled it "chờ PR khác" (it shares
+ * a file with another PR), so the label path below never saw it.
+ */
+export function pendingFix(pr) {
+  if ((pr.labels ?? []).includes('needs-owner')) return null;
+  const mine = (pr.comments ?? []).filter(c => c.owner).map(c => ({ ...c, m: reading.exec(c.firstLine) })).filter(c => c.m && c.m[3] === pr.headRefOid).sort((a, b) => a.atMs - b.atMs);
+  const verdict = mine.filter(c => c.m[1]).at(-1);
+  if (verdict?.m[1] === 'REQUEST_CHANGES') return { sinceMs: verdict.atMs, kind: 'verdict' };
+  const check = mine.filter(c => c.m[2]).at(-1);
+  if (!verdict && check?.m[2] === 'FAIL') return { sinceMs: check.atMs, kind: 'check' };
+  return null;
+}
+
+const howLong = minutes => (minutes >= 120 ? `${Math.floor(minutes / 60)} giờ` : `${minutes} phút`);
+/**
+ * A PR waiting for a fix with no new commit and no body edit for `fixMinutes` is waiting for nobody (#1308 and #1309
+ * sat two hours on 20.12 and nobody saw it). Two ways to see it: the PR carries the "needs a fix" label (the time the
+ * label went on starts the clock), or its newest verdict or check at the current head says so whatever the label
+ * says (`pendingFix`; that clock starts at the comment). One alert per PR, the comment first. The episode is that
+ * start time, so a new round starts a new alert. The message names the line when it can be found.
  */
 export function fixStallProblems({ nowMs = Date.now(), lines = readLines(), read = readers, minutes = lineWatch.fixMinutes, unknown = [] } = {}) {
   if (process.env.LA_LANH_LINE_WATCH === 'off') return [];
-  let prs; try { prs = read.fixPrs(); } catch { unknown.push('sua-'); return []; }
+  let labelled; let verdicts;
+  try { labelled = read.fixPrs(); verdicts = read.verdictPrs ? read.verdictPrs() : []; } catch { unknown.push('sua-'); return []; }
+  const found = new Map();
+  for (const pr of labelled) {
+    if (!pr.labeledAtMs || pr.lastCommitMs > pr.labeledAtMs || pr.lastBodyEditMs > pr.labeledAtMs) continue;
+    found.set(pr.number, { pr, sinceMs: pr.labeledAtMs, episode: `label:${pr.labeledAtMs}`, what: `có nhãn "${lineWatch.fixLabel}"` });
+  }
+  for (const pr of verdicts) {
+    const owed = pendingFix(pr);
+    if (!owed || pr.lastCommitMs > owed.sinceMs || pr.lastBodyEditMs > owed.sinceMs) continue;
+    const status = (pr.labels ?? []).find(l => /^st: /.test(l));
+    const note = status && status !== lineWatch.fixLabel ? `, nhãn trạng thái đang là "${clean(status, 40)}"` : '';
+    found.set(pr.number, { pr, sinceMs: owed.sinceMs, episode: `${owed.kind}:${owed.sinceMs}`, what: `${owed.kind === 'verdict' ? 'bị Codex trả REQUEST_CHANGES' : 'có Author check đỏ'} ở head hiện tại${note}` });
+  }
   const out = [];
-  for (const pr of prs) {
-    if (!pr.labeledAtMs || nowMs - pr.labeledAtMs < minutes * 60000) continue;
-    if (pr.lastCommitMs > pr.labeledAtMs || pr.lastBodyEditMs > pr.labeledAtMs) continue;
+  for (const { pr, sinceMs, episode, what } of found.values()) {
+    if (nowMs - sinceMs < minutes * 60000) continue;
     const line = lineOf(lines, { branch: pr.headRefName, text: `${pr.title}\n${pr.body}` });
-    const waited = Math.floor((nowMs - pr.labeledAtMs) / 60000);
     out.push({
-      task: `sua-${pr.number}`, label: `PR #${pr.number} chờ sửa`, episode: `label:${pr.labeledAtMs}`,
-      message: `PR #${pr.number} (${line ? `line ${line.id} ${line.thread}` : 'chưa rõ line'}) có nhãn "${lineWatch.fixLabel}" đã ${waited >= 120 ? `${Math.floor(waited / 60)} giờ` : `${waited} phút`}, chưa có commit hay sửa thân PR nào sau đó.`,
+      task: `sua-${pr.number}`, label: `PR #${pr.number} chờ sửa`, episode,
+      message: `PR #${pr.number} (${line ? `line ${line.id} ${line.thread}` : 'chưa rõ line'}) ${what} đã ${howLong(Math.floor((nowMs - sinceMs) / 60000))}, chưa có commit hay sửa thân PR nào sau đó.`,
       fix: 'Cách xử lý: line của PR đọc lý do kiểm FAIL hoặc REQUEST_CHANGES trên PR, sửa rồi đẩy commit hoặc sửa thân PR; nếu line đã mất thì phiên điều phối giao PR cho line khác.',
     });
   }

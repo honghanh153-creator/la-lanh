@@ -1,7 +1,7 @@
 {
  "id": "L121",
- "title": "Một line dừng giữa hai PR (đã gộp PR, không còn PR mở, nhánh của line còn commit chưa gộp trên remote) và một PR mang nhãn \"st: cần sửa\" quá 30 phút mà không có commit hay sửa thân mới đều được báo vào ops-alert và kênh điều phối, nêu tên line; đọc GitHub lỗi giữ cảnh báo đang mở",
- "from": "20.12.2026: app tự lưu trữ phiên L2 và L3 khi PR gộp, mở lại phiên bị hỏi tin cậy thư mục nên không nhận tin; hai line mất tới khi có người thấy. Cùng ngày #1308 và #1309 nằm hai giờ với nhãn cần sửa mà không ai thấy. Anti 12:57 và 14:10",
+ "title": "Một line dừng giữa hai PR (đã gộp PR, không còn PR mở, nhánh của line còn commit chưa gộp trên remote) và một PR chờ sửa quá 30 phút mà không có commit hay sửa thân mới đều được báo vào ops-alert và kênh điều phối, nêu tên line; PR chờ sửa tính theo nhãn \"st: cần sửa\" hoặc theo verdict REQUEST_CHANGES / Author check đỏ ở head hiện tại dù nhãn nói khác; đọc GitHub lỗi giữ cảnh báo đang mở",
+ "from": "20.12.2026: app tự lưu trữ phiên L2 và L3 khi PR gộp, mở lại phiên bị hỏi tin cậy thư mục nên không nhận tin; hai line mất tới khi có người thấy. Cùng ngày #1308 và #1309 nằm hai giờ với nhãn cần sửa mà không ai thấy. Anti 12:57 và 14:10. #1287 nằm REQUEST_CHANGES từ 11:31 đến 21:20 (20.12) trong lúc nhãn là \"st: chờ PR khác\" vì chung file với PR khác, nên chỉ đọc nhãn \"cần sửa\" thì không thấy",
  "who": "claude",
  "due": "2026-12-22",
  "status": "open",
@@ -14,7 +14,7 @@
   "contains": "lineReading = lines({ nowMs })"
  },
  "progress": {
-  "done": "scripts/collab-line-watch.mjs đọc GitHub (PR gộp, PR mở, nhánh agent/*, PR nhãn cần sửa) và danh sách line trong scripts/collab-lines.json (có hold có hạn cho line cố ý đứng); watch() trong collab-watchdog.mjs nối vào cùng đường ops-alert, thêm một dòng vào kênh điều phối (người gửi la-lanh-watchdog, không phải đầu điều phối nên không làm hết cảnh báo im lặng của L117). Công tắc quay lui LA_LANH_LINE_WATCH=off. Đọc lỗi giữ cảnh báo, không đóng issue. Kèm: lệnh claim thiếu LA_LANH_SESSION trả dòng hướng dẫn. Đỏ-xanh đã thử: bỏ điều kiện hold, bỏ điều kiện không có commit sau nhãn.",
+  "done": "scripts/collab-line-watch.mjs đọc GitHub (PR gộp, PR mở, nhánh agent/*, PR nhãn cần sửa) và danh sách line trong scripts/collab-lines.json (có hold có hạn cho line cố ý đứng); watch() trong collab-watchdog.mjs nối vào cùng đường ops-alert, thêm một dòng vào kênh điều phối (người gửi la-lanh-watchdog, không phải đầu điều phối nên không làm hết cảnh báo im lặng của L117). Công tắc quay lui LA_LANH_LINE_WATCH=off. Đọc lỗi giữ cảnh báo, không đóng issue. Kèm: lệnh claim thiếu LA_LANH_SESSION trả dòng hướng dẫn. Đỏ-xanh đã thử: bỏ điều kiện hold, bỏ điều kiện không có commit sau nhãn, bỏ đường đọc comment (test #1287: verdict REQUEST_CHANGES ở head hiện tại dù nhãn \"chờ PR khác\" thì đỏ). Đường comment đọc comment của chính tài khoản chủ: verdict mới nhất ở head hiện tại là REQUEST_CHANGES (PASS sau đó không gỡ), hoặc không có verdict mà Author check FAIL; commit hoặc sửa thân sau đó, PR needs-owner, comment của người khác không tính; một PR một cảnh báo.",
   "remaining": "Giới hạn có chủ ý: line không đẩy nhánh nào thì không thấy; line xếp nhiều nhánh có thể bị báo khi chờ PR kế. Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận."
  }
 }
