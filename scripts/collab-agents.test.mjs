@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, processHost, readAgents, readMachineId, recordStop, releaseLease, reserveCall, reviewPlan, partitionFixes, antiHostBlocked, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
+import { acquireLease, stopProof, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, processHost, readAgents, readMachineId, recordStop, releaseLease, reserveCall, reviewPlan, partitionFixes, antiHostBlocked, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
 import { readJson, writeJson } from './collab-trust.mjs';
 import { applyOnce } from './collab-writer.mjs';
 
@@ -436,4 +436,24 @@ test('ANTI-B: mayWork follows the admitted tasks when given; approval stays inde
   assert.deepEqual(reviewPlan({ author: 'claude', available: ['claude', 'anti'], admitted: ['claude'] }).mayWork, ['claude']);
   assert.equal(reviewPlan({ author: 'anti', available: ['anti', 'claude'], admitted: ['anti'] }).status, 'wait', 'neither Anti nor Claude approves: still waits for Codex');
   assert.deepEqual(reviewPlan({ author: 'claude', available: ['anti'] }).mayWork, [], 'without admitted the legacy rule stands');
+});
+
+// L105 (LEASE-1, Codex review of #1315): the loop path must not treat "cannot tell" as "stopped". With
+// the default PID check (no injected `alive`), a PID the probe cannot judge (out of range, bad value)
+// is no proof; only a PID confirmed gone (ESRCH) is.
+test('LEASE-1 loop: stopProof and decideLease with the default check take a PID only when it is confirmed gone', () => {
+  const lease = decideLease({ lease: null, me: 'claude', jobId: 'j1', pid: 11, host: 'h', machine: 'm', available: ['claude', 'codex'], nowMs: T0, alive: () => true }).lease;
+  const later = T0 + 2 * leaseMs;
+  for (const pid of [2147483648, 2 ** 40, 0, -5, 1.5, null]) {
+    const held = { ...lease, pid };
+    assert.equal(stopProof(held, { host: 'h', machine: 'm' }), null, `pid ${pid}: no proof`);
+    const d = decideLease({ lease: held, me: 'codex', jobId: 'j2', pid: 12, host: 'h', machine: 'm', available: ['codex'], nowMs: later });
+    assert.equal(d.action, 'wait', `pid ${pid}: nobody takes over`);
+    assert.match(d.alert, /chưa có bằng chứng/);
+  }
+  // A PID that really ended is proof (a child that already exited and was reaped).
+  const dead = spawnSync(process.execPath, ['-e', '']).pid;
+  assert.equal(stopProof({ ...lease, pid: dead }, { host: 'h', machine: 'm' }), 'pid-gone');
+  // A live process is not proof.
+  assert.equal(stopProof({ ...lease, pid: process.pid }, { host: 'h', machine: 'm' }), null);
 });

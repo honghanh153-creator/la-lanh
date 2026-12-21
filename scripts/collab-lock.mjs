@@ -15,6 +15,21 @@ import { linkSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'nod
 
 export const mutexStaleMs = 60000;
 export const pidAlive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; } };
+
+// LEASE-1: a PID is proof of a stopped job only when the probe confirms it (ESRCH). Anything the probe
+// cannot judge (a PID out of range, an unexpected error) is "cannot tell", never "gone". The lock code
+// above keeps its older meaning (any failure = not alive) because a stale lock is cheap to clear.
+export const maxPid = 2147483647;
+// true: running; false: confirmed gone; null: cannot tell.
+export function probePid(pid) {
+  if (!Number.isInteger(pid) || pid <= 0 || pid > maxPid) return null;
+  try { process.kill(pid, 0); return true; } catch (error) {
+    if (error?.code === 'ESRCH') return false;
+    return error?.code === 'EPERM' ? true : null;
+  }
+}
+// For the lease: alive unless the probe confirms the process is gone.
+export const pidMaybeAlive = pid => probePid(pid) !== false;
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const newToken = () => `${process.pid} ${randomBytes(8).toString('hex')}`;
 const unlink = path => { try { unlinkSync(path); } catch {} };
