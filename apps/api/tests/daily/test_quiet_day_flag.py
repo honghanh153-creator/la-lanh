@@ -108,7 +108,8 @@ def test_the_reading_serializes_to_the_same_bytes_with_the_field_left_out() -> N
 
     fields = ReadingContentProjection.model_fields
     assert fields["quiet_day"].default is None
-    sample = ReadingContentProjection.model_construct(**{name: None for name in fields})
+    blank: dict[str, Any] = {name: None for name in fields}
+    sample = ReadingContentProjection.model_construct(**blank)
     with_flag_absent = sample.model_dump_json()
     assert "quiet_day" not in with_flag_absent
     assert with_flag_absent == sample.model_dump_json(exclude={"quiet_day"})
