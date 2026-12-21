@@ -1,0 +1,69 @@
+"""The `quiet_day` flag on the Daily note (US-03 section 26, AC-QUIET-03, AC-QUIET-11)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+import time_machine
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+
+ORIGIN = "http://127.0.0.1:5173"
+# Noon in Ho Chi Minh City (05:00 UTC): a Sunday and a Monday.
+SUNDAY = datetime(2026, 6, 14, 5, 0, tzinfo=UTC)
+MONDAY = datetime(2026, 6, 15, 5, 0, tzinfo=UTC)
+
+
+def _app(quiet_days: bool) -> Any:
+    return create_app(
+        Settings(
+            environment="test",
+            database_url="sqlite+aiosqlite:///:memory:",
+            cors_origins=[ORIGIN],
+            guest_cookie_name="la_lanh_guest",
+            guest_cookie_secure=False,
+            daily_quiet_days=quiet_days,
+        )
+    )
+
+
+def _active_reading(*, quiet_days: bool) -> dict[str, Any]:
+    with TestClient(_app(quiet_days), base_url=ORIGIN) as client:
+        guest = client.post(
+            "/v1/guest-sessions",
+            json={
+                "consent_version": "birth-profile-v1",
+                "purpose": "birth_profile_basic",
+                "idempotency_key": f"quiet-day-flag-{quiet_days}-1234567890",
+            },
+        )
+        assert guest.status_code in (200, 201), guest.text
+        headers = {"Origin": ORIGIN, "X-CSRF-Token": guest.json()["csrf_token"]}
+        profile = client.post(
+            "/v1/birth-profile", json={"birth_date": "1998-04-12"}, headers=headers
+        )
+        assert profile.status_code == 200, profile.text
+        note = client.get("/v1/daily-note")
+        assert note.status_code == 200, note.text
+        active: dict[str, Any] = note.json()["reading_projection"]["active"]
+        return active
+
+
+@pytest.mark.parametrize(("moment", "expected"), [(SUNDAY, True), (MONDAY, False)])
+def test_on_the_server_sends_the_day_s_answer(moment: datetime, expected: bool) -> None:
+    with time_machine.travel(moment, tick=True):
+        active = _active_reading(quiet_days=True)
+    assert active["quiet_day"] is expected
+
+
+@pytest.mark.parametrize("moment", [SUNDAY, MONDAY])
+def test_off_the_note_carries_no_answer_at_all(moment: datetime) -> None:
+    """AC-QUIET-11: with the setting off the reading is as it was before section 26."""
+
+    with time_machine.travel(moment, tick=True):
+        active = _active_reading(quiet_days=False)
+    assert active.get("quiet_day") is None

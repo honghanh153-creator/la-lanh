@@ -10,10 +10,13 @@ import type { ReadingContent as ReadingContentModel } from "../api/client";
 import ultravioletStyles from "../styles/ultraviolet.css?raw";
 import {
   FOLDED_ACTION_LABEL,
+  OPEN_QUIET_ACTION,
+  QUIET_DAY_LINE,
   READ_ONLY_TODAY,
   ReadingContent,
   SHOW_ACTION_AGAIN,
   SHOW_ALONE_ACTION,
+  SHOW_LIGHTER_ACTION,
   SHOW_PREVIOUS_ACTION,
 } from "./ReadingContent";
 
@@ -161,6 +164,49 @@ describe("ReadingContent", () => {
       expect(screen.getByText(content.sections.micro_action)).toBeInTheDocument();
     });
 
+    // US-03 section 26: a day that starts folded shows one line and one way to ask for the action.
+    it.each([
+      ["a quiet day", "day" as const, OPEN_QUIET_ACTION],
+      ["a day with the mood Đuối", "tired" as const, SHOW_LIGHTER_ACTION],
+    ])("%s: one line and one button, and the button opens the action", async (_name, quiet, label) => {
+      const user = userEvent.setup();
+      function QuietHarness() {
+        const [opened, setOpened] = useState(false);
+        return (
+          <ReadingContent
+            content={{ ...content, experiment }}
+            readOnly={{
+              readOnly: !opened,
+              quiet,
+              quietFolded: !opened,
+              onToggle: () => setOpened(true),
+            }}
+          />
+        );
+      }
+      render(<QuietHarness />);
+      const folded = screen.getByRole("region", { name: QUIET_DAY_LINE });
+      expect(within(folded).getByText(QUIET_DAY_LINE)).toBeInTheDocument();
+      expect(within(folded).getAllByRole("button")).toHaveLength(1);
+      expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+      expect(screen.queryByText(content.sections.micro_action)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Giữ để thử hôm nay" })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: content.sections.hook })).toBeInTheDocument();
+      // No streak, no count of days, no blame (AC-QUIET-04).
+      expect(folded.textContent).not.toMatch(/\d|chuỗi|bỏ lỡ|tiếc/i);
+
+      await user.click(within(folded).getByRole("button", { name: label }));
+      expect(screen.getByText(content.sections.micro_action)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Giữ để thử hôm nay" })).toBeInTheDocument();
+    });
+
+    it("a fold the reader chose themself keeps the ordinary wording, not the quiet one", () => {
+      render(<ReadingContent content={content} readOnly={{ readOnly: true, quiet: "day", quietFolded: false, onToggle: vi.fn() }} />);
+      expect(screen.getByRole("region", { name: FOLDED_ACTION_LABEL })).toBeInTheDocument();
+      expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: SHOW_ACTION_AGAIN })).toBeInTheDocument();
+    });
+
     it("never keeps, stops or records anything when the box is folded over a kept action", async () => {
       const handlers = { onChoose: vi.fn(), onUndo: vi.fn(), onReflect: vi.fn() };
       const held = {
@@ -199,6 +245,8 @@ describe("ReadingContent", () => {
       expect(text("web.action.read-only.hide")).toBe(READ_ONLY_TODAY);
       expect(text("web.action.read-only.show")).toBe(SHOW_ACTION_AGAIN);
       expect(text("web.action.read-only.folded")).toBe(FOLDED_ACTION_LABEL);
+      expect(text("web.action.quiet.line")).toBe(QUIET_DAY_LINE);
+      expect(text("web.action.quiet.open")).toBe(OPEN_QUIET_ACTION);
       expect(text("web.action.alone.show")).toBe(SHOW_ALONE_ACTION);
       expect(text("web.action.alone.back")).toBe(SHOW_PREVIOUS_ACTION);
     });

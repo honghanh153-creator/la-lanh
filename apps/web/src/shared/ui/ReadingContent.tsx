@@ -39,7 +39,14 @@ export type LighterSwitch = {
   /** The switch label while the card's action is shown; defaults to the lighter one. */
   label?: string;
 };
-export type ReadOnlySwitch = { readOnly: boolean; onToggle: () => void };
+export type ReadOnlySwitch = {
+  readOnly: boolean;
+  onToggle: () => void;
+  /** Why the day starts folded (US-03 section 26); absent on an ordinary day. */
+  quiet?: "day" | "tired" | null;
+  /** True while the box is folded only because the day starts folded. */
+  quietFolded?: boolean;
+};
 /** The action that needs no contact with anyone, when it can stand in for the one on screen (#703). */
 export type AloneSwitch = {
   shown: boolean;
@@ -54,6 +61,10 @@ export const SHOW_LIGHTER_ACTION = "Xem việc nhẹ hơn";
 export const READ_ONLY_TODAY = "Hôm nay chỉ muốn đọc";
 export const SHOW_ACTION_AGAIN = "Hiện lại việc nhỏ";
 export const FOLDED_ACTION_LABEL = "Việc nhỏ hôm nay đang ẩn";
+// US-03 section 26 (quiet days): same text as `web.action.quiet.*` in the copy store, pending until
+// Codex approves it; they reach people only while the server's `daily_quiet_days` setting is on.
+export const QUIET_DAY_LINE = "Hôm nay chỉ đọc, không có việc nào.";
+export const OPEN_QUIET_ACTION = "Cho mình một việc nhỏ";
 // Same text as `web.action.alone.*` in the copy store; the same test holds them equal.
 export const SHOW_ALONE_ACTION = "Xem việc làm một mình";
 export const SHOW_PREVIOUS_ACTION = "Quay lại việc trước";
@@ -78,7 +89,7 @@ export function AloneToggle({ className, control }: { className: string; control
 export function ReadOnlyToggle({ className, control }: { className: string; control: ReadOnlySwitch }) {
   return (
     <button className={`text-button ${className}`} onClick={control.onToggle} type="button">
-      {control.readOnly ? SHOW_ACTION_AGAIN : READ_ONLY_TODAY}
+      {!control.readOnly ? READ_ONLY_TODAY : control.quietFolded ? (control.quiet === "tired" ? SHOW_LIGHTER_ACTION : OPEN_QUIET_ACTION) : SHOW_ACTION_AGAIN}
     </button>
   );
 }
@@ -214,7 +225,11 @@ function ExperimentSection({
   if (readOnly?.readOnly) {
     // Folded to one line (#700). Every branch returns a <section>, so the toggle keeps its focus.
     return (
-      <section aria-label={FOLDED_ACTION_LABEL} className="reading-content__action reading-content__action--read-only">
+      <section
+        aria-label={readOnly.quietFolded ? QUIET_DAY_LINE : FOLDED_ACTION_LABEL}
+        className="reading-content__action reading-content__action--read-only"
+      >
+        {readOnly.quietFolded ? <p className="reading-content__quiet-line">{QUIET_DAY_LINE}</p> : null}
         {readOnlyToggle}
       </section>
     );

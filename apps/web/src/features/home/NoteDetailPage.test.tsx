@@ -20,7 +20,7 @@ import {
 import { dailyReadOnlyKey, settlePendingMoodPick, showPendingMoodPick } from "../../shared/hooks/useDailyActionView";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY } from "../../shared/storage/pendingMood";
-import { FOLDED_ACTION_LABEL, READ_ONLY_TODAY, SHOW_ACTION_AGAIN } from "../../shared/ui/ReadingContent";
+import { FOLDED_ACTION_LABEL, OPEN_QUIET_ACTION, QUIET_DAY_LINE, READ_ONLY_TODAY, SHOW_ACTION_AGAIN, SHOW_LIGHTER_ACTION } from "../../shared/ui/ReadingContent";
 import { NoteDetailPage } from "./NoteDetailPage";
 
 vi.mock("../../shared/api/client", async (original) => {
@@ -310,6 +310,67 @@ describe("NoteDetailPage rich reading", () => {
     expect(screen.getByRole("button", { name: READ_ONLY_TODAY })).toBeInTheDocument();
     expect(client.getQueryData(dailyReadOnlyKey(note.id))).toBe(false);
     expect(chooseDailyExperiment).not.toHaveBeenCalled();
+  });
+
+  // US-03 section 26 (AC-QUIET-04, 05, 11). Synthetic notes only.
+  describe("quiet days", () => {
+    const withQuiet = (quiet_day: boolean | undefined): DailyNote => ({
+      ...note,
+      reading_projection: {
+        ...note.reading_projection,
+        active: { ...note.reading_projection.active, ...(quiet_day === undefined ? {} : { quiet_day }) },
+      },
+    });
+    const renderPage = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
+      render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+      return client;
+    };
+
+    it("a quiet day starts with one line and one button; the button opens the action and sends nothing", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(true));
+      const client = renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(screen.getByRole("region", { name: QUIET_DAY_LINE })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Giữ để thử hôm nay" })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: OPEN_QUIET_ACTION }));
+      expect(await screen.findByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: READ_ONLY_TODAY })).toBeInTheDocument();
+      expect(chooseDailyExperiment).not.toHaveBeenCalled();
+      expect(client.getQueryData(dailyReadOnlyKey(note.id))).toBe(false);
+    });
+
+    it("an ordinary day with the feature on stays open for every mood but Đuối, which starts folded", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(await screen.findByRole("button", { name: SHOW_LIGHTER_ACTION })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: QUIET_DAY_LINE })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+    });
+
+    it("an ordinary day with the feature on and another mood starts open", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Căng", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      await waitFor(() => expect(getCurrentMood).toHaveBeenCalled());
+      expect(screen.getByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
+    });
+
+    it("without the server's flag the note is as before, even on a day that would be quiet", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(undefined));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(screen.getByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
+      // The mood is not even read for this: the page asks for it only when something uses it.
+      expect(getCurrentMood).not.toHaveBeenCalled();
+    });
   });
 
   it("does not display the cached auto note when the selected context cannot be fetched", async () => {

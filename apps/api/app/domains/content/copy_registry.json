@@ -15869,6 +15869,18 @@
    "digest": "2a29690b642c7d7d09e3b8615164959215162d9150e193857991c2001df85291"
   },
   {
+   "id": "web.action.quiet.line",
+   "category": "reading",
+   "text": "Hôm nay chỉ đọc, không có việc nào.",
+   "status": "pending"
+  },
+  {
+   "id": "web.action.quiet.open",
+   "category": "reading",
+   "text": "Cho mình một việc nhỏ",
+   "status": "pending"
+  },
+  {
    "id": "web.action.alone.show",
    "category": "reading",
    "text": "Xem việc làm một mình",

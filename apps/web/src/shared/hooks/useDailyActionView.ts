@@ -115,11 +115,48 @@ const SESSION_LIFETIME = Infinity;
 
 export const dailyReadOnlyKey = (noteId: string | undefined) => [DAILY_ACTION_VIEW_KEY, "read-only", noteId] as const;
 
-export type ReadOnlyToday = { readOnly: boolean; toggle: () => void };
+/**
+ * Why the small-action box starts folded today (US-03 section 26), or null when it starts open:
+ * "day" on a quiet day (Wednesday and Sunday, the server says so in `quiet_day`), "tired" when the
+ * server has the feature on and the mood of the day is "Đuối". The reader can always open it with one
+ * press. A reading without the `quiet_day` field means the feature is off: nothing changes.
+ */
+export type QuietKind = "day" | "tired";
 
-export function useReadOnlyToday(noteId: string | undefined): ReadOnlyToday {
+export function quietKind(
+  quietDay: boolean | null | undefined,
+  shownMood: MoodValue | null | undefined,
+): QuietKind | null {
+  if (quietDay === true) return "day";
+  if (quietDay === false && shownMood === LIGHTER_MOOD) return "tired";
+  return null;
+}
+
+/** The reader asked for the action on a day that starts folded. Memory only, same family as the fold. */
+export const dailyQuietOpenKey = (noteId: string | undefined) => [DAILY_ACTION_VIEW_KEY, "quiet-open", noteId] as const;
+
+export type ReadOnlyToday = {
+  readOnly: boolean;
+  toggle: () => void;
+  /** Why the day starts folded, as asked for by the caller; null on an ordinary day. */
+  quiet: QuietKind | null;
+  /** True while the box is folded only because the day starts folded (not because the reader folded it). */
+  quietFolded: boolean;
+};
+
+export function useReadOnlyToday(noteId: string | undefined, quiet: QuietKind | null = null): ReadOnlyToday {
   const client = useQueryClient();
   const key = dailyReadOnlyKey(noteId);
+  const openKey = dailyQuietOpenKey(noteId);
+  const { data: opened } = useQuery({
+    queryKey: openKey,
+    // Nothing to fetch; after a data wipe the day simply starts folded again.
+    queryFn: () => client.getQueryData<boolean>(openKey) ?? false,
+    initialData: false,
+    staleTime: Infinity,
+    gcTime: SESSION_LIFETIME,
+    enabled: Boolean(noteId) && quiet !== null,
+  });
   const { data } = useQuery({
     queryKey: key,
     // Nothing to fetch. A refetch (a blanket invalidate) keeps what the reader chose; after a data
@@ -130,11 +167,21 @@ export function useReadOnlyToday(noteId: string | undefined): ReadOnlyToday {
     gcTime: SESSION_LIFETIME,
     enabled: Boolean(noteId),
   });
-  const readOnly = Boolean(noteId) && data === true;
+  const folded = Boolean(noteId) && data === true;
+  const quietFolded = Boolean(noteId) && quiet !== null && opened !== true && !folded;
+  const readOnly = folded || quietFolded;
   return {
     readOnly,
+    quiet,
+    quietFolded,
     toggle: () => {
-      if (noteId) client.setQueryData<boolean>(key, !readOnly);
+      if (!noteId) return;
+      if (!readOnly) {
+        client.setQueryData<boolean>(key, true);
+        return;
+      }
+      client.setQueryData<boolean>(key, false);
+      if (quiet !== null) client.setQueryData<boolean>(openKey, true);
     },
   };
 }

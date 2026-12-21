@@ -898,6 +898,11 @@ class ReadingContentProjection(BaseModel):
     alone_action: AloneActionProjection | None = None
     # Daily only (#703): one short "others meet this too" line, for a few everyday issues.
     common_line: str | None = Field(default=None, min_length=1, max_length=LIGHTER_ACTION_MAX_CHARS)
+    # Daily only (US-03 section 26): present only while `daily_quiet_days` is on. True on a quiet
+    # day (the small-action box starts folded). False means "feature on, not a quiet day"; the
+    # reader's device then folds the box when the mood of the day is "Đuối". Absent: feature off.
+    # Computed from the editorial seed and the date only; never from user data.
+    quiet_day: bool | None = None
 
 
 class AvailableReadingUpdate(BaseModel):
