@@ -74,6 +74,7 @@ import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
 import { HomeAnglesSlot, HomePackSlot } from "./homeSlots";
+import { lensBridge } from "./lensCards/lensBridge";
 import { MoneyLensPanel } from "./money/MoneyLensPanel";
 import { useMoneyLens } from "./money/useMoneyLens";
 import { SITUATION_CHIP_ON } from "./situation/flag";
@@ -270,6 +271,23 @@ export function HomePage() {
     if (nextContext === context && !moneyShown) return;
     contextMutation.mutate(nextContext);
   };
+
+  // US-30: the three cards in the angles slot read this state and ask through this handler. In memory
+  // only; forgotten when this screen goes (another chart, session or note mounts a fresh one).
+  const lensRequest = useRef(handleContextSelect);
+  lensRequest.current = handleContextSelect;
+  useEffect(() => {
+    lensBridge.setHandler((lens) => lensRequest.current(lens));
+    return () => lensBridge.reset();
+  }, []);
+  useEffect(() => {
+    lensBridge.publish({
+      selected: moneyShown ? "auto" : context,
+      pending: contextMutation.isPending ? contextMutation.variables : null,
+      failed: contextMutation.isError,
+      ready: Boolean(baseNote),
+    });
+  }, [baseNote, context, contextMutation.isError, contextMutation.isPending, contextMutation.variables, moneyShown]);
 
   // #712: absent unless the flag, the approved copy and the server all agree (useMoneyLens).
   const money = useMoneyLens({

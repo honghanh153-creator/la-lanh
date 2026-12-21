@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { OnboardingMotionContext } from "../../shared/ui/onboardingMotion";
+import { lensBridge } from "./lensCards/lensBridge";
 
 import {
   activateReadingProjection,
@@ -500,6 +501,29 @@ describe("HomePage rich reading", () => {
     await user.click(screen.getByRole("button", { name: "Một mối quan hệ" }));
     await waitFor(() => expect(getContextualReading).toHaveBeenCalledWith("relationships"));
     expect(recordResonance).not.toHaveBeenCalled();
+  });
+
+  it("lets the three cards ask for an angle through the same path as the picker, and forgets it on leaving (US-30 AC-LC-03, 07, 08)", async () => {
+    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(vibe)));
+    vi.mocked(getContextualReading).mockResolvedValue(projection({
+      ...vibe,
+      revision_id: "00000000-0000-4000-8000-000000000013",
+      sections: { ...vibe.sections, manifestation: "Trong chuyện tình cảm, hãy để ý khoảng lặng trước câu trả lời." },
+    }));
+    const { unmount } = renderPage();
+
+    await screen.findByRole("region", { name: "Note hôm nay" });
+    await waitFor(() => expect(lensBridge.getState()).toEqual({ selected: "auto", pending: null, failed: false, ready: true }));
+    expect(getContextualReading).not.toHaveBeenCalled();
+
+    act(() => { lensBridge.request("relationships"); });
+    await waitFor(() => expect(getContextualReading).toHaveBeenCalledExactlyOnceWith("relationships"));
+    await waitFor(() => expect(lensBridge.getState()).toMatchObject({ selected: "relationships", pending: null, failed: false }));
+    expect(localStorage.getItem("la-lanh-signal-context-v1")).toBeNull();
+
+    unmount();
+    expect(lensBridge.getState()).toEqual({ selected: "auto", pending: null, failed: false, ready: false });
+    expect(lensBridge.request("work")).toBe(false);
   });
 
   it("asks the US-04 mood question below the Note, never in the hero (AC-GWT-01, US-03 AC21)", async () => {

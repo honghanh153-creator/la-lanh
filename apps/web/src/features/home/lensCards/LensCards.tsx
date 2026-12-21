@@ -2,6 +2,7 @@ import { Moon, PencilSimple, Users } from "@phosphor-icons/react";
 import { useSyncExternalStore } from "react";
 
 import type { BackgroundLens } from "../../../shared/api/client";
+import "./lens-cards.css";
 import { LENS_CARDS_ON } from "./flag";
 import { LENS_CARD_ANGLES } from "./lensCardAngles";
 import { lensBridge } from "./lensBridge";
