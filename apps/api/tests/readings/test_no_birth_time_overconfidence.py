@@ -16,12 +16,15 @@ the test red. Synthetic charts only.
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Iterator
 from datetime import date, timedelta
 
 import pytest
 
 from app.domains.astro.models import DateOnlySunResult, NatalChart, TimePrecision, ZodiacSign
+from app.domains.readings.companion import companion_issue_entry
+from app.domains.readings.companion_pool import roast_companion_line
 from app.domains.readings.models import (
     BackgroundLens,
     FactorKind,
@@ -44,7 +47,7 @@ NEGATED = re.compile(
 )
 # Wording that only an exact birth time can support.
 NEEDS_EXACT_TIME = re.compile(
-    r"cung moc|cung len\b|\bascendant\b|\brising\b|\bmidheaven\b|\bmc\b|\basc\b|"
+    r"cung moc|cung len\b|thien dinh|\bascendant\b|\brising\b|\bmidheaven\b|\bmc\b|\basc\b|"
     r"\bnha so \d|\bnha thu \d|\bnha \d{1,2}\b|\bhouse\b"
 )
 EXACT_TIME_FACTORS = {FactorKind.HOUSE_PLACEMENT, FactorKind.ANGLE, FactorKind.NATAL_ASPECT}
@@ -73,6 +76,27 @@ def violations(text: str, *, allow_time_words: bool = False) -> list[str]:
     return found
 
 
+def default_companion_lines(
+    candidate: ReadingCandidate, purpose: ReadingPurpose
+) -> Iterator[tuple[str, str]]:
+    """Lá's line the reader actually sees on a Daily card, resolved as the projection does.
+
+    The planner call below has no daily variety, so ``candidate.companion`` stays empty and
+    ``application._companion_line`` falls back to the authored line of the card's issue (and the
+    roast wording of that line). Scan that, not only the candidate fields.
+    """
+
+    if purpose is not ReadingPurpose.DAILY_NOTE:
+        return
+    blueprint = candidate.semantic_blueprint
+    direct = (
+        candidate.companion
+        or companion_issue_entry(blueprint.mechanism_key if blueprint else None).line.direct
+    )
+    yield "companion_default", direct
+    yield "companion_default_roast", roast_companion_line(direct)
+
+
 def sentences(candidate: ReadingCandidate) -> Iterator[tuple[str, str]]:
     for name in ("hook", "thesis", "manifestation", "transit", "micro_action", "disclaimer"):
         value = getattr(candidate, name)
@@ -99,6 +123,7 @@ def sentences(candidate: ReadingCandidate) -> Iterator[tuple[str, str]]:
         "Cung mọc của bạn là Sư Tử.",
         "Mặt Trời ở nhà 10 nên bạn hợp việc lớn.",
         "Ascendant của bạn nói lên cách bạn bước vào.",
+        "Thiên Đỉnh của bạn cho thấy thành công.",
     ],
 )
 def test_the_scanner_catches_what_it_is_for(text: str) -> None:
@@ -136,30 +161,35 @@ def test_date_only_and_approximate_readings_claim_no_certainty_and_no_exact_time
     planner = ReadingPlanner()
     renderer = DeterministicVietnameseRenderer()
     failures: list[tuple[str, str, str, list[str]]] = []
-    rendered = 0
+    rendered: Counter[str] = Counter()
+    companion_scanned = 0
     for number, (label, chart) in enumerate(_readers()):
         for lens in LENSES:
             for purpose in PURPOSES:
-                try:
-                    plan: ReadingPlan = planner.plan(
-                        chart,
-                        purpose=purpose,
-                        background_lens=lens,
-                        editorial_seed=(date(2026, 12, 20) + timedelta(days=number)).isoformat(),
-                    )
-                except ValueError:
-                    # A purpose that refuses this reader (no readable factor) serves nothing.
-                    continue
+                # No blanket catch: every purpose has a planner path for these readers (a limited
+                # plan when factors are few), so an unexpected ValueError must fail the test.
+                plan: ReadingPlan = planner.plan(
+                    chart,
+                    purpose=purpose,
+                    background_lens=lens,
+                    editorial_seed=(date(2026, 12, 20) + timedelta(days=number)).isoformat(),
+                )
                 assert not (EXACT_TIME_FACTORS & {factor.kind for factor in plan.factors}), (
                     label,
                     lens,
                     purpose,
                 )
                 candidate = renderer.render(plan)
-                rendered += 1
-                for part, text in sentences(candidate):
+                rendered[label.rsplit("-", 1)[0]] += 1
+                companion_scanned += purpose is ReadingPurpose.DAILY_NOTE
+                for part, text in (
+                    *sentences(candidate),
+                    *default_companion_lines(candidate, purpose),
+                ):
                     found = violations(text)
                     if found:
                         failures.append((label, str(purpose), part, found))
-    assert rendered > 200, rendered
+    expected = len(ZodiacSign) * len(LENSES) * len(PURPOSES)
+    assert dict(rendered) == {"date-only": expected, "approximate": expected}, rendered
+    assert companion_scanned == 2 * len(ZodiacSign) * len(LENSES), companion_scanned
     assert not failures, failures[:10]
