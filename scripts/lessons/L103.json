@@ -7,7 +7,7 @@
  "status": "done",
  "test": {
   "file": "scripts/collab-controller-contract.test.mjs",
-  "name": "R8-1: a retry with the same key counts once; a refund gives the count back once"
+  "name": "R8-1: at the ordinary cap with no grant the run is refused and the count stays"
  },
  "caller": {
   "file": "scripts/codex-review.mjs",
