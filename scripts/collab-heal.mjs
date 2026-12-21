@@ -92,7 +92,12 @@ export function runGroup(cmd, args, { cwd, env, timeoutMs, graceMs = 5000, stdio
   const b = readJson(beatPath, null);
   if (b?.stuckAt && !b.doneAt && b.pid === result?.pid) {
     writeJson(beatPath, { ...b, doneAt: new Date().toISOString(), status: result.status });
-    try { alert(`Bước "${b.step}" của author check chạy quá ${stepStuckMinutes} phút (bắt đầu ${b.startedAt}, kết thúc với mã ${result.status}). Cả cây tiến trình đã được dừng khi hết giờ.`); } catch {}
+    // #1264: a step that ran long but finished with code 0 is slow, not stuck. The beat above is the
+    // record; an ops-alert (and a text saying the tree was stopped) is only for a step that did not succeed.
+    if (result.status !== 0) {
+      const ending = result.status === 124 ? 'Cả cây tiến trình đã được dừng khi hết giờ.' : `Bước kết thúc với mã ${result.status}.`;
+      try { alert(`Bước "${b.step}" của author check chạy quá ${stepStuckMinutes} phút (bắt đầu ${b.startedAt}). ${ending}`); } catch {}
+    }
   }
   return result;
 }
