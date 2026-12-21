@@ -104,6 +104,16 @@ Một tính năng "đạt" khi đủ ba điều (Plan §Luật chung):
 
 Chưa có cách đo tỉ lệ mở trên người thật được duyệt (hợp đồng §9 câu 1). Cho tới khi có, mốc 25% **chỉ được báo là kết quả mô phỏng**, kèm dòng "chưa xác nhận trên người thật".
 
+### 6.4 Cách so renderer (C4) với Note ngày phục vụ
+
+Chốt do Claude theo lệnh chị 19.12.2026 (theo bảng kiểm Q1–Q5), thay cho mục "chờ root xác nhận" của báo cáo 15.12.
+
+- C4 so renderer theo **phiên bản gốc** (`renderer_base` trong `scripts/week_matrix_served.py`; hằng số `RENDERER_COMPARISON = "base_version"`). Phần sau dấu `+` (`+daily-<hash>`, `+ax1`) là dấu vân tay kho chữ của Daily, không phải phiên bản engine, và tuần không có hậu tố này.
+- Vì sao: so nguyên chuỗi làm cả 225 cặp đỏ chỉ vì hậu tố, nên không bắt được lỗi engine nào thật. Khác phiên bản gốc vẫn là C4.
+- Không đổi Daily, không thêm dữ liệu, đảo ngược được (đổi một hằng số và một cờ trong script).
+- Báo cáo vẫn in `c4_pairs_if_renderer_compared_verbatim` (225 ở 15.12) để lựa chọn nhìn thấy được. Số này chỉ là thông tin, không phải cổng thoát.
+- Khóa bằng test: `apps/api/tests/week_note/test_week_c4_renderer_decision.py` (hậu tố khác thì sạch, phiên bản gốc khác thì C4, báo cáo ghi cách so, tài liệu này nêu đúng lựa chọn của code).
+
 ## 7. Việc còn lại (không thuộc #1113)
 
 - Dựng manifest 200 cặp + 6 cặp âm và bộ kiểm C1–C6: #1114.

@@ -310,8 +310,8 @@ test('self-heal 1 r2 (P2): a legacy body record is re-evaluated; the clone path 
 test('self-heal 3 r3 (P1): a stuck step queues its alert; delivery obeys an advancing deadline', () => {
   for (const { path } of heal.pendingAlerts()) rmSync(path);
   // Default alert: nothing sent inline, the alert is queued and the stuck beat is still written.
-  const r = heal.runGroup('/bin/sh', ['-c', 'sleep 1'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore' });
-  assert.equal(r.status, 0);
+  const r = heal.runGroup('/bin/sh', ['-c', 'sleep 1; exit 3'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore' });
+  assert.equal(r.status, 3);
   assert.ok(JSON.parse(readText(heal.stepBeatPath(), 'utf8')).stuckAt, 'stuck beat written at once');
   heal.queueAlert('second');
   assert.equal(heal.pendingAlerts().length, 2);
@@ -327,6 +327,26 @@ test('self-heal 3 r3 (P1): a stuck step queues its alert; delivery obeys an adva
   assert.equal(w.queued.sent, 1);
   assert.ok(later.includes('second'));
   assert.deepEqual(heal.pendingAlerts(), []);
+});
+
+// L113 (#1264, 18.12.2026): a pnpm check that ran past 30 minutes but exited 0 opened an ops-alert that
+// said "the whole process tree was stopped". Slow and successful is a record, not an alert.
+test('L113 (#1264): a step that ran past the stuck limit and exited 0 is recorded but never alerted', () => {
+  const alerts = [];
+  const slowOk = heal.runGroup('/bin/sh', ['-c', 'sleep 1'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore', alert: t => alerts.push(t) });
+  assert.equal(slowOk.status, 0);
+  const b = JSON.parse(readText(heal.stepBeatPath(), 'utf8'));
+  assert.ok(b.stuckAt && b.doneAt && b.status === 0, 'the slow step is still recorded and closed');
+  assert.deepEqual(alerts, [], 'exit 0 after the stuck limit opens no alert');
+  const failed = heal.runGroup('/bin/sh', ['-c', 'sleep 1; exit 3'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore', alert: t => alerts.push(t) });
+  assert.equal(failed.status, 3);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /quá 30 phút/);
+  assert.match(alerts[0], /mã 3/);
+  assert.doesNotMatch(alerts[0], /đã được dừng/, 'a step that was not stopped is not reported as stopped');
+  const stopped = heal.runGroup('/bin/sh', ['-c', 'sleep 30'], { timeoutMs: 1000, graceMs: 300, stuckMs: 200, stdio: 'ignore', alert: t => alerts.push(t) });
+  assert.equal(stopped.status, 124);
+  assert.match(alerts[1], /đã được dừng khi hết giờ/);
 });
 
 test('#281: alerts queued in the same millisecond are delivered in queue order', () => {
