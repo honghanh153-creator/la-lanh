@@ -39,6 +39,7 @@ class SavedNoteService:
                     "clear_action": None,
                     "alone_action": None,
                     "common_line": None,
+                    "situation_variants": None,
                 }
             )
         note = await self._daily_notes.find_owned(guest_id, daily_note_id)

@@ -85,6 +85,7 @@ from app.domains.readings.rewrite import (
     compile_daily_rewrite_request,
     compile_reading_rewrite_request,
 )
+from app.domains.readings.situation_variants import situation_variants_for
 from app.domains.readings.student_support import alone_action_projection, common_line_for
 from app.domains.readings.voice import ReadingVoice, voice_from_baseline
 
@@ -1399,6 +1400,12 @@ def _content_projection(
         ),
         common_line=(
             common_line_for(revision.id, _mechanism_key(candidate))
+            if projection.purpose is ReadingPurpose.DAILY_NOTE
+            else None
+        ),
+        # US-21 AC15: the same pack for every reader; the device picks by its own chip.
+        situation_variants=(
+            situation_variants_for(revision.id, _mechanism_key(candidate), card_hook=candidate.hook)
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             else None
         ),

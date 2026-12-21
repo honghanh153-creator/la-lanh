@@ -438,6 +438,7 @@ def overlay_money(projection: ReadingProjection, copy: MoneyCopy) -> ReadingProj
             "clear_action": None,
             "alone_action": None,
             "common_line": None,
+            "situation_variants": None,
         }
     )
     return projection.model_copy(update={"active": content, "available_update": None})

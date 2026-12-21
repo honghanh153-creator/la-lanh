@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { SITUATION_CHIP_ON } from "./flag";
-import { dayNumberOf, SITUATION_COPY, SITUATION_STORIES, SITUATIONS, storyFor } from "./situations";
+import { dayNumberOf, SITUATION_COPY, SITUATION_STORIES, SITUATIONS, storyFor, variantFor, withSituationVariant } from "./situations";
 
 type Entry = { id: string; text: string; category: string; status: string; approver?: string; date?: string; digest?: string };
 
@@ -132,5 +132,35 @@ describe("#706 chip 'Mình đang…'", () => {
     for (const [path, source] of files) {
       for (const pattern of forbidden) expect(pattern.test(source), `${path} ${pattern}`).toBe(false);
     }
+  });
+});
+
+describe("US-21 AC15: variantFor and withSituationVariant", () => {
+  const card = {
+    sections: { hook: "Tiêu đề thường.", thesis: "Lớp đọc.", manifestation: "Cảnh thường.", transit: null, micro_action: "Việc thường." },
+    experiment: null,
+    situation_variants: {
+      job_search: { hook: "Tiêu đề khác.", manifestation: "Cảnh khác.", micro_action: "Việc khác." },
+    },
+  } as unknown as import("../../../shared/api/client").ReadingContent;
+
+  it("returns the very same card when there is no choice, no pack or nothing for the choice", () => {
+    expect(withSituationVariant(card, null)).toBe(card);
+    expect(withSituationVariant(card, "money_tight")).toBe(card);
+    const bare = { ...card, situation_variants: null } as typeof card;
+    expect(withSituationVariant(bare, "job_search")).toBe(bare);
+    expect(variantFor(undefined, "job_search")).toBeNull();
+  });
+
+  it("swaps headline, scene and action, offers no keepable action, and changes nothing else", () => {
+    const shown = withSituationVariant({ ...card, experiment: { action: "x" } } as typeof card, "job_search");
+    expect(shown.sections).toEqual({ ...card.sections, hook: "Tiêu đề khác.", manifestation: "Cảnh khác.", micro_action: "Việc khác." });
+    expect(shown.experiment).toBeNull();
+    expect(card.sections.hook).toBe("Tiêu đề thường.");
+  });
+
+  it("ignores an incomplete variant", () => {
+    const partial = { ...card, situation_variants: { job_search: { hook: "A.", manifestation: "", micro_action: "C." } } } as unknown as typeof card;
+    expect(variantFor(partial, "job_search")).toBeNull();
   });
 });

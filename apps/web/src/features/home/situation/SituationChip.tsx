@@ -20,13 +20,27 @@ import "./situation-chip.css";
  * "Bỏ chọn" (or pressing the chosen option again) forgets it at once; so do clearing history,
  * deleting the profile, signing out and any session change.
  */
-export function SituationChip({ dayNumber }: { dayNumber: number }) {
+export function SituationChip({
+  dayNumber,
+  onChange,
+  storyHidden = false,
+}: {
+  dayNumber: number;
+  /** Told on this device only: the screen shows the matching words in the note itself (US-21 AC15). */
+  onChange?: (situation: Situation | null) => void;
+  /** True while the note itself already shows the words for this choice, so the card repeats nothing. */
+  storyHidden?: boolean;
+}) {
   const [situation, setSituation] = useState<Situation | null>(() => readSituation());
   const legendId = useId();
   const storyId = useId();
   const [removeFailed, setRemoveFailed] = useState(false);
   const buttons = useRef(new Map<Situation, HTMLButtonElement>());
   const story = situation ? storyFor(situation, dayNumber) : null;
+
+  useEffect(() => {
+    onChange?.(situation);
+  }, [onChange, situation]);
 
   // Clearing history, deleting the profile, signing out or a session change empties the page too.
   useEffect(() => {
@@ -98,9 +112,13 @@ export function SituationChip({ dayNumber }: { dayNumber: number }) {
       <div aria-live="polite" className="situation-chip__story" id={storyId}>
         {story ? (
           <>
-            <h3>{story.headline}</h3>
-            <p>{story.scene}</p>
-            <p className="situation-chip__action">{story.action}</p>
+            {storyHidden ? null : (
+              <>
+                <h3>{story.headline}</h3>
+                <p>{story.scene}</p>
+                <p className="situation-chip__action">{story.action}</p>
+              </>
+            )}
             <button className="situation-chip__clear" onClick={clear} type="button">{SITUATION_CLEAR}</button>
             {removeFailed ? <p role="alert">{localEraseFailedText()}</p> : null}
           </>

@@ -4379,6 +4379,10 @@ export interface components {
              */
             revision_id: string;
             sections: components["schemas"]["ReadingSectionsProjection"];
+            /** Situation Variants */
+            situation_variants?: {
+                [key: string]: components["schemas"]["SituationVariantProjection"];
+            } | null;
             slow_action?: components["schemas"]["LighterActionProjection"] | null;
             source: components["schemas"]["ReadingRevisionSource"];
             tradition: components["schemas"]["Tradition"];
@@ -4662,6 +4666,21 @@ export interface components {
          * @enum {string}
          */
         ShareLinkStatus: "active" | "revoked" | "expired";
+        /**
+         * SituationVariantProjection
+         * @description A student bundle of the card's own Daily issue (#706, US-21 AC15): words only.
+         *
+         *     Sent to every reader alike; the reader's device decides which one, if any, to show. The
+         *     server never learns the choice.
+         */
+        SituationVariantProjection: {
+            /** Hook */
+            hook: string;
+            /** Manifestation */
+            manifestation: string;
+            /** Micro Action */
+            micro_action: string;
+        };
         /** SkyChapterResponse */
         SkyChapterResponse: {
             /** Disclaimer */
