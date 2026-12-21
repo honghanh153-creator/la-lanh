@@ -76,9 +76,57 @@ const unreviewed = (registry, rejected) => selectPending(registry).filter(e => r
 // (answers and screen labels) are approved, and the Khám phá planet lines (insight.everyday.* and insight.watch.*, #775) wait the
 // same way; both go first too. Owner-only copy never enters the batch (selectPending).
 export const firstInBatch = [/^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./];
-const rank = e => (firstInBatch.some(re => re.test(String(e.id ?? ''))) ? 0 : 1);
-export const batchFor = (registry, rejected = {}) =>
-  unreviewed(registry, rejected).map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , e]) => e).slice(0, batchSize);
+// 21.12.2026 (S2 measure, #1342 section 9b): the Daily explanation repeated on 26 of 29 days for a reader
+// with a birth date only, and the loose scenes and headlines (`daily.scene.*`, `daily.headline.*`) never
+// enter this batch by design (see `codeCoupled` and `bundleOnly`), so the only way new Daily words reach
+// readers is a whole bundle `daily.bundle.<situation>.<nn>.*`. The order of one batch is therefore:
+//   0  the explanation variants (#1299: `takeaway.daily.*` / `daily.takeaway.*`): copy the repeat waits on;
+//   1  `firstInBatch` above: copy a finished feature waits on;
+//   2  bundles of the situations the S2 judge scored lowest (`lowestScoredSituations`, in that order);
+//   3  every other bundle, the situation with the largest gap first (see `bundleGap`);
+//   4  the rest, in registry order.
+// The gap rule: readers who met the situation in S2 (`readersMet`, qa table l4-s2-theo-tinh-huong) times the
+// bundles still missing against `bundleTarget`. To change the order, change these tables, not the code.
+// `batchSize` and the exclusions are unchanged.
+export const takeawayFirst = [/^takeaway\.daily\./, /^daily\.takeaway\./];
+export const bundleTarget = 30;
+export const lowestScoredSituations = ['decision-fatigue', 'automatic-caretaking'];
+export const readersMet = {
+  'quick-reply': 322, 'missing-context': 285, 'avoid-small-conflict': 276, 'too-many-open-loops': 271,
+  'automatic-caretaking': 273, 'name-the-need': 261, 'defend-old-choice': 241, 'group-pressure': 210,
+  'specific-feedback': 209, 'perfect-before-start': 217, 'changed-plan': 202, 'capacity-before-agreement': 131,
+  'decision-fatigue': 68, 'comparison-loop': 22, 'repair-reply': 21,
+};
+const bundlePart = id => /^daily\.bundle\.([a-z-]+)\.(\d+)\.(headline|scene|action)$/.exec(String(id ?? ''));
+// Whole bundles already approved (all three parts), per situation: the registry is the only source.
+export function approvedBundleCounts(registry) {
+  const parts = new Map();
+  for (const e of registry.entries ?? []) {
+    const m = bundlePart(e.id);
+    if (m && e.status === 'approved') parts.set(`${m[1]}.${m[2]}`, (parts.get(`${m[1]}.${m[2]}`) ?? 0) + 1);
+  }
+  const counts = {};
+  for (const [key, n] of parts) if (n === 3) counts[key.split('.')[0]] = (counts[key.split('.')[0]] ?? 0) + 1;
+  return counts;
+}
+export const bundleGap = (situation, counts) => (readersMet[situation] ?? 0) * Math.max(0, bundleTarget - (counts[situation] ?? 0));
+export function rankOf(e, counts = {}) {
+  const id = String(e.id ?? '');
+  if (takeawayFirst.some(re => re.test(id))) return [0, 0];
+  if (firstInBatch.some(re => re.test(id))) return [1, 0];
+  const m = bundlePart(id);
+  if (m && lowestScoredSituations.includes(m[1])) return [2, lowestScoredSituations.indexOf(m[1])];
+  if (m && bundleGap(m[1], counts) > 0) return [3, -bundleGap(m[1], counts)];
+  return [4, 0];
+}
+export const batchFor = (registry, rejected = {}) => {
+  const counts = approvedBundleCounts(registry);
+  return unreviewed(registry, rejected)
+    .map((e, i) => [rankOf(e, counts), i, e])
+    .sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[1] - b[1])
+    .map(([, , e]) => e)
+    .slice(0, batchSize);
+};
 export function recordRejected(decisions, reviewed, path = rejectedPath) {
   const rejected = readRejected(path);
   for (const d of decisions) if (d.decision === 'reject' && reviewed.has(d.id)) rejected[d.id] = reviewed.get(d.id);
