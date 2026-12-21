@@ -21,7 +21,12 @@ from dataclasses import replace
 import pytest
 
 from app.domains.content import copy_approval
-from app.domains.content.copy_approval import CopyEntry, copy_digest, load_registry
+from app.domains.content.copy_approval import (
+    OWNER_ONLY_CATEGORIES,
+    CopyEntry,
+    copy_digest,
+    load_registry,
+)
 
 APPROVAL_DATE = "2026-12-13"
 
@@ -39,14 +44,18 @@ def registry_with_pending(ids: Iterable[str]) -> dict[str, CopyEntry]:
 
 
 def registry_with_approved(ids: Iterable[str]) -> dict[str, CopyEntry]:
-    """Real registry with ``ids`` approved with full evidence (positive control)."""
+    """Real registry with ``ids`` approved with full evidence (positive control).
+
+    Owner-only categories (privacy, consent, crisis, safety) are approved by the owner, as the
+    entry rules demand; everything else by Codex.
+    """
 
     forced = set(ids)
     return {
         key: replace(
             entry,
             status="approved",
-            approver="codex",
+            approver="owner" if entry.category in OWNER_ONLY_CATEGORIES else "codex",
             date=APPROVAL_DATE,
             digest=copy_digest(entry.text),
         )
