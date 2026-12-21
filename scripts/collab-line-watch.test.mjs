@@ -14,7 +14,8 @@ const NOW = Date.parse('2026-12-20T05:00:00Z');
 const ago = minutes => new Date(NOW - minutes * 60000).toISOString();
 const pr = (number, headRefName, extra = {}) => ({ number, headRefName, title: '', body: '', ...extra });
 // What the remote looks like: merged PRs, open PRs, branches, and how far each branch is ahead of integration.
-const remote = ({ merged = [], open = [], branches = [], ahead = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, fixPrs: () => [], ahead: b => (b in ahead ? ahead[b] : 0) });
+// `differing` is how many files of the branch differ in content from integration; unless a test says otherwise it equals `ahead`.
+const remote = ({ merged = [], open = [], branches = [], ahead = {}, differing = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, fixPrs: () => [], ahead: b => (b in ahead ? ahead[b] : 0), differing: b => (b in differing ? differing[b] : (b in ahead ? ahead[b] : 0)) });
 const stoppedData = {
   merged: [pr(1280, 'agent/claude/l3-nguoi-di-lam-1', { mergedAt: ago(90) })],
   branches: ['agent/claude/l3-nguoi-di-lam-2'],
@@ -201,4 +202,17 @@ test('L121 unknown: a failed comparison or an unreadable lines file is "unknown"
   const stalled = labels => fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => [{ ...labelled, labels }], verdictPrs: () => [] } });
   assert.equal(stalled(['st: cần sửa']).length, 1);
   assert.equal(stalled(['st: cần sửa', 'needs-owner']).length, 0);
+});
+
+test('L128 (#1350): a branch ahead by commits whose files are already in integration under the same content is merged, not a stopped line', () => {
+  // #1332 was merged from the branch ...-l6; the older branch ...-scan kept one commit with the very same test file.
+  const sameContent = remote({ ...stoppedData, ahead: { 'agent/claude/l3-nguoi-di-lam-2': 2 }, differing: { 'agent/claude/l3-nguoi-di-lam-2': 0 } });
+  assert.deepEqual(problems(sameContent), [], 'commits ahead but no file differs: nothing is waiting to be merged');
+  const differs = remote({ ...stoppedData, ahead: { 'agent/claude/l3-nguoi-di-lam-2': 2 }, differing: { 'agent/claude/l3-nguoi-di-lam-2': 2 } });
+  const [p] = problems(differs);
+  assert.match(p.message, /2 file khác/, 'the message says how many files differ, not that commits are unmerged');
+  assert.doesNotMatch(p.message, /commit chưa gộp/);
+  const unreadable = [];
+  assert.deepEqual(problems(remote({ ...stoppedData, differing: { 'agent/claude/l3-nguoi-di-lam-2': null } }), { unknown: unreadable }), [], 'an unreadable comparison is not a report');
+  assert.deepEqual(unreadable, ['line-'], 'and it keeps an open alert open');
 });

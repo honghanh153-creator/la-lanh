@@ -58,6 +58,22 @@ export const readers = {
       comments: node.comments.nodes.map(c => ({ atMs: Date.parse(c.createdAt), owner: c.authorAssociation === 'OWNER', firstLine: String(c.body ?? '').split('\n')[0].slice(0, 200) })) };
   }),
   ahead: branch => { try { return Number(run(['api', `repos/${repo}/compare/${integration}...${branch}`, '--jq', '.ahead_by']).trim()); } catch { return null; } },
+  // How many files of the branch differ in content from integration right now (#1350). `ahead` counts commits, and a
+  // branch whose work was merged through another branch (#1332 came from the "-l6" branch) stays "ahead" for ever
+  // with files that are already in integration unchanged. A file differs when its blob is not the one on integration
+  // (a file the branch deleted differs when integration still has it). null when GitHub could not be read.
+  differing: branch => {
+    try {
+      const files = JSON.parse(run(['api', `repos/${repo}/compare/${integration}...${branch}`, '--jq', '[.files[] | {path: .filename, sha: .sha, status: .status}]']));
+      let n = 0;
+      for (const f of files) {
+        let onIntegration = null;
+        try { onIntegration = run(['api', `repos/${repo}/contents/${encodeURI(f.path)}?ref=${integration}`, '--jq', '.sha']).trim(); } catch { onIntegration = null; }
+        if (f.status === 'removed' ? onIntegration !== null : onIntegration !== f.sha) n += 1;
+      }
+      return n;
+    } catch { return null; }
+  },
 };
 
 /**
@@ -89,13 +105,23 @@ export function lineProblems({ nowMs = Date.now(), lines: given, read = readers,
     // A comparison that failed (null) is unknown, not "nothing ahead": if no other branch of the line is ahead,
     // the line is neither reported nor cleared, and the watchdog keeps an alert that is already open.
     let unread = false;
-    const next = branches.filter(b => lineOf(lines, { branch: b })?.id === line.id).find(b => { const n = read.ahead(b); if (n == null || Number.isNaN(n)) unread = true; return n != null && n > 0; });
+    // Ahead by commits is not enough (#1350): a branch is waiting only when some file of it differs from integration.
+    let files = 0;
+    const next = branches.filter(b => lineOf(lines, { branch: b })?.id === line.id).find(b => {
+      const n = read.ahead(b);
+      if (n == null || Number.isNaN(n)) { unread = true; return false; }
+      if (!(n > 0)) return false;
+      const d = read.differing ? read.differing(b) : n;
+      if (d == null || Number.isNaN(d)) { unread = true; return false; }
+      files = d;
+      return d > 0;
+    });
     if (!next) { if (unread && !unknown.includes('line-')) unknown.push('line-'); continue; }
     const at = vnNow(new Date(Date.parse(last.mergedAt)));
     const since = `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
     out.push({
       task: `line-${line.id}`, label: `Line ${line.id} (${line.thread}) đứng`, episode: `pr:${last.number}`,
-      message: `Line ${line.id} (${line.thread}) đứng: PR #${last.number} đã gộp lúc ${since}, đã hơn ${Math.floor(age / 3600000) > 0 ? `${Math.floor(age / 3600000)} giờ` : `${Math.floor(age / 60000)} phút`}, nhưng nhánh ${clean(next, 120)} còn trên remote có commit chưa gộp và line không có PR mở.`,
+      message: `Line ${line.id} (${line.thread}) đứng: PR #${last.number} đã gộp lúc ${since}, đã hơn ${Math.floor(age / 3600000) > 0 ? `${Math.floor(age / 3600000)} giờ` : `${Math.floor(age / 60000)} phút`}, nhưng nhánh ${clean(next, 120)} còn trên remote có ${files} file khác bản đã gộp và line không có PR mở.`,
       fix: 'Cách xử lý: phiên điều phối mở lại line (kiểm phiên có bị app tự lưu trữ không) hoặc giao nhánh đó cho line khác mở PR. Watchdog chỉ báo, không mở phiên và không đổi cài đặt app.',
     });
   }
