@@ -79,7 +79,6 @@ Bảng đầy đủ ở `qa/personas/runs/week4-1000-2026-12-21/analysis.md/anal
 | Ba lô | #1287 gộp | chấm lại trên chữ thật của S2 |
 | Note Tuần xoay vòng và chữ thật | #1334 (luật tuần v4) và nối chữ #1303 | chấm lại R với `week-judge-v1` |
 | #1289, #1299 | gộp | #1299 đổi cách giải thích Daily: chấm lại Daily nếu gộp |
-| Haiku đối chiếu trên 100 người ở S2 | — | chưa chạy |
 | #1317 lượt lặp | — | thêm một lượt "sau" nữa để biết độ ổn định; chạy khi có lượt Codex rảnh |
 
 ## 8. #1316 và #1317
@@ -97,6 +96,10 @@ Bảng đầy đủ ở `qa/personas/runs/week4-1000-2026-12-21/analysis.md/anal
 ## 9. Việc máy đã được khóa (R17)
 
 `apps/api/scripts/persona_preflight.py` và bài học L126: lượt đo có 0 người, không có dòng nào, toàn lỗi hoặc thiếu thư viện lá số thì thoát mã 2 và nói rõ. Lần chạy S2 này đi qua kiểm tra đó (`meta.json` ghi 1000 người).
+
+## 9a. Giám khảo Haiku đối chiếu (H, 100 người, S2)
+
+Cùng 100 người, cùng rubric v7, ca cài sẵn bắt 10/10. Sonnet so với Haiku: "hiểu" 2,85 và 2,84; "bớt thấy một mình" 3,00 và 3,07; "bình yên" 3,34 và 3,34; "muốn quay lại" 1,67 và 1,66. Chỉ 1 người lệch từ 2 điểm ở "hiểu", 0 ở hai câu giữa; ở "muốn quay lại" có 13 người lệch từ 2 điểm (giới hạn đã ghi ở #689). Cờ hại giống nhau: ép 1 và 1, riêng tư 1 và 1, còn lại 0. Hai loại giám khảo đồng ý về mức "hiểu" ở S2; không đủ để nói cả hai đều đúng, chỉ cho thấy kết quả không do một loại giám khảo.
 
 ## 10. Rủi ro còn lại
 
