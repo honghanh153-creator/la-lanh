@@ -5,8 +5,8 @@
   "note": "Bản nháp nội dung cho lựa chọn \"Đang đi học\" của chip \"Mình đang…\" (#706). Đã vào copy_registry.json ở trạng thái pending (13.12, #1122), chờ Codex duyệt chữ; chưa có trong code của chip, cờ chip vẫn tắt. Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
   "label": {
     "id": "web.chip.situation.in_school",
-    "text": "Đang đi học",
-    "digest": "4a5d49eaadf8283dc55878040611bf2d4e46b8909ea7c41c95e7b2b3c335f7a3",
+    "text": "Đang là học sinh, sinh viên",
+    "digest": "9b63d15868c0343c2bd48c9eba040642aeab4b7bcf830a9a85dc4a9734e67273",
     "status": "pending"
   },
   "bundles": [
@@ -17,8 +17,8 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.too-many-open-loops.14.headline",
-        "text": "Khi bài tập dở nhiều trước tuần thi.",
-        "digest": "605a962d00445ee859c129e167ec930f631c83526ae1d328daee6f6f209cfc48"
+        "text": "Khi gần tuần thi mà bạn còn nhiều bài chưa xong.",
+        "digest": "72cbc45f361b24d7daadae43eef51cb6b2a1ccfed7870c7f176b2ec7a229ae4d"
       },
       "scene": {
         "id": "daily.bundle.too-many-open-loops.14.scene",
@@ -39,8 +39,8 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.perfect-before-start.14.headline",
-        "text": "Khi bản nháp bài nhóm đủ ý mà chưa gửi.",
-        "digest": "465923b96dbaae2e7398292540deadcba26a275d3fc80ff0f3385dff748eab9e"
+        "text": "Khi bạn chưa gửi bản nháp bài nhóm đã đủ ý.",
+        "digest": "d8b8467193ade8f01fbc0d13131d9c30aaafa10e45da0184fb54739dffd97043"
       },
       "scene": {
         "id": "daily.bundle.perfect-before-start.14.scene",
