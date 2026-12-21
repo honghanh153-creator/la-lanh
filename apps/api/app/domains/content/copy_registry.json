@@ -8236,7 +8236,7 @@
   {
    "id": "daily.bundle.repair-reply.04.action",
    "category": "reading",
-   "text": "Nói lại trong nhóm rằng hạn nộp là tối thứ Sáu và hỏi bạn ấy cần gì thêm.",
+   "text": "Nói lại trong nhóm bạn hiểu bài nộp khi nào, rồi hỏi bạn ấy cần gì thêm.",
    "status": "pending"
   },
   {
@@ -9163,7 +9163,7 @@
   {
    "id": "daily.bundle.decision-fatigue.08.action",
    "category": "reading",
-   "text": "Chọn chuyến bay rẻ nhất trong buổi sáng rồi đặt ngay.",
+   "text": "Chọn chuyến bay rẻ nhất trong các chuyến bạn đã xem rồi đặt.",
    "status": "pending"
   },
   {
