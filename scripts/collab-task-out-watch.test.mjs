@@ -120,3 +120,24 @@ test('L122: refusals on 1, 4 and 7 December are not three nights in a row', () =
   assert.equal(skipStreak(adjacent, skip).nights, 3);
   assert.equal(skipStreak(`${adjacent}\n${refusal('2026-12-07')}`, skip).nights, 3, 'two lines on one night count once');
 });
+
+// Fix-forward #1352 (P2 on #1313): while an incident is open, the board must keep a warning even when the
+// log can no longer be read (deleted, or EACCES). A task that was never alerted and has no file stays omitted.
+test('L122: the board keeps a warning for an open incident whose log becomes unreadable, and stays silent for an uninstalled task', () => {
+  const m = marker();
+  const run = (read, today) => outWatch({ today, read, marker: m, alert: () => {}, resolve: () => {} });
+  const deleted = () => null;
+  const denied = () => { throw new Error('EACCES'); };
+  // Never alerted, no file: omitted (the task may not be installed here).
+  assert.deepEqual(outHealth({ today: '2026-12-21', read: deleted, marker: m }), []);
+  run(reader(realLog), '2026-12-20');
+  for (const read of [deleted, denied]) {
+    const lines = outHealth({ today: '2026-12-21', read, marker: m });
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /^- ⚠️ .*codex-doi-soat.*cảnh báo còn mở/);
+  }
+  // The incident is still open after those ticks, and a real run line clears the warning.
+  assert.deepEqual(run(denied, '2026-12-21').resolved, []);
+  run(reader(`${realLog}\n${ran('2026-12-21')}`), '2026-12-21');
+  assert.deepEqual(outHealth({ today: '2026-12-21', read: deleted, marker: m }), []);
+});

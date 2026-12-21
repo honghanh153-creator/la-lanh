@@ -105,10 +105,16 @@ export function outWatch({ alert, resolve, today = vnNow().date, read = readOut,
   return out;
 }
 
-// A line for the morning board, one per watched task whose file can be read.
-export function outHealth(opts = {}) {
-  return outReadings(opts).filter(r => r.kind !== 'missing').map(r => {
+// A line for the morning board, one per watched task whose file can be read, plus one for every task
+// with an open incident even when its file can no longer be read (deleted, EACCES): a warning that
+// is open stays visible until a real run line closes it (#1352). An uninstalled task, never alerted
+// and with no file, stays omitted.
+export function outHealth({ marker = join(stateDir, 'task-out-alerts.json'), ...opts } = {}) {
+  const open = readJson(marker, {});
+  return outReadings(opts).filter(r => r.kind !== 'missing' || open[r.task]).map(r => {
     if (r.kind === 'problem') return `- ⚠️ ${clean(r.text, 320)}`;
+    if (r.kind === 'missing') return `- ⚠️ ${r.rule.label}: cảnh báo còn mở nhưng không đọc được file kết quả của tác vụ`;
+    if (open[r.task] && r.kind !== 'ran') return `- ⚠️ ${r.rule.label}: cảnh báo còn mở, chưa có dòng chạy thật`;
     if (r.kind === 'ran') return `- ✅ ${r.rule.label}: dòng cuối cho thấy đã chạy thật`;
     if (r.kind === 'refusing') return `- ✅ ${r.rule.label}: từ chối ${r.nights} đêm liền (chưa quá ${maxSkipNights})`;
     return `- ⚠️ ${r.rule.label}: chưa có bằng chứng đã chạy thật (file rỗng hoặc dòng cuối là lỗi)`;
