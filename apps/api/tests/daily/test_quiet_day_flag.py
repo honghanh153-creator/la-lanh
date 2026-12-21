@@ -31,6 +31,29 @@ def _app(quiet_days: bool) -> Any:
     )
 
 
+def _daily_note_text(*, quiet_days: bool) -> str:
+    """The raw bytes of the Daily note response, as the browser receives them."""
+
+    with TestClient(_app(quiet_days), base_url=ORIGIN) as client:
+        guest = client.post(
+            "/v1/guest-sessions",
+            json={
+                "consent_version": "birth-profile-v1",
+                "purpose": "birth_profile_basic",
+                "idempotency_key": f"quiet-day-bytes-{quiet_days}-1234567890",
+            },
+        )
+        assert guest.status_code in (200, 201), guest.text
+        headers = {"Origin": ORIGIN, "X-CSRF-Token": guest.json()["csrf_token"]}
+        profile = client.post(
+            "/v1/birth-profile", json={"birth_date": "1998-04-12"}, headers=headers
+        )
+        assert profile.status_code == 200, profile.text
+        note = client.get("/v1/daily-note")
+        assert note.status_code == 200, note.text
+        return note.text
+
+
 def _active_reading(*, quiet_days: bool) -> dict[str, Any]:
     with TestClient(_app(quiet_days), base_url=ORIGIN) as client:
         guest = client.post(
@@ -67,3 +90,31 @@ def test_off_the_note_carries_no_answer_at_all(moment: datetime) -> None:
     with time_machine.travel(moment, tick=True):
         active = _active_reading(quiet_days=False)
     assert active.get("quiet_day") is None
+
+
+@pytest.mark.parametrize("moment", [SUNDAY, MONDAY])
+def test_off_the_response_has_no_quiet_day_key_at_all(moment: datetime) -> None:
+    """AC-QUIET-11: the key is absent, not null: the bytes are as before section 26."""
+
+    with time_machine.travel(moment, tick=True):
+        text = _daily_note_text(quiet_days=False)
+    assert "quiet_day" not in text
+
+
+def test_the_reading_serializes_to_the_same_bytes_with_the_field_left_out() -> None:
+    """The model-level byte comparison: an absent flag adds nothing, in JSON or in a dict."""
+
+    from app.domains.readings.models import ReadingContentProjection
+
+    fields = ReadingContentProjection.model_fields
+    assert fields["quiet_day"].default is None
+    sample = ReadingContentProjection.model_construct(**{name: None for name in fields})
+    with_flag_absent = sample.model_dump_json()
+    assert "quiet_day" not in with_flag_absent
+    assert with_flag_absent == sample.model_dump_json(exclude={"quiet_day"})
+    assert "quiet_day" not in sample.model_dump(mode="json")
+    # Present, it is a plain boolean in the same place as every other flag.
+    sample_on = sample.model_copy(update={"quiet_day": True})
+    assert '"quiet_day":true' in sample_on.model_dump_json()
+    sample_false = sample.model_copy(update={"quiet_day": False})
+    assert '"quiet_day":false' in sample_false.model_dump_json()
