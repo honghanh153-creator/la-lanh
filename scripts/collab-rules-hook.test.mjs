@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { changedIds, fitContext, handle, inScope, installRulesHook, metrics, projectRoots, r3Reason, recordRepeat, rulesHooks, verifyRulesHook } from './collab-rules-hook.mjs';
-import { rulesVersion, sheetPath } from './collab-rules.mjs';
+import { corePath, rulesVersion, sheetPath } from './collab-rules.mjs';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'collab-rules-hook.mjs');
 const sheet = readFileSync(sheetPath(), 'utf8');
@@ -25,6 +25,7 @@ function fixture() {
 function run(home, input) {
   const env = { ...process.env, LA_LANH_COLLAB_HOME: home };
   delete env.LA_LANH_RULES_SHEET;
+  delete env.LA_LANH_RULES_CORE;
   const r = spawnSync(process.execPath, [script], { input: JSON.stringify(input), env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout ? JSON.parse(r.stdout) : null;
@@ -241,4 +242,47 @@ test('rules hook: the context stays under the 10,000-character hook limit as the
   assert.match(out, /Bản rút gọn/);
   assert.match(out, /- R3 \(Mọi phiên Claude\): Không hỏi owner trong chat/);
   assert.equal(fitContext(sheet), sheet, 'today\'s sheet goes whole');
+});
+
+// Workflow v3, đợt 1 (owner 21.12.2026): with the core in AGENTS.md the full delivery is the 12 core
+// rules and one line to the sheet, not the 9,000-character sheet; a change to either file still reaches
+// a running session, with the changed id.
+const agents = readFileSync(corePath(), 'utf8');
+function coreFixture() {
+  const f = fixture();
+  writeFileSync(join(f.home, 'ops', 'AGENTS.md'), agents);
+  return { ...f, publishCore: text => writeFileSync(join(f.home, 'ops', 'AGENTS.md'), text) };
+}
+const K7 = agents.split('\n').find(l => l.startsWith('| K7 |'));
+
+test('v3 core: a new session gets the 12 core rules and a pointer to the sheet, under 3,000 characters', () => {
+  const { home, repo } = coreFixture();
+  const out = ctx(run(home, { hook_event_name: 'SessionStart', source: 'startup', session_id: 's1', cwd: repo }));
+  assert.match(out, /12 câu lõi/);
+  for (let i = 1; i <= 12; i++) assert.match(out, new RegExp(`\\| K${i} \\|`));
+  assert.doesNotMatch(out, /\| R3 \|/, 'the sheet rows stay in the file');
+  assert.match(out, /docs\/operations\/luat-dang-hieu-luc\.md \(R1–R17\)/);
+  assert.ok(out.length < 3000, String(out.length));
+  // A sub-agent gets the one-line pointer naming the core.
+  assert.match(ctx(run(home, { hook_event_name: 'PostToolUse', session_id: 's1', agent_id: 'a1', cwd: repo, tool_name: 'Bash' })), /^Luật owner bản [0-9a-f]+: lõi K1–K12 trong AGENTS\.md/);
+});
+
+test('v3 core: a changed core rule or a changed sheet row reaches a running session once, with its id', () => {
+  const { home, repo, publish, publishCore } = coreFixture();
+  run(home, { hook_event_name: 'SessionStart', source: 'startup', session_id: 's1', cwd: repo });
+  publishCore(agents.replace(K7, K7.replace('đọc spec trước diff', 'đọc spec và AC trước diff')));
+  const mid = ctx(run(home, { hook_event_name: 'PostToolUse', session_id: 's1', cwd: repo, tool_name: 'Bash' }));
+  assert.match(mid, /Luật owner vừa đổi .*dòng đổi: K7/);
+  assert.match(mid, /đọc spec và AC trước diff/);
+  assert.equal(run(home, { hook_event_name: 'UserPromptSubmit', session_id: 's1', cwd: repo, prompt: 'x' }), null);
+  publish(sheet.replace(R9, R9.replace('Làm tới 23:59.', 'Làm tới 23:59, kể cả cuối tuần.')));
+  assert.match(ctx(run(home, { hook_event_name: 'PostToolUse', session_id: 's1', cwd: repo, tool_name: 'Bash' })), /dòng đổi: R9/);
+});
+
+test('v3 core: AGENTS.md without the markers falls back to the full sheet (quay lại = bỏ khối lõi)', () => {
+  const { home, repo, publishCore } = coreFixture();
+  publishCore('# AGENTS.md without a core\n');
+  const out = ctx(run(home, { hook_event_name: 'SessionStart', source: 'startup', session_id: 's1', cwd: repo }));
+  assert.match(out, /\| R3 \|/);
+  assert.doesNotMatch(out, /\| K1 \|/);
 });

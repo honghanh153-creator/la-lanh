@@ -2,7 +2,7 @@ import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { codeFacts, parseRules, problems, readSheet, rulesVersion, sheetPath } from './collab-rules.mjs';
+import { codeFacts, coreMaxChars, coreProblems, corePath, parseCore, parseRules, problems, readSheet, rulesVersion, sheetPath } from './collab-rules.mjs';
 
 const real = readFileSync(sheetPath(), 'utf8');
 const setFact = (text, key, value) => text.replace(/```json rules-facts\n([\s\S]*?)\n```/, (all, body) => {
@@ -83,4 +83,23 @@ test('rules sheet: the version changes with any edit and only then', () => {
   assert.equal(rulesVersion(real), rulesVersion(String(real)));
   assert.notEqual(rulesVersion(real), rulesVersion(real.replace('R9', 'R9 ')));
   assert.equal(parseRules(real).rows[0].id, 'R1');
+});
+
+// Workflow v3, đợt 1 (owner 21.12.2026): 12 core rules in AGENTS.md.
+const agents = readFileSync(corePath(), 'utf8');
+test('core rules: AGENTS.md holds K1–K12, short, each pointing only at rows the sheet has', () => {
+  const { section, rows } = parseCore(agents);
+  assert.ok(section, 'core markers present');
+  assert.deepEqual(rows.map(r => r.id), Array.from({ length: 12 }, (_, i) => `K${i + 1}`));
+  assert.ok(section.length <= coreMaxChars, String(section.length));
+  assert.deepEqual(coreProblems(agents, real), []);
+});
+
+test('core rules: a missing section, an id out of order, a pointer to a gone R row or a long core go red', () => {
+  assert.match(coreProblems('# no core', real).join('\n'), /thiếu khối luật lõi/);
+  assert.match(coreProblems(agents.replace('| K3 |', '| K4 |'), real).join('\n'), /Id/);
+  assert.match(coreProblems(agents.replace('| R14 |', '| R99 |'), real).join('\n'), /K4: trỏ tới R99/);
+  assert.match(coreProblems(agents.replace('| R14 |', '| ghi chú |'), real).join('\n'), /không phải Id của tờ R/);
+  const long = agents.replace('| K12 | ', `| K12 | ${'dài '.repeat(400)}`);
+  assert.match(coreProblems(long, real).join('\n'), /luật lõi dài \d+ ký tự/);
 });
