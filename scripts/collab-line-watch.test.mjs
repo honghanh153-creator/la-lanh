@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
+
+const lines = [
+  { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
+  { id: 'L3', thread: 'nguoi-di-lam', branches: ['^l3-', 'nguoi-di-lam'], issues: [1118, 693] },
+  { id: 'L7', thread: 'la-chon-goc', branches: ['^l7-'], issues: [1275] },
+];
+const NOW = Date.parse('2026-12-20T05:00:00Z');
+const ago = minutes => new Date(NOW - minutes * 60000).toISOString();
+const pr = (number, headRefName, extra = {}) => ({ number, headRefName, title: '', body: '', ...extra });
+// What the remote looks like: merged PRs, open PRs, branches, and how far each branch is ahead of integration.
+const remote = ({ merged = [], open = [], branches = [], ahead = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, fixPrs: () => [], ahead: b => (b in ahead ? ahead[b] : 0) });
+const stoppedData = {
+  merged: [pr(1280, 'agent/claude/l3-nguoi-di-lam-1', { mergedAt: ago(90) })],
+  branches: ['agent/claude/l3-nguoi-di-lam-2'],
+  ahead: { 'agent/claude/l3-nguoi-di-lam-2': 3 },
+};
+const stopped = remote(stoppedData);
+const problems = (read, extra = {}) => lineProblems({ nowMs: NOW, lines, read, ...extra });
+
+test('L121: a line with a merged PR, no open PR and an unmerged branch on the remote after 60 minutes is reported once per last merge', () => {
+  const [p, ...rest] = problems(stopped);
+  assert.equal(rest.length, 0);
+  assert.equal(p.task, 'line-L3');
+  assert.equal(p.episode, 'pr:1280');
+  assert.match(p.message, /Line L3 \(nguoi-di-lam\) đứng/);
+  assert.match(p.message, /#1280/);
+  assert.match(p.message, /l3-nguoi-di-lam-2/);
+  assert.match(p.fix, /không mở phiên/, 'it reports only: no session is opened, no app setting is changed');
+  assert.doesNotMatch(`${p.message} ${p.fix}`, /\/Users|\/private|~\//, 'public text has no paths');
+  // A newer PR of the line ends the episode: the next stop is a new alert.
+  const newer = remote({ ...stoppedData, merged: [pr(1290, 'agent/claude/l3-x', { mergedAt: ago(70) }), pr(1280, 'agent/claude/l3-y', { mergedAt: ago(500) })], branches: ['agent/claude/l3-z'], ahead: { 'agent/claude/l3-z': 1 } });
+  assert.equal(problems(newer)[0].episode, 'pr:1290');
+});
+
+test('L121: each condition keeps the line quiet when it fails', () => {
+  const base = { ...stoppedData };
+  assert.equal(problems(remote({ ...base, merged: [pr(1280, 'agent/claude/l3-a', { mergedAt: ago(30) })], branches: ['agent/claude/l3-b'], ahead: { 'agent/claude/l3-b': 3 } })).length, 0, 'merged under 60 minutes ago: the next PR is still being opened');
+  assert.equal(problems(remote({ ...base, merged: [pr(1280, 'agent/claude/l3-a', { mergedAt: ago(4 * 24 * 60) })], branches: ['agent/claude/l3-b'], ahead: { 'agent/claude/l3-b': 3 } })).length, 0, 'merged over 72 hours ago: not a fresh stop');
+  assert.equal(problems(remote({ ...base, open: [pr(1281, 'agent/claude/l3-nguoi-di-lam-2')] })).length, 0, 'the line has an open PR');
+  assert.equal(problems(remote({ ...base, ahead: { 'agent/claude/l3-nguoi-di-lam-2': 0 } })).length, 0, 'the branch has nothing new: it is merged');
+  assert.equal(problems(remote({ ...base, branches: [] })).length, 0, 'no branch on the remote: nothing to see (the stated limit)');
+  assert.equal(problems(remote({ ...base, ahead: { 'agent/claude/l3-nguoi-di-lam-2': null } })).length, 0, 'unknown distance is not a report');
+  assert.equal(problems(remote({ merged: [], branches: ['agent/claude/l3-b'], ahead: { 'agent/claude/l3-b': 3 } })).length, 0, 'no merged PR: the line has not had a stop yet');
+  assert.equal(problems({ merged: () => { throw new Error('gh down'); } }).length, 0, 'a failed read reports nothing');
+});
+
+test('L121: a branch or PR is matched to its line by name, then by issue number; an unclear match belongs to no line', () => {
+  assert.equal(lineOf(lines, { branch: 'agent/claude/l7-la-chon-goc' }).id, 'L7');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/1275-lens-cards-copy' }).id, 'L7', 'branch starting with the line issue number');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/copy-batch', text: 'Related: #1117' }).id, 'L2', 'PR text naming the line issue');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/copy-batch', text: 'Related: #11170' }), null, 'a longer number is not the issue');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/l3-nguoi-di-lam', text: '#1116' }).id, 'L3', 'the branch name wins over text');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/l2-nguoi-di-lam' }), null, 'two lines match: none');
+  assert.equal(lineOf(lines, { branch: 'agent/claude/other' }), null);
+  // Issue fallback finds a line whose branch name does not match.
+  const viaIssue = remote({ merged: [pr(1280, 'agent/claude/copy-a', { body: 'Related: #1118', mergedAt: ago(90) })], branches: ['agent/claude/1118-more'], ahead: { 'agent/claude/1118-more': 2 } });
+  assert.equal(problems(viaIssue)[0]?.task, 'line-L3');
+});
+
+test('L121: a line on hold is not reported until the hold ends, then it is reported again', () => {
+  const held = [{ ...lines[1], hold: { until: new Date(NOW + 60 * 60000).toISOString(), reason: 'chờ S2' } }, lines[0], lines[2]];
+  assert.equal(lineProblems({ nowMs: NOW, lines: held, read: stopped }).length, 0, 'hold still in force: quiet');
+  assert.equal(lineProblems({ nowMs: NOW + 61 * 60000, lines: held, read: stopped }).length, 1, 'hold over: reported again');
+  assert.equal(lineProblems({ nowMs: NOW, lines: [{ ...lines[0] }, { ...lines[1], hold: { until: 'khong-phai-ngay', reason: 'x' } }, lines[2]], read: stopped }).length, 1, 'an unreadable hold date holds nothing');
+  // The real file: L4 is held until after S2; a line taken over by another line is matched by name to the new one.
+  const real = readLines();
+  assert.equal(real.find(l => l.id === 'L4').hold.until, '2026-12-21T14:00:00+07:00');
+  assert.ok(real.every(l => !l.hold || (Number.isFinite(Date.parse(l.hold.until)) && l.hold.reason)), 'every hold has a valid date and a reason');
+  assert.equal(lineOf(real, { branch: 'agent/claude/693-learn-codex-prompt' }).id, 'L6', 'L3 work taken over by L6: its branch is now L6');
+});
+
+test('L121: a PR left 30 minutes with the fix label and no commit or body edit after it is reported with its line; a fix or a short wait is not', () => {
+  const labeled = ago(45);
+  const base = { number: 1308, headRefName: 'agent/claude/l3-nguoi-di-lam-9', title: '', body: '', labeledAtMs: Date.parse(labeled), lastCommitMs: Date.parse(labeled) - 3600000, lastBodyEditMs: 0 };
+  const fix = (extra, now = NOW) => fixStallProblems({ nowMs: now, lines, read: { fixPrs: () => [{ ...base, ...extra }] } });
+  const [p] = fix({});
+  assert.equal(p.task, 'sua-1308');
+  assert.equal(p.episode, `label:${base.labeledAtMs}`);
+  assert.match(p.message, /line L3 nguoi-di-lam/);
+  assert.match(p.message, /45 phút/);
+  assert.match(fix({ headRefName: 'agent/claude/other' })[0].message, /chưa rõ line/);
+  assert.equal(fix({}, Date.parse(labeled) + 20 * 60000).length, 0, 'under 30 minutes: still being read');
+  assert.equal(fix({ lastCommitMs: Date.parse(labeled) + 1000 }).length, 0, 'a commit after the label: being fixed');
+  assert.equal(fix({ lastBodyEditMs: Date.parse(labeled) + 1000 }).length, 0, 'a body edit after the label: being fixed');
+  assert.equal(fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => { throw new Error('gh down'); } } }).length, 0);
+  // Both kinds go through one call, and the one switch turns both off.
+  assert.equal(lineWatchProblems({ nowMs: NOW, lines, read: { ...stopped, fixPrs: () => [{ ...base }] } }).map(x => x.task).sort().join(), 'line-L3,sua-1308');
+  process.env.LA_LANH_LINE_WATCH = 'off';
+  try { assert.equal(fix({}).length, 0); } finally { delete process.env.LA_LANH_LINE_WATCH; }
+});
+
+test('L121: LA_LANH_LINE_WATCH=off reads nothing; the line file is valid and has no shared issue', () => {
+  process.env.LA_LANH_LINE_WATCH = 'off';
+  try {
+    const never = () => { throw new Error('must not read the remote'); };
+    assert.deepEqual(lineProblems({ nowMs: NOW, lines, read: { merged: never, open: never, branches: never, ahead: never } }), []);
+  } finally { delete process.env.LA_LANH_LINE_WATCH; }
+  const real = readLines();
+  assert.ok(real.length >= 9, 'L1 to L9');
+  assert.equal(new Set(real.map(l => l.id)).size, real.length, 'ids are unique');
+  const issues = real.flatMap(l => l.issues);
+  assert.equal(new Set(issues).size, issues.length, 'an issue belongs to one line');
+  for (const l of real) {
+    assert.match(l.id, /^L\d+$/); assert.ok(l.thread);
+    for (const p of l.branches) assert.doesNotThrow(() => new RegExp(p));
+    for (const n of l.issues) assert.ok(Number.isInteger(n) && n > 0);
+  }
+  assert.equal(lineOf(real, { branch: 'agent/claude/l8-tired-rewrites' }).id, 'L8', 'the real file matches a real branch');
+  assert.throws(() => readLines(() => 'not json'), 'an unreadable file is an error, not an empty list');
+});
+
+test('L121: the channel line is sent by the watchdog, so it never counts as a head line', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'line-watch-'));
+  const file = join(dir, 'dieu-phoi-codex.log');
+  writeFileSync(file, '');
+  appendChannelLine('Line L3 đứng: PR #1280\nxuống dòng', NOW, file);
+  const text = readFileSync(file, 'utf8');
+  assert.equal(text.trim().split('\n').length, 1, 'one line, even if the text had a line break');
+  assert.match(text, /^2026-12-20T12:00:00\+07:00 \| la-lanh-watchdog -> coordinator-claude: Line L3 đứng/);
+  assert.equal(lineWatch.minutes, 60);
+});
+
+// Codex lesson on #1308 applied here: a failed read of GitHub is "unknown", not "no problem".
+test('L121: a failed GitHub reading is listed as unknown, so the watchdog keeps an open alert instead of closing it', async () => {
+  const { lineWatchCheck } = await import('./collab-line-watch.mjs');
+  const broken = { merged: () => { throw new Error('gh down'); }, open: () => [], branches: () => [], fixPrs: () => { throw new Error('gh down'); }, ahead: () => 0 };
+  const result = lineWatchCheck({ nowMs: NOW, lines, read: broken });
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.unknown.sort(), ['line-', 'sua-']);
+  const fine = lineWatchCheck({ nowMs: NOW, lines, read: stopped });
+  assert.deepEqual(fine.unknown, []);
+  assert.equal(fine.problems.length, 1);
+});
+
+// Incident 20.12.2026: #1287 stayed in REQUEST_CHANGES from 11:31 to 21:20 while the machine labelled it
+// "chờ PR khác" (it shares a file with another PR), so a watch that only reads the "cần sửa" label never saw it.
+test('L121: a PR whose newest verdict at its current head is REQUEST_CHANGES is reported although its label says it waits for another PR', () => {
+  const head = 'a'.repeat(40);
+  const old = 'b'.repeat(40);
+  const at = ago(600);
+  const c = (firstLine, minutesAgo, owner = true) => ({ atMs: Date.parse(ago(minutesAgo)), owner, firstLine });
+  const base = { number: 1287, headRefName: 'agent/claude/l3-nguoi-di-lam-9', title: '', body: '', headRefOid: head, labels: ['area:feature', 'st: chờ PR khác'], lastCommitMs: Date.parse(at) - 3600000, lastBodyEditMs: 0,
+    comments: [c(`Author check: PASS @ ${head}`, 605), c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600)] };
+  const run = (extra, now = NOW) => fixStallProblems({ nowMs: now, lines, read: { fixPrs: () => [], verdictPrs: () => [{ ...base, ...extra }] } });
+  const [p] = run({});
+  assert.equal(p.task, 'sua-1287');
+  assert.equal(p.episode, `verdict:${Date.parse(at)}`);
+  assert.match(p.message, /REQUEST_CHANGES/);
+  assert.match(p.message, /nhãn trạng thái đang là "st: chờ PR khác"/);
+  assert.match(p.message, /10 giờ/);
+  // A PR that already carries the fix label for the same wait gives one alert, the comment's.
+  const both = fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => [{ number: 1287, headRefName: base.headRefName, title: '', body: '', labeledAtMs: Date.parse(ago(300)), lastCommitMs: 0, lastBodyEditMs: 0 }], verdictPrs: () => [base] } });
+  assert.deepEqual(both.map(x => [x.task, x.episode.split(':')[0]]), [['sua-1287', 'verdict']]);
+  // Not owed: a verdict for an older head (the line pushed a fix), a commit or body edit after it, under 30 minutes,
+  // APPROVE, a draft's needs-owner label, a comment from someone who is not the owner.
+  assert.equal(run({ comments: [c(`Review verdict: REQUEST_CHANGES @ ${old}`, 600)] }).length, 0, 'verdict for an older head');
+  assert.equal(run({ lastCommitMs: Date.parse(at) + 1000 }).length, 0, 'commit after the verdict');
+  assert.equal(run({ lastBodyEditMs: Date.parse(at) + 1000 }).length, 0, 'body edit after the verdict');
+  assert.equal(run({}, Date.parse(at) + 20 * 60000).length, 0, 'under 30 minutes');
+  assert.equal(run({ comments: [c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600), c(`Review verdict: APPROVE @ ${head}`, 100)] }).length, 0, 'a later APPROVE at the same head');
+  assert.equal(run({ labels: ['needs-owner'] }).length, 0, 'waiting for the owner, not a line');
+  assert.equal(run({ comments: [c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600, false)] }).length, 0, 'not the owner account');
+  // The check alone: a FAIL at this head is owed; a later PASS at the same head is not; a verdict decides when there is one.
+  assert.equal(run({ comments: [c(`Author check: FAIL @ ${head}`, 600)] })[0].message.includes('Author check đỏ'), true);
+  assert.equal(run({ comments: [c(`Author check: FAIL @ ${head}`, 600), c(`Author check: PASS @ ${head}`, 500)] }).length, 0);
+  assert.equal(pendingFix({ ...base, comments: [c(`Review verdict: REQUEST_CHANGES @ ${head}`, 600), c(`Author check: PASS @ ${head}`, 500)] }).kind, 'verdict', 'a later PASS does not lift REQUEST_CHANGES');
+  // A failed reading holds the alert instead of reporting nothing.
+  const unknown = [];
+  assert.deepEqual(fixStallProblems({ nowMs: NOW, lines, unknown, read: { fixPrs: () => [], verdictPrs: () => { throw new Error('gh down'); } } }), []);
+  assert.deepEqual(unknown, ['sua-']);
+});
+
+test('L121 unknown: a failed comparison or an unreadable lines file is "unknown", never "all well"; a needs-owner PR is no stall by either path', () => {
+  // The comparison of the only branch failed: not reported, but the watchdog is told the reading is unknown.
+  const unknown = [];
+  assert.deepEqual(lineProblems({ nowMs: NOW, lines, read: remote({ ...stoppedData, ahead: { 'agent/claude/l3-nguoi-di-lam-2': null } }), unknown }), []);
+  assert.deepEqual(unknown, ['line-']);
+  // Another branch of the line that is clearly ahead still reports, so a failed one does not hide it.
+  const two = [];
+  const found = lineProblems({ nowMs: NOW, lines, read: remote({ ...stoppedData, branches: ['agent/claude/l3-a', 'agent/claude/l3-b'], ahead: { 'agent/claude/l3-a': null, 'agent/claude/l3-b': 2 } }), unknown: two });
+  assert.equal(found.length, 1);
+  assert.deepEqual(two, []);
+  // An unreadable lines file, for either watch.
+  const file = join(mkdtempSync(join(tmpdir(), 'line-watch-')), 'lines.json');
+  writeFileSync(file, '{ not json');
+  const old = process.env.LA_LANH_LINES_FILE;
+  process.env.LA_LANH_LINES_FILE = file;
+  try {
+    const result = lineWatchCheck({ nowMs: NOW, read: stopped });
+    assert.deepEqual(result.problems, [], 'nothing is reported on a guess');
+    assert.deepEqual(result.unknown, ['line-'], 'and the line alerts are held');
+  } finally { if (old === undefined) delete process.env.LA_LANH_LINES_FILE; else process.env.LA_LANH_LINES_FILE = old; }
+  // needs-owner on the label path: a PR held for the owner is not waiting for a line.
+  const labelled = { number: 1308, headRefName: 'agent/claude/l9-x', title: '', body: '', labeledAtMs: NOW - 3 * 3600000, lastCommitMs: 0, lastBodyEditMs: 0 };
+  const stalled = labels => fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => [{ ...labelled, labels }], verdictPrs: () => [] } });
+  assert.equal(stalled(['st: cần sửa']).length, 1);
+  assert.equal(stalled(['st: cần sửa', 'needs-owner']).length, 0);
+});

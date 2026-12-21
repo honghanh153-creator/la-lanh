@@ -179,12 +179,16 @@ def planner_rules_of(precision: WeekPrecision) -> str:
 def current_versions(
     week_catalog: str = WEEK_CATALOG_VERSION,
     precision: WeekPrecision = WeekPrecision.EXACT,
+    content: str | None = None,
 ) -> WeekVersions:
+    """``content`` is the version of the lines a week was built from; without it the version of
+    the registry as it reads now."""
+
     return WeekVersions(
         rules=f"{WEEK_RULES_VERSION}+{planner_rules_of(precision)}",
         knowledge=INTERPRETATION_KNOWLEDGE_VERSION,
         renderer=DETERMINISTIC_RENDERER_VERSION,
-        content=week_copy.content_version(),
+        content=content if content is not None else week_copy.content_version(),
         week_catalog=week_catalog,
         transit=TRANSIT_ORB_VERSION,
     )
@@ -540,7 +544,11 @@ def build_week(
         state=state,
         content=content,
         factors=shown,
-        versions=current_versions(catalog_version, precision_of(result)),
+        # The version comes from the lines captured above, so an edit of the registry while this
+        # week is built cannot return old text under a new version (AC-W06).
+        versions=current_versions(
+            catalog_version, precision_of(result), content=week_copy.content_version(lines)
+        ),
         chart_snapshot_id=chart_snapshot_id,
         fallback_used=False,
     )
