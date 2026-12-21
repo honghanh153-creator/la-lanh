@@ -19627,6 +19627,582 @@
    "category": "reading",
    "text": "Đọc theo ngày sinh. Chưa có giờ sinh nên phần cần giờ chưa nói.",
    "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.16.headline",
+   "category": "reading",
+   "text": "Ba tin tuyển dụng, bạn chưa chọn nộp tin nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.16.scene",
+   "category": "reading",
+   "text": "Khi mở ba tin tuyển dụng gần giống nhau, bạn đọc đi đọc lại mà chưa chọn được tin nào để nộp.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.16.action",
+   "category": "reading",
+   "text": "Chọn một tiêu chí quan trọng nhất với bạn, rồi nộp vào tin hợp tiêu chí đó nhất.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.17.headline",
+   "category": "reading",
+   "text": "Hai nơi mời phỏng vấn, bạn chưa trả lời bên nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.17.scene",
+   "category": "reading",
+   "text": "Hai nơi mời bạn phỏng vấn, và bạn cứ mở lịch ra xem mà chưa chọn được nơi nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.17.action",
+   "category": "reading",
+   "text": "Viết hai phương án ra giấy, mỗi phương án một dòng lý do, rồi chọn phương án có lý do rõ hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.18.headline",
+   "category": "reading",
+   "text": "Học bài hay làm thêm, tối nay bạn chưa chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.18.scene",
+   "category": "reading",
+   "text": "Sau giờ làm, bạn ngồi nhìn đống bài vở và tin nhắn xin đổi ca, chưa quyết định làm việc nào trước.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.18.action",
+   "category": "reading",
+   "text": "Chọn việc nhỏ nhất trong hai việc, làm xong rồi mới xem tới việc còn lại.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.19.headline",
+   "category": "reading",
+   "text": "Hai môn cùng có bài, bạn chưa biết chọn môn nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.19.scene",
+   "category": "reading",
+   "text": "Khi có bài của hai môn cần làm, bạn so mãi xem môn nào trước mà chưa chọn được môn nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.19.action",
+   "category": "reading",
+   "text": "Chọn môn có phần bài bạn đã hiểu rõ hơn, làm phần đó trước.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.20.headline",
+   "category": "reading",
+   "text": "Hai gói gạo cùng giá, bạn so mãi.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.20.scene",
+   "category": "reading",
+   "text": "Khi cầm hai gói gạo gần như cùng giá, bạn đứng so mãi mà chưa chọn được gói nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.20.action",
+   "category": "reading",
+   "text": "Chọn gói có giá rẻ hơn trên mỗi ký, bỏ vào giỏ rồi đi tiếp.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.21.headline",
+   "category": "reading",
+   "text": "Bạn so mãi mấy phòng trọ gần giá nhau.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.21.scene",
+   "category": "reading",
+   "text": "Khi xem bốn phòng trọ giá gần nhau, bạn mở ra so mỗi tối mà chưa chọn được phòng nào.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.21.action",
+   "category": "reading",
+   "text": "Ghi ba tiêu chí của bạn, rồi chọn hai phòng hợp nhất để hẹn đi xem.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.22.headline",
+   "category": "reading",
+   "text": "Mẹ hỏi chọn ngành nào, bạn chưa trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.22.scene",
+   "category": "reading",
+   "text": "Khi mẹ hỏi bạn chọn ngành nào, bạn thấy cả ba phương án đều có điểm cần cân nhắc.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.22.action",
+   "category": "reading",
+   "text": "Nói với mẹ phương án bạn nghiêng về nhất hiện giờ, và một điều bạn còn cần tìm hiểu.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.23.headline",
+   "category": "reading",
+   "text": "Cả họ chờ bạn chọn quán cho bữa giỗ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.23.scene",
+   "category": "reading",
+   "text": "Khi cả họ hỏi nên chọn quán nào cho bữa giỗ, ai cũng chờ bạn quyết định.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.decision-fatigue.23.action",
+   "category": "reading",
+   "text": "Chọn hai quán bạn thấy ổn, rồi để mọi người chọn một trong hai.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.16.headline",
+   "category": "reading",
+   "text": "Hồ sơ mình còn dở, bạn vẫn nhận giúp bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.16.scene",
+   "category": "reading",
+   "text": "Khi bạn đang làm hồ sơ xin việc, một người bạn nhờ xem giúp hồ sơ của họ, bạn nhận lời ngay.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.16.action",
+   "category": "reading",
+   "text": "Nói với bạn ấy lúc nào bạn giúp được, sau khi hồ sơ của mình đã xong.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.17.headline",
+   "category": "reading",
+   "text": "Bạn nhận đi cùng bạn, việc của mình còn dở.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.17.scene",
+   "category": "reading",
+   "text": "Khi bạn thân nhờ đi cùng đến buổi phỏng vấn, bạn nhận lời dù còn phải chuẩn bị cho buổi của mình.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.17.action",
+   "category": "reading",
+   "text": "Nhắn bạn thân phần bạn giúp được, rồi ghi phần chuẩn bị của mình vào lịch.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.18.headline",
+   "category": "reading",
+   "text": "Đồng nghiệp nhờ đổi ca, bạn còn bài chưa làm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.18.scene",
+   "category": "reading",
+   "text": "Khi đồng nghiệp nhờ đổi ca vào buổi bạn định ôn bài, bạn nhận lời mà chưa xem lịch học.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.18.action",
+   "category": "reading",
+   "text": "Kiểm tra lịch học trước, rồi trả lời đồng nghiệp là bạn nhận đổi ca hay không.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.19.headline",
+   "category": "reading",
+   "text": "Bạn cùng nhóm nhờ làm thêm phần của họ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.19.scene",
+   "category": "reading",
+   "text": "Khi bạn cùng nhóm nhờ làm giúp thêm một phần bài, bạn nhận lời dù vừa đi làm về.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.19.action",
+   "category": "reading",
+   "text": "Nói với nhóm bạn giúp được phần nào, và nhờ người khác nhận phần còn lại.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.20.headline",
+   "category": "reading",
+   "text": "Bạn trả giúp bữa ăn dù ví còn ít.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.20.scene",
+   "category": "reading",
+   "text": "Khi cả nhóm ăn xong và một bạn nhờ trả giúp trước, bạn gật đầu dù tháng này tiền còn ít.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.20.action",
+   "category": "reading",
+   "text": "Nói với bạn ấy bạn giúp được tới mức nào, rồi chia phần còn lại cho cả nhóm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.21.headline",
+   "category": "reading",
+   "text": "Em họ nhờ mượn tiền, bạn nhận ngay.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.21.scene",
+   "category": "reading",
+   "text": "Khi em họ nhờ cho mượn tiền mua đồ học tập, bạn nhận lời trước khi xem lại số tiền mình có.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.21.action",
+   "category": "reading",
+   "text": "Kiểm tra số tiền bạn có trong tháng, rồi nói với em mức bạn giúp được.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.22.headline",
+   "category": "reading",
+   "text": "Bố mẹ nhờ bạn lo hết việc cuối tuần.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.22.scene",
+   "category": "reading",
+   "text": "Khi bố mẹ nhờ bạn dọn dẹp, đón em và nấu cơm cuối tuần, bạn nhận hết dù cũng có việc riêng.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.22.action",
+   "category": "reading",
+   "text": "Chọn một việc bạn giúp được, ghi vào lịch, và nhờ người khác nhận việc còn lại.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.23.headline",
+   "category": "reading",
+   "text": "Chị nhờ bạn trông cháu cả buổi tối.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.23.scene",
+   "category": "reading",
+   "text": "Chị gái nhờ bạn trông cháu cả buổi tối, và bạn nhận lời trong khi bạn đã hẹn làm bài với nhóm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.automatic-caretaking.23.action",
+   "category": "reading",
+   "text": "Nhắn chị là bạn giúp được mấy tiếng, và hỏi chị còn ai nhận được phần còn lại.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.16.headline",
+   "category": "reading",
+   "text": "Công ty nhắn hẹn phỏng vấn, bạn trả lời liền.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.16.scene",
+   "category": "reading",
+   "text": "Khi công ty gửi tin nhắn hẹn lịch phỏng vấn, bạn gõ đồng ý ngay dù chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.16.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn, rồi kiểm tra ngày giờ trước khi gửi câu trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.17.headline",
+   "category": "reading",
+   "text": "Bạn sắp gõ mức lương vào một tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.17.scene",
+   "category": "reading",
+   "text": "Khi công ty nhắn hỏi mức lương, bạn sắp gõ một con số dù chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.17.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn, rồi viết nháp câu trả lời vào ghi chú trước khi gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.18.headline",
+   "category": "reading",
+   "text": "Cô giáo nhắn, bạn đáp là em biết rồi.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.18.scene",
+   "category": "reading",
+   "text": "Cô giáo nhắn tin nhắc nộp bài, và bạn gõ là em biết rồi dù chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.18.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn của cô, rồi trả lời đúng phần cô hỏi, kèm ngày bạn nộp được.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.19.headline",
+   "category": "reading",
+   "text": "Quản lý nhắn hỏi đổi ca, bạn trả lời có.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.19.scene",
+   "category": "reading",
+   "text": "Quản lý nhắn tin hỏi ai đổi ca cuối tuần, và bạn gõ có ngay khi chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.19.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn, rồi mở lịch học của bạn và viết câu trả lời cho khớp.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.20.headline",
+   "category": "reading",
+   "text": "Nhóm nhắn chia tiền, bạn đồng ý liền.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.20.scene",
+   "category": "reading",
+   "text": "Nhóm nhắn tin chia tiền chuyến đi, và bạn gõ đồng ý ngay khi chưa đọc hết tin nhắn ghi số tiền.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.20.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn, nhìn kỹ số tiền mỗi người, rồi mới gửi câu trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.21.headline",
+   "category": "reading",
+   "text": "Chủ trọ nhắn giá mới, bạn trả lời liền.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.21.scene",
+   "category": "reading",
+   "text": "Chủ trọ nhắn tin báo giá phòng mới, và bạn sắp gõ đồng ý khi chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.21.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn, ghi ra mức giá và ngày áp dụng, rồi viết câu trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.22.headline",
+   "category": "reading",
+   "text": "Bố nhắn hỏi chuyện học, bạn trả lời cộc.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.22.scene",
+   "category": "reading",
+   "text": "Bố nhắn tin hỏi về điểm học kỳ, và bạn gõ câu trả lời cộc lốc khi chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.22.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn của bố, rồi viết câu trả lời đúng điều bố hỏi.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.23.headline",
+   "category": "reading",
+   "text": "Dì nhắn hỏi bao giờ về, bạn đáp vội.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.23.scene",
+   "category": "reading",
+   "text": "Dì nhắn tin hỏi bao giờ bạn về quê, và bạn sắp trả lời một ngày khi chưa đọc hết tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.quick-reply.23.action",
+   "category": "reading",
+   "text": "Đọc hết tin nhắn, xem lịch của mình, rồi viết câu trả lời đúng ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.16.headline",
+   "category": "reading",
+   "text": "Công ty nhắn ngắn, không nói thêm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.16.scene",
+   "category": "reading",
+   "text": "Công ty nhắn cảm ơn sau phỏng vấn, không nói bước tiếp theo, và bạn đọc đi đọc lại tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.16.action",
+   "category": "reading",
+   "text": "Nhắn hỏi người gửi phần chưa rõ: bước tiếp theo là gì và bạn cần chuẩn bị gì.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.17.headline",
+   "category": "reading",
+   "text": "Tin mời phỏng vấn ghi giờ, thiếu địa chỉ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.17.scene",
+   "category": "reading",
+   "text": "Tin nhắn mời phỏng vấn ghi ngày và giờ nhưng không ghi địa chỉ, và bạn đoán là chỗ cũ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.17.action",
+   "category": "reading",
+   "text": "Nhắn hỏi người gửi địa chỉ phỏng vấn, vì phần này trong tin nhắn còn chưa rõ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.18.headline",
+   "category": "reading",
+   "text": "Giảng viên nhắn một câu: xem lại bài.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.18.scene",
+   "category": "reading",
+   "text": "Khi giảng viên nhắn đúng một câu là xem lại bài, không ghi phần nào, bạn định làm lại cả bài.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.18.action",
+   "category": "reading",
+   "text": "Nhắn hỏi giảng viên phần chưa rõ: em cần xem lại phần nào của bài ạ?",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.19.headline",
+   "category": "reading",
+   "text": "Quản lý nhắn: cần trao đổi chút.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.19.scene",
+   "category": "reading",
+   "text": "Khi quản lý nhắn một câu là cần trao đổi chút, không nói việc gì, bạn nghĩ ngay tới điều xấu.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.19.action",
+   "category": "reading",
+   "text": "Nhắn hỏi quản lý chuyện cần trao đổi là việc gì, vì tin nhắn còn chưa rõ.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.20.headline",
+   "category": "reading",
+   "text": "Bạn cùng phòng nhắn: bàn chuyện tiền điện.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.20.scene",
+   "category": "reading",
+   "text": "Khi bạn cùng phòng nhắn là cần bàn tiền điện, không nói thêm, bạn lo là mình thiếu phần.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.20.action",
+   "category": "reading",
+   "text": "Nhắn hỏi bạn ấy phần chưa rõ: cần bàn khoản nào và số tiền khoảng bao nhiêu.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.21.headline",
+   "category": "reading",
+   "text": "Cửa hàng nhắn đơn hàng có vấn đề.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.21.scene",
+   "category": "reading",
+   "text": "Khi cửa hàng nhắn đơn hàng có vấn đề mà không nói là gì, bạn lo bị tính thêm tiền.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.21.action",
+   "category": "reading",
+   "text": "Nhắn hỏi người gửi vấn đề của đơn hàng là gì, rồi ghi lại câu trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.22.headline",
+   "category": "reading",
+   "text": "Mẹ nhắn một câu: con gọi điện về.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.22.scene",
+   "category": "reading",
+   "text": "Khi mẹ nhắn mỗi câu là con gọi điện về, không nói việc gì, bạn đoán là có chuyện không hay.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.22.action",
+   "category": "reading",
+   "text": "Nhắn hỏi mẹ phần chưa rõ trong tin nhắn trước khi đoán thêm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.23.headline",
+   "category": "reading",
+   "text": "Anh nhắn hỏi tiền học, không nói thêm.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.23.scene",
+   "category": "reading",
+   "text": "Khi anh trai nhắn hỏi bạn đóng tiền học chưa mà không nói vì sao, bạn thấy như bị trách.",
+   "status": "pending"
+  },
+  {
+   "id": "daily.bundle.missing-context.23.action",
+   "category": "reading",
+   "text": "Nhắn hỏi anh phần chưa rõ: anh hỏi để giúp hay chỉ để biết?",
+   "status": "pending"
   }
  ]
 }
