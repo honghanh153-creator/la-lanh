@@ -1,17 +1,26 @@
 """Rewrites after Codex's 15.12 / 02.12 rejects, and the chip notice drafts (#703, #1122, #707).
 
 Codex rejected seven sentences (batches 2026-12-02, 2026-12-03 and 2026-12-15). Each was
-rewritten once and stays pending until the next batch. "giữ cho riêng mình" touches privacy
-content (Codex, 03.12), so no alone sentence may carry it. A rejected sentence must not come
-back. The two chip notice sentences from the 15.12 draft sit in the registry as pending privacy
-copy: privacy text is the owner's to approve, so a pending line is never served.
+rewritten once and waits for the next batch (pending, or approved with a full record).
+"giữ cho riêng mình" touches privacy content (Codex, 03.12), so no alone sentence may carry it.
+A rejected sentence must not come back. The two chip notice sentences from the 15.12 draft sit
+in the registry as privacy copy: a pending line is never served, and approval needs its full
+record (L112).
 
 Synthetic sentences only; no personal data.
 """
 
 from __future__ import annotations
 
-from app.domains.content.copy_approval import CopyEntry, load_registry, registry_problems
+import pytest
+
+from app.domains.content.copy_approval import (
+    CopyEntry,
+    approved_copy,
+    load_registry,
+    registry_problems,
+)
+from tests.content import copy_state
 
 REJECTED_TEXTS = (
     "Viết ra giấy phần việc bạn không nhận được, giữ cho riêng mình.",
@@ -43,19 +52,34 @@ def test_a_sentence_codex_rejected_is_not_back_in_the_registry() -> None:
     assert not texts & set(REJECTED_TEXTS)
 
 
-def test_each_rewrite_waits_for_the_next_batch() -> None:
-    entries = _entries()
+def test_each_rewrite_is_pending_or_validly_approved() -> None:
+    """A valid Codex approval (full record, matching digest) must not turn this red (L112)."""
+
+    assert copy_state.real_state_problems(REWRITTEN_IDS) == []
+
+
+def test_a_pending_rewrite_is_never_served(monkeypatch: pytest.MonkeyPatch) -> None:
+    pending = copy_state.registry_with_pending(REWRITTEN_IDS)
+    copy_state.use_registry(monkeypatch, pending)
     for entry_id in REWRITTEN_IDS:
-        assert entries[entry_id].status == "pending", entry_id
+        assert not pending[entry_id].servable, entry_id
+        assert approved_copy(entry_id) is None, entry_id
 
 
-def test_chip_notice_drafts_are_pending_privacy_copy() -> None:
+def test_chip_notice_drafts_are_privacy_copy_without_a_false_approval() -> None:
     entries = _entries()
     for entry_id in NOTICE_IDS:
-        entry = entries[entry_id]
-        assert entry.category == "privacy" and entry.status == "pending", entry_id
-        assert not entry.approver
+        assert entries[entry_id].category == "privacy", entry_id
+    assert copy_state.real_state_problems(NOTICE_IDS) == []
     assert registry_problems(load_registry()) == []
+
+
+def test_a_pending_chip_notice_is_never_served(monkeypatch: pytest.MonkeyPatch) -> None:
+    pending = copy_state.registry_with_pending(NOTICE_IDS)
+    copy_state.use_registry(monkeypatch, pending)
+    for entry_id in NOTICE_IDS:
+        assert not pending[entry_id].servable, entry_id
+        assert approved_copy(entry_id) is None, entry_id
 
 
 def test_no_alone_sentence_carries_the_phrase_codex_sent_to_the_owner() -> None:
