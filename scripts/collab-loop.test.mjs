@@ -1481,6 +1481,16 @@ test('L116 (coordinator 20.12): a hand-run check for a PR the tick is not holdin
   assert.equal(typeof runCheckInClone, 'function');
 });
 
+test('L116 (Codex #1307): both rollback notes say LA_LANH_CHECK_SOURCE=local, never "delete the ci line"', () => {
+  // The default is CI now (checkSource({}) === 'ci'), so removing the line keeps CI mode; only `local` goes back.
+  assert.equal(checkSource({}), 'ci');
+  for (const file of ['../docs/operations/collab-auto-loop-plan.md', '../docs/operations/2026-11-12-spec-cong-nghiem-thu-va-cach-ly.md']) {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.match(text, /LA_LANH_CHECK_SOURCE=local/, `${file} names the local rollback`);
+    assert.doesNotMatch(text, /Bỏ dòng env đó thì quay về cách cũ|\*\*Quay lui\*\*: xoá dòng đó\./, `${file} no longer says deleting the ci line rolls back`);
+  }
+});
+
 test('Codex #443 r1: a check job of another workflow never passes a head whose pr-check failed', () => {
   const calls = [];
   const gh = { json: args => {
