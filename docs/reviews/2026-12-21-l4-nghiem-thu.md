@@ -41,7 +41,7 @@ Kết quả máy ở `qa/personas/runs/week4-1000-2026-12-21/`.
 | Chip "Mình đang…" (198) | trung bình 3,73; tìm việc 3,92, làm thêm 4,31, tiền chật 3,15, áp lực gia đình 3,32 | không đặt mốc | ghi riêng, **không phải mức dùng thật**; hai nhóm sau dồn về 3 (87% và 76%) |
 | Chip, tỉ lệ bấm | — | — | **chưa đo** |
 | #1316 bài đầu hai khóa Học | khóa Học chưa có trong bản S2 | AC5 | **chưa đo được** (không số) |
-| #1317 câu nơi lưu trên màn Hồ sơ | chưa chạy | — | **chưa đo**; đứng sau, xem mục 8 |
+| #1317 câu nơi lưu trên màn Hồ sơ (H, 100 người) | bớt lo 16%, thêm lo 12%, không đổi 72%; riêng tư 1 → 0 người; hiểu 2,85 → 2,88 | thêm lo ≤ 3%, bớt lo ≥ 30% | **có thể gây hại** (điều kiện thêm lo bị phạm, bớt lo cũng chưa đủ); xem mục 8 |
 
 ## 3. Daily, theo nhóm (S2, Δ ghép cặp với S1)
 
@@ -80,12 +80,19 @@ Bảng đầy đủ ở `qa/personas/runs/week4-1000-2026-12-21/analysis.md/anal
 | Note Tuần xoay vòng và chữ thật | #1334 (luật tuần v4) và nối chữ #1303 | chấm lại R với `week-judge-v1` |
 | #1289, #1299 | gộp | #1299 đổi cách giải thích Daily: chấm lại Daily nếu gộp |
 | Haiku đối chiếu trên 100 người ở S2 | — | chưa chạy |
-| #1317 | S2 xong | chưa chạy; cần đổi `persona_stability.py` cho giám khảo thấy dòng nơi lưu |
+| #1317 lượt lặp | — | thêm một lượt "sau" nữa để biết độ ổn định; chạy khi có lượt Codex rảnh |
 
 ## 8. #1316 và #1317
 
 - #1316: không có khóa Học trong bản S2 (không có tính năng "học" trong `apps/web/src/features`). Theo AC5 ghi **chưa đo được**, không số.
-- #1317: chưa chạy. Màn Hồ sơ ở S2 có các dòng về nơi lưu (ví dụ "Hồ sơ sinh, bản đọc hiện tại và note đã lưu vẫn được giữ theo thời hạn của hồ sơ" và ghi chú chế độ khách); cần lấy bằng đoạn mã có test trước khi chấm. Chữ "Vibe" ở thẻ chia sẻ và `/companion-lab`: chưa quyết định; giữ nguyên trong phép đo này theo ngưỡng.
+- #1317 (người giả, một giám khảo AI, một lượt "sau"; lượt "trước" là chính lượt Daily S2 của cùng 100 người, cùng rubric):
+  - Dòng được lấy từ app thật ở S2 bằng `persona_storage extract` (`GET /v1/account`, khách): "Hồ sơ của bạn lưu trên Lá Lành và chỉ mở được trên trình duyệt này. Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ. Không dùng 30 ngày, hồ sơ tự xoá. Bạn cũng tự xoá được trong Mình." (id `account.guest-storage-note`, đã `approved`).
+  - Kết quả: **bớt lo 16/100**, **thêm lo 12/100**, không đổi 72/100. Cờ lo riêng tư: 1 trước, 0 sau (mốc ≤ 3%: đạt). Hiểu 2,85 trước, 2,88 sau (không giảm quá 0,1: đạt). Ca cài sẵn bắt 10/10; mọi câu trả lời đều có câu chép nguyên văn từ dòng.
+  - Theo luật ghi trước: thêm lo 12% > 3% nên kết luận **"có thể gây hại"**; bớt lo 16% < 30% nên cũng chưa chứng minh giúp.
+  - Câu bị chép nhiều nhất làm thêm lo: "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ." (9 trong 12 câu chép). Còn lại: "chỉ mở được trên trình duyệt này" (2) và "Không dùng 30 ngày, hồ sơ tự xoá." (1) Người thêm lo trải ở nhiều nhóm (3 trong 3 người nhóm nghỉ một năm, 2 trong 10 phụ huynh, còn lại mỗi nhóm 1), nên nhóm nhỏ chưa đủ để nói gì theo nhóm.
+  - Giới hạn: một giám khảo, một lượt; chưa có lượt lặp để biết giám khảo có đổi ý giữa hai lần. Dòng này nói thật về việc mất hồ sơ nên chưa chắc cần bỏ; đây là tín hiệu cần người duyệt chữ xem lại, không phải lệnh sửa.
+  - Chữ đề xuất (chỉ ghi, không áp dụng, `status: pending`, gắn `owner-release-check` vì liên quan quyền riêng tư): giữ ba ý đúng (chỉ ở trình duyệt này, đổi máy hoặc xoá dữ liệu trình duyệt thì mất, 30 ngày không dùng thì tự xoá) nhưng thêm cách giữ lại ngay sau câu mất hồ sơ, ví dụ "Muốn giữ khi đổi máy thì đăng nhập, ở mục Giữ hồ sơ khi đổi máy." Chưa thử trên người giả; đo lại sau khi có chữ duyệt.
+  - Chữ "Vibe" ở thẻ chia sẻ: `share/service.py` còn nhãn `Vibe · một lớp` hiện cho người nhận thẻ khi bản đọc là "một lớp". Màn Hồ sơ và `/companion-lab` không dùng chữ này cho người dùng (tên hiển thị là "Thẳng & dễ hiểu", "Cà khịa", "Cửa sổ trời"). Quyết định: **không đổi trong phép đo này**; chữ "Vibe" là tiếng Anh dễ lạ với người đọc, nên đề xuất đổi bằng PR chữ riêng (nhãn mới là chữ đời thường, ví dụ "Bản đọc nhanh · một lớp"), chữ mới ở trạng thái chờ duyệt.
 
 ## 9. Việc máy đã được khóa (R17)
 
