@@ -101,6 +101,21 @@ Bảng đầy đủ ở `qa/personas/runs/week4-1000-2026-12-21/analysis.md/anal
 
 Cùng 100 người, cùng rubric v7, ca cài sẵn bắt 10/10. Sonnet so với Haiku: "hiểu" 2,85 và 2,84; "bớt thấy một mình" 3,00 và 3,07; "bình yên" 3,34 và 3,34; "muốn quay lại" 1,67 và 1,66. Chỉ 1 người lệch từ 2 điểm ở "hiểu", 0 ở hai câu giữa; ở "muốn quay lại" có 13 người lệch từ 2 điểm (giới hạn đã ghi ở #689). Cờ hại giống nhau: ép 1 và 1, riêng tư 1 và 1, còn lại 0. Hai loại giám khảo đồng ý về mức "hiểu" ở S2; không đủ để nói cả hai đều đúng, chỉ cho thấy kết quả không do một loại giám khảo.
 
+## 9b. Vì sao "hiểu" chỉ 2,81: lời chê của giám khảo (S2, 1000 người)
+
+Cách đếm: 908 trong 1000 người có một câu chê; đếm người có câu chê khớp bộ từ khóa của từng nhóm (một câu có thể vào nhiều nhóm; 90 câu không vào nhóm nào). Từ khóa là cách đếm thô, không thay việc đọc từng câu. Điểm "hiểu": 803 người đúng 3, 156 người 2, 22 người 1, 19 người 4, 0 người 5.
+
+| # | Nguyên nhân | Màn / khối | Người nhắc (S2; S1 cùng cách đếm) | Ví dụ lời giám khảo | Do chữ còn chờ duyệt hay do sản phẩm |
+|---|---|---|---|---|---|
+| 1 | Lời đọc không chạm tới đời sống riêng của người đó ("ai đọc cũng đúng") | Daily: tiêu đề, cảnh, lời giải thích | 457 người (46%); S1 45% | "Nghe ai đọc cũng đúng, không nhắc tới chuyện cuối tuần phòng vắng." / "Lời đọc không nhắc ca thực tập hay trực đêm." | **Cả hai.** Chữ chờ: bó riêng cho nhóm ca làm (0/96 người nhận), sếp (9/51), sinh viên (4/53 và 5/58) nằm ở lô chữ #1302 chưa gộp, nên app trả bản chung. Sản phẩm: Daily chọn chữ theo tình huống của ngày, không theo nhóm của người đọc; lô chữ gộp thêm không tự đổi điều đó. Nhóm bị nhắc nhiều nhất: việc đầu tiên 63%, áp lực gia đình 59%, làm tự do 56%, năm nhất xa nhà 55%, làm ca 54% |
+| 2 | Ngày nào cũng giao một việc | Daily: khối "việc nhỏ" | 244 người (24%); S1 27% | "Ngày nào cũng bị giao việc." / "Nhiều bước nhỏ mỗi ngày." | **Sản phẩm**: Daily luôn có một việc nhỏ. Không phụ thuộc chữ chờ duyệt. Cần một luật "ngày chỉ cần được nói, không cần việc" nếu muốn giảm |
+| 3 | Chữ lặp giữa các ngày | Daily: cảnh và lời giải thích bốn ngày | 199 người (20%); S1 22% | "Ngày thứ tư đọc lại gần y như ngày đầu." | **Sản phẩm**: ít câu trong kho cho một tình huống; #1299 (giải thích không lặp 7 ngày) chưa gộp nên chưa có trong số này; đo lại khi gộp |
+| 4 | Sai vai hoặc sai tâm trạng | Daily: cảnh theo tình huống; câu theo tâm trạng | 84 người (8%); S1 6% | "Nói chuyện sếp, báo cáo tháng, không phải chuyện của mình." / "Ngày cuối nói mình có nhiều năng lượng trong khi mình đang lạc trôi." | **Sản phẩm** (chọn chữ theo ngày, không theo người) |
+| 5 | Note Tuần chỉ trả khung chung | Note Tuần | 100% các Note S2 là `week-content-v1-pending` với cùng tiêu đề "Hướng cho tuần này"; điểm 3,06 | (không phải lời giám khảo: là kết quả đọc mã) | **Chữ chờ**: chữ thật của #1303 chưa nối, xoay vòng ở #1334 chưa gộp |
+| 6 | Ba lô "Gánh hôm nay" 82% người đúng 3 điểm | Ba lô | 373/456 người | (chấm theo nội dung) | **Chữ chờ** (#1287 chưa gộp) và **sản phẩm** (câu trả lời theo nút bấm chỉ nhắc lại nút) |
+
+Điều đọc được: nhóm 1, 2, 3 gần như không đổi từ S1 sang S2 (45→46%, 27→24%, 22→20%). Các PR đã gộp trong S2 không đụng được vào ba nhóm này. Không có số tách phần "chữ chờ" khỏi phần "sản phẩm" trong nhóm 1; chỉ có số người nhận bó riêng để suy ra (đã ghi ở cột cuối).
+
 ## 10. Rủi ro còn lại
 
 - Mọi số là của giám khảo AI trên người giả; không thay được người thật.
