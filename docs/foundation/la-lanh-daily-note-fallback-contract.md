@@ -1,6 +1,6 @@
 # Hợp đồng `GET /v1/daily-note`: lý do dùng bài thay thế (#1117 AC2)
 
-Trạng thái: mã trong API từ PR của #1117 (phần API), **mặc định TẮT**: công tắc `LA_LANH_DAILY_NO_WINDOW_STABLE_FACTOR_ENABLED` (Settings `daily_no_window_stable_factor_enabled`) là `false` ở mọi môi trường và chỉ bật trong test. Bật ở môi trường thật cần một quyết định riêng của owner (luật R2 mục 4: thu thập hoặc suy luận dữ liệu cá nhân mới), kèm việc đọc lại chữ riêng tư và đồng ý. Phần web chưa có mã riêng cho lý do này.
+Trạng thái: mã trong API từ PR của #1117 (phần API), **mặc định TẮT**: công tắc `LA_LANH_DAILY_NO_WINDOW_STABLE_FACTOR_ENABLED` (Settings `daily_no_window_stable_factor_enabled`) là `false` ở mọi môi trường và chỉ bật trong test. Bật ở môi trường thật cần một quyết định riêng của owner (luật R2 mục 4: thu thập hoặc suy luận dữ liệu cá nhân mới), kèm việc đọc lại chữ riêng tư và đồng ý. Phần web đã có chỗ gọi (cập nhật 21.12, #1319): `apps/web/src/features/home/NoteDetailPage.tsx` đọc `fallback_reason` và hiện một dòng riêng ở màn Hôm nay qua `noWindowReasonCopy.ts`; dòng này chỉ hiện khi câu được duyệt (cờ `approved` ở web đang `false`, câu còn `pending` trong sổ copy). Test: `noWindowReasonCopy.test.ts`, `NoteDetailPage.noWindowReason.test.tsx`, và e2e `apps/web/tests/e2e/no-window-reason-1319.spec.ts` (360 và 390 px). Chữ được duyệt và bật cờ vẫn chưa làm.
 
 ## Hành vi
 
@@ -68,4 +68,4 @@ Kết luận: số loại dữ liệu thu thập không đổi; có **một suy 
 - #1117 AC2, phần API: đạt khi công tắc bật (test `apps/api/tests/daily/test_no_window_stable_factor.py`); khi tắt (mặc định) hành vi như trước PR, có test qua `GET /v1/daily-note`. Việc bật là quyết định riêng của owner.
 - US-06 AC05 (giờ gần đúng không coi là chính xác), AC06 (giờ không rõ không tạo nhà, cung Mọc): bài không đọc nhà hay cung Mọc, và không đọc cung Mặt Trời khi nó có thể sai.
 - US-07 AC14: không khẳng định chắc; bài trung tính không nêu cung.
-- Còn lại: web chưa đọc `fallback_reason` để hiện riêng; câu Plan chờ duyệt copy; bài đọc của planner (`readings`) có đường fallback riêng, không đổi ở đây.
+- Còn lại: web đã đọc `fallback_reason` ở `NoteDetailPage.tsx` nhưng chỉ hiện khi câu được duyệt (đang chờ duyệt, cờ `approved` ở web `false`); câu Plan chờ duyệt copy; bài đọc của planner (`readings`) có đường fallback riêng, không đổi ở đây.
