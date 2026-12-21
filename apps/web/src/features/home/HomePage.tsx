@@ -73,6 +73,7 @@ import { NightNudgeNotice, WeekRecapNotice } from "./HomeRituals";
 import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
+import { HomeAnglesSlot, HomePackSlot } from "./homeSlots";
 import { MoneyLensPanel } from "./money/MoneyLensPanel";
 import { useMoneyLens } from "./money/useMoneyLens";
 import { SITUATION_CHIP_ON } from "./situation/flag";
@@ -518,6 +519,9 @@ export function HomePage() {
         </p>
       ) : null}
 
+      {/* US-27: places other lines fill (empty until they do), see homeSlots.tsx. */}
+      <HomePackSlot noteDate={note.note_date} />
+
       {activeReading ? (
         <HomeDailySignal
           activeReading={activeReading}
@@ -573,6 +577,8 @@ export function HomePage() {
           </article>
         </section>
       )}
+
+      <HomeAnglesSlot noteDate={note.note_date} />
 
       {/* #706: "Mình đang…" stays off until the owner approves its notice and copy (AC2). */}
       {SITUATION_CHIP_ON ? <SituationChip dayNumber={dayNumberOf(note.note_date)} /> : null}
