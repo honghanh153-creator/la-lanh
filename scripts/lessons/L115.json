@@ -1,0 +1,20 @@
+{
+ "id": "L115",
+ "title": "Một việc nhỏ hay câu lighter không mang hạn do app chọn (\"trong hôm nay\", \"trước tối nay\", \"ngay bây giờ\"…); câu mới có cụm hạn làm test đỏ ngay khi vào registry, kể cả khi còn pending",
+ "from": "Đo người giả S1 (20.12.2026, L4): 61/688 người bị gắn cờ \"bị ép\" (8,9%, ngưỡng 3%); sáu câu đã duyệt ở tuần 1 có chữ chỉ hạn. Gốc: lô duyệt câu chữ không có kiểm tra cụm hạn của rubric app-judge-v7",
+ "who": "claude",
+ "due": "2026-12-22",
+ "status": "open",
+ "test": {
+  "file": "apps/api/tests/content/test_no_app_chosen_deadline.py",
+  "name": "test_no_action_or_lighter_sentence_sets_a_deadline"
+ },
+ "caller": {
+  "file": "apps/api/tests/content/test_no_app_chosen_deadline.py",
+  "contains": "def deadline_in("
+ },
+ "progress": {
+  "done": "PR sửa 14 câu action/lighter có cụm hạn (6 câu L4 chỉ ra + 8 câu cùng cụm) và thêm test đọc mọi câu daily.action.*, daily.bundle.*.action, lighter.* trong registry. Test đỏ trên collab/integration f8946323 (14 câu), xanh sau sửa.",
+  "remaining": "Đóng bài học chỉ sau khi PR merge vào collab/integration, Codex duyệt 14 câu, và L4 đo lại cờ bị ép ở lượt S2."
+ }
+}

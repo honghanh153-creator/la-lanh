@@ -13,7 +13,7 @@
   {
    "id": "rewrite.headline.automatic-caretaking.01.roast",
    "category": "reading",
-   "text": "Lịch kín mít rồi mà vẫn nhận thêm một vụ giúp người khác.",
+   "text": "Lịch đã kín mà bạn vẫn nhận thêm một việc giúp người khác.",
    "status": "pending"
   },
   {
@@ -28,7 +28,7 @@
   {
    "id": "rewrite.headline.automatic-caretaking.02.roast",
    "category": "reading",
-   "text": "Việc người ta thì làm ngay, việc của mình thì để sau.",
+   "text": "Giúp người ta thì nhanh, việc của mình thì để sau.",
    "status": "pending"
   },
   {
@@ -43,7 +43,7 @@
   {
    "id": "rewrite.headline.decision-fatigue.01.roast",
    "category": "reading",
-   "text": "Đi tìm đáp án hoàn hảo mà chưa chốt được cái nào.",
+   "text": "Muốn chọn cho thật đúng, bạn mất cả buổi mà chưa chốt.",
    "status": "pending"
   },
   {
@@ -58,7 +58,7 @@
   {
    "id": "rewrite.headline.decision-fatigue.02.roast",
    "category": "reading",
-   "text": "Danh sách lựa chọn dài như thực đơn trà sữa, chưa gạch nổi món nào.",
+   "text": "Danh sách lựa chọn vẫn dài, bạn chưa gạch được cái nào.",
    "status": "pending"
   },
   {
@@ -73,7 +73,7 @@
   {
    "id": "rewrite.headline.name-the-need.01.roast",
    "category": "reading",
-   "text": "Bạn kể khổ rồi, còn cần giúp gì thì vẫn bí mật.",
+   "text": "Bạn kể khó khăn rồi, còn cần giúp gì thì chưa nói.",
    "status": "pending"
   },
   {
@@ -499,11 +499,8 @@
   {
    "id": "daily.action.capacity-before-agreement.08",
    "category": "reading",
-   "text": "Nói: Để mình xem lịch rồi báo bạn trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "ad23a276cdda2d45a04fb2b836021971d695b33a0f8931cb73fc2555614a7323"
+   "text": "Nói: Để mình xem lịch rồi báo bạn.",
+   "status": "pending"
   },
   {
    "id": "daily.action.capacity-before-agreement.09",
@@ -562,7 +559,7 @@
   {
    "id": "daily.action.capacity-before-agreement.17",
    "category": "reading",
-   "text": "Kiểm tra lịch trước khi trả lời lời nhờ nào trong hôm nay.",
+   "text": "Kiểm tra lịch trước khi trả lời lời nhờ nào.",
    "status": "pending"
   },
   {
@@ -676,11 +673,8 @@
   {
    "id": "daily.action.changed-plan.09",
    "category": "reading",
-   "text": "Xin người kia báo giờ hẹn mới trước tối nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "379de801114ed6f7778db0066f3cdca80415f09f2e6bcfcc30bb4a79f08bade6"
+   "text": "Xin người kia báo giờ hẹn mới.",
+   "status": "pending"
   },
   {
    "id": "daily.action.changed-plan.10",
@@ -805,11 +799,8 @@
   {
    "id": "daily.action.comparison-loop.03",
    "category": "reading",
-   "text": "Ghi một bước tiến nhỏ của mình trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "79455a1573478bdb17d90ba2aa55ee075546568f3aa4f7ccba685ad28ef961a1"
+   "text": "Ghi một bước tiến nhỏ của mình.",
+   "status": "pending"
   },
   {
    "id": "daily.action.comparison-loop.04",
@@ -892,7 +883,7 @@
   {
    "id": "daily.action.comparison-loop.14",
    "category": "reading",
-   "text": "Chọn một bước tiếp theo của mình có thể làm trong hôm nay.",
+   "text": "Chọn một bước tiếp theo của mình mà bạn có thể làm.",
    "status": "pending"
   },
   {
@@ -1264,11 +1255,8 @@
   {
    "id": "daily.action.defend-old-choice.18",
    "category": "reading",
-   "text": "Chọn một phần nhỏ để thử cách khác trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "3f98e612c463d192a3adf30195aa86852d4858e98a16fd7bc7edaf303b6da934"
+   "text": "Chọn một phần nhỏ để thử cách khác.",
+   "status": "pending"
   },
   {
    "id": "daily.action.defend-old-choice.19",
@@ -1669,11 +1657,8 @@
   {
    "id": "daily.action.name-the-need.01",
    "category": "reading",
-   "text": "Nhắn nhờ giúp một việc cụ thể trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "e973e753c786b59b9005a0760fba4cff64e9be917d2fce7926b3a21b6bba5bbd"
+   "text": "Nhắn nhờ giúp một việc cụ thể.",
+   "status": "pending"
   },
   {
    "id": "daily.action.name-the-need.02",
@@ -1864,11 +1849,8 @@
   {
    "id": "daily.action.perfect-before-start.02",
    "category": "reading",
-   "text": "Đặt giờ gửi trong hôm nay và chỉ sửa lỗi chính tả trước giờ đó.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-14",
-   "digest": "e0ae8b84059cc4a0e3f4a15fe8495ace97f9fac9e9c3e2e36fa85997c7910d54"
+   "text": "Đặt giờ gửi và chỉ sửa lỗi chính tả cho tới giờ đó.",
+   "status": "pending"
   },
   {
    "id": "daily.action.perfect-before-start.03",
@@ -3013,11 +2995,8 @@
   {
    "id": "daily.bundle.comparison-loop.11.action",
    "category": "reading",
-   "text": "Chọn một bài học của mình để làm xong trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-11-16",
-   "digest": "0fc03a696b3358d0670556cc2085e40de4536c5f25a573f9f1d583dd693a64e2"
+   "text": "Chọn một bài học của mình để làm xong.",
+   "status": "pending"
   },
   {
    "id": "daily.bundle.comparison-loop.11.headline",
@@ -10027,11 +10006,8 @@
   {
    "id": "daily.bundle.too-many-open-loops.05.action",
    "category": "reading",
-   "text": "Chọn một tờ khai, điền xong và mang đi nộp trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-05",
-   "digest": "d5504e73d5fd4f382a25c60e063c067eeeae2189dca7baf6f9898257d461d4ac"
+   "text": "Chọn một tờ khai, điền xong và mang đi nộp.",
+   "status": "pending"
   },
   {
    "id": "daily.bundle.too-many-open-loops.05.headline",
@@ -11122,11 +11098,8 @@
   {
    "id": "daily.bundle.perfect-before-start.11.action",
    "category": "reading",
-   "text": "Gửi tin nhắn xin đổi ca cho quản lý trước giờ nghỉ trưa.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-08",
-   "digest": "6634a149e818ceed72f4118a52e3a9afc41705d9a17d413be1667db43d067121"
+   "text": "Gửi tin nhắn xin đổi ca cho quản lý.",
+   "status": "pending"
   },
   {
    "id": "daily.bundle.perfect-before-start.11.headline",
@@ -11532,6 +11505,18 @@
    "approver": "owner",
    "date": "2026-11-19",
    "digest": "d68b618bc9b4151e4a143268c9991b6f46c3cf83ef6163951690a0bcbf09a7f3"
+  },
+  {
+   "id": "privacy.situation-chip-device-memory",
+   "category": "privacy",
+   "text": "Lá nhớ lựa chọn trong mục Mình đang… ngay trên máy này, để lần sau bạn không phải chọn lại. Lựa chọn đó không gửi đi đâu. Bạn bấm Bỏ chọn là xoá ngay; xoá lịch sử, xoá hồ sơ hay đăng xuất cũng xoá nó.",
+   "status": "pending"
+  },
+  {
+   "id": "privacy.situation-chip-notice",
+   "category": "privacy",
+   "text": "Lá nhớ lựa chọn này trên máy bạn. Bấm Bỏ chọn là xoá.",
+   "status": "pending"
   },
   {
    "id": "lighter.action.01",
@@ -12628,7 +12613,7 @@
   {
    "id": "lighter.issue.too-many-open-loops.01",
    "category": "reading",
-   "text": "Gấp máy lại, ngồi yên hai phút, chưa cần đụng tới việc nào.",
+   "text": "Đặt điện thoại xuống, ngồi yên hai phút, chưa cần đụng tới việc nào.",
    "status": "pending"
   },
   {
@@ -12751,7 +12736,7 @@
   {
    "id": "lighter.issue.avoid-small-conflict.01",
    "category": "reading",
-   "text": "Chuyện đang ngại cứ để đó, đi bộ một vòng cho đỡ căng.",
+   "text": "Đứng dậy đi bộ một vòng cho đỡ căng, chưa cần làm gì thêm lúc này.",
    "status": "pending"
   },
   {
@@ -12811,7 +12796,7 @@
   {
    "id": "lighter.issue.quick-reply.02",
    "category": "reading",
-   "text": "Đứng dậy uống một cốc nước, tin đó vẫn còn ở đó.",
+   "text": "Đứng dậy uống một cốc nước rồi mới xem tin mới.",
    "status": "pending"
   },
   {
@@ -12832,13 +12817,13 @@
   {
    "id": "lighter.issue.specific-feedback.01",
    "category": "reading",
-   "text": "Đọc xong lời góp ý thì duỗi vai một phút, chưa cần sửa gì ngay.",
+   "text": "Ngồi thẳng lưng, thở chậm ba lần, chưa cần sửa gì ngay.",
    "status": "pending"
   },
   {
    "id": "lighter.issue.specific-feedback.02",
    "category": "reading",
-   "text": "Tắt máy năm phút rồi mới xem lại lời góp ý.",
+   "text": "Nghỉ năm phút rồi mới đọc lại lời góp ý.",
    "status": "pending"
   },
   {
@@ -15772,11 +15757,8 @@
   {
    "id": "lighter.clear.automatic-caretaking.01",
    "category": "reading",
-   "text": "Ghi ra một việc của chính bạn cần xong trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-04",
-   "digest": "e4f7869b76d5e77dd4ac4f6bff5618f9da6902b7a9e86ca817ba66d862685113"
+   "text": "Ghi ra một việc nhỏ của riêng bạn.",
+   "status": "pending"
   },
   {
    "id": "lighter.clear.decision-fatigue.01",
@@ -15811,7 +15793,7 @@
   {
    "id": "lighter.clear.defend-old-choice.01",
    "category": "reading",
-   "text": "Viết ra một kết quả mới bạn cần kiểm tra lại trong hôm nay.",
+   "text": "Viết ra một kết quả mới để kiểm tra lại.",
    "status": "pending"
   },
   {
@@ -15952,7 +15934,7 @@
   {
    "id": "web.chip.situation.in_school",
    "category": "reading",
-   "text": "Đang đi học",
+   "text": "Đang là học sinh, sinh viên",
    "status": "pending"
   },
   {
@@ -15967,7 +15949,7 @@
   {
    "id": "lighter.alone.missing-context.01",
    "category": "reading",
-   "text": "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn, giữ cho riêng mình.",
+   "text": "Ghi ra giấy một chỗ bạn chưa hiểu trong tin nhắn.",
    "status": "pending"
   },
   {
@@ -16000,11 +15982,8 @@
   {
    "id": "lighter.alone.automatic-caretaking.01",
    "category": "reading",
-   "text": "Ghi ra giấy phần việc bạn còn đủ sức giúp trong hôm nay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-06",
-   "digest": "284a5c83aee9a0908b5fac58459ba4324fc339f5fd9880ac2015d2c6c6c76359"
+   "text": "Ghi ra giấy phần việc bạn còn đủ sức giúp.",
+   "status": "pending"
   },
   {
    "id": "lighter.alone.decision-fatigue.01",
@@ -16036,13 +16015,13 @@
   {
    "id": "lighter.alone.avoid-small-conflict.01",
    "category": "reading",
-   "text": "Viết ra giấy phần việc bạn không nhận được, giữ cho riêng mình.",
+   "text": "Viết ra giấy một việc bạn chưa muốn nhận thêm.",
    "status": "pending"
   },
   {
    "id": "lighter.alone.defend-old-choice.01",
    "category": "reading",
-   "text": "Ghi ra giấy kết quả cách cũ đang cho bạn trong tuần này.",
+   "text": "Ghi ra giấy một điều cách làm cũ đã giúp bạn trong tuần này.",
    "status": "pending"
   },
   {
@@ -16075,7 +16054,7 @@
   {
    "id": "lighter.alone.specific-feedback.01",
    "category": "reading",
-   "text": "Chọn một đoạn trong bản nháp mà bạn thấy chưa ổn nhất rồi đánh dấu lại.",
+   "text": "Chọn một đoạn trong bản nháp bạn còn phân vân nhất rồi đánh dấu lại.",
    "status": "pending"
   },
   {
@@ -16234,7 +16213,7 @@
   {
    "id": "daily.bundle.perfect-before-start.14.headline",
    "category": "reading",
-   "text": "Khi bản nháp bài nhóm đủ ý mà chưa gửi.",
+   "text": "Khi bạn chưa gửi bản nháp bài nhóm đã đủ ý.",
    "status": "pending"
   },
   {
@@ -16486,7 +16465,7 @@
   {
    "id": "situation.sun.aries.comparison-loop",
    "category": "reading",
-   "text": "Bạn dễ muốn về nhất nên hay so mình với người đi nhanh hơn.",
+   "text": "Bạn dễ thấy mình chậm khi bạn bè hay đồng nghiệp xong việc trước.",
    "status": "pending"
   },
   {
@@ -16579,7 +16558,7 @@
   {
    "id": "situation.sun.scorpio.defend-old-choice",
    "category": "reading",
-   "text": "Bạn dễ giữ chặt điều mình đã quyết, khó đổi dù có thông tin mới.",
+   "text": "Bạn dễ giữ nguyên kế hoạch đã chọn dù nghe cách khác hợp lý hơn.",
    "status": "pending"
   },
   {
@@ -16804,19 +16783,19 @@
   {
    "id": "daily.bundle.changed-plan.14.headline",
    "category": "reading",
-   "text": "Khi lịch ca tuần sau xoay sang ca đêm.",
+   "text": "Khi bạn chuyển sang làm ca đêm.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.changed-plan.14.scene",
    "category": "reading",
-   "text": "Khi lịch ca tuần sau xoay sang ca đêm, bạn chưa biết giờ ngủ và giờ ăn sẽ xếp ở đâu.",
+   "text": "Khi bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.changed-plan.14.action",
    "category": "reading",
-   "text": "Ghi giờ ca mới vào lịch, rồi xếp một khung giờ ngủ quanh nó.",
+   "text": "Ghi giờ ca mới vào lịch, rồi chọn một khoảng thời gian để ngủ trước hoặc sau ca.",
    "status": "pending"
   },
   {
@@ -16840,31 +16819,31 @@
   {
    "id": "daily.bundle.changed-plan.15.action",
    "category": "reading",
-   "text": "Kiểm tra giờ bạn thật sự rảnh sau ca rồi nhắn bạn bè giờ bạn tới dự kiến.",
+   "text": "Kiểm tra giờ bạn rảnh sau ca, rồi nhắn bạn bè giờ bạn có thể tới.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.decision-fatigue.14.headline",
    "category": "reading",
-   "text": "Khi vừa hết ca đêm, chọn gì cũng thấy nặng.",
+   "text": "Khi bạn hết ca đêm và khó chọn món ăn.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.decision-fatigue.14.scene",
    "category": "reading",
-   "text": "Khi vừa hết ca đêm, bạn đứng trước tủ lạnh mà chưa chọn được nên ăn hay ngủ trước.",
+   "text": "Khi bạn vừa hết ca đêm, bạn đứng trước tủ lạnh mà chưa chọn được món nào.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.decision-fatigue.14.action",
    "category": "reading",
-   "text": "Chọn một món có sẵn, ăn xong rồi mới quyết có ngủ ngay hay không.",
+   "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.too-many-open-loops.13.headline",
    "category": "reading",
-   "text": "Khi nghỉ giữa ca, việc dở trong đầu còn nhiều.",
+   "text": "Khi nghỉ giữa ca, bạn vẫn nghĩ tới nhiều việc dở.",
    "status": "pending"
   },
   {
@@ -16888,7 +16867,7 @@
   {
    "id": "daily.bundle.too-many-open-loops.14.headline",
    "category": "reading",
-   "text": "Khi bài tập dở nhiều trước tuần thi.",
+   "text": "Khi gần tuần thi mà bạn còn nhiều bài chưa xong.",
    "status": "pending"
   },
   {
@@ -16921,13 +16900,13 @@
   {
    "id": "daily.bundle.capacity-before-agreement.15.scene",
    "category": "reading",
-   "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần, bạn muốn gật đầu dù lịch nghỉ của mình đã định.",
+   "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần, bạn muốn nhận lời dù ngày đó là ngày nghỉ của bạn.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.15.action",
    "category": "reading",
-   "text": "Kiểm tra lịch nghỉ của bạn rồi trả lời đồng nghiệp là bạn đổi được hay chưa.",
+   "text": "Kiểm tra lại lịch nghỉ của bạn, rồi nhắn đồng nghiệp rõ là bạn nhận đổi ca hay không.",
    "status": "pending"
   },
   {
@@ -16951,19 +16930,19 @@
   {
    "id": "daily.bundle.automatic-caretaking.13.action",
    "category": "reading",
-   "text": "Nói với người nhờ giờ bạn giúp được sau khi nghỉ, hoặc hẹn họ để hôm sau.",
+   "text": "Nói với người nhờ là bạn giúp được sau khi nghỉ, hoặc hỏi xem họ dời sang hôm sau được không.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.quick-reply.13.headline",
    "category": "reading",
-   "text": "Khi ngủ ngày dậy, tin nhắn nhóm chưa đọc hết.",
+   "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.quick-reply.13.scene",
    "category": "reading",
-   "text": "Khi ngủ ngày dậy, bạn thấy nhiều tin nhắn nhóm chưa đọc hết và muốn trả lời nhanh về giờ ca.",
+   "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
    "status": "pending"
   },
   {
@@ -18836,6 +18815,12 @@
    "status": "pending"
   },
   {
+   "id": "daily-note.fallback.no-window-stable-factor",
+   "category": "reading",
+   "text": "Hôm nay Lá chưa chọn được bài theo lá số của bạn, nên chọn một chủ đề khác để bạn đọc.",
+   "status": "pending"
+  },
+  {
    "id": "web.insights.precision-reason.not-exact",
    "category": "reading",
    "text": "Chưa có giờ sinh chính xác nên Lá chỉ đọc từ ngày sinh của bạn. Phần đọc chỉ là gợi ý, bạn tự thấy hợp hay không.",
@@ -18876,6 +18861,772 @@
    "approver": "codex",
    "date": "2026-12-19",
    "digest": "6d79358229669d3b3cfb5af08564979b88774811b180c1ac7f1c30c5fa0a3834"
+  },
+  {
+   "id": "web.lens-cards.heading",
+   "category": "reading",
+   "text": "Hôm nay bạn muốn đọc về gì?",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.rest",
+   "category": "reading",
+   "text": "Nghỉ",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.people",
+   "category": "reading",
+   "text": "Người",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.work",
+   "category": "reading",
+   "text": "Việc",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.note",
+   "category": "reading",
+   "text": "Bạn chọn góc, Lá không đoán tương lai.",
+   "status": "pending"
+  },
+  {
+   "id": "web.lens-cards.other",
+   "category": "reading",
+   "text": "Đang đọc theo một góc khác.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.sun.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để xem lại việc nào đang mang tên mình. Thử nhận một việc có tên mình trên đó.",
+   "status": "pending",
+   "digest": "2737e8a865065228bfe5f4cf5ae555a2db7e03630a605e6cdbe2bdf1cbc894fa"
+  },
+  {
+   "id": "week.transit.sun.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay muốn làm thêm để chứng tỏ mình. Thử giữ đúng phần việc đã nhận.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.sun.neutral",
+   "category": "reading",
+   "text": "Tuần này bạn vừa muốn nổi bật, vừa muốn yên. Thử chọn một việc cho mỗi ý.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.mercury.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để nói hoặc viết ra một điều còn để dở. Thử gửi đi một tin.",
+   "status": "pending",
+   "digest": "b4a490a2bc2b6004944074a66cc1fd5ed55770950ad26895c4f39a9e3c24492c"
+  },
+  {
+   "id": "week.transit.mercury.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay nghĩ nhiều hơn nói. Thử viết câu quan trọng ra trước.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.mercury.neutral",
+   "category": "reading",
+   "text": "Tuần này trong đầu bạn có hai cách nói. Thử viết cả hai rồi chọn một.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.venus.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để nhìn lại chuyện với người thân quen. Thử nói một lời cảm ơn rõ ràng.",
+   "status": "pending",
+   "digest": "5e9497665aa252c4c8cf3f7deb57244873b4ea430b58ce0179f8458d88fd2ee1"
+  },
+  {
+   "id": "week.transit.venus.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay chờ người ta tự hiểu mình quý họ. Thử nói thẳng điều đó ra.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.venus.neutral",
+   "category": "reading",
+   "text": "Tuần này bạn vừa muốn gần người ta, vừa muốn giữ khoảng cách. Thử chọn mức gần vừa ý.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.mars.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để bắt đầu một việc nhỏ. Thử làm một bước nhỏ.",
+   "status": "pending",
+   "digest": "74012579f714f73a2e036107b3be6fdb4cf7991eaa6e366f8fa97b29c8b615e0"
+  },
+  {
+   "id": "week.transit.mars.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay bực trước khi biết mình bực điều gì. Thử gọi tên điều đó trước khi nói.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.mars.neutral",
+   "category": "reading",
+   "text": "Tuần này bạn vừa muốn làm nhiều, vừa muốn nghỉ. Thử chọn một việc đáng bỏ sức.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.jupiter.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để nghĩ tới một việc mới muốn thử. Thử hỏi một người đã làm rồi.",
+   "status": "pending",
+   "digest": "eeaa20335339b696cdec000d2b148c123fe155505a18ee9155d59025b346c17e"
+  },
+  {
+   "id": "week.transit.jupiter.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay nhận nhiều hơn sức mình. Thử đếm lại thời gian trước khi nhận.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.jupiter.neutral",
+   "category": "reading",
+   "text": "Tuần này hợp để xem việc nào nên nhận, việc nào nên cân nhắc. Thử nhận từng việc một.",
+   "status": "pending",
+   "digest": "a9be963159144ca439ef3f8f479a86d15706c6fed9642368d732292ebbe18013"
+  },
+  {
+   "id": "week.transit.saturn.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để làm chắc từng bước. Thử giữ một thói quen nhỏ.",
+   "status": "pending",
+   "digest": "c73d082a4b4e48e5e5de146b182a2d21ba8d4a04343a31e3f1b1a940a36c4cc3"
+  },
+  {
+   "id": "week.transit.saturn.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay thấy mình gánh nhiều hơn người khác. Thử chia bớt một phần.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.saturn.neutral",
+   "category": "reading",
+   "text": "Tuần này hợp để xếp việc đều tay. Thử xếp một lúc nghỉ vào lịch.",
+   "status": "pending",
+   "digest": "d3233065200322ef39461e17e97274152737c21273ceeea6b1c6d130522dc382"
+  },
+  {
+   "id": "week.transit.uranus.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để làm một chuyện theo cách mới. Thử đổi đúng một điều nhỏ.",
+   "status": "pending",
+   "digest": "910b6e27ccd28902bfbf438de53990da5211d895e693fabb4213b1854d6bbc45"
+  },
+  {
+   "id": "week.transit.uranus.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay thấy bị bó và muốn đổi hết. Thử đổi một điều nhỏ trước.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.uranus.neutral",
+   "category": "reading",
+   "text": "Tuần này bạn vừa muốn giữ nếp cũ, vừa muốn đổi. Thử đổi một điều nhỏ để xem sao.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.neptune.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để mềm hơn với chính mình. Thử nghỉ một chút mà không tự trách.",
+   "status": "pending",
+   "digest": "ace91374bddeb74cd64fc6fbd0a269371c4fde0c52d1c55a3111043958153bfb"
+  },
+  {
+   "id": "week.transit.neptune.tense",
+   "category": "reading",
+   "text": "Tuần này điều bạn mong và điều thật hay lẫn vào nhau. Thử viết hai điều đó ra hai dòng.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.neptune.neutral",
+   "category": "reading",
+   "text": "Tuần này hợp để tách điều đã biết khỏi điều đoán. Thử viết ra điều đã biết.",
+   "status": "pending",
+   "digest": "ced76460fd82a24a647b7b6d2c36e547221b561cb839f1a25e4e1cfb0523c4c1"
+  },
+  {
+   "id": "week.transit.pluto.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để nhìn thẳng điều mình vẫn tránh. Thử gọi tên nó bằng một câu.",
+   "status": "pending",
+   "digest": "70453850f732769e49d9bbbf2c312b734a0ecc4c54b48804957834991e0fbac8"
+  },
+  {
+   "id": "week.transit.pluto.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay giữ chặt mọi thứ vì sợ mất quyền quyết định. Thử buông một điều nhỏ.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.pluto.neutral",
+   "category": "reading",
+   "text": "Tuần này bạn hay nghĩ lại một chuyện cũ. Thử viết một cách nhìn khác về nó.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.chiron.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để nhìn lại một chỗ còn nhạy, theo cách dịu hơn. Thử đối xử với nó dịu dàng.",
+   "status": "pending",
+   "digest": "f62105ee0be4d642695e7d2c65f9795af0d9c97cafb941df6efdc5a167bda923"
+  },
+  {
+   "id": "week.transit.chiron.tense",
+   "category": "reading",
+   "text": "Tuần này hợp để để ý chỗ nhạy cũ của mình. Thử tách chuyện cũ khỏi chuyện đang diễn ra.",
+   "status": "pending",
+   "digest": "c8ed397bee517103426f30dab23ffcb71daa16faa5c4bee7a995bb59e270bbab"
+  },
+  {
+   "id": "week.transit.chiron.neutral",
+   "category": "reading",
+   "text": "Tuần này bạn nhận ra một chỗ còn nhạy. Thử để ý, chưa cần sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.true_node.easy",
+   "category": "reading",
+   "text": "Tuần này hợp để thử một cách phản ứng mới. Thử dùng nó ở một chuyện nhỏ.",
+   "status": "pending",
+   "digest": "2d8594c75879e959e907003b9f7ca8b170cb123fbb82faa7aaf236c01737f2e4"
+  },
+  {
+   "id": "week.transit.true_node.tense",
+   "category": "reading",
+   "text": "Tuần này bạn hay ép mình tiến bộ thật nhanh. Thử giữ tốc độ vừa với mình.",
+   "status": "pending"
+  },
+  {
+   "id": "week.transit.true_node.neutral",
+   "category": "reading",
+   "text": "Tuần này bạn đứng giữa cách quen và cách mới, mỗi bên đều có lý. Thử chọn một chuyện nhỏ để thử.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.sun",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn muốn việc mình làm có ý nghĩa không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.moon",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn cần thấy an toàn trước khi mở lòng không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.mercury",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn muốn hiểu rõ rồi mới nói không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.venus",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn muốn biết mình được trân trọng ra sao không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.mars",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn muốn nói rõ điều mình muốn không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.jupiter",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn muốn thử một điều rộng hơn không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.saturn",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn cần một nền chắc để đi tiếp không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.uranus",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn muốn đổi cách làm mà vẫn tự quyết không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.neptune",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn cần khoảng mềm để tưởng tượng không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.pluto",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn muốn tự chủ lại không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.chiron",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn còn nhạy không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.natal.true_node",
+   "category": "reading",
+   "text": "Bạn tự xem điều này có liên quan tới chỗ bạn đang tập một cách phản ứng mới không.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.sun",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn muốn việc mình làm có ý nghĩa. Thử chọn một việc cho thấy phần đóng góp của mình.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.moon",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn cần thấy an toàn trước khi mở lòng. Thử viết một câu bắt đầu bằng “mình đang cần”.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.mercury",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn muốn hiểu rõ rồi mới nói. Thử viết câu quan trọng nhất trước, phần giải thích sau.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.venus",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn muốn biết mình được trân trọng ra sao. Thử nói thẳng điều đó thành một đề nghị.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.mars",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn muốn nói rõ điều mình muốn. Thử đặt một bước bắt đầu và một mức dừng cho mình.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.jupiter",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn muốn thử một điều rộng hơn. Thử ghi một việc muốn thử và một bằng chứng nhỏ cần có trước.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.saturn",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn cần một nền chắc để đi tiếp. Thử đặt một tiêu chuẩn đủ dùng và một chỗ dừng rõ.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.uranus",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn muốn đổi cách làm mà vẫn tự quyết. Thử đổi đúng một điều nhỏ.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.neptune",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn cần khoảng mềm để tưởng tượng. Thử tách điều đã biết, điều đoán và điều mong ra ba dòng.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.pluto",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn muốn tự chủ lại. Thử chọn một điều buông được mà không bỏ rơi chính mình.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.chiron",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn còn nhạy. Thử gọi đúng điều làm mình khó chịu trước khi nói với người khác.",
+   "status": "pending"
+  },
+  {
+   "id": "week.stable.true_node",
+   "category": "reading",
+   "text": "Cả tuần bạn thử để ý chỗ bạn đang tập một cách phản ứng mới. Thử một lựa chọn nhỏ mà còn quay lại được.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.mercury.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để nói hoặc viết ra một điều còn để dở. Thử gửi đi một tin.",
+   "status": "pending",
+   "digest": "ac4c9f4a7e35c17ed94fd374235b0856d69d25036a8262448979afe686eaf069"
+  },
+  {
+   "id": "week.sky.mercury.tense",
+   "category": "reading",
+   "text": "Cả tuần bạn hay nghĩ nhiều hơn nói. Thử viết câu quan trọng ra trước.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.mercury.neutral",
+   "category": "reading",
+   "text": "Cả tuần trong đầu bạn có hai cách nói. Thử viết cả hai rồi chọn một.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.venus.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để nhìn lại chuyện với người thân quen. Thử nói một lời cảm ơn rõ ràng.",
+   "status": "pending",
+   "digest": "ac2845a5635e972595759a95d58b5693ec7861efaba15e65583e10dc310b0ca8"
+  },
+  {
+   "id": "week.sky.venus.tense",
+   "category": "reading",
+   "text": "Cả tuần bạn hay chờ người ta tự hiểu mình. Thử nói thẳng một điều bạn muốn.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.venus.neutral",
+   "category": "reading",
+   "text": "Cả tuần bạn vừa muốn gần người ta, vừa muốn giữ khoảng cách. Thử chọn mức gần vừa ý.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.mars.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để bắt đầu một việc nhỏ. Thử làm một bước nhỏ.",
+   "status": "pending",
+   "digest": "7dd6504e9c15bbbf9667d81909d283428e7a0e8884ce6e327cc2fe693b50293c"
+  },
+  {
+   "id": "week.sky.mars.tense",
+   "category": "reading",
+   "text": "Cả tuần bạn hay bực nhanh hơn thường. Thử chọn một việc đáng bỏ sức và để các việc khác lại.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.mars.neutral",
+   "category": "reading",
+   "text": "Cả tuần bạn vừa muốn làm nhiều, vừa muốn nghỉ. Thử chọn việc trước khi bắt đầu.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.jupiter.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để nghĩ tới một việc mới muốn thử. Thử hỏi một người đã làm rồi.",
+   "status": "pending",
+   "digest": "873f3e57efbd925500a2144e48b768d53367066a264b9eefac57c0241f629168"
+  },
+  {
+   "id": "week.sky.jupiter.tense",
+   "category": "reading",
+   "text": "Cả tuần bạn hay nhận nhiều hơn sức mình. Thử đếm lại thời gian trước khi nhận thêm.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.jupiter.neutral",
+   "category": "reading",
+   "text": "Cả tuần hợp để xem việc nào nên nhận, việc nào nên cân nhắc. Thử nhận từng việc một.",
+   "status": "pending",
+   "digest": "e3a94177d8a137c6c8d55aca6eec7af6a6de9e9a6ec9a9850b1575b84926b24e"
+  },
+  {
+   "id": "week.sky.saturn.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để làm chắc từng bước. Thử giữ một thói quen nhỏ.",
+   "status": "pending",
+   "digest": "b124702f4e68af5afd3e41aa1d7b574f578df1e14f486fbbbd3933663ada3c04"
+  },
+  {
+   "id": "week.sky.saturn.tense",
+   "category": "reading",
+   "text": "Cả tuần bạn hay thấy mình gánh nhiều. Thử đặt một chỗ dừng rõ cho việc bạn thấy nặng nhất.",
+   "status": "pending",
+   "digest": "4950202947fe3cb7b176bcbc81b42d02735aac6fff76e8e61420572ec10bb46d"
+  },
+  {
+   "id": "week.sky.saturn.neutral",
+   "category": "reading",
+   "text": "Cả tuần hợp để xếp việc đều tay. Thử xếp một lúc nghỉ vào lịch.",
+   "status": "pending",
+   "digest": "76beea95902b7e8a1a32052f730b505da54d4443c184f97bf5e727c82b2ca8d3"
+  },
+  {
+   "id": "week.sky.uranus.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để làm một chuyện theo cách mới. Thử đổi đúng một điều nhỏ.",
+   "status": "pending",
+   "digest": "2a37b270788e62195e66007d2d80ad1eba797953fe892d71f8394a42e40d6662"
+  },
+  {
+   "id": "week.sky.uranus.tense",
+   "category": "reading",
+   "text": "Cả tuần bạn hay thấy bị bó và muốn đổi hết. Thử đổi một điều nhỏ trước.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.uranus.neutral",
+   "category": "reading",
+   "text": "Cả tuần bạn vừa muốn giữ nếp cũ, vừa muốn đổi. Thử đổi một điều nhỏ để xem sao.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.neptune.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để mềm hơn với chính mình. Thử nghỉ một chút mà không tự trách.",
+   "status": "pending",
+   "digest": "7060ff347ed441cfea5efa9a1e116988a3778aefb9359c69dd39e7369dbdb7aa"
+  },
+  {
+   "id": "week.sky.neptune.tense",
+   "category": "reading",
+   "text": "Cả tuần điều bạn mong và điều thật hay lẫn vào nhau. Thử viết hai điều đó ra hai dòng.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.neptune.neutral",
+   "category": "reading",
+   "text": "Cả tuần hợp để tách điều đã biết khỏi điều đoán. Thử viết ra điều đã biết.",
+   "status": "pending",
+   "digest": "d3e8d75d6d4696a4a8aeeed3aad1aef6a3e06dac6f2b5dc7c41441e2c7d43b81"
+  },
+  {
+   "id": "week.sky.pluto.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để nhìn thẳng điều mình vẫn tránh. Thử gọi tên nó bằng một câu.",
+   "status": "pending",
+   "digest": "414210b6cbbf57f6e20dea6893743ac09d599ce964eb0251f113a1eb97820251"
+  },
+  {
+   "id": "week.sky.pluto.tense",
+   "category": "reading",
+   "text": "Cả tuần bạn hay giữ chặt mọi thứ vì sợ mất quyền quyết định. Thử buông một điều nhỏ.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.pluto.neutral",
+   "category": "reading",
+   "text": "Cả tuần bạn hay nghĩ lại một chuyện cũ. Thử viết một cách nhìn khác về nó.",
+   "status": "pending"
+  },
+  {
+   "id": "week.sky.chiron.easy",
+   "category": "reading",
+   "text": "Cả tuần hợp để nhìn lại một chỗ còn nhạy, theo cách dịu hơn. Thử đối xử với nó dịu dàng.",
+   "status": "pending",
+   "digest": "acae0a9afd30d134aba7b4427fd54b02a9a41b67a7ebbbc6145fc3b464697982"
+  },
+  {
+   "id": "week.sky.chiron.tense",
+   "category": "reading",
+   "text": "Cả tuần hợp để để ý chỗ nhạy cũ của mình. Thử tách chuyện cũ khỏi chuyện đang diễn ra.",
+   "status": "pending",
+   "digest": "0fa863a8d043f32f94ccae4096673294d5b6ab335c48de27d7af0b174e3701df"
+  },
+  {
+   "id": "week.sky.chiron.neutral",
+   "category": "reading",
+   "text": "Cả tuần bạn nhận ra một chỗ còn nhạy. Thử để ý, chưa cần sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "week.headline.easy.01",
+   "category": "reading",
+   "text": "Tuần này hợp làm từng việc một.",
+   "status": "pending"
+  },
+  {
+   "id": "week.headline.easy.02",
+   "category": "reading",
+   "text": "Tuần này hợp để làm từng bước nhỏ.",
+   "status": "pending",
+   "digest": "bf5ff82618a8673940dd51d99a0175bc8ba51a21825bb375a6e0330d65948252"
+  },
+  {
+   "id": "week.headline.easy.03",
+   "category": "reading",
+   "text": "Tuần này hợp để bắt đầu một việc nhỏ.",
+   "status": "pending",
+   "digest": "65e2b592f28444f5e4d890930e392a70021974f23df09aed3513de17987c0948"
+  },
+  {
+   "id": "week.headline.tense.01",
+   "category": "reading",
+   "text": "Tuần này hợp giữ sức và bớt nhận thêm.",
+   "status": "pending"
+  },
+  {
+   "id": "week.headline.tense.02",
+   "category": "reading",
+   "text": "Tuần này hợp để chọn trước việc cần làm.",
+   "status": "pending",
+   "digest": "a775cfdfa484392ab597307c96b3fc958cb63334172f10375ac548b18814065d"
+  },
+  {
+   "id": "week.headline.tense.03",
+   "category": "reading",
+   "text": "Tuần này hợp để chia nhỏ việc ra.",
+   "status": "pending",
+   "digest": "9f3aa3a9bd6ba15143af5641456d248b999bf2a92f27a4821c1dfd47afc46b44"
+  },
+  {
+   "id": "week.headline.steady.01",
+   "category": "reading",
+   "text": "Tuần này hợp làm theo cách mình vẫn quen.",
+   "status": "pending"
+  },
+  {
+   "id": "week.headline.steady.02",
+   "category": "reading",
+   "text": "Tuần này hợp giữ một việc đều đặn mỗi ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "week.headline.steady.03",
+   "category": "reading",
+   "text": "Tuần này hợp làm ít mà làm chắc.",
+   "status": "pending"
+  },
+  {
+   "id": "week.headline.mixed.01",
+   "category": "reading",
+   "text": "Tuần này có việc nên làm sớm, có việc nên để chậm.",
+   "status": "pending",
+   "digest": "a3e10b1ac68e8ee02a7b8e8bf10659acb7c8d8652cbc082359bc4ac8c8852f17"
+  },
+  {
+   "id": "week.headline.mixed.02",
+   "category": "reading",
+   "text": "Tuần này hai hướng cùng có lý, nên chọn từng bước.",
+   "status": "pending"
+  },
+  {
+   "id": "week.headline.mixed.03",
+   "category": "reading",
+   "text": "Tuần này không một chiều, nên đi từng ngày một.",
+   "status": "pending"
+  },
+  {
+   "id": "week.summary.exact",
+   "category": "reading",
+   "text": "Bản đọc này đủ thông tin để nói cả những điều đổi theo từng ngày trong tuần.",
+   "status": "pending"
+  },
+  {
+   "id": "week.summary.approx",
+   "category": "reading",
+   "text": "Bản đọc này chỉ nói những điều giữ nguyên cả tuần.",
+   "status": "pending"
+  },
+  {
+   "id": "week.summary.date_only",
+   "category": "reading",
+   "text": "Bản đọc này chỉ nói điều chung của cả tuần với bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.entry",
+   "category": "reading",
+   "text": "Xem cả tuần này",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.title",
+   "category": "reading",
+   "text": "Cả tuần này",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.label",
+   "category": "reading",
+   "text": "Tuần",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.back",
+   "category": "reading",
+   "text": "Về Note hôm nay",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.loading",
+   "category": "reading",
+   "text": "Lá đang mở bản tuần…",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.insufficient.title",
+   "category": "reading",
+   "text": "Tuần này chưa đủ để nói.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.insufficient.body",
+   "category": "reading",
+   "text": "Lá không nói điều chưa có căn cứ. Note hôm nay vẫn đọc được.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.error.title",
+   "category": "reading",
+   "text": "Chưa mở được bản tuần.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.error.body",
+   "category": "reading",
+   "text": "Note hôm nay vẫn đọc được.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.offline.title",
+   "category": "reading",
+   "text": "Chưa có mạng.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.offline.body",
+   "category": "reading",
+   "text": "Máy này chưa có bản tuần nào để mở.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.stored",
+   "category": "reading",
+   "text": "Bản đã mở trước đó trên máy này, chưa cập nhật.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.rollover.notice",
+   "category": "reading",
+   "text": "Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.rollover.action",
+   "category": "reading",
+   "text": "Xem tuần mới",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.precision.exact",
+   "category": "reading",
+   "text": "Đọc theo ngày, giờ và nơi sinh của bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.precision.approx",
+   "category": "reading",
+   "text": "Đọc theo ngày sinh và giờ sinh gần đúng. Phần cần giờ chính xác chưa nói chắc.",
+   "status": "pending"
+  },
+  {
+   "id": "web.week.precision.date_only",
+   "category": "reading",
+   "text": "Đọc theo ngày sinh. Chưa có giờ sinh nên phần cần giờ chưa nói.",
+   "status": "pending"
   }
  ]
 }

@@ -4,18 +4,20 @@ Trạng thái: **pending**, đã nhập vào `copy_registry.json` ở trạng th
 
 Vì sao có file này: chip hiện có 4 lựa chọn (tìm việc, vừa học vừa làm, tiền eo hẹp, áp lực gia đình). #706 nhắc "Mình đang đi học", nhưng không kho câu nào có nhóm này. Câu "Mình đang đi học" đã duyệt (`opener.v1.context.student.label`) thuộc tính năng khác (câu mở lời khi chưa có người để hỏi), không phải kho chuyện, nên không dùng lại. Cảnh viết theo tình huống ("Khi ..."), không đoán trường, điểm, học phí hay chuyện đã xảy ra. Không câu nào bắt buộc; "Bỏ chọn" là nút sẵn có của chip.
 
+**Viết lại 20.12 (một vòng):** Codex reject nhãn và hai tiêu đề trong lô 15.12 (#1200: nhãn "thiếu chủ thể", hai tiêu đề "gượng" / "chưa rõ ai chưa gửi"). Nhãn, hai tiêu đề được viết lại; cảnh và việc làm đã duyệt 15.12, giữ nguyên. Bản viết lại vẫn pending.
+
 Nhãn đề xuất cho lựa chọn mới (mã `in_school`):
 
 | ID | Nhãn |
 |---|---|
-| `web.chip.situation.in_school` | Đang đi học |
+| `web.chip.situation.in_school` | Đang là học sinh, sinh viên |
 
 Hai chuyện đề xuất (cùng dạng với 2 chuyện của mỗi lựa chọn khác):
 
 | ID bộ | Tình huống | Tiêu đề | Cảnh | Việc làm (nhóm hình) |
 |---|---|---|---|---|
-| `daily.bundle.too-many-open-loops.14` | bài dồn trước tuần thi | Khi bài tập dở nhiều trước tuần thi. | Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước. | Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau. (study_work) |
-| `daily.bundle.perfect-before-start.14` | bản nháp bài nhóm gần hạn | Khi bản nháp bài nhóm đủ ý mà chưa gửi. | Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày. | Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần. (connection) |
+| `daily.bundle.too-many-open-loops.14` | bài dồn trước tuần thi | Khi gần tuần thi mà bạn còn nhiều bài chưa xong. | Khi tuần thi tới gần, bạn mở vở thấy nhiều việc còn dở và chưa biết việc nào cần xong trước. | Chọn một bài gần hạn nộp nhất, làm 20 phút rồi để các bài còn lại sang sau. (study_work) |
+| `daily.bundle.perfect-before-start.14` | bản nháp bài nhóm gần hạn | Khi bạn chưa gửi bản nháp bài nhóm đã đủ ý. | Khi bản nháp bài nhóm đã đủ ý, bạn vẫn sửa thêm dù hạn gửi thầy cô chỉ còn hai ngày. | Gửi bản nháp hiện có cho một bạn trong nhóm và nhờ góp ý một phần. (connection) |
 
 ## Khi duyệt và nhập kho
 
