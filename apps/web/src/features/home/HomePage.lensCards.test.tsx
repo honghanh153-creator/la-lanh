@@ -1,0 +1,166 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as api from "../../shared/api/client";
+import { clearCachedDailyNote } from "../../shared/storage/noteCache";
+import { HomePage } from "./HomePage";
+import { lensBridge } from "./lensCards/lensBridge";
+
+// US-30 AC-LC-05 and AC-LC-06 on Trang chủ. The real flag is off and the copy is pending; this file
+// forces both on only here, to check what the cards change on the page, and off to check nothing does.
+const flag = vi.hoisted(() => ({ on: true }));
+vi.mock("./lensCards/flag", () => ({
+  get LENS_CARDS_ON() {
+    return flag.on;
+  },
+}));
+vi.mock("./lensCards/lensCardsCopy", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./lensCards/lensCardsCopy")>();
+  const approved = Object.fromEntries(
+    Object.entries(original.LENS_CARDS_COPY).map(([key, entry]) => [key, { ...entry, approved: true }]),
+  ) as unknown as typeof original.LENS_CARDS_COPY;
+  return { ...original, LENS_CARDS_COPY: approved };
+});
+
+vi.mock("../../shared/api/client", async (original) => {
+  const actual = await original<typeof import("../../shared/api/client")>();
+  const mocked = Object.fromEntries(
+    Object.entries(actual).map(([name, value]) => [name, typeof value === "function" && /^[a-z]/.test(name) ? vi.fn() : value]),
+  );
+  return { ...mocked, ApiProblem: actual.ApiProblem };
+});
+
+const noteId = "00000000-0000-4000-8000-000000000001";
+const BASE_ACTION = "Chọn một câu cần nói rõ hôm nay.";
+const REST_ACTION = "Gạch một việc chưa cần làm hôm nay.";
+const PEOPLE_ACTION = "Nhắn một người để hẹn lại lịch.";
+const ACTION_LABEL = "Việc có thể thử hôm nay";
+const NOTE_LINE = "Bạn chọn góc, Lá không đoán tương lai.";
+
+function reading(revision: string, hook: string, microAction: string, transit: string | null) {
+  return {
+    revision_id: `00000000-0000-4000-8000-0000000000${revision}`, source: "deterministic" as const, mode: "vibe_fallback" as const,
+    purpose: "daily_note" as const, tradition: "western" as const, precision: "unknown" as const,
+    sections: {
+      hook,
+      thesis: "Đây là một lớp đọc nhẹ từ ngày sinh.",
+      manifestation: "Ngoài đời có thể trông như một khoảng dừng trước khi trả lời.",
+      transit,
+      micro_action: microAction,
+    },
+    evidence: { title: "Căn cứ trong lá số", claims: ["Một dữ kiện đã duyệt"], framework_disclosure: "Chiêm tinh là một khung diễn giải." },
+    disclaimer: "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+    created_at: "2026-09-07T00:00:00Z",
+  };
+}
+
+const base = reading("10", "Chậm lại một nhịp.", BASE_ACTION, null);
+const projectionOf = (active: ReturnType<typeof reading>) => ({
+  scope_key: "a".repeat(64), active, available_update: null,
+  aura_transition: { profile_readiness: "vibe" as const, transition_id: null, acknowledged: false, unlock_layers: [] },
+});
+const note: api.DailyNote = {
+  id: noteId, note_date: "2026-09-07",
+  title: "Legacy title", body: "Legacy body", full_body: "Legacy full body",
+  context_label: "Legacy context", content_version: "legacy-v1", persona_mode: "vibe",
+  persona_label: "Mềm", persona_version: "v1", source_level: "date_only_sun",
+  astrology_source_version: "2.10.03", fallback_used: false, fallback_reason: null,
+  created_at: "2026-09-07T00:00:00Z", awakening: null, sky_chapter: null,
+  reading_projection: projectionOf(base),
+};
+
+function renderHome() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter><HomePage /></MemoryRouter></QueryClientProvider>);
+}
+
+const cards = () => screen.getByRole("group", { name: "Hôm nay bạn muốn đọc về gì?" });
+
+describe("US-30 cards on Trang chủ (AC-LC-05, 06)", () => {
+  beforeEach(() => {
+    flag.on = true;
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    clearCachedDailyNote();
+    vi.mocked(api.getDailyNote).mockResolvedValue(note);
+    vi.mocked(api.getCurrentMood).mockResolvedValue(null);
+    vi.mocked(api.getCurrentDailyExperiment).mockResolvedValue(null);
+    vi.mocked(api.listSavedNotes).mockResolvedValue([]);
+    vi.mocked(api.getBirthSupplement).mockRejectedValue(new Error("not found"));
+    vi.mocked(api.getMonthStatus).mockResolvedValue({ available: false, month: "2026-09", presets: [] });
+    vi.mocked(api.getResonanceStatus).mockResolvedValue({ consented: false, feedback_count: 0, last_choice: null });
+    vi.mocked(api.getContextualReading).mockImplementation((lens) => Promise.resolve(
+      lens === "self_care"
+        ? projectionOf(reading("11", "Hôm nay cho phép mình dừng.", REST_ACTION, "Mặt trăng đi chậm."))
+        : projectionOf(reading("12", "Một câu nói thẳng hơn.", PEOPLE_ACTION, lens === "relationships" ? "Sao Kim đi qua nhà bạn." : null)),
+    ));
+  });
+
+  afterEach(() => {
+    lensBridge.reset();
+    vi.restoreAllMocks();
+  });
+
+  it("the Nghỉ card hands out no small task, and another card brings it back (AC-LC-05)", async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    expect(screen.getByRole("complementary", { name: ACTION_LABEL })).toHaveTextContent(BASE_ACTION);
+
+    await user.click(within(cards()).getByRole("button", { name: "Nghỉ" }));
+    expect(await screen.findByRole("heading", { name: "Hôm nay cho phép mình dừng." })).toBeInTheDocument();
+    expect(api.getContextualReading).toHaveBeenCalledExactlyOnceWith("self_care");
+    expect(screen.queryByRole("complementary", { name: ACTION_LABEL })).not.toBeInTheDocument();
+    expect(screen.queryByText(REST_ACTION)).not.toBeInTheDocument();
+    expect(screen.queryByText("Thử một việc nhỏ")).not.toBeInTheDocument();
+    expect(within(cards()).getByRole("button", { name: "Nghỉ" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(within(cards()).getByRole("button", { name: "Người" }));
+    expect(await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: ACTION_LABEL })).toHaveTextContent(PEOPLE_ACTION);
+  });
+
+  it("with the flag off the page is unchanged: asking for the rest angle still shows its task (AC-LC-02)", async () => {
+    flag.on = false;
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    expect(screen.queryByRole("group", { name: "Hôm nay bạn muốn đọc về gì?" })).not.toBeInTheDocument();
+    await waitFor(() => expect(lensBridge.getState().ready).toBe(true));
+    lensBridge.request("self_care");
+    expect(await screen.findByRole("heading", { name: "Hôm nay cho phép mình dừng." })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: ACTION_LABEL })).toHaveTextContent(REST_ACTION);
+  });
+
+  it("the reason link follows the angle on screen and is absent without a reason fact (AC-LC-06)", async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    expect(screen.queryByRole("link", { name: "Vì sao hôm nay?" })).not.toBeInTheDocument();
+
+    await user.click(within(cards()).getByRole("button", { name: "Người" }));
+    await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." });
+    expect(screen.getByRole("link", { name: "Vì sao hôm nay?" }).getAttribute("href")).toMatch(/^\/note\/today\?context=relationships#/);
+
+    await user.click(within(cards()).getByRole("button", { name: "Nghỉ" }));
+    await screen.findByRole("heading", { name: "Hôm nay cho phép mình dừng." });
+    expect(screen.getByRole("link", { name: "Vì sao hôm nay?" }).getAttribute("href")).toMatch(/^\/note\/today\?context=self_care#/);
+
+    await user.click(within(cards()).getByRole("button", { name: "Việc" }));
+    await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." });
+    expect(screen.queryByRole("link", { name: "Vì sao hôm nay?" })).not.toBeInTheDocument();
+  });
+
+  it("the sentence 'Lá không đoán tương lai' shows in one place only (AC-LC-06)", async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    expect(screen.getAllByText(NOTE_LINE)).toHaveLength(1);
+    await user.click(within(cards()).getByRole("button", { name: "Người" }));
+    await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." });
+    expect(screen.getAllByText(NOTE_LINE)).toHaveLength(1);
+  });
+});

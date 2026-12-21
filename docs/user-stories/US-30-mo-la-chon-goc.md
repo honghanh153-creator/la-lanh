@@ -77,4 +77,8 @@ Không thêm trường dữ liệu cá nhân nào. Góc được chọn vốn đ
 
 ## Còn thiếu hôm nay
 
-Chưa có code, chưa có số đo thật, chưa duyệt chữ, chưa kiểm hai nhóm 360/390 px thật. AC-LC-01…12 đều chưa đạt.
+Cập nhật 21.12.2026 (Claude, L6, theo lệnh điều phối): ba lá đã gắn vào Trang chủ sau cờ tắt, chữ vẫn pending (PR #1336). Đã có test cho AC-LC-01…04, 07, 08, 10, 12 và e2e 360/390 px bằng bản dựng tạm bật cờ.
+
+- **AC-LC-05:** khi cờ bật và chữ đã duyệt, ở góc Nghỉ (`self_care`) Trang chủ không vẽ khung "Thử một việc nhỏ" (cũng không còn nút giữ việc và nút "chỉ muốn đọc" nằm trong khung đó); không thêm chữ nào. Cờ tắt thì không đổi gì. Chỉ áp dụng trên Trang chủ; trang đọc đầy đủ và thẻ chia sẻ của góc này chưa đổi.
+- **AC-LC-06:** "dòng lý do" của Trang chủ là liên kết "Vì sao hôm nay?" đã có. Nó đi theo góc đang hiện (`?context=<góc>`), chỉ hiện khi note của góc đó có phần sao đi qua, và không tính góc chiếu mới. Không thêm dòng chữ lý do mới trên Trang chủ. Câu "Bạn chọn góc, Lá không đoán tương lai." chỉ hiện một chỗ (dưới ba lá). Nếu chị muốn một dòng lý do viết riêng cho từng góc thì cần chữ mới chờ duyệt; việc đó chưa làm.
+- **Còn lại:** AC-LC-09 (chữ phóng 200%, trình đọc màn hình thật) và AC-LC-11 (đo người giả, L4) chưa đạt.

@@ -74,7 +74,9 @@ import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
 import { HomeAnglesSlot, HomePackSlot } from "./homeSlots";
+import { LENS_CARD_ANGLES } from "./lensCards/lensCardAngles";
 import { lensBridge } from "./lensCards/lensBridge";
+import { lensCardsOffered } from "./lensCards/offered";
 import { MoneyLensPanel } from "./money/MoneyLensPanel";
 import { useMoneyLens } from "./money/useMoneyLens";
 import { SITUATION_CHIP_ON } from "./situation/flag";
@@ -544,6 +546,8 @@ export function HomePage() {
         <HomeDailySignal
           activeReading={activeReading}
           actionView={actionView}
+          // US-30 AC-LC-05: on the "Nghỉ" angle, with the cards on offer, no small task is handed out.
+          hideAction={!moneyShown && lensCardsOffered() && context === LENS_CARD_ANGLES.rest}
           kept={shownExperiment ? (
             <ExperimentControls
               currentExperiment={dailyExperiment.experiment}
@@ -765,6 +769,7 @@ function HomeValueHero({ date, moon, whyPath, children }: { date?: string; moon?
 function HomeDailySignal({
   activeReading,
   actionView,
+  hideAction,
   kept,
   detailPath,
   decoration,
@@ -773,6 +778,8 @@ function HomeDailySignal({
 }: {
   activeReading: NonNullable<DailyNote["reading_projection"]>["active"];
   actionView: DailyActionChoice;
+  /** The "Nghỉ" card hands out no task: the action box is not drawn at all. */
+  hideAction: boolean;
   /** Keep / stop keeping / look back, when the action on screen can be kept. */
   kept: ReactNode;
   /** Absent on a money note: the full note page would show a different, plain note. */
@@ -789,7 +796,7 @@ function HomeDailySignal({
   const lighter = actionView.lighterShown ? actionView.alternative : null;
   // The alone action stands in for whichever of the two is on screen (#703).
   const alone = actionView.aloneShown ? actionView.aloneAction : null;
-  const action = alone?.action || lighter?.action || experiment?.action || activeReading.sections.micro_action;
+  const action = hideAction ? null : (alone?.action || lighter?.action || experiment?.action || activeReading.sections.micro_action);
 
   return (
     <section aria-label="Note hôm nay" className="home-daily-signal">
