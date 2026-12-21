@@ -65,7 +65,9 @@ const has = (p, name) => (p.labels ?? []).some(l => (l.name ?? l) === name);
 // incident issue ranks like a PR marked incident doing a P2 issue. An unread issue leaves the PR's own.
 export const fileRank = (p, items = new Map()) => {
   const joined = withItem(p.labels, items, workRef(p.body));
-  return urgent(joined) ? 4 : joined.includes('incident') ? 3 : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0;
+  // L125 (20.12.2026): a 7-week PR is also one whose item issue carries the plan label (`Việc: #N`); the
+  // lines pick their own items and never label their PRs. Same joined labels as `incident` above.
+  return urgent(joined) ? 4 : joined.includes('incident') ? 3 : joined.includes(label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0;
 };
 const fileOrder = (prs, items) => sortByPriority(prs).sort((a, b) => fileRank(b, items) - fileRank(a, items) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
 
@@ -122,6 +124,11 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   const last = state.last?.verdict;
   const pre = check ? null : preflightFailure(preflight, pr);
   if (pre) return out('claude-fix', `preflight: ${clean(pre.join('; '), 200)}`);
+  // L127 (#1287, 21.12.2026): a REQUEST_CHANGES at this head is a fix owed to the line even when no author check
+  // counts any more. The check only counts for the live base, so every merge into integration after the check
+  // made it stale, and the PR went to claude-check ("st: đang kiểm tra") for 80 minutes while the fix was owed.
+  // Checking the head again is pointless until the fix is pushed: a new head has no such verdict.
+  if (!check && last?.verdict === 'REQUEST_CHANGES' && last.sha === head) return out('claude-fix', 'REQUEST_CHANGES @ head (Author check cũ, base đã đổi)');
   if (!check) return out('claude-check', 'chưa có Author check có biên nhận @ head trên base hiện tại');
   // #254: preflight runs only before a check, so a PR checked before the size cap would reach
   // review or merge without it. The cap is applied here too, before review and merge routing.
@@ -288,10 +295,14 @@ export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new 
   // the labels of the item issue it does (`issues`, from issueFacts), as the plan does in workUnits.
   const items = itemLabels(issues);
   const urgentPr = t => { const p = byNumber.get(t.number); return urgentWith(p?.labels, items, t.item ?? workRef(p?.body)); };
+  // L125 (20.12.2026, R7): the 7-week lane is the PR's own label, the day's kept keys, or the plan label
+  // on its item issue (`Việc: #N`), the way workUnits reads it. Lines pick their own items, so their
+  // PRs are never in `kept`; before, they fell into the process lane behind every ops PR by area.
+  const planPr = t => { const p = byNumber.get(t.number); return withItem(p?.labels, items, t.item ?? workRef(p?.body)).includes(label7w); };
   const laneOf = new Map();
   for (const t of live) {
     const key = unitKey(t);
-    laneOf.set(t, incidentKeys.has(key) || urgentPr(t) ? 'incident' : kept.has(key) || labelled(t, label7w) || labelled(t, personaFixLabel) ? 'plan7w'
+    laneOf.set(t, incidentKeys.has(key) || urgentPr(t) ? 'incident' : kept.has(key) || planPr(t) || labelled(t, personaFixLabel) ? 'plan7w'
       : labelled(t, dailyLaneLabel) ? 'daily' : 'process');
   }
   const rank = t => areaOrder.indexOf(t.area);

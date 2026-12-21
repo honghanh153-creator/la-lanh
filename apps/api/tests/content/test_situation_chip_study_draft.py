@@ -146,7 +146,7 @@ def test_label_is_plain_nfc_with_its_digest() -> None:
     assert LABEL["id"] == "web.chip.situation.in_school"
     assert unicodedata.normalize("NFC", LABEL["text"]) == LABEL["text"]
     assert LABEL["digest"] == copy_digest(LABEL["text"])
-    assert LABEL["text"] == "Đang đi học"
+    assert LABEL["text"] == "Đang là học sinh, sinh viên"
     assert _guard_problems([LABEL["text"]]) == []
 
 

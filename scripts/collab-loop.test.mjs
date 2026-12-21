@@ -3646,3 +3646,61 @@ test('ANTI-C caller P1-B: the tick hands the dispatch step its closing window an
   assert.ok(seen.length === calls || seen.at(-1).late === true, JSON.stringify(seen.at(-1)));
   assert.deepEqual([opened.length, readClaim(403)], [1, null], 'no claim and no job after 23:35');
 });
+
+// L125 (20.12.2026, R7 + R17): the lanes ranked a 7-week PR by its own label or the day's plan only.
+// The lines pick their own items (`Việc: #N`, the item issue labelled `ke-hoach-7-tuan`), so their PRs
+// never got the label, fell into the process lane and queued behind every ops PR by area; PRs of the
+// 7-week plan were not synced or checked for two hours. Read through the real callers turnsFor and
+// laneWork. An incident still goes first, the order inside a lane is unchanged, and a PR that names
+// no item and has no label stays in the process lane (the machine does not guess from "Related:").
+test('L125: a PR whose item issue is labelled ke-hoach-7-tuan is in the 7-week lane before an ops PR; an incident still goes first; the order inside a lane is unchanged', () => {
+  const head = n => String(n).padStart(40, '0');
+  const lab = names => names.map(name => ({ name }));
+  const issue = (number, names) => ({ number, title: `việc ${number}`, labels: lab(names), body: '## Tiêu chí đạt\n- AC1 làm được\n' });
+  const mk = (number, title, names, { item, created }) => pr({ number, title, createdAt: created, headRefOid: head(number), labels: lab(names), comments: [],
+    files: [{ path: `scripts/only-${number}.mjs` }], body: item ? `${goodBody}\nViệc: #${item}` : goodBody });
+  const run = (open, issues) => {
+    const turns = turnsFor(open, { disputes: {}, preflight: {}, probes: new Map(), issues });
+    const lanes = laneWork({ live: turns.filter(t => t.turn !== 'hold'), prs: open, issues });
+    return { work: lanes.work.map(t => t.number), lane: lanes.work.map(lanes.lane) };
+  };
+  const issues = [issue(77, ['ke-hoach-7-tuan']), issue(88, [])];
+  const ops = mk(5, 'ops(collab): sửa nhỏ', ['area:ops'], { created: '2026-12-19T10:00:00Z' });
+  const plan = mk(6, 'feat(web): việc của kế hoạch', ['area:feature'], { item: 77, created: '2026-12-19T18:00:00Z' });
+  const first = run([ops, plan], issues);
+  assert.deepEqual(first.work, [6, 5], 'the 7-week PR is the front, the older ops PR waits');
+  assert.deepEqual(first.lane, ['plan7w', 'process']);
+  // The item issue was not read: only the PR's own labels count, as before.
+  assert.deepEqual(run([ops, plan], []).work, [5, 6]);
+  // An item issue without the plan label, and a PR with no item and no label, stay in the process lane by area.
+  assert.deepEqual(run([ops, mk(7, 'feat(web): x', ['area:feature'], { item: 88, created: '2026-12-19T18:00:00Z' })], issues).lane, ['process', 'process']);
+  assert.deepEqual(run([ops, mk(8, 'feat(web): y', ['area:feature'], { created: '2026-12-19T18:00:00Z' })], issues).work, [5, 8]);
+  // An incident goes before everything, a Daily PR after the plan, the process lane last.
+  const incident = mk(9, 'fix(ops): sự cố', ['area:ops', 'incident'], { created: '2026-12-20T09:00:00Z' });
+  const daily = mk(10, 'feat(daily): x', ['area:content', 'daily-lane'], { created: '2026-12-19T09:00:00Z' });
+  const all = run([ops, daily, plan, incident], issues);
+  assert.deepEqual(all.work, [9, 6, 10, 5]);
+  assert.deepEqual(all.lane, ['incident', 'plan7w', 'daily', 'process']);
+  // Inside the 7-week lane the old order stays: area, then oldest first.
+  const other = mk(11, 'ops(collab): việc kế hoạch', ['area:ops', 'ke-hoach-7-tuan'], { created: '2026-12-19T20:00:00Z' });
+  assert.deepEqual(run([plan, other], issues).work, [11, 6]);
+  // The file gate ranks the same way: the plan PR through its item issue is above a plain PR.
+  const items = new Map(issues.map(i => [i.number, i.labels.map(l => l.name)]));
+  assert.ok(fileRank(plan, items) > fileRank(ops, items), 'rank: plan item above a plain PR');
+  assert.ok(fileRank(incident, items) > fileRank(plan, items), 'rank: incident above plan');
+});
+
+test('L127: a REQUEST_CHANGES at the head is a fix owed to the line even after the base moved and the author check went stale', () => {
+  // #1287: Author check PASS for base X, then REQUEST_CHANGES for the same head, then other PRs merged (base is Y).
+  const stale = pr({ headRefOid: B, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE), requestChanges(B, BASE)] });
+  assert.equal(prTurn(stale).turn, 'claude-fix', 'the label must say "cần sửa", not "đang kiểm tra"');
+  assert.match(prTurn(stale).reason, /REQUEST_CHANGES/);
+  // The same PR with the base unchanged was already claude-fix.
+  assert.equal(prTurn(pr({ headRefOid: B, comments: [check(B), requestChanges(B)] })).turn, 'claude-fix');
+  // A fix (new head) has no verdict yet: it needs its own author check, as before.
+  assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE), requestChanges(B, BASE)] })).turn, 'claude-check');
+  // A stale check with no verdict at all still goes to claude-check; an APPROVE is not a fix.
+  assert.equal(prTurn(pr({ headRefOid: B, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE)] })).turn, 'claude-check');
+  // A REQUEST_CHANGES for an older head does not hold the new head in claude-fix.
+  assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [requestChanges(B, BASE)] })).turn, 'claude-check');
+});
