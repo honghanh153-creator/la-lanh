@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { deliverPendingAlerts } from './collab-heal.mjs';
+import { appendChannelLine, lineWatchCheck } from './collab-line-watch.mjs';
 import { clean, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -217,7 +218,8 @@ const osNotify = text => execFileSync('/usr/bin/osascript', ['-e', `display noti
 // S8 part 2 (retro 08.11, K35): every task shares one ops-alert issue, so it is resolved only when
 // a task whose alert reached GitHub has a new done beat AND no task is stale or has a queued alert
 // this tick. One task recovering while another still stalls keeps the issue open.
-export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify, resolve = () => {}, machine = machineCheck } = {}) {
+const isLineTask = task => /^(line|sua)-/.test(task);
+export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify, resolve = () => {}, machine = machineCheck, lines = lineWatchCheck, postChannel = appendChannelLine } = {}) {
   const beats = readBeats(nowMs);
   const stale = staleTasks(beats, nowMs);
   const stuck = markStuck(beats, nowMs);
@@ -235,27 +237,35 @@ export function watch({ nowMs = Date.now(), alert = () => {}, notify = osNotify,
   const reading = machine({ nowMs });
   const machineList = Array.isArray(reading) ? reading : reading.problems;
   const unreadable = new Set([...(Array.isArray(reading) ? [] : reading.unknown ?? []), ...(channel === null ? [coordinatorChannel.task] : [])]);
-  const problems = Object.fromEntries(machineList.map(p => [p.task, p]));
-  for (const p of Object.values(problems)) stale.push({ task: p.task, label: machineLabels[p.task], lastDoneAt: null, stuckSince: null, message: p.message });
-  const episode = task => (task === coordinatorChannel.task ? String(channel?.lastMs ?? 'none') : problems[task] ? problems[task].episode : machineLabels[task] ? 'none' : beats[task]?.doneAt ?? 'none');
+  // L121: lines that stopped between PRs and PRs left waiting for a fix. Same rule: a failed reading holds the alert.
+  let lineReading;
+  try { lineReading = lines({ nowMs }); } catch { lineReading = { problems: [], unknown: ['line-', 'sua-'] }; }
+  const lineList = Array.isArray(lineReading) ? lineReading : lineReading.problems;
+  const lineUnknown = Array.isArray(lineReading) ? [] : lineReading.unknown ?? [];
+  const problems = Object.fromEntries([...machineList, ...lineList].map(p => [p.task, p]));
+  for (const p of Object.values(problems)) stale.push({ task: p.task, label: machineLabels[p.task] ?? p.label, lastDoneAt: null, stuckSince: null, message: p.message, fix: p.fix });
+  const episode = task => (task === coordinatorChannel.task ? String(channel?.lastMs ?? 'none') : problems[task] ? problems[task].episode : machineLabels[task] || isLineTask(task) ? 'none' : beats[task]?.doneAt ?? 'none');
   const recovered = [];
   // A reading that failed is "unknown", not "recovered": the open alert and its marker stay as they are.
   const held = [];
   for (const task of Object.keys(sent)) {
-    if (unreadable.has(task) && !problems[task]) { held.push(task); continue; }
+    if ((unreadable.has(task) || lineUnknown.some(prefix => task.startsWith(prefix))) && !problems[task]) { held.push(task); continue; }
     if (sent[task]?.episode === episode(task)) continue;
     if (sent[task]?.alert) recovered.push(task);
     delete sent[task];
   }
   const alerted = [];
   for (const s of stale) {
-    const mark = sent[s.task] ?? { episode: episode(s.task), notify: false, alert: false };
-    if (mark.notify && mark.alert) continue;
+    const mark = sent[s.task] ?? { episode: episode(s.task), notify: isLineTask(s.task), alert: false };
     const text = s.message ?? describeStale(s);
+    // A line or a stalled fix is reported to the ops-alert issue and to the coordination channel (L121); the
+    // banner on the Mac is about stuck scheduled runs, so these two do not use it.
     const channels = {
-      notify: () => notify(text),
-      alert: () => alert(`${text}\n\n${machineFix[s.task] ?? (s.task === coordinatorChannel.task ? 'Cách xử lý: đầu điều phối (Codex hoặc Claude điều phối) ghi một dòng nhận việc vào kênh, hoặc phiên điều phối mới tiếp quản và ghi vào đó.' : 'Cách xử lý: mở Claude → Scheduled → mở tác vụ này, dừng hoặc duyệt lần chạy đang treo.')} Watchdog: scripts/collab-watchdog.mjs (tick 10 phút, không dùng AI).`),
+      ...(isLineTask(s.task) ? {} : { notify: () => notify(text) }),
+      alert: () => alert(`${text}\n\n${machineFix[s.task] ?? s.fix ?? (s.task === coordinatorChannel.task ? 'Cách xử lý: đầu điều phối (Codex hoặc Claude điều phối) ghi một dòng nhận việc vào kênh, hoặc phiên điều phối mới tiếp quản và ghi vào đó.' : 'Cách xử lý: mở Claude → Scheduled → mở tác vụ này, dừng hoặc duyệt lần chạy đang treo.')} Watchdog: scripts/collab-watchdog.mjs (tick 10 phút, không dùng AI).`),
+      ...(isLineTask(s.task) ? { channel: () => postChannel(text, nowMs) } : {}),
     };
+    if (Object.keys(channels).every(name => mark[name])) continue;
     for (const [name, send] of Object.entries(channels)) {
       if (mark[name]) continue;
       try { send(); mark[name] = true; } catch {}
