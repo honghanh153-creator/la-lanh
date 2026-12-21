@@ -10,6 +10,7 @@ from __future__ import annotations
 import inspect
 from datetime import date, timedelta
 from itertools import pairwise
+from typing import Any
 
 import pytest
 
@@ -100,3 +101,25 @@ def test_the_flag_is_part_of_the_reading_contract_and_off_by_default() -> None:
     assert "quiet_day" in ReadingContentProjection.model_fields
     assert ReadingContentProjection.model_fields["quiet_day"].default is None
     assert Settings().daily_quiet_days is False
+
+
+def _loose(**fields: Any) -> dict[str, Any]:
+    return fields
+
+
+def test_the_money_note_never_carries_the_quiet_day_flag() -> None:
+    """US-03 section 26 with section 25: the money note is a plain note of its own, never folded."""
+
+    from app.domains.readings.models import (
+        ReadingContentProjection,
+        ReadingProjection,
+        ReadingSectionsProjection,
+    )
+    from app.domains.readings.money_lens import overlay_money
+    from app.domains.readings.money_lens_copy import MoneyCopy
+
+    sections = ReadingSectionsProjection.model_construct(**_loose(micro_action="a"))
+    active = ReadingContentProjection.model_construct(**_loose(sections=sections, quiet_day=True))
+    projection = ReadingProjection.model_construct(**_loose(active=active, available_update=None))
+    copy = MoneyCopy(label="", note="n", light="l", action="a")
+    assert overlay_money(projection, copy).active.quiet_day is None
