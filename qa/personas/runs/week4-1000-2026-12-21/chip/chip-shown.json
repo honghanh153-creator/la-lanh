@@ -1,0 +1,992 @@
+{
+ "P016": [
+  "family_pressure.10",
+  "family_pressure.13",
+  "family_pressure.8"
+ ],
+ "P017": [
+  "family_pressure.14",
+  "family_pressure.9",
+  "family_pressure.8"
+ ],
+ "P018": [
+  "family_pressure.14",
+  "family_pressure.3",
+  "family_pressure.6"
+ ],
+ "P019": [
+  "family_pressure.2",
+  "family_pressure.10",
+  "family_pressure.13"
+ ],
+ "P020": [
+  "family_pressure.6",
+  "family_pressure.9",
+  "family_pressure.1"
+ ],
+ "P021": [
+  "family_pressure.8",
+  "family_pressure.13",
+  "family_pressure.14"
+ ],
+ "P022": [
+  "job_search.12",
+  "job_search.10",
+  "job_search.8"
+ ],
+ "P023": [
+  "job_search.12",
+  "job_search.11",
+  "job_search.6"
+ ],
+ "P024": [
+  "job_search.6",
+  "job_search.11",
+  "job_search.8"
+ ],
+ "P025": [
+  "job_search.11",
+  "job_search.5",
+  "job_search.12"
+ ],
+ "P026": [
+  "job_search.13",
+  "job_search.12",
+  "job_search.11"
+ ],
+ "P027": [
+  "job_search.12",
+  "job_search.10",
+  "job_search.11"
+ ],
+ "P028": [
+  "job_search.3",
+  "job_search.14",
+  "job_search.4"
+ ],
+ "P029": [
+  "job_search.11",
+  "job_search.4",
+  "job_search.8"
+ ],
+ "P038": [
+  "money_tight.2",
+  "money_tight.12",
+  "money_tight.6"
+ ],
+ "P039": [
+  "money_tight.3",
+  "money_tight.7",
+  "money_tight.14"
+ ],
+ "P040": [
+  "money_tight.7",
+  "money_tight.5",
+  "money_tight.2"
+ ],
+ "P041": [
+  "money_tight.6",
+  "money_tight.4",
+  "money_tight.3"
+ ],
+ "P042": [
+  "money_tight.1",
+  "money_tight.14",
+  "money_tight.13"
+ ],
+ "P043": [
+  "money_tight.7",
+  "money_tight.11",
+  "money_tight.8"
+ ],
+ "P044": [
+  "study_and_work.3",
+  "study_and_work.5",
+  "study_and_work.9"
+ ],
+ "P045": [
+  "study_and_work.2",
+  "study_and_work.11",
+  "study_and_work.8"
+ ],
+ "P046": [
+  "study_and_work.12",
+  "study_and_work.10",
+  "study_and_work.5"
+ ],
+ "P047": [
+  "study_and_work.6",
+  "study_and_work.14",
+  "study_and_work.10"
+ ],
+ "P048": [
+  "study_and_work.2",
+  "study_and_work.9",
+  "study_and_work.14"
+ ],
+ "P049": [
+  "study_and_work.6",
+  "study_and_work.9",
+  "study_and_work.5"
+ ],
+ "P050": [
+  "study_and_work.1",
+  "study_and_work.7",
+  "study_and_work.5"
+ ],
+ "P051": [
+  "study_and_work.14",
+  "study_and_work.12",
+  "study_and_work.2"
+ ],
+ "P104": [
+  "family_pressure.8",
+  "family_pressure.12",
+  "family_pressure.1"
+ ],
+ "P113": [
+  "money_tight.4",
+  "money_tight.13",
+  "money_tight.8"
+ ],
+ "P115": [
+  "job_search.11",
+  "job_search.8",
+  "job_search.12"
+ ],
+ "P117": [
+  "money_tight.5",
+  "money_tight.2",
+  "money_tight.12"
+ ],
+ "P119": [
+  "family_pressure.3",
+  "family_pressure.4",
+  "family_pressure.10"
+ ],
+ "P125": [
+  "money_tight.3",
+  "money_tight.6",
+  "money_tight.12"
+ ],
+ "P129": [
+  "job_search.14",
+  "job_search.7",
+  "job_search.1"
+ ],
+ "P131": [
+  "job_search.10",
+  "job_search.8",
+  "job_search.12"
+ ],
+ "P135": [
+  "job_search.9",
+  "job_search.5",
+  "job_search.12"
+ ],
+ "P149": [
+  "job_search.4",
+  "job_search.12",
+  "job_search.10"
+ ],
+ "P154": [
+  "money_tight.10",
+  "money_tight.12",
+  "money_tight.6"
+ ],
+ "P159": [
+  "job_search.11",
+  "job_search.12",
+  "job_search.2"
+ ],
+ "P163": [
+  "study_and_work.14",
+  "study_and_work.8",
+  "study_and_work.3"
+ ],
+ "P166": [
+  "study_and_work.2",
+  "study_and_work.7",
+  "study_and_work.14"
+ ],
+ "P168": [
+  "job_search.10",
+  "job_search.5",
+  "job_search.7"
+ ],
+ "P178": [
+  "study_and_work.7",
+  "study_and_work.1",
+  "study_and_work.9"
+ ],
+ "P181": [
+  "job_search.8",
+  "job_search.9",
+  "job_search.3"
+ ],
+ "P182": [
+  "job_search.3",
+  "job_search.5",
+  "job_search.2"
+ ],
+ "P183": [
+  "job_search.7",
+  "job_search.6",
+  "job_search.5"
+ ],
+ "P193": [
+  "study_and_work.4",
+  "study_and_work.10",
+  "study_and_work.7"
+ ],
+ "P199": [
+  "study_and_work.7",
+  "study_and_work.11",
+  "study_and_work.13"
+ ],
+ "P216": [
+  "job_search.14",
+  "job_search.9",
+  "job_search.8"
+ ],
+ "P223": [
+  "job_search.10",
+  "job_search.12",
+  "job_search.13"
+ ],
+ "P225": [
+  "money_tight.5",
+  "money_tight.14",
+  "money_tight.12"
+ ],
+ "P229": [
+  "job_search.11",
+  "job_search.5",
+  "job_search.7"
+ ],
+ "P231": [
+  "money_tight.14",
+  "money_tight.9",
+  "money_tight.1"
+ ],
+ "P235": [
+  "job_search.14",
+  "job_search.1",
+  "job_search.6"
+ ],
+ "P241": [
+  "job_search.6",
+  "job_search.11",
+  "job_search.2"
+ ],
+ "P245": [
+  "family_pressure.11",
+  "family_pressure.3",
+  "family_pressure.2"
+ ],
+ "P246": [
+  "family_pressure.9",
+  "family_pressure.8",
+  "family_pressure.7"
+ ],
+ "P250": [
+  "family_pressure.2",
+  "family_pressure.13",
+  "family_pressure.14"
+ ],
+ "P254": [
+  "money_tight.9",
+  "money_tight.7",
+  "money_tight.13"
+ ],
+ "P259": [
+  "money_tight.2",
+  "money_tight.7",
+  "money_tight.13"
+ ],
+ "P268": [
+  "study_and_work.3",
+  "study_and_work.8",
+  "study_and_work.6"
+ ],
+ "P273": [
+  "job_search.5",
+  "job_search.7",
+  "job_search.1"
+ ],
+ "P279": [
+  "job_search.5",
+  "job_search.14",
+  "job_search.2"
+ ],
+ "P288": [
+  "study_and_work.4",
+  "study_and_work.10",
+  "study_and_work.12"
+ ],
+ "P300": [
+  "job_search.3",
+  "job_search.11",
+  "job_search.5"
+ ],
+ "P304": [
+  "study_and_work.13",
+  "study_and_work.1",
+  "study_and_work.14"
+ ],
+ "P305": [
+  "study_and_work.4",
+  "study_and_work.7",
+  "study_and_work.3"
+ ],
+ "P308": [
+  "study_and_work.1",
+  "study_and_work.6",
+  "study_and_work.2"
+ ],
+ "P311": [
+  "money_tight.9",
+  "money_tight.11",
+  "money_tight.13"
+ ],
+ "P313": [
+  "study_and_work.5",
+  "study_and_work.9",
+  "study_and_work.12"
+ ],
+ "P314": [
+  "money_tight.4",
+  "money_tight.14",
+  "money_tight.7"
+ ],
+ "P319": [
+  "family_pressure.12",
+  "family_pressure.1",
+  "family_pressure.11"
+ ],
+ "P320": [
+  "family_pressure.8",
+  "family_pressure.1",
+  "family_pressure.9"
+ ],
+ "P323": [
+  "job_search.3",
+  "job_search.4",
+  "job_search.12"
+ ],
+ "P324": [
+  "study_and_work.14",
+  "study_and_work.8",
+  "study_and_work.12"
+ ],
+ "P338": [
+  "study_and_work.7",
+  "study_and_work.10",
+  "study_and_work.2"
+ ],
+ "P343": [
+  "money_tight.5",
+  "money_tight.13",
+  "money_tight.3"
+ ],
+ "P353": [
+  "family_pressure.12",
+  "family_pressure.13",
+  "family_pressure.7"
+ ],
+ "P359": [
+  "family_pressure.10",
+  "family_pressure.13",
+  "family_pressure.2"
+ ],
+ "P364": [
+  "study_and_work.14",
+  "study_and_work.9",
+  "study_and_work.12"
+ ],
+ "P366": [
+  "job_search.3",
+  "job_search.13",
+  "job_search.4"
+ ],
+ "P372": [
+  "job_search.8",
+  "job_search.5",
+  "job_search.12"
+ ],
+ "P377": [
+  "family_pressure.8",
+  "family_pressure.14",
+  "family_pressure.4"
+ ],
+ "P380": [
+  "job_search.9",
+  "job_search.11",
+  "job_search.12"
+ ],
+ "P387": [
+  "family_pressure.14",
+  "family_pressure.4",
+  "family_pressure.8"
+ ],
+ "P409": [
+  "money_tight.6",
+  "money_tight.8",
+  "money_tight.1"
+ ],
+ "P411": [
+  "family_pressure.14",
+  "family_pressure.1",
+  "family_pressure.4"
+ ],
+ "P415": [
+  "job_search.1",
+  "job_search.6",
+  "job_search.8"
+ ],
+ "P419": [
+  "family_pressure.10",
+  "family_pressure.1",
+  "family_pressure.4"
+ ],
+ "P421": [
+  "study_and_work.2",
+  "study_and_work.5",
+  "study_and_work.8"
+ ],
+ "P424": [
+  "job_search.1",
+  "job_search.2",
+  "job_search.5"
+ ],
+ "P426": [
+  "family_pressure.8",
+  "family_pressure.4",
+  "family_pressure.3"
+ ],
+ "P434": [
+  "study_and_work.10",
+  "study_and_work.9",
+  "study_and_work.4"
+ ],
+ "P437": [
+  "study_and_work.8",
+  "study_and_work.1",
+  "study_and_work.11"
+ ],
+ "P446": [
+  "money_tight.2",
+  "money_tight.14",
+  "money_tight.4"
+ ],
+ "P456": [
+  "money_tight.13",
+  "money_tight.5",
+  "money_tight.6"
+ ],
+ "P460": [
+  "job_search.2",
+  "job_search.5",
+  "job_search.6"
+ ],
+ "P467": [
+  "study_and_work.2",
+  "study_and_work.6",
+  "study_and_work.7"
+ ],
+ "P470": [
+  "money_tight.9",
+  "money_tight.5",
+  "money_tight.7"
+ ],
+ "P476": [
+  "study_and_work.8",
+  "study_and_work.12",
+  "study_and_work.13"
+ ],
+ "P478": [
+  "family_pressure.13",
+  "family_pressure.6",
+  "family_pressure.11"
+ ],
+ "P482": [
+  "job_search.14",
+  "job_search.12",
+  "job_search.6"
+ ],
+ "P485": [
+  "job_search.14",
+  "job_search.2",
+  "job_search.13"
+ ],
+ "P500": [
+  "money_tight.2",
+  "money_tight.10",
+  "money_tight.9"
+ ],
+ "P502": [
+  "money_tight.7",
+  "money_tight.12",
+  "money_tight.8"
+ ],
+ "P514": [
+  "money_tight.5",
+  "money_tight.8",
+  "money_tight.9"
+ ],
+ "P522": [
+  "study_and_work.14",
+  "study_and_work.8",
+  "study_and_work.11"
+ ],
+ "P527": [
+  "money_tight.4",
+  "money_tight.6",
+  "money_tight.14"
+ ],
+ "P529": [
+  "study_and_work.14",
+  "study_and_work.3",
+  "study_and_work.13"
+ ],
+ "P537": [
+  "study_and_work.12",
+  "study_and_work.1",
+  "study_and_work.4"
+ ],
+ "P538": [
+  "job_search.4",
+  "job_search.11",
+  "job_search.3"
+ ],
+ "P547": [
+  "job_search.5",
+  "job_search.12",
+  "job_search.10"
+ ],
+ "P548": [
+  "job_search.14",
+  "job_search.10",
+  "job_search.1"
+ ],
+ "P555": [
+  "money_tight.2",
+  "money_tight.5",
+  "money_tight.12"
+ ],
+ "P567": [
+  "study_and_work.14",
+  "study_and_work.13",
+  "study_and_work.11"
+ ],
+ "P568": [
+  "family_pressure.8",
+  "family_pressure.10",
+  "family_pressure.14"
+ ],
+ "P569": [
+  "job_search.11",
+  "job_search.1",
+  "job_search.5"
+ ],
+ "P574": [
+  "money_tight.1",
+  "money_tight.8",
+  "money_tight.10"
+ ],
+ "P578": [
+  "money_tight.8",
+  "money_tight.13",
+  "money_tight.6"
+ ],
+ "P581": [
+  "family_pressure.6",
+  "family_pressure.14",
+  "family_pressure.5"
+ ],
+ "P588": [
+  "family_pressure.4",
+  "family_pressure.11",
+  "family_pressure.13"
+ ],
+ "P592": [
+  "family_pressure.2",
+  "family_pressure.9",
+  "family_pressure.5"
+ ],
+ "P594": [
+  "study_and_work.14",
+  "study_and_work.11",
+  "study_and_work.7"
+ ],
+ "P596": [
+  "money_tight.14",
+  "money_tight.4",
+  "money_tight.1"
+ ],
+ "P600": [
+  "money_tight.1",
+  "money_tight.6",
+  "money_tight.12"
+ ],
+ "P603": [
+  "family_pressure.9",
+  "family_pressure.2",
+  "family_pressure.6"
+ ],
+ "P604": [
+  "study_and_work.9",
+  "study_and_work.11",
+  "study_and_work.7"
+ ],
+ "P611": [
+  "family_pressure.14",
+  "family_pressure.11",
+  "family_pressure.1"
+ ],
+ "P618": [
+  "job_search.13",
+  "job_search.8",
+  "job_search.7"
+ ],
+ "P622": [
+  "money_tight.10",
+  "money_tight.1",
+  "money_tight.11"
+ ],
+ "P626": [
+  "money_tight.8",
+  "money_tight.12",
+  "money_tight.2"
+ ],
+ "P627": [
+  "money_tight.8",
+  "money_tight.13",
+  "money_tight.3"
+ ],
+ "P639": [
+  "study_and_work.4",
+  "study_and_work.3",
+  "study_and_work.5"
+ ],
+ "P642": [
+  "job_search.13",
+  "job_search.10",
+  "job_search.14"
+ ],
+ "P648": [
+  "money_tight.10",
+  "money_tight.3",
+  "money_tight.7"
+ ],
+ "P653": [
+  "study_and_work.12",
+  "study_and_work.1",
+  "study_and_work.11"
+ ],
+ "P674": [
+  "job_search.4",
+  "job_search.11",
+  "job_search.3"
+ ],
+ "P675": [
+  "job_search.11",
+  "job_search.1",
+  "job_search.4"
+ ],
+ "P689": [
+  "study_and_work.7",
+  "study_and_work.5",
+  "study_and_work.11"
+ ],
+ "P691": [
+  "study_and_work.12",
+  "study_and_work.5",
+  "study_and_work.10"
+ ],
+ "P696": [
+  "money_tight.5",
+  "money_tight.7",
+  "money_tight.4"
+ ],
+ "P701": [
+  "family_pressure.1",
+  "family_pressure.4",
+  "family_pressure.5"
+ ],
+ "P706": [
+  "study_and_work.6",
+  "study_and_work.10",
+  "study_and_work.3"
+ ],
+ "P708": [
+  "family_pressure.9",
+  "family_pressure.2",
+  "family_pressure.6"
+ ],
+ "P709": [
+  "money_tight.2",
+  "money_tight.8",
+  "money_tight.6"
+ ],
+ "P716": [
+  "study_and_work.2",
+  "study_and_work.4",
+  "study_and_work.11"
+ ],
+ "P720": [
+  "family_pressure.4",
+  "family_pressure.11",
+  "family_pressure.13"
+ ],
+ "P726": [
+  "family_pressure.5",
+  "family_pressure.14",
+  "family_pressure.4"
+ ],
+ "P733": [
+  "study_and_work.8",
+  "study_and_work.10",
+  "study_and_work.1"
+ ],
+ "P736": [
+  "family_pressure.9",
+  "family_pressure.12",
+  "family_pressure.6"
+ ],
+ "P745": [
+  "job_search.5",
+  "job_search.6",
+  "job_search.9"
+ ],
+ "P762": [
+  "job_search.4",
+  "job_search.6",
+  "job_search.1"
+ ],
+ "P766": [
+  "study_and_work.7",
+  "study_and_work.1",
+  "study_and_work.5"
+ ],
+ "P767": [
+  "money_tight.12",
+  "money_tight.9",
+  "money_tight.13"
+ ],
+ "P771": [
+  "job_search.2",
+  "job_search.11",
+  "job_search.12"
+ ],
+ "P772": [
+  "study_and_work.1",
+  "study_and_work.4",
+  "study_and_work.9"
+ ],
+ "P773": [
+  "family_pressure.9",
+  "family_pressure.2",
+  "family_pressure.12"
+ ],
+ "P779": [
+  "job_search.5",
+  "job_search.3",
+  "job_search.7"
+ ],
+ "P790": [
+  "study_and_work.5",
+  "study_and_work.7",
+  "study_and_work.11"
+ ],
+ "P794": [
+  "study_and_work.2",
+  "study_and_work.5",
+  "study_and_work.9"
+ ],
+ "P795": [
+  "money_tight.2",
+  "money_tight.5",
+  "money_tight.11"
+ ],
+ "P796": [
+  "job_search.10",
+  "job_search.3",
+  "job_search.12"
+ ],
+ "P801": [
+  "job_search.12",
+  "job_search.11",
+  "job_search.13"
+ ],
+ "P807": [
+  "family_pressure.8",
+  "family_pressure.2",
+  "family_pressure.6"
+ ],
+ "P813": [
+  "job_search.14",
+  "job_search.12",
+  "job_search.13"
+ ],
+ "P816": [
+  "study_and_work.1",
+  "study_and_work.5",
+  "study_and_work.9"
+ ],
+ "P850": [
+  "study_and_work.2",
+  "study_and_work.12",
+  "study_and_work.6"
+ ],
+ "P853": [
+  "money_tight.9",
+  "money_tight.13",
+  "money_tight.4"
+ ],
+ "P857": [
+  "family_pressure.4",
+  "family_pressure.5",
+  "family_pressure.9"
+ ],
+ "P858": [
+  "family_pressure.7",
+  "family_pressure.8",
+  "family_pressure.3"
+ ],
+ "P860": [
+  "study_and_work.2",
+  "study_and_work.8",
+  "study_and_work.7"
+ ],
+ "P867": [
+  "study_and_work.3",
+  "study_and_work.1",
+  "study_and_work.13"
+ ],
+ "P876": [
+  "study_and_work.1",
+  "study_and_work.12",
+  "study_and_work.2"
+ ],
+ "P879": [
+  "family_pressure.12",
+  "family_pressure.3",
+  "family_pressure.7"
+ ],
+ "P880": [
+  "study_and_work.12",
+  "study_and_work.2",
+  "study_and_work.9"
+ ],
+ "P881": [
+  "job_search.2",
+  "job_search.6",
+  "job_search.10"
+ ],
+ "P888": [
+  "family_pressure.2",
+  "family_pressure.8",
+  "family_pressure.13"
+ ],
+ "P889": [
+  "family_pressure.2",
+  "family_pressure.7",
+  "family_pressure.3"
+ ],
+ "P892": [
+  "money_tight.2",
+  "money_tight.8",
+  "money_tight.13"
+ ],
+ "P905": [
+  "study_and_work.10",
+  "study_and_work.3",
+  "study_and_work.6"
+ ],
+ "P913": [
+  "money_tight.1",
+  "money_tight.14",
+  "money_tight.6"
+ ],
+ "P917": [
+  "job_search.12",
+  "job_search.10",
+  "job_search.13"
+ ],
+ "P925": [
+  "money_tight.3",
+  "money_tight.14",
+  "money_tight.13"
+ ],
+ "P928": [
+  "money_tight.12",
+  "money_tight.6",
+  "money_tight.7"
+ ],
+ "P931": [
+  "job_search.9",
+  "job_search.4",
+  "job_search.10"
+ ],
+ "P934": [
+  "study_and_work.6",
+  "study_and_work.9",
+  "study_and_work.11"
+ ],
+ "P937": [
+  "money_tight.9",
+  "money_tight.11",
+  "money_tight.12"
+ ],
+ "P942": [
+  "family_pressure.14",
+  "family_pressure.13",
+  "family_pressure.2"
+ ],
+ "P947": [
+  "study_and_work.3",
+  "study_and_work.12",
+  "study_and_work.13"
+ ],
+ "P956": [
+  "study_and_work.10",
+  "study_and_work.2",
+  "study_and_work.7"
+ ],
+ "P957": [
+  "study_and_work.13",
+  "study_and_work.6",
+  "study_and_work.11"
+ ],
+ "P958": [
+  "study_and_work.11",
+  "study_and_work.10",
+  "study_and_work.6"
+ ],
+ "P974": [
+  "money_tight.12",
+  "money_tight.7",
+  "money_tight.11"
+ ],
+ "P985": [
+  "family_pressure.6",
+  "family_pressure.4",
+  "family_pressure.9"
+ ],
+ "P988": [
+  "study_and_work.2",
+  "study_and_work.13",
+  "study_and_work.6"
+ ],
+ "P990": [
+  "money_tight.10",
+  "money_tight.13",
+  "money_tight.8"
+ ],
+ "P993": [
+  "study_and_work.14",
+  "study_and_work.7",
+  "study_and_work.6"
+ ]
+}

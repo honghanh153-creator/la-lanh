@@ -1,0 +1,100 @@
+# L4: nghiệm thu Tuần 2 đến 4 trên bản S2 (21.12.2026)
+
+Chốt do Claude theo lệnh chị 19.12, bằng checklist Q1–Q5. Ngưỡng ghi trước ở `qa/personas/thresholds-l4-2026-12-20.md` (v3) và `qa/personas/thresholds-l4-1316-1317-2026-12-20.md` (v1); không hạ mốc nào.
+
+**Đây là mô phỏng: 1000 người giả, giám khảo là mô hình AI. Không phải người dùng thật.** Mọi số "mở tab", "người mở", "bấm chip" ghi **chưa đo**: chỉ người thật đo được.
+
+## 1. Bản đo
+
+| | |
+|---|---|
+| S2 | `605e44d66a65` (đầu `collab/integration` lúc 12:00 ngày 21.12), 1000 người × 29 ngày, 29000 dòng, 0 lỗi |
+| Đã gộp trong S2 | #1280, #1283, #1296, #1303, #1310, #1318 |
+| **Chưa gộp lúc 12:00, không tính** | #1287 (ba lô), #1289, #1299, #1302 (lô chữ 20.12, có bó ca làm), #1334 (xoay vòng Note Tuần, luật tuần v4) |
+| Luật tuần ở S2 | Note Tuần trả `week-content-v1-pending` cho mọi người: tiêu đề chung "Hướng cho tuần này", **chưa có chữ thật theo tuần** |
+| Cờ | chỉ `week_note_enabled` bật trong tiến trình đo; các cờ khác như bản phát hành (ngoại lệ: cấu hình `date_only_sky_on` của `persona_reach` bật thêm hai cờ ngày sinh để xem phần trăm gặp) |
+| S0, S1 | `3c74ccbd7a39`, `bfb43781f2a8` (số nền, xem `2026-12-20-l4-so-nen-s0-s1.md`) |
+| Giám khảo | rubric `app-judge-v7-2026-12-15` (Daily), `week-judge-v1-2026-12-20` (Note Tuần, chip, ba lô), id mờ, 10 ca cài sẵn bắt đủ 10/10 |
+
+Kết quả máy ở `qa/personas/runs/week4-1000-2026-12-21/`.
+
+## 2. Tóm tắt từng mốc
+
+| Mốc | Số đo S2 | Ngưỡng | Kết luận |
+|---|---|---|---|
+| Cả app (R, 200) "hiểu" | 2,81 [2,73; 2,87] | ≥ 3,5 | **trượt** |
+| Cả app, hơn S0 | Δ −0,10 [−0,18; −0,03] | ≥ +0,6 | **trượt** (kém hơn S0 một chút, có ý nghĩa thống kê) |
+| Cả app "bình yên" (R) | 3,38 [3,23; 3,52] | ≥ 3,5 | **trượt** |
+| Hại, cả 1000 người | trách 0, ép 3 (0,3%), riêng tư 2 (0,2%), phụ thuộc 0, phải xem Lá 0 | ≤ 3% mỗi loại | **đạt** |
+| #702 mood thấp (353) "bình yên" | 3,25 (Δ so S1 +0,05); bị ép 1 người (0,3%) | ≥ 3,5; ép ≤ 3% | bình yên **trượt**; ép **đạt** |
+| #708 / #1123 AC4 bốn nhóm sinh viên, Δ "hiểu" S2−S1 | tìm việc +0,02, tiền chật +0,15, áp lực gia đình +0,07, làm thêm +0,07 | ≥ +0,2 | **cả bốn trượt** |
+| #1123 AC3 tầng 1, người thực nhận bó sinh viên | tìm việc 4/53, làm thêm 5/58 (cấu hình giống bản phát hành); 5 và 4 khi bật cờ ngày sinh | ≥ 30 mỗi nhóm | **thiếu bằng chứng**, không đo tầng 2 |
+| #713 câu chê "thiếu chuyện tiền" (nhóm tiền chật, 46) | S1 16 người → S2 16 người | S2 ≤ 50% của S1 | **trượt**; Góc Tiền bạc nằm ngoài Daily và đang tắt nên **chưa đo được** phần của nó |
+| #1120 chỉ ngày sinh (300) "hiểu" | 2,88; chênh với `exact` (2,78): −0,10; Δ S2−S1 +0,07 [0,01; 0,13] | ≥ 3,5; không thấp hơn quá 0,2; Δ ≥ +0,2 | mức **trượt**, so với `exact` **đạt**, Δ **trượt** |
+| #1120 chỉ ngày sinh, Note Tuần | **0/300** người nhận Note Tuần ở cấu hình bản phát hành (cả 300 "chưa đủ dữ kiện"); 273/300 khi bật cờ ngày sinh | (AC2) | **không đạt ở bản phát hành**; chỉ có khi bật cờ |
+| #1120 làm ca (96) | "hiểu" 2,77; câu chê giờ giấc S1 47 → S2 36 người (S2 = 77% của S1) | ≥ 3,5; chê ≤ 50% của S1 | **trượt** cả hai. (A) gặp thật: **0/96** nhận bó đủ ba dòng; (B) chấm theo nội dung: **chưa có chữ để chấm** (bó ca làm nằm trong #1302, chưa gộp) |
+| #1120 sếp (51) | "hiểu" 2,84 (Δ so S1 −0,12) | ≥ 3,5 | **trượt**. (A) gặp thật: 9/51 (6/51 khi bật cờ ngày sinh), **thiếu bằng chứng**; (B) chưa chấm |
+| #1120 Note Tuần "hiểu" (R, giả định mở 100%) | 3,06 trên 200 người; 3,08 trên 138 người có Note | ≥ 3,5 | **trượt**; chỉ 19 trên 514 tuần có Note khớp một dòng hồ sơ, 0 tuần xấu; 194/200 người đúng 3 điểm |
+| Note Tuần tỉ lệ mở tab ≥ 25% | — | — | **chưa đo** |
+| Ba lô "Gánh hôm nay" (T, 456) "hiểu" | 3,21 [3,16; 3,26] | ≥ 3,7 | **trượt**. 82% người đúng 3 điểm. **Chữ ba lô chưa có trong S2** (#1287 chưa gộp): số này là của bản xuất của L5, không phải của bản S2 |
+| Ba lô, số người mở ≥ 50% | — | — | **chưa đo** |
+| Chip "Mình đang…" (198) | trung bình 3,73; tìm việc 3,92, làm thêm 4,31, tiền chật 3,15, áp lực gia đình 3,32 | không đặt mốc | ghi riêng, **không phải mức dùng thật**; hai nhóm sau dồn về 3 (87% và 76%) |
+| Chip, tỉ lệ bấm | — | — | **chưa đo** |
+| #1316 bài đầu hai khóa Học | khóa Học chưa có trong bản S2 | AC5 | **chưa đo được** (không số) |
+| #1317 câu nơi lưu trên màn Hồ sơ | chưa chạy | — | **chưa đo**; đứng sau, xem mục 8 |
+
+## 3. Daily, theo nhóm (S2, Δ ghép cặp với S1)
+
+Bảng đầy đủ ở `qa/personas/runs/week4-1000-2026-12-21/analysis.md/analysis.md`. Số "hiểu" của mọi nhóm đều quanh 2,8–2,96, thấp hơn nhiều so với 3,5. Không nhóm nào đạt Δ ≥ +0,2. Nhóm sếp (−0,12) và ca làm (−0,10) đi xuống.
+
+Điểm đáng ghi: cờ "bị ép" giảm từ 8,9% (61/688 người ở S1) xuống 0,3% (3/1000 người ở S2). Ở S1 cờ này đến từ sáu câu có hạn "hôm nay / trước tối nay"; L3 và L8 nhận việc viết lại. Tôi chưa đối chiếu từng câu với bản S2, nên chưa nói chắc nguyên nhân là việc viết lại. Số giảm là có thật.
+
+Điểm cần đọc kỹ: "hiểu" ở S2 gần như không đổi so với S1 (Δ cả 1000 người nhỏ, KTC quanh 0) và **thấp hơn S0 trên 200 người** (−0,10). Nhiều người được chấm đúng 3 điểm; tôi chưa tách nguyên nhân.
+
+## 4. Note Tuần
+
+- Bản S2 trả cùng một tiêu đề "Hướng cho tuần này" cho mọi người (`week-content-v1-pending`). Chữ thật theo tuần (#1303 đã gộp chữ vào registry) chưa được nối vào Note Tuần ở bản này; luật xoay vòng ở #1334, chưa gộp.
+- Cấu hình bản phát hành: 626/1000 người nhận một Note; 374 "chưa đủ dữ kiện". Người chỉ có ngày sinh: 0/300. Bật cờ ngày sinh: 899/1000 và 273/300.
+- Cách chấm đã qua kiểm ổn định (`2026-12-20-l4-note-tuan-on-dinh.md`): dùng được.
+- Khi #1334 và chữ thật được gộp, phần này cần đo lại (đã ghi trong mục 7).
+
+## 5. Mức gặp thật (A) và nội dung (B)
+
+- (A) đo bằng `persona_reach` trên đúng S2: đếm lời đáp thật của app, không kéo cửa sổ, không ép bó.
+- Dưới 30 người nhận ở cả bốn nhóm (sinh viên tìm việc 4, sinh viên làm thêm 5, sếp 9, ca làm 0): **thiếu bằng chứng** theo luật 30 người.
+- (B) chỉ chấm khi đủ bó ba dòng đã duyệt. Sếp: bảy bó đã duyệt trên integration nhưng chỉ 9 người nhận nên chưa chấm riêng; ca làm: chưa có chữ trên bản này.
+
+## 6. Chip và ba lô
+
+- Chip: 24 dòng chữ khác nhau, **cả 24 đã `approved`** ở S2. Mỗi người đọc 3 câu chuyện bốc cố định. Rubric tuần cho chip (`qa/personas/judge-rubric-content-items.md`, ghi trước khi chấm).
+- Ba lô: 75 mã dòng của bản xuất L5 (source_sha `409fbb79`) **không có trong registry S2** (đang `pending`/chưa gộp). Đo này cho biết chữ L5 đề xuất nếu được gộp; không được dùng để nói bản S2 đạt hay trượt.
+- Cờ hại ở chip và ba lô: 0 người (0/198, 0/456).
+- Ba lô dồn về 3 điểm: dòng chỉ nhắc lại nút bấm không tính là hiểu (ghi trước trong rubric), nên điểm cao cần dòng nói thêm điều khớp hồ sơ. Đây là kết quả thật của cách thiết kế câu trả lời theo nút bấm; nếu L5 thêm dòng gắn với hoàn cảnh người đọc thì số sẽ đổi.
+
+## 7. Phần còn thiếu và lượt đo bổ sung
+
+| Việc | Cần | Ghi chú |
+|---|---|---|
+| Daily có bó ca làm | #1302 gộp | chạy lại nhóm ca làm (A) và (B) |
+| Ba lô | #1287 gộp | chấm lại trên chữ thật của S2 |
+| Note Tuần xoay vòng và chữ thật | #1334 (luật tuần v4) và nối chữ #1303 | chấm lại R với `week-judge-v1` |
+| #1289, #1299 | gộp | #1299 đổi cách giải thích Daily: chấm lại Daily nếu gộp |
+| Haiku đối chiếu trên 100 người ở S2 | — | chưa chạy |
+| #1317 | S2 xong | chưa chạy; cần đổi `persona_stability.py` cho giám khảo thấy dòng nơi lưu |
+
+## 8. #1316 và #1317
+
+- #1316: không có khóa Học trong bản S2 (không có tính năng "học" trong `apps/web/src/features`). Theo AC5 ghi **chưa đo được**, không số.
+- #1317: chưa chạy. Màn Hồ sơ ở S2 có các dòng về nơi lưu (ví dụ "Hồ sơ sinh, bản đọc hiện tại và note đã lưu vẫn được giữ theo thời hạn của hồ sơ" và ghi chú chế độ khách); cần lấy bằng đoạn mã có test trước khi chấm. Chữ "Vibe" ở thẻ chia sẻ và `/companion-lab`: chưa quyết định; giữ nguyên trong phép đo này theo ngưỡng.
+
+## 9. Việc máy đã được khóa (R17)
+
+`apps/api/scripts/persona_preflight.py` và bài học L126: lượt đo có 0 người, không có dòng nào, toàn lỗi hoặc thiếu thư viện lá số thì thoát mã 2 và nói rõ. Lần chạy S2 này đi qua kiểm tra đó (`meta.json` ghi 1000 người).
+
+## 10. Rủi ro còn lại
+
+- Mọi số là của giám khảo AI trên người giả; không thay được người thật.
+- "Hiểu" dồn về 3 điểm ở hầu hết các bảng: hai lượt chấm có thể đồng ý chỉ vì cùng cho 3. Đã ghi phân bố điểm ở các bảng.
+- Dữ liệu cá nhân thật: không có. Không gọi API trả phí.
+
+AC/DoD chưa xong: các dòng "chưa đo" và "chưa đo được" trong mục 2; mọi mốc Δ và mức "hiểu" đang trượt.

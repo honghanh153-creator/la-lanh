@@ -1,0 +1,2282 @@
+{
+ "P009": [
+  "exam+side_job+parents_expect|light|first_step",
+  "exam+parents_expect+stay_or_leave|light|first_step",
+  "exam+job_search|light|rest"
+ ],
+ "P010": [
+  "exam+compare|light|first_step",
+  "exam+side_job+month_end|heavy|listen",
+  "exam+shift_work+family_money|light|listen"
+ ],
+ "P014": [
+  "exam+job_search+someone|too_heavy|rest",
+  "exam+shift_work+month_end|too_heavy|listen",
+  "exam+family_money+tired_body|heavy|listen"
+ ],
+ "P015": [
+  "exam+boss_pressure+roommates|light|rest",
+  "exam+side_job+parents_expect|light|listen",
+  "exam+stay_or_leave|light|rest"
+ ],
+ "P016": [
+  "exam+tuition+tense_home|too_heavy|listen",
+  "job_search+stay_or_leave|light|listen",
+  "side_job+parents_expect+tired_body|heavy|rest"
+ ],
+ "P017": [
+  "boss_pressure+family_money+unsaid|light|first_step",
+  "exam+tense_home+tired_body|heavy|listen",
+  "shift_work+stay_or_leave+tired_body|too_heavy|first_step"
+ ],
+ "P018": [
+  "side_job+unsaid|heavy|first_step",
+  "month_end+tense_home+tired_body|light|listen",
+  "coursework+tuition+stay_or_leave|light|listen"
+ ],
+ "P019": [
+  "parents_expect+unsaid+roommates|heavy|listen",
+  "coursework+month_end+tense_home|light|listen",
+  "exam+parents_expect|light|rest"
+ ],
+ "P020": [
+  "month_end+stay_or_leave|light|first_step",
+  "family_money+unsaid+compare|too_heavy|listen",
+  "month_end+family_money+tense_home|too_heavy|rest"
+ ],
+ "P021": [
+  "parents_expect+stay_or_leave|light|rest",
+  "job_search+month_end+unsaid|heavy|first_step",
+  "parents_expect+compare+tired_body|light|rest"
+ ],
+ "P022": [
+  "unnamed|heavy|first_step",
+  "parents_expect+unsaid|heavy|listen",
+  "job_search+tuition+month_end|light|listen"
+ ],
+ "P023": [
+  "family_money+parents_expect+tired_body|heavy|first_step",
+  "job_search+month_end+family_money|too_heavy|rest",
+  "shift_work+parents_expect+compare|heavy|listen"
+ ],
+ "P024": [
+  "job_search+boss_pressure+tired_body|too_heavy|rest",
+  "coursework+parents_expect+compare|heavy|first_step",
+  "coursework+side_job+parents_expect|light|rest"
+ ],
+ "P025": [
+  "tuition+parents_expect+stay_or_leave|too_heavy|first_step",
+  "job_search+shift_work+parents_expect|heavy|first_step",
+  "job_search+tuition+month_end|too_heavy|first_step"
+ ],
+ "P026": [
+  "job_search+stay_or_leave+tense_home|too_heavy|first_step",
+  "side_job+tuition+parents_expect|light|first_step",
+  "side_job+parents_expect|light|listen"
+ ],
+ "P027": [
+  "family_money+parents_expect|light|rest",
+  "job_search+stay_or_leave|light|rest",
+  "job_search+side_job+tuition|heavy|first_step"
+ ],
+ "P028": [
+  "exam+job_search+tired_body|too_heavy|first_step",
+  "coursework+parents_expect+unsaid|light|rest",
+  "parents_expect+someone+compare|heavy|first_step"
+ ],
+ "P029": [
+  "side_job+parents_expect+tired_body|heavy|rest",
+  "side_job+tuition+parents_expect|too_heavy|listen",
+  "job_search+tense_home+tired_body|light|listen"
+ ],
+ "P038": [
+  "family_money+someone+compare|too_heavy|rest",
+  "exam+job_search+family_money|heavy|listen",
+  "tuition+month_end|heavy|rest"
+ ],
+ "P039": [
+  "boss_pressure+tuition+someone|too_heavy|first_step",
+  "side_job+month_end+someone|heavy|first_step",
+  "tuition+parents_expect+compare|too_heavy|listen"
+ ],
+ "P040": [
+  "side_job+month_end+tense_home|too_heavy|rest",
+  "exam+tuition+compare|heavy|first_step",
+  "shift_work+tuition+stay_or_leave|heavy|listen"
+ ],
+ "P041": [
+  "coursework+tuition+someone|too_heavy|rest",
+  "boss_pressure+side_job+month_end|light|first_step",
+  "tuition+family_money+roommates|light|first_step"
+ ],
+ "P042": [
+  "tuition+tense_home+someone|light|listen",
+  "coursework+tuition+tense_home|too_heavy|first_step",
+  "exam+tuition+family_money|too_heavy|rest"
+ ],
+ "P043": [
+  "shift_work+month_end+family_money|too_heavy|first_step",
+  "coursework+job_search+month_end|heavy|listen",
+  "boss_pressure+month_end|heavy|rest"
+ ],
+ "P044": [
+  "side_job+unsaid|heavy|listen",
+  "job_search+shift_work+side_job|light|rest",
+  "boss_pressure+side_job+tense_home|light|first_step"
+ ],
+ "P045": [
+  "boss_pressure+side_job+stay_or_leave|too_heavy|listen",
+  "coursework+shift_work+side_job|light|first_step",
+  "side_job+family_money+someone|light|listen"
+ ],
+ "P046": [
+  "side_job+month_end+tired_body|heavy|rest",
+  "shift_work+side_job+tense_home|light|first_step",
+  "exam+side_job+compare|heavy|listen"
+ ],
+ "P047": [
+  "boss_pressure+side_job+tense_home|light|listen",
+  "shift_work+side_job+tense_home|heavy|rest",
+  "exam+side_job+roommates|heavy|rest"
+ ],
+ "P048": [
+  "side_job+family_money+someone|heavy|listen",
+  "side_job+tense_home+someone|too_heavy|rest",
+  "coursework+exam+side_job|light|first_step"
+ ],
+ "P049": [
+  "shift_work+side_job+parents_expect|light|listen",
+  "boss_pressure+side_job+family_money|too_heavy|listen",
+  "side_job+stay_or_leave+compare|too_heavy|rest"
+ ],
+ "P050": [
+  "side_job+month_end+compare|too_heavy|first_step",
+  "side_job+unsaid+someone|heavy|first_step",
+  "side_job+someone+tired_body|too_heavy|first_step"
+ ],
+ "P051": [
+  "job_search+side_job+month_end|too_heavy|rest",
+  "side_job+roommates+tired_body|heavy|rest",
+  "side_job+tuition+month_end|light|listen"
+ ],
+ "P064": [
+  "boss_pressure+tense_home+unsaid|light|first_step",
+  "boss_pressure+month_end+tense_home|too_heavy|listen",
+  "exam+boss_pressure+tired_body|light|rest"
+ ],
+ "P065": [
+  "exam+boss_pressure+month_end|light|first_step",
+  "job_search+boss_pressure+tense_home|light|listen",
+  "exam+boss_pressure+family_money|light|first_step"
+ ],
+ "P066": [
+  "boss_pressure+month_end+parents_expect|heavy|rest",
+  "boss_pressure+tired_body|light|listen",
+  "exam+boss_pressure+tuition|too_heavy|first_step"
+ ],
+ "P067": [
+  "boss_pressure+month_end+family_money|too_heavy|listen",
+  "job_search+boss_pressure+roommates|too_heavy|rest",
+  "boss_pressure+stay_or_leave+unsaid|heavy|listen"
+ ],
+ "P068": [
+  "boss_pressure+side_job|too_heavy|rest",
+  "boss_pressure+stay_or_leave+unsaid|too_heavy|listen",
+  "boss_pressure+roommates+tired_body|light|listen"
+ ],
+ "P069": [
+  "boss_pressure+side_job+unsaid|too_heavy|rest",
+  "boss_pressure+someone+roommates|too_heavy|listen",
+  "job_search+boss_pressure+parents_expect|too_heavy|listen"
+ ],
+ "P076": [
+  "exam+parents_expect+tired_body|light|listen",
+  "exam+tense_home+tired_body|heavy|listen",
+  "shift_work+tuition+unsaid|too_heavy|first_step"
+ ],
+ "P077": [
+  "tuition+tense_home+tired_body|heavy|listen",
+  "shift_work+month_end+stay_or_leave|light|listen",
+  "compare+tired_body|heavy|listen"
+ ],
+ "P078": [
+  "coursework+exam+shift_work|light|listen",
+  "exam+shift_work+roommates|too_heavy|first_step",
+  "exam+compare+tired_body|light|rest"
+ ],
+ "P079": [
+  "exam+shift_work+stay_or_leave|heavy|rest",
+  "boss_pressure+tired_body|heavy|rest",
+  "shift_work+tuition+stay_or_leave|light|first_step"
+ ],
+ "P080": [
+  "exam+shift_work+side_job|heavy|listen",
+  "boss_pressure+family_money+tired_body|light|rest",
+  "shift_work+someone+compare|light|listen"
+ ],
+ "P081": [
+  "exam+unsaid+tired_body|heavy|first_step",
+  "stay_or_leave+compare+tired_body|light|first_step",
+  "coursework+tired_body|too_heavy|listen"
+ ],
+ "P083": [
+  "side_job+stay_or_leave+unsaid|too_heavy|listen",
+  "boss_pressure+parents_expect+unsaid|heavy|first_step",
+  "coursework+exam+unsaid|too_heavy|listen"
+ ],
+ "P084": [
+  "boss_pressure+tuition+unsaid|too_heavy|listen",
+  "job_search+stay_or_leave+unsaid|heavy|rest",
+  "boss_pressure+unsaid|too_heavy|listen"
+ ],
+ "P101": [
+  "tuition+month_end+someone|light|listen",
+  "exam+tuition+family_money|light|first_step",
+  "tuition+unsaid+someone|heavy|listen"
+ ],
+ "P102": [
+  "shift_work+tuition+roommates|light|first_step",
+  "shift_work+unsaid+roommates|light|listen",
+  "exam+family_money+tired_body|heavy|rest"
+ ],
+ "P103": [
+  "exam+job_search+tuition|too_heavy|rest",
+  "exam+month_end+tired_body|too_heavy|listen",
+  "exam+shift_work+stay_or_leave|light|listen"
+ ],
+ "P104": [
+  "family_money+stay_or_leave+tired_body|heavy|rest",
+  "parents_expect+roommates+tired_body|too_heavy|first_step",
+  "job_search+tense_home+someone|too_heavy|listen"
+ ],
+ "P112": [
+  "shift_work+boss_pressure|light|rest",
+  "boss_pressure+family_money+someone|light|first_step",
+  "boss_pressure+unsaid|light|rest"
+ ],
+ "P113": [
+  "tuition+stay_or_leave|light|listen",
+  "family_money+tense_home+unsaid|too_heavy|first_step",
+  "exam+shift_work+month_end|too_heavy|first_step"
+ ],
+ "P115": [
+  "job_search+month_end+tense_home|too_heavy|first_step",
+  "coursework+exam+job_search|heavy|listen",
+  "job_search+boss_pressure+family_money|too_heavy|listen"
+ ],
+ "P117": [
+  "coursework+month_end+stay_or_leave|light|listen",
+  "coursework+side_job+family_money|heavy|listen",
+  "exam+tuition+tired_body|light|rest"
+ ],
+ "P119": [
+  "exam+tuition+parents_expect|too_heavy|rest",
+  "shift_work+stay_or_leave+roommates|light|rest",
+  "month_end+family_money+unsaid|too_heavy|first_step"
+ ],
+ "P120": [
+  "exam+shift_work+stay_or_leave|too_heavy|first_step",
+  "shift_work+stay_or_leave+someone|light|first_step",
+  "side_job+tense_home+tired_body|too_heavy|rest"
+ ],
+ "P121": [
+  "shift_work+stay_or_leave+tense_home|heavy|listen",
+  "exam+shift_work|too_heavy|first_step",
+  "shift_work+compare+tired_body|too_heavy|rest"
+ ],
+ "P124": [
+  "tuition+month_end+unsaid|too_heavy|rest",
+  "tense_home+unsaid+tired_body|heavy|rest",
+  "month_end+unsaid+compare|heavy|first_step"
+ ],
+ "P125": [
+  "exam+tuition+parents_expect|heavy|listen",
+  "tuition+family_money+someone|light|first_step",
+  "tuition+parents_expect+someone|light|rest"
+ ],
+ "P129": [
+  "parents_expect+roommates+tired_body|heavy|rest",
+  "job_search+month_end+tired_body|heavy|first_step",
+  "coursework+parents_expect+unsaid|too_heavy|rest"
+ ],
+ "P131": [
+  "job_search+someone+roommates|heavy|listen",
+  "job_search+month_end+parents_expect|too_heavy|listen",
+  "job_search+side_job+tense_home|too_heavy|first_step"
+ ],
+ "P133": [
+  "job_search+tuition+unsaid|too_heavy|first_step",
+  "job_search+boss_pressure+parents_expect|too_heavy|listen",
+  "job_search+side_job+parents_expect|light|listen"
+ ],
+ "P134": [
+  "shift_work+tense_home+roommates|heavy|listen",
+  "exam+shift_work|light|first_step",
+  "exam+shift_work+someone|light|first_step"
+ ],
+ "P135": [
+  "coursework+shift_work+parents_expect|too_heavy|first_step",
+  "exam+family_money+parents_expect|heavy|rest",
+  "month_end+parents_expect+roommates|too_heavy|rest"
+ ],
+ "P137": [
+  "shift_work+stay_or_leave+someone|heavy|listen",
+  "shift_work+parents_expect|heavy|first_step",
+  "shift_work+family_money+stay_or_leave|heavy|listen"
+ ],
+ "P139": [
+  "exam+side_job+month_end|light|first_step",
+  "exam+shift_work|light|first_step",
+  "coursework+exam+roommates|heavy|first_step"
+ ],
+ "P140": [
+  "shift_work+parents_expect+roommates|too_heavy|rest",
+  "exam+tired_body|heavy|listen",
+  "shift_work+side_job+tense_home|light|listen"
+ ],
+ "P141": [
+  "coursework+shift_work+tired_body|too_heavy|rest",
+  "coursework+shift_work+unsaid|too_heavy|listen",
+  "coursework+shift_work+unsaid|light|first_step"
+ ],
+ "P142": [
+  "shift_work+tuition|light|rest",
+  "tuition+month_end+someone|too_heavy|rest",
+  "exam+tuition+unsaid|light|rest"
+ ],
+ "P145": [
+  "boss_pressure+family_money+tired_body|too_heavy|rest",
+  "exam+boss_pressure+unsaid|heavy|first_step",
+  "coursework+boss_pressure|too_heavy|listen"
+ ],
+ "P149": [
+  "family_money+parents_expect+tense_home|heavy|listen",
+  "job_search+tuition+someone|heavy|rest",
+  "exam+job_search+stay_or_leave|heavy|first_step"
+ ],
+ "P150": [
+  "job_search+shift_work+family_money|light|listen",
+  "shift_work+tuition+unsaid|heavy|rest",
+  "someone+roommates+tired_body|too_heavy|listen"
+ ],
+ "P152": [
+  "job_search+tuition+someone|light|listen",
+  "job_search+shift_work+unsaid|heavy|first_step",
+  "job_search+tuition+tired_body|too_heavy|listen"
+ ],
+ "P154": [
+  "month_end+stay_or_leave+roommates|light|listen",
+  "boss_pressure+month_end+stay_or_leave|light|first_step",
+  "job_search+family_money+tired_body|light|first_step"
+ ],
+ "P159": [
+  "job_search+shift_work+tuition|light|rest",
+  "job_search+shift_work+tired_body|heavy|listen",
+  "job_search+roommates|too_heavy|first_step"
+ ],
+ "P161": [
+  "boss_pressure+tuition+stay_or_leave|light|listen",
+  "side_job+tuition+family_money|too_heavy|rest",
+  "job_search+tuition+someone|too_heavy|rest"
+ ],
+ "P162": [
+  "tuition+parents_expect|heavy|listen",
+  "boss_pressure+tuition|too_heavy|first_step",
+  "coursework+tuition+unsaid|heavy|rest"
+ ],
+ "P163": [
+  "side_job+tuition+tense_home|heavy|first_step",
+  "side_job+parents_expect+compare|too_heavy|listen",
+  "shift_work+side_job+month_end|light|rest"
+ ],
+ "P165": [
+  "shift_work+side_job+tired_body|heavy|first_step",
+  "shift_work+someone+tired_body|light|listen",
+  "coursework+exam+shift_work|light|first_step"
+ ],
+ "P166": [
+  "shift_work+side_job+tired_body|too_heavy|first_step",
+  "side_job+unsaid|light|first_step",
+  "coursework+side_job|light|first_step"
+ ],
+ "P168": [
+  "tuition+parents_expect+stay_or_leave|light|listen",
+  "parents_expect+stay_or_leave+compare|light|rest",
+  "job_search+side_job+tired_body|too_heavy|rest"
+ ],
+ "P173": [
+  "boss_pressure+stay_or_leave|heavy|first_step",
+  "coursework+boss_pressure+parents_expect|heavy|first_step",
+  "coursework+boss_pressure+someone|heavy|rest"
+ ],
+ "P177": [
+  "boss_pressure+tense_home+someone|too_heavy|rest",
+  "boss_pressure+roommates|light|rest",
+  "boss_pressure+parents_expect+tense_home|too_heavy|first_step"
+ ],
+ "P178": [
+  "shift_work+side_job|too_heavy|listen",
+  "side_job+tuition+tense_home|light|listen",
+  "exam+side_job+stay_or_leave|too_heavy|rest"
+ ],
+ "P179": [
+  "tuition+someone|heavy|listen",
+  "family_money+stay_or_leave+compare|light|rest",
+  "boss_pressure+unsaid+someone|light|first_step"
+ ],
+ "P180": [
+  "job_search+shift_work+unsaid|light|first_step",
+  "shift_work+tuition+family_money|too_heavy|rest",
+  "coursework+shift_work+family_money|too_heavy|listen"
+ ],
+ "P181": [
+  "exam+tuition+parents_expect|heavy|first_step",
+  "job_search+boss_pressure+month_end|light|listen",
+  "parents_expect+tense_home|light|first_step"
+ ],
+ "P182": [
+  "shift_work+parents_expect+stay_or_leave|too_heavy|first_step",
+  "job_search+shift_work+month_end|light|rest",
+  "side_job+family_money+parents_expect|heavy|rest"
+ ],
+ "P183": [
+  "family_money+parents_expect+tense_home|light|rest",
+  "exam+job_search+stay_or_leave|heavy|first_step",
+  "side_job+parents_expect+stay_or_leave|light|listen"
+ ],
+ "P185": [
+  "exam+tuition+parents_expect|too_heavy|listen",
+  "exam+tuition+roommates|light|rest",
+  "exam+job_search+parents_expect|too_heavy|listen"
+ ],
+ "P191": [
+  "boss_pressure+tuition+parents_expect|heavy|first_step",
+  "unnamed|heavy|rest",
+  "boss_pressure+side_job+tense_home|heavy|first_step"
+ ],
+ "P193": [
+  "side_job+compare+tired_body|heavy|rest",
+  "side_job+month_end+family_money|light|first_step",
+  "job_search+side_job+stay_or_leave|too_heavy|rest"
+ ],
+ "P198": [
+  "tuition+month_end|heavy|first_step",
+  "tuition+stay_or_leave+tense_home|light|listen",
+  "tuition+month_end+roommates|heavy|rest"
+ ],
+ "P199": [
+  "job_search+side_job+parents_expect|too_heavy|rest",
+  "coursework+side_job+tuition|too_heavy|rest",
+  "exam+side_job+tuition|too_heavy|rest"
+ ],
+ "P205": [
+  "exam+family_money+compare|light|listen",
+  "exam+shift_work+tense_home|light|listen",
+  "exam+parents_expect+tired_body|heavy|first_step"
+ ],
+ "P207": [
+  "job_search+someone+roommates|light|rest",
+  "job_search+someone+tired_body|too_heavy|rest",
+  "exam+job_search+unsaid|heavy|listen"
+ ],
+ "P208": [
+  "parents_expect+unsaid+compare|too_heavy|first_step",
+  "job_search+tuition+unsaid|light|listen",
+  "side_job+family_money+unsaid|light|listen"
+ ],
+ "P210": [
+  "shift_work+month_end+parents_expect|light|listen",
+  "shift_work+side_job+tired_body|too_heavy|rest",
+  "boss_pressure+parents_expect+tired_body|too_heavy|listen"
+ ],
+ "P214": [
+  "boss_pressure+compare|light|first_step",
+  "boss_pressure+month_end+tired_body|too_heavy|rest",
+  "coursework+boss_pressure+parents_expect|heavy|listen"
+ ],
+ "P215": [
+  "family_money+tense_home+tired_body|light|first_step",
+  "exam+shift_work+boss_pressure|light|rest",
+  "boss_pressure+compare+tired_body|light|listen"
+ ],
+ "P216": [
+  "job_search+tense_home+roommates|light|first_step",
+  "boss_pressure+parents_expect+someone|heavy|listen",
+  "job_search+month_end+unsaid|light|rest"
+ ],
+ "P222": [
+  "exam+shift_work+unsaid|heavy|first_step",
+  "shift_work+stay_or_leave+someone|heavy|rest",
+  "shift_work+tuition+tense_home|heavy|first_step"
+ ],
+ "P223": [
+  "coursework+job_search+unsaid|heavy|rest",
+  "job_search+parents_expect+roommates|light|first_step",
+  "boss_pressure+parents_expect+unsaid|light|listen"
+ ],
+ "P225": [
+  "side_job+family_money+roommates|light|rest",
+  "tuition+unsaid|too_heavy|first_step",
+  "month_end+stay_or_leave|light|first_step"
+ ],
+ "P228": [
+  "boss_pressure+family_money+parents_expect|too_heavy|rest",
+  "job_search+boss_pressure+unsaid|heavy|first_step",
+  "job_search+boss_pressure+family_money|too_heavy|listen"
+ ],
+ "P229": [
+  "job_search+shift_work+roommates|heavy|listen",
+  "job_search+month_end+tired_body|heavy|first_step",
+  "job_search+tuition+unsaid|too_heavy|first_step"
+ ],
+ "P231": [
+  "month_end+tense_home+someone|heavy|first_step",
+  "shift_work+tuition+compare|too_heavy|rest",
+  "family_money+parents_expect+compare|light|first_step"
+ ],
+ "P232": [
+  "boss_pressure+tuition+tense_home|too_heavy|first_step",
+  "exam+tuition+parents_expect|light|rest",
+  "tuition+unsaid+compare|too_heavy|first_step"
+ ],
+ "P233": [
+  "boss_pressure+tuition+unsaid|heavy|listen",
+  "boss_pressure+someone+compare|too_heavy|first_step",
+  "boss_pressure+parents_expect+someone|light|first_step"
+ ],
+ "P235": [
+  "coursework+job_search+tuition|light|rest",
+  "job_search+unsaid+roommates|heavy|first_step",
+  "job_search+month_end+unsaid|too_heavy|first_step"
+ ],
+ "P239": [
+  "shift_work+parents_expect+unsaid|light|first_step",
+  "unsaid+someone|too_heavy|listen",
+  "shift_work+side_job+unsaid|too_heavy|first_step"
+ ],
+ "P241": [
+  "coursework+parents_expect+stay_or_leave|heavy|first_step",
+  "boss_pressure+parents_expect+tense_home|light|rest",
+  "coursework+job_search+tense_home|light|first_step"
+ ],
+ "P244": [
+  "exam+shift_work+boss_pressure|too_heavy|first_step",
+  "exam+boss_pressure+family_money|too_heavy|first_step",
+  "boss_pressure+someone+roommates|light|first_step"
+ ],
+ "P245": [
+  "side_job+month_end+tense_home|too_heavy|rest",
+  "side_job+family_money+stay_or_leave|light|first_step",
+  "tuition+parents_expect+compare|heavy|listen"
+ ],
+ "P246": [
+  "unsaid+someone+tired_body|heavy|listen",
+  "exam+unsaid|too_heavy|listen",
+  "exam+shift_work+stay_or_leave|heavy|first_step"
+ ],
+ "P247": [
+  "shift_work+side_job+compare|too_heavy|rest",
+  "coursework+shift_work+stay_or_leave|light|listen",
+  "shift_work+boss_pressure+compare|heavy|listen"
+ ],
+ "P248": [
+  "boss_pressure+someone+compare|heavy|rest",
+  "job_search+boss_pressure+parents_expect|too_heavy|rest",
+  "boss_pressure+someone+roommates|light|rest"
+ ],
+ "P250": [
+  "exam+shift_work+unsaid|too_heavy|listen",
+  "boss_pressure+parents_expect+someone|light|first_step",
+  "job_search+unsaid|heavy|first_step"
+ ],
+ "P254": [
+  "tuition+family_money+tense_home|light|first_step",
+  "tuition+family_money+tired_body|heavy|first_step",
+  "exam+family_money+stay_or_leave|heavy|first_step"
+ ],
+ "P256": [
+  "shift_work+boss_pressure+family_money|light|listen",
+  "shift_work+tuition+month_end|light|listen",
+  "exam+shift_work+parents_expect|heavy|rest"
+ ],
+ "P257": [
+  "job_search+shift_work+tuition|heavy|rest",
+  "exam+job_search+shift_work|light|rest",
+  "shift_work+month_end+tense_home|too_heavy|listen"
+ ],
+ "P258": [
+  "shift_work+tense_home+roommates|heavy|first_step",
+  "shift_work+stay_or_leave+tired_body|heavy|listen",
+  "shift_work+tuition+tired_body|light|listen"
+ ],
+ "P259": [
+  "tuition+roommates+tired_body|too_heavy|first_step",
+  "family_money+tense_home+unsaid|heavy|first_step",
+  "boss_pressure+tuition+tense_home|too_heavy|first_step"
+ ],
+ "P264": [
+  "job_search+shift_work+family_money|heavy|listen",
+  "shift_work+roommates|too_heavy|rest",
+  "job_search+shift_work+unsaid|too_heavy|rest"
+ ],
+ "P265": [
+  "boss_pressure+roommates+compare|light|rest",
+  "job_search+boss_pressure+month_end|too_heavy|listen",
+  "boss_pressure+tuition+stay_or_leave|light|first_step"
+ ],
+ "P268": [
+  "side_job+tuition+tired_body|light|listen",
+  "boss_pressure+side_job+unsaid|light|rest",
+  "boss_pressure+side_job+tired_body|heavy|first_step"
+ ],
+ "P269": [
+  "job_search+boss_pressure+tuition|too_heavy|first_step",
+  "job_search+boss_pressure+compare|too_heavy|first_step",
+  "boss_pressure+tense_home+someone|heavy|first_step"
+ ],
+ "P273": [
+  "coursework+job_search+unsaid|too_heavy|listen",
+  "job_search+side_job|too_heavy|first_step",
+  "coursework+job_search+unsaid|light|listen"
+ ],
+ "P274": [
+  "shift_work+parents_expect+tired_body|too_heavy|first_step",
+  "shift_work+family_money|light|listen",
+  "shift_work+month_end|heavy|listen"
+ ],
+ "P277": [
+  "boss_pressure+unsaid+roommates|light|rest",
+  "boss_pressure+stay_or_leave+tense_home|too_heavy|rest",
+  "shift_work+boss_pressure+family_money|too_heavy|rest"
+ ],
+ "P278": [
+  "exam+tuition+roommates|light|listen",
+  "exam+side_job+tired_body|too_heavy|first_step",
+  "coursework+exam+unsaid|heavy|rest"
+ ],
+ "P279": [
+  "coursework+job_search+someone|heavy|first_step",
+  "month_end+parents_expect|light|listen",
+  "exam+job_search+someone|light|first_step"
+ ],
+ "P281": [
+  "exam+side_job|too_heavy|rest",
+  "exam+side_job+family_money|heavy|first_step",
+  "exam+month_end+roommates|heavy|first_step"
+ ],
+ "P282": [
+  "job_search+shift_work+tense_home|too_heavy|first_step",
+  "job_search+shift_work+side_job|heavy|first_step",
+  "shift_work+side_job+month_end|heavy|first_step"
+ ],
+ "P284": [
+  "shift_work+boss_pressure+unsaid|too_heavy|rest",
+  "boss_pressure+tuition+parents_expect|heavy|listen",
+  "boss_pressure+roommates|too_heavy|listen"
+ ],
+ "P285": [
+  "job_search+tense_home+roommates|heavy|rest",
+  "job_search+side_job+tuition|light|listen",
+  "exam+job_search+family_money|light|rest"
+ ],
+ "P287": [
+  "shift_work+tuition+stay_or_leave|light|first_step",
+  "shift_work+month_end+tense_home|heavy|listen",
+  "shift_work+side_job+unsaid|too_heavy|rest"
+ ],
+ "P288": [
+  "side_job+stay_or_leave+unsaid|light|rest",
+  "coursework+side_job+unsaid|heavy|listen",
+  "exam+boss_pressure+side_job|too_heavy|listen"
+ ],
+ "P291": [
+  "exam+boss_pressure+someone|heavy|first_step",
+  "exam+tuition+someone|light|first_step",
+  "exam+stay_or_leave+compare|light|rest"
+ ],
+ "P293": [
+  "exam+side_job+tired_body|light|listen",
+  "exam+stay_or_leave|heavy|first_step",
+  "exam+job_search+stay_or_leave|heavy|first_step"
+ ],
+ "P294": [
+  "coursework+shift_work+tuition|too_heavy|rest",
+  "shift_work+tense_home+roommates|heavy|first_step",
+  "job_search+shift_work+someone|heavy|listen"
+ ],
+ "P300": [
+  "job_search+tuition+parents_expect|heavy|rest",
+  "job_search+parents_expect|heavy|first_step",
+  "job_search+compare|heavy|rest"
+ ],
+ "P301": [
+  "shift_work+side_job+someone|heavy|listen",
+  "shift_work+side_job+parents_expect|too_heavy|first_step",
+  "shift_work+boss_pressure+roommates|too_heavy|listen"
+ ],
+ "P304": [
+  "side_job+month_end|too_heavy|listen",
+  "job_search+boss_pressure+side_job|light|first_step",
+  "side_job+family_money+stay_or_leave|light|listen"
+ ],
+ "P305": [
+  "side_job+unsaid|too_heavy|first_step",
+  "side_job+family_money+someone|heavy|first_step",
+  "exam+side_job+stay_or_leave|heavy|rest"
+ ],
+ "P308": [
+  "side_job+tuition+stay_or_leave|light|rest",
+  "coursework+side_job+roommates|heavy|first_step",
+  "job_search+side_job+stay_or_leave|light|rest"
+ ],
+ "P309": [
+  "coursework+side_job+compare|heavy|first_step",
+  "side_job+month_end+compare|too_heavy|listen",
+  "family_money+someone+compare|heavy|first_step"
+ ],
+ "P311": [
+  "tuition+month_end+family_money|light|first_step",
+  "month_end+stay_or_leave+tense_home|heavy|first_step",
+  "coursework+side_job+family_money|light|listen"
+ ],
+ "P313": [
+  "exam+side_job+tired_body|heavy|rest",
+  "shift_work+side_job+compare|light|first_step",
+  "job_search+side_job+unsaid|heavy|listen"
+ ],
+ "P314": [
+  "month_end+parents_expect+unsaid|light|first_step",
+  "exam+month_end+compare|too_heavy|rest",
+  "tuition+family_money+compare|light|listen"
+ ],
+ "P319": [
+  "exam+stay_or_leave|light|first_step",
+  "month_end+unsaid+tired_body|too_heavy|listen",
+  "shift_work+stay_or_leave+someone|light|listen"
+ ],
+ "P320": [
+  "exam+tense_home|light|first_step",
+  "boss_pressure+month_end+tense_home|too_heavy|listen",
+  "parents_expect+tense_home|too_heavy|listen"
+ ],
+ "P321": [
+  "tense_home+someone+tired_body|heavy|listen",
+  "stay_or_leave+unsaid+tired_body|heavy|rest",
+  "someone+compare+tired_body|light|rest"
+ ],
+ "P323": [
+  "job_search+boss_pressure+unsaid|heavy|first_step",
+  "shift_work+side_job+parents_expect|heavy|first_step",
+  "job_search+shift_work|light|rest"
+ ],
+ "P324": [
+  "job_search+side_job+family_money|heavy|listen",
+  "side_job+stay_or_leave+unsaid|heavy|first_step",
+  "side_job+tuition+parents_expect|too_heavy|listen"
+ ],
+ "P334": [
+  "job_search+tense_home+someone|heavy|first_step",
+  "job_search+parents_expect+unsaid|too_heavy|first_step",
+  "job_search+boss_pressure+month_end|light|first_step"
+ ],
+ "P335": [
+  "boss_pressure+side_job+tired_body|heavy|listen",
+  "coursework+shift_work+boss_pressure|heavy|first_step",
+  "job_search+family_money+tired_body|heavy|first_step"
+ ],
+ "P338": [
+  "exam+side_job|too_heavy|rest",
+  "shift_work+side_job+tuition|heavy|rest",
+  "side_job+family_money+parents_expect|too_heavy|first_step"
+ ],
+ "P339": [
+  "job_search+unsaid+roommates|heavy|listen",
+  "coursework+job_search+stay_or_leave|heavy|rest",
+  "job_search+boss_pressure|light|rest"
+ ],
+ "P342": [
+  "shift_work+side_job+family_money|too_heavy|first_step",
+  "exam+boss_pressure+tired_body|light|listen",
+  "boss_pressure+someone+tired_body|heavy|rest"
+ ],
+ "P343": [
+  "coursework+month_end+compare|heavy|listen",
+  "month_end+stay_or_leave+someone|light|listen",
+  "exam+month_end+stay_or_leave|heavy|rest"
+ ],
+ "P344": [
+  "exam+boss_pressure|light|first_step",
+  "exam+shift_work|heavy|listen",
+  "exam+month_end+compare|heavy|rest"
+ ],
+ "P346": [
+  "shift_work+tuition+someone|light|listen",
+  "exam+shift_work+someone|light|listen",
+  "shift_work+stay_or_leave+someone|too_heavy|first_step"
+ ],
+ "P347": [
+  "shift_work+family_money+roommates|heavy|rest",
+  "shift_work+side_job+parents_expect|light|first_step",
+  "exam+shift_work+boss_pressure|light|rest"
+ ],
+ "P352": [
+  "shift_work+month_end+stay_or_leave|light|listen",
+  "family_money+someone+tired_body|too_heavy|rest",
+  "shift_work+tuition+tired_body|heavy|first_step"
+ ],
+ "P353": [
+  "stay_or_leave+someone+compare|heavy|first_step",
+  "shift_work+parents_expect+roommates|light|rest",
+  "exam+family_money+stay_or_leave|heavy|listen"
+ ],
+ "P354": [
+  "shift_work+stay_or_leave+someone|heavy|rest",
+  "month_end+roommates+compare|too_heavy|first_step",
+  "stay_or_leave+someone|too_heavy|rest"
+ ],
+ "P355": [
+  "job_search+tense_home+someone|light|first_step",
+  "job_search+tense_home+roommates|light|first_step",
+  "job_search+tuition|heavy|first_step"
+ ],
+ "P357": [
+  "exam+shift_work+someone|heavy|rest",
+  "side_job+family_money+tired_body|heavy|rest",
+  "shift_work+parents_expect+stay_or_leave|too_heavy|first_step"
+ ],
+ "P359": [
+  "shift_work+month_end+parents_expect|too_heavy|rest",
+  "stay_or_leave+unsaid+someone|heavy|listen",
+  "shift_work+stay_or_leave+unsaid|light|rest"
+ ],
+ "P362": [
+  "exam+stay_or_leave+tense_home|light|rest",
+  "exam+month_end+roommates|light|rest",
+  "exam+tuition+compare|too_heavy|rest"
+ ],
+ "P364": [
+  "exam+side_job+unsaid|too_heavy|rest",
+  "side_job+someone+tired_body|heavy|rest",
+  "coursework+side_job+unsaid|too_heavy|first_step"
+ ],
+ "P365": [
+  "shift_work+family_money|heavy|first_step",
+  "shift_work+roommates+compare|too_heavy|rest",
+  "shift_work+month_end|too_heavy|rest"
+ ],
+ "P366": [
+  "boss_pressure+parents_expect+unsaid|light|listen",
+  "exam+family_money+parents_expect|light|listen",
+  "coursework+parents_expect+stay_or_leave|heavy|rest"
+ ],
+ "P369": [
+  "shift_work+side_job+tense_home|too_heavy|listen",
+  "stay_or_leave+roommates+tired_body|too_heavy|rest",
+  "family_money+compare+tired_body|light|listen"
+ ],
+ "P372": [
+  "boss_pressure+tuition+parents_expect|too_heavy|first_step",
+  "exam+parents_expect+someone|light|listen",
+  "coursework+parents_expect+someone|heavy|first_step"
+ ],
+ "P375": [
+  "job_search+shift_work+compare|light|first_step",
+  "shift_work+boss_pressure+unsaid|too_heavy|first_step",
+  "shift_work+parents_expect+stay_or_leave|too_heavy|rest"
+ ],
+ "P376": [
+  "job_search+family_money+tense_home|heavy|listen",
+  "coursework+job_search+side_job|heavy|listen",
+  "job_search+boss_pressure+stay_or_leave|heavy|rest"
+ ],
+ "P377": [
+  "shift_work+stay_or_leave+unsaid|light|listen",
+  "parents_expect+unsaid+someone|heavy|first_step",
+  "exam+shift_work+stay_or_leave|heavy|first_step"
+ ],
+ "P380": [
+  "job_search+tuition+unsaid|light|listen",
+  "job_search+unsaid|heavy|rest",
+  "shift_work+parents_expect+tense_home|light|first_step"
+ ],
+ "P381": [
+  "exam+tuition+parents_expect|light|rest",
+  "side_job+tuition+family_money|heavy|rest",
+  "shift_work+tuition+month_end|too_heavy|first_step"
+ ],
+ "P382": [
+  "exam+job_search+boss_pressure|too_heavy|first_step",
+  "exam+someone+compare|light|listen",
+  "exam+tense_home|too_heavy|first_step"
+ ],
+ "P384": [
+  "exam+boss_pressure+tuition|heavy|listen",
+  "coursework+tuition+tense_home|too_heavy|listen",
+  "coursework+tuition+unsaid|light|listen"
+ ],
+ "P386": [
+  "stay_or_leave+roommates+compare|heavy|first_step",
+  "job_search+someone+roommates|heavy|listen",
+  "compare+tired_body|too_heavy|first_step"
+ ],
+ "P387": [
+  "coursework+side_job+stay_or_leave|heavy|listen",
+  "parents_expect+roommates|heavy|listen",
+  "family_money+tense_home|light|listen"
+ ],
+ "P391": [
+  "tuition+month_end+someone|heavy|rest",
+  "coursework+tuition+tired_body|heavy|first_step",
+  "shift_work+boss_pressure+tuition|light|first_step"
+ ],
+ "P395": [
+  "exam+tuition|light|first_step",
+  "tuition+tense_home+roommates|too_heavy|rest",
+  "job_search+tuition+unsaid|too_heavy|rest"
+ ],
+ "P397": [
+  "job_search+shift_work+unsaid|too_heavy|listen",
+  "shift_work+unsaid+tired_body|too_heavy|first_step",
+  "shift_work+stay_or_leave+tired_body|too_heavy|listen"
+ ],
+ "P400": [
+  "exam+boss_pressure+month_end|too_heavy|listen",
+  "exam+job_search+boss_pressure|light|first_step",
+  "exam+job_search+boss_pressure|light|rest"
+ ],
+ "P402": [
+  "exam+job_search|too_heavy|listen",
+  "job_search+tense_home+roommates|heavy|listen",
+  "job_search+shift_work+tense_home|heavy|rest"
+ ],
+ "P404": [
+  "shift_work+boss_pressure+side_job|heavy|listen",
+  "exam+shift_work+boss_pressure|light|rest",
+  "shift_work+boss_pressure+month_end|light|listen"
+ ],
+ "P405": [
+  "family_money+tense_home+someone|light|first_step",
+  "unsaid+someone+roommates|heavy|first_step",
+  "coursework+stay_or_leave+compare|light|first_step"
+ ],
+ "P409": [
+  "coursework+family_money+tired_body|heavy|listen",
+  "shift_work+tuition|too_heavy|listen",
+  "coursework+family_money+stay_or_leave|too_heavy|listen"
+ ],
+ "P410": [
+  "tuition+month_end+stay_or_leave|light|listen",
+  "coursework+tuition+unsaid|light|rest",
+  "side_job+tuition+parents_expect|too_heavy|first_step"
+ ],
+ "P411": [
+  "job_search+tuition+parents_expect|heavy|rest",
+  "boss_pressure+side_job+unsaid|light|first_step",
+  "boss_pressure+side_job+tense_home|light|rest"
+ ],
+ "P413": [
+  "boss_pressure+side_job+unsaid|heavy|listen",
+  "boss_pressure+month_end+unsaid|light|first_step",
+  "shift_work+boss_pressure+stay_or_leave|heavy|listen"
+ ],
+ "P415": [
+  "job_search+tuition+roommates|too_heavy|first_step",
+  "job_search+family_money|heavy|listen",
+  "shift_work+parents_expect+roommates|too_heavy|listen"
+ ],
+ "P419": [
+  "boss_pressure+unsaid+compare|light|first_step",
+  "exam+family_money+parents_expect|light|listen",
+  "month_end+tense_home|too_heavy|rest"
+ ],
+ "P420": [
+  "tuition+unsaid+someone|light|rest",
+  "side_job+someone|heavy|listen",
+  "exam+family_money+someone|light|first_step"
+ ],
+ "P421": [
+  "side_job+roommates|heavy|listen",
+  "side_job+tense_home+roommates|light|first_step",
+  "coursework+side_job+someone|too_heavy|listen"
+ ],
+ "P424": [
+  "job_search+tuition+month_end|too_heavy|listen",
+  "coursework+month_end+parents_expect|light|rest",
+  "job_search+tuition+roommates|light|rest"
+ ],
+ "P426": [
+  "side_job+family_money+unsaid|heavy|listen",
+  "coursework+job_search+stay_or_leave|light|listen",
+  "parents_expect+tired_body|heavy|listen"
+ ],
+ "P430": [
+  "job_search+family_money+roommates|too_heavy|listen",
+  "coursework+job_search+unsaid|heavy|listen",
+  "job_search+unsaid+compare|too_heavy|rest"
+ ],
+ "P432": [
+  "coursework+shift_work+side_job|heavy|rest",
+  "job_search+boss_pressure+tired_body|heavy|first_step",
+  "shift_work+family_money+tense_home|light|rest"
+ ],
+ "P434": [
+  "side_job+month_end+parents_expect|light|first_step",
+  "side_job+family_money+compare|heavy|listen",
+  "shift_work+side_job+roommates|light|rest"
+ ],
+ "P436": [
+  "coursework+job_search+roommates|light|listen",
+  "job_search+side_job+parents_expect|heavy|listen",
+  "job_search+side_job+month_end|heavy|rest"
+ ],
+ "P437": [
+  "exam+side_job+month_end|too_heavy|listen",
+  "side_job+month_end+roommates|light|first_step",
+  "shift_work+side_job+family_money|heavy|listen"
+ ],
+ "P441": [
+  "shift_work+month_end+tired_body|light|rest",
+  "shift_work+family_money+stay_or_leave|too_heavy|rest",
+  "job_search+shift_work+compare|too_heavy|first_step"
+ ],
+ "P446": [
+  "exam+month_end+compare|too_heavy|rest",
+  "job_search+side_job+family_money|too_heavy|first_step",
+  "boss_pressure+tuition+parents_expect|light|first_step"
+ ],
+ "P450": [
+  "shift_work+month_end+someone|too_heavy|first_step",
+  "shift_work+side_job|light|rest",
+  "job_search+shift_work+parents_expect|light|rest"
+ ],
+ "P451": [
+  "coursework+job_search+month_end|too_heavy|listen",
+  "job_search+shift_work+tired_body|light|first_step",
+  "job_search+side_job+stay_or_leave|heavy|listen"
+ ],
+ "P453": [
+  "job_search+roommates+tired_body|heavy|rest",
+  "job_search+month_end+family_money|too_heavy|listen",
+  "job_search+compare|light|rest"
+ ],
+ "P455": [
+  "boss_pressure+tuition+unsaid|too_heavy|rest",
+  "coursework+boss_pressure+stay_or_leave|heavy|first_step",
+  "job_search+boss_pressure+parents_expect|heavy|rest"
+ ],
+ "P456": [
+  "coursework+family_money|too_heavy|rest",
+  "family_money+parents_expect+someone|too_heavy|first_step",
+  "boss_pressure+tuition+stay_or_leave|heavy|listen"
+ ],
+ "P460": [
+  "job_search+boss_pressure+side_job|too_heavy|listen",
+  "side_job+month_end+parents_expect|heavy|first_step",
+  "parents_expect+someone|too_heavy|listen"
+ ],
+ "P462": [
+  "tuition+tense_home+compare|heavy|listen",
+  "boss_pressure+tuition+tired_body|too_heavy|rest",
+  "tuition+month_end+family_money|light|rest"
+ ],
+ "P463": [
+  "job_search+shift_work+stay_or_leave|heavy|rest",
+  "exam+job_search+shift_work|heavy|listen",
+  "exam+shift_work|light|rest"
+ ],
+ "P464": [
+  "exam+tuition+tired_body|too_heavy|first_step",
+  "tuition+family_money+roommates|light|first_step",
+  "tuition+month_end+tense_home|too_heavy|first_step"
+ ],
+ "P466": [
+  "job_search+shift_work|light|rest",
+  "coursework+shift_work+tired_body|heavy|rest",
+  "shift_work+tuition+tense_home|too_heavy|first_step"
+ ],
+ "P467": [
+  "shift_work+side_job|light|rest",
+  "side_job+tuition+stay_or_leave|heavy|first_step",
+  "side_job+tense_home+tired_body|too_heavy|rest"
+ ],
+ "P470": [
+  "month_end+parents_expect+roommates|heavy|listen",
+  "job_search+tuition+month_end|light|first_step",
+  "coursework+month_end+tired_body|too_heavy|rest"
+ ],
+ "P472": [
+  "shift_work+boss_pressure+tuition|heavy|listen",
+  "tuition+parents_expect+someone|light|first_step",
+  "tuition+tired_body|too_heavy|first_step"
+ ],
+ "P473": [
+  "tuition+stay_or_leave+compare|heavy|rest",
+  "coursework+side_job+tuition|heavy|rest",
+  "shift_work+boss_pressure+tuition|too_heavy|first_step"
+ ],
+ "P474": [
+  "shift_work+tuition+parents_expect|heavy|first_step",
+  "coursework+shift_work+family_money|too_heavy|rest",
+  "boss_pressure+tense_home+tired_body|heavy|rest"
+ ],
+ "P476": [
+  "coursework+side_job+family_money|heavy|first_step",
+  "exam+side_job+month_end|light|listen",
+  "side_job+stay_or_leave+tired_body|light|rest"
+ ],
+ "P477": [
+  "exam+tense_home+compare|too_heavy|rest",
+  "exam+someone+tired_body|heavy|first_step",
+  "exam+job_search+tense_home|heavy|listen"
+ ],
+ "P478": [
+  "coursework+shift_work+stay_or_leave|too_heavy|rest",
+  "boss_pressure+tuition+tense_home|heavy|rest",
+  "side_job+month_end+tense_home|too_heavy|listen"
+ ],
+ "P480": [
+  "exam+job_search+boss_pressure|light|first_step",
+  "exam+tuition+someone|heavy|first_step",
+  "exam+side_job+stay_or_leave|heavy|listen"
+ ],
+ "P481": [
+  "job_search+shift_work+tense_home|light|rest",
+  "exam+stay_or_leave+tired_body|too_heavy|first_step",
+  "coursework+shift_work+tense_home|light|rest"
+ ],
+ "P482": [
+  "job_search+tuition+tired_body|heavy|rest",
+  "job_search+boss_pressure+someone|light|listen",
+  "job_search+side_job+tense_home|light|rest"
+ ],
+ "P484": [
+  "job_search+side_job+compare|light|rest",
+  "job_search+side_job+family_money|light|first_step",
+  "job_search+parents_expect|too_heavy|rest"
+ ],
+ "P485": [
+  "boss_pressure+tuition+parents_expect|light|first_step",
+  "job_search+boss_pressure+roommates|heavy|first_step",
+  "side_job+parents_expect|light|first_step"
+ ],
+ "P488": [
+  "tuition+someone|light|rest",
+  "exam+job_search+tuition|light|listen",
+  "tuition+roommates+tired_body|too_heavy|listen"
+ ],
+ "P495": [
+  "shift_work|heavy|first_step",
+  "coursework+shift_work+boss_pressure|too_heavy|rest",
+  "shift_work+tense_home+unsaid|light|rest"
+ ],
+ "P500": [
+  "tuition|too_heavy|first_step",
+  "exam+month_end+unsaid|too_heavy|first_step",
+  "boss_pressure+tuition+tired_body|heavy|first_step"
+ ],
+ "P501": [
+  "coursework+tuition+tired_body|too_heavy|rest",
+  "exam+tuition+someone|heavy|rest",
+  "shift_work+tuition+family_money|too_heavy|rest"
+ ],
+ "P502": [
+  "month_end+tense_home+compare|heavy|listen",
+  "family_money+stay_or_leave+tired_body|heavy|first_step",
+  "boss_pressure+month_end+parents_expect|too_heavy|first_step"
+ ],
+ "P503": [
+  "boss_pressure|light|first_step",
+  "job_search+boss_pressure+month_end|light|rest",
+  "boss_pressure+unsaid+someone|too_heavy|listen"
+ ],
+ "P508": [
+  "shift_work+month_end+tense_home|too_heavy|listen",
+  "shift_work+family_money+compare|too_heavy|listen",
+  "shift_work+side_job+month_end|light|listen"
+ ],
+ "P509": [
+  "shift_work+month_end+stay_or_leave|too_heavy|first_step",
+  "shift_work+tuition+month_end|too_heavy|listen",
+  "shift_work+side_job+month_end|heavy|rest"
+ ],
+ "P511": [
+  "job_search+unsaid|light|rest",
+  "job_search+family_money+roommates|light|first_step",
+  "job_search+unsaid+roommates|light|first_step"
+ ],
+ "P514": [
+  "shift_work+month_end+parents_expect|heavy|listen",
+  "month_end+stay_or_leave|too_heavy|rest",
+  "tuition+roommates|too_heavy|listen"
+ ],
+ "P516": [
+  "coursework+unsaid+tired_body|heavy|first_step",
+  "tuition+tense_home+tired_body|too_heavy|listen",
+  "shift_work+side_job+tense_home|heavy|rest"
+ ],
+ "P517": [
+  "shift_work+parents_expect+tired_body|heavy|rest",
+  "job_search+shift_work+tuition|too_heavy|rest",
+  "shift_work+family_money+unsaid|too_heavy|rest"
+ ],
+ "P518": [
+  "job_search+tuition+someone|too_heavy|listen",
+  "job_search+family_money+unsaid|light|listen",
+  "job_search+compare|light|listen"
+ ],
+ "P521": [
+  "exam+month_end|light|rest",
+  "exam+boss_pressure|too_heavy|listen",
+  "exam+side_job+stay_or_leave|too_heavy|listen"
+ ],
+ "P522": [
+  "shift_work+side_job+roommates|too_heavy|rest",
+  "coursework+side_job+month_end|heavy|listen",
+  "coursework+side_job|too_heavy|first_step"
+ ],
+ "P527": [
+  "month_end+someone+compare|light|rest",
+  "tuition+compare|too_heavy|first_step",
+  "coursework+family_money|too_heavy|listen"
+ ],
+ "P528": [
+  "exam+boss_pressure+parents_expect|too_heavy|rest",
+  "coursework+exam+boss_pressure|too_heavy|first_step",
+  "exam+side_job+stay_or_leave|heavy|rest"
+ ],
+ "P529": [
+  "exam+side_job|heavy|listen",
+  "unnamed|too_heavy|listen",
+  "side_job+parents_expect+unsaid|too_heavy|listen"
+ ],
+ "P533": [
+  "shift_work+stay_or_leave|too_heavy|rest",
+  "month_end+roommates+tired_body|light|listen",
+  "shift_work+someone+tired_body|light|listen"
+ ],
+ "P537": [
+  "side_job+unsaid+tired_body|too_heavy|rest",
+  "boss_pressure+side_job+month_end|too_heavy|rest",
+  "job_search+side_job+parents_expect|light|first_step"
+ ],
+ "P538": [
+  "coursework+job_search+tuition|too_heavy|listen",
+  "parents_expect+tense_home|light|rest",
+  "job_search+tense_home+unsaid|heavy|rest"
+ ],
+ "P539": [
+  "exam+stay_or_leave+roommates|too_heavy|listen",
+  "exam+shift_work+tuition|heavy|listen",
+  "exam+family_money+roommates|too_heavy|listen"
+ ],
+ "P547": [
+  "exam+family_money+parents_expect|too_heavy|listen",
+  "job_search+side_job+tense_home|too_heavy|rest",
+  "shift_work+side_job+parents_expect|heavy|rest"
+ ],
+ "P548": [
+  "exam+job_search+roommates|heavy|rest",
+  "parents_expect+unsaid+tired_body|too_heavy|first_step",
+  "parents_expect+stay_or_leave+unsaid|too_heavy|rest"
+ ],
+ "P554": [
+  "coursework+boss_pressure+someone|light|listen",
+  "exam+boss_pressure+compare|light|first_step",
+  "job_search+shift_work+boss_pressure|heavy|rest"
+ ],
+ "P555": [
+  "month_end+someone+tired_body|light|rest",
+  "exam+shift_work+tuition|too_heavy|listen",
+  "month_end+unsaid|heavy|first_step"
+ ],
+ "P556": [
+  "month_end+tense_home+unsaid|light|listen",
+  "coursework+parents_expect+unsaid|light|listen",
+  "unnamed|heavy|first_step"
+ ],
+ "P561": [
+  "exam+month_end+tired_body|heavy|first_step",
+  "shift_work+side_job+roommates|too_heavy|rest",
+  "coursework+month_end+tired_body|heavy|listen"
+ ],
+ "P562": [
+  "exam+job_search+parents_expect|light|listen",
+  "job_search+shift_work+unsaid|heavy|rest",
+  "job_search+unsaid+compare|heavy|listen"
+ ],
+ "P567": [
+  "job_search+side_job+month_end|light|listen",
+  "side_job+family_money+stay_or_leave|heavy|rest",
+  "coursework+side_job+compare|heavy|listen"
+ ],
+ "P568": [
+  "parents_expect+stay_or_leave|light|first_step",
+  "boss_pressure+tense_home+compare|light|rest",
+  "tuition+parents_expect+stay_or_leave|light|first_step"
+ ],
+ "P569": [
+  "parents_expect+roommates|too_heavy|first_step",
+  "job_search+parents_expect+tense_home|light|listen",
+  "parents_expect+tense_home|too_heavy|listen"
+ ],
+ "P573": [
+  "tuition+stay_or_leave|light|listen",
+  "job_search+tuition+someone|too_heavy|first_step",
+  "tuition+stay_or_leave+tense_home|too_heavy|listen"
+ ],
+ "P574": [
+  "coursework+side_job+tuition|light|first_step",
+  "job_search+tuition+roommates|light|first_step",
+  "coursework+boss_pressure+family_money|too_heavy|listen"
+ ],
+ "P575": [
+  "shift_work+boss_pressure|too_heavy|listen",
+  "boss_pressure+stay_or_leave+tired_body|light|listen",
+  "job_search+boss_pressure+someone|light|rest"
+ ],
+ "P578": [
+  "tuition+someone+tired_body|light|listen",
+  "exam+tuition+stay_or_leave|light|rest",
+  "shift_work+tuition+tense_home|too_heavy|rest"
+ ],
+ "P579": [
+  "shift_work+tense_home+unsaid|too_heavy|listen",
+  "shift_work+parents_expect+someone|heavy|first_step",
+  "shift_work+tense_home+someone|heavy|first_step"
+ ],
+ "P581": [
+  "parents_expect+compare+tired_body|heavy|rest",
+  "shift_work+unsaid+roommates|too_heavy|listen",
+  "shift_work+unsaid+someone|heavy|first_step"
+ ],
+ "P583": [
+  "coursework+boss_pressure+tuition|heavy|rest",
+  "boss_pressure+unsaid+someone|too_heavy|rest",
+  "job_search+boss_pressure+side_job|heavy|first_step"
+ ],
+ "P588": [
+  "shift_work+side_job+unsaid|too_heavy|first_step",
+  "coursework+tense_home+tired_body|heavy|rest",
+  "job_search+stay_or_leave+someone|heavy|first_step"
+ ],
+ "P592": [
+  "coursework+tuition+parents_expect|light|rest",
+  "tense_home+someone+compare|too_heavy|first_step",
+  "coursework+unsaid+roommates|too_heavy|rest"
+ ],
+ "P594": [
+  "side_job+tuition+someone|too_heavy|first_step",
+  "boss_pressure+side_job+compare|too_heavy|rest",
+  "side_job+family_money+parents_expect|heavy|rest"
+ ],
+ "P596": [
+  "job_search+month_end+tense_home|heavy|first_step",
+  "boss_pressure+tuition+tense_home|light|first_step",
+  "family_money+tense_home+compare|too_heavy|rest"
+ ],
+ "P600": [
+  "boss_pressure+family_money+tense_home|heavy|listen",
+  "tuition+parents_expect+someone|light|first_step",
+  "job_search+month_end+tired_body|too_heavy|listen"
+ ],
+ "P602": [
+  "job_search+tuition+parents_expect|light|first_step",
+  "job_search+shift_work+parents_expect|light|rest",
+  "job_search+month_end+someone|heavy|rest"
+ ],
+ "P603": [
+  "boss_pressure+family_money+parents_expect|heavy|rest",
+  "job_search+month_end+unsaid|too_heavy|listen",
+  "job_search+family_money+parents_expect|heavy|rest"
+ ],
+ "P604": [
+  "side_job+month_end+roommates|light|first_step",
+  "shift_work+side_job+someone|light|listen",
+  "coursework+side_job+someone|too_heavy|listen"
+ ],
+ "P605": [
+  "coursework+shift_work|heavy|rest",
+  "shift_work+unsaid|too_heavy|listen",
+  "shift_work+month_end+someone|light|listen"
+ ],
+ "P611": [
+  "job_search+unsaid+compare|heavy|first_step",
+  "side_job+stay_or_leave+compare|light|first_step",
+  "coursework+unsaid+tired_body|too_heavy|listen"
+ ],
+ "P615": [
+  "job_search+parents_expect|light|rest",
+  "job_search+shift_work+family_money|light|rest",
+  "job_search+side_job+tuition|light|listen"
+ ],
+ "P617": [
+  "month_end+someone+tired_body|light|rest",
+  "shift_work+side_job+tense_home|light|listen",
+  "shift_work+family_money+tense_home|light|rest"
+ ],
+ "P618": [
+  "job_search+boss_pressure+unsaid|heavy|rest",
+  "coursework+boss_pressure+parents_expect|too_heavy|listen",
+  "job_search+stay_or_leave|heavy|first_step"
+ ],
+ "P620": [
+  "shift_work+parents_expect+compare|heavy|rest",
+  "shift_work+boss_pressure+roommates|too_heavy|first_step",
+  "shift_work+someone|too_heavy|first_step"
+ ],
+ "P622": [
+  "tuition+stay_or_leave+someone|light|listen",
+  "tuition+someone|heavy|rest",
+  "job_search+family_money+tense_home|too_heavy|rest"
+ ],
+ "P625": [
+  "exam+side_job+compare|heavy|first_step",
+  "exam+tense_home+unsaid|light|rest",
+  "exam+shift_work+parents_expect|light|first_step"
+ ],
+ "P626": [
+  "family_money+tense_home|light|listen",
+  "job_search+family_money+unsaid|too_heavy|rest",
+  "job_search+boss_pressure+family_money|heavy|rest"
+ ],
+ "P627": [
+  "tuition+roommates+compare|heavy|first_step",
+  "exam+job_search+tuition|heavy|rest",
+  "exam+tuition+stay_or_leave|light|first_step"
+ ],
+ "P629": [
+  "job_search+someone|heavy|first_step",
+  "job_search+side_job|light|listen",
+  "job_search+month_end+tense_home|heavy|first_step"
+ ],
+ "P634": [
+  "shift_work+roommates+tired_body|too_heavy|listen",
+  "shift_work+someone+roommates|too_heavy|listen",
+  "shift_work+month_end+someone|heavy|listen"
+ ],
+ "P637": [
+  "exam+boss_pressure+unsaid|heavy|first_step",
+  "boss_pressure+unsaid+compare|light|listen",
+  "coursework+unsaid+tired_body|heavy|rest"
+ ],
+ "P639": [
+  "job_search+side_job+family_money|heavy|rest",
+  "job_search+side_job+someone|light|listen",
+  "job_search+side_job|heavy|rest"
+ ],
+ "P642": [
+  "exam+job_search+roommates|heavy|rest",
+  "job_search+side_job+compare|too_heavy|first_step",
+  "job_search+side_job+compare|too_heavy|listen"
+ ],
+ "P648": [
+  "boss_pressure+family_money+parents_expect|heavy|listen",
+  "tuition+tense_home+compare|too_heavy|rest",
+  "shift_work+month_end+compare|heavy|first_step"
+ ],
+ "P652": [
+  "shift_work+parents_expect+unsaid|heavy|listen",
+  "boss_pressure+compare+tired_body|heavy|listen",
+  "shift_work+someone+compare|heavy|first_step"
+ ],
+ "P653": [
+  "side_job+family_money+unsaid|light|listen",
+  "side_job+family_money|light|listen",
+  "side_job+roommates|light|rest"
+ ],
+ "P656": [
+  "exam+job_search+tired_body|light|listen",
+  "boss_pressure+month_end+tired_body|heavy|listen",
+  "shift_work+family_money+compare|too_heavy|rest"
+ ],
+ "P661": [
+  "boss_pressure+family_money+stay_or_leave|light|rest",
+  "job_search+boss_pressure+tuition|too_heavy|listen",
+  "boss_pressure+someone+compare|light|listen"
+ ],
+ "P665": [
+  "exam+boss_pressure+tense_home|heavy|rest",
+  "exam+month_end+roommates|light|first_step",
+  "exam+job_search|heavy|first_step"
+ ],
+ "P667": [
+  "job_search+shift_work+month_end|too_heavy|first_step",
+  "shift_work+boss_pressure+someone|light|rest",
+  "job_search+tense_home+tired_body|too_heavy|listen"
+ ],
+ "P668": [
+  "coursework+job_search+shift_work|too_heavy|first_step",
+  "job_search+tired_body|light|rest",
+  "job_search+family_money+roommates|heavy|listen"
+ ],
+ "P669": [
+  "shift_work+month_end+unsaid|light|first_step",
+  "shift_work+tuition+stay_or_leave|light|listen",
+  "shift_work+boss_pressure+tense_home|heavy|rest"
+ ],
+ "P670": [
+  "boss_pressure+tuition+compare|too_heavy|rest",
+  "exam+boss_pressure+parents_expect|too_heavy|listen",
+  "shift_work+boss_pressure+tense_home|heavy|first_step"
+ ],
+ "P672": [
+  "boss_pressure+tuition|too_heavy|rest",
+  "side_job+tuition+parents_expect|light|listen",
+  "side_job+tuition|light|first_step"
+ ],
+ "P674": [
+  "shift_work+family_money+parents_expect|light|rest",
+  "tuition+parents_expect|light|first_step",
+  "month_end+parents_expect+tense_home|heavy|listen"
+ ],
+ "P675": [
+  "job_search+parents_expect+unsaid|heavy|first_step",
+  "job_search+boss_pressure+someone|heavy|first_step",
+  "coursework+parents_expect|light|first_step"
+ ],
+ "P677": [
+  "job_search+shift_work+someone|light|first_step",
+  "shift_work+family_money+stay_or_leave|light|rest",
+  "shift_work+someone+roommates|heavy|rest"
+ ],
+ "P680": [
+  "shift_work+parents_expect+stay_or_leave|heavy|listen",
+  "parents_expect+stay_or_leave+tired_body|heavy|rest",
+  "job_search+shift_work+someone|too_heavy|first_step"
+ ],
+ "P681": [
+  "exam+job_search+shift_work|heavy|first_step",
+  "job_search+tuition+parents_expect|too_heavy|first_step",
+  "job_search+stay_or_leave+tense_home|light|listen"
+ ],
+ "P684": [
+  "coursework+stay_or_leave+tired_body|heavy|listen",
+  "shift_work+boss_pressure+someone|light|rest",
+  "month_end+tired_body|too_heavy|listen"
+ ],
+ "P686": [
+  "shift_work+parents_expect+tense_home|light|first_step",
+  "shift_work+side_job+tense_home|too_heavy|rest",
+  "coursework+shift_work+tuition|light|listen"
+ ],
+ "P688": [
+  "job_search+boss_pressure+tired_body|too_heavy|listen",
+  "boss_pressure+side_job+someone|heavy|rest",
+  "shift_work+boss_pressure+unsaid|too_heavy|rest"
+ ],
+ "P689": [
+  "coursework+exam+side_job|heavy|first_step",
+  "side_job+family_money+stay_or_leave|heavy|first_step",
+  "shift_work+side_job+tuition|heavy|first_step"
+ ],
+ "P690": [
+  "exam+job_search+unsaid|light|rest",
+  "exam+side_job+unsaid|heavy|listen",
+  "coursework+exam+someone|light|first_step"
+ ],
+ "P691": [
+  "shift_work+boss_pressure+side_job|light|rest",
+  "side_job+someone+compare|light|first_step",
+  "boss_pressure+side_job+unsaid|too_heavy|listen"
+ ],
+ "P696": [
+  "boss_pressure+tuition+tense_home|heavy|first_step",
+  "tuition+stay_or_leave+compare|heavy|listen",
+  "coursework+month_end+roommates|light|first_step"
+ ],
+ "P697": [
+  "tense_home+someone+tired_body|light|first_step",
+  "coursework+shift_work+family_money|light|rest",
+  "boss_pressure+family_money+tired_body|heavy|rest"
+ ],
+ "P701": [
+  "coursework+tense_home+roommates|heavy|listen",
+  "shift_work+stay_or_leave|too_heavy|first_step",
+  "month_end+stay_or_leave+tense_home|too_heavy|rest"
+ ],
+ "P704": [
+  "shift_work+parents_expect+tired_body|light|first_step",
+  "shift_work+side_job+parents_expect|heavy|listen",
+  "shift_work+parents_expect+someone|light|rest"
+ ],
+ "P706": [
+  "side_job+month_end+tense_home|light|rest",
+  "side_job+roommates+tired_body|heavy|rest",
+  "boss_pressure+side_job+compare|heavy|listen"
+ ],
+ "P708": [
+  "exam+stay_or_leave+unsaid|too_heavy|listen",
+  "tense_home+tired_body|too_heavy|first_step",
+  "job_search+stay_or_leave+compare|heavy|first_step"
+ ],
+ "P709": [
+  "month_end+compare+tired_body|light|rest",
+  "boss_pressure+month_end+family_money|heavy|listen",
+  "tuition+roommates+compare|too_heavy|listen"
+ ],
+ "P713": [
+  "tuition+stay_or_leave+compare|light|first_step",
+  "tuition+parents_expect+someone|too_heavy|first_step",
+  "coursework+unsaid+someone|too_heavy|rest"
+ ],
+ "P715": [
+  "exam+job_search+shift_work|light|first_step",
+  "job_search+tense_home|too_heavy|first_step",
+  "job_search+boss_pressure+parents_expect|heavy|first_step"
+ ],
+ "P716": [
+  "coursework+side_job+tired_body|light|first_step",
+  "job_search+side_job+unsaid|light|listen",
+  "side_job+roommates+tired_body|heavy|listen"
+ ],
+ "P718": [
+  "job_search+tuition+tense_home|too_heavy|rest",
+  "tuition+parents_expect+someone|heavy|rest",
+  "tuition+month_end+tense_home|too_heavy|rest"
+ ],
+ "P719": [
+  "job_search+tense_home+tired_body|light|first_step",
+  "side_job+someone+tired_body|heavy|listen",
+  "tuition+tired_body|heavy|rest"
+ ],
+ "P720": [
+  "coursework+job_search+tense_home|light|first_step",
+  "job_search+shift_work+tense_home|heavy|listen",
+  "shift_work+parents_expect+stay_or_leave|heavy|first_step"
+ ],
+ "P721": [
+  "shift_work+tuition+parents_expect|too_heavy|first_step",
+  "shift_work+tuition+tired_body|too_heavy|first_step",
+  "shift_work+family_money+unsaid|too_heavy|first_step"
+ ],
+ "P723": [
+  "job_search+tuition+stay_or_leave|light|listen",
+  "boss_pressure+tuition+someone|heavy|listen",
+  "exam+boss_pressure+tuition|light|rest"
+ ],
+ "P726": [
+  "stay_or_leave+roommates|light|listen",
+  "shift_work+boss_pressure+tense_home|too_heavy|first_step",
+  "month_end+parents_expect+tense_home|light|listen"
+ ],
+ "P727": [
+  "coursework+shift_work+roommates|too_heavy|listen",
+  "coursework+shift_work+side_job|light|listen",
+  "coursework+shift_work+stay_or_leave|heavy|listen"
+ ],
+ "P729": [
+  "boss_pressure+stay_or_leave+unsaid|light|listen",
+  "boss_pressure+month_end+unsaid|too_heavy|listen",
+  "boss_pressure+side_job|too_heavy|rest"
+ ],
+ "P733": [
+  "side_job+stay_or_leave+someone|too_heavy|listen",
+  "side_job+family_money|light|first_step",
+  "side_job+tuition+parents_expect|heavy|rest"
+ ],
+ "P734": [
+  "boss_pressure+someone|heavy|listen",
+  "family_money+someone+compare|too_heavy|first_step",
+  "coursework+parents_expect+compare|heavy|first_step"
+ ],
+ "P736": [
+  "coursework+side_job+unsaid|light|first_step",
+  "job_search+tense_home+someone|heavy|listen",
+  "tense_home+someone+tired_body|heavy|first_step"
+ ],
+ "P738": [
+  "boss_pressure+tuition|heavy|rest",
+  "boss_pressure+parents_expect+someone|too_heavy|first_step",
+  "shift_work+boss_pressure+compare|heavy|rest"
+ ],
+ "P741": [
+  "exam+stay_or_leave+tired_body|too_heavy|first_step",
+  "exam+family_money|heavy|first_step",
+  "exam+month_end+unsaid|too_heavy|first_step"
+ ],
+ "P742": [
+  "shift_work+boss_pressure+someone|heavy|first_step",
+  "shift_work+boss_pressure+roommates|too_heavy|rest",
+  "job_search+boss_pressure+tense_home|too_heavy|rest"
+ ],
+ "P745": [
+  "unnamed|heavy|rest",
+  "coursework+job_search+month_end|light|first_step",
+  "tuition+parents_expect+unsaid|light|first_step"
+ ],
+ "P746": [
+  "parents_expect+someone+tired_body|too_heavy|listen",
+  "shift_work+tuition+someone|heavy|rest",
+  "shift_work+family_money+someone|light|rest"
+ ],
+ "P748": [
+  "boss_pressure+parents_expect+compare|too_heavy|listen",
+  "shift_work+boss_pressure+someone|light|listen",
+  "boss_pressure+side_job+stay_or_leave|light|listen"
+ ],
+ "P749": [
+  "job_search+family_money+stay_or_leave|heavy|listen",
+  "job_search+stay_or_leave+roommates|heavy|listen",
+  "unnamed|light|listen"
+ ],
+ "P750": [
+  "coursework+boss_pressure+parents_expect|too_heavy|listen",
+  "boss_pressure+side_job+family_money|heavy|listen",
+  "exam+boss_pressure+month_end|light|rest"
+ ],
+ "P753": [
+  "job_search+boss_pressure+month_end|too_heavy|rest",
+  "boss_pressure+tuition+parents_expect|too_heavy|first_step",
+  "exam+boss_pressure+side_job|light|first_step"
+ ],
+ "P756": [
+  "unsaid+compare|heavy|rest",
+  "side_job+unsaid+tired_body|too_heavy|first_step",
+  "parents_expect+tense_home+unsaid|too_heavy|rest"
+ ],
+ "P757": [
+  "exam+stay_or_leave+tense_home|light|listen",
+  "exam+job_search+unsaid|too_heavy|first_step",
+  "exam+tuition+parents_expect|too_heavy|first_step"
+ ],
+ "P758": [
+  "job_search+shift_work+family_money|too_heavy|rest",
+  "job_search+parents_expect+roommates|too_heavy|rest",
+  "job_search+family_money+compare|heavy|rest"
+ ],
+ "P760": [
+  "exam+job_search+someone|heavy|listen",
+  "job_search+unsaid+someone|too_heavy|rest",
+  "job_search+month_end+tired_body|light|listen"
+ ],
+ "P761": [
+  "coursework+tuition+unsaid|too_heavy|first_step",
+  "coursework+tuition+someone|too_heavy|listen",
+  "shift_work+tuition+someone|heavy|listen"
+ ],
+ "P762": [
+  "shift_work+parents_expect+roommates|light|first_step",
+  "job_search+boss_pressure+tuition|too_heavy|first_step",
+  "exam+job_search+side_job|heavy|listen"
+ ],
+ "P764": [
+  "exam+family_money|too_heavy|first_step",
+  "exam+shift_work+parents_expect|light|first_step",
+  "exam+side_job+tired_body|heavy|listen"
+ ],
+ "P766": [
+  "side_job+parents_expect+someone|too_heavy|rest",
+  "coursework+side_job+stay_or_leave|too_heavy|first_step",
+  "shift_work+side_job+family_money|too_heavy|rest"
+ ],
+ "P767": [
+  "tuition+roommates+compare|heavy|first_step",
+  "job_search+family_money+tired_body|light|listen",
+  "family_money+parents_expect+compare|light|first_step"
+ ],
+ "P771": [
+  "shift_work+parents_expect+someone|heavy|rest",
+  "job_search+compare+tired_body|too_heavy|rest",
+  "parents_expect+someone+compare|heavy|rest"
+ ],
+ "P772": [
+  "coursework+side_job+tired_body|too_heavy|first_step",
+  "side_job+tense_home+unsaid|light|rest",
+  "boss_pressure+side_job+family_money|heavy|listen"
+ ],
+ "P773": [
+  "side_job+family_money+stay_or_leave|too_heavy|first_step",
+  "side_job+tense_home+unsaid|light|first_step",
+  "tense_home+tired_body|light|first_step"
+ ],
+ "P779": [
+  "coursework+parents_expect+tense_home|light|first_step",
+  "parents_expect+someone|heavy|listen",
+  "job_search+boss_pressure+parents_expect|heavy|listen"
+ ],
+ "P780": [
+  "tuition+parents_expect+unsaid|too_heavy|first_step",
+  "job_search+side_job+tuition|light|rest",
+  "tuition+family_money+unsaid|too_heavy|listen"
+ ],
+ "P782": [
+  "shift_work+side_job+tense_home|too_heavy|first_step",
+  "job_search+shift_work+unsaid|heavy|listen",
+  "shift_work+family_money+unsaid|light|rest"
+ ],
+ "P790": [
+  "coursework+side_job+tired_body|heavy|first_step",
+  "exam+side_job+tuition|heavy|listen",
+  "boss_pressure+side_job+stay_or_leave|light|listen"
+ ],
+ "P791": [
+  "exam+side_job+family_money|too_heavy|rest",
+  "coursework+exam+family_money|heavy|listen",
+  "exam+family_money+stay_or_leave|light|rest"
+ ],
+ "P793": [
+  "job_search+side_job+stay_or_leave|heavy|first_step",
+  "job_search+shift_work+someone|heavy|first_step",
+  "exam+job_search+side_job|too_heavy|rest"
+ ],
+ "P794": [
+  "side_job+tense_home+compare|light|listen",
+  "side_job+month_end+someone|too_heavy|first_step",
+  "job_search+boss_pressure+side_job|too_heavy|listen"
+ ],
+ "P795": [
+  "coursework+tuition+parents_expect|light|first_step",
+  "shift_work+month_end+unsaid|too_heavy|listen",
+  "exam+tuition+unsaid|heavy|first_step"
+ ],
+ "P796": [
+  "shift_work+boss_pressure+parents_expect|too_heavy|first_step",
+  "job_search+month_end+tired_body|light|listen",
+  "job_search+parents_expect+compare|light|listen"
+ ],
+ "P797": [
+  "shift_work+boss_pressure+stay_or_leave|light|listen",
+  "shift_work+boss_pressure|light|listen",
+  "job_search+boss_pressure+unsaid|light|rest"
+ ],
+ "P799": [
+  "exam+parents_expect+unsaid|heavy|rest",
+  "parents_expect+unsaid+compare|too_heavy|rest",
+  "unsaid+roommates|too_heavy|listen"
+ ],
+ "P801": [
+  "exam+parents_expect+tired_body|too_heavy|first_step",
+  "job_search+parents_expect+someone|heavy|first_step",
+  "job_search+shift_work+parents_expect|too_heavy|rest"
+ ],
+ "P807": [
+  "parents_expect+tired_body|heavy|rest",
+  "parents_expect+unsaid+roommates|light|listen",
+  "side_job+stay_or_leave|light|rest"
+ ],
+ "P808": [
+  "coursework+shift_work+boss_pressure|too_heavy|rest",
+  "coursework+shift_work+tense_home|too_heavy|rest",
+  "shift_work+tuition|too_heavy|listen"
+ ],
+ "P809": [
+  "coursework+shift_work+parents_expect|too_heavy|first_step",
+  "shift_work+tuition+compare|heavy|first_step",
+  "shift_work+family_money|heavy|rest"
+ ],
+ "P812": [
+  "boss_pressure+tuition+stay_or_leave|too_heavy|rest",
+  "exam+boss_pressure+unsaid|light|listen",
+  "boss_pressure+side_job+tense_home|light|listen"
+ ],
+ "P813": [
+  "job_search+tuition+month_end|too_heavy|rest",
+  "side_job+parents_expect+tired_body|too_heavy|rest",
+  "month_end+parents_expect+stay_or_leave|heavy|rest"
+ ],
+ "P815": [
+  "shift_work+side_job+someone|too_heavy|rest",
+  "coursework+shift_work+compare|too_heavy|listen",
+  "stay_or_leave+unsaid+tired_body|too_heavy|first_step"
+ ],
+ "P816": [
+  "side_job+someone|light|first_step",
+  "side_job+tense_home|heavy|first_step",
+  "side_job+someone+tired_body|light|listen"
+ ],
+ "P818": [
+  "parents_expect+roommates+tired_body|heavy|first_step",
+  "shift_work+side_job+compare|light|listen",
+  "tense_home+someone+tired_body|too_heavy|rest"
+ ],
+ "P819": [
+  "shift_work+boss_pressure+side_job|too_heavy|first_step",
+  "boss_pressure+unsaid+tired_body|light|first_step",
+  "boss_pressure+parents_expect+compare|heavy|rest"
+ ],
+ "P821": [
+  "exam+shift_work|light|first_step",
+  "shift_work+tuition+compare|too_heavy|rest",
+  "shift_work+month_end+stay_or_leave|heavy|rest"
+ ],
+ "P822": [
+  "tense_home+roommates+tired_body|light|listen",
+  "job_search+shift_work|heavy|first_step",
+  "shift_work+compare|light|listen"
+ ],
+ "P828": [
+  "tuition+roommates+tired_body|too_heavy|first_step",
+  "tuition+family_money+roommates|heavy|listen",
+  "tuition+stay_or_leave+tense_home|light|rest"
+ ],
+ "P834": [
+  "tuition+month_end+compare|heavy|first_step",
+  "boss_pressure+side_job+tuition|heavy|rest",
+  "coursework+tuition+month_end|heavy|first_step"
+ ],
+ "P839": [
+  "exam+job_search+tired_body|light|rest",
+  "exam+job_search+side_job|heavy|first_step",
+  "exam+month_end|too_heavy|listen"
+ ],
+ "P840": [
+  "exam+boss_pressure+tired_body|too_heavy|rest",
+  "tense_home+roommates+tired_body|too_heavy|first_step",
+  "shift_work+boss_pressure+side_job|heavy|listen"
+ ],
+ "P845": [
+  "boss_pressure+parents_expect+roommates|light|first_step",
+  "shift_work+boss_pressure+roommates|too_heavy|first_step",
+  "shift_work+boss_pressure+tired_body|light|listen"
+ ],
+ "P850": [
+  "exam+side_job+tired_body|heavy|rest",
+  "side_job|heavy|first_step",
+  "boss_pressure+side_job+parents_expect|too_heavy|rest"
+ ],
+ "P853": [
+  "tuition+family_money+compare|heavy|listen",
+  "month_end+someone|too_heavy|listen",
+  "month_end+tense_home+roommates|too_heavy|listen"
+ ],
+ "P855": [
+  "coursework+job_search+side_job|too_heavy|listen",
+  "job_search+boss_pressure+month_end|too_heavy|rest",
+  "job_search+month_end+roommates|light|listen"
+ ],
+ "P857": [
+  "boss_pressure+side_job+stay_or_leave|heavy|listen",
+  "parents_expect+roommates|too_heavy|first_step",
+  "boss_pressure+family_money+stay_or_leave|too_heavy|listen"
+ ],
+ "P858": [
+  "coursework+month_end+unsaid|light|listen",
+  "side_job+parents_expect+someone|heavy|first_step",
+  "job_search+family_money+parents_expect|too_heavy|first_step"
+ ],
+ "P859": [
+  "exam+month_end+parents_expect|too_heavy|listen",
+  "exam+shift_work+stay_or_leave|light|rest",
+  "exam+boss_pressure+unsaid|too_heavy|first_step"
+ ],
+ "P860": [
+  "exam+job_search+side_job|too_heavy|rest",
+  "job_search+side_job+roommates|light|rest",
+  "exam+side_job+roommates|too_heavy|first_step"
+ ],
+ "P864": [
+  "coursework+boss_pressure|heavy|rest",
+  "boss_pressure+roommates+compare|heavy|first_step",
+  "coursework+boss_pressure+compare|heavy|rest"
+ ],
+ "P865": [
+  "month_end+tired_body|too_heavy|rest",
+  "shift_work+month_end|light|listen",
+  "tense_home+compare+tired_body|light|listen"
+ ],
+ "P867": [
+  "side_job+compare|light|rest",
+  "side_job+tuition+someone|light|rest",
+  "side_job+tuition+tired_body|light|rest"
+ ],
+ "P869": [
+  "shift_work+boss_pressure+family_money|too_heavy|first_step",
+  "job_search+boss_pressure+unsaid|too_heavy|rest",
+  "job_search+boss_pressure+tense_home|light|first_step"
+ ],
+ "P872": [
+  "shift_work+stay_or_leave|light|listen",
+  "exam+shift_work+stay_or_leave|light|rest",
+  "shift_work+boss_pressure+roommates|light|listen"
+ ],
+ "P874": [
+  "job_search+tuition+someone|too_heavy|listen",
+  "tuition+unsaid+roommates|too_heavy|first_step",
+  "tuition+month_end+parents_expect|heavy|first_step"
+ ],
+ "P875": [
+  "side_job+tuition+month_end|light|listen",
+  "job_search+tuition+month_end|light|first_step",
+  "tuition+parents_expect+unsaid|heavy|listen"
+ ],
+ "P876": [
+  "boss_pressure+side_job+month_end|too_heavy|listen",
+  "side_job+month_end+tired_body|too_heavy|listen",
+  "exam+side_job+stay_or_leave|light|rest"
+ ],
+ "P877": [
+  "job_search+shift_work+tired_body|heavy|rest",
+  "shift_work+side_job+tuition|heavy|first_step",
+  "shift_work+boss_pressure+compare|light|listen"
+ ],
+ "P878": [
+  "shift_work+boss_pressure|light|first_step",
+  "shift_work+parents_expect+tired_body|heavy|listen",
+  "shift_work+month_end|too_heavy|first_step"
+ ],
+ "P879": [
+  "unsaid+compare+tired_body|too_heavy|listen",
+  "stay_or_leave+tense_home+compare|too_heavy|first_step",
+  "unsaid|heavy|listen"
+ ],
+ "P880": [
+  "coursework+side_job+month_end|light|rest",
+  "job_search+side_job+parents_expect|too_heavy|listen",
+  "job_search+side_job+stay_or_leave|light|first_step"
+ ],
+ "P881": [
+  "job_search+stay_or_leave+someone|light|rest",
+  "exam+job_search|too_heavy|listen",
+  "boss_pressure+parents_expect+roommates|too_heavy|first_step"
+ ],
+ "P883": [
+  "shift_work+parents_expect+compare|heavy|rest",
+  "parents_expect+unsaid+tired_body|too_heavy|first_step",
+  "shift_work+parents_expect+tense_home|too_heavy|first_step"
+ ],
+ "P885": [
+  "side_job+tuition+unsaid|too_heavy|rest",
+  "job_search+tuition+someone|too_heavy|listen",
+  "boss_pressure+tuition|too_heavy|first_step"
+ ],
+ "P886": [
+  "boss_pressure+stay_or_leave+compare|light|first_step",
+  "boss_pressure+family_money+parents_expect|too_heavy|first_step",
+  "boss_pressure+side_job+month_end|too_heavy|rest"
+ ],
+ "P888": [
+  "exam+boss_pressure+unsaid|light|listen",
+  "shift_work+month_end+stay_or_leave|light|first_step",
+  "parents_expect+unsaid+tired_body|heavy|first_step"
+ ],
+ "P889": [
+  "shift_work+tense_home+roommates|too_heavy|first_step",
+  "shift_work+parents_expect+stay_or_leave|light|rest",
+  "month_end+family_money+tense_home|heavy|rest"
+ ],
+ "P892": [
+  "tuition+someone+compare|too_heavy|rest",
+  "coursework+tuition+family_money|too_heavy|listen",
+  "month_end+family_money+compare|too_heavy|rest"
+ ],
+ "P896": [
+  "shift_work+month_end+stay_or_leave|light|listen",
+  "shift_work+someone+roommates|light|rest",
+  "shift_work+boss_pressure|too_heavy|rest"
+ ],
+ "P905": [
+  "job_search+side_job+compare|too_heavy|first_step",
+  "side_job+stay_or_leave+unsaid|light|listen",
+  "side_job+stay_or_leave|too_heavy|rest"
+ ],
+ "P913": [
+  "exam+month_end+family_money|light|first_step",
+  "month_end+parents_expect+unsaid|heavy|first_step",
+  "side_job+tuition+stay_or_leave|heavy|listen"
+ ],
+ "P914": [
+  "boss_pressure+stay_or_leave+compare|heavy|listen",
+  "boss_pressure+unsaid+compare|too_heavy|rest",
+  "boss_pressure+family_money+someone|too_heavy|first_step"
+ ],
+ "P916": [
+  "shift_work+side_job+tuition|too_heavy|listen",
+  "month_end+stay_or_leave+tired_body|heavy|listen",
+  "exam+job_search+shift_work|too_heavy|rest"
+ ],
+ "P917": [
+  "month_end+parents_expect+tense_home|too_heavy|listen",
+  "job_search+parents_expect+compare|heavy|listen",
+  "parents_expect+someone+compare|light|rest"
+ ],
+ "P925": [
+  "month_end+someone|heavy|first_step",
+  "side_job+tuition+someone|light|first_step",
+  "tuition+parents_expect+tense_home|heavy|listen"
+ ],
+ "P926": [
+  "boss_pressure+unsaid+someone|light|first_step",
+  "coursework+boss_pressure+month_end|heavy|listen",
+  "shift_work+boss_pressure+side_job|too_heavy|first_step"
+ ],
+ "P927": [
+  "exam+tuition+tired_body|too_heavy|first_step",
+  "boss_pressure+tuition+stay_or_leave|light|rest",
+  "job_search+tuition+tired_body|heavy|listen"
+ ],
+ "P928": [
+  "exam+family_money+tired_body|too_heavy|rest",
+  "side_job+month_end+tense_home|heavy|rest",
+  "coursework+month_end+tired_body|light|listen"
+ ],
+ "P930": [
+  "unnamed|light|first_step",
+  "job_search+boss_pressure+family_money|light|first_step",
+  "boss_pressure+side_job|too_heavy|listen"
+ ],
+ "P931": [
+  "job_search+tuition+month_end|light|rest",
+  "month_end+parents_expect|heavy|rest",
+  "exam+job_search+shift_work|heavy|rest"
+ ],
+ "P934": [
+  "side_job+tuition|light|first_step",
+  "coursework+side_job+someone|light|first_step",
+  "side_job+roommates+tired_body|too_heavy|rest"
+ ],
+ "P935": [
+  "job_search+side_job+tuition|light|listen",
+  "boss_pressure+tuition+tired_body|light|listen",
+  "tuition+tense_home|heavy|listen"
+ ],
+ "P937": [
+  "boss_pressure+family_money+parents_expect|too_heavy|rest",
+  "tuition+month_end+unsaid|light|listen",
+  "exam+family_money+stay_or_leave|heavy|listen"
+ ],
+ "P938": [
+  "shift_work+family_money+unsaid|heavy|listen",
+  "parents_expect+unsaid+tired_body|too_heavy|first_step",
+  "shift_work+family_money+parents_expect|light|first_step"
+ ],
+ "P939": [
+  "exam+shift_work+parents_expect|heavy|rest",
+  "exam+shift_work+tired_body|heavy|first_step",
+  "exam+boss_pressure+someone|too_heavy|rest"
+ ],
+ "P940": [
+  "shift_work+side_job+tired_body|too_heavy|listen",
+  "job_search+shift_work+compare|light|listen",
+  "shift_work+month_end+parents_expect|too_heavy|first_step"
+ ],
+ "P942": [
+  "unsaid+roommates+tired_body|heavy|rest",
+  "exam+stay_or_leave+roommates|too_heavy|listen",
+  "coursework+family_money+tense_home|heavy|first_step"
+ ],
+ "P943": [
+  "coursework+shift_work+month_end|too_heavy|rest",
+  "shift_work+tuition+month_end|light|rest",
+  "shift_work+roommates+compare|light|first_step"
+ ],
+ "P945": [
+  "boss_pressure+family_money+parents_expect|too_heavy|listen",
+  "boss_pressure+family_money|too_heavy|first_step",
+  "coursework+boss_pressure+stay_or_leave|too_heavy|rest"
+ ],
+ "P947": [
+  "side_job+tense_home+roommates|light|first_step",
+  "exam+shift_work+side_job|heavy|first_step",
+  "side_job+month_end+family_money|light|listen"
+ ],
+ "P948": [
+  "boss_pressure+parents_expect+compare|too_heavy|first_step",
+  "coursework+boss_pressure+roommates|heavy|first_step",
+  "boss_pressure+side_job+tense_home|too_heavy|listen"
+ ],
+ "P951": [
+  "shift_work+month_end+tense_home|light|rest",
+  "shift_work+compare+tired_body|too_heavy|listen",
+  "shift_work+tuition|too_heavy|rest"
+ ],
+ "P952": [
+  "coursework+tuition|heavy|rest",
+  "side_job+tuition+family_money|light|listen",
+  "tuition+stay_or_leave+unsaid|light|listen"
+ ],
+ "P953": [
+  "coursework+boss_pressure+parents_expect|light|listen",
+  "boss_pressure+parents_expect+tired_body|light|first_step",
+  "coursework+boss_pressure+compare|light|rest"
+ ],
+ "P956": [
+  "job_search+side_job+month_end|too_heavy|first_step",
+  "side_job+month_end+someone|light|rest",
+  "coursework+side_job+tense_home|too_heavy|listen"
+ ],
+ "P957": [
+  "side_job+tense_home|light|listen",
+  "side_job+month_end+someone|light|listen",
+  "exam+side_job+someone|heavy|rest"
+ ],
+ "P958": [
+  "side_job+unsaid|too_heavy|rest",
+  "side_job+parents_expect+unsaid|too_heavy|rest",
+  "shift_work+side_job+month_end|light|listen"
+ ],
+ "P959": [
+  "exam+shift_work+boss_pressure|too_heavy|first_step",
+  "shift_work+parents_expect+stay_or_leave|heavy|listen",
+  "exam+shift_work+someone|light|rest"
+ ],
+ "P961": [
+  "job_search+shift_work+someone|too_heavy|listen",
+  "job_search+shift_work+roommates|light|listen",
+  "shift_work+stay_or_leave+tired_body|heavy|first_step"
+ ],
+ "P963": [
+  "tuition+family_money+tired_body|light|rest",
+  "tuition+roommates+tired_body|too_heavy|listen",
+  "exam+tuition+tense_home|light|listen"
+ ],
+ "P974": [
+  "coursework+family_money|heavy|first_step",
+  "coursework+tuition+someone|heavy|first_step",
+  "month_end+compare+tired_body|light|first_step"
+ ],
+ "P976": [
+  "boss_pressure+tense_home+compare|heavy|listen",
+  "boss_pressure+month_end+parents_expect|too_heavy|first_step",
+  "shift_work+boss_pressure+month_end|light|first_step"
+ ],
+ "P978": [
+  "job_search+someone+roommates|light|rest",
+  "job_search+side_job+month_end|too_heavy|first_step",
+  "job_search+shift_work+stay_or_leave|heavy|first_step"
+ ],
+ "P985": [
+  "tense_home+compare+tired_body|light|first_step",
+  "coursework+stay_or_leave+tense_home|light|listen",
+  "side_job+unsaid+compare|too_heavy|listen"
+ ],
+ "P988": [
+  "side_job+month_end+roommates|light|listen",
+  "side_job+tuition+roommates|heavy|first_step",
+  "side_job+tuition+parents_expect|heavy|first_step"
+ ],
+ "P990": [
+  "month_end+unsaid|too_heavy|listen",
+  "family_money+tense_home+someone|light|rest",
+  "tuition+stay_or_leave+tense_home|light|rest"
+ ],
+ "P992": [
+  "job_search+side_job+tense_home|too_heavy|rest",
+  "job_search+month_end+stay_or_leave|heavy|first_step",
+  "job_search+month_end+roommates|heavy|listen"
+ ],
+ "P993": [
+  "boss_pressure+side_job+someone|too_heavy|rest",
+  "coursework+side_job+stay_or_leave|too_heavy|rest",
+  "shift_work+boss_pressure+side_job|light|first_step"
+ ],
+ "P994": [
+  "boss_pressure+roommates|heavy|rest",
+  "job_search+boss_pressure+month_end|heavy|listen",
+  "boss_pressure+tense_home|light|rest"
+ ],
+ "P997": [
+  "shift_work+boss_pressure+tense_home|heavy|first_step",
+  "shift_work+family_money+compare|too_heavy|rest",
+  "shift_work+parents_expect+stay_or_leave|too_heavy|listen"
+ ],
+ "P998": [
+  "side_job+tuition+compare|light|first_step",
+  "tuition+tense_home+unsaid|heavy|rest",
+  "side_job+tuition+stay_or_leave|heavy|rest"
+ ],
+ "P999": [
+  "coursework+boss_pressure+tense_home|too_heavy|rest",
+  "shift_work+boss_pressure+unsaid|too_heavy|rest",
+  "boss_pressure|heavy|rest"
+ ]
+}
