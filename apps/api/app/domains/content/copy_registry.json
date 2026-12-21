@@ -16771,13 +16771,13 @@
   {
    "id": "daily.bundle.changed-plan.14.headline",
    "category": "reading",
-   "text": "Khi tuần sau bạn chuyển sang làm ca đêm.",
+   "text": "Khi bạn chuyển sang làm ca đêm.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.changed-plan.14.scene",
    "category": "reading",
-   "text": "Khi tuần sau bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
+   "text": "Khi bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
    "status": "pending"
   },
   {
@@ -16825,7 +16825,7 @@
   {
    "id": "daily.bundle.decision-fatigue.14.action",
    "category": "reading",
-   "text": "Chọn một món có sẵn để ăn, còn ngủ lúc nào thì bạn cứ quyết sau.",
+   "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
    "status": "pending"
   },
   {
@@ -16924,13 +16924,13 @@
   {
    "id": "daily.bundle.quick-reply.13.headline",
    "category": "reading",
-   "text": "Khi ngủ dậy, bạn thấy tin nhắn nhóm chưa đọc hết.",
+   "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.quick-reply.13.scene",
    "category": "reading",
-   "text": "Khi bạn ngủ dậy giữa ban ngày, tin nhắn nhóm chưa đọc hết và bạn muốn trả lời nhanh về giờ ca.",
+   "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
    "status": "pending"
   },
   {
