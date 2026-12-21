@@ -27,7 +27,7 @@ Cách đọc cột: **API** = `apps/api/tests/week_note/`, **Web** = `apps/web/s
 | W19 Không nâng mức chắc | `build_week` | API `test_a_week_never_claims_a_contact_the_daily_cannot_use`, `test_day_keys_follow_what_the_real_daily_planner_accepts`; matrix C3 | đạt |
 | W20 Quyền sở hữu | Route | API `test_session_is_required_and_every_error_is_no_store`, `test_two_guests_never_see_each_other_and_no_personal_value_leaks`, `test_any_query_parameter_is_refused…`, `test_week_reads_are_bounded_per_peer` | đạt |
 | W21 Không dữ liệu mới | Route, client | API `test_no_table_is_added_for_the_week_so_nothing_needs_erasing`, `test_claims_only_cite_listed_factors_and_carry_no_personal_values`; Web "keeps nothing of its own"; E2E (storage trước/sau bằng nhau, không ghi) | đạt |
-| W22 Nội dung an toàn | `render` / `_claim_for` | Matrix C6 (danh sách ngắn trên 200 tuần mẫu) **và mới** API `test_week_claim_safety.py`: dựng **toàn bộ** câu catalog có thể sinh, quét nhóm từ chẩn đoán, định mệnh, dự báo, lời khuyên rủi ro cao; có phép thử âm | đạt cho catalog giữ chỗ; câu thật còn chờ duyệt chữ (pending), cần quét lại khi chữ đổi |
+| W22 Nội dung an toàn | `render` / `_claim_for` | Matrix C6 (danh sách ngắn trên 200 tuần mẫu) **và mới** API `test_week_claim_safety.py`: dựng **toàn bộ** câu catalog có thể sinh, quét nhóm từ chẩn đoán, định mệnh, dự báo, lời khuyên rủi ro cao; có phép thử âm | đạt cho catalog giữ chỗ. Câu thật (#1303, đã gộp, còn `pending`) có thêm test từ khoá và luật "câu đầu nói về người đọc" trong `test_week_copy.py`; đây chỉ là lưới thô, **không chứng minh cả bộ đạt W22**, người duyệt phải đọc từng câu |
 | W23 Xoá | `clearChartDerivedData`, không có bảng mới | API `test_no_table_is_added_for_the_week_so_nothing_needs_erasing`; **mới** `clearChartDerivedData.test.ts` "withdraws the week note with the rest of the chart-derived reads"; Web "the open week does not outlive its data being withdrawn from memory" | đạt (máy chủ không lưu gì; trên máy chỉ có bộ nhớ truy vấn) |
 | W24 A11y | Màn đọc | E2E 360/390, 200% chữ, bàn phím + focus, 44 px, axe; **mới** E2E 320/430 px với giảm chuyển động, vùng thông báo `role=status`, không có animation | đạt trên trình duyệt thật; **chưa kiểm bằng trình đọc màn hình thật** |
 
@@ -36,5 +36,5 @@ Cách đọc cột: **API** = `apps/api/tests/week_note/`, **Web** = `apps/web/s
 - Điểm chấm "thấy được hiểu" ≥ 3,5 và chấm riêng tăng ≥ 0,2: L4 chấm theo giả định mở 100%, đây là mô phỏng, chưa xác nhận trên người thật.
 - **Tỉ lệ mở tab Tuần ≥ 25%: chưa đo, chỉ người thật đo được.** Không ép hiện để tăng số.
 - Chạy ghi chồng đọc trên Postgres: chưa có Postgres ở máy này.
-- Chữ tuần còn `pending`; duyệt chữ không thuộc PR này.
+- Chữ tuần còn `pending` (116 câu trong registry, đã gộp ở #1303); duyệt chữ do Codex, không thuộc PR này. Test chữ chỉ bắt các cách nói đã gặp ở hai vòng review.
 - Trình đọc màn hình thật (VoiceOver/TalkBack): chưa kiểm.
