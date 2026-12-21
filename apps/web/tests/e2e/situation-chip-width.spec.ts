@@ -368,6 +368,9 @@ test.describe("with the flag on in a throwaway build", () => {
       await group.getByRole("button", { name: LABELS[0] }).click();
       await expect(page.getByRole("heading", { name: VARIANT.hook })).toBeVisible();
       await expect(page.getByText(VARIANT.manifestation)).toBeVisible();
+      // The saved mood here is Đuối, so the lighter action is first; the card's own action, now the
+      // variant's, is one press away.
+      await page.getByRole("button", { name: "Xem việc ban đầu" }).click();
       await expect(page.getByText(VARIANT.micro_action)).toBeVisible();
       await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toHaveCount(0);
       // The words are in the note; the chip's own story card repeats nothing, Bỏ chọn stays.
