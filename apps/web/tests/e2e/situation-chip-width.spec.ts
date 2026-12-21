@@ -54,13 +54,29 @@ const dailyNote = {
   },
 };
 
+// US-21 AC15: the same pack every reader gets; the device picks by its own chip choice.
+const VARIANT = {
+  hook: "Khi hồ sơ gửi đi mà chưa ai trả lời bạn.",
+  manifestation: "Bạn đã gửi vài nơi và chưa có hồi âm, nên cứ mở lại bản hồ sơ để tìm chỗ chưa ổn.",
+  micro_action: "Chọn một chỗ trong hồ sơ để sửa lại cho lần nộp tiếp theo.",
+};
+let packOn = false;
+function dailyNoteForTest() {
+  if (!packOn) return dailyNote;
+  const reading = dailyNote.reading_projection.active;
+  return {
+    ...dailyNote,
+    reading_projection: { ...dailyNote.reading_projection, active: { ...reading, situation_variants: { job_search: VARIANT } } },
+  };
+}
+
 function answer(key: string): { status: number; json: unknown } | null {
   switch (key) {
     case "GET /v1/session":
     case "POST /v1/session/renew":
       return { status: 200, json: active };
     case "GET /v1/daily-note":
-      return { status: 200, json: dailyNote };
+      return { status: 200, json: dailyNoteForTest() };
     case `GET /v1/daily-note/${NOTE_ID}/mood`:
       return { status: 200, json: { id: "mood-test", daily_note_id: NOTE_ID, mood: savedMood, checked_in_at: "2026-09-02T01:00:00Z" } };
     case "GET /v1/daily-note/resonance":
@@ -87,6 +103,7 @@ function answer(key: string): { status: number; json: unknown } | null {
 let unmocked: string[] = [];
 test.beforeEach(async ({ page }) => {
   unmocked = [];
+  packOn = false;
   // Context-wide, so a second tab of the same test shares the mocks.
   await page.context().route("**/v1/**", async (route) => {
     const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
@@ -255,6 +272,17 @@ test("the real build keeps the chip off at 360 and 390px (AC2)", async ({ page }
   }
 });
 
+test("the real build ignores a variant pack while the chip is off: the plain card at 360 and 390px (US-21 AC15)", async ({ page }) => {
+  packOn = true;
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/home");
+    await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toBeVisible();
+    await expect(page.getByText(VARIANT.manifestation)).toHaveCount(0);
+    await expect(page.getByRole("group", { name: LEGEND })).toHaveCount(0);
+  }
+});
+
 test.describe("with the flag on in a throwaway build", () => {
   let dist = "";
 
@@ -311,6 +339,61 @@ test.describe("with the flag on in a throwaway build", () => {
       await page.waitForTimeout(300);
 
       expect(requests.slice(before.requests), `requests while the chip was used at ${width}px`).toEqual([]);
+      expect({ requests: requests.length, ...(await trace(page)) }, `url, title, storage and history at ${width}px`).toEqual(before);
+    }
+  });
+
+  test("a chosen situation swaps the note's own words; fits at 360 and 390px; Bỏ chọn restores them; nothing is sent (US-21 AC15, AC18)", async ({ page }, testInfo) => {
+    packOn = true;
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(`${request.method()} ${request.url()}`));
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      const group = page.getByRole("group", { name: LEGEND });
+      await expect(group).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.locator(".home-daily-signal").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-note-plain.png`), animations: "disabled", scale: "css" });
+      const before = { requests: requests.length, ...(await trace(page)) };
+
+      // A choice the pack has no words for leaves the note alone.
+      await group.getByRole("button", { name: LABELS[1] }).click();
+      await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toBeVisible();
+      await group.getByRole("button", { name: LABELS[1] }).click();
+
+      await group.getByRole("button", { name: LABELS[0] }).click();
+      await expect(page.getByRole("heading", { name: VARIANT.hook })).toBeVisible();
+      await expect(page.getByText(VARIANT.manifestation)).toBeVisible();
+      await expect(page.getByText(VARIANT.micro_action)).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toHaveCount(0);
+      // The words are in the note; the chip's own story card repeats nothing, Bỏ chọn stays.
+      await expect(page.locator(".situation-chip [aria-live=polite] h3")).toHaveCount(0);
+      const layout = await page.evaluate(() => {
+        const signal = document.querySelector(".home-daily-signal")!;
+        const items = Array.from(signal.querySelectorAll("h2, p")).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { text: el.textContent?.trim().slice(0, 30) ?? "", left: r.left, right: r.right, clipped: el.scrollWidth > el.clientWidth };
+        });
+        return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: window.innerWidth, items };
+      });
+      expect(layout.overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
+      for (const item of layout.items) {
+        expect(item.left, `"${item.text}" left edge at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(item.right, `"${item.text}" right edge at ${width}px`).toBeLessThanOrEqual(layout.vw);
+        expect(item.clipped, `"${item.text}" is not clipped at ${width}px`).toBe(false);
+      }
+      await page.locator(".home-daily-signal").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-note-variant.png`), animations: "disabled", scale: "css" });
+
+      await page.getByRole("button", { name: CLEAR_LABEL }).click();
+      await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toBeVisible();
+      await expect(page.getByText(VARIANT.manifestation)).toHaveCount(0);
+      await page.waitForTimeout(300);
+
+      expect(requests.slice(before.requests), `requests while the choice was used at ${width}px`).toEqual([]);
       expect({ requests: requests.length, ...(await trace(page)) }, `url, title, storage and history at ${width}px`).toEqual(before);
     }
   });

@@ -917,8 +917,11 @@ class ReadingContentProjection(BaseModel):
     # Daily only (#703): one short "others meet this too" line, for a few everyday issues.
     common_line: str | None = Field(default=None, min_length=1, max_length=LIGHTER_ACTION_MAX_CHARS)
     # Daily only (US-21 AC15): the same words for every reader, keyed by the chip values of #706.
-    # Empty (null) while the server flag is off. The device picks; the server reads no choice.
-    situation_variants: dict[SituationChoice, SituationVariantProjection] | None = None
+    # The device picks; the server reads no choice. While the server flag is off, or the card has
+    # no pack, the key is not sent at all: a reading serializes byte for byte as it did before.
+    situation_variants: dict[SituationChoice, SituationVariantProjection] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class AvailableReadingUpdate(BaseModel):

@@ -149,3 +149,65 @@ def test_no_request_can_carry_a_chip_choice() -> None:
 def test_the_pack_is_part_of_the_reading_contract_only_as_an_optional_field() -> None:
     field = ReadingContentProjection.model_fields["situation_variants"]
     assert field.default is None
+
+
+def _content(**extra: object) -> ReadingContentProjection:
+    from datetime import UTC, datetime
+
+    from app.domains.astro.models import TimePrecision, Tradition
+    from app.domains.readings.models import (
+        PlanMode,
+        ReadingEvidenceProjection,
+        ReadingPurpose,
+        ReadingRevisionSource,
+        ReadingSectionsProjection,
+    )
+
+    return ReadingContentProjection(
+        revision_id=REVISION,
+        source=ReadingRevisionSource.DETERMINISTIC,
+        mode=PlanMode.VIBE_FALLBACK,
+        purpose=ReadingPurpose.DAILY_NOTE,
+        tradition=Tradition.WESTERN,
+        precision=TimePrecision.UNKNOWN,
+        sections=ReadingSectionsProjection(
+            hook="Chậm lại một nhịp.",
+            thesis="Một lớp đọc nhẹ.",
+            manifestation="Cảnh.",
+            micro_action="Việc nhỏ.",
+        ),
+        evidence=ReadingEvidenceProjection(title="Căn cứ", claims=("a",), framework_disclosure="b"),
+        disclaimer="c",
+        created_at=datetime(2026, 12, 21, tzinfo=UTC),
+        **extra,  # type: ignore[arg-type]
+    )
+
+
+# The bytes of this reading as the integration branch of 21.12.2026 serialized it, before the
+# field existed (made with that code, not with this one). Flag off must still produce exactly these.
+LEGACY_BYTES = (
+    '{"revision_id":"11111111-1111-4111-8111-111111111111","source":"deterministic","'
+    'mode":"vibe_fallback","purpose":"daily_note","tradition":"western","precision":"'
+    'unknown","sections":{"hook":"Chậm lại một nhịp.","thesis":"Một lớp đọc nhẹ.","ma'
+    'nifestation":"Cảnh.","transit":null,"micro_action":"Việc nhỏ.","companion":null}'
+    ',"evidence":{"title":"Căn cứ","claims":["a"],"framework_disclosure":"b"},"discla'
+    'imer":"c","created_at":"2026-12-21T00:00:00Z","experiment":null,"lighter_action"'
+    ':null,"slow_action":null,"clear_action":null,"alone_action":null,"common_line":n'
+    "ull}"
+)
+
+
+def test_flag_off_reading_is_byte_for_byte_what_it_was_before_the_field() -> None:
+    """Without a pack the key is absent: the same bytes as before US-21 AC15."""
+
+    content = _content()
+    sent = content.model_dump_json()
+    assert sent == LEGACY_BYTES
+    assert "situation_variants" not in sent
+    # A reading that does carry a pack still sends it.
+    packed = _content(
+        situation_variants={
+            "job_search": SituationVariantProjection(hook="a", manifestation="b", micro_action="c")
+        }
+    )
+    assert "situation_variants" in packed.model_dump_json()
