@@ -19,10 +19,41 @@ export const codexDailyCap = 80;
 // "thêm 20 lượt nữa cho codex nhé", 16.11 "nâng trần codex lên 80"): it counts from 60, so 60 + 20 is
 // the fixed 80, not 100. A grant from now on records `base: 80`.
 export const legacyGrantBase = 60;
+// Workflow v3, đợt 1 (owner 21.12.2026: "ngân sách duyệt theo số PR và cỡ việc, không trần cố định";
+// "tôi vẫn muốn flexible hơn, để đảm bảo không bị kẹt"): the day's budget also grows with the PRs the
+// review received that day, by size: S×2 + M×3 + L×4, plus the night audit's run. 80 stays as the
+// floor, so no day gets less than before; a busy day is no longer stopped at 80. A grant still adds.
+// Size is the PR's own `Mức: S|M|L` line; a PR that touches migrations, auth, consent or privacy code
+// counts as L whatever it declares; an undeclared one goes by changed code lines (<=100 S, <=400 M).
+export const reviewWeights = { S: 2, M: 3, L: 4 };
+const intakeReserve = 1; // the night audit's run (collab-audit.mjs auditReserve)
+const sizeRank = { S: 1, M: 2, L: 3 };
+export const riskyPaths = [/^apps\/api\/migrations\//, /(^|\/)(auth|session|consent|privacy)[^/]*(\/|\.)/i, /^packages\/contracts\//];
+export function prSize(pr) {
+  const paths = (pr?.files ?? []).map(f => f?.path ?? f).filter(p => typeof p === 'string');
+  if (paths.some(p => riskyPaths.some(re => re.test(p)))) return 'L';
+  const declared = /^[ \t]*[-*]?[ \t]*Mức:[ \t]*([SML])\b/m.exec(String(pr?.body ?? ''));
+  if (declared) return declared[1];
+  const lines = (pr?.files ?? []).filter(f => f?.path && !/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[^/]+$|^docs\/|\.md$/i.test(f.path))
+    .reduce((n, f) => n + (Number(f.additions) || 0) + (Number(f.deletions) || 0), 0);
+  return lines <= 100 ? 'S' : lines <= 400 ? 'M' : 'L';
+}
+// Day state `reviewIntake`: { "<PR number>": "S" | "M" | "L" }, one entry per PR the review took that day.
+export function withIntake(day, pr, size) {
+  if (!Number.isInteger(pr) || !sizeRank[size]) return day;
+  const intake = { ...(day?.reviewIntake ?? {}) };
+  const had = intake[String(pr)];
+  if (!had || sizeRank[size] > (sizeRank[had] ?? 0)) intake[String(pr)] = size;
+  return { ...day, reviewIntake: intake };
+}
+export const intakeBudget = day => {
+  const sizes = Object.values(day?.reviewIntake ?? {}).filter(v => reviewWeights[v]);
+  return sizes.length ? sizes.reduce((n, v) => n + reviewWeights[v], 0) + intakeReserve : 0;
+};
 export const dayCap = day => {
   const granted = Math.max(0, Math.floor(Number(day?.ownerExtraCodex?.granted) || 0));
   const base = Number.isInteger(day?.ownerExtraCodex?.base) ? day.ownerExtraCodex.base : legacyGrantBase;
-  return Math.max(codexDailyCap, base + granted);
+  return Math.max(codexDailyCap, base + granted, intakeBudget(day) + granted);
 };
 // Loop hours, Vietnam time, in minutes after midnight (owner 14.11.2026: start the day's PRs at 08:00
 // instead of 10:00 and end at 23:59; the earlier steps moved up with it). The one place to change them:

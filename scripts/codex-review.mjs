@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { acquireLock } from './collab-lock.mjs';
 import { agentMarker, parseVerdict, parseVerdictSeal, bindReceipt, boundedTimeout, clean, cutoffAt, cutoffMs, dayStatePath, DeadlineError, hhmmOf, integration, isOwnPr, isSha, lastStartAt, makeGh, planOpensAt, readJson, repo, reviewState, signReceipt, stateDir, trustedComments, verdictSeal, vnNow, writeJson } from './collab-trust.mjs';
 import { prTurn } from './collab-turn.mjs';
-import { dayCap } from './collab-trust.mjs';
+import { dayCap, prSize, withIntake } from './collab-trust.mjs';
 import { groupExec } from './collab-heal.mjs';
 import { applyPolicy, isBlocking, ownerHolds, validateOutput } from './collab-review-policy.mjs';
 import { answerStillHolds, coveredKinds, sealedAnswers } from './collab-owner-answer.mjs';
@@ -197,7 +197,8 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // #571 (16.11.2026): a manual run counts against the same cap as the loop. On 15.11 two manual
   // reviews took the day to 81 of 80 and spent the night audit's reserve. Past the cap only an
   // explicit --over-cap with the owner's words runs, and those words are kept in the day state.
-  const cap = dayCap(day) - auditReserve;
+  const size = prSize(pr);
+  const cap = dayCap(withIntake(day, number, size)) - auditReserve;
   if (day.codexRuns >= cap) {
     const words = auto ? '' : overCapWords(overCap);
     if (!words) return { status: 'refused', reason: auto ? `hết ${cap} lượt Codex tự động hôm nay (1 lượt giữ cho soát đêm)` : `hết ${cap} lượt Codex hôm nay (1 lượt giữ cho soát đêm); chạy tay vượt trần cần --over-cap "<lời owner>"` };
@@ -267,7 +268,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   let counted = { status: 'busy' };
   // R8-ACTUAL-DAY (02.12.2026): the day is read again inside the locked count, not taken from the
   // start of prep, so a review whose fetch crossed midnight counts (and is capped) on the new day.
-  for (let i = 0; i < 3 && counted.status === 'busy'; i++) counted = countCodexRun({ key: runKey, overCap: overCapWords(overCap), auto, pr: number, dayOf: () => clock().date, nowMs: nowMs(), writer: { waitMs: 20000, ...writer, epoch } });
+  for (let i = 0; i < 3 && counted.status === 'busy'; i++) counted = countCodexRun({ key: runKey, overCap: overCapWords(overCap), auto, pr: number, size, dayOf: () => clock().date, nowMs: nowMs(), writer: { waitMs: 20000, ...writer, epoch } });
   if (!['counted', 'duplicate'].includes(counted.status)) {
     cancelCall(slot, { path: agentsFile });
     if (counted.status === 'refused') return { status: 'refused', reason: `hết ${counted.cap} lượt Codex hôm nay (1 lượt giữ cho soát đêm); chưa gọi Codex` };
