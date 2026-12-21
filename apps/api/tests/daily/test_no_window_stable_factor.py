@@ -70,6 +70,17 @@ class MemoryDailyRepository:
         return next((r for r in self.rows.values() if r.id == note_id), None)
 
 
+@pytest.fixture(autouse=True)
+def _plan_sentence_pending(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every API case here runs on an explicit pending registry, whatever the checked-in one says,
+    so a valid Codex approval cannot change the label these cases assert (#1356). The approved
+    cases below substitute their own registry afterwards."""
+
+    copy_state.use_registry(
+        monkeypatch, copy_state.registry_with_pending([NO_WINDOW_STABLE_FACTOR_COPY_ID])
+    )
+
+
 @pytest.fixture
 def daily_client(
     birth_client: TestClient, birth_repository: MemoryBirthRepository
@@ -281,24 +292,16 @@ def test_a_pending_plan_sentence_is_never_served(monkeypatch: pytest.MonkeyPatch
     assert copy_approval.approved_copy(NO_WINDOW_STABLE_FACTOR_COPY_ID) is None
 
 
+@pytest.mark.parametrize("window", ["dawn", "morning", "noon", "afternoon", "evening", "night"])
 def test_once_the_sentence_is_approved_it_replaces_the_label(
-    daily_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    daily_client: TestClient, monkeypatch: pytest.MonkeyPatch, window: str
 ) -> None:
-    registry = copy_approval.load_registry()
-    pending = registry[NO_WINDOW_STABLE_FACTOR_COPY_ID]
-    approved = replace(
-        pending,
-        status="approved",
-        approver="codex",
-        date="2026-12-12",
-        digest=copy_approval.copy_digest(pending.text),
+    """The same six API cases as the pending ones, on an explicit approved registry (#1356)."""
+
+    copy_state.use_registry(
+        monkeypatch, copy_state.registry_with_approved([NO_WINDOW_STABLE_FACTOR_COPY_ID])
     )
-    monkeypatch.setattr(
-        copy_approval,
-        "_runtime_registry",
-        lambda: {**registry, NO_WINDOW_STABLE_FACTOR_COPY_ID: approved},
-    )
-    _profile(daily_client, CUSP_DATE, mode="approx_window", window="dawn")
+    _profile(daily_client, CUSP_DATE, mode="approx_window", window=window)
 
     note = _note(daily_client)
 

@@ -22,6 +22,7 @@ from types import ModuleType
 
 import pytest
 
+from app.domains.content import copy_approval
 from app.domains.content.copy_approval import CopyEntry, approved_copy
 from app.domains.daily.service import NO_WINDOW_STABLE_FACTOR_COPY_ID
 from tests.content import (
@@ -92,10 +93,16 @@ def _all_ids() -> list[str]:
 
 
 def _read_registry(monkeypatch: pytest.MonkeyPatch, registry: Registry) -> None:
-    """Make the real-registry tests (and ``real_state_problems``) read ``registry``."""
+    """Make every registry reader read ``registry`` (#1356).
+
+    That is the module-local ``load_registry`` names, ``copy_approval.load_registry`` (read by the
+    plan-sentence check) and the runtime reader that ``approved_copy`` uses.
+    """
 
     for module in (shift_worker, chip_registry, chip_draft, chip_rewrites, copy_state):
         monkeypatch.setattr(module, "load_registry", lambda: registry, raising=False)
+    monkeypatch.setattr(copy_approval, "load_registry", lambda *_args, **_kwargs: registry)
+    copy_state.use_registry(monkeypatch, registry)
 
 
 def test_valid_approval_does_not_turn_the_real_registry_tests_red(
@@ -128,3 +135,20 @@ def test_status_flipped_without_evidence_turns_the_real_registry_tests_red(
     _read_registry(monkeypatch, flipped)
     with pytest.raises(AssertionError):
         check()
+
+
+def test_every_registry_reader_sees_the_substituted_registry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1356: the check that reads ``copy_approval.load_registry()`` and the runtime reader must
+    both see the registry a test substitutes, or an old pending pin would still pass."""
+
+    plan = NO_WINDOW_STABLE_FACTOR_COPY_ID
+    for substitute, served in (
+        (copy_state.registry_with_approved([plan]), True),
+        (copy_state.registry_with_pending([plan]), False),
+    ):
+        with monkeypatch.context() as patch:
+            _read_registry(patch, substitute)
+            assert copy_approval.load_registry()[plan] is substitute[plan]
+            assert (approved_copy(plan) is not None) is served
