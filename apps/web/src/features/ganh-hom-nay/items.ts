@@ -50,6 +50,8 @@ type ItemSpec = {
   step: boolean;
   /** Has a ready-made sentence to copy. */
   template?: { exit?: "parents" | "boss" };
+  /** The light version invites the person to prepare something to say to someone (AC-B16 forbids it next to a sensitive item). */
+  lightSpeaks?: boolean;
 };
 
 const SPEC: Readonly<Record<ItemCode, ItemSpec>> = {
@@ -62,7 +64,7 @@ const SPEC: Readonly<Record<ItemCode, ItemSpec>> = {
   tuition: { step: true, template: {} },
   month_end: { step: true },
   family_money: { step: true },
-  parents_expect: { step: true, template: { exit: "parents" } },
+  parents_expect: { step: true, template: { exit: "parents" }, lightSpeaks: true },
   stay_or_leave: { step: true },
   tense_home: { step: false, sensitive: true },
   unsaid: { step: false, sensitive: true },
@@ -77,6 +79,8 @@ export const isItemCode = (value: unknown): value is ItemCode =>
   typeof value === "string" && (ITEM_CODES as readonly string[]).includes(value);
 
 export const isSensitive = (code: ItemCode): boolean => SPEC[code].sensitive === true;
+/** The light version asks the person to prepare words for someone else. */
+export const lightSpeaks = (code: ItemCode): boolean => SPEC[code].lightSpeaks === true;
 export const hasStep = (code: ItemCode): boolean => SPEC[code].step;
 export const templateOf = (code: ItemCode): ItemSpec["template"] => SPEC[code].template;
 

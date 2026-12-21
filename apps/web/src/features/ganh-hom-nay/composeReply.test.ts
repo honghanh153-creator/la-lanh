@@ -86,6 +86,27 @@ describe("US-29 composeReply (AC-B10 to AC-B20)", () => {
     expect(checked).toBeGreaterThan(1000);
   });
 
+  // AC-B16, last sentence: "Không câu nào gợi nên nói với người nhà". Written from the AC, not from the code:
+  // whichever item is first, a sensitive pick never offers a sentence to say to anyone at home, now or later.
+  it("no offer in a sensitive pick suggests saying anything to family, now or later (AC-B16)", () => {
+    const tender = ["tense_home", "unsaid", "tired_body"] as const;
+    const suggestsSpeech = /câu[^.]*\bnói\b|gia đình|bố mẹ|cha mẹ|người nhà/i;
+    let checked = 0;
+    for (const c of everything()) {
+      if (!c.items.some((code) => (tender as readonly string[]).includes(code))) continue;
+      const reply = composeReply(c);
+      checked += 1;
+      for (const offer of reply.offers) {
+        expect(offer.text, JSON.stringify(c)).not.toMatch(suggestsSpeech);
+      }
+      if (reply.kind === "offer") expect(reply.offers.length, JSON.stringify(c)).toBeGreaterThan(0);
+    }
+    expect(checked).toBeGreaterThan(1000);
+    // The exact case the review found.
+    const found = composeReply({ items: ["parents_expect", "tense_home"], weight: "heavy", want: "first_step", variant: 0 });
+    expect(found.offers.map((o) => o.text).join(" ")).not.toMatch(suggestsSpeech);
+  });
+
   it("a ready-made sentence appears only when it is allowed, and always with its way out (AC-B16, B17)", () => {
     for (const c of everything().filter((x) => x.want === "first_step")) {
       const reply = composeReply(c);

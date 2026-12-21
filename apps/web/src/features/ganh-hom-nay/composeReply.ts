@@ -1,5 +1,5 @@
 import { copy, type CopyId } from "./copy";
-import { hasStep, isItemCode, isSensitive, ITEM_CODES, itemIds, MAX_ITEMS, templateOf, type ItemCode } from "./items";
+import { hasStep, isItemCode, isSensitive, ITEM_CODES, itemIds, lightSpeaks, MAX_ITEMS, templateOf, type ItemCode } from "./items";
 
 export const WEIGHTS = ["light", "heavy", "too_heavy"] as const;
 export const WANTS = ["listen", "first_step", "rest"] as const;
@@ -105,7 +105,10 @@ export function composeReply(selection: Selection): ComposedReply {
   } else if (ids.step) {
     offers.push({ kind: "step", label: say("web.backpack.offer.step.label"), text: say(ids.step) });
   }
-  offers.push({ kind: "light", label: say("web.backpack.offer.light.label"), text: say(ids.light) });
+  // AC-B16: next to a sensitive item no light offer suggests saying something to someone, now or later. When the
+  // first item's light version does, the first sensitive item's own light version (a private pause) is shown.
+  const lightOwner = sensitive && lightSpeaks(primary) ? (items.find(isSensitive) ?? primary) : primary;
+  offers.push({ kind: "light", label: say("web.backpack.offer.light.label"), text: say(itemIds(lightOwner).light) });
   const offerHeading = offers.length > 1 ? say("web.backpack.offer.heading") : null;
 
   // A ready-made sentence only when nothing sensitive was picked and the load is not "Nặng quá" (AC-B16, AC-B17).
