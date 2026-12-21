@@ -13,6 +13,8 @@ const { beat, describeStale, healthLines, readBeats, staleTasks, watch } = await
 const { tick } = await import('./collab-turn.mjs');
 // L118: the machine reading is real in production; these tests drive the beats and the channel, so it is off here.
 process.env.LA_LANH_MACHINE_WATCH = 'off';
+// L121: the line watch reads GitHub; these tests inject their own readings.
+process.env.LA_LANH_LINE_WATCH = 'off';
 
 const ms = iso => Date.parse(iso);
 const vn = (hour, minute = 0) => ({ date: '2026-11-03', hour, minute });
@@ -308,8 +310,8 @@ test('self-heal 1 r2 (P2): a legacy body record is re-evaluated; the clone path 
 test('self-heal 3 r3 (P1): a stuck step queues its alert; delivery obeys an advancing deadline', () => {
   for (const { path } of heal.pendingAlerts()) rmSync(path);
   // Default alert: nothing sent inline, the alert is queued and the stuck beat is still written.
-  const r = heal.runGroup('/bin/sh', ['-c', 'sleep 1'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore' });
-  assert.equal(r.status, 0);
+  const r = heal.runGroup('/bin/sh', ['-c', 'sleep 1; exit 3'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore' });
+  assert.equal(r.status, 3);
   assert.ok(JSON.parse(readText(heal.stepBeatPath(), 'utf8')).stuckAt, 'stuck beat written at once');
   heal.queueAlert('second');
   assert.equal(heal.pendingAlerts().length, 2);
@@ -325,6 +327,26 @@ test('self-heal 3 r3 (P1): a stuck step queues its alert; delivery obeys an adva
   assert.equal(w.queued.sent, 1);
   assert.ok(later.includes('second'));
   assert.deepEqual(heal.pendingAlerts(), []);
+});
+
+// L113 (#1264, 18.12.2026): a pnpm check that ran past 30 minutes but exited 0 opened an ops-alert that
+// said "the whole process tree was stopped". Slow and successful is a record, not an alert.
+test('L113 (#1264): a step that ran past the stuck limit and exited 0 is recorded but never alerted', () => {
+  const alerts = [];
+  const slowOk = heal.runGroup('/bin/sh', ['-c', 'sleep 1'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore', alert: t => alerts.push(t) });
+  assert.equal(slowOk.status, 0);
+  const b = JSON.parse(readText(heal.stepBeatPath(), 'utf8'));
+  assert.ok(b.stuckAt && b.doneAt && b.status === 0, 'the slow step is still recorded and closed');
+  assert.deepEqual(alerts, [], 'exit 0 after the stuck limit opens no alert');
+  const failed = heal.runGroup('/bin/sh', ['-c', 'sleep 1; exit 3'], { timeoutMs: 5000, stuckMs: 200, stdio: 'ignore', alert: t => alerts.push(t) });
+  assert.equal(failed.status, 3);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /quá 30 phút/);
+  assert.match(alerts[0], /mã 3/);
+  assert.doesNotMatch(alerts[0], /đã được dừng/, 'a step that was not stopped is not reported as stopped');
+  const stopped = heal.runGroup('/bin/sh', ['-c', 'sleep 30'], { timeoutMs: 1000, graceMs: 300, stuckMs: 200, stdio: 'ignore', alert: t => alerts.push(t) });
+  assert.equal(stopped.status, 124);
+  assert.match(alerts[1], /đã được dừng khi hết giờ/);
 });
 
 test('#281: alerts queued in the same millisecond are delivered in queue order', () => {
@@ -577,4 +599,69 @@ test('L118: an alert that is still over the limit stays one episode across midni
     assert.equal(alerts.length, 4);
     assert.equal(resolved.length, 0);
   } finally { if (saved === undefined) delete process.env.LA_LANH_MACHINE_WATCH; else process.env.LA_LANH_MACHINE_WATCH = saved; }
+});
+
+// L121 (R17, 20.12.2026): a line that stopped between PRs, and a PR left waiting for a fix, are reported to the ops-alert
+// issue and to the coordination channel; a failed reading keeps the alert open; a good reading with no problem closes it.
+test('L121: a stopped line and a stalled fix open one alert each and one channel line each; a failed reading holds them; recovery closes the issue', async () => {
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-15T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const stopped = { task: 'line-L3', label: 'Line L3 (x) đứng', episode: 'pr:1298', message: 'Line L3 (x) đứng: PR #1298 đã gộp.', fix: 'Cách xử lý: phiên điều phối mở lại line.' };
+  const stalled = { task: 'sua-1308', label: 'PR #1308 chờ sửa', episode: 'label:1', message: 'PR #1308 (line L9 quy-trinh) có nhãn đã 2 giờ.', fix: 'Cách xử lý: sửa PR.' };
+  let reading = { problems: [stopped, stalled], unknown: [] };
+  const alerts = [], resolved = [], channel = [], banners = [];
+  const run = at => watch({ nowMs: at, alert: t => alerts.push(t), notify: t => banners.push(t), resolve: t => resolved.push(t), machine: () => [], lines: () => reading, postChannel: t => channel.push(t) });
+  assert.deepEqual(run(t0 + 31 * H).alerted.sort(), ['line-L3', 'sua-1308']);
+  assert.equal(alerts.length, 2);
+  assert.equal(channel.length, 2, 'one channel line for each');
+  assert.equal(banners.length, 0, 'the Mac banner is for stuck scheduled runs');
+  assert.match(alerts[0], /Cách xử lý: (phiên điều phối mở lại line|sửa PR)/);
+  assert.deepEqual(run(t0 + 31.1 * H).alerted, [], 'one alert per episode');
+  // A failed read of GitHub is "unknown": the issue stays open and nothing is re-sent.
+  reading = { problems: [], unknown: ['line-', 'sua-'] };
+  assert.deepEqual(run(t0 + 31.2 * H).alerted, []);
+  assert.equal(resolved.length, 0, 'unreadable is not recovered');
+  reading = { problems: [stopped, stalled], unknown: [] };
+  assert.deepEqual(run(t0 + 31.3 * H).alerted, [], 'the same problem again is the same episode');
+  // The line opens a PR, the stalled PR gets its commit: both gone, a good reading closes the issue.
+  reading = { problems: [], unknown: [] };
+  run(t0 + 32 * H);
+  assert.equal(resolved.length, 1);
+  assert.equal(channel.length, 2);
+  // The provider itself failing is also "unknown", never recovery.
+  reading = { problems: [stopped], unknown: [] };
+  run(t0 + 33 * H);
+  const bad = () => { throw new Error('gh down'); };
+  watch({ nowMs: t0 + 33.5 * H, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: () => [], lines: bad, postChannel: () => {} });
+  assert.equal(resolved.length, 1, 'a provider that threw does not close the issue');
+});
+
+// Codex r1 on #1328: a comparison or a lines file that cannot be read used to look like "no stalled line", and the
+// watchdog closed an alert that was still true. This runs the real line watch (not a fixed reading) through the watchdog.
+test('L121: an open line alert survives a failed branch comparison and an unreadable lines file; a good reading closes it', async () => {
+  const { lineWatchCheck } = await import('./collab-line-watch.mjs');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  rmSync(join(process.env.LA_LANH_COLLAB_HOME, 'beats', 'alerts.json'), { force: true });
+  const t0 = ms('2026-12-15T00:00:00Z');
+  for (const task of ['la-lanh-autopilot', 'la-lanh-ops-watch', 'la-lanh-retro']) beat(task, 'done', t0 + 30 * H);
+  const at = t0 + 31 * H;
+  const lines = [{ id: 'L3', thread: 'x', branches: ['^l3-'], issues: [] }];
+  const remote = ahead => ({ merged: () => [{ number: 1298, headRefName: 'agent/claude/l3-a', title: '', body: '', mergedAt: new Date(at - 90 * 60000).toISOString() }], open: () => [], branches: () => ['agent/claude/l3-b'], fixPrs: () => [], verdictPrs: () => [], ahead: () => ahead });
+  const alerts = [], resolved = [];
+  const run = (nowMs, options) => { const previous = process.env.LA_LANH_LINE_WATCH; delete process.env.LA_LANH_LINE_WATCH; try { return watch({ nowMs, alert: t => alerts.push(t), notify: () => {}, resolve: t => resolved.push(t), machine: () => [], lines: () => lineWatchCheck({ nowMs, ...options }), postChannel: () => {} }); } finally { if (previous !== undefined) process.env.LA_LANH_LINE_WATCH = previous; } };
+  assert.deepEqual(run(at, { lines, read: remote(2) }).alerted, ['line-L3']);
+  // The comparison fails: the line is still stalled as far as anyone knows, so the alert stays open.
+  run(at + 600000, { lines, read: remote(null) });
+  assert.equal(resolved.length, 0, 'a failed comparison does not close the alert');
+  // The lines file cannot be read.
+  const file = join(mkdtempSync(join(tmpdir(), 'line-watch-')), 'lines.json');
+  writeFileSync(file, '{ not json');
+  process.env.LA_LANH_LINES_FILE = file;
+  try { run(at + 1200000, { read: remote(2) }); } finally { delete process.env.LA_LANH_LINES_FILE; }
+  assert.equal(resolved.length, 0, 'an unreadable lines file does not close the alert');
+  // A clean reading: the branch is merged (nothing ahead). Now the issue closes.
+  run(at + 1800000, { lines, read: remote(0) });
+  assert.equal(resolved.length, 1);
 });

@@ -11,13 +11,13 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.changed-plan.14.headline",
-        "text": "Khi tuần sau bạn chuyển sang làm ca đêm.",
-        "digest": "3e6439be11978723820be92fc875497a5f8000bb43a711dd2cde699f53e78c8d"
+        "text": "Khi bạn chuyển sang làm ca đêm.",
+        "digest": "51a32db24b7166d16bc7163e2a926c49287f81d69adb11801272cd8a701213b7"
       },
       "scene": {
         "id": "daily.bundle.changed-plan.14.scene",
-        "text": "Khi tuần sau bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
-        "digest": "93cef19188a93b22ce3b0b7774f61a5e796f1b304f56dc251200c4effdfc2bfa"
+        "text": "Khi bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
+        "digest": "3e5a5a9f8d1677ff491c3613edaafc7fe38baf0c7a5ccc1242149a2a3d3123b7"
       },
       "action": {
         "id": "daily.bundle.changed-plan.14.action",
@@ -77,8 +77,8 @@
       },
       "action": {
         "id": "daily.bundle.decision-fatigue.14.action",
-        "text": "Chọn một món có sẵn để ăn, còn ngủ lúc nào thì bạn cứ quyết sau.",
-        "digest": "81c83ba73f28c89ddf6ddb1654b41eceaa529d47286be3ab4b964203bf5bcb87",
+        "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
+        "digest": "b327046a62a1fb3f6142798cb62aa8edc19f6caae7d5d6e8a9e5e666fa4fbe11",
         "shape": "body"
       },
       "light": {
@@ -179,13 +179,13 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.quick-reply.13.headline",
-        "text": "Khi ngủ dậy, bạn thấy tin nhắn nhóm chưa đọc hết.",
-        "digest": "9067058acb573ea7cd20434bc4a7e03eba01d5fff6c5f484dfd6f0662f6620e2"
+        "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
+        "digest": "328c298783ab2815f0d3700891cc6d73bd195b0e1ef8351a151f0db3d920bef8"
       },
       "scene": {
         "id": "daily.bundle.quick-reply.13.scene",
-        "text": "Khi bạn ngủ dậy giữa ban ngày, tin nhắn nhóm chưa đọc hết và bạn muốn trả lời nhanh về giờ ca.",
-        "digest": "8aa9b99091239b5325124252619e3707d659cab856a321b4ea6e9ffc8d99b5b8"
+        "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
+        "digest": "ea374976d0b9077c04c09fa5d7f24c151cf9a757a1a8a769e39c4b95577fc398"
       },
       "action": {
         "id": "daily.bundle.quick-reply.13.action",

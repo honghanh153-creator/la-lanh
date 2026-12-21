@@ -75,3 +75,7 @@ Ba bước gặp / mở / làm hết: cả ba chưa có số cho các tính năn
 4. Cả bốn nhóm: chưa nhóm nào có ≥ 30 người giả thực tới tính năng.
 5. C4 với Daily phục vụ: root xác nhận cách so renderer (phiên bản gốc hay nguyên chuỗi, matrix §6). Tới lúc đó "0 C4" chỉ là kết quả có điều kiện; nếu chọn nguyên chuỗi, 225/225 cặp đang đỏ và cần xử lý hậu tố Daily trước khi báo đạt.
 6. Mô phỏng không thay người thật và không thay quyền release.
+
+## Cập nhật 20.12: cách so renderer (C4) đã chốt
+
+Mục 5 ở trên (chờ root xác nhận cách so renderer) đã được chốt do Claude theo lệnh chị 19.12.2026: C4 so theo **phiên bản gốc** của renderer. Lý do, giới hạn và test khóa nằm ở [ma trận §6.4](../foundation/la-lanh-week-day-consistency-matrix.md). Số 225 cặp khi so nguyên chuỗi vẫn được in trong báo cáo như thông tin, không phải cổng. "0 mâu thuẫn" nay là kết quả của cách so đã chốt, không còn là kết quả có điều kiện chờ xác nhận. Các mốc về điểm chấm và tỉ lệ mở tab vẫn **chưa đo**; tỉ lệ mở ≥ 25% chỉ người thật đo được.

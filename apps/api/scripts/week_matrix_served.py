@@ -186,6 +186,11 @@ def served_view(
     )
 
 
+# Matrix 6.4 (decision on the owner's 19.12.2026 order): C4 compares the renderer by its base
+# version. ``verbatim_renderer_c4_pairs`` is information only and is never a gate.
+RENDERER_COMPARISON = "base_version"
+
+
 def renderer_base(version: str) -> str:
     """The renderer's own version, without the Daily content-pool fingerprint suffixes."""
 
@@ -345,6 +350,7 @@ def run(sha: str) -> dict[str, object]:
         "contradictions_by_class": per_class,
         "contradicting_pairs": len(failures),
         "failures": failures,
+        "renderer_comparison": RENDERER_COMPARISON,
         "c4_pairs_if_renderer_compared_verbatim": sum(u.verbatim_renderer_c4_pairs for u in units),
         "ready_pairs_whose_served_day_names_a_week_factor": sum(
             u.week_factor_in_served_day_pairs for u in ready
