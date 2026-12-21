@@ -1,0 +1,20 @@
+{
+ "id": "L114",
+ "title": "Mục \"Current production\" của runbook phát hành luôn khớp bản mới nhất trong lịch sử phát hành (bản, schema, bản quay lại); lần phát hành sau mà quên cập nhật thì test đỏ",
+ "from": "Issue #1270 (fix-forward từ review PR #1261, 18.12.2026): sau phát hành tuần 18.12 runbook vẫn ghi production là 8d682aabd435, schema 0045 và bản quay lại cũ; người làm theo runbook khi khôi phục sẽ chọn nhầm bản quay lại",
+ "who": "claude",
+ "due": "2026-12-22",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-lessons.test.mjs",
+  "name": "L114 (#1270): the runbook current-production section names the release, schema and rollback of the newest history entry"
+ },
+ "caller": {
+  "file": "docs/operations/hetzner-supabase-release-runbook.md",
+  "contains": "## Current production — 2026-12-18"
+ },
+ "progress": {
+  "done": "Runbook mục Current production chuyển sang bản 8f967bf74a9c, schema 20261214_0047, quay lại 8d682aabd435; mục 04.12 thành lịch sử. Test so sánh với bản mới nhất trong lich-su-phat-hanh.md; đỏ khi runbook còn bản cũ.",
+  "remaining": "Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận."
+ }
+}
