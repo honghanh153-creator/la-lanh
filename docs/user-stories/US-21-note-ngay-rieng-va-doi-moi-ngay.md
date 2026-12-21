@@ -157,12 +157,16 @@ cho phép.
   xuống ≤ 35%, và với bốn nhóm yếu, điểm "thấy được hiểu" tăng ≥ 0,2. Người đọc không chọn hoàn cảnh: note không
   đổi so với hôm nay, AC02 và AC03 vẫn đạt. Số đo do ca người giả của L4 chạy; đây là mô phỏng, không phải người
   dùng thật (R11).
-- **AC17 — Phủ và chữ.** Với mỗi giá trị chip đã có, đủ biến thể để 20 ngày liên tiếp không lặp chữ (AC02, AC03).
-  Mỗi tiêu đề biến thể qua cổng 3–11 từ. Chữ đời thường, ngắn, cụ thể (R15). Chữ về người đọc chỉ nói tình huống,
-  không khẳng định người đọc là ai hay đang thế nào. Mọi câu mới `status: pending` trong `copy_registry.json`.
+- **AC17 — Phủ và chữ.** Biến thể là một bundle sinh viên (tiêu đề, cảnh, việc nhỏ) của đúng vấn đề Daily của
+  note hôm nay, gắn với một giá trị chip. Báo tỷ lệ ngày có biến thể cho từng giá trị chip trên 200 người giả × 29
+  ngày. Mục tiêu ≥ 60% số ngày cho mỗi giá trị chip, đạt bằng cách thêm bundle `pending` cho các vấn đề Daily còn
+  thiếu (trạng thái 21.12.2026: 7 trong 15 vấn đề có bundle, mỗi giá trị chip phủ 1–2 vấn đề, khoảng 7–13% số
+  ngày; AC16 chỉ đo khi đã đạt mục tiêu phủ). Mỗi tiêu đề biến thể qua cổng 3–11 từ. Chữ đời thường, ngắn, cụ thể
+  (R15). Chữ về người đọc chỉ nói tình huống, không khẳng định người đọc là ai hay đang thế nào. Mọi câu mới
+  `status: pending` trong `copy_registry.json`; máy chủ chỉ gửi bundle đủ ba dòng đã duyệt.
 - **AC18 — Xóa và biên.** Biến thể chỉ đọc giá trị chip đang có trên máy, cùng đường xóa như hiện tại: Bỏ chọn,
-  xóa lịch sử, xóa hồ sơ, đăng xuất, đổi phiên. Bản đã lưu hoặc chia sẻ giữ snapshot bản thường hoặc bản đã chọn
-  lúc lưu, không đổi theo chip về sau (AC04). Ghi kích thước gói trả về trước và sau trong PR code. Không thêm giá
+  xóa lịch sử, xóa hồ sơ, đăng xuất, đổi phiên. Bản đã lưu và bản chia sẻ luôn là bản thường: gói biến thể không được lưu
+  (như các đề nghị sống khác của thẻ Daily), nên không đổi theo chip về sau (AC04). Ghi kích thước gói trả về trước và sau trong PR code. Không thêm giá
   trị chip mới (thêm giá trị là thêm loại hoàn cảnh nhạy cảm; cần quyết định riêng).
 
 ## Definition of Done
