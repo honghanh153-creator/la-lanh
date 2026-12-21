@@ -179,7 +179,7 @@ def _content(**extra: object) -> ReadingContentProjection:
         evidence=ReadingEvidenceProjection(title="Căn cứ", claims=("a",), framework_disclosure="b"),
         disclaimer="c",
         created_at=datetime(2026, 12, 21, tzinfo=UTC),
-        **extra,  # type: ignore[arg-type]
+        **extra,
     )
 
 
