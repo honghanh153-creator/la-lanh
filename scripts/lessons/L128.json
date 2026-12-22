@@ -1,0 +1,20 @@
+{
+ "id": "L128",
+ "title": "Báo cáo 22:00 không còn ba chỗ sai của 21.12: số việc kế hoạch 7 tuần theo tuần và số việc đóng hôm nay do máy đếm (tựa \"Chạy nền tuần N\" tính vào tuần N), LMS chỉ gọi là im khi không file nào đổi trong 2 giờ và nguồn không đọc được thì ghi chưa đo được, bài học hạn đúng hôm nay tính là quá hạn; cảnh báo line đứng chỉ báo khi có file khác bản đã gộp (#1350)",
+ "from": "Anti 22:10 ngày 21.12 qua phiên điều phối: báo cáo 22:00 ghi LMS im từ 09:49 trong khi Codex LMS còn ghi readback tới 21:50, đếm tuần kế hoạch bằng tay từ tựa, bỏ bài học L112 hạn hôm nay; #1350 báo nhánh còn commit chưa gộp dù file đã gộp qua nhánh khác",
+ "who": "claude",
+ "due": "2026-12-24",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-report-facts.test.mjs",
+  "name": "L128: plan weeks are counted by the machine; \"Chạy nền tuần N\" belongs to week N, and today's total is stated"
+ },
+ "caller": {
+  "file": "scripts/collab-snapshot.mjs",
+  "contains": "if (plan) snap.plan = read(sources, 'plan'"
+ },
+ "progress": {
+  "done": "Hàm đếm và test ở scripts/collab-report-facts.mjs, nối vào bản chụp, summarize lấy hạn ≤ hôm nay, line-watch so nội dung file với integration",
+  "remaining": "Tác vụ báo cáo đọc dòng kế hoạch và LMS từ bản chụp và ops-run.sh đặt LA_LANH_LMS_ACTIVITY_DIRS (ngoài repo, phiên điều phối)."
+ }
+}

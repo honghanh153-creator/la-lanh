@@ -126,3 +126,30 @@ test('a PR merged after the cut-off finishes no item in the snapshot', async () 
 });
 
 // Codex r1 on #497 (P2): the snapshot block replaced the outcome metrics of §2.11 in the digest.
+
+// L128 (22:00 report of 21.12): the plan weeks and the LMS activity are measured in the snapshot, so the writer copies them
+// instead of counting titles by hand or reading a folder LMS no longer writes to.
+test('L128: the snapshot carries the plan-week count and the LMS activity; a failed source is "chưa đo được", never 0 or "im"', () => {
+  const issues = [
+    { number: 693, title: 'Chạy nền tuần 1 · a', state: 'CLOSED', stateReason: 'COMPLETED', closedAt: '2026-11-20T03:00:00Z' },
+    { number: 1116, title: 'Tuần 3 · b', state: 'CLOSED', stateReason: 'COMPLETED', closedAt: '2026-11-20T03:01:00Z' },
+  ];
+  const good = renderSnapshot(collect({ date, slot: '22', clock: at('2026-11-20T15:00:00Z'), ...sources([], { plan: () => issues, lms: () => ({ entries: [{ name: 'readback.json', mtimeMs: Date.parse('2026-11-20T14:30:00Z') }] }) }) })).join('\n');
+  assert.match(good, /hôm nay đóng 2 việc \(tuần 1: 1, tuần 3: 1\)/);
+  assert.match(good, /LMS: hoạt động mới nhất lúc 21:30/);
+  const bad = renderSnapshot(collect({ date, slot: '22', clock: at('2026-11-20T15:00:00Z'), ...sources([], { plan: () => { throw new Error('gh down'); }, lms: () => { throw new Error('chưa cấu hình thư mục việc của LMS'); } }) })).join('\n');
+  assert.match(bad, /Kế hoạch 7 tuần: chưa đo được \(gh down\)/);
+  assert.match(bad, /LMS: chưa đo được/);
+  assert.doesNotMatch(bad, /im từ|đóng 0 việc/);
+  // Sources a caller does not give leave the block as it was.
+  assert.doesNotMatch(renderSnapshot(collect({ date, slot: '22', clock: at('2026-11-20T15:00:00Z'), ...sources([]) })).join('\n'), /LMS:|Kế hoạch 7 tuần/);
+});
+
+// Codex r2 on #1366: a plan list that reached its limit may be cut, so the week counts are unmeasured, not short.
+test('L128 (#1366 r2): a plan-issue list that reaches the limit is unmeasured, never a smaller count', async () => {
+  const { realSources } = await import('./collab-snapshot.mjs');
+  const issues = n => Array.from({ length: n }, (_, i) => ({ number: i + 1, title: 'Tuần 1: x', state: 'OPEN', stateReason: null, closedAt: null }));
+  const gh = n => ({ json: () => issues(n) });
+  assert.equal(realSources(gh(499), '2026-12-21').plan().length, 499, 'under the limit: complete');
+  assert.throws(() => realSources(gh(500), '2026-12-21').plan(), /có thể bị cắt/);
+});

@@ -44,7 +44,7 @@ function world() {
   const bin = join(base, 'bin');
   mkdirSync(bin);
   const log = join(base, 'node.log');
-  writeFileSync(join(bin, 'node'), `#!/bin/bash\nprintf '%s|%s\\n' "$PWD" "$*" >> "${log}"\nexit "\${FAKE_NODE_EXIT:-0}"\n`);
+  writeFileSync(join(bin, 'node'), `#!/bin/bash\nprintf '%s|%s\\n' "$PWD" "$*" >> "${log}"\nprintf '%s\\n' "\${LA_LANH_LMS_ACTIVITY_DIRS-UNSET}" >> "${log}.env"\nexit "\${FAKE_NODE_EXIT:-0}"\n`);
   chmodSync(join(bin, 'node'), 0o755);
   return { base, origin, home, clone, bin, log };
 }
@@ -370,4 +370,28 @@ test('L44: the tick health line flags an owner-rules sheet that drifts from the 
   assert.notEqual(drifted, real);
   assert.match(rulesSheetHealth({ root: at(drifted) })[0], /^- ⚠️ bảng luật owner khác code: .*R8: bảng ghi 60 lượt/);
   assert.match(rulesSheetHealth({ root: at(null) })[0], /^- ⚠️ bảng luật owner: chưa kiểm được \(ENOENT\)/);
+});
+
+// L128 (21.12.2026): the scheduled report task runs `ops-run.sh snapshot`, and nothing outside can set an environment variable for
+// it. The folders LMS writes its work to live in a file next to the wrapper (one per line), so no private path is in the repo.
+const lmsSeen = w => { try { return readFileSync(`${w.log}.env`, 'utf8').trim().split('\n'); } catch { return []; } };
+test('L128: the snapshot step reads the LMS activity folders from lms-activity-dirs; no file keeps the old behaviour', () => {
+  const w = world();
+  assert.equal(run(w, ['snapshot', '14']).status, 0);
+  assert.deepEqual(lmsSeen(w), ['UNSET'], 'no file: the variable stays unset');
+  writeFileSync(join(w.home, 'lms-activity-dirs'), '# folders LMS writes to\n\n  /a b/one  \r\n\n# off\n/two\n');
+  assert.equal(run(w, ['snapshot', '14']).status, 0);
+  assert.equal(lmsSeen(w).at(-1), '/a b/one:/two', 'comments and blank lines dropped, lines trimmed, joined with ":"');
+  assert.equal(run(w, ['snapshot', '22'], { LA_LANH_LMS_ACTIVITY_DIRS: '/set/outside' }).status, 0);
+  assert.equal(lmsSeen(w).at(-1), '/set/outside', 'a variable that is already set wins');
+  writeFileSync(join(w.home, 'lms-activity-dirs'), '# nothing yet\n\n');
+  assert.equal(run(w, ['snapshot', 'retro']).status, 0);
+  assert.equal(lmsSeen(w).at(-1), 'UNSET', 'a file with no folder leaves it unset (the snapshot then says "chưa đo được")');
+  const n = lmsSeen(w).length;
+  assert.equal(run(w, ['report']).status, 0);
+  assert.equal(lmsSeen(w).at(-1), 'UNSET', 'other steps never read the file');
+  writeFileSync(join(w.home, 'lms-activity-dirs'), '/three\n');
+  assert.equal(run(w, ['report']).status, 0);
+  assert.equal(lmsSeen(w).at(-1), 'UNSET');
+  assert.ok(lmsSeen(w).length > n);
 });
