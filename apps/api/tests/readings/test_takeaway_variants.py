@@ -349,7 +349,8 @@ def test_the_rendered_explanation_does_not_repeat_within_three_days_on_any_path(
     if calendar_path:
         # The same situation every day, as a pool of one gives, and no appearance count.
         monkeypatch.setattr(daily_psychology, "_occurrence_index", lambda plan, pool: None)
-        original, fixed = daily_psychology._pick, {}
+        original = daily_psychology._pick
+        fixed: dict[str, Any] = {}
         monkeypatch.setattr(
             daily_psychology,
             "_pick",
