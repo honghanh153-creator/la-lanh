@@ -129,5 +129,5 @@ Không thêm analytics, URL hay lưu trữ riêng cho hành vi mở tab Tuần (
 
 - Mỗi AC-W có test qua đúng caller thật (API qua route, web qua UI và ảnh), có ca âm (chủ khác, thiếu CSRF/Origin, tham số ngày, offline stale tuần trước, date-only đòi nhà).
 - Ma trận 200 cặp chạy và ra 0 mâu thuẫn trên đúng head; cặp bị loại được báo riêng.
-- Mốc đo (CHƯA ĐO): người mở chấm "thấy được hiểu" ≥3,5; số người mở tab Tuần ≥25%; theo [ma trận §6](../foundation/la-lanh-week-day-consistency-matrix.md#6-mốc-đo-chưa-đo).
+- Mốc đo trên người thật (CHƯA ĐO): người mở chấm "thấy được hiểu" ≥3,5; số người mở tab Tuần ≥25%; theo [ma trận §6](../foundation/la-lanh-week-day-consistency-matrix.md#6-mốc-đo).
 - **Chỉ có tài liệu thì chưa phải xong.** Story Done khi #1114 và #1115 đã merge, có bằng chứng trên đúng head, và owner đã duyệt phát hành.
