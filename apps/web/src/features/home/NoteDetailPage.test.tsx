@@ -17,6 +17,7 @@ import {
   type DailyNote,
   type ReadingProjection,
 } from "../../shared/api/client";
+import { dailyAngleHandoff, dailyNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
 import { dailyReadOnlyKey, settlePendingMoodPick, showPendingMoodPick } from "../../shared/hooks/useDailyActionView";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY } from "../../shared/storage/pendingMood";
@@ -41,6 +42,7 @@ describe("NoteDetailPage rich reading", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clearCachedDailyNote();
+    dailyAngleHandoff.clear();
     vi.mocked(listSavedNotes).mockResolvedValue([]);
     vi.mocked(getCurrentDailyExperiment).mockResolvedValue(null);
   });
@@ -59,7 +61,7 @@ describe("NoteDetailPage rich reading", () => {
     );
   });
 
-  it("keeps the selected Home context instead of displaying the auto reading", async () => {
+  it("keeps the selected Home context, taken from memory and not from the address (US-03 AC23, #1367)", async () => {
     const selected: ReadingProjection = {
       ...note.reading_projection,
       active: {
@@ -78,21 +80,44 @@ describe("NoteDetailPage rich reading", () => {
       },
     };
     vi.mocked(getDailyNote).mockResolvedValue(note);
-    vi.mocked(getContextualReading).mockResolvedValue(selected);
     vi.mocked(chooseDailyExperiment).mockRejectedValue(new ApiProblem(503, "UNAVAILABLE", "Test rejection"));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/note/today?context=work"]}><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+    dailyAngleHandoff.hold(client, { context: "work", note: { ...note, reading_projection: selected }, noteIdentity: dailyNoteIdentity(note)!, vibe: "direct" });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/note/today"]}><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
 
     expect(await screen.findByRole("heading", { name: selected.active.sections.hook })).toBeInTheDocument();
-    expect(getContextualReading).toHaveBeenCalledWith("work", expect.any(AbortSignal));
+    expect(getContextualReading).not.toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: note.reading_projection.active.sections.hook })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Chia sẻ" })).toHaveAttribute("href", "/card?context=work");
+    expect(screen.getByRole("link", { name: "Chia sẻ" })).toHaveAttribute("href", "/card");
+    expect(client.getQueryCache().getAll().map((query) => JSON.stringify(query.queryKey)).filter((key) => /work|context/.test(key))).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: /Giữ để thử hôm nay/ }));
     await waitFor(() => expect(chooseDailyExperiment).toHaveBeenCalledWith(note.id, expect.objectContaining({
       background_lens: "work",
       revision_id: selected.active.revision_id,
       action_key: selected.active.experiment?.action_key,
     })));
+  });
+
+  it("ignores an old ?context= in the address and opens the plain note (#1367)", async () => {
+    vi.mocked(getDailyNote).mockResolvedValue(note);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/note/today?context=work"]}><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole("heading", { name: note.reading_projection.active.sections.hook })).toBeInTheDocument();
+    expect(getContextualReading).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Chia sẻ" })).toHaveAttribute("href", "/card");
+  });
+
+  it("does not show the angle of another note, and forgets it once a page has seen it is stale (#1367)", async () => {
+    vi.mocked(getDailyNote).mockResolvedValue(note);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const other = { ...note, id: "00000000-0000-4000-8000-0000000000bb", note_date: "2026-09-08" };
+    dailyAngleHandoff.hold(client, { context: "work", note: { ...other, reading_projection: { ...note.reading_projection, active: { ...note.reading_projection.active, sections: { ...note.reading_projection.active.sections, hook: "Góc của note khác" } } } }, noteIdentity: dailyNoteIdentity(other)!, vibe: "direct" });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole("heading", { name: note.reading_projection.active.sections.hook })).toBeInTheDocument();
+    expect(screen.queryByText("Góc của note khác")).not.toBeInTheDocument();
+    expect(dailyAngleHandoff.read(client, dailyNoteIdentity(other), "direct")).toBeNull();
   });
 
   it("offers the lighter action on a Đuối day and keeps whichever action is on screen (#627)", async () => {
@@ -310,40 +335,6 @@ describe("NoteDetailPage rich reading", () => {
     expect(screen.getByRole("button", { name: READ_ONLY_TODAY })).toBeInTheDocument();
     expect(client.getQueryData(dailyReadOnlyKey(note.id))).toBe(false);
     expect(chooseDailyExperiment).not.toHaveBeenCalled();
-  });
-
-  it("does not display the cached auto note when the selected context cannot be fetched", async () => {
-    vi.mocked(getDailyNote).mockResolvedValue(note);
-    vi.mocked(getContextualReading).mockRejectedValue(new ApiProblem(503, "UNAVAILABLE", "Test rejection"));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(["daily-note"], note);
-    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/note/today?context=work"]}><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
-    expect(await screen.findByRole("heading", { name: "Chưa mở được note." })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: note.reading_projection.active.sections.hook })).not.toBeInTheDocument();
-  });
-
-  it("treats a rejected contextual reading as a content error without a retry button", async () => {
-    vi.mocked(getDailyNote).mockResolvedValue(note);
-    vi.mocked(getContextualReading).mockRejectedValue(
-      new ApiProblem(422, "READING_CONTENT_REJECTED", "Reading content rejected"),
-    );
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/note/today?context=work"]}><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
-
-    expect(await screen.findByRole("heading", { name: "Chưa mở được bản đọc." })).toBeInTheDocument();
-    expect(screen.getByText("Không cần điền lại khi thông tin đã đủ.")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Chưa mở được note." })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Thử lại" })).not.toBeInTheDocument();
-  });
-
-  it("keeps the retry button when the selected context fails on the network", async () => {
-    vi.mocked(getDailyNote).mockResolvedValue(note);
-    vi.mocked(getContextualReading).mockRejectedValue(new ApiProblem(503, "READING_UNAVAILABLE", "Reading unavailable"));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/note/today?context=work"]}><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
-
-    expect(await screen.findByRole("heading", { name: "Chưa mở được note." })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
   });
 
   it("lets a user open the full-chart update from the note they are reading", async () => {

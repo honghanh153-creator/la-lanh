@@ -1,7 +1,7 @@
 import { ArrowLeft, DownloadSimple, LinkBreak, LinkSimple, ShareNetwork } from "@phosphor-icons/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import {
   createShareArtifact,
@@ -9,7 +9,8 @@ import {
   type ShareArtifact,
   type ShareFormat,
 } from "../../shared/api/client";
-import { dailyContextQueryKey, getDailyNoteForContext, parseDailyContext } from "../../shared/astro/dailyContext";
+import { dailyAngleHandoff, dailyNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro/dailyContext";
 import { noteSpecFromNote, shareCopy } from "./noteCardSvg";
 import { shareArtAlt } from "./shareArt";
 import { ShareArtPreview } from "./ShareArtPreview";
@@ -22,16 +23,19 @@ function shareUrl(artifact: ShareArtifact): string | null {
 
 export function CardPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const context = parseDailyContext(searchParams.get("context"));
-  const noteQuery = useQuery({ queryKey: dailyContextQueryKey(context), queryFn: ({ signal }) => getDailyNoteForContext(context, signal) });
+  const queryClient = useQueryClient();
+  const noteQuery = useQuery({ queryKey: dailyContextQueryKey("auto"), queryFn: ({ signal }) => getDailyNoteForContext("auto", signal) });
+  // The angle comes from memory, never from the address (US-03 AC23, #1367); an old `?context=` is ignored.
+  const handoff = dailyAngleHandoff.read(queryClient, dailyNoteIdentity(noteQuery.data), "direct");
+  const context = handoff?.context ?? "auto";
+  const shownNote = handoff?.note ?? noteQuery.data;
   const [format, setFormat] = useState<ShareFormat>("story_9_16");
   const [artifact, setArtifact] = useState<ShareArtifact | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const createMutation = useMutation({
     mutationFn: () => {
-      if (!noteQuery.data) throw new Error("Missing daily note");
-      return createShareArtifact(noteQuery.data.id, format, noteQuery.data.reading_projection?.active.revision_id ?? null, context);
+      if (!shownNote) throw new Error("Missing daily note");
+      return createShareArtifact(shownNote.id, format, shownNote.reading_projection?.active.revision_id ?? null, context);
     },
     onSuccess: (payload) => {
       setArtifact(payload);
@@ -53,7 +57,7 @@ export function CardPage() {
 
   useEffect(() => setArtifact(null), [format]);
 
-  const note = noteQuery.data;
+  const note = shownNote;
   const copy = note ? shareCopy(note) : null;
   const spec = useMemo(() => (note ? noteSpecFromNote(note) : null), [note]);
   const art = useShareArt(spec, format);

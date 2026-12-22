@@ -1,19 +1,15 @@
 import { ArrowLeft, BookmarkSimple, Check, ShareNetwork } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   isReadingContentRejected,
   listSavedNotes,
   saveDailyNote,
 } from "../../shared/api/client";
-import {
-  dailyContextPath,
-  dailyContextQueryKey,
-  getDailyNoteForContext,
-  parseDailyContext,
-} from "../../shared/astro/dailyContext";
+import { dailyAngleHandoff, dailyNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro/dailyContext";
 import {
   readCachedDailyNote,
   writeCachedDailyNote,
@@ -34,8 +30,6 @@ import { noWindowReasonText } from "./noWindowReasonCopy";
 
 export function NoteDetailPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const context = parseDailyContext(searchParams.get("context"));
   const queryClient = useQueryClient();
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
   const [saved, setSaved] = useState(false);
@@ -43,16 +37,20 @@ export function NoteDetailPage() {
   const { vibe } = useVibe();
   const direct = vibe === "direct";
   const query = useQuery({
-    queryKey: dailyContextQueryKey(context, vibe),
+    queryKey: dailyContextQueryKey("auto", vibe),
     queryFn: async ({ signal }) => {
-      const freshNote = await getDailyNoteForContext(context, signal, vibe);
-      if (context === "auto" && direct) writeCachedDailyNote(freshNote);
+      const freshNote = await getDailyNoteForContext("auto", signal, vibe);
+      if (direct) writeCachedDailyNote(freshNote);
       return freshNote;
     },
-    initialData: context === "auto" && direct ? cachedAtStart?.note : undefined,
-    initialDataUpdatedAt: context === "auto" && direct && cachedAtStart ? 0 : undefined,
+    initialData: direct ? cachedAtStart?.note : undefined,
+    initialDataUpdatedAt: direct && cachedAtStart ? 0 : undefined,
   });
-  const note = query.data;
+  // The angle chosen on Trang chủ comes from memory, never from the address (US-03 AC23, #1367).
+  // An old `?context=` in the address is ignored; the plain note opens.
+  const handoff = dailyAngleHandoff.read(queryClient, dailyNoteIdentity(query.data), vibe);
+  const context = handoff?.context ?? "auto";
+  const note = handoff?.note ?? query.data;
   const activeReading = note?.reading_projection?.active;
   const availableUpdate = note?.reading_projection?.available_update;
   const savedQuery = useQuery({
@@ -128,7 +126,7 @@ export function NoteDetailPage() {
       <header className="flow-header uv-topbar">
         <button aria-label="Quay lại" className="icon-button uv-topbar__icon" onClick={() => void navigate(-1)} type="button"><ArrowLeft aria-hidden="true" /></button>
         <span className="flow-header__step uv-topbar__title">Note hôm nay</span>
-        {note ? <Link aria-label="Chia sẻ" className="icon-button uv-topbar__icon uv-topbar__icon--action" to={dailyContextPath("/card", context)}><ShareNetwork aria-hidden="true" /></Link> : <span aria-hidden="true" className="uv-topbar__spacer" />}
+        {note ? <Link aria-label="Chia sẻ" className="icon-button uv-topbar__icon uv-topbar__icon--action" to="/card"><ShareNetwork aria-hidden="true" /></Link> : <span aria-hidden="true" className="uv-topbar__spacer" />}
       </header>
 
       {query.isLoading ? <LaLoading delayMs={0} text="Lá đang mở bản đọc…" variant="reading" /> : null}

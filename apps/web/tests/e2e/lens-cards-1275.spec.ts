@@ -57,6 +57,9 @@ function answer(key: string): { status: number; json: unknown } | null {
       return { status: 200, json: { consented: false, feedback_count: 0, last_choice: null } };
     case "GET /v1/daily-note/experiment":
       return { status: 200, json: null };
+    // The full note page asks for the week note; none is available here.
+    case "GET /v1/week-note":
+      return { status: 404, json: { type: "about:blank", title: "x", status: 404, code: "WEEK_NOTE_NOT_AVAILABLE" } };
     case "GET /v1/saved-notes":
       return { status: 200, json: [] };
     // Hôm nay asks whether "Hai bạn tuần này" is on (Hợp gu C); off here.
@@ -217,6 +220,12 @@ test.describe("with the flag on in a throwaway build", () => {
       const links = await page.evaluate(() => Array.from(document.querySelectorAll("a[href]")).map((link) => link.getAttribute("href") ?? ""));
       expect(links.filter((href) => /context=|relationships/.test(href)), "no link carries the angle (US-03 AC23)").toEqual([]);
       expect(await kept(page), "storage, cookie and window name unchanged").toBe(before);
+      // The full note page still shows the angle, but gets it from memory: the address stays plain (#1367).
+      await page.getByRole("link", { name: /Đọc đầy đủ/ }).click();
+      await expect(page.getByText(/khoảng lặng trước câu trả lời/).first()).toBeVisible();
+      expect(new URL(page.url()).pathname + new URL(page.url()).search, "plain address on the note page").toBe("/note/today");
+      expect(asked, "the note page asked for nothing more").toHaveLength(1);
+      expect(await kept(page), "storage unchanged on the note page").toBe(before);
       await page.unroute(`${FLAG_ON_ORIGIN}/v1/daily-note/context`);
     }
   });

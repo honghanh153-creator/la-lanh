@@ -1,0 +1,56 @@
+import type { QueryClient } from "@tanstack/react-query";
+
+import type { DailyNote, SignalContext } from "../api/client";
+import { currentSessionEpoch, sessionGeneration } from "../session/sessionIdentity";
+import { chartDataRevision } from "../storage/clearChartDerivedData";
+import type { AppVibe } from "../vibe/vibe";
+
+/**
+ * The angle of today's note (work, people, rest, ...) goes from Trang chủ to the full note page and
+ * to the share card through this one place in memory. It never goes in a link, in storage or in the
+ * query cache (US-03 AC23, US-30 AC-LC-07, issue #1367). A page that finds it stale shows the plain
+ * note: another note, another chart revision, another session or another wording ends it.
+ */
+export type AngleHandoff = {
+  context: Exclude<SignalContext, "auto">;
+  note: DailyNote;
+  noteIdentity: string;
+  vibe: AppVibe;
+  revision: number;
+  generation: number;
+  epoch: string | null;
+};
+
+let held: AngleHandoff | null = null;
+
+/** The key that tells one daily note from another: id and date. */
+export function dailyNoteIdentity(note: Pick<DailyNote, "id" | "note_date"> | undefined): string | null {
+  return note ? `${note.id}:${note.note_date}` : null;
+}
+
+export const dailyAngleHandoff = {
+  /** Trang chủ: an angle other than "auto" is on screen. */
+  hold(client: QueryClient, input: { context: Exclude<SignalContext, "auto">; note: DailyNote; noteIdentity: string; vibe: AppVibe }): void {
+    held = { ...input, revision: chartDataRevision(client), generation: sessionGeneration(), epoch: currentSessionEpoch() };
+  },
+  /** Trang chủ: back to the automatic angle, or the angle no longer holds. */
+  clear(): void {
+    held = null;
+  },
+  /** The note page and the card page: the held angle if it still belongs to this note, session and wording. */
+  read(client: QueryClient, noteIdentity: string | null, vibe: AppVibe): AngleHandoff | null {
+    // The page has not loaded its note yet: nothing to compare with, nothing forgotten.
+    if (!held || noteIdentity === null) return null;
+    const stale = held.noteIdentity !== noteIdentity
+      || held.revision !== chartDataRevision(client)
+      || held.generation !== sessionGeneration()
+      || held.epoch !== currentSessionEpoch();
+    if (stale) {
+      held = null;
+      return null;
+    }
+    // Another wording (the card page always reads the plain one) simply does not use it.
+    if (held.vibe !== vibe) return null;
+    return held;
+  },
+};
