@@ -155,6 +155,19 @@ test('owner 14.11: a lesson the owner declined is neither done nor open, and kee
   assert.match(renderLessons(s), /1 owner quyết không làm, rủi ro vẫn còn \(L05\)/);
 });
 
+// L128 (22:10 on 21.12): the 22:00 report said 11 overdue; L112 was due that same day and still open, so it is the 12th.
+// The last report of a day is the 22:00 one, so a lesson due today and still open counts; one due tomorrow does not.
+test('L128: an open lesson due today counts as overdue in the report line, one due tomorrow does not', () => {
+  const reg = { lessons: [
+    { id: 'L110', title: 'a', who: 'claude', due: '2026-12-20', status: 'open' },
+    { id: 'L112', title: 'b', who: 'claude', due: '2026-12-21', status: 'open' },
+    { id: 'L130', title: 'c', who: 'claude', due: '2026-12-22', status: 'open' },
+  ] };
+  const s = summarize(reg, { today: '2026-12-21', verified: {} });
+  assert.deepEqual(s.overdue, ['L110', 'L112']);
+  assert.match(renderLessons(s), /\*\*2 quá hạn\*\* \(L110, L112\)/);
+});
+
 test('the lessons test itself runs in CI', () => {
   assert.ok(ciTestFiles().has('scripts/collab-lessons.test.mjs'));
 });
