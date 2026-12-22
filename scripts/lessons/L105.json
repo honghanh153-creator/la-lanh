@@ -6,11 +6,15 @@
  "due": "2026-12-05",
  "status": "open",
  "test": {
-  "file": "scripts/collab-controller-contract.test.mjs",
-  "name": "LEASE-1: missing generations, out-of-range PIDs and probe errors are no proof"
+  "file": "scripts/collab-agents.test.mjs",
+  "name": "LEASE-1 loop: stopProof and decideLease with the default check take a PID only when it is confirmed gone"
  },
  "progress": {
-  "done": "Hàm handOverDecision và test LEASE-1 có thật (collab-controller-contract), nhưng không có chỗ gọi nào trong vòng chạy: chỉ nhánh dòng lệnh độc lập gọi nó. Vòng tick đi qua decideLease/stopProof (collab-agents.mjs). Đã thử trên đường đó (20.12): stopProof coi PID ngoài khoảng (ví dụ 2147483648) là 'pid-gone', vì pidAlive trong collab-lock.mjs trả false cho mọi lỗi trừ EPERM.",
-  "remaining": "Việc code nhỏ: để stopProof dùng probePid (ba trạng thái: chạy, đã chết chắc chắn ESRCH, không rõ) và chỉ coi 'pid-gone' khi chắc chắn đã chết; thêm test trên decideLease/stopProof với PID ngoài khoảng và lỗi kiểm PID (đỏ trước khi sửa). Sau đó đăng ký test và chỗ gọi trên đường vòng chạy (collab-agents.mjs), rồi mới ghi done."
+  "done": "Đường vòng chạy đã sửa: stopProof, decideLease, acquireLease và tickLease (collab-agents.mjs) mặc định dùng pidMaybeAlive (collab-lock.mjs, dựa trên probePid ba trạng thái), nên PID ngoài khoảng, 0, âm, không nguyên hoặc lỗi kiểm không còn là bằng chứng dừng; chỉ ESRCH mới cho 'pid-gone'. Test mới trong collab-agents.test.mjs đỏ trước khi sửa, xanh sau. Hàm handOverDecision vẫn chỉ có nhánh dòng lệnh gọi.",
+  "remaining": "Chờ Codex duyệt PR sửa này rồi mới đóng bài (Claude không tự đóng). Nếu Codex muốn, nối handOverDecision vào vòng chạy hoặc bỏ nó."
+ },
+ "caller": {
+  "file": "scripts/collab-agents.mjs",
+  "contains": "alive = pidMaybeAlive"
  }
 }
