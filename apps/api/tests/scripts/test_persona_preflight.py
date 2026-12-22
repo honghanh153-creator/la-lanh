@@ -62,3 +62,42 @@ def test_persona_sim_with_unmatched_only_ids_exits_2(tmp_path: Path) -> None:
     )
     assert done.returncode == pre.EXIT_NO_RESULT
     assert "không có số đo" in done.stderr
+
+
+# ---- Codex review of #1342: HTTP failures without an error field -----------------------------
+
+
+def test_a_run_of_503_rows_without_an_error_field_exits_non_zero(tmp_path: Path) -> None:
+    rows = [{"persona": f"P00{i}", "state": None, "status": 503} for i in range(3)]
+    with pytest.raises(SystemExit) as stop:
+        pre.require([{"id": "P001"}], rows, library=_library(tmp_path))
+    assert stop.value.code == pre.EXIT_NO_RESULT
+    assert "503" in "\n".join(pre.problems([{"id": "P001"}], rows, library=_library(tmp_path)))
+
+
+def test_one_good_row_among_failures_still_passes(tmp_path: Path) -> None:
+    rows = [{"persona": "P001", "status": 503}, {"persona": "P002", "status": 200}]
+    assert pre.problems([{"id": "P001"}], rows, library=_library(tmp_path)) == []
+
+
+@pytest.mark.parametrize("row", [{"state": "ready"}, {"status": 200}, {"status": True}])
+def test_rows_without_a_failure_are_not_failures(row: dict[str, object]) -> None:
+    assert pre._failed(row) is False
+
+
+def test_week_note_503_rows_and_sim_rows_with_an_empty_error_are_failures(tmp_path: Path) -> None:
+    from scripts import persona_weeknote as wn
+
+    people = [{"id": "P001"}]
+    note_rows = [{"persona": "P001", "day": d, **wn.note_view(503, None)} for d in (1, 8)]
+    assert pre.problems(people, note_rows, library=_library(tmp_path))
+    # persona_sim keeps the response code in "error", which is None when the body has no code
+    sim_rows = [{"persona": "P001", "day": 1, "status": 503, "error": None}]
+    assert pre.problems(people, sim_rows, library=_library(tmp_path))
+
+
+def test_the_two_callers_run_the_check_after_writing_their_files() -> None:
+    sim = (API / "scripts" / "persona_sim.py").read_text(encoding="utf-8")
+    week = (API / "scripts" / "persona_weeknote.py").read_text(encoding="utf-8")
+    assert "persona_preflight.require(personas, results)" in sim
+    assert "persona_preflight.require(people, rows)" in week

@@ -1,5 +1,9 @@
 """Note Tuần measurement: evidence rule, stability marks, what a note shows."""
 
+import json
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 from scripts import persona_stability as ps
@@ -98,3 +102,56 @@ def test_stability_fails_on_drift_far_people_or_flags() -> None:
     far = [1] * 11 + [3] * 89
     assert not wn.stability(first, _scores(far))["checks"]["far_people_max_10pct"]
     assert not wn.stability(first, _scores([3] * 100, flag=True))["checks"]["flags_identical"]
+
+
+# ---- Codex review of #1342: a failed stability check must stop the pipeline -----------------
+
+
+def test_the_stability_command_exits_non_zero_when_the_rubric_is_unstable(
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "first.json"
+    again = tmp_path / "again.json"
+    first.write_text(json.dumps(_scores([3] * 100)), encoding="utf-8")
+    again.write_text(json.dumps(_scores([4] * 100)), encoding="utf-8")
+    run = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [
+            sys.executable,
+            "-m",
+            "scripts.persona_weeknote",
+            "stability",
+            "--first",
+            str(first),
+            "--again",
+            str(again),
+            "--out",
+            str(tmp_path / "out.json"),
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 2 and "KHÔNG ỔN ĐỊNH" in run.stdout
+
+
+def test_the_stability_command_exits_zero_when_two_passes_agree(tmp_path: Path) -> None:
+    both = tmp_path / "both.json"
+    both.write_text(json.dumps(_scores([3, 4, 2, 3] * 25)), encoding="utf-8")
+    run = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [
+            sys.executable,
+            "-m",
+            "scripts.persona_weeknote",
+            "stability",
+            "--first",
+            str(both),
+            "--again",
+            str(both),
+            "--out",
+            str(tmp_path / "out.json"),
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 0

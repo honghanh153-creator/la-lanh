@@ -419,12 +419,15 @@ def cmd_scores(
     controls: Path | None = ps.CONTROLS,
     pool_path: Path = POOL,
     sets_path: Path = SETS_PATH,
+    storage_line: str | None = None,
 ) -> None:
     pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
     sets = load_sets(sets_path, pool_path)
     ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
     rows = load_jsonl(run / "transcript.jsonl")
     packets = ps.build_packets(people_of(pool, ids), rows, all_days)
+    if storage_line:  # #1317 "after" pass: the judge saw this line, so a quote from it counts
+        packets = [{**p, "storage_line": storage_line} for p in packets]
     shown = {p["persona"]: p for p in packets}
     wanted = controls_for(ids, controls) if controls else []
     if wanted:
@@ -432,6 +435,8 @@ def cmd_scores(
             people_of(pool, {c["copy_of"] for c in wanted}), rows, all_days
         )
         planted, _ = ps.control_packets(src_packets, wanted)
+        if storage_line:
+            planted = [{**p, "storage_line": storage_line} for p in planted]
         shown.update({p["persona"]: p for p in planted})
     idmap = ps.load_idmap(idmap_path)
     records, complaints = read_judged(judged, idmap)
@@ -723,6 +728,7 @@ def main() -> None:
     sc.add_argument("--judged", nargs="+", required=True)
     sc.add_argument("--out", required=True)
     sc.add_argument("--no-controls", action="store_true")
+    sc.add_argument("--storage-line", default=None, help="JSON from persona_storage extract")
     an = sub.add_parser("analyse")
     an.add_argument("--s0")
     an.add_argument("--s1")
@@ -749,6 +755,11 @@ def main() -> None:
             Path(args.out),
             args.set_name,
             None if args.no_controls else ps.CONTROLS,
+            storage_line=(
+                json.loads(Path(args.storage_line).read_text(encoding="utf-8"))["line"]
+                if args.storage_line
+                else None
+            ),
         )
     else:
         cmd_analyse(

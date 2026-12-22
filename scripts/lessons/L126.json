@@ -12,5 +12,6 @@
  "caller": {
   "file": "apps/api/scripts/persona_sim.py",
   "contains": "persona_preflight.require(personas)"
- }
+ },
+ "gaps": "Còn hở: kiểm tra mới gắn vào persona_sim và persona_weeknote; persona_l4, persona_reach, persona_content chưa gọi; chưa có test chạy trọn một lượt thu thập trên máy thiếu libswe. Đóng khi có người gọi và test cho các chỗ đó."
 }

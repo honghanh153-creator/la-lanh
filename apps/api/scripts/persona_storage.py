@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -29,6 +30,10 @@ MAX_PRIVACY_PCT = 3.0
 MAX_MORE_WORRY_PCT = 3.0
 MIN_LESS_WORRY_PCT = 30.0
 MAX_UNDERSTOOD_DROP = 0.1
+MIN_CAUGHT_RATIO = (
+    0.9  # pre-registered: a pass is usable only when 9 of 10 planted cases are caught
+)
+EXIT_UNUSABLE = 2
 
 
 def _plain(text: object) -> str:
@@ -88,13 +93,28 @@ def read_effects(
             effects[key] = "same"
             dropped += 1
             continue
-        if answer != "same" and (not isinstance(quote, str) or _plain(quote) not in _plain(line)):
+        if answer != "same" and (
+            not isinstance(quote, str) or not _plain(quote) or _plain(quote) not in _plain(line)
+        ):
             effects[key] = "same"
             dropped += 1
             continue
         effects[key] = str(answer)
         quotes[key] = str(quote or "")
     return effects, quotes, dropped
+
+
+def planted_problem(doc: Mapping[str, Any], name: str) -> str | None:
+    """Why this score file cannot back a verdict (planted cases missing or mostly missed)."""
+
+    planted = doc.get("planted")
+    total = planted.get("total") if isinstance(planted, Mapping) else None
+    caught = planted.get("caught") if isinstance(planted, Mapping) else None
+    if not isinstance(total, int) or not total or not isinstance(caught, int):
+        return f"{name}: không có ca cài sẵn để kiểm giám khảo"
+    if caught < MIN_CAUGHT_RATIO * total:
+        return f"{name}: ca cài sẵn bắt {caught}/{total}, dưới mức ghi trước"
+    return None
 
 
 def verdict(
@@ -159,8 +179,21 @@ def cmd_report(
     for path in judged:
         items.extend(json.loads(path.read_text(encoding="utf-8")))
     effects, quotes, dropped = read_effects(items, line)
-    before_people = json.loads(before.read_text(encoding="utf-8"))["people"]
-    after_people = json.loads(after.read_text(encoding="utf-8"))["people"]
+    before_doc = json.loads(before.read_text(encoding="utf-8"))
+    after_doc = json.loads(after.read_text(encoding="utf-8"))
+    unusable = [
+        p for p in (planted_problem(before_doc, "trước"), planted_problem(after_doc, "sau")) if p
+    ]
+    if unusable:
+        out.write_text(
+            json.dumps({"usable": False, "reasons": unusable}, ensure_ascii=False, indent=1) + "\n",
+            encoding="utf-8",
+        )
+        for reason in unusable:
+            print(f"persona: không kết luận được: {reason}", file=sys.stderr)
+        raise SystemExit(EXIT_UNUSABLE)
+    before_people = before_doc["people"]
+    after_people = after_doc["people"]
     ids = sorted(set(before_people) & set(after_people))
     case_effect = {judge_to_case.get(k, k): v for k, v in effects.items()}
     n = len(ids)

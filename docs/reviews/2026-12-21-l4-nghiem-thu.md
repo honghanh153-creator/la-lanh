@@ -95,7 +95,7 @@ Bảng đầy đủ ở `qa/personas/runs/week4-1000-2026-12-21/analysis.md/anal
 
 ## 9. Việc máy đã được khóa (R17)
 
-`apps/api/scripts/persona_preflight.py` và bài học L126: lượt đo có 0 người, không có dòng nào, toàn lỗi hoặc thiếu thư viện lá số thì thoát mã 2 và nói rõ. Lần chạy S2 này đi qua kiểm tra đó (`meta.json` ghi 1000 người).
+`apps/api/scripts/persona_preflight.py` và bài học L126: lượt thu thập có 0 người, không có dòng nào, toàn lỗi (kể cả mã HTTP từ 400 trở lên không kèm trường lỗi) hoặc thiếu thư viện lá số thì thoát mã 2 và nói rõ. Lần chạy S2 này đi qua kiểm tra đó (`meta.json` ghi 1000 người). **L126 vẫn mở**: kiểm tra này mới gắn vào `persona_sim` và `persona_weeknote`; các công cụ chấm và đo tới được (`persona_l4`, `persona_reach`, `persona_content`) chưa gọi nó, và chưa có test chạy trọn một lượt thu thập trên máy thiếu thư viện lá số. Kiểm độ ổn định của Note Tuần giờ thoát mã 2 khi không ổn định (trước đó thoát mã 0), và `persona_storage report` từ chối kết luận khi ca cài sẵn bắt dưới 9/10 ở lượt trước hoặc lượt sau.
 
 ## 9a. Giám khảo Haiku đối chiếu (H, 100 người, S2)
 

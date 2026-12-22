@@ -3,6 +3,10 @@
 Two silent failures cost a night on 20.12.2026: a run with ``--only`` ids that matched nobody wrote
 ``personas: 0`` and exited 0, and a fresh worktree without the native chart library turned every
 person into a 503 row. Both now end the run with exit code 2 and one plain sentence.
+
+Lesson L126 stays open: only ``persona_sim`` and ``persona_weeknote`` call this check. The scoring
+and reach tools (``persona_l4``, ``persona_reach``, ``persona_content``) do not, and no test runs a
+whole collection on a machine without the chart library.
 """
 
 from __future__ import annotations
@@ -30,6 +34,14 @@ def chart_library() -> Path:
     )
 
 
+def _failed(row: Mapping[str, Any]) -> bool:
+    """An error, status 0, or an HTTP error status (>= 400), even with no error field."""
+
+    status = row.get("status")
+    http_error = isinstance(status, int) and not isinstance(status, bool) and status >= 400
+    return bool(row.get("error")) or status == 0 or http_error
+
+
 def problems(
     personas: Sequence[Any],
     rows: Sequence[Mapping[str, Any]] | None = None,
@@ -49,8 +61,12 @@ def problems(
     if rows is not None and personas:
         if not rows:
             found.append("chạy xong mà không có dòng kết quả nào.")
-        elif all(row.get("error") or row.get("status") == 0 for row in rows):
-            found.append("mọi dòng đều lỗi: " + str(rows[0].get("error", "status 0"))[:160])
+        elif all(_failed(row) for row in rows):
+            first = rows[0]
+            found.append(
+                "mọi dòng đều lỗi: "
+                + str(first.get("error") or f"status {first.get('status')}")[:160]
+            )
     return found
 
 

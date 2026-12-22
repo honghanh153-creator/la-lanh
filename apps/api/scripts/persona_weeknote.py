@@ -409,7 +409,8 @@ def main() -> None:
     elif args.cmd == "scores":
         cmd_scores(Path(args.run), args.set_name, Path(args.idmap), args.judged, Path(args.out))
     else:
-        cmd_stability(Path(args.first), Path(args.again), Path(args.out))
+        if not cmd_stability(Path(args.first), Path(args.again), Path(args.out)):
+            raise SystemExit(persona_preflight.EXIT_NO_RESULT)  # unstable rubric: stop the pipeline
 
 
 if __name__ == "__main__":
