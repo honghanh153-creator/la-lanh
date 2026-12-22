@@ -123,3 +123,7 @@ Cách đếm: 908 trong 1000 người có một câu chê; đếm người có c
 - Dữ liệu cá nhân thật: không có. Không gọi API trả phí.
 
 AC/DoD chưa xong: các dòng "chưa đo" và "chưa đo được" trong mục 2; mọi mốc Δ và mức "hiểu" đang trượt.
+
+## 11. Dữ liệu thô nằm ngoài git
+
+Kết quả từng người giả (điểm, bản ghi 29 ngày, kết quả đo "tới được", điểm chip, ba lô, Note Tuần, dòng nơi lưu hồ sơ) quá lớn cho một PR, nên không đưa vào git. Trong git chỉ còn tóm tắt (`meta.json`, `analysis.json`, báo cáo từng phần), mã đo, test, ngưỡng, bộ người (`l4-sets-2026-12-20.json`, đã nén một dòng mỗi khóa, cùng dữ liệu) và bảng mã băm `qa/personas/runs/week4-1000-2026-12-21/RAW-NGOAI-GIT.md`. Bản sao thô giữ trên máy làm việc của nhóm; ai cần kiểm lại số thì dùng bản sao và so mã băm.
