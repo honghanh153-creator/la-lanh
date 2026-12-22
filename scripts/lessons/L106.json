@@ -4,7 +4,7 @@
  "from": "Sự cố 01.12: lệnh làm qua đêm của owner chỉ nằm trong file báo cáo, các cổng vẫn dừng ở 23:59 (R9)",
  "who": "claude",
  "due": "2026-12-05",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-controller-contract.test.mjs",
   "name": "NIGHT-1: the author check budget follows the order at 00:05 and stays R9 without it"
@@ -12,5 +12,8 @@
  "caller": {
   "file": "scripts/collab-check.mjs",
   "contains": "if (orderActive(order, nowMs())) return"
+ },
+ "closedBy": {
+  "pr": 1015
  }
 }
