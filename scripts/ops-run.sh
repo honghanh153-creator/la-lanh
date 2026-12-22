@@ -57,6 +57,25 @@ pin() {
   trap unpin EXIT
 }
 
+# L128 (21.12.2026): the folders LMS writes its work to, for the snapshot's "LMS" line. A scheduled task cannot set
+# an environment variable, so they live in $home_dir/lms-activity-dirs, one folder per line (blank lines and lines
+# starting with # are skipped, a folder name cannot contain ":"). A variable that is already set wins; no file or no
+# folder in it leaves the variable unset, as before. No folder path is kept in the repo.
+lms_dirs() {
+  [ -n "${LA_LANH_LMS_ACTIVITY_DIRS:-}" ] && return 0
+  local file="$home_dir/lms-activity-dirs" line dirs=""
+  [ -f "$file" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    case "$line" in ''|'#'*) continue ;; esac
+    dirs="${dirs:+$dirs:}$line"
+  done < "$file"
+  [ -n "$dirs" ] && export LA_LANH_LMS_ACTIVITY_DIRS="$dirs"
+  return 0
+}
+
 step="${1:-}"
 [ $# -gt 0 ] && shift
 case "$step" in
@@ -78,6 +97,7 @@ case "$step" in
   # L19: the owner report (08/14/22) and the retro read one shared source snapshot per slot.
   snapshot)
     if [[ "${1:-}" =~ ^(08|14|22|retro)$ ]]; then
+      lms_dirs
       pin snapshot && cd "$clone" && node "$run_dir/scripts/collab-snapshot.mjs" --slot "$1"
     else
       echo "ops-run: snapshot needs a slot (08|14|22|retro)" >&2; exit 2
