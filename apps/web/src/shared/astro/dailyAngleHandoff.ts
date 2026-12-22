@@ -37,8 +37,11 @@ export const dailyAngleHandoff = {
   clear(): void {
     held = null;
   },
-  /** The note page and the card page: the held angle if it still belongs to this note, session and wording. */
-  read(client: QueryClient, noteIdentity: string | null, vibe: AppVibe): AngleHandoff | null {
+  /**
+   * The angle that is held for this note, whatever the wording on Trang chủ was. The card page uses it:
+   * it always shows the plain wording, so it takes the angle and fetches the plain reading itself.
+   */
+  readAngle(client: QueryClient, noteIdentity: string | null): AngleHandoff | null {
     // The page has not loaded its note yet: nothing to compare with, nothing forgotten.
     if (!held || noteIdentity === null) return null;
     const stale = held.noteIdentity !== noteIdentity
@@ -49,8 +52,12 @@ export const dailyAngleHandoff = {
       held = null;
       return null;
     }
-    // Another wording (the card page always reads the plain one) simply does not use it.
-    if (held.vibe !== vibe) return null;
     return held;
+  },
+  /** The note page: the held angle if it still belongs to this note, session and wording. */
+  read(client: QueryClient, noteIdentity: string | null, vibe: AppVibe): AngleHandoff | null {
+    const handoff = dailyAngleHandoff.readAngle(client, noteIdentity);
+    // Another wording simply does not use the note that was held for this one.
+    return handoff && handoff.vibe === vibe ? handoff : null;
   },
 };

@@ -5,7 +5,10 @@ import { useNavigate } from "react-router-dom";
 
 import {
   createShareArtifact,
+  getContextualReading,
   revokeShareArtifact,
+  type DailyNote,
+  type SignalContext,
   type ShareArtifact,
   type ShareFormat,
 } from "../../shared/api/client";
@@ -26,9 +29,30 @@ export function CardPage() {
   const queryClient = useQueryClient();
   const noteQuery = useQuery({ queryKey: dailyContextQueryKey("auto"), queryFn: ({ signal }) => getDailyNoteForContext("auto", signal) });
   // The angle comes from memory, never from the address (US-03 AC23, #1367); an old `?context=` is ignored.
-  const handoff = dailyAngleHandoff.read(queryClient, dailyNoteIdentity(noteQuery.data), "direct");
-  const context = handoff?.context ?? "auto";
-  const shownNote = handoff?.note ?? noteQuery.data;
+  // This page always shows the plain wording. When Trang chủ was in another wording, only the angle is
+  // taken from memory and the plain reading for it is fetched here, kept in this page's state only.
+  const noteIdentity = dailyNoteIdentity(noteQuery.data);
+  const heldAngle = dailyAngleHandoff.readAngle(queryClient, noteIdentity);
+  const heldPlain = heldAngle?.vibe === "direct" ? heldAngle : null;
+  const wantedAngle = heldAngle && !heldPlain ? heldAngle.context : null;
+  const wantedKey = wantedAngle && noteIdentity ? `${noteIdentity}:${wantedAngle}` : null;
+  const [fetchedAngle, setFetchedAngle] = useState<{ key: string; projection: DailyNote["reading_projection"] | null } | null>(null);
+  useEffect(() => {
+    if (!wantedAngle || !wantedKey) return undefined;
+    const controller = new AbortController();
+    getContextualReading(wantedAngle, controller.signal)
+      .then((projection) => setFetchedAngle({ key: wantedKey, projection }))
+      .catch(() => { if (!controller.signal.aborted) setFetchedAngle({ key: wantedKey, projection: null }); });
+    return () => controller.abort();
+  }, [wantedAngle, wantedKey]);
+  const fetched = wantedKey && fetchedAngle?.key === wantedKey ? fetchedAngle : null;
+  const waitingForAngle = Boolean(wantedKey && !fetched && noteQuery.data);
+  const context: SignalContext = heldPlain?.context
+    ?? (wantedAngle && fetched?.projection ? wantedAngle : "auto");
+  const shownNote = waitingForAngle
+    ? undefined
+    : heldPlain?.note
+      ?? (wantedAngle && fetched?.projection && noteQuery.data ? { ...noteQuery.data, reading_projection: fetched.projection } : noteQuery.data);
   const [format, setFormat] = useState<ShareFormat>("story_9_16");
   const [artifact, setArtifact] = useState<ShareArtifact | null>(null);
   const [message, setMessage] = useState<string | null>(null);

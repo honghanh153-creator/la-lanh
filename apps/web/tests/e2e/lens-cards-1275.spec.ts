@@ -220,12 +220,30 @@ test.describe("with the flag on in a throwaway build", () => {
       const links = await page.evaluate(() => Array.from(document.querySelectorAll("a[href]")).map((link) => link.getAttribute("href") ?? ""));
       expect(links.filter((href) => /context=|relationships/.test(href)), "no link carries the angle (US-03 AC23)").toEqual([]);
       expect(await kept(page), "storage, cookie and window name unchanged").toBe(before);
+      await page.getByRole("link", { name: /Đọc đầy đủ/ }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-angle-${width}.png`), animations: "disabled", scale: "css" });
       // The full note page still shows the angle, but gets it from memory: the address stays plain (#1367).
       await page.getByRole("link", { name: /Đọc đầy đủ/ }).click();
       await expect(page.getByText(/khoảng lặng trước câu trả lời/).first()).toBeVisible();
       expect(new URL(page.url()).pathname + new URL(page.url()).search, "plain address on the note page").toBe("/note/today");
       expect(asked, "the note page asked for nothing more").toHaveLength(1);
       expect(await kept(page), "storage unchanged on the note page").toBe(before);
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `note-angle-${width}.png`), animations: "disabled", scale: "css" });
+      // Back on Trang chủ the angle is forgotten (a new visit starts on the automatic angle); choose it again
+      // and go to the share card: the address stays plain there too and the card shows the chosen angle.
+      await page.goBack();
+      await expect(group).toBeVisible();
+      await expect(group.getByRole("button", { name: "Người" })).toHaveAttribute("aria-pressed", "false");
+      asked = [];
+      await group.getByRole("button", { name: "Người" }).click();
+      await expect(group.getByRole("button", { name: "Người" })).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("link", { name: "Chia sẻ note" }).click();
+      await expect(page.getByText("Chia sẻ thẻ").first()).toBeVisible();
+      expect(new URL(page.url()).pathname + new URL(page.url()).search, "plain address on the card page").toBe("/card");
+      await expect(page.getByRole("img", { name: /khoảng lặng trước câu trả lời/ }).first()).toBeVisible();
+      expect(asked, "the card page asked for nothing more").toHaveLength(1);
+      expect(await kept(page), "storage unchanged on the card page").toBe(before);
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `card-angle-${width}.png`), animations: "disabled", scale: "css" });
       await page.unroute(`${FLAG_ON_ORIGIN}/v1/daily-note/context`);
     }
   });
