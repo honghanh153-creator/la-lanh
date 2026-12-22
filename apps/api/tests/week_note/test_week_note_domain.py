@@ -35,9 +35,11 @@ from app.domains.readings.week_note import (
     WeekNote,
     WeekPrecision,
     WeekState,
+    _claim_for,
     allowed_factor_kinds,
     build_week,
     day_factor_keys,
+    durable_factors,
     local_date_of,
     precision_of,
     week_claim_kinds,
@@ -255,15 +257,15 @@ def test_the_week_names_the_planner_rules_its_daily_of_that_precision_runs_under
         WeekPrecision.APPROX,
         WeekPrecision.DATE_ONLY,
     )
-    assert exact.versions.rules == "week-rules-v3+factor-planner-v3"
-    assert approx.versions.rules == "week-rules-v3+factor-planner-v3"
-    assert date_only.versions.rules == "week-rules-v3+factor-planner-v2"
+    assert exact.versions.rules == "week-rules-v4+factor-planner-v3"
+    assert approx.versions.rules == "week-rules-v4+factor-planner-v3"
+    assert date_only.versions.rules == "week-rules-v4+factor-planner-v2"
     # Only the rules label differs between precisions.
     assert replace(date_only.versions, rules=exact.versions.rules) == exact.versions
     # An insufficient date-only week carries the same label.
     insufficient = _build(_date_only(), sky, sky_from=None)
     assert insufficient.state is WeekState.INSUFFICIENT
-    assert insufficient.versions.rules == "week-rules-v3+factor-planner-v2"
+    assert insufficient.versions.rules == "week-rules-v4+factor-planner-v2"
 
 
 def test_replay_returns_identical_text_and_refs() -> None:
@@ -418,13 +420,21 @@ def test_a_factor_with_no_sentence_never_takes_a_place_from_one_that_has_a_sente
 
 
 def test_the_north_node_has_a_label_so_its_long_contact_is_stated() -> None:
+    # Since week-rules-v4 the week rotates through the durable factors, so the north node is not
+    # always the one named first; what must hold is that it is a candidate and can be stated.
     sky = _fake_sky(_four_durable_contacts("true_node"))
     note = _build(_chart(), sky)
     assert note.state is WeekState.READY and note.content is not None
-    assert note.factors[0].ref == "transit:true_node:opposition:sun"
-    assert note.content.claims[0].factor_ref == "transit:true_node:opposition:sun"
-    assert "Nút Bắc" in note.content.claims[0].text
     assert len(note.factors) == MAX_FACTORS
+    node = next(
+        factor
+        for factor in durable_factors(_chart(), WEEK, sky, date_only_sky_from=None)
+        if factor.ref == "transit:true_node:opposition:sun"
+    )
+    assert node.days == 7
+    claim = _claim_for(node)
+    assert claim is not None
+    assert "Nút Bắc" in claim.text
 
 
 def test_the_fix_changed_the_rendered_week_so_its_versions_changed_and_replay_is_exact() -> None:
@@ -434,6 +444,6 @@ def test_the_fix_changed_the_rendered_week_so_its_versions_changed_and_replay_is
     first = _build(_chart(), sky)
     again = _build(_chart(), sky)
     assert first == again
-    assert first.versions.rules == "week-rules-v3+factor-planner-v3"
+    assert first.versions.rules == "week-rules-v4+factor-planner-v3"
     assert first.versions.content == week_copy.content_version()
     assert first.versions.week_catalog == "week-catalog-v0-pending"

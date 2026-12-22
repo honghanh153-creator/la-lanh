@@ -3689,3 +3689,18 @@ test('L125: a PR whose item issue is labelled ke-hoach-7-tuan is in the 7-week l
   assert.ok(fileRank(plan, items) > fileRank(ops, items), 'rank: plan item above a plain PR');
   assert.ok(fileRank(incident, items) > fileRank(plan, items), 'rank: incident above plan');
 });
+
+test('L127: a REQUEST_CHANGES at the head is a fix owed to the line even after the base moved and the author check went stale', () => {
+  // #1287: Author check PASS for base X, then REQUEST_CHANGES for the same head, then other PRs merged (base is Y).
+  const stale = pr({ headRefOid: B, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE), requestChanges(B, BASE)] });
+  assert.equal(prTurn(stale).turn, 'claude-fix', 'the label must say "cần sửa", not "đang kiểm tra"');
+  assert.match(prTurn(stale).reason, /REQUEST_CHANGES/);
+  // The same PR with the base unchanged was already claude-fix.
+  assert.equal(prTurn(pr({ headRefOid: B, comments: [check(B), requestChanges(B)] })).turn, 'claude-fix');
+  // A fix (new head) has no verdict yet: it needs its own author check, as before.
+  assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE), requestChanges(B, BASE)] })).turn, 'claude-check');
+  // A stale check with no verdict at all still goes to claude-check; an APPROVE is not a fix.
+  assert.equal(prTurn(pr({ headRefOid: B, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE)] })).turn, 'claude-check');
+  // A REQUEST_CHANGES for an older head does not hold the new head in claude-fix.
+  assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [requestChanges(B, BASE)] })).turn, 'claude-check');
+});
