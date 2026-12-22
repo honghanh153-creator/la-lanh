@@ -1539,7 +1539,6 @@ def apply_daily_psychology(
             issue.key,
             issue.takeaway,
             variety.day_index if occurrence is None else occurrence,
-            by_calendar=occurrence is None,
         )
     )
     allowed_refs = {

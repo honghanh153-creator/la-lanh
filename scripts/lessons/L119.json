@@ -14,7 +14,7 @@
   "contains": "served_takeaway("
  },
  "progress": {
-  "done": "PR thêm 45 câu takeaway pending (15 vấn đề x 3), cơ chế xoay theo lần xuất hiện, và test chạy 29 ngày với ba người chỉ có ngày sinh (xanh khi duyệt, lượt đối chứng khi chưa duyệt vẫn lặp). Sửa theo review Codex auto-1 (8c6c1fc7): câu takeaway đã duyệt vào dấu vân tay Daily cùng luật xoay (test duyệt/sửa/rút); bước theo lịch cho kế hoạch đóng băng giữ mỗi câu hai ngày nên D và D+2..D+6 không trùng; Roast có 45 câu riêng (pending) để giữ biến thể, chưa duyệt thì nói câu chê cũ; test pending không phụ thuộc kho thật (đã chạy với kho duyệt đủ 90 câu: xanh).",
-  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 45 câu takeaway và 45 câu Roast, và L4 đo lại tỉ lệ lặp giải thích ở lượt S2. Còn lại biết trước: kế hoạch đóng băng phục vụ cùng vấn đề hai ngày liền (hoặc nhóm một vấn đề) vẫn có thể đọc cùng giải thích nửa số lần, vì bốn câu không đủ khác nhau trong mọi cặp ngày của một tuần."
+  "done": "PR thêm 45 câu takeaway pending (15 vấn đề x 3) và 45 câu Roast pending, cơ chế xoay, và test chạy 29 ngày với người chỉ có ngày sinh. Sửa theo review Codex (vòng 1 và 2): câu đã duyệt, cả câu thường lẫn câu Roast, vào dấu vân tay Daily cùng luật xoay (test duyệt/sửa/rút cho cả hai họ); mọi đường (đếm lần xuất hiện, kế hoạch đóng băng, kho một hoàn cảnh) đi một bước mỗi lần hoặc mỗi ngày nên cùng vấn đề không đọc lại cùng giải thích trong 3 ngày kế (test qua apply_daily_psychology cho cả hai đường); Roast chưa duyệt thì nói câu chê cũ; test pending không phụ thuộc kho thật.",
+  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 45 câu takeaway và 45 câu Roast, và L4 đo lại tỉ lệ lặp giải thích ở lượt S2. Còn lại biết trước: với 4 câu mỗi vấn đề, kế hoạch đóng băng hoặc kho một hoàn cảnh đọc lại cùng giải thích vào ngày thứ 4; không đủ cho 7 ngày liền (7 ngày cần 7 câu mỗi vấn đề, thêm 3 câu x 15 vấn đề x 2 giọng)."
  }
 }

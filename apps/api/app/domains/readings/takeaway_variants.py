@@ -14,20 +14,22 @@ cycle takes four appearances. A number that is not approved yet gives its turn t
 takeaway (fail closed): nothing changes for a reader until an approval, and an approval never
 moves another number.
 
-A reader whose situation has no appearance count (a frozen natal selection, or a pool of one) walks
-the calendar instead: four variants cannot differ on every pair of days of a week, so the walk
-holds each one for two days. The same issue on day D and on any of D+2 to D+6 then never reads the
-same explanation, and only the next day can (a topic is not served two days running while another
-exists). Walking one variant per day repeated it on D and D+4.
+A reader whose situation has no appearance count (a frozen natal selection, or a pool of one) takes
+the calendar day as the step, so there is one walk for every path. Four variants cannot differ on
+every pair of days of a week (seven days, four sentences), so the best walk is the plain one: the
+same issue never reads the same explanation on the next three days, and the same one returns on
+the fourth, the latest a four-sentence walk allows. Holding each variant for two days instead
+repeated it on the very next day half the time.
 
 The Roast voice does not read the direct takeaway: it says its own jab. Each number 02 to 04 has a
 Roast sentence too (``takeaway.roast.<issue>.<nn>``, pending until approved); an unapproved one
 gives its turn back to the issue's jab (fail closed), so Roast changes only after an approval.
 
-Approved takeaways are part of the Daily renderer identity (``approved_takeaways`` and
-``TAKEAWAY_ROTATION_RULE`` enter ``daily_content_fingerprint``): approving, revising or
-withdrawing one changes the revision of a Daily plan, so a replay never shows other text under the
-same revision (AC04).
+Approved takeaways, direct and Roast, are part of the Daily renderer identity
+(``approved_takeaways`` and ``TAKEAWAY_ROTATION_RULE`` enter ``daily_content_fingerprint``):
+approving, revising or withdrawing either kind changes the revision of a Daily plan, so a replay
+never shows other text under the same revision (AC04). A Roast reader sees the jab until the Roast
+sentence is approved, so approving it changes that explanation and must change the identity too.
 """
 
 from __future__ import annotations
@@ -38,7 +40,7 @@ from app.domains.readings.daily_rotation import cycle_order
 TAKEAWAY_PREFIX = "takeaway.daily."
 ROAST_TAKEAWAY_PREFIX = "takeaway.roast."
 # What the walk below means; part of the Daily content fingerprint once a takeaway is approved.
-TAKEAWAY_ROTATION_RULE = "takeaway-rotation-v2:appearance-step;calendar-step-held-two-days"
+TAKEAWAY_ROTATION_RULE = "takeaway-rotation-v3:one-step-per-appearance-or-calendar-day"
 # The takeaway written in code is number 01; the registry holds 02 to 04.
 TAKEAWAY_COUNT = 4
 
@@ -51,17 +53,15 @@ def roast_takeaway_id(issue_key: str, number: int) -> str:
     return f"{ROAST_TAKEAWAY_PREFIX}{issue_key}.{number:02d}"
 
 
-def served_takeaway(
-    seed: str, issue_key: str, code_takeaway: str, step: int, *, by_calendar: bool = False
-) -> str:
+def served_takeaway(seed: str, issue_key: str, code_takeaway: str, step: int) -> str:
     """The takeaway for ``step`` of ``issue_key``; the code one if that number is unapproved.
 
-    ``step`` is the appearance count of the issue, or the calendar day when ``by_calendar`` is set
-    (no appearance count is known): each variant is then held for two days.
+    ``step`` is the appearance count of the issue, or the calendar day when no appearance count
+    is known. Every path takes one step at a time, so ``step`` and ``step + 1`` to ``step + 3``
+    never give the same takeaway.
     """
 
-    position = step // 2 if by_calendar else step
-    slot = cycle_order(seed, f"takeaway:{issue_key}", 0, TAKEAWAY_COUNT)[position % TAKEAWAY_COUNT]
+    slot = cycle_order(seed, f"takeaway:{issue_key}", 0, TAKEAWAY_COUNT)[step % TAKEAWAY_COUNT]
     if slot == 0:
         return code_takeaway
     return approved_copy(takeaway_id(issue_key, slot + 1)) or code_takeaway
@@ -79,11 +79,14 @@ def known_takeaways(issue_key: str, code_takeaway: str) -> tuple[str, ...]:
 
 
 def approved_takeaways() -> dict[str, str]:
-    """Approved takeaway sentences by id: what can render, for the Daily content fingerprint."""
+    """Approved takeaway sentences by id, direct and Roast: what can render, for the Daily
+    content fingerprint. Both families count: a Roast reader sees the jab until the Roast
+    sentence of an approved takeaway is approved, so approving it changes the text served."""
 
     return {
         entry_id: text
-        for entry_id in approved_ids(TAKEAWAY_PREFIX)
+        for prefix in (TAKEAWAY_PREFIX, ROAST_TAKEAWAY_PREFIX)
+        for entry_id in approved_ids(prefix)
         if (text := approved_copy(entry_id)) is not None
     }
 

@@ -20,6 +20,7 @@ from app.domains.readings.daily_psychology import DAILY_ISSUES, daily_content_fi
 from app.domains.readings.takeaway_variants import (
     ROAST_TAKEAWAY_PREFIX,
     TAKEAWAY_PREFIX,
+    roast_takeaway_id,
     takeaway_id,
 )
 
@@ -110,6 +111,55 @@ def test_a_pending_takeaway_leaves_the_fingerprint_where_it_was(
         monkeypatch,
         set(),
         pending_text={takeaway_id(ISSUE, 2): "Một câu nháp khác, vẫn chờ duyệt."},
+    )
+    assert daily_content_fingerprint() == first
+
+
+def test_approving_the_roast_sentence_changes_the_fingerprint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With the direct sentence approved and its Roast pair pending, a Roast reader gets the old
+    jab; approving the pair changes that same explanation, so the identity must change with it
+    (#1299 review, round 2)."""
+
+    direct = takeaway_id(ISSUE, 2)
+    roast = roast_takeaway_id(ISSUE, 2)
+    _use(monkeypatch, {direct})
+    direct_only = daily_content_fingerprint()
+    _use(monkeypatch, {direct, roast})
+    both = daily_content_fingerprint()
+    assert both != direct_only
+    _use(monkeypatch, {roast})
+    assert daily_content_fingerprint() not in {direct_only, both}
+    _use(monkeypatch, {direct})
+    assert daily_content_fingerprint() == direct_only
+
+
+def test_revising_or_withdrawing_a_roast_sentence_changes_the_fingerprint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    direct = takeaway_id(ISSUE, 3)
+    roast = roast_takeaway_id(ISSUE, 3)
+    _use(monkeypatch, {direct, roast})
+    before = daily_content_fingerprint()
+    _use(monkeypatch, {direct, roast}, revised={roast: "Một câu Roast khác, đã sửa lại."})
+    revised = daily_content_fingerprint()
+    assert revised != before
+    _use(monkeypatch, {direct})
+    withdrawn = daily_content_fingerprint()
+    assert withdrawn not in {before, revised}
+
+
+def test_a_pending_roast_sentence_leaves_the_fingerprint_where_it_was(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    roast = roast_takeaway_id(ISSUE, 2)
+    _use(monkeypatch, {takeaway_id(ISSUE, 2)})
+    first = daily_content_fingerprint()
+    _use(
+        monkeypatch,
+        {takeaway_id(ISSUE, 2)},
+        pending_text={roast: "Một câu Roast nháp khác, vẫn chờ duyệt."},
     )
     assert daily_content_fingerprint() == first
 

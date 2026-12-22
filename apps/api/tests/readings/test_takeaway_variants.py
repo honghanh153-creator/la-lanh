@@ -182,29 +182,34 @@ def test_roast_cuts_whichever_takeaway_ends_the_thesis(monkeypatch: pytest.Monke
         assert text not in thesis, text
 
 
-def test_calendar_steps_never_repeat_the_explanation_within_two_to_six_days(
+def test_calendar_steps_never_repeat_the_explanation_within_three_days(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A frozen selection (or a one-situation pool) has no appearance count, so the calendar day
-    is the step. Four variants cannot stay different on every pair of days in a week, but the
-    same issue on day D and any of D+2 to D+6 never shows the same explanation; only the next
-    day can (a topic is not served two days running while another exists)."""
+    is the step. Four variants cannot differ on every pair of days of a week (seven days, four
+    sentences), so the best walk is one variant per day: the same issue on day D never reads
+    the same explanation on D+1, D+2 or D+3, and the same one returns on D+4 and not before.
+    Holding each variant for two days instead repeated it on the very next day half the time
+    (#1299 review, round 2)."""
 
     _set_takeaways(monkeypatch)
     for issue in DAILY_ISSUES:
-        shown = [
-            served_takeaway(SEED, issue.key, issue.takeaway, day, by_calendar=True)
-            for day in range(400)
-        ]
+        shown = [served_takeaway(SEED, issue.key, issue.takeaway, day) for day in range(400)]
         assert len(set(shown)) == TAKEAWAY_COUNT, issue.key
-        for day in range(len(shown) - 7):
-            for gap in range(2, 7):
+        for day in range(len(shown) - 8):
+            for gap in (1, 2, 3, 5, 6, 7):
                 assert shown[day] != shown[day + gap], (issue.key, day, gap)
+            assert shown[day] == shown[day + TAKEAWAY_COUNT], (issue.key, day)
 
 
-def test_the_frozen_path_asks_for_calendar_steps() -> None:
+def test_there_is_one_walk_for_every_path() -> None:
+    """The appearance count and the calendar day take the same step; no path holds a variant."""
+
+    import inspect
+
+    assert "by_calendar" not in inspect.signature(served_takeaway).parameters
     source = Path(daily_psychology.__file__).read_text(encoding="utf-8")
-    assert "by_calendar=occurrence is None" in source
+    assert "by_calendar" not in source
 
 
 # --- Roast keeps the variation (#1299 review) ---------------------------------------------------
@@ -323,6 +328,81 @@ def test_a_date_only_reader_never_reads_the_same_explanation_twice_in_7_days(
     # The explanation still names the issue of the card: the takeaway is one of its own.
     every = [t for i in DAILY_ISSUES for t in known_takeaways(i.key, i.takeaway)]
     assert all(any(row["thesis"].endswith(t) for t in every) for row in served)
+
+
+@pytest.mark.parametrize("calendar_path", [False, True], ids=["appearance", "calendar"])
+def test_the_rendered_explanation_does_not_repeat_within_three_days_on_any_path(
+    monkeypatch: pytest.MonkeyPatch, calendar_path: bool
+) -> None:
+    """Through ``apply_daily_psychology``, so the step is the one the card really takes: a
+    date-only reader counts appearances; a frozen natal selection or a pool of one (forced here
+    by giving the plan no appearance count) takes the calendar day. On both, the explanation of
+    the card is not read again within the next three days (#1299 review, round 2)."""
+
+    from datetime import timedelta
+    from uuid import UUID
+
+    from app.domains.readings.knowledge import full_frame
+    from tests.readings.test_daily_rotation import START, _date_only_plan, _variety
+
+    _approve_takeaways(monkeypatch)
+    if calendar_path:
+        # The same situation every day, as a pool of one gives, and no appearance count.
+        monkeypatch.setattr(daily_psychology, "_occurrence_index", lambda plan, pool: None)
+        original, fixed = daily_psychology._pick, {}
+        monkeypatch.setattr(
+            daily_psychology,
+            "_pick",
+            lambda plan, pool: fixed.setdefault("situation", original(plan, pool)),
+        )
+    every = [t for i in DAILY_ISSUES for t in known_takeaways(i.key, i.takeaway)]
+    for owner in (UUID(int=1), UUID(int=2), UUID(int=3)):
+        shown = []
+        for offset in range(60):
+            plan = _date_only_plan(_variety(owner, START + timedelta(days=offset)))
+            frame = daily_psychology.apply_daily_psychology(plan, full_frame(plan))
+            shown.append(next(t for t in every if frame.thesis.endswith(t)))
+        for day, takeaway in enumerate(shown):
+            assert takeaway not in shown[day + 1 : day + 4], (owner, day)
+
+
+def _every_path_personas() -> list[dict[str, Any]]:
+    """Two synthetic readers of each birth precision: date only, approximate and exact time."""
+
+    personas = json.loads(persona_sim.PERSONAS.read_text(encoding="utf-8"))["personas"]
+    return [
+        p
+        for precision in ("date_only", "approximate", "exact")
+        for p in [q for q in personas if q["birth"]["precision"] == precision][:2]
+    ]
+
+
+def _takeaway_of(thesis: str) -> str | None:
+    every = [t for i in DAILY_ISSUES for t in known_takeaways(i.key, i.takeaway)]
+    return next((t for t in every if thesis.endswith(t)), None)
+
+
+@pytest.mark.parametrize("persona", _every_path_personas(), ids=lambda p: p["id"])
+def test_no_path_reads_the_same_takeaway_within_three_days(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, persona: dict[str, Any]
+) -> None:
+    """Every entry path of the Daily note (appearance count, frozen natal selection, pool of
+    one) walks the variants one step a day or an appearance, so a takeaway is not read again on
+    the next three days (#1299 review, round 2). Seven days cannot be done with four sentences."""
+
+    _approve_takeaways(monkeypatch)
+    rows = persona_sim.run_persona(persona, f"sqlite+aiosqlite:///{tmp_path}/p.db", {})
+    served = [row for row in rows if row.get("status") == 200 and row.get("thesis")]
+    assert len(served) >= 20
+    shown = [(row["day"], _takeaway_of(row["thesis"])) for row in served]
+    assert all(takeaway is not None for _, takeaway in shown)
+    close = [
+        (a, b)
+        for i, (a, ta) in enumerate(shown)
+        for b, tb in shown[i + 1 :]
+        if b - a < 4 and ta == tb
+    ]
+    assert close == []
 
 
 def test_module_reads_only_the_registry() -> None:
