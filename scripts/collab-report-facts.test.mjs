@@ -1,6 +1,6 @@
 import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -87,4 +87,17 @@ test('L128: readActivity walks the given folders, skips junk folders, and report
   assert.equal(got.entries[0].mtimeMs, stamp.getTime());
   assert.throws(() => readActivity([join(root, 'missing')]), /không đọc được/);
   assert.throws(() => readActivity([]), /chưa cấu hình/, 'no folder configured is unmeasured, not quiet');
+});
+
+// Codex r1 on #1366 (P2): a stat that fails hides a file or a whole folder; that must be "unmeasured", not "quiet".
+test('L128 (#1366 P2): a stat failure other than "gone" makes the activity scan fail; a file that vanished mid-scan is skipped', () => {
+  const root = mkdtempSync(join(tmpdir(), 'activity-'));
+  mkdirSync(join(root, 'sub'));
+  writeFileSync(join(root, 'old.txt'), 'x');
+  writeFileSync(join(root, 'sub', 'new.txt'), 'x');
+  const failing = code => path => { if (path.endsWith('sub')) throw Object.assign(new Error('stat'), { code }); return statSync(path); };
+  assert.throws(() => readActivity([root], { stat: failing('EACCES') }), /không đọc được/, 'EACCES on a folder: its files are unseen, so the scan is unmeasured');
+  assert.throws(() => readActivity([root], { stat: failing('EIO') }), /không đọc được/);
+  assert.equal(readActivity([root], { stat: failing('ENOENT') }).entries.length, 1, 'ENOENT: the entry vanished, nothing is hidden by it');
+  assert.equal(readActivity([root]).entries.length, 2, 'no failure: both files are seen');
 });

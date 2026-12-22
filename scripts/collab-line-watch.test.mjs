@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
+import { appendChannelLine, differingFiles, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
 
 const lines = [
   { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
@@ -215,4 +215,43 @@ test('L128 (#1350): a branch ahead by commits whose files are already in integra
   const unreadable = [];
   assert.deepEqual(problems(remote({ ...stoppedData, differing: { 'agent/claude/l3-nguoi-di-lam-2': null } }), { unknown: unreadable }), [], 'an unreadable comparison is not a report');
   assert.deepEqual(unreadable, ['line-'], 'and it keeps an open alert open');
+});
+
+// Codex r1 on #1366 (P1): the reader itself, with GitHub answering through a fake `gh`. A lookup that failed is not a missing file.
+const ghError = (status, text = 'x') => Object.assign(new Error('Command failed: gh api'), { stderr: `gh: ${text} (HTTP ${status})` });
+const fakeGh = ({ files, contents = {} }) => args => {
+  const url = args.find(a => String(a).startsWith('repos/'));
+  if (url.includes('/compare/')) return JSON.stringify(files);
+  const path = decodeURI(url.split('/contents/')[1].split('?')[0]);
+  const answer = contents[path];
+  if (answer instanceof Error) throw answer;
+  if (answer === undefined) throw ghError(404, 'Not Found');
+  return `${answer}\n`;
+};
+const diff = gh => differingFiles(gh, 'o/r', 'collab/integration', 'agent/claude/x');
+
+test('L128 (#1366 P1): a lookup that fails is unknown (null), never "the file is absent" and never a false difference', () => {
+  const removed = [{ path: 'a.txt', sha: 'aaa', status: 'removed' }];
+  const modified = [{ path: 'a.txt', sha: 'aaa', status: 'modified' }];
+  // The file is really gone from integration: a removal of it differs from nothing.
+  assert.equal(diff(fakeGh({ files: removed })), 0, 'HTTP 404 on a removed file: confirmed absent, nothing differs');
+  assert.equal(diff(fakeGh({ files: removed, contents: { 'a.txt': 'aaa' } })), 1, 'integration still has the removed file: it differs');
+  // A timeout or HTTP 503 must not look like absence: it would clear an open alert (collab-watchdog treats a null-free run as recovered).
+  assert.equal(diff(fakeGh({ files: removed, contents: { 'a.txt': ghError(503) } })), null, 'HTTP 503 on a removed file is unknown');
+  assert.equal(diff(fakeGh({ files: removed, contents: { 'a.txt': Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }) } })), null, 'a timeout is unknown');
+  assert.equal(diff(fakeGh({ files: modified, contents: { 'a.txt': ghError(503) } })), null, 'HTTP 503 on a modified file is unknown, not a difference');
+  assert.equal(diff(fakeGh({ files: modified, contents: { 'a.txt': 'aaa' } })), 0, 'same blob: nothing differs');
+  assert.equal(diff(fakeGh({ files: modified })), 1, 'a new file integration does not have differs (404 is a real answer)');
+  // A failure after a difference was already counted is still unknown: the count is not trustworthy.
+  const two = [{ path: 'b.txt', sha: 'bbb', status: 'modified' }, { path: 'a.txt', sha: 'aaa', status: 'modified' }];
+  assert.equal(diff(fakeGh({ files: two, contents: { 'b.txt': 'zzz', 'a.txt': ghError(503) } })), null);
+  // The compare call failing is unknown too (as before).
+  assert.equal(differingFiles(() => { throw ghError(500); }, 'o/r', 'collab/integration', 'b'), null);
+});
+
+test('L128 (#1366 P1): an unknown difference keeps an open alert open instead of clearing it', () => {
+  const unknown = [];
+  const out = lineProblems({ nowMs: NOW, lines, read: remote({ ...stoppedData, differing: { 'agent/claude/l3-nguoi-di-lam-2': null } }), unknown });
+  assert.equal(out.length, 0);
+  assert.deepEqual(unknown, ['line-']);
 });

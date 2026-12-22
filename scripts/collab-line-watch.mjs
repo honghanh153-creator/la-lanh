@@ -62,19 +62,28 @@ export const readers = {
   // branch whose work was merged through another branch (#1332 came from the "-l6" branch) stays "ahead" for ever
   // with files that are already in integration unchanged. A file differs when its blob is not the one on integration
   // (a file the branch deleted differs when integration still has it). null when GitHub could not be read.
-  differing: branch => {
-    try {
-      const files = JSON.parse(run(['api', `repos/${repo}/compare/${integration}...${branch}`, '--jq', '[.files[] | {path: .filename, sha: .sha, status: .status}]']));
-      let n = 0;
-      for (const f of files) {
-        let onIntegration = null;
-        try { onIntegration = run(['api', `repos/${repo}/contents/${encodeURI(f.path)}?ref=${integration}`, '--jq', '.sha']).trim(); } catch { onIntegration = null; }
-        if (f.status === 'removed' ? onIntegration !== null : onIntegration !== f.sha) n += 1;
-      }
-      return n;
-    } catch { return null; }
-  },
+  differing: branch => differingFiles(run, repo, integration, branch),
 };
+
+/**
+ * How many files of `branch` differ in content from `base` (#1350). `exec(args)` is `gh api` and throws on failure.
+ * null when anything could not be read: only HTTP 404 on a file is an answer ("not on integration"); a timeout, a 5xx
+ * or any other failure is unknown, and so is a count taken before such a failure (Codex r1 on #1366). Unknown must
+ * stay unknown, because the watchdog closes an open alert when a run reports no unknown reading.
+ */
+export function differingFiles(exec, repoName, base, branch) {
+  const notFound = error => /HTTP 404/.test(`${error?.stderr ?? ''} ${error?.message ?? ''}`);
+  try {
+    const files = JSON.parse(exec(['api', `repos/${repoName}/compare/${base}...${branch}`, '--jq', '[.files[] | {path: .filename, sha: .sha, status: .status}]']));
+    let n = 0;
+    for (const f of files) {
+      let onBase = null;
+      try { onBase = String(exec(['api', `repos/${repoName}/contents/${encodeURI(f.path)}?ref=${base}`, '--jq', '.sha'])).trim(); } catch (error) { if (!notFound(error)) return null; }
+      if (f.status === 'removed' ? onBase !== null : onBase !== f.sha) n += 1;
+    }
+    return n;
+  } catch { return null; }
+}
 
 /**
  * Lines that stopped between two PRs. Each is one watched thing: the episode is the line's last merged

@@ -59,8 +59,8 @@ export function renderLms(a, nowMs) {
   return `LMS: im từ ${hhmm(a.lastMs)}, ${minutes >= 120 ? `hơn ${Math.floor(minutes / 60)} giờ` : `${minutes} phút`} không file nào đổi.`;
 }
 
-/** Walks the folders (depth ≤ 6, junk folders skipped). A folder that cannot be read throws: it is unmeasured. */
-export function readActivity(dirs, { depth = 6 } = {}) {
+/** Walks the folders (depth ≤ 6, junk folders skipped). A folder or file that cannot be read throws: it is unmeasured, not quiet. */
+export function readActivity(dirs, { depth = 6, stat = statSync } = {}) {
   if (!dirs?.length) throw new Error('chưa cấu hình thư mục việc của LMS');
   const entries = [];
   const walk = (dir, left) => {
@@ -70,7 +70,8 @@ export function readActivity(dirs, { depth = 6 } = {}) {
       if (junk.has(name)) continue;
       const path = join(dir, name);
       let st;
-      try { st = statSync(path); } catch { continue; }
+      // Only an entry that vanished mid-scan is skipped; any other failure hides a file or a whole folder (Codex r1 on #1366).
+      try { st = stat(path); } catch (error) { if (error?.code === 'ENOENT') continue; throw new Error(`không đọc được thư mục (${error?.code ?? 'lỗi'})`); }
       if (st.isDirectory()) { if (left > 0) walk(path, left - 1); } else entries.push({ name: basename(path), mtimeMs: st.mtimeMs });
     }
   };
