@@ -144,3 +144,12 @@ test('L128: the snapshot carries the plan-week count and the LMS activity; a fai
   // Sources a caller does not give leave the block as it was.
   assert.doesNotMatch(renderSnapshot(collect({ date, slot: '22', clock: at('2026-11-20T15:00:00Z'), ...sources([]) })).join('\n'), /LMS:|Kế hoạch 7 tuần/);
 });
+
+// Codex r2 on #1366: a plan list that reached its limit may be cut, so the week counts are unmeasured, not short.
+test('L128 (#1366 r2): a plan-issue list that reaches the limit is unmeasured, never a smaller count', async () => {
+  const { realSources } = await import('./collab-snapshot.mjs');
+  const issues = n => Array.from({ length: n }, (_, i) => ({ number: i + 1, title: 'Tuần 1: x', state: 'OPEN', stateReason: null, closedAt: null }));
+  const gh = n => ({ json: () => issues(n) });
+  assert.equal(realSources(gh(499), '2026-12-21').plan().length, 499, 'under the limit: complete');
+  assert.throws(() => realSources(gh(500), '2026-12-21').plan(), /có thể bị cắt/);
+});

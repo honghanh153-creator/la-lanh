@@ -67,19 +67,24 @@ export const readers = {
 
 /**
  * How many files of `branch` differ in content from `base` (#1350). `exec(args)` is `gh api` and throws on failure.
- * null when anything could not be read: only HTTP 404 on a file is an answer ("not on integration"); a timeout, a 5xx
- * or any other failure is unknown, and so is a count taken before such a failure (Codex r1 on #1366). Unknown must
- * stay unknown, because the watchdog closes an open alert when a run reports no unknown reading.
+ * null whenever the answer is not complete (Codex r1 and r2 on #1366), because the watchdog closes an open alert when a
+ * run reports no unknown reading: only HTTP 404 on a file is an answer ("not on base"); a timeout, a 5xx, a compare
+ * list that may be cut at 300 files (the compare API stops there) or that has no list, and any count taken before such
+ * a failure are unknown. A rename counts both paths: the new file by content, and the old path as a deletion that is
+ * still pending when base keeps the old file.
  */
+export const compareFileLimit = 300;
 export function differingFiles(exec, repoName, base, branch) {
   const notFound = error => /HTTP 404/.test(`${error?.stderr ?? ''} ${error?.message ?? ''}`);
   try {
-    const files = JSON.parse(exec(['api', `repos/${repoName}/compare/${base}...${branch}`, '--jq', '[.files[] | {path: .filename, sha: .sha, status: .status}]']));
+    const out = JSON.parse(exec(['api', `repos/${repoName}/compare/${base}...${branch}`, '--jq', '{n: (.files | length), files: [.files[] | {path: .filename, sha: .sha, status: .status, previous: .previous_filename}]}']));
+    if (!Array.isArray(out?.files) || !(Number(out.n) < compareFileLimit) || out.files.length !== Number(out.n)) return null;
+    const changes = out.files.flatMap(f => [{ path: f.path, sha: f.sha, removed: f.status === 'removed' }, ...(f.previous ? [{ path: f.previous, removed: true }] : [])]);
     let n = 0;
-    for (const f of files) {
+    for (const f of changes) {
       let onBase = null;
       try { onBase = String(exec(['api', `repos/${repoName}/contents/${encodeURI(f.path)}?ref=${base}`, '--jq', '.sha'])).trim(); } catch (error) { if (!notFound(error)) return null; }
-      if (f.status === 'removed' ? onBase !== null : onBase !== f.sha) n += 1;
+      if (f.removed ? onBase !== null : onBase !== f.sha) n += 1;
     }
     return n;
   } catch { return null; }

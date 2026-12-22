@@ -219,9 +219,9 @@ test('L128 (#1350): a branch ahead by commits whose files are already in integra
 
 // Codex r1 on #1366 (P1): the reader itself, with GitHub answering through a fake `gh`. A lookup that failed is not a missing file.
 const ghError = (status, text = 'x') => Object.assign(new Error('Command failed: gh api'), { stderr: `gh: ${text} (HTTP ${status})` });
-const fakeGh = ({ files, contents = {} }) => args => {
+const fakeGh = ({ files, n = files.length, contents = {} }) => args => {
   const url = args.find(a => String(a).startsWith('repos/'));
-  if (url.includes('/compare/')) return JSON.stringify(files);
+  if (url.includes('/compare/')) return JSON.stringify({ n, files });
   const path = decodeURI(url.split('/contents/')[1].split('?')[0]);
   const answer = contents[path];
   if (answer instanceof Error) throw answer;
@@ -254,4 +254,22 @@ test('L128 (#1366 P1): an unknown difference keeps an open alert open instead of
   const out = lineProblems({ nowMs: NOW, lines, read: remote({ ...stoppedData, differing: { 'agent/claude/l3-nguoi-di-lam-2': null } }), unknown });
   assert.equal(out.length, 0);
   assert.deepEqual(unknown, ['line-']);
+});
+
+// Codex r2 on #1366 (P1): an incomplete comparison is unknown, never "nothing differs".
+test('L128 (#1366 P1 r2): a rename whose old path integration still has differs; a list cut at 300 files is unknown', () => {
+  // old.txt -> new.txt on the branch, while integration added the same new.txt on its own and still has old.txt.
+  const renamed = [{ path: 'new.txt', sha: 'nnn', status: 'renamed', previous: 'old.txt' }];
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'nnn', 'old.txt': 'ooo' } })), 1, 'the deletion of old.txt is still pending');
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'nnn' } })), 0, 'integration also dropped old.txt: really nothing differs');
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'zzz' } })), 1, 'the new path differs by content (old.txt is gone on integration)');
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'nnn', 'old.txt': ghError(503) } })), null, 'the old path cannot be read: unknown');
+  // 300 matching files returned: a differing file may sit beyond the API limit.
+  const many = Array.from({ length: 300 }, (_, i) => ({ path: `f${i}.txt`, sha: 's', status: 'modified' }));
+  const same = Object.fromEntries(many.map(f => [f.path, 's']));
+  assert.equal(diff(fakeGh({ files: many, contents: same })), null, '300 files is the cut-off: not a complete list');
+  const almost = many.slice(0, 299);
+  assert.equal(diff(fakeGh({ files: almost, contents: same })), 0, '299 files is complete and all equal');
+  assert.equal(diff(fakeGh({ files: almost, n: 301, contents: same })), null, 'a count that does not match the list is unknown');
+  assert.equal(differingFiles(() => JSON.stringify({ n: null, files: null }), 'o/r', 'collab/integration', 'b'), null, 'no file list at all is unknown');
 });

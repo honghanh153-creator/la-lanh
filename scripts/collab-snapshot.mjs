@@ -113,7 +113,13 @@ export function realSources(gh, date, { fetch = ghFetch(gh) } = {}) {
     day: () => readDay(dayStatePath(date)),
     lessons: () => lessonsLine({ view: n => gh.json(['pr', 'view', String(n), '--repo', repo, '--json', prFields]) }),
     work: (planned, at) => workProgress({ date, planned, fetch: upTo(fetch, at) }),
-    plan: () => gh.json(['issue', 'list', '--repo', repo, '--label', 'ke-hoach-7-tuan', '--state', 'all', '--limit', '500', '--json', 'number,title,state,stateReason,closedAt']),
+    plan: () => {
+      // A list that reached the limit may be cut: counts of closed/total per week would be short, so it is unmeasured (Codex r2 on #1366).
+      const limit = 500;
+      const list = gh.json(['issue', 'list', '--repo', repo, '--label', 'ke-hoach-7-tuan', '--state', 'all', '--limit', String(limit), '--json', 'number,title,state,stateReason,closedAt']);
+      if (list.length >= limit) throw new Error(`danh sách đủ ${limit} việc, có thể bị cắt`);
+      return list;
+    },
     lms: () => readActivity(activityDirs()),
   };
 }
