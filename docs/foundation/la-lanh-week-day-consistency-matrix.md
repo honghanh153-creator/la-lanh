@@ -1,7 +1,7 @@
 # Ma trận kiểm tuần–ngày (200 cặp) và mốc đo Note Tuần
 
 - Việc: #1113. Hợp đồng: [la-lanh-week-note-contract.md](la-lanh-week-note-contract.md). Câu chuyện: [US-26](../user-stories/US-26-doc-note-tuan.md).
-- Trạng thái: **CÁCH LẬP ĐƯỢC GHI TRƯỚC. CHƯA CHẠY, CHƯA ĐO.** Chưa có bản tuần nào để kiểm, nên chưa có cặp nào đã pass. Không số nào trong tài liệu này là kết quả đo.
+- Trạng thái: **tiêu chí được ghi trước khi có code (giữ nguyên, không sửa sau khi thấy điểm); đã chạy trên hồ sơ tổng hợp.** Kết quả mới nhất: 200 cặp `ready` đạt, 0 mâu thuẫn, ghi ở hàng "Không cặp tuần–ngày nào nói ngược nhau" của bảng mốc đo và ở issue #1114, theo đúng head của từng PR. Đây là số đo trên người giả, không phải người thật.
 - Mục đích: quy định **trước khi có code** cách chọn 200 cặp tuần–ngày và thế nào là "không mâu thuẫn", để sau này không chỉnh tiêu chí theo kết quả (Plan §Cách đo: "Mốc ghi trước khi chấm, không sửa sau khi thấy điểm").
 
 ## 1. Đơn vị kiểm
@@ -70,14 +70,14 @@ Mỗi tầng phải có thêm các ràng buộc phủ dưới đây (một đơn
 - Không "sửa cho qua" bằng cách làm bản tuần bớt nói (ví dụ luôn trả `insufficient`) để khỏi mâu thuẫn. Tỉ lệ `insufficient` được báo; nếu cao bất thường (đề xuất ngưỡng cảnh báo: hơn 10% số đơn vị ngoài nhóm đã thiết kế) thì coi như thất bại về tính hữu ích, không phải thành công về nhất quán.
 - Mô phỏng không chứng minh người thật.
 
-## 6. Mốc đo (CHƯA ĐO)
+## 6. Mốc đo
 
-Nguồn: Plan §Tuần 3 dòng "Chế độ tuần" và §Cách đo. Tất cả **chưa đo**. Bảng này chép mốc đã ghi trước, không phải kết quả.
+Nguồn: Plan §Tuần 3 dòng "Chế độ tuần" và §Cách đo. Bảng này chép mốc đã ghi trước. Hai mốc về người thật (chấm "thấy được hiểu", tỉ lệ mở tab) **chưa đo**; mốc 200 cặp đã đo trên người giả, kết quả ở hàng giữa.
 
 | Mốc | Ngưỡng theo Plan | Trạng thái |
 |---|---|---|
 | Người mở tab Tuần chấm "thấy được hiểu" | **≥ 3,5** (thang 1–5) | **CHƯA ĐO** |
-| Không cặp tuần–ngày nào nói ngược nhau | 0 trong 200 cặp kiểm (mục 4) | Bộ kiểm của #1114 (`python -m scripts.week_matrix`, manifest `week-matrix-v2`: 40 đơn vị cộng dự phòng đã ghi trước). Mã thoát giờ đòi: 200 cặp **đạt** từ đơn vị `ready` (cặp `insufficient` đếm riêng, không tính đạt), 0 mâu thuẫn, 6 cặp âm, replay lệch 0, `insufficient` ngoài nhóm thiết kế ≤ 10%, ≥ 6 đơn vị có sự kiện trời (≥ 2 ở approx/date_only), ≥ 2 đơn vị qua đổi `week_catalog_version`. Số liệu theo đúng head của PR; xem PR để biết ma trận đỏ hay xanh. **Giới hạn:** bộ đo này so qua các hàm planner mà Daily dùng. Phần so với Daily đã phục vụ (đường `ReadingApplicationService.project`, cùng 200 cặp, cùng C1–C6) nằm ở `python -m scripts.week_matrix_served`: C1–C6 = 0 trên 225 cặp (200 cặp `ready` đều đạt). C4 từng đỏ 75/225 vì tuần ghi `factor-planner-v3` cho cả date-only trong khi Daily date-only phục vụ dưới `factor-planner-v2`; nay nhãn rules của tuần theo mức chắc (`week-rules-v3`), không đổi mức chắc hay factor. Renderer so theo phiên bản gốc (cắt hậu tố kho nội dung Daily); so nguyên chuỗi thì C4 đỏ 225/225, việc chọn cách so chờ root xác nhận. Số đo theo đúng head của PR, xem issue #1114. Chưa phủ `variety_exception`; đổi phiên bản là một chuỗi giả lập |
+| Không cặp tuần–ngày nào nói ngược nhau | 0 trong 200 cặp kiểm (mục 4) | Bộ kiểm của #1114 (`python -m scripts.week_matrix`, manifest `week-matrix-v2`: 40 đơn vị cộng dự phòng đã ghi trước). Mã thoát giờ đòi: 200 cặp **đạt** từ đơn vị `ready` (cặp `insufficient` đếm riêng, không tính đạt), 0 mâu thuẫn, 6 cặp âm, replay lệch 0, `insufficient` ngoài nhóm thiết kế ≤ 10%, ≥ 6 đơn vị có sự kiện trời (≥ 2 ở approx/date_only), ≥ 2 đơn vị qua đổi `week_catalog_version`. Số liệu theo đúng head của PR; xem PR để biết ma trận đỏ hay xanh. **Giới hạn:** bộ đo này so qua các hàm planner mà Daily dùng. Phần so với Daily đã phục vụ (đường `ReadingApplicationService.project`, cùng 200 cặp, cùng C1–C6) nằm ở `python -m scripts.week_matrix_served`: C1–C6 = 0 trên 225 cặp (200 cặp `ready` đều đạt). C4 từng đỏ 75/225 vì tuần ghi `factor-planner-v3` cho cả date-only trong khi Daily date-only phục vụ dưới `factor-planner-v2`; nay nhãn rules của tuần theo mức chắc (`week-rules-v3`), không đổi mức chắc hay factor. Renderer so theo phiên bản gốc (cắt hậu tố kho nội dung Daily); so nguyên chuỗi thì C4 đỏ 225/225; cách so theo §6.4, chờ Codex xác nhận. Số đo theo đúng head của PR, xem issue #1114. Chưa phủ `variety_exception`; đổi phiên bản là một chuỗi giả lập |
 | Số người mở tab Tuần | **≥ 25%** (mức sàn để giữ, không phải mục tiêu) | **CHƯA ĐO** |
 
 Số tham khảo trong Plan (26% mở, chấm 3,38, chấm riêng tăng 0,56) lấy từ **bản mô tả bằng chữ**, chỉ để hình dung. **Không** dùng làm nền so sánh với code và **không** coi là kết quả của tính năng thật. Chú ý: 3,38 đang **dưới** 3,5, nên mốc chưa chắc đạt; không được ghi là "gần đạt" hay "đã đạt".
