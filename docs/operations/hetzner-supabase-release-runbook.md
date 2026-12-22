@@ -5,9 +5,19 @@ operator or Codex session should be able to use it without relying on chat histo
 status checklist is
 `docs/plans/2026-09-26-hetzner-supabase-public-beta-deployment-plan.md`.
 
-## Current production — 2026-12-04
+## Current production — 2026-12-18
 
-Release `8d682aabd435` is live (`main` = `8d682aabd43597c22b7aad7de106a7f72d068ae6`, #1048: `collab/integration`
+Release `8f967bf74a9c` is live (`main` = `8f967bf74a9cf0052a2bba315eb319e229391026`, #1260: `main` merged into
+`collab/integration` `95fffb9e`; tree identical to `95fffb9e`; image `sha256:35a5dee40850…`; Alembic head
+`20261214_0047` after the additive `0046` and the index-only `0047`, rehearsed first). Weekly release approved by the
+owner ("phát hành", 18.12). AE1 stays set in `app.env` (byte-identical to the previous release); no other switch is
+set and the new features stay off by code default. Staging runs the same image. Rollback anchor:
+`la-lanh:8d682aabd435` (app only; `0046` and `0047` do not break the old image). Receipt:
+[production-release-2026-12-18](../reviews/production-release-2026-12-18/receipt.md).
+
+## Previous production — 2026-12-04
+
+Release `8d682aabd435` was live (`main` = `8d682aabd43597c22b7aad7de106a7f72d068ae6`, #1048: `collab/integration`
 `09ab4ddb` with `main` as its ancestor; tree identical to `09ab4ddb`; image `sha256:6bf30edfbb6c…`; Alembic head
 `20261120_0045` after the additive `0043`–`0045`, rehearsed first). Weekly release approved by the owner ("Cm1",
 04.12). AE1 stays set in `app.env`; no other switch is set. Staging runs the same image. Rollback anchor:
