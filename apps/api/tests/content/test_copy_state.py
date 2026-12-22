@@ -23,8 +23,12 @@ from types import ModuleType
 import pytest
 
 from app.domains.content.copy_approval import CopyEntry, approved_copy
+from app.domains.daily.service import NO_WINDOW_STABLE_FACTOR_COPY_ID
 from tests.content import (
     copy_state,
+)
+from tests.content import (
+    test_chip_notice_and_rewrites as chip_rewrites,
 )
 from tests.content import (
     test_shift_worker_registry_import as shift_worker,
@@ -34,6 +38,9 @@ from tests.content import (
 )
 from tests.content import (
     test_situation_chip_study_registry_import as chip_registry,
+)
+from tests.daily import (
+    test_no_window_stable_factor as no_window,
 )
 
 Registry = dict[str, CopyEntry]
@@ -45,7 +52,21 @@ def _real_state_checks() -> list[tuple[ModuleType, Callable[[], None], list[str]
     shift_ids = list(shift_worker.IDS)
     chip_ids = list(chip_registry.IDS)
     draft_ids = list(chip_draft._draft_ids())
+    rewrite_ids = list(chip_rewrites.REWRITTEN_IDS)
+    notice_ids = list(chip_rewrites.NOTICE_IDS)
+    plan_ids = [NO_WINDOW_STABLE_FACTOR_COPY_ID]
     return [
+        (
+            chip_rewrites,
+            chip_rewrites.test_each_rewrite_is_pending_or_validly_approved,
+            rewrite_ids,
+        ),
+        (
+            chip_rewrites,
+            chip_rewrites.test_chip_notice_drafts_are_privacy_copy_without_a_false_approval,
+            notice_ids,
+        ),
+        (no_window, no_window.test_plan_sentence_is_pending_or_validly_approved, plan_ids),
         (
             shift_worker,
             shift_worker.test_every_imported_line_is_the_reviewed_draft_text_and_honest,
@@ -73,7 +94,7 @@ def _all_ids() -> list[str]:
 def _read_registry(monkeypatch: pytest.MonkeyPatch, registry: Registry) -> None:
     """Make the real-registry tests (and ``real_state_problems``) read ``registry``."""
 
-    for module in (shift_worker, chip_registry, chip_draft, copy_state):
+    for module in (shift_worker, chip_registry, chip_draft, chip_rewrites, copy_state):
         monkeypatch.setattr(module, "load_registry", lambda: registry, raising=False)
 
 

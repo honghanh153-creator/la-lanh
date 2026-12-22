@@ -124,6 +124,11 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   const last = state.last?.verdict;
   const pre = check ? null : preflightFailure(preflight, pr);
   if (pre) return out('claude-fix', `preflight: ${clean(pre.join('; '), 200)}`);
+  // L127 (#1287, 21.12.2026): a REQUEST_CHANGES at this head is a fix owed to the line even when no author check
+  // counts any more. The check only counts for the live base, so every merge into integration after the check
+  // made it stale, and the PR went to claude-check ("st: đang kiểm tra") for 80 minutes while the fix was owed.
+  // Checking the head again is pointless until the fix is pushed: a new head has no such verdict.
+  if (!check && last?.verdict === 'REQUEST_CHANGES' && last.sha === head) return out('claude-fix', 'REQUEST_CHANGES @ head (Author check cũ, base đã đổi)');
   if (!check) return out('claude-check', 'chưa có Author check có biên nhận @ head trên base hiện tại');
   // #254: preflight runs only before a check, so a PR checked before the size cap would reach
   // review or merge without it. The cap is applied here too, before review and merge routing.

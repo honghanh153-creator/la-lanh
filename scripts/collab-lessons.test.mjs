@@ -254,3 +254,22 @@ test('an e2e spec is accepted as a lesson test only when CI runs it, and rejecte
   writeFileSync(join(base, 'apps/web/tests/e2e/a.spec.ts'), 'test.skip("works at 360px", async () => {});\ntest("works at 360px", async () => {});\n');
   assert.match(lessons.problems(done, { base, ciFiles: lessons.ciTestFiles(pkg, { base }) })[0], /skips, marks fixme or focuses a test/);
 });
+
+// L114 (#1270, 18.12.2026): after the weekly release the canonical runbook still named the previous
+// build, schema and rollback target. Its "Current production" section must match the newest entry of
+// the release history, so an operator following it in a recovery picks the right rollback anchor.
+test('L114 (#1270): the runbook current-production section names the release, schema and rollback of the newest history entry', () => {
+  const runbook = readFileSync(join(lessons.root, 'docs/operations/hetzner-supabase-release-runbook.md'), 'utf8');
+  const history = readFileSync(join(lessons.root, 'docs/operations/lich-su-phat-hanh.md'), 'utf8');
+  const section = /^## Current production — [\d-]+\n([\s\S]*?)(?=\n## )/m.exec(runbook)?.[1] ?? '';
+  const entry = /^### [\d.]+ — [^\n]*`([0-9a-f]{12})`\n([\s\S]*?)(?=\n### |\n## |(?![\s\S]))/m.exec(history.slice(history.indexOf('## Đã phát hành')));
+  assert.ok(section && entry, 'both documents have the section');
+  const [, id, body] = entry;
+  assert.match(section, new RegExp(`Release \`${id}\` is live`), 'the runbook names the newest released build');
+  const schema = /→ `(\d{8}_\d{4})`/.exec(body)?.[1];
+  assert.ok(schema, 'the history entry has a schema head');
+  assert.ok(section.includes(`\`${schema}\``), `the runbook names schema head ${schema}`);
+  const rollback = /Quay lại \| `la-lanh:([0-9a-f]{12})`/.exec(body)?.[1];
+  assert.ok(rollback, 'the history entry has a rollback target');
+  assert.ok(section.includes(`la-lanh:${rollback}`), `the runbook names rollback target ${rollback}`);
+});

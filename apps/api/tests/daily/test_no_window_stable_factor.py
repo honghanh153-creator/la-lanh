@@ -46,6 +46,7 @@ from tests.birth.test_birth_api import (
     birth_repository,
     create_guest,
 )
+from tests.content import copy_state
 
 __all__ = ["birth_client", "birth_repository"]
 
@@ -260,15 +261,24 @@ def test_the_new_reason_is_part_of_the_published_contract() -> None:
     assert len("no_window_stable_factor") <= 32  # daily_notes.fallback_reason is String(32)
 
 
-def test_plan_sentence_is_pending_and_the_approved_label_is_what_users_see() -> None:
+def test_plan_sentence_is_pending_or_validly_approved() -> None:
+    """A valid Codex approval must not turn this red (L112); the text stays the plan's."""
+
     entry = copy_approval.load_registry()[NO_WINDOW_STABLE_FACTOR_COPY_ID]
 
     assert entry.text == PLAN_SENTENCE
-    assert entry.status == "pending"
+    assert copy_state.real_state_problems([NO_WINDOW_STABLE_FACTOR_COPY_ID]) == []
+    assert len(PLAN_SENTENCE) <= 96  # daily_notes.context_label is String(96)
+
+
+def test_a_pending_plan_sentence_is_never_served(monkeypatch: pytest.MonkeyPatch) -> None:
+    pending = copy_state.registry_with_pending([NO_WINDOW_STABLE_FACTOR_COPY_ID])
+    copy_state.use_registry(monkeypatch, pending)
+    entry = pending[NO_WINDOW_STABLE_FACTOR_COPY_ID]
+
     assert (entry.approver, entry.date, entry.digest) == (None, None, None)
     assert not entry.servable
     assert copy_approval.approved_copy(NO_WINDOW_STABLE_FACTOR_COPY_ID) is None
-    assert len(PLAN_SENTENCE) <= 96  # daily_notes.context_label is String(96)
 
 
 def test_once_the_sentence_is_approved_it_replaces_the_label(
