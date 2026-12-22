@@ -37,12 +37,17 @@ export const dailyAngleHandoff = {
   clear(): void {
     held = null;
   },
+  /** An angle is held (it may still turn out to belong to another note). */
+  holds(): boolean {
+    return held !== null;
+  },
   /**
    * The angle that is held for this note, whatever the wording on Trang chủ was. The card page uses it:
    * it always shows the plain wording, so it takes the angle and fetches the plain reading itself.
    */
   readAngle(client: QueryClient, noteIdentity: string | null): AngleHandoff | null {
-    // The page has not loaded its note yet: nothing to compare with, nothing forgotten.
+    // The page has no current note yet (nothing loaded, or old data still being checked): nothing to
+    // compare with, nothing forgotten. Callers pass null while their note is revalidating.
     if (!held || noteIdentity === null) return null;
     const stale = held.noteIdentity !== noteIdentity
       || held.revision !== chartDataRevision(client)

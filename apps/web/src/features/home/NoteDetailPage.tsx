@@ -48,7 +48,8 @@ export function NoteDetailPage() {
   });
   // The angle chosen on Trang chủ comes from memory, never from the address (US-03 AC23, #1367).
   // An old `?context=` in the address is ignored; the plain note opens.
-  const handoff = dailyAngleHandoff.read(queryClient, dailyNoteIdentity(query.data), vibe);
+  // Old data that is still being checked (yesterday's note from the cache) is not a reason to forget it.
+  const handoff = dailyAngleHandoff.read(queryClient, query.isFetching ? null : dailyNoteIdentity(query.data), vibe);
   const context = handoff?.context ?? "auto";
   const note = handoff?.note ?? query.data;
   const activeReading = note?.reading_projection?.active;

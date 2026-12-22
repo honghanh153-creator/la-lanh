@@ -31,25 +31,29 @@ export function CardPage() {
   // The angle comes from memory, never from the address (US-03 AC23, #1367); an old `?context=` is ignored.
   // This page always shows the plain wording. When Trang chủ was in another wording, only the angle is
   // taken from memory and the plain reading for it is fetched here, kept in this page's state only.
-  const noteIdentity = dailyNoteIdentity(noteQuery.data);
+  // Old data that is still being checked (yesterday's note from the cache) is not a reason to forget the angle.
+  const revalidating = noteQuery.isFetching && dailyAngleHandoff.holds();
+  const noteIdentity = noteQuery.isFetching ? null : dailyNoteIdentity(noteQuery.data);
   const heldAngle = dailyAngleHandoff.readAngle(queryClient, noteIdentity);
   const heldPlain = heldAngle?.vibe === "direct" ? heldAngle : null;
   const wantedAngle = heldAngle && !heldPlain ? heldAngle.context : null;
   const wantedKey = wantedAngle && noteIdentity ? `${noteIdentity}:${wantedAngle}` : null;
-  const [fetchedAngle, setFetchedAngle] = useState<{ key: string; projection: DailyNote["reading_projection"] | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [fetchedAngle, setFetchedAngle] = useState<{ key: string; attempt: number; projection: DailyNote["reading_projection"] | null } | null>(null);
   useEffect(() => {
     if (!wantedAngle || !wantedKey) return undefined;
     const controller = new AbortController();
     getContextualReading(wantedAngle, controller.signal)
-      .then((projection) => setFetchedAngle({ key: wantedKey, projection }))
-      .catch(() => { if (!controller.signal.aborted) setFetchedAngle({ key: wantedKey, projection: null }); });
+      .then((projection) => setFetchedAngle({ key: wantedKey, attempt, projection }))
+      .catch(() => { if (!controller.signal.aborted) setFetchedAngle({ key: wantedKey, attempt, projection: null }); });
     return () => controller.abort();
-  }, [wantedAngle, wantedKey]);
-  const fetched = wantedKey && fetchedAngle?.key === wantedKey ? fetchedAngle : null;
-  const waitingForAngle = Boolean(wantedKey && !fetched && noteQuery.data);
-  const context: SignalContext = heldPlain?.context
-    ?? (wantedAngle && fetched?.projection ? wantedAngle : "auto");
-  const shownNote = waitingForAngle
+  }, [wantedAngle, wantedKey, attempt]);
+  const fetched = wantedKey && fetchedAngle?.key === wantedKey && fetchedAngle.attempt === attempt ? fetchedAngle : null;
+  // The chosen angle could not be fetched: say so and offer a retry. The card never silently becomes
+  // another reading than the one the person chose (US-05 AC-GWT-08).
+  const angleFailed = Boolean(fetched && !fetched.projection);
+  const context: SignalContext = heldPlain?.context ?? (wantedAngle && fetched?.projection ? wantedAngle : "auto");
+  const shownNote = revalidating || (wantedKey && !fetched) || angleFailed
     ? undefined
     : heldPlain?.note
       ?? (wantedAngle && fetched?.projection && noteQuery.data ? { ...noteQuery.data, reading_projection: fetched.projection } : noteQuery.data);
@@ -150,10 +154,10 @@ export function CardPage() {
           <ShareArtPreview alt={shareArtAlt(spec, format)} format={format} heading={copy.title} svg={art.svg} />
           <p className="share-art-privacy">Đúng bản đang mở · không kèm ngày / giờ / nơi sinh hay căn cứ riêng</p>
         </>
-      ) : noteQuery.isError ? (
+      ) : noteQuery.isError || angleFailed ? (
         <section className="empty-state">
           <p role="alert">Chưa tải được note để tạo thẻ.</p>
-          <button className="outline-button" disabled={noteQuery.isFetching} onClick={() => void noteQuery.refetch()} type="button">Thử lại</button>
+          <button className="outline-button" disabled={noteQuery.isFetching} onClick={() => (noteQuery.isError ? void noteQuery.refetch() : setAttempt((n) => n + 1))} type="button">Thử lại</button>
         </section>
       ) : (
         <ShareArtPreview alt="" format={format} svg={null} />

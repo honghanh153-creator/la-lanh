@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createShareArtifact, getContextualReading, getDailyNote, type DailyNote, type ReadingProjection, type ShareArtifact } from "../../shared/api/client";
 import { dailyAngleHandoff, dailyNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
 import { CardPage } from "./CardPage";
 
 vi.mock("../../shared/api/client", async (original) => ({
@@ -107,17 +108,51 @@ describe("CardPage", () => {
     expect(client.getQueryCache().getAll().some((query) => JSON.stringify(query.queryKey).includes("work"))).toBe(false);
   });
 
-  it("shares the plain note when the plain reading for the held angle cannot be fetched", async () => {
+  it("says so and offers a retry when the reading for the held angle cannot be fetched, never sharing another reading", async () => {
     const user = userEvent.setup();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const plainProjection = {
+      active: { revision_id: "rev-plain-work", mode: "reading", sections: { hook: "Góc việc, bản thường", manifestation: "Một việc nhỏ." } },
+    } as unknown as ReadingProjection;
     vi.mocked(getDailyNote).mockResolvedValue(note);
-    vi.mocked(getContextualReading).mockRejectedValue(new Error("offline"));
+    vi.mocked(getContextualReading).mockRejectedValueOnce(new Error("503")).mockResolvedValue(plainProjection);
+    vi.mocked(createShareArtifact).mockClear();
     vi.mocked(createShareArtifact).mockResolvedValue(artifact);
     dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: dailyNoteIdentity(note) as string, vibe: "roast" });
     renderPage(client);
-    await screen.findByRole("heading", { name: note.title });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được note để tạo thẻ.");
+    expect(screen.queryByRole("heading", { name: note.title })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tạo link riêng" })).toBeDisabled();
+    expect(createShareArtifact).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("heading", { name: "Góc việc, bản thường" });
     await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
     await screen.findByLabelText("Link chia sẻ");
-    expect(createShareArtifact).toHaveBeenLastCalledWith(note.id, "story_9_16", null, "auto");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+  });
+
+  it("keeps the held angle while yesterday's note from the cache is still being checked", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = { ...note, id: "00000000-0000-4000-8000-000000000099", note_date: "2026-10-09", title: "Note hôm qua" };
+    client.setQueryData(dailyContextQueryKey("auto"), yesterday, { updatedAt: 0 });
+    const plainProjection = {
+      active: { revision_id: "rev-plain-work", mode: "reading", sections: { hook: "Góc việc, bản thường", manifestation: "Một việc nhỏ." } },
+    } as unknown as ReadingProjection;
+    let release: (value: DailyNote) => void = () => undefined;
+    vi.mocked(getDailyNote).mockImplementation(() => new Promise<DailyNote>((resolve) => { release = resolve; }));
+    vi.mocked(getContextualReading).mockResolvedValue(plainProjection);
+    vi.mocked(createShareArtifact).mockClear();
+    vi.mocked(createShareArtifact).mockResolvedValue(artifact);
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: dailyNoteIdentity(note) as string, vibe: "roast" });
+    renderPage(client);
+    // While the old note is being checked the card shows nothing to share yet, and the angle is not forgotten.
+    expect(screen.getByRole("button", { name: "Tạo link riêng" })).toBeDisabled();
+    expect(screen.queryByText("Note hôm qua")).toBeNull();
+    release(note);
+    await screen.findByRole("heading", { name: "Góc việc, bản thường" });
+    await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
+    await screen.findByLabelText("Link chia sẻ");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
   });
 });

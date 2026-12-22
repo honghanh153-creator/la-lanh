@@ -18,6 +18,7 @@ import {
   type ReadingProjection,
 } from "../../shared/api/client";
 import { dailyAngleHandoff, dailyNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
 import { dailyReadOnlyKey, settlePendingMoodPick, showPendingMoodPick } from "../../shared/hooks/useDailyActionView";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY } from "../../shared/storage/pendingMood";
@@ -118,6 +119,23 @@ describe("NoteDetailPage rich reading", () => {
     expect(await screen.findByRole("heading", { name: note.reading_projection.active.sections.hook })).toBeInTheDocument();
     expect(screen.queryByText("Góc của note khác")).not.toBeInTheDocument();
     expect(dailyAngleHandoff.read(client, dailyNoteIdentity(other), "direct")).toBeNull();
+  });
+
+  it("keeps the held angle while a cached note of another day is still being checked (#1367)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = { ...note, id: "00000000-0000-4000-8000-000000000099", note_date: "2026-09-01" };
+    client.setQueryData(dailyContextQueryKey("auto", "direct"), yesterday, { updatedAt: 0 });
+    const selected: ReadingProjection = {
+      ...note.reading_projection,
+      active: { ...note.reading_projection.active, sections: { ...note.reading_projection.active.sections, hook: "Góc việc của hôm nay" } },
+    };
+    let release: (value: DailyNote) => void = () => undefined;
+    vi.mocked(getDailyNote).mockImplementation(() => new Promise<DailyNote>((resolve) => { release = resolve; }));
+    dailyAngleHandoff.hold(client, { context: "work", note: { ...note, reading_projection: selected }, noteIdentity: dailyNoteIdentity(note)!, vibe: "direct" });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+    // Yesterday's note is on screen while today's is fetched; the angle must survive until today's arrives.
+    release(note);
+    expect(await screen.findByRole("heading", { name: "Góc việc của hôm nay" })).toBeInTheDocument();
   });
 
   it("offers the lighter action on a Đuối day and keeps whichever action is on screen (#627)", async () => {
