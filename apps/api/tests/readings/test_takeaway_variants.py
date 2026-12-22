@@ -20,10 +20,11 @@ import pytest
 
 from app.domains.content import copy_approval
 from app.domains.content.copy_approval import copy_digest, parse_registry
-from app.domains.readings import takeaway_variants
-from app.domains.readings.daily_psychology import DAILY_ISSUES
+from app.domains.readings import daily_psychology, takeaway_variants
+from app.domains.readings.daily_psychology import DAILY_ISSUES, lead_scene
 from app.domains.readings.headline_rewrites import asserts_tiredness
 from app.domains.readings.takeaway_variants import (
+    ROAST_TAKEAWAY_PREFIX,
     TAKEAWAY_COUNT,
     TAKEAWAY_PREFIX,
     known_takeaways,
@@ -40,20 +41,43 @@ DEADLINE = re.compile(
 )
 
 
-def _approve_takeaways(monkeypatch: pytest.MonkeyPatch, status: str = "approved") -> None:
-    """The checked-in registry with every takeaway variant approved (in memory only)."""
+def _set_takeaways(
+    monkeypatch: pytest.MonkeyPatch, status: str = "approved", *, roast: str | None = None
+) -> None:
+    """The checked-in registry with every takeaway forced to ``status`` (in memory only).
 
+    Both states are explicit, whatever the checked-in file says: ``pending`` clears the approval
+    record too, so a valid Codex approval of the real registry cannot change these tests (#1299
+    review). ``roast`` sets the Roast wording separately and follows ``status`` when omitted.
+    """
+
+    roast = status if roast is None else roast
     data = json.loads(copy_approval.REGISTRY_PATH.read_text(encoding="utf-8"))
     for entry in data["entries"]:
-        if entry["id"].startswith(TAKEAWAY_PREFIX) and status == "approved":
+        wanted = (
+            status
+            if entry["id"].startswith(TAKEAWAY_PREFIX)
+            else roast
+            if entry["id"].startswith(ROAST_TAKEAWAY_PREFIX)
+            else None
+        )
+        if wanted == "approved":
             entry.update(
                 status="approved",
                 approver="codex",
                 date="2026-12-21",
                 digest=copy_digest(entry["text"]),
             )
+        elif wanted == "pending":
+            entry["status"] = "pending"
+            for field in ("approver", "date", "digest"):
+                entry.pop(field, None)
     registry = parse_registry(data)
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+
+
+def _approve_takeaways(monkeypatch: pytest.MonkeyPatch, status: str = "approved") -> None:
+    _set_takeaways(monkeypatch, status)
 
 
 def test_every_issue_has_three_pending_takeaways_with_no_gap() -> None:
@@ -83,8 +107,10 @@ def test_new_takeaways_are_plain_short_and_differ_from_the_card_text() -> None:
             assert text.casefold().rstrip(" .") not in card_text, text
 
 
-def test_pending_takeaways_change_nothing_for_a_reader() -> None:
-    # The checked-in registry has them pending: every appearance serves the code takeaway.
+def test_pending_takeaways_change_nothing_for_a_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Forced pending in memory: every appearance serves the code takeaway, whatever the
+    # checked-in registry says (a valid approval must not turn this red).
+    _set_takeaways(monkeypatch, "pending")
     for issue in DAILY_ISSUES:
         shown = {served_takeaway(SEED, issue.key, issue.takeaway, step) for step in range(12)}
         assert shown == {issue.takeaway}, issue.key
@@ -154,6 +180,106 @@ def test_roast_cuts_whichever_takeaway_ends_the_thesis(monkeypatch: pytest.Monke
         )
         thesis = roast_daily_sections(sections).thesis
         assert text not in thesis, text
+
+
+def test_calendar_steps_never_repeat_the_explanation_within_two_to_six_days(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A frozen selection (or a one-situation pool) has no appearance count, so the calendar day
+    is the step. Four variants cannot stay different on every pair of days in a week, but the
+    same issue on day D and any of D+2 to D+6 never shows the same explanation; only the next
+    day can (a topic is not served two days running while another exists)."""
+
+    _set_takeaways(monkeypatch)
+    for issue in DAILY_ISSUES:
+        shown = [
+            served_takeaway(SEED, issue.key, issue.takeaway, day, by_calendar=True)
+            for day in range(400)
+        ]
+        assert len(set(shown)) == TAKEAWAY_COUNT, issue.key
+        for day in range(len(shown) - 7):
+            for gap in range(2, 7):
+                assert shown[day] != shown[day + gap], (issue.key, day, gap)
+
+
+def test_the_frozen_path_asks_for_calendar_steps() -> None:
+    source = Path(daily_psychology.__file__).read_text(encoding="utf-8")
+    assert "by_calendar=occurrence is None" in source
+
+
+# --- Roast keeps the variation (#1299 review) ---------------------------------------------------
+
+
+def _roast_theses(issue_key: str, steps: range) -> list[str]:
+    from app.domains.readings.voice import DailySections, roast_daily_sections
+
+    issue = next(i for i in DAILY_ISSUES if i.key == issue_key)
+    out = []
+    for step in steps:
+        takeaway = served_takeaway(SEED, issue.key, issue.takeaway, step)
+        sections = DailySections(
+            issue.headlines[0],
+            f"Bạn hay đoán trước. {takeaway}",
+            issue.scenes[0],
+            issue.advice[0],
+        )
+        out.append(roast_daily_sections(sections).thesis)
+    return out
+
+
+def test_every_issue_has_three_pending_roast_takeaways() -> None:
+    by_id = {entry["id"]: entry for entry in REGISTRY}
+    for issue in DAILY_ISSUES:
+        for number in range(2, TAKEAWAY_COUNT + 1):
+            entry = by_id.get(f"{ROAST_TAKEAWAY_PREFIX}{issue.key}.{number:02d}")
+            assert entry is not None, f"{issue.key}: roast takeaway {number:02d} is missing"
+            assert entry["category"] == "reading"
+            assert 1 <= len(entry["text"]) <= 110, entry["text"]
+            assert DEADLINE.search(entry["text"]) is None, entry["text"]
+            assert not asserts_tiredness(entry["text"]), entry["text"]
+
+
+def test_roast_gives_four_different_explanations_over_four_appearances(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _set_takeaways(monkeypatch)
+    for issue in DAILY_ISSUES:
+        theses = _roast_theses(issue.key, range(4))
+        assert len(set(theses)) == TAKEAWAY_COUNT, issue.key
+        assert all(a != b for a, b in pairwise(_roast_theses(issue.key, range(12)))), issue.key
+
+
+def test_roast_wording_not_approved_yet_serves_the_old_jab_and_never_the_pending_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.domains.readings.voice import ROAST_ISSUES
+
+    _set_takeaways(monkeypatch, "approved", roast="pending")
+    pending_roast = {e["text"] for e in REGISTRY if e["id"].startswith(ROAST_TAKEAWAY_PREFIX)}
+    for issue in DAILY_ISSUES:
+        theses = _roast_theses(issue.key, range(8))
+        assert not any(text in thesis for thesis in theses for text in pending_roast), issue.key
+        assert any(ROAST_ISSUES[issue.key].jab in thesis for thesis in theses), issue.key
+
+
+def test_a_gentle_roast_reader_also_gets_a_different_explanation_each_appearance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.domains.readings.voice import DailySections, roast_daily_sections
+
+    _set_takeaways(monkeypatch)
+    issue = next(i for i in DAILY_ISSUES if i.key == "missing-context")
+    seen = set()
+    for step in range(4):
+        takeaway = served_takeaway(SEED, issue.key, issue.takeaway, step)
+        sections = DailySections(
+            issue.headlines[0],
+            f"Bạn hay đoán trước. {takeaway}",
+            lead_scene("Về năng lượng của cơ thể,", issue.scenes[0]),
+            issue.advice[0],
+        )
+        seen.add(roast_daily_sections(sections).thesis)
+    assert len(seen) == TAKEAWAY_COUNT
 
 
 # --- through the API: 29 days of synthetic date-only readers ----------------------------------

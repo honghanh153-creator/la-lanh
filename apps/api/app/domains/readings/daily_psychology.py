@@ -55,7 +55,11 @@ from app.domains.readings.models import (
     ReadingPurpose,
     SemanticArena,
 )
-from app.domains.readings.takeaway_variants import served_takeaway
+from app.domains.readings.takeaway_variants import (
+    TAKEAWAY_ROTATION_RULE,
+    approved_takeaways,
+    served_takeaway,
+)
 
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
@@ -1130,6 +1134,7 @@ def daily_content_fingerprint() -> str:
     }
     registry_pairs = approved_registry_pairs()
     sun_extras = approved_sun_extras()
+    takeaways = approved_takeaways()
     return sha256(
         json.dumps(
             {
@@ -1158,6 +1163,12 @@ def daily_content_fingerprint() -> str:
                 **({"registry_pairs": registry_pairs} if registry_pairs else {}),
                 # And for approved extra Sun angles of a date-only reader (#859).
                 **({"sun_extras": sun_extras} if sun_extras else {}),
+                # And for approved takeaways (#1299): the explanation ends with the served one.
+                **(
+                    {"takeaways": takeaways, "takeaway_rotation": TAKEAWAY_ROTATION_RULE}
+                    if takeaways
+                    else {}
+                ),
             },
             ensure_ascii=False,
             sort_keys=True,
@@ -1528,6 +1539,7 @@ def apply_daily_psychology(
             issue.key,
             issue.takeaway,
             variety.day_index if occurrence is None else occurrence,
+            by_calendar=occurrence is None,
         )
     )
     allowed_refs = {

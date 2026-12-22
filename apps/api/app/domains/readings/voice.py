@@ -41,7 +41,7 @@ from app.domains.readings.models import (
     ReadingRevisionSource,
     SemanticArena,
 )
-from app.domains.readings.takeaway_variants import known_takeaways
+from app.domains.readings.takeaway_variants import known_takeaways, roast_takeaway
 
 READING_VOICE_VERSION = "daily-roast-voice-v1"
 
@@ -698,11 +698,20 @@ def roast_daily_sections(sections: DailySections) -> DailySections:
 
     thesis = sections.thesis
     if _thesis_matches(issue, thesis):
+        insight = voice.gentle_jab if gentle else voice.jab
         for takeaway in known_takeaways(issue.key, issue.takeaway):
             if thesis.endswith(f" {takeaway}"):
                 # The jab is Roast's insight sentence; keeping the direct takeaway
                 # after it would say the same thing twice.
                 thesis = thesis[: -len(takeaway) - 1]
+                # A takeaway that takes its turn (US-21 AC03) takes the jab's turn too, or Roast
+                # would say one sentence however often the issue returns: its approved Roast
+                # sentence, or the plain takeaway in the gentle arenas. Not approved: the jab.
+                if gentle:
+                    if takeaway != issue.takeaway:
+                        insight = takeaway
+                else:
+                    insight = roast_takeaway(issue.key, issue.takeaway, takeaway) or insight
                 break
         if not gentle:
             for direct, roast in _PLACEMENT_ROAST.items():
@@ -710,7 +719,7 @@ def roast_daily_sections(sections: DailySections) -> DailySections:
                 if thesis == direct or thesis.startswith(f"{direct} "):
                     thesis = f"{roast}{thesis[len(direct) :]}"
                     break
-        thesis = f"{voice.gentle_jab if gentle else voice.jab} {thesis}"
+        thesis = f"{insight} {thesis}"
 
     manifestation = sections.manifestation
     if scene in issue.scenes:
