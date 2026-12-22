@@ -6,6 +6,7 @@ from hashlib import sha256
 
 from app.domains.astro.models import TimePrecision, Tradition
 from app.domains.content.copy_approval import approved_bundle_ordinals, approved_texts
+from app.domains.readings import takeaway_variants
 from app.domains.readings.daily_personalization import (
     BODY_DOMAINS,
     CAPACITY_AT_WORK_MEANING,
@@ -55,11 +56,7 @@ from app.domains.readings.models import (
     ReadingPurpose,
     SemanticArena,
 )
-from app.domains.readings.takeaway_variants import (
-    TAKEAWAY_ROTATION_RULE,
-    approved_takeaways,
-    served_takeaway,
-)
+from app.domains.readings.takeaway_variants import approved_takeaways, served_takeaway
 
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
@@ -1165,7 +1162,10 @@ def daily_content_fingerprint() -> str:
                 **({"sun_extras": sun_extras} if sun_extras else {}),
                 # And for approved takeaways (#1299): the explanation ends with the served one.
                 **(
-                    {"takeaways": takeaways, "takeaway_rotation": TAKEAWAY_ROTATION_RULE}
+                    {
+                        "takeaways": takeaways,
+                        "takeaway_rotation": takeaway_variants.TAKEAWAY_ROTATION_RULE,
+                    }
                     if takeaways
                     else {}
                 ),

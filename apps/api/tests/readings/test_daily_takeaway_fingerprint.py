@@ -112,3 +112,16 @@ def test_a_pending_takeaway_leaves_the_fingerprint_where_it_was(
         pending_text={takeaway_id(ISSUE, 2): "Một câu nháp khác, vẫn chờ duyệt."},
     )
     assert daily_content_fingerprint() == first
+
+
+def test_the_rotation_rule_is_not_a_pinned_copy_table() -> None:
+    """The rule text is not copy: a name like ``TAKEAWAY_ROTATION_RULE`` in the Daily module would
+    be hashed into the fallback approval and turn CI red (author check 22.12, #1299)."""
+
+    from app.domains.readings import daily_psychology
+    from scripts import fallback_approval
+
+    tables = fallback_approval.module_tables(daily_psychology)
+    assert not [name for name in tables if name.endswith("TAKEAWAY_ROTATION_RULE")]
+    pinned = json.loads(fallback_approval.APPROVAL.read_text(encoding="utf-8"))
+    assert fallback_approval.current()["daily"]["tables"] == pinned["approved"]["daily"]["tables"]
