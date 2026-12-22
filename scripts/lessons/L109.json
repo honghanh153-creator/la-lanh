@@ -4,7 +4,7 @@
  "from": "Sự cố R14 ngày 05.12: một commit chưa đăng mang hộp thư riêng ở trường tác giả và người commit; guard cũ không đọc các trường này (đã sửa trên máy, chưa từng đăng)",
  "who": "claude",
  "due": "2026-12-12",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-loop.test.mjs",
   "name": "GUARD-ID: commit author/committer name and email are scanned like the patch; the label never shows the value"
@@ -12,5 +12,8 @@
  "caller": {
   "file": "scripts/collab-check.mjs",
   "contains": "'commit author/committer': log(['--format=%an%n%ae%n%cn%n%ce', ...range])"
+ },
+ "closedBy": {
+  "pr": 1067
  }
 }

@@ -11,18 +11,18 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.changed-plan.14.headline",
-        "text": "Khi lịch ca tuần sau xoay sang ca đêm.",
-        "digest": "e40975a81b1412cc6321a00a926ce18204e73b0b3f15ce4fa48667cebedba60d"
+        "text": "Khi bạn chuyển sang làm ca đêm.",
+        "digest": "51a32db24b7166d16bc7163e2a926c49287f81d69adb11801272cd8a701213b7"
       },
       "scene": {
         "id": "daily.bundle.changed-plan.14.scene",
-        "text": "Khi lịch ca tuần sau xoay sang ca đêm, bạn chưa biết giờ ngủ và giờ ăn sẽ xếp ở đâu.",
-        "digest": "5c17c7b94037ba7789ec5de180ebd98e8cd6032ac030bf86b589cfa7ee3c0e05"
+        "text": "Khi bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
+        "digest": "3e5a5a9f8d1677ff491c3613edaafc7fe38baf0c7a5ccc1242149a2a3d3123b7"
       },
       "action": {
         "id": "daily.bundle.changed-plan.14.action",
-        "text": "Ghi giờ ca mới vào lịch, rồi xếp một khung giờ ngủ quanh nó.",
-        "digest": "3cecab3a550da4813d81e105e320d286cdb5ac44502837a844e15542c7505c8c",
+        "text": "Ghi giờ ca mới vào lịch, rồi chọn một khoảng thời gian để ngủ trước hoặc sau ca.",
+        "digest": "82e789f1bc70f1bc481d5b89b319d9a8a67acbec92be1be554a7c44233f57842",
         "shape": "rest"
       },
       "light": {
@@ -49,8 +49,8 @@
       },
       "action": {
         "id": "daily.bundle.changed-plan.15.action",
-        "text": "Kiểm tra giờ bạn thật sự rảnh sau ca rồi nhắn bạn bè giờ bạn tới dự kiến.",
-        "digest": "7d50cddb859f42329da568bbcf7fe86b99c58b421a7acebfa4c0d3325c6354b0",
+        "text": "Kiểm tra giờ bạn rảnh sau ca, rồi nhắn bạn bè giờ bạn có thể tới.",
+        "digest": "ddc4859264b15acde5d78700976fb4d0e2bc1332c7ddd6f73b7f1697f136039d",
         "shape": "connection"
       },
       "light": {
@@ -67,18 +67,18 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.decision-fatigue.14.headline",
-        "text": "Khi vừa hết ca đêm, chọn gì cũng thấy nặng.",
-        "digest": "85bd83032260114eaf4fbce8ac98c624b735923ea506e796c58f7aeb87af8806"
+        "text": "Khi bạn hết ca đêm và khó chọn món ăn.",
+        "digest": "4f7e08cd45ae52f7340f9f24279af3c3d5513075e101ccf3bf3f16147a263ab5"
       },
       "scene": {
         "id": "daily.bundle.decision-fatigue.14.scene",
-        "text": "Khi vừa hết ca đêm, bạn đứng trước tủ lạnh mà chưa chọn được nên ăn hay ngủ trước.",
-        "digest": "af205c4251bea8b4f073b99692bd0db2424a1ccabb5f2fd3e01242f7af9c6523"
+        "text": "Khi bạn vừa hết ca đêm, bạn đứng trước tủ lạnh mà chưa chọn được món nào.",
+        "digest": "09de6d99e42a63b833e98a2a8db8fa30e9a03d3e415811fab12653e8626c7606"
       },
       "action": {
         "id": "daily.bundle.decision-fatigue.14.action",
-        "text": "Chọn một món có sẵn, ăn xong rồi mới quyết có ngủ ngay hay không.",
-        "digest": "5367d7863c3faf5872c90f4c92f5252dd8d2a84b446a3bcfb1c35198e9b6c1dc",
+        "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
+        "digest": "b327046a62a1fb3f6142798cb62aa8edc19f6caae7d5d6e8a9e5e666fa4fbe11",
         "shape": "body"
       },
       "light": {
@@ -95,8 +95,8 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.too-many-open-loops.13.headline",
-        "text": "Khi nghỉ giữa ca, việc dở trong đầu còn nhiều.",
-        "digest": "1b5ecb0aa3de798e6b599d182809febc1895691a98255c8a983a6aaf848116da"
+        "text": "Khi nghỉ giữa ca, bạn vẫn nghĩ tới nhiều việc dở.",
+        "digest": "9b326bff2fd27249bc8c8acd9fe8c41cfdb6275c7b36e9ac26c23d5018d6ae7d"
       },
       "scene": {
         "id": "daily.bundle.too-many-open-loops.13.scene",
@@ -128,13 +128,13 @@
       },
       "scene": {
         "id": "daily.bundle.capacity-before-agreement.15.scene",
-        "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần, bạn muốn gật đầu dù lịch nghỉ của mình đã định.",
-        "digest": "6cb00b324a45ae5925b616d608749ec650b1d2405663bdd1f6be6369f741fe98"
+        "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần, bạn muốn nhận lời dù ngày đó là ngày nghỉ của bạn.",
+        "digest": "ecbd0391f53397a106f1242abdb28425232afe4308923df0d35fd527eff774ff"
       },
       "action": {
         "id": "daily.bundle.capacity-before-agreement.15.action",
-        "text": "Kiểm tra lịch nghỉ của bạn rồi trả lời đồng nghiệp là bạn đổi được hay chưa.",
-        "digest": "760d98f5d0511fcd64769ac958be820f78d58c043f1a553adb88606c4db20351",
+        "text": "Kiểm tra lại lịch nghỉ của bạn, rồi nhắn đồng nghiệp rõ là bạn nhận đổi ca hay không.",
+        "digest": "d378eb291a9f97780ad687f8969865d6258a8d26fa53371d025940366309eb2e",
         "shape": "boundary"
       },
       "light": {
@@ -161,8 +161,8 @@
       },
       "action": {
         "id": "daily.bundle.automatic-caretaking.13.action",
-        "text": "Nói với người nhờ giờ bạn giúp được sau khi nghỉ, hoặc hẹn họ để hôm sau.",
-        "digest": "89d231164a36b8ea9033c5a3b8b5ae83b96763ca47216a85504671144de8446a",
+        "text": "Nói với người nhờ là bạn giúp được sau khi nghỉ, hoặc hỏi xem họ dời sang hôm sau được không.",
+        "digest": "27cb50861106ba9c3735503cb6b91d49f7703d9fdba7964ba6359c520bc8d38f",
         "shape": "boundary"
       },
       "light": {
@@ -179,13 +179,13 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.quick-reply.13.headline",
-        "text": "Khi ngủ ngày dậy, tin nhắn nhóm chưa đọc hết.",
-        "digest": "267baaa7bedcfd32167113fa08180ce7600eb5d7f7f4e80270a9d45d0d8cb176"
+        "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
+        "digest": "328c298783ab2815f0d3700891cc6d73bd195b0e1ef8351a151f0db3d920bef8"
       },
       "scene": {
         "id": "daily.bundle.quick-reply.13.scene",
-        "text": "Khi ngủ ngày dậy, bạn thấy nhiều tin nhắn nhóm chưa đọc hết và muốn trả lời nhanh về giờ ca.",
-        "digest": "27586e5195dc6cee5a74e43ee67d1bf731860d2dac84f692b69f071f876c5397"
+        "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
+        "digest": "ea374976d0b9077c04c09fa5d7f24c151cf9a757a1a8a769e39c4b95577fc398"
       },
       "action": {
         "id": "daily.bundle.quick-reply.13.action",

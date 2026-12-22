@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { reserveCall, noteCallResult } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
-import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
+import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, approvedBundleCounts, bundleGap, bundleTarget, lowestScoredSituations, readersMet, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
 import { bodyProblems } from './collab-preflight.mjs';
 
 // Synthetic sentences only.
@@ -174,6 +174,55 @@ test('month.* and insight.everyday|watch.* copy that hidden features wait on goe
   assert.deepEqual(batch.slice(0, 4), ['month.theme.work.sun', 'month.ui.entry', 'insight.watch.jupiter.pisces', 'daily.bundle.q.0.headline']);
   assert.ok(!batch.includes('consent.month.typed_question') && !batch.includes('crisis.self_harm.notice.month'));
   assert.ok(batch.indexOf('insight.other.q.01') === -1 || batch.indexOf('insight.other.q.01') > 3, 'other insight.* keeps registry order');
+});
+
+const entry = (id, status = 'pending') => ({ id, category: 'reading', text: 'Câu thử.', status });
+const bundle = (situation, n, status = 'pending') => ['headline', 'scene', 'action'].map(part => entry(`daily.bundle.${situation}.${String(n).padStart(2, '0')}.${part}`, status));
+
+test('batch order (21.12.2026): takeaway variants, finished-feature copy, lowest-scored situations, biggest bundle gap, then the rest', () => {
+  const reg = { version: 'copy-registry/v1', entries: [
+    entry('radar.rest.01'),
+    ...bundle('comparison-loop', 1),
+    ...bundle('quick-reply', 1),
+    ...bundle('missing-context', 1),
+    ...bundle('automatic-caretaking', 1),
+    ...bundle('decision-fatigue', 1),
+    entry('lighter.action.01'),
+    entry('takeaway.daily.quick-reply.01'),
+  ] };
+  const ids = batchFor(reg).map(e => e.id);
+  const at = id => ids.indexOf(id);
+  assert.equal(ids[0], 'takeaway.daily.quick-reply.01', 'the explanation variants go first');
+  assert.equal(ids[1], 'lighter.action.01', 'copy a finished feature waits on stays ahead of bundles');
+  assert.ok(at('daily.bundle.decision-fatigue.01.headline') < at('daily.bundle.automatic-caretaking.01.headline'), 'lowest scored first, in the listed order');
+  assert.ok(at('daily.bundle.automatic-caretaking.01.action') < at('daily.bundle.quick-reply.01.headline'), 'lowest-scored situations before the gap rule');
+  assert.ok(at('daily.bundle.quick-reply.01.headline') < at('daily.bundle.missing-context.01.headline'), 'more readers x same gap goes first');
+  assert.ok(at('daily.bundle.missing-context.01.headline') < at('daily.bundle.comparison-loop.01.headline'), 'few readers goes late');
+  assert.ok(at('daily.bundle.comparison-loop.01.action') < at('radar.rest.01'), 'any bundle with a gap is ahead of the rest');
+});
+
+test('the gap of a situation is readers met x bundles missing against the target, from whole approved bundles only', () => {
+  const reg = { entries: [
+    ...bundle('quick-reply', 1, 'approved'), ...bundle('quick-reply', 2, 'approved'),
+    entry('daily.bundle.quick-reply.03.headline', 'approved'), entry('daily.bundle.quick-reply.03.scene', 'approved'), entry('daily.bundle.quick-reply.03.action'),
+  ] };
+  const counts = approvedBundleCounts(reg);
+  assert.deepEqual(counts, { 'quick-reply': 2 }, 'a bundle counts only when all three parts are approved');
+  assert.equal(bundleGap('quick-reply', counts), readersMet['quick-reply'] * (bundleTarget - 2));
+  assert.equal(bundleGap('quick-reply', { 'quick-reply': bundleTarget }), 0, 'a situation at the target has no gap');
+  assert.equal(bundleGap('unknown-situation', {}), 0, 'a situation outside the table keeps registry order');
+  assert.deepEqual(lowestScoredSituations, ['decision-fatigue', 'automatic-caretaking']);
+});
+
+test('the order changes neither the batch size nor the exclusions (loose scenes, headlines, owner-only copy)', () => {
+  const reg = { entries: [
+    entry('daily.scene.quick-reply.01'), entry('daily.headline.quick-reply.01'),
+    { id: 'consent.x', category: 'consent', text: 'Câu đồng ý thử.', status: 'pending' },
+    ...Array.from({ length: batchSize + 20 }, (_, i) => entry(`takeaway.daily.q.${i}`)),
+  ] };
+  const ids = batchFor(reg).map(e => e.id);
+  assert.equal(ids.length, batchSize);
+  assert.ok(!ids.includes('daily.scene.quick-reply.01') && !ids.includes('daily.headline.quick-reply.01') && !ids.includes('consent.x'));
 });
 
 test('one daily batch holds at most batchSize entries, so the PR body stays readable', () => {
@@ -576,4 +625,17 @@ test('copy cli r6: a direct run (also --dry-run) takes review.lock; only --fake-
   assert.equal(seen.length, 1, 'busy: main is not run, so no model call');
   assert.match(busyOut.join(''), /review\.lock/);
   assert.equal(cli(['--fake-codex', 'x.json'], { lock: () => null, out: { write() {} }, run }).status, 'ran', 'a fake run needs no lock');
+});
+
+test('#693: the prompt names the Học red lines only when the batch holds a learn.* line', () => {
+  const learn = { id: 'learn.tan-crush.01.mo-bai', category: 'learn', text: 'Câu thử L.', status: 'pending' };
+  const plain = buildPrompt(selectPending(registry));
+  assert.ok(!plain.includes(learnRedLinesDoc));
+  assert.equal(hasLearnLine([learn]), true);
+  assert.equal(hasLearnLine(selectPending(registry)), false);
+  const withLearn = buildPrompt([...selectPending(registry), learn]);
+  assert.ok(withLearn.includes(learnRedLinesDoc));
+  assert.ok(withLearn.includes('lằn ranh đỏ'));
+  // The file the prompt points at exists, so Codex can read it.
+  assert.ok(existsSync(new URL(`../${learnRedLinesDoc}`, import.meta.url)));
 });

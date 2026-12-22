@@ -66,7 +66,7 @@ ISSUE_LIGHT_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("02", "1f069f9f8f8350a35c5d2b9f4e84ce6ca5a3e2055110ab487f7f3c5da7612a6a", "study_work"),
     ),
     "too-many-open-loops": (
-        ("01", "b1f2d9675f5175fe43ea0d4da46a1e8550d5eaebae316b267800fe4c4e4d8e58", "rest"),
+        ("01", "4e40e99c9174001287ec2e53ff6ed61d4abb20965d46451f98de680c22f5ca29", "rest"),
         ("02", "4fb95756d6627c1b95483afad2a378725246b3672b53315d7ad969e0bc646608", "study_work"),
     ),
     "changed-plan": (
@@ -94,7 +94,7 @@ ISSUE_LIGHT_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("02", "ad4977d3639e6d13a78eb411755e48d02b1569d7f675f865cecdbf665bed8173", "boundary"),
     ),
     "avoid-small-conflict": (
-        ("01", "48eeb1964bd41dd75f4ee11b22f53ce195d8e9a1d5819f703509a2c02549da1f", "body"),
+        ("01", "5b0af9bc279155d006f1960b110f3887083504809a9474340ea786e31fdf0d0e", "body"),
         ("02", "be4e33ad4a41476f09737eedc7e019cfc40c5701816b590828d27cd3186280ef", "study_work"),
     ),
     "defend-old-choice": (
@@ -107,15 +107,15 @@ ISSUE_LIGHT_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
     ),
     "quick-reply": (
         ("01", "4a397771d2ac08c18ee799bda24c735e84b1c970d03a282127fc7efaad81a639", "boundary"),
-        ("02", "6c19fcdff596c54c396e643e4fa369c73bc180ec3a5434b36335996f5ea29e6a", "body"),
+        ("02", "094f9a92762691e974db3f7768fe00dbc99937b2fcd4eb72c5387f65a1613101", "body"),
     ),
     "repair-reply": (
         ("01", "d392b943f4b76e248fcfc2e94fe75101cde7c249b36e696c1bc450ff890d0e6d", "rest"),
         ("02", "dd6754e167ca5e360abe886b307cb849d48574239aed56d9b6d05190f4a0f7de", "body"),
     ),
     "specific-feedback": (
-        ("01", "b115b1b909f2123e6b787049bebfa47a20bdffec1c176a46b014d08ff2d32f6f", "body"),
-        ("02", "57b6baeef6bdd6c6f0a1a6f95008032c2bdbab2c3b1946bf78212b908f58839a", "boundary"),
+        ("01", "e01a02ea01dec0b52811909308be47e286dbcccbe46e8857fc9c5374cd4e9642", "body"),
+        ("02", "a61eed348788ba91ebbfb4f10db8aac99b3748e0f49a3d29ba13cb3e7c059d41", "boundary"),
     ),
     "name-the-need": (
         ("01", "a3b05e29d94fbcab116d756962dfc9fb982d4a7a1930ec8aac49d8a30e36c5c0", "study_work"),
@@ -229,7 +229,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
             ),
         ),
         "automatic-caretaking": (
-            ("01", "e4f7869b76d5e77dd4ac4f6bff5618f9da6902b7a9e86ca817ba66d862685113", "boundary"),
+            ("01", "8314cdcdac76d1a8cd657a2421fac7364974f99a56370f070002b7e555100da8", "boundary"),
         ),
         "decision-fatigue": (
             (
@@ -258,7 +258,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
         "defend-old-choice": (
             (
                 "01",
-                "093acd193cbece456c33feea954d266773beca87d1848854b2d357b29c4b189d",
+                "ee29f913a97bc7c715c82cd19d11f1db5904deae794e10b8f736bebcf1d7bf79",
                 "study_work",
             ),
         ),
