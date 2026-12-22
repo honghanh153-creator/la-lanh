@@ -80,14 +80,16 @@ def _approve_takeaways(monkeypatch: pytest.MonkeyPatch, status: str = "approved"
     _set_takeaways(monkeypatch, status)
 
 
-def test_every_issue_has_three_pending_takeaways_with_no_gap() -> None:
+def test_every_issue_has_six_pending_takeaways_with_no_gap() -> None:
     by_id = {entry["id"]: entry for entry in REGISTRY}
     for issue in DAILY_ISSUES:
         for number in range(2, TAKEAWAY_COUNT + 1):
             entry = by_id.get(takeaway_id(issue.key, number))
             assert entry is not None, f"{issue.key}: takeaway {number:02d} is missing"
             assert entry["category"] == "reading"
-    known = {takeaway_id(issue.key, n) for issue in DAILY_ISSUES for n in range(2, 5)}
+    known = {
+        takeaway_id(issue.key, n) for issue in DAILY_ISSUES for n in range(2, TAKEAWAY_COUNT + 1)
+    }
     stray = [i for i in by_id if i.startswith(TAKEAWAY_PREFIX) and i not in known]
     assert not stray
 
@@ -96,7 +98,7 @@ def test_new_takeaways_are_plain_short_and_differ_from_the_card_text() -> None:
     by_id = {entry["id"]: entry["text"] for entry in REGISTRY}
     for issue in DAILY_ISSUES:
         card_text = " ".join((*issue.headlines, *issue.scenes, *issue.advice)).casefold()
-        new = [by_id[takeaway_id(issue.key, n)] for n in (2, 3, 4)]
+        new = [by_id[takeaway_id(issue.key, n)] for n in range(2, TAKEAWAY_COUNT + 1)]
         assert len({issue.takeaway, *new}) == TAKEAWAY_COUNT, issue.key
         for text in new:
             assert 1 <= len(text) <= 100, text
@@ -121,13 +123,14 @@ def test_approved_takeaways_take_turns_and_never_repeat_within_one_cycle(
 ) -> None:
     _approve_takeaways(monkeypatch)
     for issue in DAILY_ISSUES:
-        shown = [served_takeaway(SEED, issue.key, issue.takeaway, step) for step in range(40)]
-        # Two appearances in a row never show the same explanation, and any four in a row show
-        # four different ones.
+        shown = [served_takeaway(SEED, issue.key, issue.takeaway, step) for step in range(42)]
+        # Two appearances in a row never show the same explanation, and any seven in a row show
+        # seven different ones.
         assert all(a != b for a, b in pairwise(shown)), issue.key
-        for start in range(len(shown) - 3):
-            assert len(set(shown[start : start + 4])) == TAKEAWAY_COUNT, (issue.key, start)
-        assert Counter(shown).most_common(1)[0][1] == 10, issue.key
+        for start in range(len(shown) - TAKEAWAY_COUNT + 1):
+            window = shown[start : start + TAKEAWAY_COUNT]
+            assert len(set(window)) == TAKEAWAY_COUNT, (issue.key, start)
+        assert Counter(shown).most_common(1)[0][1] == 6, issue.key
 
 
 def test_a_pending_number_gives_its_turn_to_the_code_takeaway_and_moves_no_other(
@@ -182,24 +185,22 @@ def test_roast_cuts_whichever_takeaway_ends_the_thesis(monkeypatch: pytest.Monke
         assert text not in thesis, text
 
 
-def test_calendar_steps_never_repeat_the_explanation_within_three_days(
+def test_calendar_steps_never_repeat_the_explanation_within_seven_days(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A frozen selection (or a one-situation pool) has no appearance count, so the calendar day
-    is the step. Four variants cannot differ on every pair of days of a week (seven days, four
-    sentences), so the best walk is one variant per day: the same issue on day D never reads
-    the same explanation on D+1, D+2 or D+3, and the same one returns on D+4 and not before.
-    Holding each variant for two days instead repeated it on the very next day half the time
-    (#1299 review, round 2)."""
+    is the step. Seven variants take one step a day: the same issue on day D never reads the
+    same explanation on any of D+1 to D+6, and the same one returns on D+7 (US-21 AC03: seven
+    days). With four variants this held for three days only (#1299 review, round 2)."""
 
     _set_takeaways(monkeypatch)
     for issue in DAILY_ISSUES:
         shown = [served_takeaway(SEED, issue.key, issue.takeaway, day) for day in range(400)]
-        assert len(set(shown)) == TAKEAWAY_COUNT, issue.key
+        assert len(set(shown)) == TAKEAWAY_COUNT == 7, issue.key
         for day in range(len(shown) - 8):
-            for gap in (1, 2, 3, 5, 6, 7):
+            for gap in range(1, 7):
                 assert shown[day] != shown[day + gap], (issue.key, day, gap)
-            assert shown[day] == shown[day + TAKEAWAY_COUNT], (issue.key, day)
+            assert shown[day] == shown[day + 7], (issue.key, day)
 
 
 def test_there_is_one_walk_for_every_path() -> None:
@@ -232,7 +233,7 @@ def _roast_theses(issue_key: str, steps: range) -> list[str]:
     return out
 
 
-def test_every_issue_has_three_pending_roast_takeaways() -> None:
+def test_every_issue_has_six_pending_roast_takeaways() -> None:
     by_id = {entry["id"]: entry for entry in REGISTRY}
     for issue in DAILY_ISSUES:
         for number in range(2, TAKEAWAY_COUNT + 1):
@@ -244,14 +245,14 @@ def test_every_issue_has_three_pending_roast_takeaways() -> None:
             assert not asserts_tiredness(entry["text"]), entry["text"]
 
 
-def test_roast_gives_four_different_explanations_over_four_appearances(
+def test_roast_gives_seven_different_explanations_over_seven_appearances(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _set_takeaways(monkeypatch)
     for issue in DAILY_ISSUES:
-        theses = _roast_theses(issue.key, range(4))
+        theses = _roast_theses(issue.key, range(TAKEAWAY_COUNT))
         assert len(set(theses)) == TAKEAWAY_COUNT, issue.key
-        assert all(a != b for a, b in pairwise(_roast_theses(issue.key, range(12)))), issue.key
+        assert all(a != b for a, b in pairwise(_roast_theses(issue.key, range(21)))), issue.key
 
 
 def test_roast_wording_not_approved_yet_serves_the_old_jab_and_never_the_pending_text(
@@ -275,7 +276,7 @@ def test_a_gentle_roast_reader_also_gets_a_different_explanation_each_appearance
     _set_takeaways(monkeypatch)
     issue = next(i for i in DAILY_ISSUES if i.key == "missing-context")
     seen = set()
-    for step in range(4):
+    for step in range(TAKEAWAY_COUNT):
         takeaway = served_takeaway(SEED, issue.key, issue.takeaway, step)
         sections = DailySections(
             issue.headlines[0],
@@ -331,13 +332,13 @@ def test_a_date_only_reader_never_reads_the_same_explanation_twice_in_7_days(
 
 
 @pytest.mark.parametrize("calendar_path", [False, True], ids=["appearance", "calendar"])
-def test_the_rendered_explanation_does_not_repeat_within_three_days_on_any_path(
+def test_the_rendered_explanation_does_not_repeat_within_seven_days_on_any_path(
     monkeypatch: pytest.MonkeyPatch, calendar_path: bool
 ) -> None:
     """Through ``apply_daily_psychology``, so the step is the one the card really takes: a
     date-only reader counts appearances; a frozen natal selection or a pool of one (forced here
     by giving the plan no appearance count) takes the calendar day. On both, the explanation of
-    the card is not read again within the next three days (#1299 review, round 2)."""
+    the card is not read again within the next six days (US-21 AC03: seven days)."""
 
     from datetime import timedelta
     from uuid import UUID
@@ -359,12 +360,12 @@ def test_the_rendered_explanation_does_not_repeat_within_three_days_on_any_path(
     every = [t for i in DAILY_ISSUES for t in known_takeaways(i.key, i.takeaway)]
     for owner in (UUID(int=1), UUID(int=2), UUID(int=3)):
         shown = []
-        for offset in range(60):
+        for offset in range(70):
             plan = _date_only_plan(_variety(owner, START + timedelta(days=offset)))
             frame = daily_psychology.apply_daily_psychology(plan, full_frame(plan))
             shown.append(next(t for t in every if frame.thesis.endswith(t)))
         for day, takeaway in enumerate(shown):
-            assert takeaway not in shown[day + 1 : day + 4], (owner, day)
+            assert takeaway not in shown[day + 1 : day + 7], (owner, day)
 
 
 def _every_path_personas() -> list[dict[str, Any]]:
@@ -384,12 +385,12 @@ def _takeaway_of(thesis: str) -> str | None:
 
 
 @pytest.mark.parametrize("persona", _every_path_personas(), ids=lambda p: p["id"])
-def test_no_path_reads_the_same_takeaway_within_three_days(
+def test_no_path_reads_the_same_takeaway_within_seven_days(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, persona: dict[str, Any]
 ) -> None:
     """Every entry path of the Daily note (appearance count, frozen natal selection, pool of
     one) walks the variants one step a day or an appearance, so a takeaway is not read again on
-    the next three days (#1299 review, round 2). Seven days cannot be done with four sentences."""
+    the next six days (US-21 AC03: seven days)."""
 
     _approve_takeaways(monkeypatch)
     rows = persona_sim.run_persona(persona, f"sqlite+aiosqlite:///{tmp_path}/p.db", {})
@@ -401,7 +402,7 @@ def test_no_path_reads_the_same_takeaway_within_three_days(
         (a, b)
         for i, (a, ta) in enumerate(shown)
         for b, tb in shown[i + 1 :]
-        if b - a < 4 and ta == tb
+        if b - a < 7 and ta == tb
     ]
     assert close == []
 

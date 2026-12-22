@@ -6,22 +6,22 @@ three issues in 29 days (``DAILY_TOP_K``), so the same explanation came back eve
 the 29-day run of 20.12.2026 all 20 date-only readers saw it repeat within 7 days, and a judged
 run of the persona panel counted it as the most repeated part of the card.
 
-Each issue now has up to three more takeaways in the copy registry, ``takeaway.daily.<issue>.<nn>``
-with ``nn`` 02 to 04 (the takeaway written in code is number 01). They enter as ``pending`` and a
-Codex copy batch approves them. The four takeaways of an issue take turns in one fixed per-person
+Each issue now has up to six more takeaways in the copy registry, ``takeaway.daily.<issue>.<nn>``
+with ``nn`` 02 to 07 (the takeaway written in code is number 01). They enter as ``pending`` and a
+Codex copy batch approves them. The seven takeaways of an issue take turns in one fixed per-person
 order, one step per appearance, so two appearances in a row never show the same one and a whole
-cycle takes four appearances. A number that is not approved yet gives its turn to the code
+cycle takes seven appearances. A number that is not approved yet gives its turn to the code
 takeaway (fail closed): nothing changes for a reader until an approval, and an approval never
-moves another number.
+moves another number. Approve all of an issue's numbers together: with only some approved, the
+code takeaway fills the gaps and comes back sooner than the seven days.
 
 A reader whose situation has no appearance count (a frozen natal selection, or a pool of one) takes
-the calendar day as the step, so there is one walk for every path. Four variants cannot differ on
-every pair of days of a week (seven days, four sentences), so the best walk is the plain one: the
-same issue never reads the same explanation on the next three days, and the same one returns on
-the fourth, the latest a four-sentence walk allows. Holding each variant for two days instead
-repeated it on the very next day half the time.
+the calendar day as the step, so there is one walk for every path. With seven variants the same
+issue never reads the same explanation on any of the next six days, and the same one returns on
+the seventh: the seven-day promise of US-21 AC03 holds on every path. (With four variants it held
+for three days only; seven days, four sentences cannot all differ.)
 
-The Roast voice does not read the direct takeaway: it says its own jab. Each number 02 to 04 has a
+The Roast voice does not read the direct takeaway: it says its own jab. Each number 02 to 07 has a
 Roast sentence too (``takeaway.roast.<issue>.<nn>``, pending until approved); an unapproved one
 gives its turn back to the issue's jab (fail closed), so Roast changes only after an approval.
 
@@ -40,9 +40,11 @@ from app.domains.readings.daily_rotation import cycle_order
 TAKEAWAY_PREFIX = "takeaway.daily."
 ROAST_TAKEAWAY_PREFIX = "takeaway.roast."
 # What the walk below means; part of the Daily content fingerprint once a takeaway is approved.
-TAKEAWAY_ROTATION_RULE = "takeaway-rotation-v3:one-step-per-appearance-or-calendar-day"
-# The takeaway written in code is number 01; the registry holds 02 to 04.
-TAKEAWAY_COUNT = 4
+TAKEAWAY_ROTATION_RULE = (
+    "takeaway-rotation-v4:one-step-per-appearance-or-calendar-day;seven-variants"
+)
+# The takeaway written in code is number 01; the registry holds 02 to 07.
+TAKEAWAY_COUNT = 7
 
 
 def takeaway_id(issue_key: str, number: int) -> str:
