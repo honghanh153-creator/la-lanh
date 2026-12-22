@@ -31,11 +31,13 @@ def _use(
     approved: set[str],
     *,
     revised: dict[str, str] | None = None,
+    pending_text: dict[str, str] | None = None,
 ) -> None:
     """The checked-in registry with exactly ``approved`` takeaways approved (in memory only).
 
     Every other takeaway is forced pending with its record cleared, so the real registry state
-    never decides the result. ``revised`` swaps the text of an approved entry (digest follows).
+    never decides the result. ``revised`` swaps the text of an approved entry (digest follows);
+    ``pending_text`` swaps the text of a pending one.
     """
 
     revised = revised or {}
@@ -52,6 +54,7 @@ def _use(
                 digest=copy_digest(entry["text"]),
             )
         else:
+            entry["text"] = (pending_text or {}).get(entry["id"], entry["text"])
             entry["status"] = "pending"
             for field in ("approver", "date", "digest"):
                 entry.pop(field, None)
@@ -103,10 +106,9 @@ def test_a_pending_takeaway_leaves_the_fingerprint_where_it_was(
 
     _use(monkeypatch, set())
     first = daily_content_fingerprint()
-    data = json.loads(copy_approval.REGISTRY_PATH.read_text(encoding="utf-8"))
-    for entry in data["entries"]:
-        if entry["id"] == takeaway_id(ISSUE, 2):
-            entry["text"] = "Một câu nháp khác, vẫn chờ duyệt."
-    registry = parse_registry(data)
-    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+    _use(
+        monkeypatch,
+        set(),
+        pending_text={takeaway_id(ISSUE, 2): "Một câu nháp khác, vẫn chờ duyệt."},
+    )
     assert daily_content_fingerprint() == first

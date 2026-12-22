@@ -14,7 +14,7 @@
   "contains": "served_takeaway("
  },
  "progress": {
-  "done": "PR thêm 45 câu takeaway pending (15 vấn đề x 3), cơ chế xoay theo lần xuất hiện, và test chạy 29 ngày với ba người chỉ có ngày sinh (xanh khi duyệt, lượt đối chứng khi chưa duyệt vẫn lặp).",
-  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 45 câu (lô 08:00), và L4 đo lại tỉ lệ lặp giải thích ở lượt S2."
+  "done": "PR thêm 45 câu takeaway pending (15 vấn đề x 3), cơ chế xoay theo lần xuất hiện, và test chạy 29 ngày với ba người chỉ có ngày sinh (xanh khi duyệt, lượt đối chứng khi chưa duyệt vẫn lặp). Sửa theo review Codex auto-1 (8c6c1fc7): câu takeaway đã duyệt vào dấu vân tay Daily cùng luật xoay (test duyệt/sửa/rút); bước theo lịch cho kế hoạch đóng băng giữ mỗi câu hai ngày nên D và D+2..D+6 không trùng; Roast có 45 câu riêng (pending) để giữ biến thể, chưa duyệt thì nói câu chê cũ; test pending không phụ thuộc kho thật (đã chạy với kho duyệt đủ 90 câu: xanh).",
+  "remaining": "Đóng bài học sau khi PR merge, Codex duyệt 45 câu takeaway và 45 câu Roast, và L4 đo lại tỉ lệ lặp giải thích ở lượt S2. Còn lại biết trước: kế hoạch đóng băng phục vụ cùng vấn đề hai ngày liền (hoặc nhóm một vấn đề) vẫn có thể đọc cùng giải thích nửa số lần, vì bốn câu không đủ khác nhau trong mọi cặp ngày của một tuần."
  }
 }
