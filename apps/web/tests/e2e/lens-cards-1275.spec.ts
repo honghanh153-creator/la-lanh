@@ -214,6 +214,8 @@ test.describe("with the flag on in a throwaway build", () => {
       expect(asked, "one request, with the angle of the card").toHaveLength(1);
       expect(JSON.parse(asked[0] ?? "{}")).toMatchObject({ background_lens: "relationships" });
       expect(page.url(), "the angle is not in the address").toBe(urlBefore);
+      const links = await page.evaluate(() => Array.from(document.querySelectorAll("a[href]")).map((link) => link.getAttribute("href") ?? ""));
+      expect(links.filter((href) => /context=|relationships/.test(href)), "no link carries the angle (US-03 AC23)").toEqual([]);
       expect(await kept(page), "storage, cookie and window name unchanged").toBe(before);
       await page.unroute(`${FLAG_ON_ORIGIN}/v1/daily-note/context`);
     }

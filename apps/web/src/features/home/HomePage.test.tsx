@@ -526,6 +526,55 @@ describe("HomePage rich reading", () => {
     expect(lensBridge.request("work")).toBe(false);
   });
 
+  it("keeps an angle chosen on a card out of every link and out of the query cache (US-30 AC-LC-07, US-03 AC23)", async () => {
+    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(vibe)));
+    vi.mocked(getContextualReading).mockResolvedValue(projection({
+      ...vibe,
+      revision_id: "00000000-0000-4000-8000-000000000013",
+      sections: { ...vibe.sections, manifestation: "Trong chuyện tình cảm, hãy để ý khoảng lặng trước câu trả lời." },
+    }));
+    const { client } = renderPage();
+    await screen.findByRole("region", { name: "Note hôm nay" });
+    await waitFor(() => expect(lensBridge.getState().ready).toBe(true));
+    const hrefs = () => Array.from(document.querySelectorAll("a[href]")).map((link) => link.getAttribute("href") ?? "");
+    // Before any card: the links are the plain ones.
+    expect(hrefs()).toContain("/note/today");
+
+    act(() => { lensBridge.request("relationships"); });
+    await screen.findByText(/khoảng lặng trước câu trả lời/);
+    await waitFor(() => expect(lensBridge.getState()).toMatchObject({ selected: "relationships", pending: null }));
+
+    // The real handler ran: no address in the page carries the angle, and no query holds it.
+    expect(hrefs().filter((href) => /context=|relationships/.test(href))).toEqual([]);
+    expect(hrefs()).not.toContain("/note/today");
+    const keys = client.getQueryCache().getAll().map((query) => JSON.stringify(query.queryKey));
+    expect(keys.filter((key) => /relationships|daily-note-context/.test(key))).toEqual([]);
+    expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data)))
+      .not.toContain("khoảng lặng trước câu trả lời");
+  });
+
+  it("forgets the card angle when the note changes while Home stays mounted (US-30 AC-LC-08)", async () => {
+    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(vibe)));
+    vi.mocked(getContextualReading).mockResolvedValue(projection({
+      ...vibe,
+      revision_id: "00000000-0000-4000-8000-000000000013",
+      sections: { ...vibe.sections, manifestation: "Trong chuyện tình cảm, hãy để ý khoảng lặng trước câu trả lời." },
+    }));
+    const { client } = renderPage();
+    await screen.findByRole("region", { name: "Note hôm nay" });
+    await waitFor(() => expect(lensBridge.getState().ready).toBe(true));
+    act(() => { lensBridge.request("relationships"); });
+    await screen.findByText(/khoảng lặng trước câu trả lời/);
+
+    const next = { ...noteWith(projection(aura)), id: "00000000-0000-4000-8000-0000000000aa", note_date: "2026-09-08" };
+    act(() => { client.setQueryData(["daily-note"], next); });
+
+    await screen.findByText("Bạn vừa mềm, vừa rất có biên giới.");
+    expect(screen.queryByText(/khoảng lặng trước câu trả lời/)).toBeNull();
+    expect(lensBridge.getState()).toEqual({ selected: "auto", pending: null, failed: false, ready: true });
+    expect(Array.from(document.querySelectorAll("a[href]")).map((link) => link.getAttribute("href"))).toContain("/note/today");
+  });
+
   it("asks the US-04 mood question below the Note, never in the hero (AC-GWT-01, US-03 AC21)", async () => {
     vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(vibe)));
     const { container } = renderPage();
