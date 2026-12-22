@@ -9,8 +9,8 @@
   "file": "scripts/collab-controller-contract.test.mjs",
   "name": "LEASE-1: missing generations, out-of-range PIDs and probe errors are no proof"
  },
- "caller": {
-  "file": "scripts/collab-controller-contract.mjs",
-  "contains": "const r = handOverDecision({ task: input.task, stopRecords: input.stopRecords ?? [] });"
+ "progress": {
+  "done": "Hàm handOverDecision và test LEASE-1 có thật (collab-controller-contract), nhưng không có chỗ gọi nào trong vòng chạy: chỉ nhánh dòng lệnh độc lập gọi nó. Vòng tick đi qua decideLease/stopProof (collab-agents.mjs). Đã thử trên đường đó (20.12): stopProof coi PID ngoài khoảng (ví dụ 2147483648) là 'pid-gone', vì pidAlive trong collab-lock.mjs trả false cho mọi lỗi trừ EPERM.",
+  "remaining": "Việc code nhỏ: để stopProof dùng probePid (ba trạng thái: chạy, đã chết chắc chắn ESRCH, không rõ) và chỉ coi 'pid-gone' khi chắc chắn đã chết; thêm test trên decideLease/stopProof với PID ngoài khoảng và lỗi kiểm PID (đỏ trước khi sửa). Sau đó đăng ký test và chỗ gọi trên đường vòng chạy (collab-agents.mjs), rồi mới ghi done."
  }
 }
