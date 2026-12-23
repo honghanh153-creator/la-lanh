@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { appendChannelLine, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
+import { appendChannelLine, differingFiles, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
 
 const lines = [
   { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
@@ -14,7 +14,8 @@ const NOW = Date.parse('2026-12-20T05:00:00Z');
 const ago = minutes => new Date(NOW - minutes * 60000).toISOString();
 const pr = (number, headRefName, extra = {}) => ({ number, headRefName, title: '', body: '', ...extra });
 // What the remote looks like: merged PRs, open PRs, branches, and how far each branch is ahead of integration.
-const remote = ({ merged = [], open = [], branches = [], ahead = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, fixPrs: () => [], ahead: b => (b in ahead ? ahead[b] : 0) });
+// `differing` is how many files of the branch differ in content from integration; unless a test says otherwise it equals `ahead`.
+const remote = ({ merged = [], open = [], branches = [], ahead = {}, differing = {} } = {}) => ({ merged: () => merged, open: () => open, branches: () => branches, fixPrs: () => [], ahead: b => (b in ahead ? ahead[b] : 0), differing: b => (b in differing ? differing[b] : (b in ahead ? ahead[b] : 0)) });
 const stoppedData = {
   merged: [pr(1280, 'agent/claude/l3-nguoi-di-lam-1', { mergedAt: ago(90) })],
   branches: ['agent/claude/l3-nguoi-di-lam-2'],
@@ -201,4 +202,74 @@ test('L121 unknown: a failed comparison or an unreadable lines file is "unknown"
   const stalled = labels => fixStallProblems({ nowMs: NOW, lines, read: { fixPrs: () => [{ ...labelled, labels }], verdictPrs: () => [] } });
   assert.equal(stalled(['st: cần sửa']).length, 1);
   assert.equal(stalled(['st: cần sửa', 'needs-owner']).length, 0);
+});
+
+test('L128 (#1350): a branch ahead by commits whose files are already in integration under the same content is merged, not a stopped line', () => {
+  // #1332 was merged from the branch ...-l6; the older branch ...-scan kept one commit with the very same test file.
+  const sameContent = remote({ ...stoppedData, ahead: { 'agent/claude/l3-nguoi-di-lam-2': 2 }, differing: { 'agent/claude/l3-nguoi-di-lam-2': 0 } });
+  assert.deepEqual(problems(sameContent), [], 'commits ahead but no file differs: nothing is waiting to be merged');
+  const differs = remote({ ...stoppedData, ahead: { 'agent/claude/l3-nguoi-di-lam-2': 2 }, differing: { 'agent/claude/l3-nguoi-di-lam-2': 2 } });
+  const [p] = problems(differs);
+  assert.match(p.message, /2 file khác/, 'the message says how many files differ, not that commits are unmerged');
+  assert.doesNotMatch(p.message, /commit chưa gộp/);
+  const unreadable = [];
+  assert.deepEqual(problems(remote({ ...stoppedData, differing: { 'agent/claude/l3-nguoi-di-lam-2': null } }), { unknown: unreadable }), [], 'an unreadable comparison is not a report');
+  assert.deepEqual(unreadable, ['line-'], 'and it keeps an open alert open');
+});
+
+// Codex r1 on #1366 (P1): the reader itself, with GitHub answering through a fake `gh`. A lookup that failed is not a missing file.
+const ghError = (status, text = 'x') => Object.assign(new Error('Command failed: gh api'), { stderr: `gh: ${text} (HTTP ${status})` });
+const fakeGh = ({ files, n = files.length, contents = {} }) => args => {
+  const url = args.find(a => String(a).startsWith('repos/'));
+  if (url.includes('/compare/')) return JSON.stringify({ n, files });
+  const path = decodeURI(url.split('/contents/')[1].split('?')[0]);
+  const answer = contents[path];
+  if (answer instanceof Error) throw answer;
+  if (answer === undefined) throw ghError(404, 'Not Found');
+  return `${answer}\n`;
+};
+const diff = gh => differingFiles(gh, 'o/r', 'collab/integration', 'agent/claude/x');
+
+test('L128 (#1366 P1): a lookup that fails is unknown (null), never "the file is absent" and never a false difference', () => {
+  const removed = [{ path: 'a.txt', sha: 'aaa', status: 'removed' }];
+  const modified = [{ path: 'a.txt', sha: 'aaa', status: 'modified' }];
+  // The file is really gone from integration: a removal of it differs from nothing.
+  assert.equal(diff(fakeGh({ files: removed })), 0, 'HTTP 404 on a removed file: confirmed absent, nothing differs');
+  assert.equal(diff(fakeGh({ files: removed, contents: { 'a.txt': 'aaa' } })), 1, 'integration still has the removed file: it differs');
+  // A timeout or HTTP 503 must not look like absence: it would clear an open alert (collab-watchdog treats a null-free run as recovered).
+  assert.equal(diff(fakeGh({ files: removed, contents: { 'a.txt': ghError(503) } })), null, 'HTTP 503 on a removed file is unknown');
+  assert.equal(diff(fakeGh({ files: removed, contents: { 'a.txt': Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }) } })), null, 'a timeout is unknown');
+  assert.equal(diff(fakeGh({ files: modified, contents: { 'a.txt': ghError(503) } })), null, 'HTTP 503 on a modified file is unknown, not a difference');
+  assert.equal(diff(fakeGh({ files: modified, contents: { 'a.txt': 'aaa' } })), 0, 'same blob: nothing differs');
+  assert.equal(diff(fakeGh({ files: modified })), 1, 'a new file integration does not have differs (404 is a real answer)');
+  // A failure after a difference was already counted is still unknown: the count is not trustworthy.
+  const two = [{ path: 'b.txt', sha: 'bbb', status: 'modified' }, { path: 'a.txt', sha: 'aaa', status: 'modified' }];
+  assert.equal(diff(fakeGh({ files: two, contents: { 'b.txt': 'zzz', 'a.txt': ghError(503) } })), null);
+  // The compare call failing is unknown too (as before).
+  assert.equal(differingFiles(() => { throw ghError(500); }, 'o/r', 'collab/integration', 'b'), null);
+});
+
+test('L128 (#1366 P1): an unknown difference keeps an open alert open instead of clearing it', () => {
+  const unknown = [];
+  const out = lineProblems({ nowMs: NOW, lines, read: remote({ ...stoppedData, differing: { 'agent/claude/l3-nguoi-di-lam-2': null } }), unknown });
+  assert.equal(out.length, 0);
+  assert.deepEqual(unknown, ['line-']);
+});
+
+// Codex r2 on #1366 (P1): an incomplete comparison is unknown, never "nothing differs".
+test('L128 (#1366 P1 r2): a rename whose old path integration still has differs; a list cut at 300 files is unknown', () => {
+  // old.txt -> new.txt on the branch, while integration added the same new.txt on its own and still has old.txt.
+  const renamed = [{ path: 'new.txt', sha: 'nnn', status: 'renamed', previous: 'old.txt' }];
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'nnn', 'old.txt': 'ooo' } })), 1, 'the deletion of old.txt is still pending');
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'nnn' } })), 0, 'integration also dropped old.txt: really nothing differs');
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'zzz' } })), 1, 'the new path differs by content (old.txt is gone on integration)');
+  assert.equal(diff(fakeGh({ files: renamed, contents: { 'new.txt': 'nnn', 'old.txt': ghError(503) } })), null, 'the old path cannot be read: unknown');
+  // 300 matching files returned: a differing file may sit beyond the API limit.
+  const many = Array.from({ length: 300 }, (_, i) => ({ path: `f${i}.txt`, sha: 's', status: 'modified' }));
+  const same = Object.fromEntries(many.map(f => [f.path, 's']));
+  assert.equal(diff(fakeGh({ files: many, contents: same })), null, '300 files is the cut-off: not a complete list');
+  const almost = many.slice(0, 299);
+  assert.equal(diff(fakeGh({ files: almost, contents: same })), 0, '299 files is complete and all equal');
+  assert.equal(diff(fakeGh({ files: almost, n: 301, contents: same })), null, 'a count that does not match the list is unknown');
+  assert.equal(differingFiles(() => JSON.stringify({ n: null, files: null }), 'o/r', 'collab/integration', 'b'), null, 'no file list at all is unknown');
 });
