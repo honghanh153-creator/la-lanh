@@ -41,7 +41,7 @@ Quy tắc:
   Các bước này không chạy mã của PR.
 - Quy tắc: chỉ chấp nhận check `completed` + `success` do GitHub Actions tạo, đúng head. Chưa xong thì chờ lượt sau. Mọi kết quả khác là trượt. Trường hợp `cancelled` có ghi chú "chạy lại, không phải lỗi code".
 - Biên nhận vẫn giữ dòng `Author check: PASS|FAIL @ <sha>` và marker như cũ, nên scheduler và `mergeGate` không phải đổi.
-- **Bật**: `export LA_LANH_CHECK_SOURCE=ci` trong `collab-cron.sh`. **Quay lui**: xoá dòng đó.
+- **Bật**: `export LA_LANH_CHECK_SOURCE=ci` trong `collab-cron.sh`. **Quay lui**: đặt `LA_LANH_CHECK_SOURCE=local`. Từ 20.12.2026 (L116, #1294) mặc định đã là CI, nên xoá dòng `ci` không quay lui được.
 
 Ngoài lề: Mac không còn chạy check 10–60 phút cho mỗi PR, nên đỡ nóng máy.
 
