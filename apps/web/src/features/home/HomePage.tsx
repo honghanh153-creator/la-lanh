@@ -574,6 +574,7 @@ export function HomePage() {
     <HomeDailySignal
       activeReading={activeReading}
       compact={compact}
+      noteDate={note.note_date}
       actionView={actionView}
       kept={shownExperiment ? (
         <ExperimentControls
@@ -611,12 +612,12 @@ export function HomePage() {
       toolbar={quickActions}
     />
   ) : (
-    <section aria-label="Note hôm nay" className="home-daily-signal home-daily-signal--legacy">
+    <section aria-label="Note hôm nay" className={`home-daily-signal home-daily-signal--legacy${compact ? " home-daily-signal--compact" : ""}`}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
         {noteDecoration}
         <div className="home-daily-signal__copy">
-          <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>
+          {compact ? <CompactNoteDate date={note.note_date} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{note.title}</h2>
           <p className="home-daily-signal__body">{note.body}</p>
         </div>
@@ -833,10 +834,21 @@ function HomeValueHero({ date, moon, whyPath, children }: { date?: string; moon?
   );
 }
 
+/**
+ * US-27 AC-HG06: the compact note shows its own date. The full Trang chủ shows it in the hero, which the
+ * compact one leaves out; without this line a note from the cache (up to 36 hours old, when the refresh
+ * fails) would stand under today's page with no date (US-03 S14O). The "Đang xem đúng bản đã mở gần nhất
+ * trên máy" line above it says why when the refresh failed.
+ */
+function CompactNoteDate({ date }: { date: string }) {
+  return <p className="home-daily-signal__eyebrow"><time dateTime={date}>{formatNoteDate(date)}</time></p>;
+}
+
 function HomeDailySignal({
   activeReading,
   actionView,
   compact = false,
+  noteDate,
   kept,
   detailPath,
   decoration,
@@ -846,6 +858,8 @@ function HomeDailySignal({
   activeReading: NonNullable<DailyNote["reading_projection"]>["active"];
   /** US-27: title and a short line only; the one-line common line and the rest stay on the full note. */
   compact?: boolean;
+  /** The date of the note on screen: compact Trang chủ has no hero, so this line is the only place that shows it. */
+  noteDate: string;
   actionView: DailyActionChoice;
   /** Keep / stop keeping / look back, when the action on screen can be kept. */
   kept: ReactNode;
@@ -871,13 +885,13 @@ function HomeDailySignal({
         <NightSky glow orbits planet />
         {decoration}
         <div className="home-daily-signal__copy">
-          <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>
+          {compact ? <CompactNoteDate date={noteDate} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{activeReading.sections.hook}</h2>
           {body ? <p className="home-daily-signal__body">{body}</p> : null}
           {activeReading.common_line && !compact ? <p className="home-daily-signal__body">{activeReading.common_line}</p> : null}
         </div>
         <div className="home-daily-signal__glass uv-glass">
-          {action ? (
+          {action && !compact ? (
             <aside
               aria-label={readOnlyToday.readOnly ? FOLDED_ACTION_LABEL : "Việc có thể thử hôm nay"}
               className={`home-daily-signal__advice${readOnlyToday.readOnly ? " home-daily-signal__advice--read-only" : ""}`}

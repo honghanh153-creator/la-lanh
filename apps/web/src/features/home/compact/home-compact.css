@@ -14,12 +14,23 @@
 
 .home-compact [data-home-block] { margin-block: 0.75rem; }
 
+/* One line of body (US-27 AC-HG06). The Ultraviolet theme sets the body to block with no clamp at a higher
+   specificity, so this rule names the same ancestors to win over it. */
+:root .ultraviolet-app .home-compact .home-daily-signal--compact .home-daily-signal__paper .home-daily-signal__body {
+  display: -webkit-box;
+  max-height: 1.6em;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
 .home-compact .home-daily-signal--compact .home-daily-signal__body {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 
 .home-month-link {

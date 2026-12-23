@@ -10,12 +10,15 @@ import { build, type Plugin } from "vite";
 // throwaway build in test-results where only the flag module reads `true`, serves it on a made-up
 // origin through page.route, and checks: at most three blocks, the Nghỉ button visible without
 // scrolling and 44px, ONE tap to the Nghỉ page (also while the note is still loading), and that the
-// tap sends and stores nothing. Synthetic data only.
+// tap sends and stores nothing. The two sizes are the ones US-27 AC-HG18 names: 360x640 and 390x844.
+// AC-HG08 runs in all five states of a very tired person (mood Đuối, no mood yet, offline, note
+// loading, note failed), at both sizes. Synthetic data only.
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT_DIR = resolve(WEB_ROOT, "test-results/home-compact");
 const FLAG_ON_ORIGIN = "http://home-compact-on.e2e.invalid";
 const NOTE_ID = "note-test";
 const savedMood = "Đuối";
+const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }] as const;
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 
 const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
@@ -51,7 +54,7 @@ function answer(key: string): { status: number; json: unknown } | null {
     case "GET /v1/daily-note":
       return { status: 200, json: dailyNote };
     case `GET /v1/daily-note/${NOTE_ID}/mood`:
-      return { status: 200, json: { id: "mood-test", daily_note_id: NOTE_ID, mood: savedMood, checked_in_at: "2026-09-02T01:00:00Z" } };
+      return { status: 200, json: scenario === "no-mood" ? null : { id: "mood-test", daily_note_id: NOTE_ID, mood: savedMood, checked_in_at: "2026-09-02T01:00:00Z" } };
     case "GET /v1/daily-note/resonance":
       return { status: 200, json: { consented: false, feedback_count: 0, last_choice: null } };
     case "GET /v1/daily-note/experiment":
@@ -74,14 +77,18 @@ function answer(key: string): { status: number; json: unknown } | null {
 }
 
 
+// The five states of AC-HG08. "tired" is the default: mood Đuối, note loaded.
+type Scenario = "tired" | "no-mood" | "offline" | "loading" | "error";
+let scenario: Scenario = "tired";
 let unmocked: string[] = [];
-let holdNote = false;
 test.beforeEach(async ({ page }) => {
   unmocked = [];
-  holdNote = false;
+  scenario = "tired";
   await page.context().route("**/v1/**", async (route) => {
     const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
-    if (holdNote && key === "GET /v1/daily-note") return; // never answers: the note stays loading
+    if (scenario === "offline") return route.abort("internetdisconnected");
+    if (scenario === "loading" && key === "GET /v1/daily-note") return; // never answers: the note stays loading
+    if (scenario === "error" && key === "GET /v1/daily-note") return route.fulfill({ status: 503, json: { code: "READING_UNAVAILABLE", message: "x" } });
     const reply = answer(key);
     if (!reply) {
       unmocked.push(key);
@@ -160,35 +167,32 @@ test.describe("with the flag on in a throwaway build", () => {
     expect(hits.count, "the throwaway build read the flag module").toBeGreaterThan(0);
   });
 
-  test("three blocks at most, Nghỉ in view and 44px, one tap, nothing sent or stored (AC-HG02, HG07, HG08, HG09, HG12, HG18)", async ({ page }, testInfo) => {
+  test("three blocks at most, Nghỉ in view above the bottom bar and 44px, one tap, nothing sent or stored (AC-HG02, HG07, HG08, HG09, HG12, HG18)", async ({ page }, testInfo) => {
     await serveFlagOnBuild(page, dist);
     mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
-    for (const width of [360, 390]) {
-      await page.setViewportSize({ width, height: 800 });
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height });
       await page.goto(`${FLAG_ON_ORIGIN}/home`);
       const rest = page.getByRole("link", { name: "Nghỉ", exact: true });
       await expect(rest).toBeVisible();
       await page.waitForLoadState("networkidle");
 
       const blocks = await page.locator("[data-home-block]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-home-block")));
-      expect(blocks, `blocks at ${width}px`).toEqual(["lead", "note"]);
+      expect(blocks, `blocks at ${width}x${height}`).toEqual(["lead", "note"]);
       expect(await page.getByRole("heading", { name: "Muốn hỏi chuyện khác?" }).count()).toBe(0);
-      const layout = await page.evaluate(() => {
-        const link = document.querySelector<HTMLElement>(".home-rest-link")!;
-        const r = link.getBoundingClientRect();
-        return {
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          top: r.top, bottom: r.bottom, width: r.width, height: r.height, vh: window.innerHeight,
-          navItems: document.querySelectorAll(".app-nav a").length,
-          navLabels: Array.from(document.querySelectorAll(".app-nav a")).map((a) => a.textContent?.trim()),
-        };
-      });
-      expect(layout.overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
+      const layout = await restLayout(page);
+      expect(layout.overflow, `no horizontal scroll at ${width}x${height}`).toBeLessThanOrEqual(0);
       expect(layout.top, "Nghỉ is in the first screen").toBeGreaterThanOrEqual(0);
-      expect(layout.bottom, "Nghỉ is in the first screen").toBeLessThanOrEqual(layout.vh);
+      expect(layout.bottom, "Nghỉ is in the first screen, above the bottom bar").toBeLessThanOrEqual(Math.min(layout.vh, layout.navTop ?? layout.vh));
       expect(layout.height, "Nghỉ is a 44px target").toBeGreaterThanOrEqual(44);
       expect(layout.width, "Nghỉ is a 44px target").toBeGreaterThanOrEqual(44);
       expect(layout.navLabels).toEqual(["Hôm nay", "Tuần này", "Tarot", "Hợp gu", "Khám phá"]);
+      // The collapsed note (AC-HG06): its date, the title, one line; no task panel.
+      const note = page.getByRole("region", { name: "Note hôm nay" });
+      await expect(note.locator("time")).toHaveCount(1);
+      await expect(note.locator(".home-daily-signal__body")).toHaveCount(1);
+      await expect(note.getByRole("complementary")).toHaveCount(0);
+      expect(await note.locator(".home-daily-signal__body").evaluate((el) => { const c = getComputedStyle(el) as CSSStyleDeclaration & { lineClamp?: string }; return c.getPropertyValue("-webkit-line-clamp") !== "none" ? c.getPropertyValue("-webkit-line-clamp") : c.lineClamp ?? "none"; }), "one line of body").toBe("1");
       await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}.png`), animations: "disabled", scale: "css" });
 
       const before = await kept(page);
@@ -197,21 +201,70 @@ test.describe("with the flag on in a throwaway build", () => {
       await rest.click(); // the one tap
       await expect(page.getByRole("heading", { name: "Nghỉ một chút" })).toBeFocused();
       expect(await page.locator("input, textarea, select").count(), "no input on the Nghỉ page").toBe(0);
-      expect(requests.filter((item) => item.includes("/v1/")), `requests after the tap at ${width}px`).toEqual([]);
+      expect(requests.filter((item) => item.includes("/v1/")), `requests after the tap at ${width}x${height}`).toEqual([]);
       expect(await kept(page)).toBe(before.replace(/"title":"[^"]*"/, (await kept(page)).match(/"title":"[^"]*"/)![0]));
       await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `rest-${width}.png`), animations: "disabled", scale: "css" });
       page.removeAllListeners("request");
     }
   });
 
-  test("Nghỉ is one tap away while the note is still loading (AC-HG08)", async ({ page }) => {
-    holdNote = true;
-    await serveFlagOnBuild(page, dist);
-    await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto(`${FLAG_ON_ORIGIN}/home`);
-    const rest = page.getByRole("link", { name: "Nghỉ", exact: true });
-    await expect(rest).toBeVisible();
-    await rest.click();
-    await expect(page.getByRole("heading", { name: "Nghỉ một chút" })).toBeVisible();
-  });
+  for (const state of ["tired", "no-mood", "offline", "loading", "error"] as const) {
+    test(`Nghỉ is one tap away, in view, above the bottom bar, in the state "${state}" at both sizes (AC-HG08, HG18)`, async ({ page }, testInfo) => {
+      scenario = state;
+      await serveFlagOnBuild(page, dist);
+      mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+      for (const { width, height } of SIZES) {
+        await page.setViewportSize({ width, height });
+        // Offline is a person who is on Trang chủ when the connection goes: it loads online, then the
+        // network goes away (a reload with no connection shows the "Lá chưa bắt được sóng" page instead,
+        // which hides private content on purpose and is not Trang chủ).
+        if (state === "offline") scenario = "tired";
+        await page.goto(`${FLAG_ON_ORIGIN}/home`);
+        const rest = page.getByRole("link", { name: "Nghỉ", exact: true });
+        await expect(rest).toBeVisible();
+        if (state === "offline") {
+          await expect(page.getByRole("region", { name: "Note hôm nay" })).toBeVisible();
+          await page.waitForLoadState("networkidle");
+          scenario = "offline";
+          await page.context().setOffline(true);
+        }
+        if (state === "error") await expect(page.getByRole("heading", { name: "Note chưa về kịp." })).toBeVisible();
+        if (state === "tired" || state === "no-mood") await expect(page.getByRole("region", { name: "Note hôm nay" })).toBeVisible();
+        const layout = await restLayout(page);
+        expect(layout.overflow, `no horizontal scroll at ${width}x${height}`).toBeLessThanOrEqual(0);
+        expect(layout.top, "Nghỉ is in the first screen").toBeGreaterThanOrEqual(0);
+        expect(layout.bottom, `Nghỉ is in the first screen and not under the bottom bar (${state}, ${width}x${height})`).toBeLessThanOrEqual(Math.min(layout.vh, layout.navTop ?? layout.vh));
+        expect(layout.height).toBeGreaterThanOrEqual(44);
+        expect(layout.width).toBeGreaterThanOrEqual(44);
+        if (width === 390) await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `state-${state}-${width}.png`), animations: "disabled", scale: "css" });
+
+        // Count the taps: exactly one reaches the page, and one is enough.
+        await page.evaluate(() => {
+          (window as unknown as { __restTaps: number }).__restTaps = 0;
+          document.addEventListener("click", (event) => {
+            if ((event.target as Element | null)?.closest(".home-rest-link")) (window as unknown as { __restTaps: number }).__restTaps += 1;
+          }, true);
+        });
+        await rest.click();
+        await expect(page.getByRole("heading", { name: "Nghỉ một chút" })).toBeVisible();
+        expect(await page.evaluate(() => (window as unknown as { __restTaps: number }).__restTaps), "taps").toBe(1);
+        expect(new URL(page.url()).pathname).toBe("/nghi");
+        if (state === "offline") await page.context().setOffline(false);
+      }
+    });
+  }
 });
+
+async function restLayout(page: Page) {
+  return page.evaluate(() => {
+    const link = document.querySelector<HTMLElement>(".home-rest-link")!;
+    const r = link.getBoundingClientRect();
+    const nav = document.querySelector<HTMLElement>(".app-nav");
+    return {
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      top: r.top, bottom: r.bottom, width: r.width, height: r.height, vh: window.innerHeight,
+      navTop: nav ? nav.getBoundingClientRect().top : null,
+      navLabels: Array.from(document.querySelectorAll(".app-nav a")).map((a) => a.textContent?.trim()),
+    };
+  });
+}

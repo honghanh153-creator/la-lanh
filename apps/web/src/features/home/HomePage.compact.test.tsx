@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../../shared/api/client";
+import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { HOME_COMPACT_COPY } from "./compact/copy";
 import { RestPage } from "./compact/RestPage";
@@ -54,8 +55,7 @@ const note: api.DailyNote = {
   },
 };
 
-function renderHome(path = "/home") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderHome(path = "/home", client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -127,6 +127,46 @@ describe("Trang chủ gọn (flag on)", () => {
     await screen.findByRole("heading", { name: reading.sections.hook });
     expect(screen.getByRole("heading", { name: /hôm nay/i, level: 2 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Đọc đầy đủ/ })).toHaveAttribute("href", "/note/today");
+  });
+
+  it("shows the note collapsed: a date, the title and one line, no task panel, one way to the full note (HG06)", async () => {
+    renderHome();
+    const region = await screen.findByRole("region", { name: "Note hôm nay" });
+    expect(within(region).getByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+    expect(within(region).getByText(`${new Intl.DateTimeFormat("vi-VN", { weekday: "long" }).format(new Date(2026, 8, 7, 12))}, 07.09`)).toBeInTheDocument();
+    expect(region.querySelectorAll(".home-daily-signal__body")).toHaveLength(1);
+    expect(within(region).queryByRole("complementary")).not.toBeInTheDocument();
+    expect(within(region).queryByText("Thử một việc nhỏ")).not.toBeInTheDocument();
+    expect(within(region).queryByText(reading.sections.micro_action)).not.toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: /Đọc đầy đủ/ })).toHaveAttribute("href", "/note/today");
+  });
+
+  it("shows the old-style note collapsed too, with its date (HG06)", async () => {
+    vi.mocked(api.getDailyNote).mockResolvedValue({ ...note, reading_projection: null });
+    renderHome();
+    const region = await screen.findByRole("region", { name: "Note hôm nay" });
+    expect(within(region).getByRole("heading", { name: note.title })).toBeInTheDocument();
+    expect(region.querySelector("time")).toHaveAttribute("datetime", note.note_date);
+    expect(region.querySelectorAll(".home-daily-signal__body")).toHaveLength(1);
+    expect(region.classList.contains("home-daily-signal--compact")).toBe(true);
+    expect(within(region).getByRole("link", { name: /Đọc đầy đủ/ })).toHaveAttribute("href", "/note/today");
+  });
+
+  it.each([
+    ["with a reading", note],
+    ["of the old style", { ...note, reading_projection: null }],
+  ])("keeps the date of yesterday's cached note when the refresh fails, with the line that says so (HG06, US-03 S14O) %s", async (_label, cached) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = { ...cached, id: "00000000-0000-4000-8000-000000000099", note_date: "2026-09-06" };
+    client.setQueryData(dailyContextQueryKey("auto", "direct"), yesterday, { updatedAt: 0 });
+    vi.mocked(api.getDailyNote).mockRejectedValue(new Error("offline"));
+    renderHome("/home", client);
+    await waitFor(() => expect(client.getQueryState(dailyContextQueryKey("auto", "direct"))?.status).toBe("error"));
+    const region = await screen.findByRole("region", { name: "Note hôm nay" });
+    // The day of the note on screen is written next to it, so yesterday's note never stands as today's.
+    expect(region.querySelector("time")).toHaveAttribute("datetime", "2026-09-06");
+    expect(within(region).getByText(/06\.09$/)).toBeInTheDocument();
+    expect(screen.getByText("Đang xem đúng bản đã mở gần nhất trên máy")).toBeInTheDocument();
   });
 
   it("opens the rest page with one tap (HG07, HG08)", async () => {
