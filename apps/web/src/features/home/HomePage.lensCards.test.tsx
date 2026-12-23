@@ -135,19 +135,19 @@ describe("US-30 cards on Trang chủ (AC-LC-05, 06)", () => {
     expect(screen.getByRole("complementary", { name: ACTION_LABEL })).toHaveTextContent(REST_ACTION);
   });
 
-  it("an angle chosen on a card draws no reason link, so no page can show a different angle (AC-LC-06)", async () => {
+  it("the reason link stays for a card angle, goes to the plain note page and carries no angle (AC-LC-06, #1367)", async () => {
     const user = userEvent.setup();
     renderHome();
     await screen.findByRole("heading", { name: base.sections.hook });
     expect(screen.queryByRole("link", { name: "Vì sao hôm nay?" })).not.toBeInTheDocument();
 
-    // "Người" and "Nghỉ" both come with a transit fact, so a link would have been possible. None is drawn:
-    // the link would have to carry the angle in the address (US-30 AC-LC-07), and the page behind it
-    // would read it back, so the angle on screen and the angle behind the link could differ.
-    for (const [card, hook] of [["Người", "Một câu nói thẳng hơn."], ["Nghỉ", "Hôm nay cho phép mình dừng."], ["Việc", "Một câu nói thẳng hơn."]] as const) {
+    // "Người" and "Nghỉ" both come with a transit fact, so the link is drawn; "Việc" has none, so there is none.
+    // The angle travels in memory, so the address is the same plain one whichever card was chosen.
+    for (const [card, hook, hasReason] of [["Người", "Một câu nói thẳng hơn.", true], ["Nghỉ", "Hôm nay cho phép mình dừng.", true], ["Việc", "Một câu nói thẳng hơn.", false]] as const) {
       await user.click(within(cards()).getByRole("button", { name: card }));
       await screen.findByRole("heading", { name: hook });
-      expect(screen.queryByRole("link", { name: "Vì sao hôm nay?" })).not.toBeInTheDocument();
+      if (hasReason) expect(screen.getByRole("link", { name: "Vì sao hôm nay?" })).toHaveAttribute("href", "/note/today#vi-sao-hom-nay");
+      else expect(screen.queryByRole("link", { name: "Vì sao hôm nay?" })).not.toBeInTheDocument();
       expect(document.querySelectorAll('a[href*="context="]')).toHaveLength(0);
     }
   });
