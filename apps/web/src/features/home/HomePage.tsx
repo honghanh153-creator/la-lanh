@@ -74,6 +74,7 @@ import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
 import { HomeAnglesSlot, HomePackSlot } from "./homeSlots";
+import { lensBridge } from "./lensCards/lensBridge";
 import { MoneyLensPanel } from "./money/MoneyLensPanel";
 import { useMoneyLens } from "./money/useMoneyLens";
 import { SITUATION_CHIP_ON } from "./situation/flag";
@@ -129,10 +130,21 @@ export function HomePage() {
     initialDataUpdatedAt: direct && cachedAtStart ? 0 : undefined,
   });
   const baseNote = noteQuery.data;
-  const [contextualNote, setContextualNote] = useState<{ note: DailyNote; revision: number }>();
-  const [contextChoice, setContextChoice] = useState<{ value: SignalContext; revision: number }>({ value: "auto", revision: chartDataRevision(queryClient) });
+  // Which note the Home is showing: the angle and its answer belong to this note only (US-30 AC-LC-08).
+  const noteIdentity = baseNote ? `${baseNote.id}:${baseNote.note_date}` : null;
+  const noteIdentityNow = useRef(noteIdentity);
+  noteIdentityNow.current = noteIdentity;
+  const [contextualNote, setContextualNote] = useState<{ note: DailyNote; revision: number; noteIdentity: string | null }>();
+  // `source` says who chose the angle. An angle from a card (US-30) stays in memory on this screen:
+  // never in a link, never in the query cache (AC-LC-07, US-03 AC23). The older picker keeps its way.
+  const [contextChoice, setContextChoice] = useState<{ value: SignalContext; revision: number; noteIdentity: string | null; source: "picker" | "card" }>({ value: "auto", revision: chartDataRevision(queryClient), noteIdentity: null, source: "picker" });
+  const choiceSource = useRef<"picker" | "card">("picker");
   const currentRevision = chartDataRevision(queryClient);
-  const context = contextChoice.revision === currentRevision ? contextChoice.value : "auto";
+  const choiceHolds = contextChoice.revision === currentRevision && contextChoice.noteIdentity === noteIdentity;
+  const context = choiceHolds ? contextChoice.value : "auto";
+  const cardAngle = choiceHolds && contextChoice.source === "card" && contextChoice.value !== "auto";
+  // Links never carry an angle that came from a card: they are left out, as for a money note.
+  const linkPath = (path: "/note/today" | "/card") => (cardAngle ? path : dailyContextPath(path, context));
   const [contextSheetOpen, setContextSheetOpen] = useState(false);
   // #712: the money note lives only here, in memory. Never in the query cache, a store or a link;
   // it is dropped when the chart data or the session changes, and when any other angle is chosen.
@@ -154,7 +166,7 @@ export function HomePage() {
   const motionPaused = motion.paused;
   const note = moneyShown && moneyNote
     ? moneyNote.note
-    : contextualNote?.revision === currentRevision ? contextualNote.note : baseNote;
+    : contextualNote?.revision === currentRevision && contextualNote.noteIdentity === noteIdentity ? contextualNote.note : baseNote;
   const activeReading = note?.reading_projection?.active;
   // US-21 AC15: the chip choice lives on this device; the words for it come in the reading itself.
   const [situation, setSituation] = useState<Situation | null>(null);
@@ -231,13 +243,14 @@ export function HomePage() {
   const showUnlock = Boolean(completionPrompt) && snoozedUntil <= Date.now();
 
   const contextMutation = useMutation({
-    onMutate: () => ({ revision: chartDataRevision(queryClient) }),
+    onMutate: () => ({ revision: chartDataRevision(queryClient), noteIdentity: noteIdentityNow.current, source: choiceSource.current }),
     mutationFn: async (nextContext: SignalContext) => {
       if (nextContext === "auto") {
         if (!baseNote) throw new Error("Missing daily note");
         return baseNote;
       }
-      const cached = queryClient.getQueryData<DailyNote>(dailyContextQueryKey(nextContext, vibe));
+      // An angle from a card is not read from, nor written to, the query cache.
+      const cached = choiceSource.current === "card" ? undefined : queryClient.getQueryData<DailyNote>(dailyContextQueryKey(nextContext, vibe));
       if (cached) return cached;
       if (!baseNote) throw new Error("Missing daily note");
       const projection = direct
@@ -247,13 +260,15 @@ export function HomePage() {
     },
     onSuccess: (nextNote, nextContext, requestContext) => {
       if (requestContext.revision !== chartDataRevision(queryClient)) return;
+      // The note changed while this was on its way: the answer belongs to the old note.
+      if (requestContext.noteIdentity !== noteIdentityNow.current) return;
       if (nextContext !== "auto") {
-        queryClient.setQueryData(dailyContextQueryKey(nextContext, vibe), nextNote);
-        setContextualNote({ note: nextNote, revision: requestContext.revision });
+        if (requestContext.source === "picker") queryClient.setQueryData(dailyContextQueryKey(nextContext, vibe), nextNote);
+        setContextualNote({ note: nextNote, revision: requestContext.revision, noteIdentity: requestContext.noteIdentity });
       } else {
         setContextualNote(undefined);
       }
-      setContextChoice({ value: nextContext, revision: requestContext.revision });
+      setContextChoice({ value: nextContext, revision: requestContext.revision, noteIdentity: requestContext.noteIdentity, source: requestContext.source });
       setMoneyNote(undefined);
       setContextSheetOpen(false);
       setResonance(null);
@@ -268,11 +283,34 @@ export function HomePage() {
     },
   });
 
-  const handleContextSelect = (nextContext: SignalContext) => {
+  const handleContextSelect = (nextContext: SignalContext, source: "picker" | "card" = "picker") => {
     // On a money note the angle underneath is still "auto": choosing it must leave the money note.
     if (nextContext === context && !moneyShown) return;
+    choiceSource.current = source;
     contextMutation.mutate(nextContext);
   };
+
+  // A new note (another id or date) while this screen stays mounted: the old angle, a pending ask
+  // and an old error go (US-30 AC-LC-08).
+  const resetContextRequest = contextMutation.reset;
+  useEffect(() => { resetContextRequest(); }, [noteIdentity, resetContextRequest]);
+
+  // US-30: the three cards in the angles slot read this state and ask through this handler. In memory
+  // only; forgotten when this screen goes (another chart, session or note mounts a fresh one).
+  const lensRequest = useRef(handleContextSelect);
+  lensRequest.current = handleContextSelect;
+  useEffect(() => {
+    lensBridge.setHandler((lens) => lensRequest.current(lens, "card"));
+    return () => lensBridge.reset();
+  }, []);
+  useEffect(() => {
+    lensBridge.publish({
+      selected: moneyShown ? "auto" : context,
+      pending: contextMutation.isPending ? contextMutation.variables : null,
+      failed: contextMutation.isError,
+      ready: Boolean(baseNote),
+    });
+  }, [baseNote, context, contextMutation.isError, contextMutation.isPending, contextMutation.variables, moneyShown]);
 
   // #712: absent unless the flag, the approved copy and the server all agree (useMoneyLens).
   const money = useMoneyLens({
@@ -483,7 +521,7 @@ export function HomePage() {
       disabled: contextMutation.isPending || !money.available,
       onOpen: money.open,
     } : null}
-    onSelect={handleContextSelect}
+    onSelect={(value) => handleContextSelect(value)}
     open={contextSheetOpen}
     pending={pendingContext}
     selected={context}
@@ -491,7 +529,7 @@ export function HomePage() {
   // A money note has no share, feedback or keep controls (US-03 §25): its text never leaves the screen.
   const quickActions = moneyShown ? null : (
     <ResonanceFeedback
-      sharePath={dailyContextPath("/card", context)}
+      sharePath={linkPath("/card")}
       consented={resonanceQuery.data?.consented ?? false}
       onSubmit={(choice) => resonanceMutation.mutate(choice)}
       pending={resonanceMutation.isPending}
@@ -512,7 +550,7 @@ export function HomePage() {
           {motionPaused ? <Play aria-hidden="true" size={19} /> : <Pause aria-hidden="true" size={19} />}
         </button>
       } />
-      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={!moneyShown && activeReading?.sections.transit ?`${dailyContextPath("/note/today", context)}#${WHY_TODAY_ID}` : undefined} />
+      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={!moneyShown && !cardAngle && activeReading?.sections.transit ?`${linkPath("/note/today")}#${WHY_TODAY_ID}` : undefined} />
 
       {noteQuery.isError ? (
         <p className="cache-status" role="status">
@@ -559,7 +597,7 @@ export function HomePage() {
               status={dailyExperiment.status}
             />
           ) : null}
-          detailPath={moneyShown ? undefined : dailyContextPath("/note/today", context)}
+          detailPath={moneyShown || cardAngle ? undefined : linkPath("/note/today")}
           decoration={noteDecoration}
           readOnlyToday={readOnlyToday}
           toolbar={quickActions}
@@ -575,7 +613,7 @@ export function HomePage() {
               <p className="home-daily-signal__body">{note.body}</p>
             </div>
             <div className="home-daily-signal__glass uv-glass">
-              <footer className="home-note-footer"><Link to={dailyContextPath("/note/today", context)}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{quickActions}</footer>
+              <footer className="home-note-footer">{cardAngle ? null : <Link to={linkPath("/note/today")}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>}{quickActions}</footer>
             </div>
           </article>
         </section>

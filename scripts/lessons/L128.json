@@ -1,20 +1,20 @@
 {
  "id": "L128",
- "title": "Hoàn cảnh trong chip \"Mình đang…\" không bao giờ rời máy: máy chủ trả cùng một gói biến thể cho mọi người, máy chọn bản theo lựa chọn đang giữ",
- "from": "Nghiệm thu người giả S2 (21.12.2026, mục 9b): 46% người giả thấy Daily \"ai đọc cũng đúng\" vì Daily chọn chữ theo tình huống của ngày, không theo hoàn cảnh người đọc. #706 AC1 và AC3 cấm gửi chip lên máy chủ, nên chọn bản theo chip chỉ được làm trên máy (US-21 AC15)",
+ "title": "Báo cáo 22:00 không còn ba chỗ sai của 21.12: số việc kế hoạch 7 tuần theo tuần và số việc đóng hôm nay do máy đếm (tựa \"Chạy nền tuần N\" tính vào tuần N), LMS chỉ gọi là im khi không file nào đổi trong 2 giờ và nguồn không đọc được thì ghi chưa đo được, bài học hạn đúng hôm nay tính là quá hạn; cảnh báo line đứng chỉ báo khi có file khác bản đã gộp (#1350)",
+ "from": "Anti 22:10 ngày 21.12 qua phiên điều phối: báo cáo 22:00 ghi LMS im từ 09:49 trong khi Codex LMS còn ghi readback tới 21:50, đếm tuần kế hoạch bằng tay từ tựa, bỏ bài học L112 hạn hôm nay; #1350 báo nhánh còn commit chưa gộp dù file đã gộp qua nhánh khác",
  "who": "claude",
  "due": "2026-12-24",
  "status": "open",
  "test": {
-  "file": "apps/api/tests/readings/test_situation_variants.py",
-  "name": "test_no_request_can_carry_a_chip_choice"
+  "file": "scripts/collab-report-facts.test.mjs",
+  "name": "L128: plan weeks are counted by the machine; \"Chạy nền tuần N\" belongs to week N, and today's total is stated"
  },
  "caller": {
-  "file": "apps/api/app/domains/readings/application.py",
-  "contains": "situation_variants_for("
+  "file": "scripts/collab-snapshot.mjs",
+  "contains": "if (plan) snap.plan = read(sources, 'plan'"
  },
  "progress": {
-  "done": "PR dựng gói biến thể (máy chủ, cờ tắt), web chọn bản theo chip trên máy, canary: không route nào nhận giá trị chip, trang Home không gửi, lưu hay ghi log lựa chọn.",
-  "remaining": "Codex duyệt chữ của các bundle sinh viên trước khi gói có nội dung; chị duyệt chữ thông báo chip và lệnh bật cờ; L4 đo lại chỉ số \"ai đọc cũng đúng\" khi cờ bật ở máy thử."
+  "done": "Hàm đếm và test ở scripts/collab-report-facts.mjs, nối vào bản chụp, summarize lấy hạn ≤ hôm nay, line-watch so nội dung file với integration",
+  "remaining": "Tác vụ báo cáo đọc dòng kế hoạch và LMS từ bản chụp và ops-run.sh đặt LA_LANH_LMS_ACTIVITY_DIRS (ngoài repo, phiên điều phối)."
  }
 }

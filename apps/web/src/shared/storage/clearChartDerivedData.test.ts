@@ -19,6 +19,17 @@ describe("chart precision cache withdrawal", () => {
     client.clear();
   });
 
+  it("withdraws the week note with the rest of the chart-derived reads (US-26 AC-W08/AC-W23)", async () => {
+    const client = new QueryClient();
+    const key = ["week-note", "session-a"];
+    client.setQueryData(key, "old week from the earlier birth data");
+    client.setQueryData(["tarot-session", "independent"], "selected cards");
+    await clearChartDerivedData(client);
+    expect(client.getQueryData(key)).toBeUndefined();
+    expect(client.getQueryData(["tarot-session", "independent"])).toBe("selected cards");
+    client.clear();
+  });
+
   it("removes active old text before refreshing and leaves unrelated Tarot intact", async () => {
     const client = new QueryClient();
     const key = ["insight-overview", "western"];

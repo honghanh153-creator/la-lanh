@@ -43,7 +43,7 @@ Một bản tuần được định danh bởi bộ:
 
 ### 3.2 Replay
 
-Cùng bộ định danh ở §3.1 thì ra **đúng cùng nội dung và cùng `factor_ref`**, kể cả sau cache miss hoặc khởi động lại máy chủ. Hai cách đạt được, và #1114 chọn một cách trong plan của nó (không quyết ở đây):
+Cùng bộ định danh ở §3.1 thì ra **đúng cùng nội dung và cùng `factor_ref`**, kể cả sau cache miss hoặc khởi động lại máy chủ. Hai cách đạt được. #1114 đã chọn dựng lại tất định, không lưu bản đọc (quyết định ngày 12.12.2026: [note-tuan-dung-lai-tat-dinh](../decisions/2026-12-12-note-tuan-dung-lai-tat-dinh.md)):
 
 - **Dựng lại tất định** từ bộ định danh (không cần lưu bản đọc), hoặc
 - **Lưu bản đọc** bằng đúng cơ chế snapshot và thời hạn lưu của Note ngày (không dài hơn).
@@ -146,7 +146,7 @@ Nếu một phiên bản (rules/knowledge/content/renderer) được phát hành
 
 - **Mục đích:** hiển thị hướng tuần cho chính chủ. Không dùng cho quảng cáo, xếp hạng, ghép người, hay đo hành vi cá nhân.
 - **Tối thiểu hóa:** không thêm trường nào vào hồ sơ; không lưu "đã đọc những tuần nào". Xoay nội dung chỉ từ `owner_scope` + `week_catalog_version` (seed), không từ lịch sử đã xem. Không thêm dữ liệu cá nhân chỉ để chống lặp: chống lặp giữa các tuần dựa trên lịch tất định (như Daily, US-21 AC05 ghi chú, owner 21.10) chứ không đọc tuần cũ.
-- **Thời hạn lưu:** nếu #1114 chọn lưu bản đọc thì thời hạn bằng hoặc ngắn hơn Note ngày, và qua dọn hết hạn có sẵn. Mặc định đề xuất: không giữ bản sau khi tuần kết thúc quá thời hạn dọn của Note ngày.
+- **Thời hạn lưu:** #1114 chọn dựng lại tất định nên không lưu bản đọc và không có thời hạn lưu mới. Nếu sau này đổi sang lưu bản đọc thì thời hạn bằng hoặc ngắn hơn Note ngày, và qua dọn hết hạn có sẵn. Mặc định đề xuất: không giữ bản sau khi tuần kết thúc quá thời hạn dọn của Note ngày.
 - **Bộ nhớ trên máy:** bản tuần chỉ ở bộ nhớ tạm theo cùng chính sách Daily (không URL, không localStorage riêng cho nội dung nhạy, mã hoá theo cùng cách nếu Daily mã hoá). Hết tuần là không còn hợp lệ để hiện (AC-W14). Kiểm lại khi làm #1115 cơ chế cache Daily chính xác là gì và dùng đúng nó.
 - **Mã hoá, truy cập:** owner-bind ở mọi đọc; mã hoá at rest cùng chuẩn bản đọc hiện có; không route công khai; không link chia sẻ (không có thẻ tuần).
 - **Xoá và rút:** reset hồ sơ, xoá guest, "xoá dữ liệu của tôi" phải xoá bản tuần (nếu có) và bộ nhớ trên máy. Bảng/khoá mới nếu có phải thêm vào danh mục xoá và đối chiếu (erasure journal). Chưa có bảng mới trong hợp đồng này.
@@ -188,7 +188,7 @@ Phụ thuộc có sẵn, không tạo mới: chart snapshot và độ chắc (US
 ## 9. Câu mở, chưa quyết (không tự quyết ở đây)
 
 1. **Đo tỉ lệ mở tab Tuần trên người thật** mà không thêm analytics hay lưu riêng (#1115 AC3 và Plan cấm ép hiện). Trước khi có cách đo được duyệt, mốc 25% chỉ đo được trên **người giả** và phải ghi "chưa xác nhận trên người thật". Cách đo người thật (đếm gộp không định danh? hay không đo?) thuộc quyền owner (R2 loại 4 nếu cần thu mới).
-2. **Lưu bản đọc hay dựng lại tất định** (§3.2): #1114 chọn trong plan, kèm lý do.
+2. ~~Lưu bản đọc hay dựng lại tất định (§3.2)~~ **Đã chốt:** dựng lại tất định, không lưu bản đọc ([quyết định 12.12.2026](../decisions/2026-12-12-note-tuan-dung-lai-tat-dinh.md), #1114).
 3. **Chọn cách xử lý đổi phiên bản giữa tuần** (§6.1).
 4. **Chữ hiển thị** (tên tab, câu insufficient, câu offline): chờ duyệt copy theo quy trình; tài liệu này không chứa chữ đã duyệt.
 5. **Chia sẻ bản tuần**: không có trong Plan, nên ngoài phạm vi. Nếu người giả đòi thì ghi vào hàng chờ để owner xét, không làm sẵn.

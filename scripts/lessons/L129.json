@@ -1,0 +1,20 @@
+{
+ "id": "L129",
+ "title": "Hoàn cảnh trong chip \"Mình đang…\" không bao giờ rời máy: máy chủ trả cùng một gói biến thể cho mọi người, máy chọn bản theo lựa chọn đang giữ",
+ "from": "Nghiệm thu người giả S2 (21.12.2026, mục 9b): 46% người giả thấy Daily \"ai đọc cũng đúng\" vì Daily chọn chữ theo tình huống của ngày, không theo hoàn cảnh người đọc. #706 AC1 và AC3 cấm gửi chip lên máy chủ, nên chọn bản theo chip chỉ được làm trên máy (US-21 AC15)",
+ "who": "claude",
+ "due": "2026-12-24",
+ "status": "open",
+ "test": {
+  "file": "apps/api/tests/readings/test_situation_variants.py",
+  "name": "test_no_request_can_carry_a_chip_choice"
+ },
+ "caller": {
+  "file": "apps/api/app/domains/readings/application.py",
+  "contains": "situation_variants_for("
+ },
+ "progress": {
+  "done": "PR dựng gói biến thể (máy chủ, cờ tắt), web chọn bản theo chip trên máy, canary: không route nào nhận giá trị chip, trang Home không gửi, lưu hay ghi log lựa chọn.",
+  "remaining": "Codex duyệt chữ của các bundle sinh viên trước khi gói có nội dung; chị duyệt chữ thông báo chip và lệnh bật cờ; L4 đo lại chỉ số \"ai đọc cũng đúng\" khi cờ bật ở máy thử."
+ }
+}
