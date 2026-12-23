@@ -98,6 +98,12 @@ class InterpretationFrame:
     scene_key: str = "general"
     action_key: str = "observe"
     daily_meaning: DailyMeaningBrief | None = None
+    # The Roast sentence that goes with a takeaway taken from the copy registry, so a card keeps it
+    # when that sentence is approved, revised or withdrawn later; "" when none was approved yet.
+    takeaway_roast: str | None = None
+    # The direct sentence of that takeaway, stored with it: the Roast voice must still recognise
+    # the card's own takeaway after the registry's direct text is revised or withdrawn.
+    takeaway_direct: str | None = None
     # Set when this frame's wording differs from what the renderer wrote before a wording fix, so
     # the renderer gives it a new revision identity (a stored revision of the old wording must
     # never share a revision key with the new text; Codex r1 on #774).
