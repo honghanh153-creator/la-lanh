@@ -129,6 +129,19 @@ under v4 is reused.
   - To stop all new v3 writes, switch selection off again in a release, or withdraw every
     eligible pair. A partial withdrawal is not a stop.
   - Either way, cards already stored keep both voices and still need the v3 reader.
+  - Since #1299 a deterministic Daily card whose takeaway comes from the copy registry
+    (`takeaway.daily.*`) also stores the Roast sentence that goes with it (`takeaway_roast`, `""`
+    when that sentence was not approved yet), so the card keeps its Roast wording when the sentence
+    is approved, revised or withdrawn later. It stores the direct sentence beside it
+    (`takeaway_direct`), so Roast still finds the card's own takeaway in its thesis after the
+    direct entry is revised or withdrawn. The stored sentence only counts for its own issue (taken
+    from the card's stored blueprint, nothing new is stored), never for every issue. Such a card is `reading-candidate/v4`; a v3 reader
+    cannot open it. A card with the takeaway written in code stays `v1`.
+  - Approving a takeaway starts v4 writes. Until a number of `takeaway.daily.*` is approved,
+    every deterministic card stays v1 (`tests/readings/test_takeaway_roast_replay.py`). The
+    rollback floor moves at the first v4 revision actually stored: record it in the release log;
+    from then on the rollback target must keep a reader with `takeaway_roast` and `takeaway_direct`.
+  - A generated (Luna) card never keeps the field (`rewrite.py` clears it), so v2 stays v2.
   - Evidence: `tests/readings/test_candidate_compat.py`, plus a probe that opened both
     serializations with the real `3d3107a` reader (v1 OK, v2 rejected on `companion`).
 

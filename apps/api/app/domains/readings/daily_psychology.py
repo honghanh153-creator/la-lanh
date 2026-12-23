@@ -6,6 +6,7 @@ from hashlib import sha256
 
 from app.domains.astro.models import TimePrecision, Tradition
 from app.domains.content.copy_approval import approved_bundle_ordinals, approved_texts
+from app.domains.readings import takeaway_variants
 from app.domains.readings.daily_personalization import (
     BODY_DOMAINS,
     CAPACITY_AT_WORK_MEANING,
@@ -54,6 +55,11 @@ from app.domains.readings.models import (
     ReadingPlan,
     ReadingPurpose,
     SemanticArena,
+)
+from app.domains.readings.takeaway_variants import (
+    approved_takeaways,
+    roast_takeaway,
+    served_takeaway,
 )
 
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
@@ -1129,6 +1135,7 @@ def daily_content_fingerprint() -> str:
     }
     registry_pairs = approved_registry_pairs()
     sun_extras = approved_sun_extras()
+    takeaways = approved_takeaways()
     return sha256(
         json.dumps(
             {
@@ -1157,6 +1164,15 @@ def daily_content_fingerprint() -> str:
                 **({"registry_pairs": registry_pairs} if registry_pairs else {}),
                 # And for approved extra Sun angles of a date-only reader (#859).
                 **({"sun_extras": sun_extras} if sun_extras else {}),
+                # And for approved takeaways (#1299): the explanation ends with the served one.
+                **(
+                    {
+                        "takeaways": takeaways,
+                        "takeaway_rotation": takeaway_variants.TAKEAWAY_ROTATION_RULE,
+                    }
+                    if takeaways
+                    else {}
+                ),
             },
             ensure_ascii=False,
             sort_keys=True,
@@ -1517,7 +1533,26 @@ def apply_daily_psychology(
     # Limits (example scene, date-only reading) live in the evidence and the one
     # page disclaimer, never inside the main text.
     core_meaning = f"{personal_meaning} {issue.meaning}"
-    takeaway = issue.takeaway
+    # US-21 AC03 (extension): the takeaway takes turns per appearance, like headline and scene,
+    # so a date-only reader does not read the same explanation every third day.
+    takeaway = (
+        issue.takeaway
+        if variety is None
+        else served_takeaway(
+            variety.seed,
+            issue.key,
+            issue.takeaway,
+            variety.day_index if occurrence is None else occurrence,
+        )
+    )
+    # A takeaway from the registry carries its Roast sentence with it (stored with the card, so
+    # a replay never reads today's registry); "" says the Roast sentence was not approved yet.
+    takeaway_roast = (
+        None
+        if takeaway == issue.takeaway
+        else roast_takeaway(issue.key, issue.takeaway, takeaway) or ""
+    )
+    takeaway_direct = None if takeaway == issue.takeaway else takeaway
     allowed_refs = {
         factor.id
         for factor in plan.factors
@@ -1568,6 +1603,8 @@ def apply_daily_psychology(
         mechanism_key=f"psychology:{issue.key}",
         scene_key=scene_key,
         action_key=action_key,
+        takeaway_roast=takeaway_roast,
+        takeaway_direct=takeaway_direct,
         daily_meaning=DailyMeaningBrief(
             core_meaning=core_meaning,
             reader_takeaway=takeaway,

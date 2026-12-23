@@ -590,6 +590,9 @@ class SemanticBlueprint(BaseModel):
 # cards) has no ``companion_roast`` and forbids extra fields. Rollback floor:
 # luna-rewrite-release-runbook.md.
 COMPANION_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v3"
+# A card that stores the Roast sentence of its takeaway (``takeaway_roast``). v4, not v3: a v3
+# reader forbids the extra field. Rollback floor: luna-rewrite-release-runbook.md.
+TAKEAWAY_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v4"
 
 
 class ReadingCandidate(BaseModel):
@@ -618,6 +621,14 @@ class ReadingCandidate(BaseModel):
     # Money lens (#711): the approved light action stored with the reading the user saw, so a
     # replay never depends on today's registry. Empty on every other candidate.
     money_light: str | None = Field(default=None, max_length=200)
+    # The Roast sentence of the takeaway the card shows, stored with the card so a replay never
+    # depends on today's registry (Codex on #1299). "" means the card was opened while that Roast
+    # sentence was not approved, and says the issue's jab. Empty (None) on every other candidate.
+    takeaway_roast: str | None = Field(default=None, max_length=200)
+    # The direct sentence of that takeaway, stored beside the Roast sentence: the Roast voice finds
+    # the card's own takeaway in its thesis by this text, so revising or withdrawing the direct
+    # registry entry later changes nothing (Codex r5 on #1299). Set exactly when takeaway_roast is.
+    takeaway_direct: str | None = Field(default=None, max_length=200)
 
     @model_serializer(mode="wrap")
     def _omit_empty_companion(self, handler: SerializerFunctionWrapHandler) -> Any:
@@ -627,7 +638,13 @@ class ReadingCandidate(BaseModel):
         # use reading-candidate/v2; see docs/operations/luna-rewrite-release-runbook.md.
         data = handler(self)
         if isinstance(data, dict):
-            for key in ("companion", "companion_roast", "money_light"):
+            for key in (
+                "companion",
+                "companion_roast",
+                "money_light",
+                "takeaway_roast",
+                "takeaway_direct",
+            ):
                 if data.get(key) is None:
                     data.pop(key, None)
         return data
@@ -862,6 +879,13 @@ class ReadingSectionsProjection(BaseModel):
     # The stored roast wording of that line, when the card stored one (#657). Used only to
     # voice the card; never sent over the API.
     companion_roast: str | None = Field(default=None, exclude=True)
+    # The stored Roast sentence of the takeaway ("" = the jab); same use, never sent over the API.
+    takeaway_roast: str | None = Field(default=None, exclude=True)
+    # The direct sentence stored with it; same use, never sent over the API.
+    takeaway_direct: str | None = Field(default=None, exclude=True)
+    # The issue that stored sentence belongs to (from the stored blueprint); the stored sentence
+    # is only looked for in that issue's card, never matched against every issue.
+    takeaway_issue: str | None = Field(default=None, exclude=True)
 
 
 class ReadingEvidenceProjection(BaseModel):
