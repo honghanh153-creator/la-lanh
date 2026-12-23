@@ -4,7 +4,7 @@
  "from": "Issue #1264 (18.12.2026): ops-alert \"tác vụ hẹn giờ bị treo\" mở cho một bước pnpm check chạy lâu nhưng kết thúc với mã 0, kèm câu \"cả cây tiến trình đã được dừng\" không đúng",
  "who": "claude",
  "due": "2026-12-22",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-watchdog.test.mjs",
   "name": "L113 (#1264): a step that ran past the stuck limit and exited 0 is recorded but never alerted"
@@ -14,7 +14,9 @@
   "contains": "if (result.status !== 0) {"
  },
  "progress": {
-  "done": "runGroup chỉ mở ops-alert khi bước quá giờ không thành công; mã 124 nói đã dừng, mã khác nói mã thoát. Mốc \"treo\" vẫn được ghi và đóng. Test đỏ-xanh: bỏ điều kiện thì test báo một alert cho bước mã 0.",
-  "remaining": "Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận."
+  "done": "runGroup chỉ mở ops-alert khi bước quá giờ không thành công; mã 124 nói đã dừng, mã khác nói mã thoát. Mốc \"treo\" vẫn được ghi và đóng. Test đỏ-xanh: bỏ điều kiện thì test báo một alert cho bước mã 0."
+ },
+ "closedBy": {
+  "pr": 1320
  }
 }
