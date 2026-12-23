@@ -2,14 +2,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createShareArtifact, getDailyNote, type DailyNote, type ShareArtifact } from "../../shared/api/client";
+import { createShareArtifact, getContextualReading, getDailyNote, type DailyNote, type ReadingProjection, type ShareArtifact } from "../../shared/api/client";
+import { dailyAngleHandoff, dailyNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
 import { CardPage } from "./CardPage";
 
 vi.mock("../../shared/api/client", async (original) => ({
   ...await original<typeof import("../../shared/api/client")>(),
   getDailyNote: vi.fn(),
+  getContextualReading: vi.fn(),
   createShareArtifact: vi.fn(),
 }));
 // jsdom cannot fetch bundled fonts or rasterize; render with the system-font fallback.
@@ -36,13 +39,15 @@ const artifact: ShareArtifact = {
   },
 };
 
-function renderPage() {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  render(<QueryClientProvider client={client}>
     <MemoryRouter><CardPage /></MemoryRouter>
   </QueryClientProvider>);
 }
 
 describe("CardPage", () => {
+  beforeEach(() => dailyAngleHandoff.clear());
+
   it("offers a retry instead of spinning forever when the current note fails", async () => {
     vi.mocked(getDailyNote).mockRejectedValueOnce(new Error("Note unavailable"));
     renderPage();
@@ -81,5 +86,98 @@ describe("CardPage", () => {
     expect(screen.getByRole("heading", { name: note.title })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Chia sẻ thẻ/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /Tải ảnh PNG/ })).toBeEnabled();
+  });
+  it("keeps the angle chosen on Trang chủ in the Roast wording when sharing, and shows the plain reading for it", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const roastNote = { ...note, title: "Bản giọng Roast" };
+    const plainProjection = {
+      active: { revision_id: "rev-plain-work", mode: "reading", sections: { hook: "Góc việc, bản thường", manifestation: "Một việc nhỏ." } },
+    } as unknown as ReadingProjection;
+    vi.mocked(getDailyNote).mockResolvedValue(note);
+    vi.mocked(getContextualReading).mockResolvedValue(plainProjection);
+    vi.mocked(createShareArtifact).mockResolvedValue(artifact);
+    dailyAngleHandoff.hold(client, { context: "work", note: roastNote, noteIdentity: dailyNoteIdentity(note) as string, vibe: "roast" });
+    renderPage(client);
+    await screen.findByRole("heading", { name: "Góc việc, bản thường" });
+    // The plain reading is asked for, not the Roast one, and nothing goes in the address or the query cache.
+    expect(getContextualReading).toHaveBeenCalledWith("work", expect.any(AbortSignal));
+    await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
+    await screen.findByLabelText("Link chia sẻ");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+    expect(client.getQueryCache().getAll().some((query) => JSON.stringify(query.queryKey).includes("work"))).toBe(false);
+  });
+
+  it("says so and offers a retry when the reading for the held angle cannot be fetched, never sharing another reading", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const plainProjection = {
+      active: { revision_id: "rev-plain-work", mode: "reading", sections: { hook: "Góc việc, bản thường", manifestation: "Một việc nhỏ." } },
+    } as unknown as ReadingProjection;
+    vi.mocked(getDailyNote).mockResolvedValue(note);
+    vi.mocked(getContextualReading).mockRejectedValueOnce(new Error("503")).mockResolvedValue(plainProjection);
+    vi.mocked(createShareArtifact).mockClear();
+    vi.mocked(createShareArtifact).mockResolvedValue(artifact);
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: dailyNoteIdentity(note) as string, vibe: "roast" });
+    renderPage(client);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được note để tạo thẻ.");
+    expect(screen.queryByRole("heading", { name: note.title })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tạo link riêng" })).toBeDisabled();
+    expect(createShareArtifact).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("heading", { name: "Góc việc, bản thường" });
+    await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
+    await screen.findByLabelText("Link chia sẻ");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+  });
+
+  it("keeps the held angle while yesterday's note from the cache is still being checked", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = { ...note, id: "00000000-0000-4000-8000-000000000099", note_date: "2026-10-09", title: "Note hôm qua" };
+    client.setQueryData(dailyContextQueryKey("auto"), yesterday, { updatedAt: 0 });
+    const plainProjection = {
+      active: { revision_id: "rev-plain-work", mode: "reading", sections: { hook: "Góc việc, bản thường", manifestation: "Một việc nhỏ." } },
+    } as unknown as ReadingProjection;
+    let release: (value: DailyNote) => void = () => undefined;
+    vi.mocked(getDailyNote).mockImplementation(() => new Promise<DailyNote>((resolve) => { release = resolve; }));
+    vi.mocked(getContextualReading).mockResolvedValue(plainProjection);
+    vi.mocked(createShareArtifact).mockClear();
+    vi.mocked(createShareArtifact).mockResolvedValue(artifact);
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: dailyNoteIdentity(note) as string, vibe: "roast" });
+    renderPage(client);
+    // While the old note is being checked the card shows nothing to share yet, and the angle is not forgotten.
+    expect(screen.getByRole("button", { name: "Tạo link riêng" })).toBeDisabled();
+    expect(screen.queryByText("Note hôm qua")).toBeNull();
+    release(note);
+    await screen.findByRole("heading", { name: "Góc việc, bản thường" });
+    await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
+    await screen.findByLabelText("Link chia sẻ");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+  });
+  it("keeps the held angle when the check of yesterday's cached note fails, says so, and shares nothing until the retry works", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = { ...note, id: "00000000-0000-4000-8000-000000000099", note_date: "2026-10-09", title: "Note hôm qua" };
+    client.setQueryData(dailyContextQueryKey("auto"), yesterday, { updatedAt: 0 });
+    const plainProjection = {
+      active: { revision_id: "rev-plain-work", mode: "reading", sections: { hook: "Góc việc, bản thường", manifestation: "Một việc nhỏ." } },
+    } as unknown as ReadingProjection;
+    vi.mocked(getDailyNote).mockReset();
+    vi.mocked(getDailyNote).mockRejectedValueOnce(new Error("503")).mockResolvedValue(note);
+    vi.mocked(getContextualReading).mockResolvedValue(plainProjection);
+    vi.mocked(createShareArtifact).mockClear();
+    vi.mocked(createShareArtifact).mockResolvedValue(artifact);
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: dailyNoteIdentity(note) as string, vibe: "roast" });
+    renderPage(client);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được note để tạo thẻ.");
+    expect(screen.queryByText("Note hôm qua")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tạo link riêng" })).toBeDisabled();
+    expect(dailyAngleHandoff.holds()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("heading", { name: "Góc việc, bản thường" });
+    await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
+    await screen.findByLabelText("Link chia sẻ");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
   });
 });

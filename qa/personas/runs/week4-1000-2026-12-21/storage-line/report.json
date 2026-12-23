@@ -1,0 +1,41 @@
+{
+ "n": 100,
+ "line": "Hồ sơ của bạn lưu trên Lá Lành và chỉ mở được trên trình duyệt này. Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ. Không dùng 30 ngày, hồ sơ tự xoá. Bạn cũng tự xoá được trong Mình.",
+ "counts": {
+  "less_worry": 16,
+  "more_worry": 12,
+  "same": 72
+ },
+ "pct": {
+  "less_worry": 16.0,
+  "more_worry": 12.0,
+  "same": 72.0
+ },
+ "privacy_before": 1,
+ "privacy_after": 0,
+ "understood_before": 2.85,
+ "understood_after": 2.88,
+ "effects_without_valid_quote": 0,
+ "checks": {
+  "a_privacy_flag_after": true,
+  "b_more_worry": false,
+  "c_less_worry": false,
+  "d_understood_not_down": true
+ },
+ "verdict": "có thể gây hại",
+ "more_worry_quotes": [
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "chỉ mở được trên trình duyệt này",
+  "Không dùng 30 ngày, hồ sơ tự xoá.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "chỉ mở được trên trình duyệt này",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ.",
+  "Đổi máy hoặc xoá dữ liệu trình duyệt là mất hồ sơ."
+ ]
+}
