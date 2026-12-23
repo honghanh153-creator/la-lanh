@@ -134,7 +134,8 @@ under v4 is reused.
     when that sentence was not approved yet), so the card keeps its Roast wording when the sentence
     is approved, revised or withdrawn later. It stores the direct sentence beside it
     (`takeaway_direct`), so Roast still finds the card's own takeaway in its thesis after the
-    direct entry is revised or withdrawn. Such a card is `reading-candidate/v4`; a v3 reader
+    direct entry is revised or withdrawn. The stored sentence only counts for its own issue (taken
+    from the card's stored blueprint, nothing new is stored), never for every issue. Such a card is `reading-candidate/v4`; a v3 reader
     cannot open it. A card with the takeaway written in code stays `v1`.
   - Approving a takeaway starts v4 writes. Until a number of `takeaway.daily.*` is approved,
     every deterministic card stays v1 (`tests/readings/test_takeaway_roast_replay.py`). The

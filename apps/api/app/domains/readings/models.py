@@ -883,6 +883,9 @@ class ReadingSectionsProjection(BaseModel):
     takeaway_roast: str | None = Field(default=None, exclude=True)
     # The direct sentence stored with it; same use, never sent over the API.
     takeaway_direct: str | None = Field(default=None, exclude=True)
+    # The issue that stored sentence belongs to (from the stored blueprint); the stored sentence
+    # is only looked for in that issue's card, never matched against every issue.
+    takeaway_issue: str | None = Field(default=None, exclude=True)
 
 
 class ReadingEvidenceProjection(BaseModel):

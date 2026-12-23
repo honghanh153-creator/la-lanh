@@ -1282,6 +1282,16 @@ def _requires_forced_copy_repair(
     return any(fragment in folded for fragment in BANNED_CORE_FRAGMENTS)
 
 
+def _takeaway_issue(candidate: ReadingCandidate) -> str | None:
+    """The Daily issue of a card that stored its takeaway sentence; the Roast voice scopes the
+    stored sentence to it (Codex r6 on #1299)."""
+
+    if candidate.takeaway_direct is None or candidate.semantic_blueprint is None:
+        return None
+    key = candidate.semantic_blueprint.mechanism_key
+    return key.removeprefix("psychology:") if key.startswith("psychology:") else None
+
+
 def _companion_line(candidate: ReadingCandidate, purpose: ReadingPurpose) -> str | None:
     """Lá's line for a Daily card: Luna's line when generated, else the authored one."""
 
@@ -1350,6 +1360,9 @@ def _content_projection(
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             else None,
             takeaway_direct=candidate.takeaway_direct
+            if projection.purpose is ReadingPurpose.DAILY_NOTE
+            else None,
+            takeaway_issue=_takeaway_issue(candidate)
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             else None,
         ),

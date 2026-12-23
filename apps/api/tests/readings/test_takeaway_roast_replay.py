@@ -18,6 +18,7 @@ from pydantic import ValidationError
 
 from app.domains.content import copy_approval
 from app.domains.content.copy_approval import approved_copy, copy_digest, parse_registry
+from app.domains.readings.application import _takeaway_issue
 from app.domains.readings.daily_psychology import DAILY_ISSUES, apply_daily_psychology
 from app.domains.readings.knowledge import full_frame
 from app.domains.readings.models import (
@@ -33,7 +34,11 @@ from app.domains.readings.takeaway_variants import (
     roast_takeaway_id,
     takeaway_id,
 )
-from app.domains.readings.voice import ReadingVoice, apply_content_voice
+from app.domains.readings.voice import (
+    ROAST_ISSUES,
+    ReadingVoice,
+    apply_content_voice,
+)
 from tests.readings.test_candidate_compat import LegacyReadingCandidate
 from tests.readings.test_daily_rotation import START, _date_only_plan, _variety
 from tests.readings.test_voice import _content, _sections_for
@@ -140,7 +145,11 @@ def _opened_card(roast: str | None, *, store_direct: bool = True) -> ReadingCont
         type(sections)(sections.hook, thesis, sections.manifestation, sections.micro_action),
         purpose=ReadingPurpose.DAILY_NOTE,
     )
-    stored = {"takeaway_roast": roast, "takeaway_direct": direct if store_direct else None}
+    stored = {
+        "takeaway_roast": roast,
+        "takeaway_direct": direct if store_direct else None,
+        "takeaway_issue": ISSUE if store_direct else None,
+    }
     return content.model_copy(update={"sections": content.sections.model_copy(update=stored)})
 
 
@@ -221,6 +230,64 @@ def test_a_stored_jab_survives_a_direct_entry_change_too(monkeypatch: pytest.Mon
     assert _roast_thesis(card) == before
 
 
+BUNDLE_ISSUE = "comparison-loop"  # not the first issue of the catalog: a wrong match shows
+
+
+def _bundle_card(roast: str | None) -> ReadingContentProjection:
+    """A bundle Daily card (headline and action are bundle copy, which Roast has no mapping for)
+    of a later issue, opened with takeaway number 2 and storing it with its issue (r6)."""
+
+    issue = next(item for item in DAILY_ISSUES if item.key == BUNDLE_ISSUE)
+    base = _sections_for(BUNDLE_ISSUE, arena=ARENA)
+    direct = approved_copy(takeaway_id(BUNDLE_ISSUE, NUMBER))
+    headline = approved_copy("daily.bundle.comparison-loop.02.headline")
+    action = approved_copy("daily.bundle.comparison-loop.02.action")
+    assert direct and headline and action
+    sections = type(base)(
+        headline,
+        base.thesis.removesuffix(issue.takeaway) + direct,
+        base.manifestation,
+        action,
+    )
+    content = _content(sections, purpose=ReadingPurpose.DAILY_NOTE)
+    stored = {
+        "takeaway_roast": roast,
+        "takeaway_direct": direct,
+        "takeaway_issue": BUNDLE_ISSUE,
+    }
+    return content.model_copy(update={"sections": content.sections.model_copy(update=stored)})
+
+
+@pytest.mark.parametrize("roast_status", ["pending", "approved"])
+def test_a_stored_sentence_is_only_read_for_its_own_issue(
+    monkeypatch: pytest.MonkeyPatch, roast_status: str
+) -> None:
+    """Codex r6: a bundle card of a later issue, whose headline and action Roast cannot map, finds
+    its issue by the stored sentence. It must not be matched against every issue, which made
+    missing-context (the first issue) win and said its jab for any card."""
+
+    _registry(monkeypatch, roast=roast_status)
+    stored_roast = approved_copy(roast_takeaway_id(BUNDLE_ISSUE, NUMBER)) or ""
+    thesis = _roast_thesis(_bundle_card(stored_roast))
+    other_jabs = [voice.jab for key, voice in ROAST_ISSUES.items() if key != BUNDLE_ISSUE] + [
+        voice.gentle_jab for key, voice in ROAST_ISSUES.items() if key != BUNDLE_ISSUE
+    ]
+    assert not any(thesis.startswith(jab) for jab in other_jabs)
+    expected = stored_roast or ROAST_ISSUES[BUNDLE_ISSUE].jab
+    assert thesis.startswith(expected)
+
+
+def test_a_stored_sentence_without_its_issue_is_not_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail closed: the sentence alone (no issue stored with it) never picks an issue."""
+
+    _registry(monkeypatch)
+    card = _bundle_card("")
+    sections = card.sections.model_copy(update={"takeaway_issue": None})
+    stripped = card.model_copy(update={"sections": sections})
+    first_jab = ROAST_ISSUES[DAILY_ISSUES[0].key].jab
+    assert not _roast_thesis(stripped).startswith(first_jab)
+
+
 def test_a_card_that_stored_nothing_still_reads_the_registry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -262,6 +329,11 @@ def test_the_candidate_stores_the_sentence_and_only_then_is_v4(
         assert stored["takeaway_roast"] == candidate.takeaway_roast
         assert stored["takeaway_direct"] == candidate.takeaway_direct
         assert candidate.takeaway_direct and candidate.thesis.endswith(candidate.takeaway_direct)
+        # the issue the stored sentence belongs to is the one of the stored blueprint
+        assert candidate.semantic_blueprint is not None
+        issue = _takeaway_issue(candidate)
+        assert issue in {item.key for item in DAILY_ISSUES}
+        assert candidate.semantic_blueprint.mechanism_key == f"psychology:{issue}"
         assert ReadingCandidate.model_validate(stored) == candidate
         with pytest.raises(ValidationError):  # the documented rollback floor
             LegacyReadingCandidate.model_validate(stored)
