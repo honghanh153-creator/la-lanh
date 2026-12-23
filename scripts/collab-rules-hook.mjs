@@ -18,12 +18,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseRules, rulesVersion, sheetRel } from './collab-rules.mjs';
+import { coreRel, coreSection, parseCore, parseRules, rulesVersion, sheetRel } from './collab-rules.mjs';
 import { stateDir } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
 export const rulesDir = (home = stateDir) => join(home, 'rules');
 export const sheetFile = (home = stateDir) => process.env.LA_LANH_RULES_SHEET || join(home, 'ops', sheetRel);
+// Workflow v3 (owner 21.12.2026): the core K1… in AGENTS.md of the same ops clone.
+export const coreFile = (home = stateDir) => process.env.LA_LANH_RULES_CORE || join(home, 'ops', coreRel);
 export const hookScript = (home = stateDir) => join(home, 'ops', 'scripts', 'collab-rules-hook.mjs');
 export const decisionsFile = '/Users/phamhanh/Documents/New project/la-lanh/docs/reviews/viec-cho-chi-duyet.md';
 
@@ -52,11 +54,15 @@ function log(home, file, entry) {
 function readSheetText(home) {
   try { return readFileSync(sheetFile(home), 'utf8'); } catch { return null; }
 }
+// The core section, or null when AGENTS.md is missing or has no markers (then the sheet goes as before).
+function readCore(home) {
+  try { return coreSection(readFileSync(coreFile(home), 'utf8')); } catch { return null; }
+}
 
 // Ids whose row text differs between two sheet versions (added, removed or edited rows).
 export function changedIds(oldText, newText) {
   if (!oldText) return [];
-  const rows = t => new Map(parseRules(t).rows.map(r => [r.id, r.line]));
+  const rows = t => new Map([...parseRules(t).rows, ...parseCore(t).rows].map(r => [r.id, r.line]));
   const a = rows(oldText);
   const b = rows(newText);
   return [...new Set([...a.keys(), ...b.keys()])].filter(id => a.get(id) !== b.get(id));
@@ -73,8 +79,13 @@ export function changedIds(oldText, newText) {
 //   read the file when their work touches the owner, merge or release).
 // UserPromptSubmit and PostToolUse on an unchanged version stay silent. PostToolUse reaches a long
 // turn that gets no new prompt (Codex r1 on the plan).
-export const pointer = (version, changed = []) =>
-  `Luật owner bản ${version}${changed.length ? ` (vừa đổi: ${changed.join(', ')})` : ''}: ${sheetRel} (R1–R17). Đọc file trước khi cần owner (R3), merge hoặc phát hành.`;
+export const pointer = (version, changed = [], core = false) =>
+  core
+    ? `Luật owner bản ${version}${changed.length ? ` (vừa đổi: ${changed.join(', ')})` : ''}: lõi K1–K12 trong ${coreRel}, chi tiết ${sheetRel} (R1–R17). Đọc lõi trước khi làm; đọc tờ R trước khi cần owner, merge hoặc phát hành.`
+    : `Luật owner bản ${version}${changed.length ? ` (vừa đổi: ${changed.join(', ')})` : ''}: ${sheetRel} (R1–R17). Đọc file trước khi cần owner (R3), merge hoặc phát hành.`;
+// What goes in full when the core exists: the core and one line to the sheet (about 2,000 characters
+// instead of about 9,000). The version covers both files, so a change to either reaches every session.
+export const coreBody = core => `${core}\n\nChi tiết, số máy và lịch sử: ${sheetRel} (R1–R17). Khi lõi và tờ R khác nhau, lõi đúng (owner 21.12.2026).`;
 
 export function reload(input, { home = stateDir, now = () => new Date() } = {}) {
   const session = safeId(input.session_id);
@@ -83,7 +94,9 @@ export function reload(input, { home = stateDir, now = () => new Date() } = {}) 
   const agent = input.agent_id == null ? null : safeId(input.agent_id);
   const context = session && (input.agent_id == null || agent) ? (agent ? `${session}.agent-${agent}` : session) : null;
   const event = input.hook_event_name;
-  const text = readSheetText(home);
+  const sheet = readSheetText(home);
+  const core = sheet === null ? null : readCore(home);
+  const text = sheet === null ? null : core ? `${core}\n\n${sheet}` : sheet;
   if (text === null) {
     log(home, 'deliveries.jsonl', { at: now().toISOString(), session, ...(agent ? { agent } : {}), event, version: null, error: 'sheet unreadable' });
     return `Luật owner đang hiệu lực: không đọc được ${sheetFile(home)}. Đọc docs/operations/luat-dang-hieu-luc.md trên origin/collab/integration trước khi làm tiếp.`;
@@ -110,11 +123,13 @@ export function reload(input, { home = stateDir, now = () => new Date() } = {}) 
   const why = seen && seen !== version ? 'changed' : event === 'SessionStart' ? 'start' : 'first';
   const kind = agent || sameVersionResume ? 'pointer' : 'full';
   log(home, 'deliveries.jsonl', { at: now().toISOString(), session, ...(agent ? { agent } : {}), event, version, previous: seen, why, kind, changed });
-  if (kind === 'pointer') return pointer(version, why === 'changed' ? changed : []);
-  const body = fitContext(text);
+  if (kind === 'pointer') return pointer(version, why === 'changed' ? changed : [], Boolean(core));
+  const body = core ? coreBody(core) : fitContext(text);
   const head = why === 'changed'
     ? `Luật owner vừa đổi (bản ${seen} → ${version}${changed.length ? `; dòng đổi: ${changed.join(', ')}` : ''}). Áp dụng bản dưới đây từ bây giờ, kể cả cho việc đang làm.`
-    : `Luật owner đang hiệu lực (bản ${version}). Đọc trước khi làm; trước khi cần owner, xem R3.`;
+    : core
+      ? `Luật owner đang hiệu lực (bản ${version}): 12 câu lõi. Đọc trước khi làm; trước khi cần owner, xem K9.`
+      : `Luật owner đang hiệu lực (bản ${version}). Đọc trước khi làm; trước khi cần owner, xem R3.`;
   return `${head}\n\n${body}`;
 }
 
