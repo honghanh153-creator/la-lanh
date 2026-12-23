@@ -1,0 +1,20 @@
+{
+ "id": "L129",
+ "title": "Một PR ở claude-fix quá 60 phút mà head không có commit mới và không có claim còn hạn thì hàng đợi của tick đánh dấu takeover: true kèm stalledSince và lý do đọc được, dù chủ line còn mở hay tin đánh thức chưa xác nhận; có claim còn hạn, dưới 60 phút, commit mới, hoặc đọc claim lỗi thì không đánh dấu",
+ "from": "Chủ dự án 23.12.2026 qua phiên điều phối: sáng 23.12 #1339 (Author check FAIL từ 07:23), #1370 (REQUEST_CHANGES từ 08:41) và #1299 (REQUEST_CHANGES từ 10:03) nằm ở claude-fix 1,5 đến 4 giờ không claim, không commit; autopilot bỏ qua vì chủ line còn sống; làn kế hoạch 7 tuần khóa 4/3, hàng review 5/3",
+ "who": "claude",
+ "due": "2026-12-26",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "L129: a claude-fix PR whose REQUEST_CHANGES is 61 minutes old, with no claim and no new commit, is marked takeover"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "...takeoverOf({ head: t.head"
+ },
+ "progress": {
+  "done": "scripts/collab-fix-stall.mjs (đồng hồ theo bằng chứng trên GitHub hoặc lần đầu tick thấy head đó, đặt lại khi head đổi, fail-closed) nối vào claude-queue.json; luật ghi trong docs/operations/collab-auto-loop-plan.md",
+  "remaining": "Lời nhắc của tác vụ hẹn giờ la-lanh-autopilot nằm ngoài repo: cần thêm dòng nhận claude-fix có takeover:true dù chủ line còn mở (phiên điều phối)."
+ }
+}

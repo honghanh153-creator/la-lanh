@@ -8,7 +8,8 @@ import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, pl
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
-import { claimReads, claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
+import { claimReads, claimsByPr, mayTouch, pruneClaims, readClaims } from './collab-pr-claim.mjs';
+import { evidenceAt, takeoverOf, trackStalls } from './collab-fix-stall.mjs';
 import { plannedWork, workRef } from './collab-work.mjs';
 import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees } from './collab-preflight.mjs';
 import { syncStatusLabels } from './collab-labels.mjs';
@@ -831,10 +832,18 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // coordinator epoch is checked at every boundary, so a tick that lost its lease changes nothing.
         try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null, late: late(), epoch, ...(fence.lease ? { lease: fence.lease } : {}) }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
       }
+      // L129 (23.12.2026): a claude-fix item that waited over an hour with no new commit and no live claim is marked
+      // `takeover: true` for whoever reads the queue (collab-fix-stall.mjs). The tracker keeps when each head started waiting.
+      const stallsNow = trackStalls({ prev: readJson(join(stateDir, 'fix-stall.json'), {}), nowMs: nowMs(),
+        items: fixes.claude.map(t => ({ number: t.number, head: t.head, evidence: evidenceAt(left.find(p => p.number === t.number), t) })) });
+      write(join(stateDir, 'fix-stall.json'), () => stallsNow, {});
+      const claimsRead = readClaims();
+      const marked = fixes.claude.map(t => ({ ...t, ...takeoverOf({ head: t.head, since: stallsNow[t.number]?.since, claim: claimsRead.ok ? claimsRead.claims[t.number] ?? null : null, claimsRead: claimsRead.ok, nowMs: nowMs() }) }));
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
-        at: new Date().toISOString(), plan: plan.state, area, items: fixes.claude.filter(t => mayTouch(t.number, autopilotSession).ok),
+        at: new Date().toISOString(), plan: plan.state, area, items: marked.filter(t => mayTouch(t.number, autopilotSession).ok),
+        takeover: marked.filter(t => t.takeover && mayTouch(t.number, autopilotSession).ok).map(t => t.number),
         // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
         // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
         writers: {

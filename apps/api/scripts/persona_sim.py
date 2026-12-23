@@ -31,6 +31,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from scripts import persona_preflight
+
 ROOT = Path(__file__).resolve().parents[3]
 PERSONAS = ROOT / "qa" / "personas" / "personas-100.json"
 WEB_CATALOG = ROOT / "apps" / "web" / "src" / "shared" / "ui" / "la" / "laCatalog.generated.ts"
@@ -447,6 +449,7 @@ def main() -> None:
     personas = json.loads(Path(args.personas).read_text(encoding="utf-8"))["personas"]
     if args.only:
         personas = [p for p in personas if p["id"] in set(args.only)]
+    persona_preflight.require(personas)
     batches = [personas[i :: args.workers] for i in range(args.workers)]
     started = time.monotonic()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
@@ -471,6 +474,7 @@ def main() -> None:
         json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
     print(json.dumps(meta, ensure_ascii=False))
+    persona_preflight.require(personas, results)  # after the files: a bad run stays readable
 
 
 if __name__ == "__main__":

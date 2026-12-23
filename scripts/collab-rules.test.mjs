@@ -2,7 +2,7 @@ import './collab-test-home.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { codeFacts, coreMaxChars, coreProblems, corePath, parseCore, parseRules, problems, readSheet, rulesVersion, sheetPath } from './collab-rules.mjs';
+import { codeFacts, coreMaxChars, coreProblems, corePath, effectiveRulesText, parseCore, parseRules, problems, readSheet, rulesVersion, sheetPath } from './collab-rules.mjs';
 
 const real = readFileSync(sheetPath(), 'utf8');
 const setFact = (text, key, value) => text.replace(/```json rules-facts\n([\s\S]*?)\n```/, (all, body) => {
@@ -102,4 +102,12 @@ test('core rules: a missing section, an id out of order, a pointer to a gone R r
   assert.match(coreProblems(agents.replace('| R14 |', '| ghi chú |'), real).join('\n'), /không phải Id của tờ R/);
   const long = agents.replace('| K12 | ', `| K12 | ${'dài '.repeat(400)}`);
   assert.match(coreProblems(long, real).join('\n'), /luật lõi dài \d+ ký tự/);
+});
+
+test('#1380: the reported version is the delivered one (core + sheet) when the core exists', () => {
+  const s = readSheet();
+  assert.notEqual(s.effectiveVersion, s.version);
+  assert.equal(effectiveRulesText(null, 'x'), 'x');
+  assert.equal(effectiveRulesText('c', 'x'), 'c\n\nx');
+  assert.equal(effectiveRulesText('c', null), null);
 });

@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { OnboardingMotionContext } from "../../shared/ui/onboardingMotion";
+import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
 import { lensBridge } from "./lensCards/lensBridge";
 
 import {
@@ -426,8 +427,10 @@ describe("HomePage rich reading", () => {
     await waitFor(() => expect(getContextualReading).toHaveBeenCalledWith("work"));
     expect(await screen.findByRole("heading", { name: workReading.sections.hook })).toBeInTheDocument();
     expect(screen.getByText(workReading.sections.manifestation)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Đọc đầy đủ/ })).toHaveAttribute("href", "/note/today?context=work");
-    expect(screen.getByRole("link", { name: "Chia sẻ note" })).toHaveAttribute("href", "/card?context=work");
+    // The angle never goes into an address (US-03 AC23, #1367): the next pages get it from memory.
+    expect(screen.getByRole("link", { name: /Đọc đầy đủ/ })).toHaveAttribute("href", "/note/today");
+    expect(screen.getByRole("link", { name: "Chia sẻ note" })).toHaveAttribute("href", "/card");
+    expect(document.querySelectorAll('a[href*="context="]')).toHaveLength(0);
     expect(localStorage.getItem("la-lanh-signal-context-v1")).toBeNull();
     expect(screen.queryByText("Vì sao dành cho bạn?")).not.toBeInTheDocument();
   });
@@ -546,11 +549,33 @@ describe("HomePage rich reading", () => {
 
     // The real handler ran: no address in the page carries the angle, and no query holds it.
     expect(hrefs().filter((href) => /context=|relationships/.test(href))).toEqual([]);
-    expect(hrefs()).not.toContain("/note/today");
+    expect(hrefs()).toContain("/note/today");
     const keys = client.getQueryCache().getAll().map((query) => JSON.stringify(query.queryKey));
     expect(keys.filter((key) => /relationships|daily-note-context/.test(key))).toEqual([]);
     expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data)))
       .not.toContain("khoảng lặng trước câu trả lời");
+  });
+
+  it("hands the angle to the note and card pages through memory, and drops it when the chart data goes (#1367)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(vibe)));
+    vi.mocked(getContextualReading).mockResolvedValue(projection({ ...vibe, revision_id: "00000000-0000-4000-8000-000000000013", sections: { ...vibe.sections, hook: "Góc việc." } }));
+    const { client } = renderPage();
+    const identity = `${baseNoteId}:2026-09-07`;
+    await user.click(await screen.findByRole("button", { name: "Góc đang đọc Lá chọn" }));
+    await user.click(screen.getByRole("button", { name: "Việc cần chốt" }));
+    await screen.findByRole("heading", { name: "Góc việc." });
+
+    expect(dailyAngleHandoff.read(client, identity, "direct")).toMatchObject({ context: "work", note: { reading_projection: { active: { sections: { hook: "Góc việc." } } } } });
+    expect(client.getQueryData(["daily-note-context", "work"])).toBeUndefined();
+    const stored = JSON.stringify([...Object.entries(localStorage), ...Object.entries(sessionStorage)]);
+    expect(stored).not.toContain("Góc việc.");
+    expect(stored).not.toMatch(/context|"work"/);
+
+    await user.click(screen.getByRole("button", { name: /Góc đang đọc/ }));
+    await user.click(screen.getByRole("button", { name: /Để Lá chọn/ }));
+    await screen.findByRole("heading", { name: vibe.sections.hook });
+    expect(dailyAngleHandoff.read(client, identity, "direct")).toBeNull();
   });
 
   it("forgets the card angle when the note changes while Home stays mounted (US-30 AC-LC-08)", async () => {
