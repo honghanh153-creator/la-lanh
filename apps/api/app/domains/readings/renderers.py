@@ -441,6 +441,7 @@ class DeterministicVietnameseRenderer:
             companion=extra.direct if extra else None,
             companion_roast=extra.roast if extra else None,
             takeaway_roast=frame.takeaway_roast if frame.daily_meaning is not None else None,
+            takeaway_direct=frame.takeaway_direct if frame.daily_meaning is not None else None,
             renderer_version=renderer_version,
             plan_hash=plan.plan_hash,
             hook=hook,

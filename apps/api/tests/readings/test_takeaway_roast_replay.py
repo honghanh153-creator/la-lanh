@@ -49,6 +49,7 @@ def _registry(
     direct: str = "approved",
     roast: str = "approved",
     edit_roast: Callable[[str], str] = lambda text: text,
+    edit_direct: Callable[[str], str] = lambda text: text,
 ) -> None:
     """The checked-in registry with both takeaway families forced to a status, in memory only."""
 
@@ -65,6 +66,8 @@ def _registry(
             continue
         if entry["id"].startswith(ROAST_TAKEAWAY_PREFIX):
             entry["text"] = edit_roast(entry["text"])
+        else:
+            entry["text"] = edit_direct(entry["text"])
         if family == "approved":
             entry.update(
                 status="approved",
@@ -81,13 +84,16 @@ def _registry(
 
 
 def _frames(days: int = 60) -> list[tuple[str, str | None]]:
-    """(issue key, stored Roast sentence) of the frame served on each of ``days`` days."""
+    """(issue key, stored Roast sentence) of the frame served on each of ``days`` days.
+
+    The direct sentence is stored with the Roast one, and with nothing else."""
 
     found: list[tuple[str, str | None]] = []
     for owner in (UUID(int=1), UUID(int=2)):
         for offset in range(days):
             plan = _date_only_plan(_variety(owner, START + timedelta(days=offset)))
             frame = apply_daily_psychology(plan, full_frame(plan))
+            assert (frame.takeaway_roast is None) == (frame.takeaway_direct is None)
             found.append((frame.mechanism_key.removeprefix("psychology:"), frame.takeaway_roast))
     return found
 
@@ -120,8 +126,10 @@ def test_only_registry_takeaways_store_anything(monkeypatch: pytest.MonkeyPatch)
     assert {roast for _, roast in _frames()} == {None}
 
 
-def _opened_card(roast: str | None) -> ReadingContentProjection:
-    """A Daily card opened with takeaway number 2 of the issue, as stored."""
+def _opened_card(roast: str | None, *, store_direct: bool = True) -> ReadingContentProjection:
+    """A Daily card opened with takeaway number 2 of the issue, as stored.
+
+    A card with a stored Roast sentence stores the direct sentence beside it."""
 
     issue = next(item for item in DAILY_ISSUES if item.key == ISSUE)
     sections = _sections_for(ISSUE, arena=ARENA)
@@ -132,9 +140,8 @@ def _opened_card(roast: str | None) -> ReadingContentProjection:
         type(sections)(sections.hook, thesis, sections.manifestation, sections.micro_action),
         purpose=ReadingPurpose.DAILY_NOTE,
     )
-    return content.model_copy(
-        update={"sections": content.sections.model_copy(update={"takeaway_roast": roast})}
-    )
+    stored = {"takeaway_roast": roast, "takeaway_direct": direct if store_direct else None}
+    return content.model_copy(update={"sections": content.sections.model_copy(update=stored)})
 
 
 def _roast_thesis(content: ReadingContentProjection) -> str:
@@ -171,6 +178,49 @@ def test_an_opened_card_keeps_its_roast_sentence_when_the_registry_changes(
         assert _roast_thesis(card) == before
 
 
+@pytest.mark.parametrize("change", ["revise", "withdraw", "revise-both", "withdraw-both"])
+def test_an_opened_card_keeps_its_roast_when_the_direct_entry_changes(
+    monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """Codex r5: the stored Roast sentence replays whatever happens to the direct registry entry.
+
+    The card's thesis ends with the direct sentence it was opened with; once the registry no
+    longer lists that text, the Roast voice must still find it (the card stores it) instead of
+    falling back to the direct wording."""
+
+    _registry(monkeypatch)
+    sentence = approved_copy(roast_takeaway_id(ISSUE, NUMBER))
+    assert sentence
+    card = _opened_card(sentence)
+    before = _roast_thesis(card)
+    assert before.startswith(sentence)
+
+    if change == "revise":
+        _registry(monkeypatch, edit_direct=lambda text: f"{text} Chỉnh lại.")
+    elif change == "withdraw":
+        _registry(monkeypatch, direct="pending")
+    elif change == "revise-both":
+        _registry(
+            monkeypatch,
+            edit_direct=lambda text: f"{text} Chỉnh lại.",
+            edit_roast=lambda text: f"{text} Chỉnh lại.",
+        )
+    else:
+        _registry(monkeypatch, direct="pending", roast="pending")
+    assert approved_copy(takeaway_id(ISSUE, NUMBER)) != card.sections.takeaway_direct
+    assert _roast_thesis(card) == before
+
+
+def test_a_stored_jab_survives_a_direct_entry_change_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A card opened while its Roast sentence was pending (stored "") keeps saying the jab."""
+
+    _registry(monkeypatch, roast="pending")
+    card = _opened_card("")
+    before = _roast_thesis(card)
+    _registry(monkeypatch, direct="pending", roast="approved")
+    assert _roast_thesis(card) == before
+
+
 def test_a_card_that_stored_nothing_still_reads_the_registry(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -204,11 +254,14 @@ def test_the_candidate_stores_the_sentence_and_only_then_is_v4(
     for candidate in plain:
         assert candidate.schema_version == "reading-candidate/v1"
         assert "takeaway_roast" not in candidate.model_dump(mode="json")
+        assert "takeaway_direct" not in candidate.model_dump(mode="json")
         LegacyReadingCandidate.model_validate(candidate.model_dump(mode="json"))
     for candidate in pinned:
         assert candidate.schema_version == "reading-candidate/v4"
         stored = candidate.model_dump(mode="json")
         assert stored["takeaway_roast"] == candidate.takeaway_roast
+        assert stored["takeaway_direct"] == candidate.takeaway_direct
+        assert candidate.takeaway_direct and candidate.thesis.endswith(candidate.takeaway_direct)
         assert ReadingCandidate.model_validate(stored) == candidate
         with pytest.raises(ValidationError):  # the documented rollback floor
             LegacyReadingCandidate.model_validate(stored)

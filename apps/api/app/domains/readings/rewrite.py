@@ -374,6 +374,7 @@ class DailyRewriteProjector(RewriteProjector):
                 # A generated card is never voiced in Roast, so it keeps no Roast takeaway; a v2
                 # candidate must not carry the v4 field (rollback floor in the runbook).
                 "takeaway_roast": None,
+                "takeaway_direct": None,
                 # Carrying Lá's line makes this a v2 candidate (rollback floor in the runbook).
                 "schema_version": GENERATED_COMPANION_SCHEMA_VERSION,
             }

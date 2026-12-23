@@ -664,34 +664,51 @@ class DailySections:
     micro_action: str
 
 
-def _thesis_matches(issue: DailyIssuePattern, thesis: str) -> bool:
+def _takeaway_texts(issue: DailyIssuePattern, stored_direct: str | None) -> tuple[str, ...]:
+    # The direct sentence stored with the card comes first: it is what the card was opened with,
+    # whatever the registry says now (a revised or withdrawn direct entry no longer lists it).
+    stored = (stored_direct,) if stored_direct else ()
+    return (*stored, *known_takeaways(issue.key, issue.takeaway))
+
+
+def _thesis_matches(
+    issue: DailyIssuePattern, thesis: str, stored_direct: str | None = None
+) -> bool:
     # Current theses end with the takeaway; saved v6 theses carry the meaning.
-    texts = (*known_takeaways(issue.key, issue.takeaway), issue.meaning)
+    texts = (*_takeaway_texts(issue, stored_direct), issue.meaning)
     return any(f" {text} " in f" {thesis} " for text in texts)
 
 
-def _resolve_issue(sections: DailySections) -> str | None:
+def _resolve_issue(sections: DailySections, stored_direct: str | None = None) -> str | None:
     if (headline_issue := _headline_issue(sections.hook)) is not None:
         return headline_issue
     if sections.micro_action in _ACTION_ISSUE:
         return _ACTION_ISSUE[sections.micro_action]
     return next(
-        (issue.key for issue in DAILY_ISSUES if _thesis_matches(issue, sections.thesis)),
+        (
+            issue.key
+            for issue in DAILY_ISSUES
+            if _thesis_matches(issue, sections.thesis, stored_direct)
+        ),
         None,
     )
 
 
 def roast_daily_sections(
-    sections: DailySections, takeaway_roast: str | None = None
+    sections: DailySections,
+    takeaway_roast: str | None = None,
+    takeaway_direct: str | None = None,
 ) -> DailySections:
     """Roast wording for one direct Daily card; unmatched sections pass through.
 
     ``takeaway_roast`` is the Roast sentence stored with the card (``""``: it was not approved
-    when the card was made, so the jab is said). Without one the registry is read, as for a card
-    that stored nothing.
+    when the card was made, so the jab is said) and ``takeaway_direct`` the direct sentence stored
+    beside it. With them the card never reads the registry for its takeaway: the stored direct
+    sentence is found in the thesis even after the registry's direct entry is revised or withdrawn.
+    Without them the registry is read, as for a card that stored nothing.
     """
 
-    key = _resolve_issue(sections)
+    key = _resolve_issue(sections, takeaway_direct)
     if key is None:
         return sections
     issue = _ISSUES[key]
@@ -704,9 +721,9 @@ def roast_daily_sections(
         hook = sections.hook
 
     thesis = sections.thesis
-    if _thesis_matches(issue, thesis):
+    if _thesis_matches(issue, thesis, takeaway_direct):
         insight = voice.gentle_jab if gentle else voice.jab
-        for takeaway in known_takeaways(issue.key, issue.takeaway):
+        for takeaway in _takeaway_texts(issue, takeaway_direct):
             if thesis.endswith(f" {takeaway}"):
                 # The jab is Roast's insight sentence; keeping the direct takeaway
                 # after it would say the same thing twice.
@@ -766,6 +783,7 @@ def apply_content_voice(
     roasted = roast_daily_sections(
         DailySections(current.hook, current.thesis, current.manifestation, current.micro_action),
         current.takeaway_roast,
+        current.takeaway_direct,
     )
     # Lá's line voices with the card. A stored pair (#657) keeps the roast it was opened with;
     # otherwise only an authored or approved direct line has a roast pair.

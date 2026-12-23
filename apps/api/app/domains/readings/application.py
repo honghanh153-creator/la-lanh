@@ -1349,6 +1349,9 @@ def _content_projection(
             takeaway_roast=candidate.takeaway_roast
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             else None,
+            takeaway_direct=candidate.takeaway_direct
+            if projection.purpose is ReadingPurpose.DAILY_NOTE
+            else None,
         ),
         evidence=ReadingEvidenceProjection(
             title=candidate.evidence.title,

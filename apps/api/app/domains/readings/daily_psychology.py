@@ -1552,6 +1552,7 @@ def apply_daily_psychology(
         if takeaway == issue.takeaway
         else roast_takeaway(issue.key, issue.takeaway, takeaway) or ""
     )
+    takeaway_direct = None if takeaway == issue.takeaway else takeaway
     allowed_refs = {
         factor.id
         for factor in plan.factors
@@ -1603,6 +1604,7 @@ def apply_daily_psychology(
         scene_key=scene_key,
         action_key=action_key,
         takeaway_roast=takeaway_roast,
+        takeaway_direct=takeaway_direct,
         daily_meaning=DailyMeaningBrief(
             core_meaning=core_meaning,
             reader_takeaway=takeaway,
