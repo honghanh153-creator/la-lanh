@@ -12,7 +12,7 @@ export const queuePath = () => join(stateDir, 'claude-queue.json');
 
 export function queueView(queue, agent) {
   if (!queue) return { agent, at: null, items: [], note: 'chưa có hàng chờ' };
-  if (agent === 'claude') return { agent, at: queue.at ?? null, items: (queue.items ?? []).map(t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason })) };
+  if (agent === 'claude') return { agent, at: queue.at ?? null, items: (queue.items ?? []).map(t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason, ...(t.stalledSince ? { stalledSince: t.stalledSince } : {}), ...(t.takeover ? { takeover: true, takeoverReason: t.takeoverReason } : {}) })) };
   const part = queue.writers?.[agent];
   if (!part) return { agent, at: queue.at ?? null, items: [], note: 'hàng chờ chưa có phần cho agent này' };
   // Anti interim review (P2-B): the dispatch result (status and missing gates) of this part is shown too.
