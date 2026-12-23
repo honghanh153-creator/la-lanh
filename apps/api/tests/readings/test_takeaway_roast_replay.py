@@ -28,6 +28,7 @@ from app.domains.readings.models import (
 from app.domains.readings.renderers import DeterministicVietnameseRenderer
 from app.domains.readings.takeaway_variants import (
     ROAST_TAKEAWAY_PREFIX,
+    TAKEAWAY_COUNT,
     TAKEAWAY_PREFIX,
     roast_takeaway_id,
     takeaway_id,
@@ -100,7 +101,7 @@ def test_a_registry_takeaway_carries_its_approved_roast_sentence(
     assert stored and len(stored) < len(frames)  # some days take the code takeaway: nothing stored
     for key, roast in stored:
         assert roast  # approved, so a real sentence
-        assert roast in {approved_copy(roast_takeaway_id(key, number)) for number in range(2, 5)}
+        assert roast in {approved_copy(roast_takeaway_id(key, number)) for number in range(2, TAKEAWAY_COUNT + 1)}
 
 
 def test_a_roast_sentence_not_approved_yet_is_stored_as_the_jab(
