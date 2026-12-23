@@ -3704,3 +3704,69 @@ test('L127: a REQUEST_CHANGES at the head is a fix owed to the line even after t
   // A REQUEST_CHANGES for an older head does not hold the new head in claude-fix.
   assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [requestChanges(B, BASE)] })).turn, 'claude-check');
 });
+
+// ---- L129 (23.12.2026): a claude-fix item that waited over an hour with no commit and no live claim is marked for takeover ----
+const stall = await import('./collab-fix-stall.mjs');
+const stallDate = '2026-12-23';
+const stallNow = Date.parse(`${stallDate}T08:05:00Z`);
+const minutesBefore = m => new Date(stallNow - m * 60000).toISOString();
+const stallQueue = (open, ms = stallNow) => {
+  tick({ gh: plannedGh(open, stallDate), now: { date: stallDate, hour: 15, minute: 5 }, nowMs: () => ms, merge: () => ({}), check: () => ({ status: 'skipped' }), review: () => ({}) });
+  return trust.readJson(join(trust.stateDir, 'claude-queue.json'), {});
+};
+const stalledReview = (number, minutes, extra = {}) => pr({ number, headRefName: `agent/claude/stall-${number}`, comments: [check(A), { ...requestChanges(A), createdAt: minutesBefore(minutes) }], ...extra });
+
+test('L129: a claude-fix PR whose REQUEST_CHANGES is 61 minutes old, with no claim and no new commit, is marked takeover', () => {
+  const queue = stallQueue([stalledReview(4101, 61)]);
+  const item = queue.items.find(t => t.number === 4101);
+  assert.equal(item.turn ?? 'claude-fix', 'claude-fix');
+  assert.equal(item.takeover, true);
+  assert.equal(item.stalledSince, minutesBefore(61), 'the clock starts at the verdict on GitHub, not when the tick first saw it');
+  assert.match(item.takeoverReason, /^claude-fix quá 61 phút không commit\/claim: điều phối hoặc autopilot được giao line khác$/);
+  assert.deepEqual(queue.takeover, [4101]);
+});
+
+test('L129: 59 minutes is not a takeover; a live claim is not a takeover; a failed check counts like a verdict', () => {
+  const young = stallQueue([stalledReview(4102, 59)]).items.find(t => t.number === 4102);
+  assert.equal(young.takeover, false);
+  assert.equal(young.stalledSince, minutesBefore(59));
+  // A session holds the PR: the item is not offered at all, and nothing is marked for takeover.
+  assert.deepEqual(claims.claimPr(4103, { session: 'line-alive' }), { ok: true, created: true });
+  try {
+    const held = stallQueue([stalledReview(4103, 240)]);
+    assert.ok(!held.items.some(t => t.number === 4103), 'a claimed PR stays with its session');
+    assert.deepEqual(held.takeover, []);
+  } finally { claims.releasePr(4103, { session: 'line-alive' }); }
+  // Author check FAIL @ head, posted 90 minutes ago.
+  const failed = stallQueue([pr({ number: 4104, headRefName: 'agent/claude/stall-4104', comments: [{ ...check(A, 'FAIL'), createdAt: minutesBefore(90) }] })]).items.find(t => t.number === 4104);
+  assert.equal(failed.takeover, true);
+  assert.equal(failed.stalledSince, minutesBefore(90));
+});
+
+test('L129: a conflict has no time on GitHub, so the tick times it from the first round it saw; a new commit starts the hour over', () => {
+  const conflict = head => pr({ number: 4105, headRefName: 'agent/claude/stall-4105', headRefOid: head, mergeable: 'CONFLICTING' });
+  const find = q => q.items.find(t => t.number === 4105);
+  assert.equal(find(stallQueue([conflict(A)], stallNow)).takeover, false, 'first sight: the hour has just started');
+  assert.equal(find(stallQueue([conflict(A)], stallNow + 59 * 60000)).takeover, false, '59 minutes later');
+  const later = find(stallQueue([conflict(A)], stallNow + 61 * 60000));
+  assert.equal(later.takeover, true, '61 minutes after the first sight');
+  assert.equal(later.stalledSince, new Date(stallNow).toISOString());
+  const pushed = find(stallQueue([conflict(B)], stallNow + 62 * 60000));
+  assert.equal(pushed.takeover, false, 'a new head is a new commit: the hour starts over');
+  assert.equal(pushed.stalledSince, new Date(stallNow + 62 * 60000).toISOString());
+});
+
+test('L129: fail-closed: unread claims, an unreadable claim file and a missing head never mark a takeover; a stale claim does not block it', () => {
+  const since = stallNow - 120 * 60000;
+  assert.equal(stall.takeoverOf({ head: A, since, nowMs: stallNow }).takeover, true, 'baseline: two hours, no claim');
+  assert.equal(stall.takeoverOf({ head: A, since, claimsRead: false, nowMs: stallNow }).takeover, false, 'claims folder unread');
+  assert.equal(stall.takeoverOf({ head: A, since, claim: { unreadable: true }, nowMs: stallNow }).takeover, false, 'claim file unreadable');
+  assert.equal(stall.takeoverOf({ head: A, since, claim: { session: 'x', at: new Date(stallNow - 30 * 60000).toISOString() }, nowMs: stallNow }).takeover, false, 'claim signalled 30 minutes ago');
+  assert.equal(stall.takeoverOf({ head: A, since, claim: { session: 'x', at: new Date(stallNow - 4 * 3600000).toISOString() }, nowMs: stallNow }).takeover, true, 'a claim silent for over 3 hours (L91) is not a live claim');
+  assert.equal(stall.takeoverOf({ head: 'nope', since, nowMs: stallNow }).takeover, false, 'no head');
+  assert.equal(stall.takeoverOf({ head: A, since: null, nowMs: stallNow }).takeover, false, 'no start time');
+  // The tracker never invents an older start than the evidence and resets on a new head.
+  assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: B, evidence: null }], nowMs: 100 }), { 9: { head: B, since: 100 } });
+  assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: A, evidence: 50 }], nowMs: 100 }), { 9: { head: A, since: 5 } });
+  assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [], nowMs: 100 }), {}, 'a PR that left claude-fix is forgotten');
+});
