@@ -8,7 +8,8 @@ import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, pl
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
-import { claimReads, claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
+import { claimReads, claimsByPr, mayTouch, pruneClaims, readClaims } from './collab-pr-claim.mjs';
+import { evidenceAt, takeoverOf, trackStalls } from './collab-fix-stall.mjs';
 import { plannedWork, workRef } from './collab-work.mjs';
 import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees } from './collab-preflight.mjs';
 import { syncStatusLabels } from './collab-labels.mjs';
@@ -124,6 +125,11 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   const last = state.last?.verdict;
   const pre = check ? null : preflightFailure(preflight, pr);
   if (pre) return out('claude-fix', `preflight: ${clean(pre.join('; '), 200)}`);
+  // L127 (#1287, 21.12.2026): a REQUEST_CHANGES at this head is a fix owed to the line even when no author check
+  // counts any more. The check only counts for the live base, so every merge into integration after the check
+  // made it stale, and the PR went to claude-check ("st: đang kiểm tra") for 80 minutes while the fix was owed.
+  // Checking the head again is pointless until the fix is pushed: a new head has no such verdict.
+  if (!check && last?.verdict === 'REQUEST_CHANGES' && last.sha === head) return out('claude-fix', 'REQUEST_CHANGES @ head (Author check cũ, base đã đổi)');
   if (!check) return out('claude-check', 'chưa có Author check có biên nhận @ head trên base hiện tại');
   // #254: preflight runs only before a check, so a PR checked before the size cap would reach
   // review or merge without it. The cap is applied here too, before review and merge routing.
@@ -822,10 +828,18 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // coordinator epoch is checked at every boundary, so a tick that lost its lease changes nothing.
         try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null, late: late(), epoch, ...(fence.lease ? { lease: fence.lease } : {}) }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
       }
+      // L129 (23.12.2026): a claude-fix item that waited over an hour with no new commit and no live claim is marked
+      // `takeover: true` for whoever reads the queue (collab-fix-stall.mjs). The tracker keeps when each head started waiting.
+      const stallsNow = trackStalls({ prev: readJson(join(stateDir, 'fix-stall.json'), {}), nowMs: nowMs(),
+        items: fixes.claude.map(t => ({ number: t.number, head: t.head, evidence: evidenceAt(left.find(p => p.number === t.number), t) })) });
+      write(join(stateDir, 'fix-stall.json'), () => stallsNow, {});
+      const claimsRead = readClaims();
+      const marked = fixes.claude.map(t => ({ ...t, ...takeoverOf({ head: t.head, since: stallsNow[t.number]?.since, claim: claimsRead.ok ? claimsRead.claims[t.number] ?? null : null, claimsRead: claimsRead.ok, nowMs: nowMs() }) }));
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
-        at: new Date().toISOString(), plan: plan.state, area, items: fixes.claude.filter(t => mayTouch(t.number, autopilotSession).ok),
+        at: new Date().toISOString(), plan: plan.state, area, items: marked.filter(t => mayTouch(t.number, autopilotSession).ok),
+        takeover: marked.filter(t => t.takeover && mayTouch(t.number, autopilotSession).ok).map(t => t.number),
         // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
         // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
         writers: {

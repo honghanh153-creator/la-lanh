@@ -352,6 +352,16 @@ def approved_texts(prefix: str) -> tuple[str, ...]:
     )
 
 
+def registry_texts(prefix: str) -> tuple[str, ...]:
+    """Every sentence whose id starts with ``prefix``, pending or not, in id order.
+
+    Only for recognising a sentence that was already shown or may be shown; never for serving.
+    """
+
+    registry = _runtime_registry()
+    return tuple(registry[key].text for key in sorted(registry) if key.startswith(prefix))
+
+
 def approved_ids(prefix: str) -> tuple[str, ...]:
     """Ids of the approved entries that start with ``prefix``, in id order."""
 

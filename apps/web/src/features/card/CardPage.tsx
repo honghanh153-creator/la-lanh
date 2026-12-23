@@ -1,15 +1,19 @@
 import { ArrowLeft, DownloadSimple, LinkBreak, LinkSimple, ShareNetwork } from "@phosphor-icons/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import {
   createShareArtifact,
+  getContextualReading,
   revokeShareArtifact,
+  type DailyNote,
+  type SignalContext,
   type ShareArtifact,
   type ShareFormat,
 } from "../../shared/api/client";
-import { dailyContextQueryKey, getDailyNoteForContext, parseDailyContext } from "../../shared/astro/dailyContext";
+import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro/dailyContext";
 import { noteSpecFromNote, shareCopy } from "./noteCardSvg";
 import { shareArtAlt } from "./shareArt";
 import { ShareArtPreview } from "./ShareArtPreview";
@@ -22,16 +26,45 @@ function shareUrl(artifact: ShareArtifact): string | null {
 
 export function CardPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const context = parseDailyContext(searchParams.get("context"));
-  const noteQuery = useQuery({ queryKey: dailyContextQueryKey(context), queryFn: ({ signal }) => getDailyNoteForContext(context, signal) });
+  const queryClient = useQueryClient();
+  const noteQuery = useQuery({ queryKey: dailyContextQueryKey("auto"), queryFn: ({ signal }) => getDailyNoteForContext("auto", signal) });
+  // The angle comes from memory, never from the address (US-03 AC23, #1367); an old `?context=` is ignored.
+  // This page always shows the plain wording. When Trang chủ was in another wording, only the angle is
+  // taken from memory and the plain reading for it is fetched here, kept in this page's state only.
+  // Old data that is still being checked, or whose check failed (yesterday's note from the cache), is not a
+  // reason to forget the angle, and not something to share in its place: wait, or say so and offer a retry.
+  const revalidating = dailyAngleHandoff.unverified(noteQuery);
+  const noteIdentity = dailyAngleHandoff.noteIdentityOf(noteQuery);
+  const heldAngle = dailyAngleHandoff.readAngle(queryClient, noteIdentity);
+  const heldPlain = heldAngle?.vibe === "direct" ? heldAngle : null;
+  const wantedAngle = heldAngle && !heldPlain ? heldAngle.context : null;
+  const wantedKey = wantedAngle && noteIdentity ? `${noteIdentity}:${wantedAngle}` : null;
+  const [attempt, setAttempt] = useState(0);
+  const [fetchedAngle, setFetchedAngle] = useState<{ key: string; attempt: number; projection: DailyNote["reading_projection"] | null } | null>(null);
+  useEffect(() => {
+    if (!wantedAngle || !wantedKey) return undefined;
+    const controller = new AbortController();
+    getContextualReading(wantedAngle, controller.signal)
+      .then((projection) => setFetchedAngle({ key: wantedKey, attempt, projection }))
+      .catch(() => { if (!controller.signal.aborted) setFetchedAngle({ key: wantedKey, attempt, projection: null }); });
+    return () => controller.abort();
+  }, [wantedAngle, wantedKey, attempt]);
+  const fetched = wantedKey && fetchedAngle?.key === wantedKey && fetchedAngle.attempt === attempt ? fetchedAngle : null;
+  // The chosen angle could not be fetched: say so and offer a retry. The card never silently becomes
+  // another reading than the one the person chose (US-05 AC-GWT-08).
+  const angleFailed = Boolean(fetched && !fetched.projection);
+  const context: SignalContext = heldPlain?.context ?? (wantedAngle && fetched?.projection ? wantedAngle : "auto");
+  const shownNote = revalidating || (wantedKey && !fetched) || angleFailed
+    ? undefined
+    : heldPlain?.note
+      ?? (wantedAngle && fetched?.projection && noteQuery.data ? { ...noteQuery.data, reading_projection: fetched.projection } : noteQuery.data);
   const [format, setFormat] = useState<ShareFormat>("story_9_16");
   const [artifact, setArtifact] = useState<ShareArtifact | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const createMutation = useMutation({
     mutationFn: () => {
-      if (!noteQuery.data) throw new Error("Missing daily note");
-      return createShareArtifact(noteQuery.data.id, format, noteQuery.data.reading_projection?.active.revision_id ?? null, context);
+      if (!shownNote) throw new Error("Missing daily note");
+      return createShareArtifact(shownNote.id, format, shownNote.reading_projection?.active.revision_id ?? null, context);
     },
     onSuccess: (payload) => {
       setArtifact(payload);
@@ -53,7 +86,7 @@ export function CardPage() {
 
   useEffect(() => setArtifact(null), [format]);
 
-  const note = noteQuery.data;
+  const note = shownNote;
   const copy = note ? shareCopy(note) : null;
   const spec = useMemo(() => (note ? noteSpecFromNote(note) : null), [note]);
   const art = useShareArt(spec, format);
@@ -122,10 +155,10 @@ export function CardPage() {
           <ShareArtPreview alt={shareArtAlt(spec, format)} format={format} heading={copy.title} svg={art.svg} />
           <p className="share-art-privacy">Đúng bản đang mở · không kèm ngày / giờ / nơi sinh hay căn cứ riêng</p>
         </>
-      ) : noteQuery.isError ? (
+      ) : noteQuery.isError || angleFailed ? (
         <section className="empty-state">
           <p role="alert">Chưa tải được note để tạo thẻ.</p>
-          <button className="outline-button" disabled={noteQuery.isFetching} onClick={() => void noteQuery.refetch()} type="button">Thử lại</button>
+          <button className="outline-button" disabled={noteQuery.isFetching} onClick={() => (noteQuery.isError ? void noteQuery.refetch() : setAttempt((n) => n + 1))} type="button">Thử lại</button>
         </section>
       ) : (
         <ShareArtPreview alt="" format={format} svg={null} />

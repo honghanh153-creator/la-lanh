@@ -4,7 +4,7 @@
  "from": "Codex 01.12 (STATE-1): hai tiến trình cùng ghi file trạng thái ngày, một bên ghi đè mất trường của bên kia",
  "who": "claude",
  "due": "2026-12-05",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-controller-contract.test.mjs",
   "name": "STATE-1: a writer holding the host lock keeps its field; the count waits and lands after it"
@@ -12,5 +12,8 @@
  "caller": {
   "file": "scripts/codex-review.mjs",
   "contains": "counted = countCodexRun({ key: runKey"
+ },
+ "closedBy": {
+  "pr": 1015
  }
 }

@@ -8,7 +8,7 @@
 //   that wires the fix into the loop, and the PR that closed it; the tick then confirms on
 //   GitHub that the PR was merged into collab/integration with a Codex APPROVE (Claude cannot
 //   close a lesson by editing the file);
-// - an open lesson past its due date is reported as overdue in the board and the owner digest.
+// - an open lesson on or past its due date is reported as overdue in the board and the owner digest.
 // Usage: node scripts/collab-lessons.mjs   (prints the summary; exit 1 if the register is invalid)
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -215,7 +215,8 @@ export function summarize(register, { today = vnNow().date, verified = null, inv
   const owner = lessons.filter(l => l.status === 'waiting-owner');
   const declined = lessons.filter(l => l.status === 'declined-owner');
   const open = lessons.filter(l => l.status === 'open' || unconfirmed.includes(l));
-  const overdue = open.filter(l => isDate(l.due) && l.due < today);
+  // Due today and still open counts (L128): the last report of the day is the 22:00 one, and the day is almost over.
+  const overdue = open.filter(l => isDate(l.due) && l.due <= today);
   return { total: lessons.length, done: done.length, open: open.length, owner: owner.length, declined: declined.map(l => l.id), overdue: overdue.map(l => l.id), unconfirmed: unconfirmed.map(l => l.id), invalid: invalid.length, offline: verified === null };
 }
 
