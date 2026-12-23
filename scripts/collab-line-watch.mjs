@@ -35,7 +35,21 @@ export function lineOf(lines, { branch, text = '' }) {
   return byIssue.length === 1 ? byIssue[0] : null;
 }
 
-const run = args => String(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 60000 }));
+// 22.12.2026 (#1366 follow-up): the reader asks GitHub for every changed file and a new file is a plain HTTP 404. With no
+// stdio set, gh's stderr went straight into the tick log: 1,835 lines of "Not Found (HTTP 404)" in one day, about 19 a
+// round, which looked like a failing tick. Now stderr is captured: a 404 is an answer and prints nothing; any other
+// failure prints one short line (the command and the status, never gh's text) and still throws, so callers see null.
+export function makeRun(exec = execFileSync, log = line => process.stderr.write(`${line}\n`)) {
+  return args => {
+    try { return String(exec('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] })); }
+    catch (error) {
+      const text = `${error?.stderr ?? ''} ${error?.message ?? ''}`;
+      if (!/HTTP 404/.test(text)) log(`line-watch: gh ${args.slice(0, 2).map(a => clean(String(a), 60)).join(' ')} lỗi (${/HTTP \d{3}/.exec(text)?.[0] ?? error?.code ?? 'không rõ'})`);
+      throw error;
+    }
+  };
+}
+const run = makeRun();
 export const readers = {
   merged: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', integration, '--limit', '100', '--json', 'number,headRefName,mergedAt,title,body'])),
   open: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', 'number,headRefName,title,body'])),

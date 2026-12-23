@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { appendChannelLine, differingFiles, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, pendingFix, readLines } from './collab-line-watch.mjs';
+import { appendChannelLine, differingFiles, fixStallProblems, lineOf, lineProblems, lineWatch, lineWatchCheck, lineWatchProblems, makeRun, pendingFix, readLines } from './collab-line-watch.mjs';
 
 const lines = [
   { id: 'L2', thread: 'khong-gio-sinh', branches: ['^l2-'], issues: [1116, 1117] },
@@ -272,4 +273,46 @@ test('L128 (#1366 P1 r2): a rename whose old path integration still has differs;
   assert.equal(diff(fakeGh({ files: almost, contents: same })), 0, '299 files is complete and all equal');
   assert.equal(diff(fakeGh({ files: almost, n: 301, contents: same })), null, 'a count that does not match the list is unknown');
   assert.equal(differingFiles(() => JSON.stringify({ n: null, files: null }), 'o/r', 'collab/integration', 'b'), null, 'no file list at all is unknown');
+});
+
+// 22.12.2026: 1,835 lines of "gh: Not Found (HTTP 404)" in the tick log in one day. A file the branch adds is a 404 on integration,
+// the reader handles it, but gh's stderr was inherited and flowed into the log.
+test('L130: gh stderr is captured; a 404 prints nothing, any other failure prints one short line and still throws', () => {
+  const seen = [];
+  const make = error => makeRun((cmd, args, opts) => { seen.push({ cmd, opts }); throw error; }, line => seen.push(line));
+  assert.throws(() => make(ghError(404, 'Not Found'))(['api', 'repos/o/r/contents/a.txt?ref=x']));
+  assert.deepEqual(seen.map(s => typeof s === 'string' ? s : null).filter(Boolean), [], 'a 404 prints nothing');
+  assert.deepEqual(seen[0].opts.stdio, ['ignore', 'pipe', 'pipe'], 'stderr is piped, never inherited');
+  seen.length = 0;
+  assert.throws(() => make(ghError(503, 'Service Unavailable'))(['api', 'repos/o/r/contents/a.txt?ref=x']));
+  const lines = seen.filter(s => typeof s === 'string');
+  assert.equal(lines.length, 1, 'one line for a failure that is not a 404');
+  assert.match(lines[0], /^line-watch: gh api repos\/o\/r\/contents\/a\.txt\?ref=x lỗi \(HTTP 503\)$/);
+  assert.doesNotMatch(lines[0], /Service Unavailable/, 'the line names the command and status, not gh\'s text');
+  seen.length = 0;
+  assert.throws(() => make(Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }))(['pr', 'list']));
+  assert.match(seen.filter(s => typeof s === 'string')[0], /gh pr list lỗi \(ETIMEDOUT\)/);
+});
+
+test('L130: in a real process a 404 from gh leaves the process stderr empty and the count unchanged; a 503 is one short line and null', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fake-gh-'));
+  // A fake `gh`: the compare call lists one new file, the contents call answers with the status in FAKE_GH_STATUS.
+  writeFileSync(join(dir, 'gh'), `#!/bin/bash
+case "$*" in
+  *compare*) echo '{"n":1,"files":[{"path":"new.txt","sha":"aaa","status":"added","previous":null}]}' ;;
+  *) echo "gh: Not Found (HTTP $FAKE_GH_STATUS)" >&2; exit 1 ;;
+esac
+`);
+  chmodSync(join(dir, 'gh'), 0o755);
+  const probe = status => spawnSync(process.execPath, ['--input-type=module', '-e', "import { readers } from './scripts/collab-line-watch.mjs'; console.log(JSON.stringify(readers.differing('agent/claude/x')));"], {
+    cwd: join(import.meta.dirname, '..'), encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_GH_STATUS: String(status) },
+  });
+  const missing = probe(404);
+  assert.equal(missing.status, 0, missing.stderr);
+  assert.equal(missing.stderr, '', 'a file that is not on integration is an answer, not a log line');
+  assert.equal(missing.stdout.trim(), '1', 'the new file differs, as before');
+  const down = probe(503);
+  assert.equal(down.stdout.trim(), 'null', 'any other failure is unknown, as before');
+  assert.equal(down.stderr.trim().split('\n').length, 1, 'and prints one short line');
+  assert.match(down.stderr, /^line-watch: gh api repos\/.* lỗi \(HTTP 503\)\n$/);
 });
