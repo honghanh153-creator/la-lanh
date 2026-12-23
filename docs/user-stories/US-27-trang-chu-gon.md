@@ -54,7 +54,7 @@ flowchart TD
 - **AC-HG03 — Không thêm khối:** Given cờ bật, When so với Trang chủ hiện tại, Then các khối "Muốn hỏi chuyện khác?", thẻ Radar tuần, ô thông báo phụ và ô "Còn lá ẩn" không còn ở màn đầu. Chỗ nào còn cần thì dời theo AC-HG04, không mất đường vào. Quyết định: thanh dưới khi bật cờ là Hôm nay · Tuần này · Tarot · Hợp gu · Khám phá; "Mình" đã có ở đầu Trang chủ; đường Hỏi tháng nằm dưới note khi tính năng đó mở. Ba ô nhắc phụ (Còn lá ẩn, recap, nhắc đêm) rời màn đầu; món quà bản đọc mới ở lại vì nó mở bản đọc của chính note.
 - **AC-HG04 — Không mất đường vào:** Given cờ bật, When tìm đường tới Tarot, Khám phá, Hợp gu, Tuần này, Mình, Hỏi tháng (nếu đang mở), Lưu, Then mỗi đường tới được trong **không quá 2 chạm** từ màn đầu. Đo bằng test duyệt bảng đường đi (một bảng khai báo, test đi hết bảng).
 - **AC-HG05 — Mood không đổi:** Given cờ bật, When chọn tâm trạng, Then ghi mood đúng như US-04 (cùng API, cùng cách ghi khi mất mạng) và câu của Lá đổi theo mood. Bộ test US-03/US-04 chạy với cờ bật vẫn đạt.
-- **AC-HG06 — Note thu gọn:** Given Note đã tải, When đọc khối 3, Then thấy tiêu đề và một dòng; chạm vào mở Note đầy đủ (US-03). Không cắt giữa chữ, không cuộn ngang; khi Note lỗi hay offline vẫn hiện bản đã có theo US-03.
+- **AC-HG06 — Note thu gọn:** Given Note đã tải, When đọc khối 3, Then thấy ngày của Note, tiêu đề và một dòng (không khung việc nhỏ); chạm vào mở Note đầy đủ (US-03). Ngày luôn hiện để Note cũ trong cache không đứng như Note hôm nay. Không cắt giữa chữ, không cuộn ngang; khi Note lỗi hay offline vẫn hiện bản đã có theo US-03.
 
 ### Nghỉ sau 1 chạm (đo bằng máy)
 
