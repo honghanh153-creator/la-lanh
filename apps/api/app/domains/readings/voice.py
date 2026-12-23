@@ -681,8 +681,15 @@ def _resolve_issue(sections: DailySections) -> str | None:
     )
 
 
-def roast_daily_sections(sections: DailySections) -> DailySections:
-    """Roast wording for one direct Daily card; unmatched sections pass through."""
+def roast_daily_sections(
+    sections: DailySections, takeaway_roast: str | None = None
+) -> DailySections:
+    """Roast wording for one direct Daily card; unmatched sections pass through.
+
+    ``takeaway_roast`` is the Roast sentence stored with the card (``""``: it was not approved
+    when the card was made, so the jab is said). Without one the registry is read, as for a card
+    that stored nothing.
+    """
 
     key = _resolve_issue(sections)
     if key is None:
@@ -711,7 +718,12 @@ def roast_daily_sections(sections: DailySections) -> DailySections:
                     if takeaway != issue.takeaway:
                         insight = takeaway
                 else:
-                    insight = roast_takeaway(issue.key, issue.takeaway, takeaway) or insight
+                    stored = (
+                        takeaway_roast
+                        if takeaway_roast is not None
+                        else roast_takeaway(issue.key, issue.takeaway, takeaway)
+                    )
+                    insight = stored or insight
                 break
         if not gentle:
             for direct, roast in _PLACEMENT_ROAST.items():
@@ -752,7 +764,8 @@ def apply_content_voice(
         return content
     current = content.sections
     roasted = roast_daily_sections(
-        DailySections(current.hook, current.thesis, current.manifestation, current.micro_action)
+        DailySections(current.hook, current.thesis, current.manifestation, current.micro_action),
+        current.takeaway_roast,
     )
     # Lá's line voices with the card. A stored pair (#657) keeps the roast it was opened with;
     # otherwise only an authored or approved direct line has a roast pair.

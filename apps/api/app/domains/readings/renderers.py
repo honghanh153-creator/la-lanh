@@ -21,6 +21,7 @@ from app.domains.readings.knowledge import (
 )
 from app.domains.readings.models import (
     COMPANION_CANDIDATE_SCHEMA_VERSION,
+    TAKEAWAY_CANDIDATE_SCHEMA_VERSION,
     BackgroundLens,
     ClaimSlot,
     ClaimSlotName,
@@ -430,9 +431,16 @@ class DeterministicVietnameseRenderer:
             else None
         )
         candidate = ReadingCandidate(
-            **({"schema_version": COMPANION_CANDIDATE_SCHEMA_VERSION} if extra else {}),
+            **(
+                {"schema_version": TAKEAWAY_CANDIDATE_SCHEMA_VERSION}
+                if frame.takeaway_roast is not None
+                else {"schema_version": COMPANION_CANDIDATE_SCHEMA_VERSION}
+                if extra
+                else {}
+            ),
             companion=extra.direct if extra else None,
             companion_roast=extra.roast if extra else None,
+            takeaway_roast=frame.takeaway_roast if frame.daily_meaning is not None else None,
             renderer_version=renderer_version,
             plan_hash=plan.plan_hash,
             hook=hook,

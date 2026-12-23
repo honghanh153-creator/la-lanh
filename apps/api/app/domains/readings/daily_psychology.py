@@ -56,7 +56,11 @@ from app.domains.readings.models import (
     ReadingPurpose,
     SemanticArena,
 )
-from app.domains.readings.takeaway_variants import approved_takeaways, served_takeaway
+from app.domains.readings.takeaway_variants import (
+    approved_takeaways,
+    roast_takeaway,
+    served_takeaway,
+)
 
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
@@ -1541,6 +1545,13 @@ def apply_daily_psychology(
             variety.day_index if occurrence is None else occurrence,
         )
     )
+    # A takeaway from the registry carries its Roast sentence with it (stored with the card, so
+    # a replay never reads today's registry); "" says the Roast sentence was not approved yet.
+    takeaway_roast = (
+        None
+        if takeaway == issue.takeaway
+        else roast_takeaway(issue.key, issue.takeaway, takeaway) or ""
+    )
     allowed_refs = {
         factor.id
         for factor in plan.factors
@@ -1591,6 +1602,7 @@ def apply_daily_psychology(
         mechanism_key=f"psychology:{issue.key}",
         scene_key=scene_key,
         action_key=action_key,
+        takeaway_roast=takeaway_roast,
         daily_meaning=DailyMeaningBrief(
             core_meaning=core_meaning,
             reader_takeaway=takeaway,
