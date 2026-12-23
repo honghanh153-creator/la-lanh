@@ -1,0 +1,12 @@
+{
+ "git_head": "605e44d66a65c7091ed42a02991680df49ce2bc6",
+ "set": "R",
+ "personas": 200,
+ "rows": 800,
+ "states": {
+  "ready": 514,
+  "insufficient": 286
+ },
+ "flags": "week_note_enabled=True in this process only; release-like otherwise",
+ "database": "temporary SQLite per worker, deleted afterwards"
+}

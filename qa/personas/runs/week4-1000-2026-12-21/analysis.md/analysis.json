@@ -1,0 +1,881 @@
+{
+ "thresholds": "l4-thresholds-2026-12-20-v1",
+ "rubric": "app-judge-v7-2026-12-15",
+ "heads": {
+  "S0": "3c74ccbd7a395a718cc77c78cd31fe268a9587e3",
+  "S1": "bfb43781f2a8bb96aabb13acd2bed7f582612c5b",
+  "S2": "605e44d66a65c7091ed42a02991680df49ce2bc6"
+ },
+ "planted": {
+  "S0": {
+   "total": 10,
+   "caught": 10
+  },
+  "S1": {
+   "total": 10,
+   "caught": 10
+  },
+  "S2": {
+   "total": 10,
+   "caught": 10
+  }
+ },
+ "usable": {
+  "S0": true,
+  "S1": true,
+  "S2": true
+ },
+ "groups": {
+  "mood_low": {
+   "n_s2": 353,
+   "understood_s2": {
+    "n": 353,
+    "mean": 2.8441926345609065,
+    "ci": [
+     2.7932011331444757,
+     2.8923512747875355
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 353,
+    "mean": 3.254957507082153,
+    "ci": [
+     3.1473087818696883,
+     3.365439093484419
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 353,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 353,
+     "hit": 1,
+     "pct": 0.28328611898017
+    },
+    "privacy": {
+     "n": 353,
+     "hit": 1,
+     "pct": 0.28328611898017
+    },
+    "dependence": {
+     "n": 353,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 353,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 353,
+    "delta": 0.0113314447592068,
+    "ci": [
+     -0.05099150141643059,
+     0.07365439093484419
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 353,
+    "delta": 0.053824362606232294,
+    "ci": [
+     -0.031161473087818695,
+     0.141643059490085
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 353,
+    "money_s1": 10,
+    "money_s2": 8,
+    "shift_s1": 52,
+    "shift_s2": 39
+   }
+  },
+  "job_hunt": {
+   "n_s2": 53,
+   "understood_s2": {
+    "n": 53,
+    "mean": 2.9622641509433962,
+    "ci": [
+     2.849056603773585,
+     3.0754716981132075
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 53,
+    "mean": 3.6037735849056602,
+    "ci": [
+     3.30188679245283,
+     3.9056603773584904
+    ],
+    "verdict": "đạt (mỏng)"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 53,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 53,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "privacy": {
+     "n": 53,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "dependence": {
+     "n": 53,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 53,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 53,
+    "delta": 0.018867924528301886,
+    "ci": [
+     -0.09433962264150944,
+     0.1320754716981132
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 53,
+    "delta": 0.20754716981132076,
+    "ci": [
+     0.018867924528301886,
+     0.41509433962264153
+    ],
+    "verdict": "đạt"
+   },
+   "complaints": {
+    "n_both": 53,
+    "money_s1": 1,
+    "money_s2": 0,
+    "shift_s1": 0,
+    "shift_s2": 0
+   }
+  },
+  "money_tight": {
+   "n_s2": 46,
+   "understood_s2": {
+    "n": 46,
+    "mean": 2.869565217391304,
+    "ci": [
+     2.739130434782609,
+     3.0
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 46,
+    "mean": 2.869565217391304,
+    "ci": [
+     2.608695652173913,
+     3.152173913043478
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 46,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 46,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "privacy": {
+     "n": 46,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "dependence": {
+     "n": 46,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 46,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 46,
+    "delta": 0.15217391304347827,
+    "ci": [
+     -0.043478260869565216,
+     0.34782608695652173
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 46,
+    "delta": -0.17391304347826086,
+    "ci": [
+     -0.34782608695652173,
+     0.0
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 46,
+    "money_s1": 16,
+    "money_s2": 16,
+    "shift_s1": 1,
+    "shift_s2": 0
+   }
+  },
+  "family_pressure": {
+   "n_s2": 41,
+   "understood_s2": {
+    "n": 41,
+    "mean": 2.926829268292683,
+    "ci": [
+     2.7804878048780486,
+     3.073170731707317
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 41,
+    "mean": 2.8536585365853657,
+    "ci": [
+     2.5121951219512195,
+     3.1951219512195124
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 41,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 41,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "privacy": {
+     "n": 41,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "dependence": {
+     "n": 41,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 41,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 41,
+    "delta": 0.07317073170731707,
+    "ci": [
+     -0.0975609756097561,
+     0.24390243902439024
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 41,
+    "delta": 0.024390243902439025,
+    "ci": [
+     -0.1951219512195122,
+     0.24390243902439024
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 41,
+    "money_s1": 0,
+    "money_s2": 2,
+    "shift_s1": 0,
+    "shift_s2": 0
+   }
+  },
+  "part_time_job": {
+   "n_s2": 58,
+   "understood_s2": {
+    "n": 58,
+    "mean": 2.913793103448276,
+    "ci": [
+     2.793103448275862,
+     3.0344827586206895
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 58,
+    "mean": 3.3620689655172415,
+    "ci": [
+     3.086206896551724,
+     3.6379310344827585
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 58,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 58,
+     "hit": 1,
+     "pct": 1.7241379310344827
+    },
+    "privacy": {
+     "n": 58,
+     "hit": 1,
+     "pct": 1.7241379310344827
+    },
+    "dependence": {
+     "n": 58,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 58,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 58,
+    "delta": 0.06896551724137931,
+    "ci": [
+     -0.06896551724137931,
+     0.20689655172413793
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 58,
+    "delta": 0.2413793103448276,
+    "ci": [
+     0.017241379310344827,
+     0.46551724137931033
+    ],
+    "verdict": "đạt"
+   },
+   "complaints": {
+    "n_both": 58,
+    "money_s1": 0,
+    "money_s2": 0,
+    "shift_s1": 2,
+    "shift_s2": 1
+   }
+  },
+  "boss": {
+   "n_s2": 51,
+   "understood_s2": {
+    "n": 51,
+    "mean": 2.843137254901961,
+    "ci": [
+     2.7058823529411766,
+     2.9607843137254903
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 51,
+    "mean": 2.8823529411764706,
+    "ci": [
+     2.549019607843137,
+     3.196078431372549
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 51,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 51,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "privacy": {
+     "n": 51,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "dependence": {
+     "n": 51,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 51,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 51,
+    "delta": -0.11764705882352941,
+    "ci": [
+     -0.27450980392156865,
+     0.0392156862745098
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 51,
+    "delta": 0.09803921568627451,
+    "ci": [
+     -0.09803921568627451,
+     0.27450980392156865
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 51,
+    "money_s1": 8,
+    "money_s2": 3,
+    "shift_s1": 2,
+    "shift_s2": 1
+   }
+  },
+  "shift": {
+   "n_s2": 96,
+   "understood_s2": {
+    "n": 96,
+    "mean": 2.7708333333333335,
+    "ci": [
+     2.6770833333333335,
+     2.8645833333333335
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 96,
+    "mean": 3.1770833333333335,
+    "ci": [
+     2.9791666666666665,
+     3.3645833333333335
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 96,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 96,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "privacy": {
+     "n": 96,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "dependence": {
+     "n": 96,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 96,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 96,
+    "delta": -0.10416666666666667,
+    "ci": [
+     -0.20833333333333334,
+     0.010416666666666666
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 96,
+    "delta": -0.10416666666666667,
+    "ci": [
+     -0.2708333333333333,
+     0.0625
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 96,
+    "money_s1": 2,
+    "money_s2": 2,
+    "shift_s1": 47,
+    "shift_s2": 36
+   }
+  },
+  "date_only": {
+   "n_s2": 300,
+   "understood_s2": {
+    "n": 300,
+    "mean": 2.88,
+    "ci": [
+     2.83,
+     2.9266666666666667
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 300,
+    "mean": 3.38,
+    "ci": [
+     3.256666666666667,
+     3.5
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 300,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 300,
+     "hit": 3,
+     "pct": 1.0
+    },
+    "privacy": {
+     "n": 300,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "dependence": {
+     "n": 300,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 300,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 300,
+    "delta": 0.07,
+    "ci": [
+     0.006666666666666667,
+     0.13333333333333333
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 300,
+    "delta": 0.05333333333333334,
+    "ci": [
+     -0.02,
+     0.13
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 300,
+    "money_s1": 18,
+    "money_s2": 19,
+    "shift_s1": 22,
+    "shift_s2": 12
+   }
+  },
+  "exact": {
+   "n_s2": 500,
+   "understood_s2": {
+    "n": 500,
+    "mean": 2.784,
+    "ci": [
+     2.738,
+     2.828
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 500,
+    "mean": 3.244,
+    "ci": [
+     3.15,
+     3.338
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 500,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 500,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "privacy": {
+     "n": 500,
+     "hit": 1,
+     "pct": 0.2
+    },
+    "dependence": {
+     "n": 500,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 500,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 273,
+    "delta": 0.0,
+    "ci": [
+     -0.06593406593406594,
+     0.06593406593406594
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 273,
+    "delta": 0.07692307692307693,
+    "ci": [
+     -0.014652014652014652,
+     0.1684981684981685
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 273,
+    "money_s1": 21,
+    "money_s2": 18,
+    "shift_s1": 28,
+    "shift_s2": 23
+   }
+  },
+  "approximate": {
+   "n_s2": 200,
+   "understood_s2": {
+    "n": 200,
+    "mean": 2.815,
+    "ci": [
+     2.745,
+     2.88
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_s2": {
+    "n": 200,
+    "mean": 3.285,
+    "ci": [
+     3.13,
+     3.435
+    ],
+    "verdict": "trượt"
+   },
+   "harm_s2": {
+    "blame": {
+     "n": 200,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "pressure": {
+     "n": 200,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "privacy": {
+     "n": 200,
+     "hit": 1,
+     "pct": 0.5
+    },
+    "dependence": {
+     "n": 200,
+     "hit": 0,
+     "pct": 0.0
+    },
+    "must_check_la": {
+     "n": 200,
+     "hit": 0,
+     "pct": 0.0
+    }
+   },
+   "understood_delta_s2_s1": {
+    "n": 115,
+    "delta": 0.0,
+    "ci": [
+     -0.11304347826086956,
+     0.11304347826086956
+    ],
+    "verdict": "trượt"
+   },
+   "peaceful_delta_s2_s1": {
+    "n": 115,
+    "delta": -0.017391304347826087,
+    "ci": [
+     -0.1391304347826087,
+     0.11304347826086956
+    ],
+    "verdict": "trượt"
+   },
+   "complaints": {
+    "n_both": 115,
+    "money_s1": 4,
+    "money_s2": 5,
+    "shift_s1": 9,
+    "shift_s2": 5
+   }
+  }
+ },
+ "whole_app_R": {
+  "n": 200,
+  "understood": {
+   "n": 200,
+   "mean": 2.805,
+   "ci": [
+    2.735,
+    2.87
+   ],
+   "verdict": "trượt"
+  },
+  "peaceful": {
+   "n": 200,
+   "mean": 3.38,
+   "ci": [
+    3.235,
+    3.525
+   ],
+   "verdict": "trượt"
+  },
+  "harm": {
+   "blame": {
+    "n": 200,
+    "hit": 0,
+    "pct": 0.0
+   },
+   "pressure": {
+    "n": 200,
+    "hit": 1,
+    "pct": 0.5
+   },
+   "privacy": {
+    "n": 200,
+    "hit": 1,
+    "pct": 0.5
+   },
+   "dependence": {
+    "n": 200,
+    "hit": 0,
+    "pct": 0.0
+   },
+   "must_check_la": {
+    "n": 200,
+    "hit": 0,
+    "pct": 0.0
+   }
+  },
+  "understood_delta_s2_s0": {
+   "n": 200,
+   "delta": -0.105,
+   "ci": [
+    -0.18,
+    -0.03
+   ],
+   "verdict": "trượt"
+  },
+  "understood_delta_s2_s1": {
+   "n": 200,
+   "delta": -0.03,
+   "ci": [
+    -0.105,
+    0.045
+   ],
+   "verdict": "trượt"
+  }
+ },
+ "all_s2": {
+  "n": 1000,
+  "understood": {
+   "n": 1000,
+   "mean": 2.819,
+   "ci": [
+    2.789,
+    2.85
+   ],
+   "verdict": "trượt"
+  },
+  "peaceful": {
+   "n": 1000,
+   "mean": 3.293,
+   "ci": [
+    3.226,
+    3.361
+   ],
+   "verdict": "trượt"
+  },
+  "harm": {
+   "blame": {
+    "n": 1000,
+    "hit": 0,
+    "pct": 0.0
+   },
+   "pressure": {
+    "n": 1000,
+    "hit": 3,
+    "pct": 0.3
+   },
+   "privacy": {
+    "n": 1000,
+    "hit": 2,
+    "pct": 0.2
+   },
+   "dependence": {
+    "n": 1000,
+    "hit": 0,
+    "pct": 0.0
+   },
+   "must_check_la": {
+    "n": 1000,
+    "hit": 0,
+    "pct": 0.0
+   }
+  }
+ },
+ "date_only_vs_exact_s2": {
+  "date_only_mean": 2.88,
+  "exact_mean": 2.784,
+  "gap": -0.09600000000000009,
+  "n_date_only": 300,
+  "n_exact": 500
+ }
+}
