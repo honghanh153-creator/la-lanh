@@ -155,4 +155,29 @@ describe("CardPage", () => {
     await screen.findByLabelText("Link chia sẻ");
     expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
   });
+  it("keeps the held angle when the check of yesterday's cached note fails, says so, and shares nothing until the retry works", async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = { ...note, id: "00000000-0000-4000-8000-000000000099", note_date: "2026-10-09", title: "Note hôm qua" };
+    client.setQueryData(dailyContextQueryKey("auto"), yesterday, { updatedAt: 0 });
+    const plainProjection = {
+      active: { revision_id: "rev-plain-work", mode: "reading", sections: { hook: "Góc việc, bản thường", manifestation: "Một việc nhỏ." } },
+    } as unknown as ReadingProjection;
+    vi.mocked(getDailyNote).mockReset();
+    vi.mocked(getDailyNote).mockRejectedValueOnce(new Error("503")).mockResolvedValue(note);
+    vi.mocked(getContextualReading).mockResolvedValue(plainProjection);
+    vi.mocked(createShareArtifact).mockClear();
+    vi.mocked(createShareArtifact).mockResolvedValue(artifact);
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: dailyNoteIdentity(note) as string, vibe: "roast" });
+    renderPage(client);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa tải được note để tạo thẻ.");
+    expect(screen.queryByText("Note hôm qua")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tạo link riêng" })).toBeDisabled();
+    expect(dailyAngleHandoff.holds()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Thử lại" }));
+    await screen.findByRole("heading", { name: "Góc việc, bản thường" });
+    await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
+    await screen.findByLabelText("Link chia sẻ");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+  });
 });

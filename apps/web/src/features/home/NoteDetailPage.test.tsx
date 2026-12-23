@@ -138,6 +138,20 @@ describe("NoteDetailPage rich reading", () => {
     expect(await screen.findByRole("heading", { name: "Góc việc của hôm nay" })).toBeInTheDocument();
   });
 
+  it("keeps the held angle when the check of a cached note of another day fails (#1367)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = { ...note, id: "00000000-0000-4000-8000-000000000099", note_date: "2026-09-01" };
+    client.setQueryData(dailyContextQueryKey("auto", "direct"), yesterday, { updatedAt: 0 });
+    vi.mocked(getDailyNote).mockRejectedValue(new Error("503"));
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: dailyNoteIdentity(note)!, vibe: "direct" });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+    await waitFor(() => expect(getDailyNote).toHaveBeenCalled());
+    await waitFor(() => expect(client.getQueryState(dailyContextQueryKey("auto", "direct"))?.status).toBe("error"));
+    // The check failed: yesterday's data says nothing about today's note, so today's angle stays held.
+    expect(dailyAngleHandoff.holds()).toBe(true);
+    expect(dailyAngleHandoff.read(client, dailyNoteIdentity(note), "direct")).not.toBeNull();
+  });
+
   it("offers the lighter action on a Đuối day and keeps whichever action is on screen (#627)", async () => {
     const own = { action_key: "d".repeat(64), action: "Nhắn một người để hẹn lại lịch.", observation: "Bạn đã nhắn chưa?", permission: "Không hợp thì bỏ qua." };
     const light = { action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.", observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };

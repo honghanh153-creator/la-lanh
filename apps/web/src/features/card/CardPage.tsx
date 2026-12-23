@@ -12,7 +12,7 @@ import {
   type ShareArtifact,
   type ShareFormat,
 } from "../../shared/api/client";
-import { dailyAngleHandoff, dailyNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyAngleHandoff, settledNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
 import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro/dailyContext";
 import { noteSpecFromNote, shareCopy } from "./noteCardSvg";
 import { shareArtAlt } from "./shareArt";
@@ -31,9 +31,10 @@ export function CardPage() {
   // The angle comes from memory, never from the address (US-03 AC23, #1367); an old `?context=` is ignored.
   // This page always shows the plain wording. When Trang chủ was in another wording, only the angle is
   // taken from memory and the plain reading for it is fetched here, kept in this page's state only.
-  // Old data that is still being checked (yesterday's note from the cache) is not a reason to forget the angle.
-  const revalidating = noteQuery.isFetching && dailyAngleHandoff.holds();
-  const noteIdentity = noteQuery.isFetching ? null : dailyNoteIdentity(noteQuery.data);
+  // Old data that is still being checked, or whose check failed (yesterday's note from the cache), is not a
+  // reason to forget the angle, and not something to share in its place: wait, or say so and offer a retry.
+  const revalidating = (noteQuery.isFetching || noteQuery.isError) && dailyAngleHandoff.holds();
+  const noteIdentity = settledNoteIdentity(noteQuery);
   const heldAngle = dailyAngleHandoff.readAngle(queryClient, noteIdentity);
   const heldPlain = heldAngle?.vibe === "direct" ? heldAngle : null;
   const wantedAngle = heldAngle && !heldPlain ? heldAngle.context : null;

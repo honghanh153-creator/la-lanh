@@ -28,6 +28,15 @@ export function dailyNoteIdentity(note: Pick<DailyNote, "id" | "note_date"> | un
   return note ? `${note.id}:${note.note_date}` : null;
 }
 
+/**
+ * The identity of the note a page may compare the held angle with: only data that was just fetched
+ * successfully. Old cached data that is being checked, or whose check failed, tells nothing about
+ * which note is today's, so it must not end the angle (#1367).
+ */
+export function settledNoteIdentity(query: { data: Pick<DailyNote, "id" | "note_date"> | undefined; isFetching: boolean; isError: boolean }): string | null {
+  return query.isFetching || query.isError ? null : dailyNoteIdentity(query.data);
+}
+
 export const dailyAngleHandoff = {
   /** Trang chủ: an angle other than "auto" is on screen. */
   hold(client: QueryClient, input: { context: Exclude<SignalContext, "auto">; note: DailyNote; noteIdentity: string; vibe: AppVibe }): void {
