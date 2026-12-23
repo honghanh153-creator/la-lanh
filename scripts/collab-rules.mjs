@@ -22,6 +22,59 @@ export const sheetPath = (root = join(here, '..')) => join(root, sheetRel);
 
 export const rulesVersion = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
+// Workflow v3, đợt 1 (owner 21.12.2026): the 12 core rules K1… live in AGENTS.md between two markers,
+// so Codex and Anti (which read AGENTS.md) and Claude (CLAUDE.md includes it) get the same text at
+// session start. The sheet above stays for the machine numbers and history; K wins where they differ.
+export const coreRel = 'AGENTS.md';
+export const corePath = (root = join(here, '..')) => join(root, coreRel);
+export const coreStart = '<!-- luat-loi:start -->';
+export const coreEnd = '<!-- luat-loi:end -->';
+// About 1,200 characters were planned; the room above it is for wording, not for new rules.
+export const coreMaxChars = 2500;
+export function coreSection(text) {
+  const s = String(text ?? '');
+  const a = s.indexOf(coreStart);
+  const b = s.indexOf(coreEnd);
+  return a >= 0 && b > a ? s.slice(a, b + coreEnd.length) : null;
+}
+// Rows `| K1 | rule | R6, R7 |` inside the section only.
+export function parseCore(text) {
+  const section = coreSection(text);
+  const rows = [];
+  for (const line of (section ?? '').split('\n')) {
+    const m = /^\|\s*(K\d+)\s*\|(.*)\|\s*$/.exec(line);
+    if (!m) continue;
+    const cells = m[2].split('|').map(c => c.trim());
+    rows.push({ id: m[1], rule: cells[0], refs: cells[1], line });
+  }
+  return { section, rows };
+}
+// Problems with the core: present, short, ids K1… in order, every row complete, and every R id it
+// points to is a row of the sheet (a pointer to a removed rule goes red).
+export function coreProblems(coreText, sheetText) {
+  const out = [];
+  const { section, rows } = parseCore(coreText);
+  if (!section) return [`thiếu khối luật lõi (${coreStart} … ${coreEnd}) trong ${coreRel}`];
+  if (section.length > coreMaxChars) out.push(`luật lõi dài ${section.length} ký tự, tối đa ${coreMaxChars}`);
+  if (!rows.length) out.push('không thấy dòng luật lõi nào (| K1 | … |)');
+  const known = new Set(parseRules(sheetText ?? '').rows.map(r => r.id));
+  const seen = new Set();
+  rows.forEach((r, i) => {
+    if (seen.has(r.id)) out.push(`${r.id}: Id trùng`);
+    seen.add(r.id);
+    if (r.id !== `K${i + 1}`) out.push(`${r.id}: Id phải theo thứ tự (chờ K${i + 1})`);
+    if (!r.rule) out.push(`${r.id}: thiếu câu luật`);
+    if (!r.refs) out.push(`${r.id}: thiếu cột Tờ R (ghi — nếu là luật mới)`);
+    else if (r.refs !== '—') {
+      for (const ref of r.refs.split(',').map(x => x.trim())) {
+        if (!/^R\d+$/.test(ref)) out.push(`${r.id}: "${ref}" không phải Id của tờ R`);
+        else if (!known.has(ref)) out.push(`${r.id}: trỏ tới ${ref} nhưng tờ R không có dòng đó`);
+      }
+    }
+  });
+  return out;
+}
+
 // Rows of the main table: `| R1 | scope | rule | source | from | replaces | state |`.
 export function parseRules(text) {
   const rows = [];
@@ -138,8 +191,10 @@ if (isMain(import.meta.url)) {
   if (process.argv.includes('--version')) {
     console.log(sheet.version);
   } else {
-    const bad = problems(sheet.text);
-    console.log(`luật đang hiệu lực: ${sheet.rows.length} dòng, bản ${sheet.version}`);
+    let coreText = null;
+    try { coreText = readFileSync(corePath(), 'utf8'); } catch {}
+    const bad = [...problems(sheet.text), ...coreProblems(coreText, sheet.text)];
+    console.log(`luật lõi: ${parseCore(coreText).rows.length} dòng; luật đang hiệu lực: ${sheet.rows.length} dòng, bản ${sheet.version}`);
     for (const b of bad) console.log(`- ${b}`);
     process.exitCode = bad.length ? 1 : 0;
   }
