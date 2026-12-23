@@ -8,7 +8,7 @@ import {
   listSavedNotes,
   saveDailyNote,
 } from "../../shared/api/client";
-import { dailyAngleHandoff, settledNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
 import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro/dailyContext";
 import {
   readCachedDailyNote,
@@ -49,9 +49,13 @@ export function NoteDetailPage() {
   // The angle chosen on Trang chủ comes from memory, never from the address (US-03 AC23, #1367).
   // An old `?context=` in the address is ignored; the plain note opens.
   // Old data that is still being checked, or whose check failed (yesterday's note from the cache), is not a reason to forget it.
-  const handoff = dailyAngleHandoff.read(queryClient, settledNoteIdentity(query), vibe);
+  // While that cannot be told (old data being checked, or the check failed) the page waits, or says so
+  // and offers a retry; it never shows or saves the automatic reading in the place of the chosen one.
+  const unverified = dailyAngleHandoff.unverified(query);
+  const handoff = dailyAngleHandoff.read(queryClient, dailyAngleHandoff.noteIdentityOf(query), vibe);
   const context = handoff?.context ?? "auto";
-  const note = handoff?.note ?? query.data;
+  const waiting = unverified && query.isFetching;
+  const note = unverified ? undefined : handoff?.note ?? query.data;
   const activeReading = note?.reading_projection?.active;
   const availableUpdate = note?.reading_projection?.available_update;
   const savedQuery = useQuery({
@@ -130,7 +134,7 @@ export function NoteDetailPage() {
         {note ? <Link aria-label="Chia sẻ" className="icon-button uv-topbar__icon uv-topbar__icon--action" to="/card"><ShareNetwork aria-hidden="true" /></Link> : <span aria-hidden="true" className="uv-topbar__spacer" />}
       </header>
 
-      {query.isLoading ? <LaLoading delayMs={0} text="Lá đang mở bản đọc…" variant="reading" /> : null}
+      {query.isLoading || waiting ? <LaLoading delayMs={0} text="Lá đang mở bản đọc…" variant="reading" /> : null}
       {note ? (
         <>
           {query.isError ? <p className="cache-status" role="status">Đang xem đúng bản đã mở gần nhất trên máy</p> : null}
@@ -208,14 +212,14 @@ export function NoteDetailPage() {
           <Link className="text-link note-detail-back" to="/home">Cập nhật cảm xúc hôm nay</Link>
         </>
       ) : null}
-      {!query.isLoading && !note && isReadingContentRejected(query.error) ? (
+      {!query.isLoading && !waiting && !note && isReadingContentRejected(query.error) ? (
         // #143 E2: a content error, not a dropped connection; reuses approved Insights sentences.
         <section className="empty-state uv-empty" role="alert">
           <div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/moon.webp" /></div>
           <h1>Chưa mở được bản đọc.</h1>
           <p>Không cần điền lại khi thông tin đã đủ.</p>
         </section>
-      ) : !query.isLoading && !note ? (
+      ) : !query.isLoading && !waiting && !note ? (
         <section className="empty-state uv-empty" role="alert">
           <div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/moon.webp" /></div>
           <h1>Chưa mở được note.</h1>

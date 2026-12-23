@@ -152,6 +152,51 @@ describe("NoteDetailPage rich reading", () => {
     expect(dailyAngleHandoff.read(client, dailyNoteIdentity(note), "direct")).not.toBeNull();
   });
 
+  it("does not show or save yesterday's reading in place of the chosen angle when the check fails, and offers a retry (#1367)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const yesterday = {
+      ...note,
+      id: "00000000-0000-4000-8000-000000000099",
+      note_date: "2026-09-01",
+      reading_projection: { ...note.reading_projection, active: { ...note.reading_projection.active, sections: { ...note.reading_projection.active.sections, hook: "Bài của hôm qua" } } },
+    };
+    client.setQueryData(dailyContextQueryKey("auto", "direct"), yesterday, { updatedAt: 0 });
+    const selected: ReadingProjection = {
+      ...note.reading_projection,
+      active: { ...note.reading_projection.active, sections: { ...note.reading_projection.active.sections, hook: "Góc việc của hôm nay" } },
+    };
+    vi.mocked(getDailyNote).mockRejectedValueOnce(new Error("503")).mockResolvedValue(note);
+    dailyAngleHandoff.hold(client, { context: "work", note: { ...note, reading_projection: selected }, noteIdentity: dailyNoteIdentity(note)!, vibe: "direct" });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chưa mở được note.");
+    expect(screen.queryByText("Bài của hôm qua")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lưu note" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Chia sẻ" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("heading", { name: "Góc việc của hôm nay" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lưu note" })).toBeEnabled();
+  });
+
+  it("keeps the chosen angle on screen when the cached note is today's own, stale, and the check fails (#1367)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Today's own note, in the cache since before the 30-second stale time.
+    client.setQueryData(dailyContextQueryKey("auto", "direct"), note, { updatedAt: 0 });
+    const selected: ReadingProjection = {
+      ...note.reading_projection,
+      active: { ...note.reading_projection.active, sections: { ...note.reading_projection.active.sections, hook: "Góc việc của hôm nay" } },
+    };
+    vi.mocked(getDailyNote).mockRejectedValue(new Error("503"));
+    dailyAngleHandoff.hold(client, { context: "work", note: { ...note, reading_projection: selected }, noteIdentity: dailyNoteIdentity(note)!, vibe: "direct" });
+    render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+    await waitFor(() => expect(getDailyNote).toHaveBeenCalled());
+    await waitFor(() => expect(client.getQueryState(dailyContextQueryKey("auto", "direct"))?.status).toBe("error"));
+
+    expect(await screen.findByRole("heading", { name: "Góc việc của hôm nay" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: note.reading_projection.active.sections.hook })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lưu note" })).toBeEnabled();
+  });
+
   it("offers the lighter action on a Đuối day and keeps whichever action is on screen (#627)", async () => {
     const own = { action_key: "d".repeat(64), action: "Nhắn một người để hẹn lại lịch.", observation: "Bạn đã nhắn chưa?", permission: "Không hợp thì bỏ qua." };
     const light = { action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.", observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };

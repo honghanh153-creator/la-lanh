@@ -72,3 +72,33 @@ describe("dailyAngleHandoff before the page's note has loaded", () => {
     dailyAngleHandoff.clear();
   });
 });
+
+describe("dailyAngleHandoff while the page's note is old data being checked", () => {
+  const settled = { data: note, isFetching: false, isError: false };
+  const yesterday = { id: "00000000-0000-4000-8000-000000000099", note_date: "2026-09-01" };
+
+  afterEach(() => dailyAngleHandoff.clear());
+
+  it("trusts fresh data, and old data of another day only once the check has succeeded", () => {
+    const client = new QueryClient();
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: identity, vibe: "direct" });
+    expect(dailyAngleHandoff.noteIdentityOf(settled)).toBe(identity);
+    expect(dailyAngleHandoff.noteIdentityOf({ data: yesterday, isFetching: true, isError: false })).toBeNull();
+    expect(dailyAngleHandoff.noteIdentityOf({ data: yesterday, isFetching: false, isError: true })).toBeNull();
+    expect(dailyAngleHandoff.unverified({ data: yesterday, isFetching: true, isError: false })).toBe(true);
+    expect(dailyAngleHandoff.unverified({ data: yesterday, isFetching: false, isError: true })).toBe(true);
+    expect(dailyAngleHandoff.unverified({ data: yesterday, isFetching: false, isError: false })).toBe(false);
+  });
+
+  it("still trusts old data that is the very note the angle was chosen on", () => {
+    const client = new QueryClient();
+    dailyAngleHandoff.hold(client, { context: "work", note, noteIdentity: identity, vibe: "direct" });
+    expect(dailyAngleHandoff.noteIdentityOf({ ...settled, isError: true })).toBe(identity);
+    expect(dailyAngleHandoff.unverified({ ...settled, isFetching: true })).toBe(false);
+  });
+
+  it("has nothing to wait for when no angle is held", () => {
+    expect(dailyAngleHandoff.unverified({ data: yesterday, isFetching: true, isError: false })).toBe(false);
+    expect(dailyAngleHandoff.noteIdentityOf({ ...settled, isError: true })).toBeNull();
+  });
+});

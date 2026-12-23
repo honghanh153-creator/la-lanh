@@ -28,15 +28,6 @@ export function dailyNoteIdentity(note: Pick<DailyNote, "id" | "note_date"> | un
   return note ? `${note.id}:${note.note_date}` : null;
 }
 
-/**
- * The identity of the note a page may compare the held angle with: only data that was just fetched
- * successfully. Old cached data that is being checked, or whose check failed, tells nothing about
- * which note is today's, so it must not end the angle (#1367).
- */
-export function settledNoteIdentity(query: { data: Pick<DailyNote, "id" | "note_date"> | undefined; isFetching: boolean; isError: boolean }): string | null {
-  return query.isFetching || query.isError ? null : dailyNoteIdentity(query.data);
-}
-
 export const dailyAngleHandoff = {
   /** Trang chủ: an angle other than "auto" is on screen. */
   hold(client: QueryClient, input: { context: Exclude<SignalContext, "auto">; note: DailyNote; noteIdentity: string; vibe: AppVibe }): void {
@@ -45,6 +36,24 @@ export const dailyAngleHandoff = {
   /** Trang chủ: back to the automatic angle, or the angle no longer holds. */
   clear(): void {
     held = null;
+  },
+  /**
+   * The identity a page may compare the held angle with. Data that was just fetched successfully tells
+   * which note is today's. Old cached data that is being checked, or whose check failed, tells nothing
+   * about that, so it must not end the angle (#1367); the one exception is data that is the very note
+   * the angle was chosen on, which stays usable while a refresh runs or fails.
+   */
+  noteIdentityOf(query: { data: Pick<DailyNote, "id" | "note_date"> | undefined; isFetching: boolean; isError: boolean }): string | null {
+    const identity = dailyNoteIdentity(query.data);
+    if (!query.isFetching && !query.isError) return identity;
+    return held !== null && identity !== null && held.noteIdentity === identity ? identity : null;
+  },
+  /**
+   * An angle is held and the page cannot yet tell whether its note is today's (old data being checked,
+   * or the check failed): the page must neither show nor share the automatic reading in its place.
+   */
+  unverified(query: { data: Pick<DailyNote, "id" | "note_date"> | undefined; isFetching: boolean; isError: boolean }): boolean {
+    return held !== null && (query.isFetching || query.isError) && dailyAngleHandoff.noteIdentityOf(query) === null;
   },
   /** An angle is held (it may still turn out to belong to another note). */
   holds(): boolean {

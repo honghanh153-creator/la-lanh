@@ -12,7 +12,7 @@ import {
   type ShareArtifact,
   type ShareFormat,
 } from "../../shared/api/client";
-import { dailyAngleHandoff, settledNoteIdentity } from "../../shared/astro/dailyAngleHandoff";
+import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
 import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro/dailyContext";
 import { noteSpecFromNote, shareCopy } from "./noteCardSvg";
 import { shareArtAlt } from "./shareArt";
@@ -33,8 +33,8 @@ export function CardPage() {
   // taken from memory and the plain reading for it is fetched here, kept in this page's state only.
   // Old data that is still being checked, or whose check failed (yesterday's note from the cache), is not a
   // reason to forget the angle, and not something to share in its place: wait, or say so and offer a retry.
-  const revalidating = (noteQuery.isFetching || noteQuery.isError) && dailyAngleHandoff.holds();
-  const noteIdentity = settledNoteIdentity(noteQuery);
+  const revalidating = dailyAngleHandoff.unverified(noteQuery);
+  const noteIdentity = dailyAngleHandoff.noteIdentityOf(noteQuery);
   const heldAngle = dailyAngleHandoff.readAngle(queryClient, noteIdentity);
   const heldPlain = heldAngle?.vibe === "direct" ? heldAngle : null;
   const wantedAngle = heldAngle && !heldPlain ? heldAngle.context : null;
