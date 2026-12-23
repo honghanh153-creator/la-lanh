@@ -339,6 +339,8 @@ def apply_quote_rule(
 ) -> list[tuple[str, str]]:
     """Rubric v2: a flag counts only with a quote found word for word in that persona's days.
 
+    A storage line added to the packet (#1317) counts as shown text too.
+
     Turns every other true flag to false, in place, and returns them as (persona, flag). The
     quote must sit inside one field of one day; spacing is the only thing forgiven.
     """
@@ -351,6 +353,9 @@ def apply_quote_rule(
             if packet
             else []
         )
+        extra = packet.get("storage_line") if packet else None
+        if isinstance(extra, str) and extra.strip():  # #1317: text added outside the days
+            shown.append(_plain(extra))
         for flag in FLAGS:
             if not record[flag]:
                 continue

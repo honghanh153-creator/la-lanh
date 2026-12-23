@@ -286,3 +286,26 @@ test('v3 core: AGENTS.md without the markers falls back to the full sheet (quay 
   assert.match(out, /\| R3 \|/);
   assert.doesNotMatch(out, /\| K1 \|/);
 });
+
+// Fix-forward #1380 (Codex P2 on #1377): metrics, repeats and reports count the version that was
+// delivered (core + sheet), not the sheet alone.
+test('#1380: with the core present, metrics count the delivered version and a repeat of a K rule is known', () => {
+  const { home, repo, publishCore } = coreFixture();
+  const clock = iso => () => new Date(iso);
+  handle({ hook_event_name: 'SessionStart', source: 'startup', session_id: 'a', cwd: repo }, { home, now: clock('2026-12-23T01:05:00Z') });
+  handle({ hook_event_name: 'UserPromptSubmit', session_id: 'b', cwd: repo, prompt: 'x' }, { home, now: clock('2026-12-23T01:10:00Z') });
+  const m = metrics({ home, committedAt: '2026-12-23T01:00:00Z' });
+  assert.equal(m.sessionsReached, 2);
+  assert.deepEqual(m.lagMinutes, { median: 10, max: 10 });
+  assert.notEqual(m.version, rulesVersion(sheet), 'the version is core + sheet');
+  // A changed core rule is a new version: deliveries of the old one no longer count as current.
+  publishCore(agents.replace(K7, K7.replace('đọc spec trước diff', 'đọc spec và AC trước diff')));
+  assert.equal(metrics({ home }).sessionsReached, 0);
+  handle({ hook_event_name: 'PostToolUse', session_id: 'a', cwd: repo, tool_name: 'Bash' }, { home, now: clock('2026-12-23T02:00:00Z') });
+  assert.equal(metrics({ home }).sessionsReached, 1);
+  // The owner repeating a core rule is recorded under its K id, with the delivered version.
+  assert.equal(recordRepeat({ home, rule: 'K7', session: 'a', now: clock('2026-12-23T03:00:00Z') }), true);
+  const last = readFileSync(join(home, 'rules', 'repeats.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).at(-1);
+  assert.equal(last.version, metrics({ home }).version);
+  assert.throws(() => recordRepeat({ home, rule: 'K13', session: 'a' }), /không có luật K13/);
+});

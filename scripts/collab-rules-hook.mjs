@@ -18,7 +18,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { coreRel, coreSection, parseCore, parseRules, rulesVersion, sheetRel } from './collab-rules.mjs';
+import { coreRel, coreSection, effectiveRulesText, parseCore, parseRules, rulesVersion, sheetRel } from './collab-rules.mjs';
 import { stateDir } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -96,7 +96,7 @@ export function reload(input, { home = stateDir, now = () => new Date() } = {}) 
   const event = input.hook_event_name;
   const sheet = readSheetText(home);
   const core = sheet === null ? null : readCore(home);
-  const text = sheet === null ? null : core ? `${core}\n\n${sheet}` : sheet;
+  const text = effectiveRulesText(core, sheet);
   if (text === null) {
     log(home, 'deliveries.jsonl', { at: now().toISOString(), session, ...(agent ? { agent } : {}), event, version: null, error: 'sheet unreadable' });
     return `Luật owner đang hiệu lực: không đọc được ${sheetFile(home)}. Đọc docs/operations/luat-dang-hieu-luc.md trên origin/collab/integration trước khi làm tiếp.`;
@@ -248,8 +248,10 @@ export function selftestPasses(script) {
 // keyword scan of transcripts). No owner words are stored; the same rule from the same session within
 // an hour counts once.
 export function recordRepeat({ home = stateDir, rule, session, now = () => new Date() }) {
-  const text = readSheetText(home);
-  const ids = new Set(text ? parseRules(text).rows.map(r => r.id) : []);
+  const sheet = readSheetText(home);
+  const core = sheet === null ? null : readCore(home);
+  const text = effectiveRulesText(core, sheet);
+  const ids = new Set(sheet ? [...parseRules(sheet).rows, ...parseCore(core ?? '').rows].map(r => r.id) : []);
   if (!ids.has(rule)) throw new Error(`không có luật ${rule} trong bảng`);
   const at = now();
   const id = safeId(session);
@@ -279,7 +281,8 @@ export function metrics({ home = stateDir, committedAt = null, since = null, hoo
   if (!hookOk) return { measurable: false, reason: 'hook luật chưa cài hoặc hỏng' };
   const deliveries = readLines(join(rulesDir(home), 'deliveries.jsonl'));
   const recent = file => readLines(join(rulesDir(home), file)).filter(v => !since || v.at >= since);
-  const text = readSheetText(home);
+  const sheet = readSheetText(home);
+  const text = effectiveRulesText(sheet === null ? null : readCore(home), sheet);
   // Fix-forward #647: without a readable sheet there is no current version to count deliveries of,
   // and a failed read (version null, error) is never a delivery.
   if (text === null) return { measurable: false, reason: 'không đọc được bảng luật' };
@@ -299,7 +302,7 @@ export function metrics({ home = stateDir, committedAt = null, since = null, hoo
 }
 
 function sheetCommitTime(home) {
-  try { return execFileSync('/usr/bin/git', ['-C', join(home, 'ops'), 'log', '-1', '--format=%cI', '--', sheetRel], { encoding: 'utf8' }).trim() || null; } catch { return null; }
+  try { return execFileSync('/usr/bin/git', ['-C', join(home, 'ops'), 'log', '-1', '--format=%cI', '--', sheetRel, coreRel], { encoding: 'utf8' }).trim() || null; } catch { return null; }
 }
 
 if (isMain(import.meta.url)) {
