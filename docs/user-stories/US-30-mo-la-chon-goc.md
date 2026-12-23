@@ -78,3 +78,4 @@ Không thêm trường dữ liệu cá nhân nào. Góc được chọn vốn đ
 ## Còn thiếu hôm nay
 
 Chưa có code, chưa có số đo thật, chưa duyệt chữ, chưa kiểm hai nhóm 360/390 px thật. AC-LC-01…12 đều chưa đạt.
+- **Góc không đi qua địa chỉ (#1367, 22.12.2026):** từ bản này, góc chọn trên Trang chủ (ba lá và "Đổi góc đọc" cũ) đến trang đọc đầy đủ và trang thẻ chia sẻ qua bộ nhớ trong ứng dụng (`dailyAngleHandoff`), không qua `?context=` và không nằm trong query cache. `/note/today?context=…` cũ vẫn mở, hiện note thường. Hết hạn khi đổi note, đổi lá số, đổi phiên hoặc đổi giọng chữ. Liên kết "Vì sao hôm nay?" vì vậy dùng đường thường `/note/today#…` cho mọi góc (US-03 AC23).

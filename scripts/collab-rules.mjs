@@ -181,20 +181,27 @@ export function valueProblems(row, facts) {
   return out;
 }
 
+// The text whose hash is the rules version that sessions receive: the core (AGENTS.md) before the
+// sheet when the core exists (owner 21.12.2026, fix-forward #1380). One function for delivery,
+// metrics and reports, so a version written in one place is the version counted in the others.
+export const effectiveRulesText = (core, sheet) => sheet === null || sheet === undefined ? null : core ? `${core}\n\n${sheet}` : sheet;
+
 export function readSheet(root) {
   const text = readFileSync(sheetPath(root), 'utf8');
-  return { text, version: rulesVersion(text), ...parseRules(text) };
+  let core = null;
+  try { core = coreSection(readFileSync(corePath(root), 'utf8')); } catch {}
+  return { text, version: rulesVersion(text), effectiveVersion: rulesVersion(effectiveRulesText(core, text)), ...parseRules(text) };
 }
 
 if (isMain(import.meta.url)) {
   const sheet = readSheet();
   if (process.argv.includes('--version')) {
-    console.log(sheet.version);
+    console.log(sheet.effectiveVersion);
   } else {
     let coreText = null;
     try { coreText = readFileSync(corePath(), 'utf8'); } catch {}
     const bad = [...problems(sheet.text), ...coreProblems(coreText, sheet.text)];
-    console.log(`luật lõi: ${parseCore(coreText).rows.length} dòng; luật đang hiệu lực: ${sheet.rows.length} dòng, bản ${sheet.version}`);
+    console.log(`luật lõi: ${parseCore(coreText).rows.length} dòng; luật đang hiệu lực: ${sheet.rows.length} dòng, bản ${sheet.effectiveVersion}`);
     for (const b of bad) console.log(`- ${b}`);
     process.exitCode = bad.length ? 1 : 0;
   }
