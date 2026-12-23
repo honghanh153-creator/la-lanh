@@ -277,7 +277,7 @@ test('L128 (#1366 P1 r2): a rename whose old path integration still has differs;
 
 // 22.12.2026: 1,835 lines of "gh: Not Found (HTTP 404)" in the tick log in one day. A file the branch adds is a 404 on integration,
 // the reader handles it, but gh's stderr was inherited and flowed into the log.
-test('L130: gh stderr is captured; a 404 prints nothing, any other failure prints one short line and still throws', () => {
+test('L131: gh stderr is captured; a 404 prints nothing, any other failure prints one short line and still throws', () => {
   const seen = [];
   const make = error => makeRun((cmd, args, opts) => { seen.push({ cmd, opts }); throw error; }, line => seen.push(line));
   assert.throws(() => make(ghError(404, 'Not Found'))(['api', 'repos/o/r/contents/a.txt?ref=x']));
@@ -294,7 +294,7 @@ test('L130: gh stderr is captured; a 404 prints nothing, any other failure print
   assert.match(seen.filter(s => typeof s === 'string')[0], /gh pr list lỗi \(ETIMEDOUT\)/);
 });
 
-test('L130: in a real process a 404 from gh leaves the process stderr empty and the count unchanged; a 503 is one short line and null', () => {
+test('L131: in a real process a 404 from gh leaves the process stderr empty and the count unchanged; a 503 is one short line and null', () => {
   const dir = mkdtempSync(join(tmpdir(), 'fake-gh-'));
   // A fake `gh`: the compare call lists one new file, the contents call answers with the status in FAKE_GH_STATUS.
   writeFileSync(join(dir, 'gh'), `#!/bin/bash

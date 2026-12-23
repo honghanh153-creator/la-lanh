@@ -1,5 +1,5 @@
 {
- "id": "L130",
+ "id": "L131",
  "title": "Máy đọc GitHub không để stderr của gh chảy vào log tick: lỗi 404 (file mới chưa có trên integration) là một câu trả lời và không in gì; lỗi khác in đúng một dòng ngắn có tên lệnh và mã, rồi vẫn trả chưa biết",
  "from": "Anti 22.12.2026 qua phiên điều phối: log tick có 1.835 dòng \"gh: Not Found (HTTP 404)\" trong một ngày (khoảng 19 dòng mỗi lượt) từ khi #1366 gộp lúc 20:25; nguồn là scripts/collab-line-watch.mjs hỏi từng file của nhánh agent/ trên integration, mà execFileSync không đặt stdio nên stderr của gh đi thẳng vào log",
  "who": "claude",
@@ -7,7 +7,7 @@
  "status": "open",
  "test": {
   "file": "scripts/collab-line-watch.test.mjs",
-  "name": "L130: gh stderr is captured; a 404 prints nothing, any other failure prints one short line and still throws"
+  "name": "L131: gh stderr is captured; a 404 prints nothing, any other failure prints one short line and still throws"
  },
  "caller": {
   "file": "scripts/collab-line-watch.mjs",
