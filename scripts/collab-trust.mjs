@@ -28,7 +28,10 @@ export const legacyGrantBase = 60;
 export const reviewWeights = { S: 2, M: 3, L: 4 };
 const intakeReserve = 1; // the night audit's run (collab-audit.mjs auditReserve)
 const sizeRank = { S: 1, M: 2, L: 3 };
-export const riskyPaths = [/^apps\/api\/migrations\//, /(^|\/)(auth|session|consent|privacy)[^/]*(\/|\.)/i, /^packages\/contracts\//];
+// Risk words anywhere in a path component, also inside names like money_consent.py, guest_sessions.py,
+// owner_session.py, compose.auth.yaml or verify-privacy.mjs (Codex P2 on #1378). The word must stand
+// at a component start or after _ - . and end at _ - . / or the end, so "author" or "sessionless" do not match.
+export const riskyPaths = [/^apps\/api\/migrations\//, /(^|[\/_.-])(auth|sessions?|consent|privacy)([\/_.-]|$)/i, /^packages\/contracts\//];
 export function prSize(pr) {
   const paths = (pr?.files ?? []).map(f => f?.path ?? f).filter(p => typeof p === 'string');
   if (paths.some(p => riskyPaths.some(re => re.test(p)))) return 'L';
@@ -50,6 +53,10 @@ export const intakeBudget = day => {
   const sizes = Object.values(day?.reviewIntake ?? {}).filter(v => reviewWeights[v]);
   return sizes.length ? sizes.reduce((n, v) => n + reviewWeights[v], 0) + intakeReserve : 0;
 };
+// The cap a review of this PR would run under: the day's budget with this PR's size taken in. The
+// scheduled loop and the review command both admit by it, so a busy day's next PR raises the cap that
+// lets it in (Codex P1 on #1378: the loop stopped at the saved cap before the intake could grow).
+export const reviewCap = (day, pr) => dayCap(withIntake(day, pr?.number, prSize(pr)));
 export const dayCap = day => {
   const granted = Math.max(0, Math.floor(Number(day?.ownerExtraCodex?.granted) || 0));
   const base = Number.isInteger(day?.ownerExtraCodex?.base) ? day.ownerExtraCodex.base : legacyGrantBase;

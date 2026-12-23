@@ -281,3 +281,13 @@ test('V3-BUDGET: the run that brings a busy day past 80 is counted when its PR j
   const plain = freshDay({ codexRuns: 79, failures: 0 });
   assert.equal(countCodexRun({ key: 'v3-b', date: plain.date, auto: true, pr: 31 }).status, 'refused');
 });
+
+// Codex P2 on #1378: risk words inside file names (underscore, hyphen, dot) also make a PR L.
+test('V3-BUDGET: risk words inside file names count, look-alike words do not', () => {
+  const size = path => prSize({ body: 'Mức: M', files: [{ path, additions: 3 }] });
+  for (const p of ['apps/api/app/api/v1/routes/money_consent.py', 'apps/api/app/domains/money_consent/service.py', 'apps/api/app/api/v1/routes/guest_sessions.py',
+    'apps/api/app/infrastructure/owner_session.py', 'apps/api/scripts/check_database_privacy.py', 'infra/hetzner/compose.auth.yaml', 'scripts/verify-privacy.mjs', 'scripts/collab-session-preflight.mjs'])
+    assert.equal(size(p), 'L', p);
+  for (const p of ['apps/web/src/author/card.tsx', 'apps/web/src/sessionless.ts', 'docs/authoring.md', 'apps/web/src/consentful/x.ts'])
+    assert.equal(size(p), 'M', p);
+});

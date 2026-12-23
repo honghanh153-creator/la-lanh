@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { acquireLock } from './collab-lock.mjs';
 import { agentMarker, parseVerdict, parseVerdictSeal, bindReceipt, boundedTimeout, clean, cutoffAt, cutoffMs, dayStatePath, DeadlineError, hhmmOf, integration, isOwnPr, isSha, lastStartAt, makeGh, planOpensAt, readJson, repo, reviewState, signReceipt, stateDir, trustedComments, verdictSeal, vnNow, writeJson } from './collab-trust.mjs';
 import { prTurn } from './collab-turn.mjs';
-import { dayCap, prSize, withIntake } from './collab-trust.mjs';
+import { prSize, reviewCap } from './collab-trust.mjs';
 import { groupExec } from './collab-heal.mjs';
 import { applyPolicy, isBlocking, ownerHolds, validateOutput } from './collab-review-policy.mjs';
 import { answerStillHolds, coveredKinds, sealedAnswers } from './collab-owner-answer.mjs';
@@ -198,7 +198,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // reviews took the day to 81 of 80 and spent the night audit's reserve. Past the cap only an
   // explicit --over-cap with the owner's words runs, and those words are kept in the day state.
   const size = prSize(pr);
-  const cap = dayCap(withIntake(day, number, size)) - auditReserve;
+  const cap = reviewCap(day, pr) - auditReserve;
   if (day.codexRuns >= cap) {
     const words = auto ? '' : overCapWords(overCap);
     if (!words) return { status: 'refused', reason: auto ? `hết ${cap} lượt Codex tự động hôm nay (1 lượt giữ cho soát đêm)` : `hết ${cap} lượt Codex hôm nay (1 lượt giữ cho soát đêm); chạy tay vượt trần cần --over-cap "<lời owner>"` };
