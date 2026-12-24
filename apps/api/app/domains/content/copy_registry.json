@@ -19349,10 +19349,7 @@
    "id": "takeaway.daily.changed-plan.06",
    "category": "reading",
    "text": "Chốt giờ mới xong rồi hãy xếp lại các việc khác trong ngày.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-24",
-   "digest": "d16391558d91e5058725a42329cf3280f25b720a8a03017b8a4baf57f10d3a96"
+   "status": "pending"
   },
   {
    "id": "takeaway.daily.changed-plan.07",
@@ -19385,10 +19382,7 @@
    "id": "takeaway.daily.automatic-caretaking.05",
    "category": "reading",
    "text": "Bạn có thể nói \"để mình xem lại\" trước khi nhận giúp.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-24",
-   "digest": "c6f426fa5ab76909533ddbb48239e8224e39c826add67fed38129b225d9f28e9"
+   "status": "pending"
   },
   {
    "id": "takeaway.daily.automatic-caretaking.06",
@@ -19442,10 +19436,7 @@
    "id": "takeaway.daily.perfect-before-start.07",
    "category": "reading",
    "text": "Bạn có thể sửa sau khi nghe góp ý, không cần sửa hết trước khi gửi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-24",
-   "digest": "e288b7a0258c2348c4b765ec79a289141b5f2b62a4be4a5c5809fbb4f2dff389"
+   "status": "pending"
   },
   {
    "id": "takeaway.daily.group-pressure.05",
@@ -19469,10 +19460,7 @@
    "id": "takeaway.daily.group-pressure.07",
    "category": "reading",
    "text": "Bạn có thể đồng ý phần mình hiểu và hỏi thêm về phần chưa hiểu.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-24",
-   "digest": "b70c1a169a4406e1feafec5997b33d52e2bf6dc0fa2bccc55342a675cb490c8d"
+   "status": "pending"
   },
   {
    "id": "takeaway.daily.avoid-small-conflict.05",
@@ -19493,19 +19481,13 @@
    "id": "takeaway.daily.avoid-small-conflict.07",
    "category": "reading",
    "text": "Bạn có thể nói \"để mình nghĩ đã\" thay vì đồng ý ngay.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-24",
-   "digest": "0f89eb55547c96e299683344fcdb6d8c10fbc0e78a51c85ee9df9cbab9871620"
+   "status": "pending"
   },
   {
    "id": "takeaway.daily.defend-old-choice.05",
    "category": "reading",
    "text": "Bạn có thể giữ phần còn dùng được của cách cũ và đổi phần chưa ổn.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-24",
-   "digest": "d86c3947a205d11544d746d8a721e9ad1e1db8919ff867af71aeea960e85c5b7"
+   "status": "pending"
   },
   {
    "id": "takeaway.daily.defend-old-choice.06",
@@ -19574,10 +19556,7 @@
    "id": "takeaway.daily.repair-reply.06",
    "category": "reading",
    "text": "Bạn có thể sửa một câu nói mà không cần giải thích hết mọi chuyện.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-24",
-   "digest": "dd7c2b1e6ef5c18a3b81dbe9aa91db7d4795b94e33b8670a61cae0ca2f77784a"
+   "status": "pending"
   },
   {
    "id": "takeaway.daily.repair-reply.07",
