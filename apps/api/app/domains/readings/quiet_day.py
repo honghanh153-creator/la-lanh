@@ -15,12 +15,6 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.domains.content.copy_approval import approved_copy
-
-# The two sentences the quiet day shows (the line and the button that opens the action). Same ids as
-# in the copy store (`copy_registry.json`); a test holds the web's text equal to them.
-QUIET_COPY_IDS: tuple[str, ...] = ("web.action.quiet.line", "web.action.quiet.open")
-
 # Wednesday and Sunday (``date.weekday()``: Monday is 0). Two days in seven, never next to each
 # other (three days from Wednesday to Sunday, four from Sunday to Wednesday), so every four days in
 # a row hold at least one quiet day (AC-QUIET-02).
@@ -35,14 +29,3 @@ def quiet_day(editorial_seed: str, local_date: date) -> bool:
     except ValueError:
         day = local_date
     return day.weekday() in QUIET_WEEKDAYS
-
-
-def quiet_copy_approved() -> bool:
-    """True only when both quiet-day sentences are approved (AC-QUIET-10).
-
-    The server sends `quiet_day` only then. While either sentence is pending the field is absent, so
-    the page is as it was before section 26 and no unapproved text reaches anyone, even with the
-    setting on.
-    """
-
-    return all(approved_copy(entry_id) is not None for entry_id in QUIET_COPY_IDS)

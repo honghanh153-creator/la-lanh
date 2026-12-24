@@ -75,7 +75,8 @@ from app.domains.readings.money_lens import (
     stored_copy,
 )
 from app.domains.readings.planner import ReadingPlanner
-from app.domains.readings.quiet_day import quiet_copy_approved, quiet_day
+from app.domains.readings.quiet_copy import quiet_copy_approved
+from app.domains.readings.quiet_day import quiet_day
 from app.domains.readings.renderers import (
     JYOTISH_MEANINGS_VERSION,
     DeterministicVietnameseRenderer,

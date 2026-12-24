@@ -86,7 +86,7 @@ def _copy(approved: bool) -> Any:
 def test_on_the_server_sends_the_day_s_answer(
     moment: datetime, expected: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.domains.readings.quiet_day.approved_copy", _copy(True))
+    monkeypatch.setattr("app.domains.readings.quiet_copy.approved_copy", _copy(True))
     with time_machine.travel(moment, tick=True):
         active = _active_reading(quiet_days=True)
     assert active["quiet_day"] is expected
@@ -104,7 +104,7 @@ def test_on_but_copy_pending_the_note_is_as_before(
         pending = only_pending is None or entry_id == only_pending
         return None if pending else "Câu thử"
 
-    monkeypatch.setattr("app.domains.readings.quiet_day.approved_copy", approved)
+    monkeypatch.setattr("app.domains.readings.quiet_copy.approved_copy", approved)
     with time_machine.travel(moment, tick=True):
         text = _daily_note_text(quiet_days=True)
     assert "quiet_day" not in text
