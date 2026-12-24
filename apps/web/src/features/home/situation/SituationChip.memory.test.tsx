@@ -349,7 +349,7 @@ describe("#707 SituationChip remembers on this device", () => {
       await waitFor(() => expect(stored()).not.toBeNull());
 
       const release = await holdLock();
-      const real = Storage.prototype.removeItem as (this: Storage, key: string) => void;
+      const real = (Storage.prototype as { removeItem: (this: Storage, key: string) => void }).removeItem;
       vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, key: string) {
         if (key === SITUATION_MEMORY_KEY) throw new Error("refused");
         real.call(this, key);
