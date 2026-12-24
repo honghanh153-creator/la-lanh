@@ -260,4 +260,22 @@ describe("#707 SituationChip remembers on this device", () => {
       window.history.replaceState(null, "", "/");
     }
   });
+
+  // Codex P1 on #1347 round 2: the choice is held in the tab before the write. No button may be
+  // locked, hidden or move while that write is still waiting for the lock.
+  it("while the write is still waiting for the lock, every button stays enabled and Bỏ chọn is shown", async () => {
+    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: { request: () => new Promise(() => {}) }, configurable: true } }));
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    await user.click(screen.getByRole("button", { name: money.label }));
+
+    expect(stored()).toBeNull();
+    expect(pressed(money.label)).toBe("true");
+    for (const option of SITUATIONS) expect(screen.getByRole("button", { name: option.label })).toBeEnabled();
+    expect(screen.getByRole("button", { name: SITUATION_CLEAR })).toBeEnabled();
+    // Choosing another one while the first write waits works at once.
+    await user.click(screen.getByRole("button", { name: SITUATIONS[0].label }));
+    expect(pressed(SITUATIONS[0].label)).toBe("true");
+    expect(pressed(money.label)).toBe("false");
+  });
 });

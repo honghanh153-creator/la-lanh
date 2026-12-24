@@ -178,6 +178,34 @@ async function readKept(page: Page): Promise<Record<string, string>> {
 const LEGEND = "Mình đang…";
 const LABELS = ["Đang tìm việc", "Vừa học vừa làm", "Tiền đang eo hẹp", "Áp lực từ gia đình"];
 const CLEAR_LABEL = "Bỏ chọn";
+
+// A click that never lands (CI run 51562135082: "waiting for element to be visible, enabled and
+// stable" for the whole 30 s) says nothing about why. This gives it 15 s, then reports what the page
+// looks like, so the next red run names the cause. The time allowed is shorter, not longer.
+async function clickAndExplain(page: Page, name: string, requests: string[]) {
+  const button = page.getByRole("button", { name });
+  try {
+    await button.click({ timeout: 15_000 });
+  } catch (error) {
+    const look = page.evaluate(async () => {
+      const el = document.querySelector<HTMLElement>(".situation-chip__clear");
+      const rects: string[] = [];
+      for (let frame = 0; frame < 5; frame += 1) {
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+        const r = el?.getBoundingClientRect();
+        rects.push(r ? `${r.left},${r.top},${r.width},${r.height}` : "none");
+      }
+      return {
+        visibility: document.visibilityState,
+        hidden: el ? { self: el.hidden, closestHidden: el.closest("[hidden]") !== null, disabled: (el as HTMLButtonElement).disabled } : "no button",
+        scrollY: window.scrollY,
+        rects,
+      };
+    });
+    const state = await Promise.race([look, new Promise((done) => setTimeout(() => done("the page did not answer within 5 s (no animation frame)"), 5000))]);
+    throw new Error(`the "${name}" click never landed; page: ${JSON.stringify(state)}; requests so far: ${requests.join(" | ")}; Playwright said: ${error instanceof Error ? error.message.split("\n").slice(0, 6).join(" / ") : String(error)}`);
+  }
+}
 const LABEL_IDS: Record<string, string> = {
   "Đang tìm việc": "job_search",
   "Vừa học vừa làm": "study_and_work",
@@ -394,7 +422,7 @@ test.describe("with the flag on in a throwaway build", () => {
       }
       await page.locator(".home-daily-signal").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-${width}-note-variant.png`), animations: "disabled", scale: "css" });
 
-      await page.getByRole("button", { name: CLEAR_LABEL }).click();
+      await clickAndExplain(page, CLEAR_LABEL, requests);
       await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toBeVisible();
       await expect(page.getByText(VARIANT.manifestation)).toHaveCount(0);
       await page.waitForTimeout(300);
