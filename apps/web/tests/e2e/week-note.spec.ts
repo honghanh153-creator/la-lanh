@@ -175,6 +175,27 @@ test("200% text still reads without sideways scroll or clipping (AC30)", async (
   await shot(page, testInfo, "week-read-360-text200");
 });
 
+test("320 and 430px with reduced motion: fits, 44px targets, no axe violation, a polite live region (AC-W24)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [320, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/week");
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    await expectFits(page, `read ${width}px reduced motion`);
+    await expectNoAxeViolations(page, `read ${width}px reduced motion`);
+    const live = page.locator("main.week-note-page [aria-live='polite'][role='status']");
+    await expect(live, "status changes are announced, not shown twice").toHaveCount(1);
+    const motion = await page.evaluate(() => {
+      const main = document.querySelector("main.week-note-page")!;
+      return Array.from(main.querySelectorAll<HTMLElement>("*")).some((el) => {
+        const s = getComputedStyle(el);
+        return s.animationName !== "none" && parseFloat(s.animationDuration) > 0.01;
+      });
+    });
+    expect(motion, `${width}px: nothing animates when the reader asks for reduced motion`).toBe(false);
+  }
+});
+
 test("switched off: no entry on the daily note, and /week goes home (AC-W15, flag default off)", async ({ page }) => {
   weekReply = () => ({ status: 404, json: { type: "about:blank", title: "x", status: 404, code: "WEEK_NOTE_NOT_AVAILABLE" } });
   await page.goto("/note/today");

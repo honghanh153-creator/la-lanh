@@ -41,6 +41,7 @@ from app.domains.readings.models import (
     ReadingRevisionSource,
     SemanticArena,
 )
+from app.domains.readings.takeaway_variants import known_takeaways, roast_takeaway
 
 READING_VOICE_VERSION = "daily-roast-voice-v1"
 
@@ -663,26 +664,64 @@ class DailySections:
     micro_action: str
 
 
-def _thesis_matches(issue: DailyIssuePattern, thesis: str) -> bool:
+@dataclass(frozen=True)
+class StoredTakeaway:
+    """The direct sentence a card stored with its takeaway, and the one issue it belongs to."""
+
+    issue: str
+    direct: str
+
+
+def _takeaway_texts(issue: DailyIssuePattern, stored: StoredTakeaway | None) -> tuple[str, ...]:
+    # The direct sentence stored with the card comes first: it is what the card was opened with,
+    # whatever the registry says now (a revised or withdrawn direct entry no longer lists it).
+    # It only counts for its own issue: it must never make another issue's matcher say yes.
+    own = (stored.direct,) if stored is not None and stored.issue == issue.key else ()
+    return (*own, *known_takeaways(issue.key, issue.takeaway))
+
+
+def _thesis_matches(
+    issue: DailyIssuePattern, thesis: str, stored: StoredTakeaway | None = None
+) -> bool:
     # Current theses end with the takeaway; saved v6 theses carry the meaning.
-    return f" {issue.takeaway} " in f" {thesis} " or f" {issue.meaning} " in f" {thesis} "
+    texts = (*_takeaway_texts(issue, stored), issue.meaning)
+    return any(f" {text} " in f" {thesis} " for text in texts)
 
 
-def _resolve_issue(sections: DailySections) -> str | None:
+def _resolve_issue(sections: DailySections, stored: StoredTakeaway | None = None) -> str | None:
     if (headline_issue := _headline_issue(sections.hook)) is not None:
         return headline_issue
     if sections.micro_action in _ACTION_ISSUE:
         return _ACTION_ISSUE[sections.micro_action]
     return next(
-        (issue.key for issue in DAILY_ISSUES if _thesis_matches(issue, sections.thesis)),
+        (issue.key for issue in DAILY_ISSUES if _thesis_matches(issue, sections.thesis, stored)),
         None,
     )
 
 
-def roast_daily_sections(sections: DailySections) -> DailySections:
-    """Roast wording for one direct Daily card; unmatched sections pass through."""
+def roast_daily_sections(
+    sections: DailySections,
+    takeaway_roast: str | None = None,
+    takeaway_direct: str | None = None,
+    takeaway_issue: str | None = None,
+) -> DailySections:
+    """Roast wording for one direct Daily card; unmatched sections pass through.
 
-    key = _resolve_issue(sections)
+    ``takeaway_roast`` is the Roast sentence stored with the card (``""``: it was not approved
+    when the card was made, so the jab is said) and ``takeaway_direct`` the direct sentence stored
+    beside it, with ``takeaway_issue`` the issue they belong to. With them the card never reads the
+    registry for its takeaway: the stored direct sentence is found in the thesis of its own issue
+    even after the registry's direct entry is revised or withdrawn. Without them the registry is
+    read, as for a card that stored nothing.
+    """
+
+    # The stored sentence is only usable with the issue it was stored for (Codex r6 on #1299).
+    stored = (
+        StoredTakeaway(takeaway_issue, takeaway_direct)
+        if takeaway_direct and takeaway_issue
+        else None
+    )
+    key = _resolve_issue(sections, stored)
     if key is None:
         return sections
     issue = _ISSUES[key]
@@ -695,18 +734,34 @@ def roast_daily_sections(sections: DailySections) -> DailySections:
         hook = sections.hook
 
     thesis = sections.thesis
-    if _thesis_matches(issue, thesis):
-        if thesis.endswith(f" {issue.takeaway}"):
-            # The jab is Roast's insight sentence; keeping the direct takeaway
-            # after it would say the same thing twice.
-            thesis = thesis[: -len(issue.takeaway) - 1]
+    if _thesis_matches(issue, thesis, stored):
+        insight = voice.gentle_jab if gentle else voice.jab
+        for takeaway in _takeaway_texts(issue, stored):
+            if thesis.endswith(f" {takeaway}"):
+                # The jab is Roast's insight sentence; keeping the direct takeaway
+                # after it would say the same thing twice.
+                thesis = thesis[: -len(takeaway) - 1]
+                # A takeaway that takes its turn (US-21 AC03) takes the jab's turn too, or Roast
+                # would say one sentence however often the issue returns: its approved Roast
+                # sentence, or the plain takeaway in the gentle arenas. Not approved: the jab.
+                if gentle:
+                    if takeaway != issue.takeaway:
+                        insight = takeaway
+                else:
+                    roast_sentence = (
+                        takeaway_roast
+                        if takeaway_roast is not None
+                        else roast_takeaway(issue.key, issue.takeaway, takeaway)
+                    )
+                    insight = roast_sentence or insight
+                break
         if not gentle:
             for direct, roast in _PLACEMENT_ROAST.items():
                 # v7: the tendency is the whole remaining thesis; v6: it opens it.
                 if thesis == direct or thesis.startswith(f"{direct} "):
                     thesis = f"{roast}{thesis[len(direct) :]}"
                     break
-        thesis = f"{voice.gentle_jab if gentle else voice.jab} {thesis}"
+        thesis = f"{insight} {thesis}"
 
     manifestation = sections.manifestation
     if scene in issue.scenes:
@@ -739,7 +794,10 @@ def apply_content_voice(
         return content
     current = content.sections
     roasted = roast_daily_sections(
-        DailySections(current.hook, current.thesis, current.manifestation, current.micro_action)
+        DailySections(current.hook, current.thesis, current.manifestation, current.micro_action),
+        current.takeaway_roast,
+        current.takeaway_direct,
+        current.takeaway_issue,
     )
     # Lá's line voices with the card. A stored pair (#657) keeps the roast it was opened with;
     # otherwise only an authored or approved direct line has a roast pair.

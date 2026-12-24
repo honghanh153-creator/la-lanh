@@ -35,7 +35,21 @@ export function lineOf(lines, { branch, text = '' }) {
   return byIssue.length === 1 ? byIssue[0] : null;
 }
 
-const run = args => String(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 60000 }));
+// 22.12.2026 (#1366 follow-up): the reader asks GitHub for every changed file and a new file is a plain HTTP 404. With no
+// stdio set, gh's stderr went straight into the tick log: 1,835 lines of "Not Found (HTTP 404)" in one day, about 19 a
+// round, which looked like a failing tick. Now stderr is captured: a 404 is an answer and prints nothing; any other
+// failure prints one short line (the command and the status, never gh's text) and still throws, so callers see null.
+export function makeRun(exec = execFileSync, log = line => process.stderr.write(`${line}\n`)) {
+  return args => {
+    try { return String(exec('gh', args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] })); }
+    catch (error) {
+      const text = `${error?.stderr ?? ''} ${error?.message ?? ''}`;
+      if (!/HTTP 404/.test(text)) log(`line-watch: gh ${args.slice(0, 2).map(a => clean(String(a), 60)).join(' ')} lỗi (${/HTTP \d{3}/.exec(text)?.[0] ?? error?.code ?? 'không rõ'})`);
+      throw error;
+    }
+  };
+}
+const run = makeRun();
 export const readers = {
   merged: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', integration, '--limit', '100', '--json', 'number,headRefName,mergedAt,title,body'])),
   open: () => JSON.parse(run(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', 'number,headRefName,title,body'])),
@@ -58,7 +72,37 @@ export const readers = {
       comments: node.comments.nodes.map(c => ({ atMs: Date.parse(c.createdAt), owner: c.authorAssociation === 'OWNER', firstLine: String(c.body ?? '').split('\n')[0].slice(0, 200) })) };
   }),
   ahead: branch => { try { return Number(run(['api', `repos/${repo}/compare/${integration}...${branch}`, '--jq', '.ahead_by']).trim()); } catch { return null; } },
+  // How many files of the branch differ in content from integration right now (#1350). `ahead` counts commits, and a
+  // branch whose work was merged through another branch (#1332 came from the "-l6" branch) stays "ahead" for ever
+  // with files that are already in integration unchanged. A file differs when its blob is not the one on integration
+  // (a file the branch deleted differs when integration still has it). null when GitHub could not be read.
+  differing: branch => differingFiles(run, repo, integration, branch),
 };
+
+/**
+ * How many files of `branch` differ in content from `base` (#1350). `exec(args)` is `gh api` and throws on failure.
+ * null whenever the answer is not complete (Codex r1 and r2 on #1366), because the watchdog closes an open alert when a
+ * run reports no unknown reading: only HTTP 404 on a file is an answer ("not on base"); a timeout, a 5xx, a compare
+ * list that may be cut at 300 files (the compare API stops there) or that has no list, and any count taken before such
+ * a failure are unknown. A rename counts both paths: the new file by content, and the old path as a deletion that is
+ * still pending when base keeps the old file.
+ */
+export const compareFileLimit = 300;
+export function differingFiles(exec, repoName, base, branch) {
+  const notFound = error => /HTTP 404/.test(`${error?.stderr ?? ''} ${error?.message ?? ''}`);
+  try {
+    const out = JSON.parse(exec(['api', `repos/${repoName}/compare/${base}...${branch}`, '--jq', '{n: (.files | length), files: [.files[] | {path: .filename, sha: .sha, status: .status, previous: .previous_filename}]}']));
+    if (!Array.isArray(out?.files) || !(Number(out.n) < compareFileLimit) || out.files.length !== Number(out.n)) return null;
+    const changes = out.files.flatMap(f => [{ path: f.path, sha: f.sha, removed: f.status === 'removed' }, ...(f.previous ? [{ path: f.previous, removed: true }] : [])]);
+    let n = 0;
+    for (const f of changes) {
+      let onBase = null;
+      try { onBase = String(exec(['api', `repos/${repoName}/contents/${encodeURI(f.path)}?ref=${base}`, '--jq', '.sha'])).trim(); } catch (error) { if (!notFound(error)) return null; }
+      if (f.removed ? onBase !== null : onBase !== f.sha) n += 1;
+    }
+    return n;
+  } catch { return null; }
+}
 
 /**
  * Lines that stopped between two PRs. Each is one watched thing: the episode is the line's last merged
@@ -89,13 +133,23 @@ export function lineProblems({ nowMs = Date.now(), lines: given, read = readers,
     // A comparison that failed (null) is unknown, not "nothing ahead": if no other branch of the line is ahead,
     // the line is neither reported nor cleared, and the watchdog keeps an alert that is already open.
     let unread = false;
-    const next = branches.filter(b => lineOf(lines, { branch: b })?.id === line.id).find(b => { const n = read.ahead(b); if (n == null || Number.isNaN(n)) unread = true; return n != null && n > 0; });
+    // Ahead by commits is not enough (#1350): a branch is waiting only when some file of it differs from integration.
+    let files = 0;
+    const next = branches.filter(b => lineOf(lines, { branch: b })?.id === line.id).find(b => {
+      const n = read.ahead(b);
+      if (n == null || Number.isNaN(n)) { unread = true; return false; }
+      if (!(n > 0)) return false;
+      const d = read.differing ? read.differing(b) : n;
+      if (d == null || Number.isNaN(d)) { unread = true; return false; }
+      files = d;
+      return d > 0;
+    });
     if (!next) { if (unread && !unknown.includes('line-')) unknown.push('line-'); continue; }
     const at = vnNow(new Date(Date.parse(last.mergedAt)));
     const since = `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
     out.push({
       task: `line-${line.id}`, label: `Line ${line.id} (${line.thread}) đứng`, episode: `pr:${last.number}`,
-      message: `Line ${line.id} (${line.thread}) đứng: PR #${last.number} đã gộp lúc ${since}, đã hơn ${Math.floor(age / 3600000) > 0 ? `${Math.floor(age / 3600000)} giờ` : `${Math.floor(age / 60000)} phút`}, nhưng nhánh ${clean(next, 120)} còn trên remote có commit chưa gộp và line không có PR mở.`,
+      message: `Line ${line.id} (${line.thread}) đứng: PR #${last.number} đã gộp lúc ${since}, đã hơn ${Math.floor(age / 3600000) > 0 ? `${Math.floor(age / 3600000)} giờ` : `${Math.floor(age / 60000)} phút`}, nhưng nhánh ${clean(next, 120)} còn trên remote có ${files} file khác bản đã gộp và line không có PR mở.`,
       fix: 'Cách xử lý: phiên điều phối mở lại line (kiểm phiên có bị app tự lưu trữ không) hoặc giao nhánh đó cho line khác mở PR. Watchdog chỉ báo, không mở phiên và không đổi cài đặt app.',
     });
   }

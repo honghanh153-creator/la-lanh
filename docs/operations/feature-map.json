@@ -878,6 +878,33 @@
       }
     },
     {
+      "id": "home-rest",
+      "title": "Nghỉ một chút (Trang chủ gọn, tắt sẵn)",
+      "us": ["US-27"],
+      "ac": ["US-27 AC-HG09", "US-27 AC-HG10", "US-27 AC-HG12"],
+      "gap": "Built flag-off (#1277): in the real build /nghi sends to Trang chủ, so the walk is ready on Trang chủ. The page itself is covered by apps/web/tests/e2e/home-compact-1277.spec.ts in a throwaway build with the flag on, until the flag is turned on at a release.",
+      "routes": ["/nghi"],
+      "source_files": [
+        "apps/web/src/features/home/compact/RestPage.tsx",
+        "apps/web/src/features/home/compact/copy.ts",
+        "apps/web/src/features/home/compact/flag.ts",
+        "apps/web/src/features/home/compact/home-compact.css"
+      ],
+      "user_path": ["Home", "Bấm Nghỉ (chỉ hiện khi Trang chủ gọn được bật; mặc định tắt)"],
+      "owner_only": false,
+      "key_selectors": [
+        {"role": "heading", "name": "Nghỉ một chút"},
+        {"role": "link", "name": "Về Hôm nay"}
+      ],
+      "states": {
+        "default": {
+          "fixture": "signed-in",
+          "walk": [{"goto": "/nghi"}],
+          "ready": {"role": "heading", "name": "Đừng biến mình thành deadline.", "source": "fixture"}
+        }
+      }
+    },
+    {
       "id": "week-note",
       "title": "Note Tuần (đọc cả tuần)",
       "us": ["US-26"],

@@ -4,13 +4,16 @@
  "from": "Sự cố 04.12: có lệnh qua đêm của owner nhưng cổng plan đóng lúc 23:35 và tick so cứng 23:35, nên vòng hẹn giờ không chạy (Codex census NIGHT1; sửa #1053, #1054)",
  "who": "claude",
  "due": "2026-12-12",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-loop.test.mjs",
-  "name": "NIGHT-1 caller: a scheduled tick at 00:05 under the order works yesterday's plan once, counts quota on the actual day, makes no plan"
+  "name": "NIGHT-1 caller: a scheduled tick at 00:05 under the order works yesterday"
  },
  "caller": {
   "file": "scripts/collab-turn.mjs",
   "contains": "const late = () => tickLate({ time, nowMs: nowMs(), order: orderNow() });"
+ },
+ "closedBy": {
+  "pr": 1053
  }
 }

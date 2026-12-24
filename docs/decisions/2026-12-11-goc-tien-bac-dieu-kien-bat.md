@@ -1,5 +1,7 @@
 # Góc Tiền bạc: đối soát nguồn và checklist điều kiện bật (#1121)
 
+> **Đã thay phần trạng thái ngày 20.12.2026:** bảng dưới viết khi PR #1127 chưa gộp, nay đã cũ. Trạng thái hiện tại nằm ở [bảng lần 2](2026-12-20-goc-tien-bac-dieu-kien-bat-lan-2.md). Mục 1 (đối soát nguồn ngày 11.12) vẫn là bản mới nhất.
+
 Ngày: 11.12.2026. Người viết: Claude (line C, kế hoạch 7 tuần). Việc: [#1121](https://github.com/honghanh153-creator/la-lanh/issues/1121), phần còn lại của [#709](https://github.com/honghanh153-creator/la-lanh/issues/709). Mức M. Plan và so sánh phương án: [comment trên #1121](https://github.com/honghanh153-creator/la-lanh/issues/1121#issuecomment-7610417373).
 
 Tài liệu này **không thay** quyết định [2026-11-25-goc-tien-bac-kien-truc.md](2026-11-25-goc-tien-bac-kien-truc.md) (đã merge ở #932) và **không thay căn cứ pháp lý**. Nó chỉ (1) đọc lại một số nguồn chính thức, (2) tách thiết kế đã có khỏi runtime chưa có, (3) lập bảng điều kiện bật có chủ sở hữu và bằng chứng. Nó không bật tính năng, không tạo consent, không cấp dịch vụ hay quyền, không viết chữ privacy/consent mới.
