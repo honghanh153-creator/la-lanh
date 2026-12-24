@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -14,6 +14,8 @@ import {
   getCurrentDailyExperiment,
   getCurrentMood,
   listSavedNotes,
+  undoDailyExperiment,
+  type DailyExperiment,
   type DailyNote,
   type ReadingProjection,
 } from "../../shared/api/client";
@@ -36,6 +38,7 @@ vi.mock("../../shared/api/client", async (original) => {
     getDailyNote: vi.fn(),
     getContextualReading: vi.fn(),
     listSavedNotes: vi.fn(),
+    undoDailyExperiment: vi.fn(),
   };
 });
 
@@ -416,11 +419,24 @@ describe("NoteDetailPage rich reading", () => {
 
   // US-03 section 26 (AC-QUIET-04, 05, 11). Synthetic notes only.
   describe("quiet days", () => {
-    const withQuiet = (quiet_day: boolean | undefined): DailyNote => ({
+    const own = { action_key: "d".repeat(64), action: "Nhắn một người để hẹn lại lịch.", observation: "Bạn đã nhắn chưa?", permission: "Không hợp thì bỏ qua." };
+    const light = { action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.", observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
+    const held: DailyExperiment = {
+      id: "10000000-0000-4000-8000-000000000001", version: 1, daily_note_id: note.id, revision_id: note.reading_projection.active.revision_id,
+      state: "chosen", background_lens: "auto", ...light, outcome: null, created_at: "2026-09-07T12:00:00Z",
+      updated_at: "2026-09-07T12:00:00Z", expires_at: "2026-10-07T12:00:00Z", reflected_at: null,
+    };
+    // `lighterAction: false` is a reading whose lighter action is not approved yet (the server sends none).
+    const withQuiet = (quiet_day: boolean | undefined, lighterAction = true): DailyNote => ({
       ...note,
       reading_projection: {
         ...note.reading_projection,
-        active: { ...note.reading_projection.active, ...(quiet_day === undefined ? {} : { quiet_day }) },
+        active: {
+          ...note.reading_projection.active,
+          experiment: own,
+          ...(lighterAction ? { lighter_action: { action: light.action, weight: "light" as const, experiment: light } } : {}),
+          ...(quiet_day === undefined ? {} : { quiet_day }),
+        },
       },
     });
     const renderPage = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
@@ -463,8 +479,50 @@ describe("NoteDetailPage rich reading", () => {
       expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
     });
 
+    it("AC-QUIET-06: an action kept earlier stays on screen, and can be stopped, while the day's offer is folded", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(true));
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held);
+      vi.mocked(undoDailyExperiment).mockImplementation(() => {
+        vi.mocked(getCurrentDailyExperiment).mockResolvedValue(null);
+        return Promise.resolve();
+      });
+      renderPage();
+      const folded = await screen.findByRole("region", { name: QUIET_DAY_LINE });
+      expect(await screen.findByText("Việc đang giữ")).toBeInTheDocument();
+      expect(screen.getByText(held.action)).toBeInTheDocument();
+      expect(screen.queryByText(own.action)).not.toBeInTheDocument();
+      expect(within(folded).getByRole("button", { name: OPEN_QUIET_ACTION })).toBeInTheDocument();
+
+      // Folding never counts as stopping: nothing was sent, and the held action is still held.
+      expect(undoDailyExperiment).not.toHaveBeenCalled();
+      await userEvent.click(within(folded).getByRole("button", { name: "Bỏ giữ việc này" }));
+      await waitFor(() => expect(undoDailyExperiment).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(undoDailyExperiment).mock.calls[0][0]).toEqual({ experiment_id: held.id, expected_version: 1 });
+    });
+
+    it("AC-QUIET-06: the mood Đuối folds the offer too and keeps the kept action on screen", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held);
+      renderPage();
+      expect(await screen.findByRole("button", { name: SHOW_LIGHTER_ACTION })).toBeInTheDocument();
+      expect(await screen.findByText("Việc đang giữ")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+    });
+
+    it("AC-QUIET-05: Đuối with no lighter action approved yet promises nothing: the day starts open", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false, false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(screen.getByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.getByText(own.action)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: SHOW_LIGHTER_ACTION })).not.toBeInTheDocument();
+      expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
+    });
+
     it("without the server's flag the note is as before, even on a day that would be quiet", async () => {
-      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(undefined));
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(undefined, false));
       vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
       renderPage();
       await screen.findByRole("heading", { name: "Hook từ active revision" });

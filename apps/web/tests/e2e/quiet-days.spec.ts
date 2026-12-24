@@ -51,10 +51,23 @@ const baseNote = {
   },
 };
 
-type Case = { name: string; quiet_day: boolean | undefined; mood: string; folded: boolean; ask: string };
+type Case = {
+  name: string; quiet_day: boolean | undefined; mood: string; folded: boolean; ask: string;
+  /** An action the reader kept earlier (AC-QUIET-06). */
+  held?: boolean;
+  /** False: the reading has no approved lighter action yet (AC-QUIET-05). */
+  lighter?: boolean;
+};
+const HELD = "Uống một ly nước rồi ngồi yên hai phút.";
+const heldExperiment = {
+  id: "10000000-0000-4000-8000-000000000001", version: 1, daily_note_id: NOTE_ID, revision_id: "00000000-0000-4000-8000-000000000010",
+  state: "chosen", background_lens: "auto", action_key: "f".repeat(64), action: HELD, ...cues, outcome: null,
+  created_at: "2026-09-02T00:00:00Z", updated_at: "2026-09-02T00:00:00Z", expires_at: "2026-10-02T00:00:00Z", reflected_at: null,
+};
 
-function noteFor(quiet_day: boolean | undefined) {
-  const active = baseNote.reading_projection.active;
+function noteFor(quiet_day: boolean | undefined, lighter = true) {
+  const full = baseNote.reading_projection.active;
+  const active = lighter ? full : Object.fromEntries(Object.entries(full).filter(([key]) => key !== "lighter_action"));
   return {
     ...baseNote,
     reading_projection: { ...baseNote.reading_projection, active: quiet_day === undefined ? active : { ...active, quiet_day } },
@@ -68,13 +81,13 @@ function answer(key: string): { status: number; json: unknown } | null {
     case "POST /v1/session/renew":
       return { status: 200, json: active };
     case "GET /v1/daily-note":
-      return { status: 200, json: noteFor(current.quiet_day) };
+      return { status: 200, json: noteFor(current.quiet_day, current.lighter) };
     case `GET /v1/daily-note/${NOTE_ID}/mood`:
       return { status: 200, json: { id: "mood-test", daily_note_id: NOTE_ID, mood: current.mood, checked_in_at: "2026-09-02T01:00:00Z" } };
     case "GET /v1/daily-note/resonance":
       return { status: 200, json: { consented: false, feedback_count: 0, last_choice: null } };
     case "GET /v1/daily-note/experiment":
-      return { status: 200, json: null };
+      return { status: 200, json: current.held ? heldExperiment : null };
     case "GET /v1/saved-notes":
       return { status: 200, json: [] };
     case "GET /v1/birth-profile/supplement":
@@ -206,3 +219,43 @@ test("a quiet day is memory only: the box is folded again after a reload (AC-QUI
   await expect(page.getByText(QUIET_LINE).first()).toBeVisible();
   await expect(page.getByRole("button", { name: ASK_DAY, exact: true })).toBeVisible();
 });
+
+// AC-QUIET-06: folding hides today's offer, never what the reader kept earlier.
+for (const [screen, path] of [["home", "/home"], ["note", "/note/today"]] as const) {
+  for (const scenario of [
+    { name: "quiet-day-held", quiet_day: true, mood: "Chill", folded: true, ask: ASK_DAY, held: true },
+    { name: "mood-tired-held", quiet_day: false, mood: "Đuối", folded: true, ask: ASK_TIRED, held: true },
+  ] satisfies Case[]) {
+    test(`${scenario.name} on ${screen}: the action kept earlier stays on screen while today's offer is folded`, async ({ page }) => {
+      current = scenario;
+      await install(page);
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(path);
+        await expect(page.getByRole("heading", { name: HOOK })).toBeVisible();
+        await expect(page.getByText(QUIET_LINE).first()).toBeVisible();
+        await expect(page.getByText("Việc đang giữ")).toBeVisible();
+        await expect(page.getByText(HELD, { exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Bỏ giữ việc này" })).toBeVisible();
+        await expect(page.getByText(OWN, { exact: true })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Giữ để thử hôm nay" })).toHaveCount(0);
+        await expectFits(page, width, scenario.ask);
+      }
+    });
+  }
+}
+
+// AC-QUIET-05: a day with the mood "Đuối" and no lighter action to open promises nothing.
+for (const [screen, path] of [["home", "/home"], ["note", "/note/today"]] as const) {
+  test(`mood-tired without a lighter action on ${screen}: starts open, no quiet line, no button for a lighter action`, async ({ page }) => {
+    current = { name: "mood-tired-no-lighter", quiet_day: false, mood: "Đuối", folded: false, ask: "", lighter: false };
+    await install(page);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: HOOK })).toBeVisible();
+    await expect(page.getByText(OWN, { exact: true })).toBeVisible();
+    await expect(page.getByText(QUIET_LINE)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: ASK_TIRED, exact: true })).toHaveCount(0);
+    await expectFits(page, 390, FOLD);
+  });
+}

@@ -92,13 +92,12 @@ export function NoteDetailPage() {
     onReflected: () => setMessage("Đã lưu phần nhìn lại riêng cho thử nghiệm này."),
   });
 
-  // The mood is read here only when this reading has a mood alternative to offer (#627, #701), or when
-  // the server has the quiet-days feature on and the mood decides whether the action box starts folded
-  // (US-03 section 26). Same existing mood read; no new request path.
+  // The mood is read here only when this reading has a mood alternative to offer (#627, #701). The
+  // quiet-days fold for "Đuối" (US-03 section 26) needs a lighter action, so it adds no read of its own.
   const moodQuery = useQuery({
     queryKey: dailyMoodKey(note?.id),
     queryFn: ({ signal }) => readDailyMood(queryClient, note!.id, signal),
-    enabled: Boolean(note?.id && (offersMoodAlternative(activeReading) || activeReading?.quiet_day === false)),
+    enabled: Boolean(note?.id && offersMoodAlternative(activeReading)),
     retry: false,
   });
   // A mood picked on Home that is still waiting to be saved shows here too, so both screens offer
@@ -106,7 +105,7 @@ export function NoteDetailPage() {
   const waitingPick = usePendingMoodPick(note?.id);
   const actionView = useDailyActionView(note?.id, activeReading, waitingPick?.mood ?? moodQuery.data?.mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with Home, in memory only.
-  const readOnlyToday = useReadOnlyToday(note?.id, quietKind(activeReading?.quiet_day, waitingPick?.mood ?? moodQuery.data?.mood));
+  const readOnlyToday = useReadOnlyToday(note?.id, quietKind(activeReading?.quiet_day, waitingPick?.mood ?? moodQuery.data?.mood, Boolean(activeReading?.lighter_action)));
   const shownExperiment = actionView.aloneShown
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown

@@ -1555,6 +1555,53 @@ describe("HomePage kept action (#741)", () => {
     expect(card.queryByText("Việc đang giữ")).not.toBeInTheDocument();
   });
 
+  // US-03 section 26, AC-QUIET-05, 06: a folded day keeps what was kept earlier on screen.
+  describe("quiet days (US-03 §26)", () => {
+    const quietNote = (over: Record<string, unknown>) => noteWith(projection({ ...keepable, ...over }));
+
+    it("AC-QUIET-06: a quiet day folds today's offer and still shows the kept action, which can be stopped", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getDailyNote).mockResolvedValue(quietNote({ quiet_day: true }));
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held(light));
+      vi.mocked(undoDailyExperiment).mockImplementation(() => {
+        vi.mocked(getCurrentDailyExperiment).mockResolvedValue(null);
+        return Promise.resolve();
+      });
+      renderPage();
+      const card = within(await screen.findByRole("complementary", { name: FOLDED_ACTION_LABEL }));
+      expect(card.getByText("Hôm nay chỉ đọc, không có việc nào.")).toBeInTheDocument();
+      expect(await card.findByText("Việc đang giữ")).toBeInTheDocument();
+      expect(card.getByText(light.action)).toBeInTheDocument();
+      expect(card.queryByText(own.action)).not.toBeInTheDocument();
+      expect(card.queryByRole("button", { name: "Giữ để thử hôm nay" })).not.toBeInTheDocument();
+      expect(undoDailyExperiment).not.toHaveBeenCalled();
+
+      await user.click(card.getByRole("button", { name: "Bỏ giữ việc này" }));
+      await waitFor(() => expect(undoDailyExperiment).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(undoDailyExperiment).mock.calls[0][0]).toEqual({ experiment_id: held(light).id, expected_version: 1 });
+    });
+
+    it("AC-QUIET-05: with the mood Đuối and a lighter action, the offer folds and the kept action stays", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(quietNote({ quiet_day: false }));
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held(own));
+      moodServer.save(baseNoteId, "Đuối");
+      renderPage();
+      const card = within(await screen.findByRole("complementary", { name: FOLDED_ACTION_LABEL }));
+      expect(await card.findByText("Việc đang giữ")).toBeInTheDocument();
+      expect(card.getByRole("button", { name: "Xem việc nhẹ hơn" })).toBeInTheDocument();
+    });
+
+    it("AC-QUIET-05: with the mood Đuối and no lighter action, nothing is promised and the day starts open", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(quietNote({ quiet_day: false, lighter_action: null }));
+      moodServer.save(baseNoteId, "Đuối");
+      renderPage();
+      const card = within(await advice());
+      expect(await card.findByRole("button", { name: "Giữ để thử hôm nay" })).toBeInTheDocument();
+      expect(card.queryByText("Hôm nay chỉ đọc, không có việc nào.")).not.toBeInTheDocument();
+      expect(card.queryByRole("button", { name: "Xem việc nhẹ hơn" })).not.toBeInTheDocument();
+    });
+  });
+
   it("opens the look-back only when asked and records the outcome", async () => {
     const user = userEvent.setup();
     vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held(own));

@@ -207,6 +207,47 @@ describe("ReadingContent", () => {
       expect(screen.getByRole("button", { name: SHOW_ACTION_AGAIN })).toBeInTheDocument();
     });
 
+    // AC-QUIET-06: a quiet day folds today's offer only; an action kept earlier stays on screen.
+    describe("a day that starts folded keeps the action held earlier on screen", () => {
+      const held = {
+        id: "10000000-0000-4000-8000-000000000001", version: 1, daily_note_id: "00000000-0000-4000-8000-000000000001",
+        revision_id: content.revision_id, state: "chosen" as const, background_lens: "auto" as const,
+        action_key: "f".repeat(64), action: "Uống nước rồi ngồi yên hai phút.", observation: "Bạn thấy dịu hơn chưa?", permission: "Không hợp thì bỏ qua.",
+        outcome: null, created_at: "2026-09-07T12:00:00Z", updated_at: "2026-09-07T12:00:00Z", expires_at: "2026-10-07T12:00:00Z", reflected_at: null,
+      };
+
+      it.each([["day" as const], ["tired" as const]])("%s: the held action shows next to the folded line and can be stopped", async (quiet) => {
+        const onUndo = vi.fn();
+        const onChoose = vi.fn();
+        render(<ReadingContent content={{ ...content, experiment }} currentExperiment={held} onChoose={onChoose} onUndo={onUndo} readOnly={{ readOnly: true, quiet, quietFolded: true, onToggle: vi.fn() }} />);
+        const folded = screen.getByRole("region", { name: QUIET_DAY_LINE });
+        expect(within(folded).getByText("Việc đang giữ")).toBeInTheDocument();
+        expect(within(folded).getByText(held.action)).toBeInTheDocument();
+        // Today's offer stays folded: no heading, no action of the day, no keep button.
+        expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+        expect(screen.queryByText(experiment.action)).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Giữ để thử hôm nay|Thay việc đang giữ/ })).not.toBeInTheDocument();
+        expect(onUndo).not.toHaveBeenCalled();
+        await userEvent.click(within(folded).getByRole("button", { name: "Bỏ giữ việc này" }));
+        expect(onUndo).toHaveBeenCalledTimes(1);
+        expect(onChoose).not.toHaveBeenCalled();
+      });
+
+      it("a held action that was already looked back on shows without a stop button", () => {
+        const reflected = { ...held, state: "reflected" as const, outcome: "helpful" as const };
+        render(<ReadingContent content={{ ...content, experiment }} currentExperiment={reflected} readOnly={{ readOnly: true, quiet: "day", quietFolded: true, onToggle: vi.fn() }} />);
+        expect(screen.getByText("Việc đang giữ")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Bỏ giữ việc này" })).not.toBeInTheDocument();
+      });
+
+      it("the fold of an ordinary day (#700) is unchanged: one line, the held action is not added", () => {
+        render(<ReadingContent content={{ ...content, experiment }} currentExperiment={held} readOnly={{ readOnly: true, onToggle: vi.fn() }} />);
+        const folded = screen.getByRole("region", { name: FOLDED_ACTION_LABEL });
+        expect(folded.children).toHaveLength(1);
+        expect(screen.queryByText("Việc đang giữ")).not.toBeInTheDocument();
+      });
+    });
+
     it("never keeps, stops or records anything when the box is folded over a kept action", async () => {
       const handlers = { onChoose: vi.fn(), onUndo: vi.fn(), onReflect: vi.fn() };
       const held = {

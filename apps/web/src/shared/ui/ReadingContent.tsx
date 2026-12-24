@@ -230,6 +230,10 @@ function ExperimentSection({
         className="reading-content__action reading-content__action--read-only"
       >
         {readOnly.quietFolded ? <p className="reading-content__quiet-line">{QUIET_DAY_LINE}</p> : null}
+        {/* A quiet day folds today's offer only; an action kept earlier stays on screen (AC-QUIET-06). */}
+        {readOnly.quiet && currentExperiment ? (
+          <HeldExperiment busy={isBusy(status)} experiment={currentExperiment} onUndo={onUndo} status={status} />
+        ) : null}
         {readOnlyToggle}
       </section>
     );
@@ -271,6 +275,42 @@ function ExperimentSection({
   );
 }
 
+function isBusy(status: DailyExperimentStatus): boolean {
+  return status === "choosing" || status === "undoing" || status === "reflecting";
+}
+
+/**
+ * The action the reader already holds, shown on its own. It stays on screen when the day's offer is
+ * folded (US-03 AC-QUIET-06): folding hides today's offer, never what was kept.
+ */
+export function HeldExperiment({
+  experiment,
+  busy,
+  onUndo,
+  status,
+}: {
+  experiment: DailyExperiment;
+  busy: boolean;
+  onUndo?: () => void;
+  status: DailyExperimentStatus;
+}) {
+  return (
+    <div className="reading-content__held-experiment">
+      <p className="eyebrow">Việc đang giữ</p>
+      <p className="reading-content__experiment-action">{experiment.action}</p>
+      <div className="reading-content__experiment-cues">
+        <p><strong>Để ý:</strong> {experiment.observation}</p>
+        <p className="reading-content__permission">{experiment.permission}</p>
+      </div>
+      {experiment.state === "chosen" ? (
+        <button className="text-button" disabled={busy} onClick={onUndo} type="button">
+          {status === "undoing" ? "Đang bỏ giữ…" : "Bỏ giữ việc này"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Keep, stop keeping, replace and look back on the day's action. Home and the note page render
  * this one component over the same server state, so the two cannot drift apart (US-03 AC33).
@@ -296,7 +336,7 @@ export function ExperimentControls({
   const [replaceConfirming, setReplaceConfirming] = useState(false);
   const [reflectionOpen, setReflectionOpen] = useState(false);
   const currentMatches = currentExperiment?.action_key === experiment.action_key;
-  const busy = status === "choosing" || status === "undoing" || status === "reflecting";
+  const busy = isBusy(status);
 
   useEffect(() => {
     setReplaceConfirming(false);
@@ -321,21 +361,7 @@ export function ExperimentControls({
         </div>
       ) : null}
 
-      {currentExperiment && !currentMatches ? (
-        <div className="reading-content__held-experiment">
-          <p className="eyebrow">Việc đang giữ</p>
-          <p className="reading-content__experiment-action">{currentExperiment.action}</p>
-          <div className="reading-content__experiment-cues">
-            <p><strong>Để ý:</strong> {currentExperiment.observation}</p>
-            <p className="reading-content__permission">{currentExperiment.permission}</p>
-          </div>
-          {currentExperiment.state === "chosen" ? (
-            <button className="text-button" disabled={busy} onClick={onUndo} type="button">
-              {status === "undoing" ? "Đang bỏ giữ…" : "Bỏ giữ việc này"}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {currentExperiment && !currentMatches ? <HeldExperiment busy={busy} experiment={currentExperiment} onUndo={onUndo} status={status} /> : null}
 
       {!currentMatches ? (
         <button

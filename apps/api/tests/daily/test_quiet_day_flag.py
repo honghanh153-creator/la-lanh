@@ -76,11 +76,38 @@ def _active_reading(*, quiet_days: bool) -> dict[str, Any]:
         return active
 
 
+def _copy(approved: bool) -> Any:
+    """Stand in for the copy store: both quiet-day sentences approved, or both still pending."""
+
+    return lambda entry_id: "Câu thử" if approved else None
+
+
 @pytest.mark.parametrize(("moment", "expected"), [(SUNDAY, True), (MONDAY, False)])
-def test_on_the_server_sends_the_day_s_answer(moment: datetime, expected: bool) -> None:
+def test_on_the_server_sends_the_day_s_answer(
+    moment: datetime, expected: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.domains.readings.quiet_day.approved_copy", _copy(True))
     with time_machine.travel(moment, tick=True):
         active = _active_reading(quiet_days=True)
     assert active["quiet_day"] is expected
+
+
+@pytest.mark.parametrize("moment", [SUNDAY, MONDAY])
+@pytest.mark.parametrize("only_pending", ["web.action.quiet.line", "web.action.quiet.open", None])
+def test_on_but_copy_pending_the_note_is_as_before(
+    moment: datetime, only_pending: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AC-QUIET-10: while either sentence is pending no unapproved text can reach anyone, even
+    with the setting on. The field is absent, so the page is exactly as it was before section 26."""
+
+    def approved(entry_id: str) -> str | None:
+        pending = only_pending is None or entry_id == only_pending
+        return None if pending else "Câu thử"
+
+    monkeypatch.setattr("app.domains.readings.quiet_day.approved_copy", approved)
+    with time_machine.travel(moment, tick=True):
+        text = _daily_note_text(quiet_days=True)
+    assert "quiet_day" not in text
 
 
 @pytest.mark.parametrize("moment", [SUNDAY, MONDAY])

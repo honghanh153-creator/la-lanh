@@ -75,7 +75,7 @@ from app.domains.readings.money_lens import (
     stored_copy,
 )
 from app.domains.readings.planner import ReadingPlanner
-from app.domains.readings.quiet_day import quiet_day
+from app.domains.readings.quiet_day import quiet_copy_approved, quiet_day
 from app.domains.readings.renderers import (
     JYOTISH_MEANINGS_VERSION,
     DeterministicVietnameseRenderer,
@@ -1433,7 +1433,9 @@ def _content_projection(
         # US-03 section 26: the day's calendar answer, from the seed and the date only.
         quiet_day=(
             quiet_day(projection.local_date.isoformat(), projection.local_date)
-            if projection.purpose is ReadingPurpose.DAILY_NOTE and keep.quiet_days
+            if projection.purpose is ReadingPurpose.DAILY_NOTE
+            and keep.quiet_days
+            and quiet_copy_approved()
             else None
         ),
     )

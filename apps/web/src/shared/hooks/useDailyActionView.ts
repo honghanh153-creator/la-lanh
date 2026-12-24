@@ -118,7 +118,8 @@ export const dailyReadOnlyKey = (noteId: string | undefined) => [DAILY_ACTION_VI
 /**
  * Why the small-action box starts folded today (US-03 section 26), or null when it starts open:
  * "day" on a quiet day (Wednesday and Sunday, the server says so in `quiet_day`), "tired" when the
- * server has the feature on and the mood of the day is "Đuối". The reader can always open it with one
+ * server has the feature on, the mood of the day is "Đuối" and a lighter action exists to open
+ * (AC-QUIET-05). The reader can always open it with one
  * press. A reading without the `quiet_day` field means the feature is off: nothing changes.
  */
 export type QuietKind = "day" | "tired";
@@ -126,9 +127,12 @@ export type QuietKind = "day" | "tired";
 export function quietKind(
   quietDay: boolean | null | undefined,
   shownMood: MoodValue | null | undefined,
+  lighterOffered: boolean,
 ): QuietKind | null {
   if (quietDay === true) return "day";
-  if (quietDay === false && shownMood === LIGHTER_MOOD) return "tired";
+  // "Đuối" folds only when there is a lighter action to open: the button promises it (AC-QUIET-05).
+  // Without one the box stays open as it is today, so nothing promised is missing.
+  if (quietDay === false && shownMood === LIGHTER_MOOD && lighterOffered) return "tired";
   return null;
 }
 

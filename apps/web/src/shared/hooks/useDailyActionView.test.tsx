@@ -575,13 +575,15 @@ describe("useReadOnlyToday (#700)", () => {
 describe("quiet days: the small-action box starts folded (US-03 section 26)", () => {
   const MOODS: MoodValue[] = ["Rực", "Chill", "Đuối", "Căng", "Lạc trôi"];
 
-  it("AC-QUIET-04, 05: a quiet day folds for every mood; Đuối folds only when the server has the feature on", () => {
-    for (const mood of [...MOODS, null, undefined]) {
-      expect(quietKind(true, mood), String(mood)).toBe("day");
-      expect(quietKind(false, mood), String(mood)).toBe(mood === "Đuối" ? "tired" : null);
-      // AC-QUIET-11: no field from the server means the feature is off, whatever the mood.
-      expect(quietKind(null, mood), String(mood)).toBeNull();
-      expect(quietKind(undefined, mood), String(mood)).toBeNull();
+  it("AC-QUIET-04, 05: a quiet day folds for every mood; Đuối folds only when the server has the feature on and a lighter action exists", () => {
+    for (const lighter of [true, false]) {
+      for (const mood of [...MOODS, null, undefined]) {
+        expect(quietKind(true, mood, lighter), String(mood)).toBe("day");
+        expect(quietKind(false, mood, lighter), `${String(mood)} ${lighter}`).toBe(mood === "Đuối" && lighter ? "tired" : null);
+        // AC-QUIET-11: no field from the server means the feature is off, whatever the mood.
+        expect(quietKind(null, mood, lighter), String(mood)).toBeNull();
+        expect(quietKind(undefined, mood, lighter), String(mood)).toBeNull();
+      }
     }
   });
 
