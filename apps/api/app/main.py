@@ -352,6 +352,7 @@ def create_app(
                     daily_topic_schedule_from=resolved_settings.daily_topic_schedule_from,
                     daily_date_only_sky_from=resolved_settings.daily_date_only_sky_from,
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
+                    daily_quiet_days=resolved_settings.daily_quiet_days,
                 )
         try:
             yield

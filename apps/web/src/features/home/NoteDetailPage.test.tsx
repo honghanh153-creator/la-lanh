@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -14,6 +14,8 @@ import {
   getCurrentDailyExperiment,
   getCurrentMood,
   listSavedNotes,
+  undoDailyExperiment,
+  type DailyExperiment,
   type DailyNote,
   type ReadingProjection,
 } from "../../shared/api/client";
@@ -22,7 +24,7 @@ import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
 import { dailyReadOnlyKey, settlePendingMoodPick, showPendingMoodPick } from "../../shared/hooks/useDailyActionView";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY } from "../../shared/storage/pendingMood";
-import { FOLDED_ACTION_LABEL, READ_ONLY_TODAY, SHOW_ACTION_AGAIN } from "../../shared/ui/ReadingContent";
+import { FOLDED_ACTION_LABEL, OPEN_QUIET_ACTION, QUIET_DAY_LINE, READ_ONLY_TODAY, SHOW_ACTION_AGAIN, SHOW_LIGHTER_ACTION } from "../../shared/ui/ReadingContent";
 import { NoteDetailPage } from "./NoteDetailPage";
 
 vi.mock("../../shared/api/client", async (original) => {
@@ -36,6 +38,7 @@ vi.mock("../../shared/api/client", async (original) => {
     getDailyNote: vi.fn(),
     getContextualReading: vi.fn(),
     listSavedNotes: vi.fn(),
+    undoDailyExperiment: vi.fn(),
   };
 });
 
@@ -412,6 +415,135 @@ describe("NoteDetailPage rich reading", () => {
     expect(screen.getByRole("button", { name: READ_ONLY_TODAY })).toBeInTheDocument();
     expect(client.getQueryData(dailyReadOnlyKey(note.id))).toBe(false);
     expect(chooseDailyExperiment).not.toHaveBeenCalled();
+  });
+
+  // US-03 section 26 (AC-QUIET-04, 05, 11). Synthetic notes only.
+  describe("quiet days", () => {
+    const own = { action_key: "d".repeat(64), action: "Nhắn một người để hẹn lại lịch.", observation: "Bạn đã nhắn chưa?", permission: "Không hợp thì bỏ qua." };
+    const light = { action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.", observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
+    const held: DailyExperiment = {
+      id: "10000000-0000-4000-8000-000000000001", version: 1, daily_note_id: note.id, revision_id: note.reading_projection.active.revision_id,
+      state: "chosen", background_lens: "auto", ...light, outcome: null, created_at: "2026-09-07T12:00:00Z",
+      updated_at: "2026-09-07T12:00:00Z", expires_at: "2026-10-07T12:00:00Z", reflected_at: null,
+    };
+    // `lighterAction: false` is a reading whose lighter action is not approved yet (the server sends none).
+    const withQuiet = (quiet_day: boolean | undefined, lighterAction = true): DailyNote => ({
+      ...note,
+      reading_projection: {
+        ...note.reading_projection,
+        active: {
+          ...note.reading_projection.active,
+          experiment: own,
+          ...(lighterAction ? { lighter_action: { action: light.action, weight: "light" as const, experiment: light } } : {}),
+          ...(quiet_day === undefined ? {} : { quiet_day }),
+        },
+      },
+    });
+    const renderPage = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
+      render(<QueryClientProvider client={client}><MemoryRouter><NoteDetailPage /></MemoryRouter></QueryClientProvider>);
+      return client;
+    };
+
+    it("a quiet day starts with one line and one button; the button opens the action and sends nothing", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(true));
+      const client = renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(screen.getByRole("region", { name: QUIET_DAY_LINE })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Giữ để thử hôm nay" })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: OPEN_QUIET_ACTION }));
+      expect(await screen.findByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: READ_ONLY_TODAY })).toBeInTheDocument();
+      expect(chooseDailyExperiment).not.toHaveBeenCalled();
+      expect(client.getQueryData(dailyReadOnlyKey(note.id))).toBe(false);
+    });
+
+    it("an ordinary day with the feature on stays open for every mood but Đuối, which starts folded", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(await screen.findByRole("button", { name: SHOW_LIGHTER_ACTION })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: QUIET_DAY_LINE })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+    });
+
+    it("an ordinary day with the feature on and another mood starts open", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Căng", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      await waitFor(() => expect(getCurrentMood).toHaveBeenCalled());
+      expect(screen.getByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
+    });
+
+    it("AC-QUIET-06: an action kept earlier stays on screen, and can be stopped, while the day's offer is folded", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(true));
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held);
+      vi.mocked(undoDailyExperiment).mockImplementation(() => {
+        vi.mocked(getCurrentDailyExperiment).mockResolvedValue(null);
+        return Promise.resolve();
+      });
+      renderPage();
+      const folded = await screen.findByRole("region", { name: QUIET_DAY_LINE });
+      expect(await screen.findByText("Việc đang giữ")).toBeInTheDocument();
+      expect(screen.getByText(held.action)).toBeInTheDocument();
+      expect(screen.queryByText(own.action)).not.toBeInTheDocument();
+      expect(within(folded).getByRole("button", { name: OPEN_QUIET_ACTION })).toBeInTheDocument();
+
+      // Folding never counts as stopping: nothing was sent, and the held action is still held.
+      expect(undoDailyExperiment).not.toHaveBeenCalled();
+      await userEvent.click(within(folded).getByRole("button", { name: "Bỏ giữ việc này" }));
+      await waitFor(() => expect(undoDailyExperiment).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(undoDailyExperiment).mock.calls[0][0]).toEqual({ experiment_id: held.id, expected_version: 1 });
+    });
+
+    it("AC-QUIET-06: when stopping the kept action fails, the folded box says so and the action stays held (US-03 section 22)", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(true));
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held);
+      vi.mocked(undoDailyExperiment).mockRejectedValue(new Error("offline"));
+      renderPage();
+      const folded = await screen.findByRole("region", { name: QUIET_DAY_LINE });
+      expect(within(folded).queryByRole("alert")).not.toBeInTheDocument();
+      await userEvent.click(await within(folded).findByRole("button", { name: "Bỏ giữ việc này" }));
+      expect(await within(folded).findByRole("alert")).toHaveTextContent("Chưa đồng bộ được việc nhỏ này");
+      expect(within(folded).getByText(held.action)).toBeInTheDocument();
+      expect(within(folded).getByRole("button", { name: "Bỏ giữ việc này" })).toBeEnabled();
+    });
+
+    it("AC-QUIET-06: the mood Đuối folds the offer too and keeps the kept action on screen", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held);
+      renderPage();
+      expect(await screen.findByRole("button", { name: SHOW_LIGHTER_ACTION })).toBeInTheDocument();
+      expect(await screen.findByText("Việc đang giữ")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Thử một việc nhỏ" })).not.toBeInTheDocument();
+    });
+
+    it("AC-QUIET-05: Đuối with no lighter action approved yet promises nothing: the day starts open", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false, false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(screen.getByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.getByText(own.action)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: SHOW_LIGHTER_ACTION })).not.toBeInTheDocument();
+      expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
+    });
+
+    it("without the server's flag the note is as before, even on a day that would be quiet", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(undefined, false));
+      vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });
+      renderPage();
+      await screen.findByRole("heading", { name: "Hook từ active revision" });
+      expect(screen.getByRole("heading", { name: "Thử một việc nhỏ" })).toBeInTheDocument();
+      expect(screen.queryByText(QUIET_DAY_LINE)).not.toBeInTheDocument();
+      // The mood is not even read for this: the page asks for it only when something uses it.
+      expect(getCurrentMood).not.toHaveBeenCalled();
+    });
   });
 
   it("lets a user open the full-chart update from the note they are reading", async () => {
