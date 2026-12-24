@@ -2,10 +2,9 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { PERSONAL_DATA_CLEARED_EVENT } from "../../../shared/storage/clearPersonalData";
 import {
-  beginSituationWrite,
+  chooseSituation,
   forgetSituation,
   readSituation,
-  rememberSituation,
   SITUATION_MEMORY_CLEARS_KEY,
   SITUATION_MEMORY_KEY,
 } from "../../../shared/storage/situationMemory";
@@ -70,11 +69,12 @@ export function SituationChip({
     setRemoveFailed(false);
     if (next) {
       setSituation(next);
-      // The write owner is captured for this explicit choice, right now. One captured when the chip
-      // mounted would keep an older clear count and be refused for good after another tab cleared
-      // history (#707 review r2). A write that began before a clear keeps the count it captured,
-      // so it is still dropped.
-      void rememberSituation(beginSituationWrite(), next);
+      // The choice is held in this tab and its write owner is captured for this explicit choice,
+      // right now. One captured when the chip mounted would keep an older clear count and be
+      // refused for good after another tab cleared history (#707 review r2). A write that began
+      // before a clear keeps the count it captured, so it is still dropped. The held choice is what
+      // the full note reads, so a slow or refused write cannot make it show another choice.
+      void chooseSituation(next);
       return;
     }
     void forgetSituation().then((forgotten) => {

@@ -8,6 +8,7 @@ import * as api from "../../shared/api/client";
 import { SESSION_EPOCH_KEY } from "../../shared/session/sessionIdentity";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { PERSONAL_DATA_CLEARED_EVENT } from "../../shared/storage/clearPersonalData";
+import { SITUATION_MEMORY_KEY } from "../../shared/storage/situationMemory";
 import { CardPage } from "../card/CardPage";
 import { HomePage } from "./HomePage";
 import { NoteDetailPage } from "./NoteDetailPage";
@@ -98,6 +99,8 @@ describe("US-21 AC15 the choice made on Home follows to the full note", () => {
   beforeEach(() => {
     flag.on = true;
     vi.clearAllMocks();
+    // The choice held in this tab outlives a test; another tab's change lets it go.
+    window.dispatchEvent(new StorageEvent("storage"));
     localStorage.clear();
     sessionStorage.clear();
     // A signed-in device: the chip remembers its choice only under a session.
@@ -114,6 +117,8 @@ describe("US-21 AC15 the choice made on Home follows to the full note", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    // jsdom has no Web Locks of its own: the tests above that add one remove it again.
+    Reflect.deleteProperty(navigator, "locks");
   });
 
   it("opening 'Đọc đầy đủ' after choosing keeps the variant's headline, scene and action", async () => {
@@ -207,5 +212,74 @@ describe("US-21 AC15 the choice made on Home follows to the full note", () => {
 
     expect(await screen.findByRole("img", { name: new RegExp(reading.sections.hook) })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: new RegExp(pack.job_search.hook) })).not.toBeInTheDocument();
+  });
+
+  // The device's write is asynchronous (a Web Lock) and the browser may refuse it. The screens must
+  // still agree with what the person just saw (Codex P1 on #1347, round 2).
+  it("opening 'Đọc đầy đủ' before the device has finished remembering the choice still shows the variant", async () => {
+    const waiting: Array<() => void> = [];
+    Object.defineProperty(navigator, "locks", {
+      value: { request: (_name: string, work: () => unknown) => new Promise((resolve) => { waiting.push(() => resolve(work())); }) },
+      configurable: true,
+    });
+    const user = userEvent.setup();
+    renderApp();
+    await chooseJobSearchOnHome(user);
+    // The write is still queued behind the lock: nothing is stored yet.
+    expect(localStorage.getItem(SITUATION_MEMORY_KEY)).toBeNull();
+
+    await user.click(screen.getByRole("link", { name: /Đọc đầy đủ/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: pack.job_search.hook })).toBeInTheDocument();
+    expect(screen.getByText(pack.job_search.manifestation)).toBeInTheDocument();
+
+    // Letting the write finish changes nothing on screen, and the device now holds the choice.
+    await act(() => { waiting.splice(0).forEach((run) => run()); return Promise.resolve(); });
+    expect(localStorage.getItem(SITUATION_MEMORY_KEY)).toContain("job_search");
+    expect(screen.getByRole("heading", { level: 1, name: pack.job_search.hook })).toBeInTheDocument();
+  });
+
+  it("going back to Home before the device has finished remembering still shows the choice in the chip", async () => {
+    Object.defineProperty(navigator, "locks", { value: { request: () => new Promise(() => {}) }, configurable: true });
+    const user = userEvent.setup();
+    renderApp();
+    await chooseJobSearchOnHome(user);
+    await user.click(screen.getByRole("link", { name: /Đọc đầy đủ/ }));
+    await screen.findByRole("heading", { level: 1, name: pack.job_search.hook });
+
+    await user.click(screen.getByRole("button", { name: "Quay lại" }));
+
+    const chip = await screen.findByRole("region", { name: SITUATION_LEGEND });
+    expect(within(chip).getByRole("button", { name: SITUATIONS[0].label })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("when the device refuses to store the choice, the full note still matches what Home showed", async () => {
+    const realSetItem = (Storage.prototype as { setItem: (this: Storage, key: string, value: string) => void }).setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === SITUATION_MEMORY_KEY) throw new DOMException("refused", "QuotaExceededError");
+      return realSetItem.call(this, key, value);
+    });
+    const user = userEvent.setup();
+    renderApp();
+    await chooseJobSearchOnHome(user);
+    expect(localStorage.getItem(SITUATION_MEMORY_KEY)).toBeNull();
+
+    await user.click(screen.getByRole("link", { name: /Đọc đầy đủ/ }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: pack.job_search.hook })).toBeInTheDocument();
+    expect(screen.getByText(pack.job_search.micro_action)).toBeInTheDocument();
+  });
+
+  it("another tab choosing something else makes the open full note follow the device, not this tab's older choice", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await chooseJobSearchOnHome(user);
+    await user.click(screen.getByRole("link", { name: /Đọc đầy đủ/ }));
+    await screen.findByRole("heading", { level: 1, name: pack.job_search.hook });
+
+    act(() => {
+      localStorage.removeItem(SITUATION_MEMORY_KEY);
+      window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_KEY }));
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: reading.sections.hook })).toBeInTheDocument();
   });
 });

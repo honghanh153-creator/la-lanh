@@ -29,7 +29,7 @@ Chọn A và A1.
 
 - Máy chủ: `situation_variants: dict[SituationChoice, SituationVariantProjection] | None`, `exclude_if None`. Chỉ có khi `SITUATION_VARIANTS_SERVED` bật và thẻ có bundle đủ ba dòng đã duyệt; ngược lại khóa vắng, bản trả lời giống từng byte như trước (test so với chuỗi byte của bản trước). Gói là hàm của thẻ, không đọc gì về người đọc.
 - Bản chụp note đã lưu không mang gói (`saved/service.py` đặt `None`, `saved/postgres.py` có khóa trong `_NOT_SAVED`).
-- Máy khách: `withSituationVariant(reading, situation)` thay tiêu đề, cảnh và việc nhỏ và bỏ việc có thể giữ của thẻ (đã không khớp chữ trên màn hình). Home lấy lựa chọn từ chip; trang Note hôm nay lấy từ `useRememberedSituation()`, chỉ đọc `situationMemory`, không ghi, không gửi, theo `PERSONAL_DATA_CLEARED_EVENT` và sự kiện `storage` như chip.
+- Máy khách: `withSituationVariant(reading, situation)` thay tiêu đề, cảnh và việc nhỏ và bỏ việc có thể giữ của thẻ (đã không khớp chữ trên màn hình). Home lấy lựa chọn từ chip; trang Note hôm nay lấy từ `useRememberedSituation()`, chỉ đọc `situationMemory.readSituation()`, không ghi, không gửi, theo `PERSONAL_DATA_CLEARED_EVENT` và sự kiện `storage` như chip.
 - Lưu và chia sẻ vẫn dùng note và `revision_id` của máy chủ, không dùng chữ đang hiện: `saveDailyNote(note.id, revision_id)`, `createShareArtifact(note.id, …, revision_id, …)`, và bản lưu trên máy chỉ giữ id và giờ. Có test cho cả ba.
 - Trang Note tự đọc lựa chọn nên không thêm đường truyền nào: không URL, không bộ nhớ đệm truy vấn, không yêu cầu.
 
@@ -37,8 +37,8 @@ Chọn A và A1.
 
 - Hợp đồng: thêm một trường tùy chọn và một schema `SituationVariantProjection` (OpenAPI và `v1.ts` sinh lại). Theo hướng dẫn thêm thành phần của Google, thêm trường tùy chọn là tương thích. Cờ tắt thì không có gì đổi trên dây.
 - Dữ liệu: không thu, không lưu, không log thêm gì. Lựa chọn vẫn chỉ ở chỗ lưu chip trên máy, cùng đường xóa. Gói gửi chung nên không lộ gì về người đọc. Kích thước: cờ tắt thêm 0 byte; cờ bật thêm tối đa 372 byte cho thẻ nhiều nhất.
-- Nếu trình duyệt từ chối ghi chỗ lưu chip (chế độ riêng tư, chính sách), Home vẫn đổi chữ trong lượt mở đó (lựa chọn nằm trong chip) nhưng trang Đọc đầy đủ hiện bản thường, vì máy không nhớ được lựa chọn. Đây là lệch nhẹ có chủ đích: cách khác là thêm đường truyền (A2), bị loại. Chip cũng không nhớ lựa chọn qua lần mở sau trong trường hợp đó.
-- Nếu ghi chỗ lưu chậm hơn lúc người đọc bấm Đọc đầy đủ: ghi dùng khóa Web Locks, thường xong trong vài mili giây sau cú chạm chọn. Chưa đo trên máy thật; ca Playwright trên bản build thật (chọn rồi bấm Đọc đầy đủ) đạt ở 360 và 390 px.
+- Lựa chọn vừa bấm được giữ ngay trong bộ nhớ của tab (`chosen` trong `situationMemory`, không ghi ra máy, không gửi), độc lập với việc ghi vào máy xong chưa. Home, chip khi mở lại và trang Đọc đầy đủ cùng đọc qua `readSituation()`, nên bấm Đọc đầy đủ ngay sau khi chọn (ghi còn chờ khóa Web Locks) hay khi trình duyệt từ chối ghi (chế độ riêng tư, chính sách) vẫn thấy đúng lựa chọn vừa chọn. Lựa chọn giữ trong tab bị bỏ khi: Bỏ chọn xong, mọi lần xóa (xóa lịch sử, xóa hồ sơ, đăng xuất), đổi phiên, hoặc tab khác ghi/xóa (khi đó theo máy). Nếu máy không ghi được thì lần mở sau không nhớ lựa chọn; trong lượt mở này các màn hình vẫn khớp nhau.
+- Có test chuyển trang khi ghi chậm và khi ghi bị từ chối (`NoteDetailPage.situation.test.tsx`, `situationMemory.test.ts`). Chưa đo thời gian ghi trên máy thật; ca Playwright trên bản build thật (chọn rồi bấm Đọc đầy đủ) đạt ở 360 và 390 px.
 - AC16 (đo người giả) và AC17 (tỷ lệ phủ ≥ 60%) chưa đạt: hiện chỉ 7 trong 15 vấn đề có bundle; thêm bundle là PR chữ riêng (pending, Codex duyệt). Với chữ pending, máy chủ không gửi gói, nên bật cờ cũng chưa có tác dụng.
 - Chị duyệt chữ thông báo chip và lệnh bật cờ (R2 loại 3 và 4) trước khi phát hành.
 

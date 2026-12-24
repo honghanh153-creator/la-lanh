@@ -39,6 +39,8 @@ function elsewhere() {
 describe("#707 SituationChip remembers on this device", () => {
   beforeEach(() => {
     flag.on = true;
+    // A choice held in this tab outlives a test; another tab's change lets it go.
+    window.dispatchEvent(new StorageEvent("storage"));
     localStorage.clear();
     sessionStorage.clear();
     sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");

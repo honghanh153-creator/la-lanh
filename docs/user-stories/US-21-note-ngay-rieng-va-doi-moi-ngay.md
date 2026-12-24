@@ -155,7 +155,9 @@ cho phép.
   trong bộ nhớ trình duyệt ngoài chỗ lưu chip hiện có. Cờ tắt thì note giữ nguyên như trước (so từng ký tự).
   Mọi màn hình đọc note hôm nay (Trang chủ và trang Đọc đầy đủ) theo cùng một lựa chọn: chọn ở Trang chủ rồi bấm
   Đọc đầy đủ thì tiêu đề, cảnh và việc nhỏ vẫn là bản biến thể; trang Đọc đầy đủ đọc lại lựa chọn từ chỗ lưu chip
-  trên máy, không từ địa chỉ hay yêu cầu.
+  trên máy, không từ địa chỉ hay yêu cầu. Điều này đúng ngay sau khi chọn, kể cả khi máy còn đang ghi lựa chọn
+  hoặc từ chối ghi: lựa chọn vừa bấm được giữ trong tab (không lưu, không gửi) cho tới khi Bỏ chọn, xóa, đổi phiên
+  hoặc tab khác đổi chỗ lưu.
 - **AC16 — Đo được.** Trên 200 người giả × 29 ngày, tỷ lệ người giả thấy Daily "ai đọc cũng đúng" giảm từ 46%
   xuống ≤ 35%, và với bốn nhóm yếu, điểm "thấy được hiểu" tăng ≥ 0,2. Người đọc không chọn hoàn cảnh: note không
   đổi so với hôm nay, AC02 và AC03 vẫn đạt. Số đo do ca người giả của L4 chạy; đây là mô phỏng, không phải người
