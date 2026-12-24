@@ -35,6 +35,9 @@ export function SituationChip({
   const storyId = useId();
   const [removeFailed, setRemoveFailed] = useState(false);
   const buttons = useRef(new Map<Situation, HTMLButtonElement>());
+  // The last press (or the last word from another tab). A "Bỏ chọn" that finishes after a newer one
+  // must not undo it (Codex #1347 round 3): the chip, the device and the full note stay one choice.
+  const latestPress = useRef(0);
   const story = situation ? storyFor(situation, dayNumber) : null;
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export function SituationChip({
   useEffect(() => {
     const sync = (event: StorageEvent) => {
       if (event.key !== null && event.key !== SITUATION_MEMORY_KEY && event.key !== SITUATION_MEMORY_CLEARS_KEY) return;
+      latestPress.current += 1;
       setSituation(readSituation());
       setRemoveFailed(false);
     };
@@ -66,6 +70,7 @@ export function SituationChip({
   // A private choice is only hidden once the device has really forgotten it; if removal is refused
   // it stays visible with the approved device-erase sentence, and pressing again retries.
   const choose = (next: Situation | null) => {
+    const press = ++latestPress.current;
     setRemoveFailed(false);
     if (next) {
       setSituation(next);
@@ -78,6 +83,9 @@ export function SituationChip({
       return;
     }
     void forgetSituation().then((forgotten) => {
+      // A newer choice or press made while this was waiting has the last word; the device already
+      // keeps what that one chose (its write was queued behind this removal).
+      if (press !== latestPress.current) return;
       if (forgotten) setSituation(null);
       else setRemoveFailed(true);
     });
