@@ -153,6 +153,9 @@ cho phép.
   cùng một gói biến thể cho mọi người đọc. Yêu cầu gửi lên không chứa hoàn cảnh: test canary kiểm không có giá trị
   chip trong URL, thân yêu cầu, header, nhật ký, số liệu đo, bộ nhớ đệm hay storage phía máy chủ, và không có
   trong bộ nhớ trình duyệt ngoài chỗ lưu chip hiện có. Cờ tắt thì note giữ nguyên như trước (so từng ký tự).
+  Mọi màn hình đọc note hôm nay (Trang chủ và trang Đọc đầy đủ) theo cùng một lựa chọn: chọn ở Trang chủ rồi bấm
+  Đọc đầy đủ thì tiêu đề, cảnh và việc nhỏ vẫn là bản biến thể; trang Đọc đầy đủ đọc lại lựa chọn từ chỗ lưu chip
+  trên máy, không từ địa chỉ hay yêu cầu.
 - **AC16 — Đo được.** Trên 200 người giả × 29 ngày, tỷ lệ người giả thấy Daily "ai đọc cũng đúng" giảm từ 46%
   xuống ≤ 35%, và với bốn nhóm yếu, điểm "thấy được hiểu" tăng ≥ 0,2. Người đọc không chọn hoàn cảnh: note không
   đổi so với hôm nay, AC02 và AC03 vẫn đạt. Số đo do ca người giả của L4 chạy; đây là mô phỏng, không phải người
@@ -165,7 +168,7 @@ cho phép.
   (R15). Chữ về người đọc chỉ nói tình huống, không khẳng định người đọc là ai hay đang thế nào. Mọi câu mới
   `status: pending` trong `copy_registry.json`; máy chủ chỉ gửi bundle đủ ba dòng đã duyệt.
 - **AC18 — Xóa và biên.** Biến thể chỉ đọc giá trị chip đang có trên máy, cùng đường xóa như hiện tại: Bỏ chọn,
-  xóa lịch sử, xóa hồ sơ, đăng xuất, đổi phiên. Bản đã lưu và bản chia sẻ luôn là bản thường: gói biến thể không được lưu
+  xóa lịch sử, xóa hồ sơ, đăng xuất, đổi phiên. Bản đã lưu và bản chia sẻ luôn là bản thường (trang Đọc đầy đủ không thuộc hai loại này, xem AC15): gói biến thể không được lưu
   (như các đề nghị sống khác của thẻ Daily), nên không đổi theo chip về sau (AC04). Ghi kích thước gói trả về trước và sau trong PR code. Không thêm giá
   trị chip mới (thêm giá trị là thêm loại hoàn cảnh nhạy cảm; cần quyết định riêng).
 

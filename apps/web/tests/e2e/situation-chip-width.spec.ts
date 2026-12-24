@@ -93,6 +93,9 @@ function answer(key: string): { status: number; json: unknown } | null {
       return { status: 200, json: { version: "radar-weekly-v1", items: [] } };
     case "GET /v1/month/status":
       return { status: 200, json: { available: false, month: "2026-09", presets: [] } };
+    // The full note offers the week note; none is ready here.
+    case "GET /v1/week-note":
+      return { status: 404, json: { type: "about:blank", title: "x", status: 404, code: "WEEK_NOTE_NOT_AVAILABLE" } };
     case "GET /v1/birth-profile/supplement":
       return { status: 200, json: { profile_id: "profile-test", profile_level: 3, birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null, approx_window: null } };
     default:
@@ -398,6 +401,52 @@ test.describe("with the flag on in a throwaway build", () => {
 
       expect(requests.slice(before.requests), `requests while the choice was used at ${width}px`).toEqual([]);
       expect({ requests: requests.length, ...(await trace(page)) }, `url, title, storage and history at ${width}px`).toEqual(before);
+    }
+  });
+
+  test("the full note keeps the chosen variant; fits at 360 and 390px; Bỏ chọn then reopening shows the plain note (US-21 AC15)", async ({ page }, testInfo) => {
+    packOn = true;
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      const group = page.getByRole("group", { name: LEGEND });
+      await expect(group).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await group.getByRole("button", { name: LABELS[0] }).click();
+      await expect(page.getByRole("heading", { name: VARIANT.hook })).toBeVisible();
+
+      // The link is a client-side navigation: the choice is read again from this device, not from the address.
+      await page.getByRole("link", { name: /Đọc đầy đủ/ }).first().click();
+      await expect(page).toHaveURL(/\/note\/today$/);
+      await expect(page.getByRole("heading", { level: 1, name: VARIANT.hook })).toBeVisible();
+      await expect(page.getByText(VARIANT.manifestation)).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toHaveCount(0);
+      const layout = await page.evaluate(() => {
+        const items = Array.from(document.querySelectorAll(".note-detail-page h1, .note-detail-page p")).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { text: el.textContent?.trim().slice(0, 30) ?? "", left: r.left, right: r.right, clipped: el.scrollWidth > el.clientWidth };
+        });
+        return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: window.innerWidth, items };
+      });
+      expect(layout.overflow, `no horizontal scroll on the full note at ${width}px`).toBeLessThanOrEqual(0);
+      for (const item of layout.items) {
+        expect(item.left, `"${item.text}" left edge at ${width}px`).toBeGreaterThanOrEqual(0);
+        expect(item.right, `"${item.text}" right edge at ${width}px`).toBeLessThanOrEqual(layout.vw);
+        expect(item.clipped, `"${item.text}" is not clipped at ${width}px`).toBe(false);
+      }
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `note-${width}-variant.png`), animations: "disabled", scale: "css" });
+
+      // Forget on Home, open the full note again: the plain words.
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      await expect(page.getByRole("group", { name: LEGEND })).toBeVisible();
+      await page.getByRole("button", { name: CLEAR_LABEL }).click();
+      await expect(page.getByRole("heading", { name: "Đừng biến mình thành deadline." })).toBeVisible();
+      await page.getByRole("link", { name: /Đọc đầy đủ/ }).first().click();
+      await expect(page.getByRole("heading", { level: 1, name: "Đừng biến mình thành deadline." })).toBeVisible();
+      await expect(page.getByText(VARIANT.manifestation)).toHaveCount(0);
     }
   });
 
