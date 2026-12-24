@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { Profiler } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -277,5 +278,33 @@ describe("#707 SituationChip remembers on this device", () => {
     await user.click(screen.getByRole("button", { name: SITUATIONS[0].label }));
     expect(pressed(SITUATIONS[0].label)).toBe("true");
     expect(pressed(money.label)).toBe("false");
+  });
+
+  // CI run 51577929389 had a red "Bỏ chọn" click; the cause was test time, not a loop (the mobile case
+  // took 24-31 s of 30 s). This keeps the loop theory closed: one press is a few renders and reads.
+  it("pressing Bỏ chọn removes the record once and renders and reads a bounded number of times", async () => {
+    const user = userEvent.setup();
+    let renders = 0;
+    render(
+      <Profiler id="chip" onRender={() => { renders += 1; }}>
+        <SituationChip dayNumber={day} />
+      </Profiler>,
+    );
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(stored()).not.toBeNull());
+
+    const reads = vi.spyOn(Storage.prototype, "getItem");
+    const removals = vi.spyOn(Storage.prototype, "removeItem");
+    renders = 0;
+    await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+    await waitFor(() => expect(pressed(money.label)).toBe("false"));
+    await new Promise((done) => setTimeout(done, 200));
+
+    expect(stored()).toBeNull();
+    expect(removals.mock.calls.filter(([key]) => key === SITUATION_MEMORY_KEY)).toHaveLength(1);
+    expect(renders, "renders after one press").toBeLessThanOrEqual(3);
+    expect(reads.mock.calls.length, "storage reads after one press").toBeLessThanOrEqual(10);
+    reads.mockRestore();
+    removals.mockRestore();
   });
 });
