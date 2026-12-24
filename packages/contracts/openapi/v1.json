@@ -6473,6 +6473,17 @@
           "purpose": {
             "$ref": "#/components/schemas/ReadingPurpose"
           },
+          "quiet_day": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Day"
+          },
           "revision_id": {
             "format": "uuid",
             "title": "Revision Id",

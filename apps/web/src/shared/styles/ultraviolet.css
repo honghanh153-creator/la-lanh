@@ -1371,3 +1371,5 @@
   :root .ultraviolet-app .signal-motion-toggle { display: none; }
   :root .ultraviolet-app .home-motion-toggle { display: none; }
 }
+:root .ultraviolet-app .home-daily-signal__quiet-line,
+:root .ultraviolet-app .reading-content__quiet-line { margin: 0; grid-column: 2; color: inherit; opacity: 0.85; }

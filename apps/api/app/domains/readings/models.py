@@ -946,6 +946,13 @@ class ReadingContentProjection(BaseModel):
     situation_variants: dict[SituationChoice, SituationVariantProjection] | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    # Daily only (US-03 section 26): present only while `daily_quiet_days` is on. True on a quiet
+    # day (the small-action box starts folded). False means "feature on, not a quiet day"; the
+    # reader's device then folds the box when the mood of the day is "Đuối". Absent: feature off.
+    # Computed from the editorial seed and the date only; never from user data.
+    # `exclude_if`: with the setting off the key is absent, not null, so the reading is byte for
+    # byte what it was before section 26 (AC-QUIET-11). It also keeps the OpenAPI schema as is.
+    quiet_day: bool | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AvailableReadingUpdate(BaseModel):

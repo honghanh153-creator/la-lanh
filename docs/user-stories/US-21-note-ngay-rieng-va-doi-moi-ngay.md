@@ -68,7 +68,7 @@ cho phép.
   - **Bằng chứng tổng hợp:** 100 lá số × 120 ngày không có lịch sử (12.000 ngày): 965 lần guard đổi tình
     huống, 769 lần pool đổi ngay sau đó, 46 lần 3 ngày liền và cả 46 đều có pool 1 ở ngày thứ ba. Phản ví dụ
     của Codex (lá số 1993-02-08, 22–24/4/2027) không còn lặp. Quy tắc "trùng trên 60% thì đổi góc viết":
-    hai ngày liền kề trùng tối đa 40% trên 5 trục (tình huống, tiêu đề, cảnh, việc nhỏ, transit).
+    hai ngày liền kề trùng tối đa 40% trên 5 trục (tình huống, tiêu đề, cảnh, việc nhỏ, transit). Trục "việc nhỏ" chỉ so khi cả hai ngày đều có việc nhỏ hiện: ngày chỉ đọc (US-03 §26) không có việc nên không tính.
   - **Giới hạn:** phép tính dùng góc nhìn (lens) hiện tại và catalog hiện hành; đổi lens, đổi lá số hoặc
     đổi catalog là một chuỗi mới.
 - **AC05 (mới, từ ngày bật `daily_topic_schedule_from`; plan `docs/plans/2026-11-21-daily-topic-anti-repeat.md`, #841, #855):**

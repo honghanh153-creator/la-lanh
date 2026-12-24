@@ -75,6 +75,8 @@ from app.domains.readings.money_lens import (
     stored_copy,
 )
 from app.domains.readings.planner import ReadingPlanner
+from app.domains.readings.quiet_copy import quiet_copy_approved
+from app.domains.readings.quiet_day import quiet_day
 from app.domains.readings.renderers import (
     JYOTISH_MEANINGS_VERSION,
     DeterministicVietnameseRenderer,
@@ -133,6 +135,7 @@ class ReadingApplicationService:
         daily_topic_schedule_from: date | None = None,
         daily_date_only_sky_from: date | None = None,
         keep_action_all_profiles: bool = False,
+        daily_quiet_days: bool = False,
     ) -> None:
         self._repository = repository
         self._engine = engine
@@ -157,6 +160,7 @@ class ReadingApplicationService:
         # #716: off until the owner turns it on (R2 kind 4, new personal-data collection). Off,
         # only an exact-time full synthesis offers the Daily action to keep, as before.
         self._keep_action_all_profiles = keep_action_all_profiles
+        self._daily_quiet_days = daily_quiet_days
 
     async def project(
         self,
@@ -1155,7 +1159,11 @@ class ReadingApplicationService:
             and current_snapshot_id is not None
             and plan.chart_snapshot_id == current_snapshot_id
         )
-        return _KeepPolicy(all_profiles=self._keep_action_all_profiles, on_current=on_current)
+        return _KeepPolicy(
+            all_profiles=self._keep_action_all_profiles,
+            on_current=on_current,
+            quiet_days=self._daily_quiet_days,
+        )
 
     async def _hydrate(
         self,
@@ -1310,6 +1318,8 @@ class _KeepPolicy:
 
     all_profiles: bool = False
     on_current: bool = True
+    # US-03 section 26: send the `quiet_day` flag on the Daily note (off by default).
+    quiet_days: bool = False
 
 
 def _content_projection(
@@ -1426,6 +1436,14 @@ def _content_projection(
         situation_variants=(
             situation_variants_for(revision.id, _mechanism_key(candidate), card_hook=candidate.hook)
             if projection.purpose is ReadingPurpose.DAILY_NOTE
+            else None
+        ),
+        # US-03 section 26: the day's calendar answer, from the seed and the date only.
+        quiet_day=(
+            quiet_day(projection.local_date.isoformat(), projection.local_date)
+            if projection.purpose is ReadingPurpose.DAILY_NOTE
+            and keep.quiet_days
+            and quiet_copy_approved()
             else None
         ),
     )

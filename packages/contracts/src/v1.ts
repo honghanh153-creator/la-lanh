@@ -4373,6 +4373,8 @@ export interface components {
             mode: components["schemas"]["PlanMode"];
             precision: components["schemas"]["TimePrecision"];
             purpose: components["schemas"]["ReadingPurpose"];
+            /** Quiet Day */
+            quiet_day?: boolean | null;
             /**
              * Revision Id
              * Format: uuid
