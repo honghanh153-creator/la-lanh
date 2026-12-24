@@ -12614,7 +12614,10 @@
    "id": "lighter.issue.too-many-open-loops.01",
    "category": "reading",
    "text": "Đặt điện thoại xuống, ngồi yên hai phút, chưa cần đụng tới việc nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "4e40e99c9174001287ec2e53ff6ed61d4abb20965d46451f98de680c22f5ca29"
   },
   {
    "id": "lighter.issue.too-many-open-loops.02",
@@ -12737,7 +12740,10 @@
    "id": "lighter.issue.avoid-small-conflict.01",
    "category": "reading",
    "text": "Đứng dậy đi bộ một vòng cho đỡ căng, chưa cần làm gì thêm lúc này.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "5b0af9bc279155d006f1960b110f3887083504809a9474340ea786e31fdf0d0e"
   },
   {
    "id": "lighter.issue.avoid-small-conflict.02",
@@ -12797,7 +12803,10 @@
    "id": "lighter.issue.quick-reply.02",
    "category": "reading",
    "text": "Đứng dậy uống một cốc nước rồi mới xem tin mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "094f9a92762691e974db3f7768fe00dbc99937b2fcd4eb72c5387f65a1613101"
   },
   {
    "id": "lighter.issue.repair-reply.01",
@@ -12818,13 +12827,19 @@
    "id": "lighter.issue.specific-feedback.01",
    "category": "reading",
    "text": "Ngồi thẳng lưng, thở chậm ba lần, chưa cần sửa gì ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "e01a02ea01dec0b52811909308be47e286dbcccbe46e8857fc9c5374cd4e9642"
   },
   {
    "id": "lighter.issue.specific-feedback.02",
    "category": "reading",
    "text": "Nghỉ năm phút rồi mới đọc lại lời góp ý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "a61eed348788ba91ebbfb4f10db8aac99b3748e0f49a3d29ba13cb3e7c059d41"
   },
   {
    "id": "lighter.issue.name-the-need.01",
@@ -15869,6 +15884,18 @@
    "digest": "2a29690b642c7d7d09e3b8615164959215162d9150e193857991c2001df85291"
   },
   {
+   "id": "web.action.quiet.line",
+   "category": "reading",
+   "text": "Hôm nay chỉ đọc, không có việc nào.",
+   "status": "pending"
+  },
+  {
+   "id": "web.action.quiet.open",
+   "category": "reading",
+   "text": "Cho mình một việc nhỏ",
+   "status": "pending"
+  },
+  {
    "id": "web.action.alone.show",
    "category": "reading",
    "text": "Xem việc làm một mình",
@@ -16466,7 +16493,10 @@
    "id": "situation.sun.aries.comparison-loop",
    "category": "reading",
    "text": "Bạn dễ thấy mình chậm khi bạn bè hay đồng nghiệp xong việc trước.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "445be69ab6893418b5bb700c8598d8b26a632f3e0b29e88171887adc067aab96"
   },
   {
    "id": "situation.sun.aries.too-many-open-loops",
@@ -16559,7 +16589,10 @@
    "id": "situation.sun.scorpio.defend-old-choice",
    "category": "reading",
    "text": "Bạn dễ giữ nguyên kế hoạch đã chọn dù nghe cách khác hợp lý hơn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "f379b996da0782454ffd6aa68248cd523d9d5ccfa0c4ade449dc275d3363ee25"
   },
   {
    "id": "situation.sun.scorpio.missing-context",
@@ -16796,7 +16829,10 @@
    "id": "daily.bundle.changed-plan.14.action",
    "category": "reading",
    "text": "Ghi giờ ca mới vào lịch, rồi chọn một khoảng thời gian để ngủ trước hoặc sau ca.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "82e789f1bc70f1bc481d5b89b319d9a8a67acbec92be1be554a7c44233f57842"
   },
   {
    "id": "daily.bundle.changed-plan.15.headline",
@@ -16820,19 +16856,28 @@
    "id": "daily.bundle.changed-plan.15.action",
    "category": "reading",
    "text": "Kiểm tra giờ bạn rảnh sau ca, rồi nhắn bạn bè giờ bạn có thể tới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "ddc4859264b15acde5d78700976fb4d0e2bc1332c7ddd6f73b7f1697f136039d"
   },
   {
    "id": "daily.bundle.decision-fatigue.14.headline",
    "category": "reading",
    "text": "Khi bạn hết ca đêm và khó chọn món ăn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "4f7e08cd45ae52f7340f9f24279af3c3d5513075e101ccf3bf3f16147a263ab5"
   },
   {
    "id": "daily.bundle.decision-fatigue.14.scene",
    "category": "reading",
    "text": "Khi bạn vừa hết ca đêm, bạn đứng trước tủ lạnh mà chưa chọn được món nào.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "09de6d99e42a63b833e98a2a8db8fa30e9a03d3e415811fab12653e8626c7606"
   },
   {
    "id": "daily.bundle.decision-fatigue.14.action",
@@ -16844,7 +16889,10 @@
    "id": "daily.bundle.too-many-open-loops.13.headline",
    "category": "reading",
    "text": "Khi nghỉ giữa ca, bạn vẫn nghĩ tới nhiều việc dở.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "9b326bff2fd27249bc8c8acd9fe8c41cfdb6275c7b36e9ac26c23d5018d6ae7d"
   },
   {
    "id": "daily.bundle.too-many-open-loops.13.scene",
@@ -16901,13 +16949,19 @@
    "id": "daily.bundle.capacity-before-agreement.15.scene",
    "category": "reading",
    "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần, bạn muốn nhận lời dù ngày đó là ngày nghỉ của bạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "ecbd0391f53397a106f1242abdb28425232afe4308923df0d35fd527eff774ff"
   },
   {
    "id": "daily.bundle.capacity-before-agreement.15.action",
    "category": "reading",
    "text": "Kiểm tra lại lịch nghỉ của bạn, rồi nhắn đồng nghiệp rõ là bạn nhận đổi ca hay không.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "d378eb291a9f97780ad687f8969865d6258a8d26fa53371d025940366309eb2e"
   },
   {
    "id": "daily.bundle.automatic-caretaking.13.headline",
@@ -16931,7 +16985,10 @@
    "id": "daily.bundle.automatic-caretaking.13.action",
    "category": "reading",
    "text": "Nói với người nhờ là bạn giúp được sau khi nghỉ, hoặc hỏi xem họ dời sang hôm sau được không.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-20",
+   "digest": "27cb50861106ba9c3735503cb6b91d49f7703d9fdba7964ba6359c520bc8d38f"
   },
   {
    "id": "daily.bundle.quick-reply.13.headline",

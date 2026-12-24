@@ -133,9 +133,9 @@ def _snapshot_context(record_id: UUID) -> bytes:
 # the Daily card, so it is never written: the stored snapshot keeps the released shape, and an
 # older release that forbids unknown fields can still read every saved note after a rollback.
 # The same holds for the slow and clear actions (#701), the alone action and the "others meet
-# this too" line (#703).
+# this too" line (#703), and the `quiet_day` calendar flag (US-03 section 26).
 _NOT_SAVED = frozenset(
-    {"lighter_action", "slow_action", "clear_action", "alone_action", "common_line"}
+    {"lighter_action", "slow_action", "clear_action", "alone_action", "common_line", "quiet_day"}
 )
 
 
