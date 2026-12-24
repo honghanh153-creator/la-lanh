@@ -233,6 +233,18 @@ describe("ReadingContent", () => {
         expect(onChoose).not.toHaveBeenCalled();
       });
 
+      it.each([["day" as const], ["tired" as const]])("%s: a failed stop says so inside the folded box (US-03 section 22)", (quiet) => {
+        const failed = "Chưa đồng bộ được việc nhỏ này. Ý định trước đó vẫn được giữ nguyên.";
+        const { rerender } = render(<ReadingContent content={{ ...content, experiment }} currentExperiment={held} experimentError={null} onUndo={vi.fn()} readOnly={{ readOnly: true, quiet, quietFolded: true, onToggle: vi.fn() }} />);
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        rerender(<ReadingContent content={{ ...content, experiment }} currentExperiment={held} experimentError={failed} experimentStatus="error" onUndo={vi.fn()} readOnly={{ readOnly: true, quiet, quietFolded: true, onToggle: vi.fn() }} />);
+        const folded = screen.getByRole("region", { name: QUIET_DAY_LINE });
+        expect(within(folded).getByRole("alert")).toHaveTextContent(failed);
+        // The held action is still held and can be tried again.
+        expect(within(folded).getByText(held.action)).toBeInTheDocument();
+        expect(within(folded).getByRole("button", { name: "Bỏ giữ việc này" })).toBeEnabled();
+      });
+
       it("a held action that was already looked back on shows without a stop button", () => {
         const reflected = { ...held, state: "reflected" as const, outcome: "helpful" as const };
         render(<ReadingContent content={{ ...content, experiment }} currentExperiment={reflected} readOnly={{ readOnly: true, quiet: "day", quietFolded: true, onToggle: vi.fn() }} />);

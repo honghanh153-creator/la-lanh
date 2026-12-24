@@ -59,7 +59,7 @@ import { useOnboardingMotion } from "../../shared/ui/onboardingMotion";
 import { AppNav } from "../../shared/ui/AppNav";
 import { AppSheet } from "../../shared/ui/AppSheet";
 import { BrandMark } from "../../shared/ui/BrandMark";
-import { AloneToggle, ExperimentControls, FOLDED_ACTION_LABEL, HeldExperiment, QUIET_DAY_LINE, ReadOnlyToggle, SHOW_ORIGINAL_ACTION } from "../../shared/ui/ReadingContent";
+import { AloneToggle, ExperimentControls, ExperimentError, FOLDED_ACTION_LABEL, HeldExperiment, QUIET_DAY_LINE, ReadOnlyToggle, SHOW_ORIGINAL_ACTION } from "../../shared/ui/ReadingContent";
 import { ReadingUpdateGift } from "../../shared/ui/ReadingUpdateGift";
 import { WHY_TODAY_ID } from "../../shared/ui/readingLabels";
 import { ResonanceFeedback } from "../../shared/ui/ResonanceFeedback";
@@ -606,17 +606,23 @@ export function HomePage() {
           status={dailyExperiment.status}
         />
       ) : null}
-      held={readOnlyToday.readOnly && readOnlyToday.quiet && dailyExperiment.experiment ? (
-        // A quiet day folds today's offer only; an action kept earlier stays on screen (AC-QUIET-06).
-        <HeldExperiment
-          busy={dailyExperiment.status === "choosing" || dailyExperiment.status === "undoing" || dailyExperiment.status === "reflecting"}
-          experiment={dailyExperiment.experiment}
-          onUndo={() => {
-            const held = dailyExperiment.experiment;
-            if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
-          }}
-          status={dailyExperiment.status}
-        />
+      held={readOnlyToday.readOnly && readOnlyToday.quiet && (dailyExperiment.experiment || dailyExperiment.errorMessage) ? (
+        // A quiet day folds today's offer only; an action kept earlier stays on screen (AC-QUIET-06),
+        // and so does the error of a failed stop or load (US-03 §22).
+        <>
+          {dailyExperiment.experiment ? (
+            <HeldExperiment
+              busy={dailyExperiment.status === "choosing" || dailyExperiment.status === "undoing" || dailyExperiment.status === "reflecting"}
+              experiment={dailyExperiment.experiment}
+              onUndo={() => {
+                const held = dailyExperiment.experiment;
+                if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
+              }}
+              status={dailyExperiment.status}
+            />
+          ) : null}
+          <ExperimentError error={dailyExperiment.errorMessage} />
+        </>
       ) : null}
       detailPath={moneyShown ? undefined : "/note/today"}
       decoration={noteDecoration}

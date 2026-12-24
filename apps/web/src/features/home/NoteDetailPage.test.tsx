@@ -500,6 +500,19 @@ describe("NoteDetailPage rich reading", () => {
       expect(vi.mocked(undoDailyExperiment).mock.calls[0][0]).toEqual({ experiment_id: held.id, expected_version: 1 });
     });
 
+    it("AC-QUIET-06: when stopping the kept action fails, the folded box says so and the action stays held (US-03 section 22)", async () => {
+      vi.mocked(getDailyNote).mockResolvedValue(withQuiet(true));
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held);
+      vi.mocked(undoDailyExperiment).mockRejectedValue(new Error("offline"));
+      renderPage();
+      const folded = await screen.findByRole("region", { name: QUIET_DAY_LINE });
+      expect(within(folded).queryByRole("alert")).not.toBeInTheDocument();
+      await userEvent.click(await within(folded).findByRole("button", { name: "Bỏ giữ việc này" }));
+      expect(await within(folded).findByRole("alert")).toHaveTextContent("Chưa đồng bộ được việc nhỏ này");
+      expect(within(folded).getByText(held.action)).toBeInTheDocument();
+      expect(within(folded).getByRole("button", { name: "Bỏ giữ việc này" })).toBeEnabled();
+    });
+
     it("AC-QUIET-06: the mood Đuối folds the offer too and keeps the kept action on screen", async () => {
       vi.mocked(getDailyNote).mockResolvedValue(withQuiet(false));
       vi.mocked(getCurrentMood).mockResolvedValue({ id: "row-1", daily_note_id: note.id, mood: "Đuối", checked_in_at: "2026-09-07T10:00:00Z" });

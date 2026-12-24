@@ -234,6 +234,8 @@ function ExperimentSection({
         {readOnly.quiet && currentExperiment ? (
           <HeldExperiment busy={isBusy(status)} experiment={currentExperiment} onUndo={onUndo} status={status} />
         ) : null}
+        {/* A failed stop or load must still say so while folded (US-03 §22). */}
+        {readOnly.quiet ? <ExperimentError error={error} /> : null}
         {readOnlyToggle}
       </section>
     );
@@ -409,9 +411,14 @@ export function ExperimentControls({
         </fieldset>
       ) : null}
 
-      {error ? <p className="reading-content__experiment-error" role="alert">{error}</p> : null}
+      <ExperimentError error={error} />
     </>
   );
+}
+
+/** The one place the held-action error is drawn, so a folded box cannot lose it (US-03 §22). */
+export function ExperimentError({ error }: { error: string | null }) {
+  return error ? <p className="reading-content__experiment-error" role="alert">{error}</p> : null;
 }
 
 function Evidence({ content }: { content: ReadingContentModel }) {

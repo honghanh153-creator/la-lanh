@@ -1581,6 +1581,21 @@ describe("HomePage kept action (#741)", () => {
       expect(vi.mocked(undoDailyExperiment).mock.calls[0][0]).toEqual({ experiment_id: held(light).id, expected_version: 1 });
     });
 
+    it("AC-QUIET-06: when stopping the kept action fails, the folded card says so and the action stays held (US-03 section 22)", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getDailyNote).mockResolvedValue(quietNote({ quiet_day: true }));
+      vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held(light));
+      vi.mocked(undoDailyExperiment).mockRejectedValue(new Error("offline"));
+      renderPage();
+      const card = within(await screen.findByRole("complementary", { name: FOLDED_ACTION_LABEL }));
+      expect(await card.findByText("Việc đang giữ")).toBeInTheDocument();
+      expect(card.queryByRole("alert")).not.toBeInTheDocument();
+      await user.click(card.getByRole("button", { name: "Bỏ giữ việc này" }));
+      expect(await card.findByRole("alert")).toHaveTextContent("Chưa đồng bộ được việc nhỏ này");
+      expect(card.getByText(light.action)).toBeInTheDocument();
+      expect(card.getByRole("button", { name: "Bỏ giữ việc này" })).toBeEnabled();
+    });
+
     it("AC-QUIET-05: with the mood Đuối and a lighter action, the offer folds and the kept action stays", async () => {
       vi.mocked(getDailyNote).mockResolvedValue(quietNote({ quiet_day: false }));
       vi.mocked(getCurrentDailyExperiment).mockResolvedValue(held(own));
