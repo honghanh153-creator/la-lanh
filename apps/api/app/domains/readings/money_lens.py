@@ -438,6 +438,8 @@ def overlay_money(projection: ReadingProjection, copy: MoneyCopy) -> ReadingProj
             "clear_action": None,
             "alone_action": None,
             "common_line": None,
+            # A plain note of its own: the quiet-day fold does not apply (US-03 §25, §26).
+            "quiet_day": None,
         }
     )
     return projection.model_copy(update={"active": content, "available_update": None})

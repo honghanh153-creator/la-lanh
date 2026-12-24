@@ -31,7 +31,7 @@ import {
 import { MONTH_STATUS_KEY } from "../month/monthQueries";
 import { monthCopy } from "../month/monthCopy";
 import { isMondayInVietnam, monthReminderOn } from "../month/monthReminder";
-import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, quietKind, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { currentSessionEpoch, sessionGeneration } from "../../shared/session/sessionIdentity";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
@@ -59,7 +59,7 @@ import { useOnboardingMotion } from "../../shared/ui/onboardingMotion";
 import { AppNav } from "../../shared/ui/AppNav";
 import { AppSheet } from "../../shared/ui/AppSheet";
 import { BrandMark } from "../../shared/ui/BrandMark";
-import { AloneToggle, ExperimentControls, FOLDED_ACTION_LABEL, ReadOnlyToggle, SHOW_ORIGINAL_ACTION } from "../../shared/ui/ReadingContent";
+import { AloneToggle, ExperimentControls, ExperimentError, FOLDED_ACTION_LABEL, HeldExperiment, QUIET_DAY_LINE, ReadOnlyToggle, SHOW_ORIGINAL_ACTION } from "../../shared/ui/ReadingContent";
 import { ReadingUpdateGift } from "../../shared/ui/ReadingUpdateGift";
 import { WHY_TODAY_ID } from "../../shared/ui/readingLabels";
 import { ResonanceFeedback } from "../../shared/ui/ResonanceFeedback";
@@ -209,7 +209,7 @@ export function HomePage() {
   const mood = waitingPick?.mood ?? savedMood;
   const actionView = useDailyActionView(note?.id, activeReading, mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with the note page, in memory only.
-  const readOnlyToday = useReadOnlyToday(note?.id);
+  const readOnlyToday = useReadOnlyToday(note?.id, quietKind(activeReading?.quiet_day, mood, Boolean(activeReading?.lighter_action)));
   const moonLabel = useMemo(() => moonPhase().label, []);
   const ritual = useDailyRitual(note?.note_date);
   const [moodSheetOpen, setMoodSheetOpen] = useState(false);
@@ -606,6 +606,24 @@ export function HomePage() {
           status={dailyExperiment.status}
         />
       ) : null}
+      held={readOnlyToday.readOnly && readOnlyToday.quiet && (dailyExperiment.experiment || dailyExperiment.errorMessage) ? (
+        // A quiet day folds today's offer only; an action kept earlier stays on screen (AC-QUIET-06),
+        // and so does the error of a failed stop or load (US-03 §22).
+        <>
+          {dailyExperiment.experiment ? (
+            <HeldExperiment
+              busy={dailyExperiment.status === "choosing" || dailyExperiment.status === "undoing" || dailyExperiment.status === "reflecting"}
+              experiment={dailyExperiment.experiment}
+              onUndo={() => {
+                const held = dailyExperiment.experiment;
+                if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
+              }}
+              status={dailyExperiment.status}
+            />
+          ) : null}
+          <ExperimentError error={dailyExperiment.errorMessage} />
+        </>
+      ) : null}
       detailPath={moneyShown ? undefined : "/note/today"}
       decoration={noteDecoration}
       readOnlyToday={readOnlyToday}
@@ -850,6 +868,7 @@ function HomeDailySignal({
   compact = false,
   noteDate,
   kept,
+  held,
   detailPath,
   decoration,
   readOnlyToday,
@@ -863,6 +882,8 @@ function HomeDailySignal({
   actionView: DailyActionChoice;
   /** Keep / stop keeping / look back, when the action on screen can be kept. */
   kept: ReactNode;
+  /** The action kept earlier, shown while a quiet day folds today's offer (US-03 AC-QUIET-06). */
+  held: ReactNode;
   /** Absent on a money note: the full note page would show a different, plain note. */
   detailPath: string | undefined;
   decoration: ReactNode;
@@ -897,7 +918,8 @@ function HomeDailySignal({
               className={`home-daily-signal__advice${readOnlyToday.readOnly ? " home-daily-signal__advice--read-only" : ""}`}
             >
               <Sparkle aria-hidden="true" className="home-advice-star" key="star" weight="fill" />
-              {readOnlyToday.readOnly ? null : (
+              {readOnlyToday.quietFolded ? <p className="home-daily-signal__quiet-line">{QUIET_DAY_LINE}</p> : null}
+              {readOnlyToday.readOnly ? (held ? <div className="home-daily-signal__kept">{held}</div> : null) : (
                 <Fragment key="action">
                   <span>Thử một việc nhỏ</span>
                   <p>{action}</p>
@@ -919,7 +941,7 @@ function HomeDailySignal({
               {/* Same key in both states: the button, and the focus on it, survive the press. */}
               <ReadOnlyToggle
                 className="home-daily-signal__read-only"
-                control={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle }}
+                control={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle, quiet: readOnlyToday.quiet, quietFolded: readOnlyToday.quietFolded }}
                 key="read-only-toggle"
               />
             </aside>

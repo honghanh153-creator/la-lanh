@@ -15,7 +15,7 @@ import {
   writeCachedDailyNote,
 } from "../../shared/storage/noteCache";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
-import { dailyMoodKey, offersMoodAlternative, readDailyMood, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { dailyMoodKey, offersMoodAlternative, quietKind, readDailyMood, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { saveNoteLocally } from "../../shared/storage/savedNoteCache";
 import "../../shared/styles/signal-note.css";
@@ -92,7 +92,8 @@ export function NoteDetailPage() {
     onReflected: () => setMessage("Đã lưu phần nhìn lại riêng cho thử nghiệm này."),
   });
 
-  // The mood is read here only when this reading has a mood alternative to offer (#627, #701).
+  // The mood is read here only when this reading has a mood alternative to offer (#627, #701). The
+  // quiet-days fold for "Đuối" (US-03 section 26) needs a lighter action, so it adds no read of its own.
   const moodQuery = useQuery({
     queryKey: dailyMoodKey(note?.id),
     queryFn: ({ signal }) => readDailyMood(queryClient, note!.id, signal),
@@ -104,7 +105,7 @@ export function NoteDetailPage() {
   const waitingPick = usePendingMoodPick(note?.id);
   const actionView = useDailyActionView(note?.id, activeReading, waitingPick?.mood ?? moodQuery.data?.mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with Home, in memory only.
-  const readOnlyToday = useReadOnlyToday(note?.id);
+  const readOnlyToday = useReadOnlyToday(note?.id, quietKind(activeReading?.quiet_day, waitingPick?.mood ?? moodQuery.data?.mood, Boolean(activeReading?.lighter_action)));
   const shownExperiment = actionView.aloneShown
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
@@ -160,7 +161,7 @@ export function NoteDetailPage() {
             experimentError={dailyExperiment.errorMessage}
             experimentStatus={dailyExperiment.status}
             lighter={actionView.canSwitch ? { shown: actionView.lighterShown, onSwitch: actionView.switchAction, action: actionView.alternative, label: actionView.alternativeLabel } : null}
-            readOnly={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle }}
+            readOnly={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle, quiet: readOnlyToday.quiet, quietFolded: readOnlyToday.quietFolded }}
             alone={actionView.aloneAction ? { shown: actionView.aloneShown, onSwitch: actionView.switchAlone, action: actionView.aloneAction } : null}
             onChoose={chooseExperiment}
             onReflect={(outcome) => {
