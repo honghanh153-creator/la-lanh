@@ -121,7 +121,7 @@ describe("#706 chip 'Mình đang…'", () => {
 
   it("the chip code cannot store, send, log or put the choice in a link (AC1; storage only through situationMemory, #707)", () => {
     const files = Object.entries(sources).filter(([path]) => !path.endsWith(".test.ts") && !path.endsWith(".test.tsx"));
-    expect(files.map(([path]) => path).sort()).toEqual(["./SituationChip.tsx", "./flag.ts", "./situations.ts"]);
+    expect(files.map(([path]) => path).sort()).toEqual(["./SituationChip.tsx", "./flag.ts", "./situations.ts", "./useRememberedSituation.ts"]);
     const forbidden = [
       /localStorage|sessionStorage|indexedDB|caches\b|document\.cookie/,
       /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/,
