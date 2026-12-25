@@ -157,7 +157,8 @@ def repeats(
 
 def test_the_counter_sees_a_line_that_is_back_one_day_early() -> None:
     def days(gap: int) -> list[dict[str, list[str]]]:
-        return [{"title": ["a"]}, *([{"title": []}] * (gap - 1)), {"scene": ["b", "a"]}]
+        quiet: list[dict[str, list[str]]] = [{"title": []}] * (gap - 1)
+        return [{"title": ["a"]}, *quiet, {"scene": ["b", "a"]}]
 
     assert repeats(days(29)) == [(0, 29, "scene", "a")]
     assert repeats(days(30)) == []

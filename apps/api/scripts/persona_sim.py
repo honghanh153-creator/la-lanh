@@ -77,13 +77,14 @@ def _install_pick_observer() -> None:
 
     daily_psychology._pick = observe  # observe the choice, never change it
     # The no-repeat edition does not pick from a pool: its topic is seen where its card is chosen.
-    wheel_card = daily_psychology.wheel_card
+    module: Any = daily_psychology
+    wheel_card = module.wheel_card
 
-    def observe_wheel(day: Any, issue_key: str, *rest: Any) -> Any:
+    def observe_wheel(day: Any, issue_key: str, *rest: Any, **named: Any) -> Any:
         _LAST_ISSUE[0] = issue_key
-        return wheel_card(day, issue_key, *rest)
+        return wheel_card(day, issue_key, *rest, **named)
 
-    daily_psychology.wheel_card = observe_wheel
+    module.wheel_card = observe_wheel
 
 
 def _client(db_url: str) -> Any:

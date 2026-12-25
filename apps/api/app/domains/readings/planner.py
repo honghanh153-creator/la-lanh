@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from hashlib import sha256
+from typing import Any
 
 from app.domains.astro.aspects import ASPECTS, transit_orb_limit
 from app.domains.astro.birth_window import NIGHT_HALF_WIDTH_DAYS, window_half_width_days
@@ -395,17 +396,16 @@ class ReadingPlanner:
         """Today's topic of a no-repeat Daily, from every factor of the chart: the six topics must
         not depend on the factors a day happens to select. This wide plan is never stored."""
 
-        return wheel_topic(
-            ReadingPlan.model_construct(
-                factors=tuple(self._assign_roles(list(candidates), ())),
-                hero_factor_refs=(),
-                precision=chart.time_precision,
-                purpose=ReadingPurpose.DAILY_NOTE,
-                tradition=chart.config.tradition,
-                background_lens=None,
-                daily_variety=daily_variety,
-            )
-        )
+        wide: dict[str, Any] = {
+            "factors": tuple(self._assign_roles(list(candidates), ())),
+            "hero_factor_refs": (),
+            "precision": chart.time_precision,
+            "purpose": ReadingPurpose.DAILY_NOTE,
+            "tradition": chart.config.tradition,
+            "background_lens": None,
+            "daily_variety": daily_variety,
+        }
+        return wheel_topic(ReadingPlan.model_construct(**wide))
 
     @staticmethod
     def _with_support(
