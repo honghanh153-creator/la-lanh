@@ -23826,18 +23826,6 @@
    "status": "pending"
   },
   {
-   "id": "la.issue.automatic-caretaking.05.direct",
-   "category": "reading",
-   "text": "Hỏi xem việc đó gấp không, rồi nói bạn giúp được tới đâu.",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.automatic-caretaking.05.roast",
-   "category": "reading",
-   "text": "Giúp ai cũng giúp, vậy ai giúp bạn? Nói rõ mình giúp tới đâu.",
-   "status": "pending"
-  },
-  {
    "id": "la.issue.automatic-caretaking.11.direct",
    "category": "reading",
    "text": "Nói thử: giờ mình hơi mệt, để tối mình trả lời nhé.",
@@ -24078,18 +24066,6 @@
    "status": "pending"
   },
   {
-   "id": "la.issue.perfect-before-start.05.direct",
-   "category": "reading",
-   "text": "Đọc bản nháp thêm một lần nữa thôi, rồi bấm gửi.",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.perfect-before-start.05.roast",
-   "category": "reading",
-   "text": "Bản nháp mà đọc tới lần thứ mười thì thành bản học thuộc rồi. Gửi đi.",
-   "status": "pending"
-  },
-  {
    "id": "la.issue.perfect-before-start.11.direct",
    "category": "reading",
    "text": "Gửi trước phần đầu thôi, phần sau làm tiếp.",
@@ -24204,18 +24180,6 @@
    "status": "pending"
   },
   {
-   "id": "la.issue.group-pressure.05.direct",
-   "category": "reading",
-   "text": "Hỏi một câu: ai làm phần nào, đến khi nào?",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.group-pressure.05.roast",
-   "category": "reading",
-   "text": "Câu hỏi đó đang chờ ai hỏi vậy? Bạn hỏi trước đi.",
-   "status": "pending"
-  },
-  {
    "id": "la.issue.group-pressure.11.direct",
    "category": "reading",
    "text": "Viết sẵn một câu hỏi trước buổi họp tới.",
@@ -24327,18 +24291,6 @@
    "id": "takeaway.roast.avoid-small-conflict.10",
    "category": "reading",
    "text": "Bạn nói \"sao cũng được\" rồi lát lại không ưng món nào, khó cho người ta ghê.",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.avoid-small-conflict.05.direct",
-   "category": "reading",
-   "text": "Câu từ chối ngắn nhất: mình chưa nhận được việc này, cảm ơn bạn.",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.avoid-small-conflict.05.roast",
-   "category": "reading",
-   "text": "Chữ \"có\" thì ra nhanh, chữ \"không\" thì kẹt ở cổ hả? Thử nói một lần.",
    "status": "pending"
   },
   {
@@ -24594,18 +24546,6 @@
    "status": "pending"
   },
   {
-   "id": "la.issue.capacity-before-agreement.06.direct",
-   "category": "reading",
-   "text": "Chưa biết có kịp không thì nói: để mình xem lịch rồi trả lời.",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.capacity-before-agreement.06.roast",
-   "category": "reading",
-   "text": "Nhận lời cái rụp rồi lịch kêu cứu hả? Xem lịch rồi hãy nhận.",
-   "status": "pending"
-  },
-  {
    "id": "la.issue.capacity-before-agreement.11.direct",
    "category": "reading",
    "text": "Chừa giờ ngủ trong lịch trước, rồi mới xếp thêm việc.",
@@ -24705,18 +24645,6 @@
    "id": "takeaway.roast.quick-reply.10",
    "category": "reading",
    "text": "Đang bực thì cất câu đó vào nháp, nguội rồi đọc lại cho chắc.",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.quick-reply.05.direct",
-   "category": "reading",
-   "text": "Đọc tin xong, hít một hơi rồi mới gõ trả lời.",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.quick-reply.05.roast",
-   "category": "reading",
-   "text": "Tin vừa đến là tay đã gõ rồi hả? Đọc hết rồi hẵng gửi.",
    "status": "pending"
   },
   {

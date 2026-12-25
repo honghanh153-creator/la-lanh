@@ -107,8 +107,8 @@ Mô phỏng 30 ngày, 300 người giả cho mỗi góc, người đọc mở đ
 Hai bên trùng chủ đề mà mỗi chủ đề chỉ có năm câu, nên câu giải thích và Lời của Lá quay lại 6 đến 15 ngày trong 30 ngày. Xếp lại lịch chủ đề không đủ: mỗi góc chỉ có từ 6 tới 13 chủ đề, gần như luôn trùng một phần với Daily. Vì vậy cần thêm câu.
 
 - **Kệ thứ hai:** chủ đề của góc mà Daily cũng xoay tới thì lấy câu ở kệ riêng (`no_repeat_second_catalog.py`). Chủ đề chỉ góc đó có vẫn dùng kệ thứ nhất, giữ câu riêng theo lá số.
-- **Câu có sẵn dùng trước:** mỗi chủ đề lấy hai câu chốt của #1299 mà bộ thứ nhất chưa dùng, sáu cặp Lời của Lá của nhánh #626, và mười thẻ có sẵn cho chủ đề "Nói lại một câu" (chủ đề duy nhất mà Daily không có thẻ).
-- **Câu mới, trạng thái `pending`:** 75 câu mở đầu, 90 câu chốt (45 mỗi giọng), 138 câu Lời của Lá (69 cặp), 24 việc nhỏ. Cộng 12 câu của #626 là 339 dòng trong kho.
+- **Câu có sẵn dùng trước:** mỗi chủ đề lấy hai câu chốt của #1299 mà bộ thứ nhất chưa dùng, sáu cặp Lời của Lá của #1397, và mười thẻ có sẵn cho chủ đề "Nói lại một câu" (chủ đề duy nhất mà Daily không có thẻ).
+- **Câu mới, trạng thái `pending`:** 75 câu mở đầu, 90 câu chốt (45 mỗi giọng), 138 câu Lời của Lá (69 cặp), 24 việc nhỏ: 327 dòng mới trong kho. Cộng 12 câu của #1397 và 60 câu chốt của #1299 còn chờ duyệt, kệ này cần 399 câu được duyệt.
 - **Đủ mới dùng:** thiếu một câu thì góc đọc y như mục 8. Daily chính không đọc và không chờ kệ này. Hàng chờ duyệt xếp kệ này sau câu của bộ thứ nhất.
 - **Ghi vào kế hoạch của note:** `no_repeat_shelf = 2`. Note cũ không có trường này và giữ nguyên mã băm.
 
