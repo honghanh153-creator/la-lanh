@@ -11692,7 +11692,7 @@
   {
    "id": "la.issue.missing-context.02.roast",
    "category": "reading",
-   "text": "Đọc đi đọc lại vẫn không ra ý hả? Hỏi lại một câu cho rõ.",
+   "text": "Cứ nhìn tin nhắn chằm chằm thì nó cũng không nói thêm đâu. Hỏi lại đi.",
    "status": "pending"
   },
   {
@@ -11716,13 +11716,25 @@
   {
    "id": "la.issue.missing-context.04.direct",
    "category": "reading",
-   "text": "Thiếu thông tin thì hỏi thêm, khỏi phải tự hiểu một mình.",
+   "text": "Thiếu thông tin thì nhắn hỏi người gửi thêm.",
    "status": "pending"
   },
   {
    "id": "la.issue.missing-context.04.roast",
    "category": "reading",
-   "text": "Tự hiểu một mình rồi lỡ hiểu sai thì phiền. Hỏi lại đi.",
+   "text": "Làm theo cách hiểu sai thì tốn công hơn hỏi một câu đấy.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.05.direct",
+   "category": "reading",
+   "text": "Hỏi người gửi: phần này bạn muốn mình làm gì?",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.05.roast",
+   "category": "reading",
+   "text": "Một câu cụt lủn mà bạn đã hiểu hết ý rồi hả? Hỏi lại cho chắc.",
    "status": "pending"
   },
   {
@@ -11746,7 +11758,7 @@
   {
    "id": "la.issue.too-many-open-loops.02.direct",
    "category": "reading",
-   "text": "Làm xong một việc nhỏ trước, rồi mới mở việc tiếp theo.",
+   "text": "Làm xong một việc nhỏ trước. Việc còn lại để sau cũng được.",
    "status": "pending"
   },
   {
@@ -11770,13 +11782,13 @@
   {
    "id": "la.issue.too-many-open-loops.03.roast",
    "category": "reading",
-   "text": "Danh sách việc dài hơn cả ngày rồi đó. Chọn một việc thôi.",
+   "text": "Danh sách này một ngày làm không hết đâu. Chọn một việc làm trước đi.",
    "status": "pending"
   },
   {
    "id": "la.issue.too-many-open-loops.04.direct",
    "category": "reading",
-   "text": "Hôm nay chỉ cần xong một việc là đã tốt rồi.",
+   "text": "Hôm nay bạn chọn một việc, làm xong rồi nghỉ một chút.",
    "status": "pending"
   },
   {
@@ -11787,6 +11799,18 @@
    "approver": "codex",
    "date": "2026-12-08",
    "digest": "0ffae76e11a3e7fbe55462d8621aeb6c057f21a7350c809db6c149a5c9d53ec3"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.05.direct",
+   "category": "reading",
+   "text": "Xếp các việc dở theo thứ tự, rồi làm xong một việc đầu tiên.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.05.roast",
+   "category": "reading",
+   "text": "Mở thêm việc mới thì việc cũ đâu có tự xong. Xong một việc đã.",
+   "status": "pending"
   },
   {
    "id": "la.issue.changed-plan.01.direct",
@@ -11800,7 +11824,7 @@
   {
    "id": "la.issue.changed-plan.01.roast",
    "category": "reading",
-   "text": "Dời có một giờ mà định xếp lại cả ngày hả? Chốt giờ trước đã.",
+   "text": "Hẹn đổi giờ mà bạn đã định xếp lại cả ngày hả? Chốt giờ mới đã.",
    "status": "pending"
   },
   {
@@ -11833,7 +11857,7 @@
   {
    "id": "la.issue.changed-plan.03.roast",
    "category": "reading",
-   "text": "Người ta dời hẹn, bạn dời cả ngày theo hả? Chốt giờ đã.",
+   "text": "Giờ hẹn đổi mà bạn đổi luôn mọi việc khác hả? Chốt giờ đã.",
    "status": "pending"
   },
   {
@@ -11884,7 +11908,7 @@
   {
    "id": "la.issue.comparison-loop.02.roast",
    "category": "reading",
-   "text": "Lướt bài khoe của người khác nãy giờ rồi. Đếm việc của mình đi.",
+   "text": "Lướt bài của người khác nãy giờ rồi đó. Đếm việc của mình đi.",
    "status": "pending"
   },
   {
@@ -11908,13 +11932,13 @@
   {
    "id": "la.issue.comparison-loop.04.direct",
    "category": "reading",
-   "text": "Kể với bản thân một việc bạn đã làm tốt hơn tháng trước.",
+   "text": "Chọn một việc bạn đã làm tốt hơn tháng trước và ghi lại.",
    "status": "pending"
   },
   {
    "id": "la.issue.comparison-loop.04.roast",
    "category": "reading",
-   "text": "Người ta chạy nhanh thì kệ. Bạn đã làm được gì, ghi ra xem.",
+   "text": "Việc của người khác thì thôi. Ghi lại một việc của chính bạn đi.",
    "status": "pending"
   },
   {
@@ -11929,19 +11953,19 @@
   {
    "id": "la.issue.automatic-caretaking.01.roast",
    "category": "reading",
-   "text": "Ai nhờ cũng gật, rồi tối ngồi thở dài. Lần này nói rõ sức mình đi.",
+   "text": "Ai nhờ cũng gật liền hả? Lần này nói rõ bạn giúp được tới đâu.",
    "status": "pending"
   },
   {
    "id": "la.issue.automatic-caretaking.02.direct",
    "category": "reading",
-   "text": "Trước khi nhận giúp, xem sức mình hôm nay còn bao nhiêu.",
+   "text": "Trước khi nhận giúp, hỏi mình: hôm nay còn đủ sức làm thêm không?",
    "status": "pending"
   },
   {
    "id": "la.issue.automatic-caretaking.02.roast",
    "category": "reading",
-   "text": "Ai nhờ cũng nhận thì lấy đâu ra sức. Xem lại sức mình đi.",
+   "text": "Ai nhờ gì cũng nhận thì sức đâu mà đủ. Chọn một việc giúp thôi.",
    "status": "pending"
   },
   {
@@ -11965,13 +11989,25 @@
   {
    "id": "la.issue.automatic-caretaking.04.direct",
    "category": "reading",
-   "text": "Giúp vừa sức là đủ, phần còn lại có thể nói để mai.",
+   "text": "Giúp phần bạn làm được, còn lại thì nói là để lúc khác.",
    "status": "pending"
   },
   {
    "id": "la.issue.automatic-caretaking.04.roast",
    "category": "reading",
-   "text": "Ai nhờ gì cũng gật hả? Nói vừa sức mình thôi.",
+   "text": "Gật đầu nhanh quá đó. Nói thử: mình giúp được phần này thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.05.direct",
+   "category": "reading",
+   "text": "Hỏi xem việc đó gấp không, rồi nói bạn giúp được tới đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.05.roast",
+   "category": "reading",
+   "text": "Giúp ai cũng giúp, vậy ai giúp bạn? Nói rõ mình giúp tới đâu.",
    "status": "pending"
   },
   {
@@ -12094,19 +12130,31 @@
   {
    "id": "la.issue.perfect-before-start.03.roast",
    "category": "reading",
-   "text": "Sửa từng dấu chấm phẩy rồi kìa. Gửi trước, góp ý về rồi tính.",
+   "text": "Sửa tới từng dấu chấm phẩy rồi kìa. Gửi đi, góp ý về thì sửa tiếp.",
    "status": "pending"
   },
   {
    "id": "la.issue.perfect-before-start.04.direct",
    "category": "reading",
-   "text": "Người đọc cần bản nháp hơn bản hoàn hảo. Gửi đi nhé.",
+   "text": "Chọn một người tin được, gửi bản nháp cho họ đọc thử.",
    "status": "pending"
   },
   {
    "id": "la.issue.perfect-before-start.04.roast",
    "category": "reading",
-   "text": "Đọc lại lần thứ năm rồi hả? Bấm gửi đi, không sao đâu.",
+   "text": "Đọc lại lần thứ năm rồi hả? Bấm gửi đi, rồi chờ người ta góp ý.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.05.direct",
+   "category": "reading",
+   "text": "Đọc bản nháp thêm một lần nữa thôi, rồi bấm gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.05.roast",
+   "category": "reading",
+   "text": "Bản nháp mà đọc tới lần thứ mười thì thành bản học thuộc rồi. Gửi đi.",
    "status": "pending"
   },
   {
@@ -12121,7 +12169,7 @@
   {
    "id": "la.issue.group-pressure.01.roast",
    "category": "reading",
-   "text": "Cả nhóm gật nên bạn gật theo hả? Hỏi một câu có sao đâu.",
+   "text": "Gật theo cho kịp nhóm hả? Hỏi một câu thôi cũng được.",
    "status": "pending"
   },
   {
@@ -12172,7 +12220,19 @@
   {
    "id": "la.issue.group-pressure.04.roast",
    "category": "reading",
-   "text": "Gật xong mới hỏi mình phải làm gì thì muộn. Hỏi trước đi.",
+   "text": "Gật xong mới nhớ chưa biết mình làm gì hả? Hỏi trước đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.05.direct",
+   "category": "reading",
+   "text": "Hỏi một câu: ai làm phần nào, đến khi nào?",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.05.roast",
+   "category": "reading",
+   "text": "Câu hỏi đó đang chờ ai hỏi vậy? Bạn hỏi trước đi.",
    "status": "pending"
   },
   {
@@ -12205,7 +12265,7 @@
   {
    "id": "la.issue.avoid-small-conflict.02.roast",
    "category": "reading",
-   "text": "Chữ được nói ra trước khi kịp nghĩ hả? Lần này nói rõ đi.",
+   "text": "Nhận lời nhanh hơn cả lúc nghĩ hả? Lần này nói rõ bạn làm được gì.",
    "status": "pending"
   },
   {
@@ -12238,7 +12298,19 @@
   {
    "id": "la.issue.avoid-small-conflict.04.roast",
    "category": "reading",
-   "text": "Gật đầu xong lại ngồi than. Lần này nói thật luôn cho nhẹ.",
+   "text": "Gật đầu cho êm chuyện hả? Lần này nói thật là bạn không nhận.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.05.direct",
+   "category": "reading",
+   "text": "Câu từ chối ngắn nhất: mình chưa nhận được việc này, cảm ơn bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.05.roast",
+   "category": "reading",
+   "text": "Chữ \"có\" thì ra nhanh, chữ \"không\" thì kẹt ở cổ hả? Thử nói một lần.",
    "status": "pending"
   },
   {
@@ -12253,7 +12325,7 @@
   {
    "id": "la.issue.defend-old-choice.01.roast",
    "category": "reading",
-   "text": "Làm ba tuần chưa ra gì mà vẫn làm tiếp hả? Xem kết quả cái đã.",
+   "text": "Làm ba tuần rồi mà chưa nhìn lại kết quả hả? Xem thử đi.",
    "status": "pending"
   },
   {
@@ -12277,7 +12349,7 @@
   {
    "id": "la.issue.defend-old-choice.03.direct",
    "category": "reading",
-   "text": "Kiểm tra một lần làm gần nhất có ra kết quả không.",
+   "text": "Mở số liệu hoặc ghi chép của tuần qua, kiểm tra kết quả thật.",
    "status": "pending"
   },
   {
@@ -12301,7 +12373,7 @@
   {
    "id": "la.issue.defend-old-choice.04.roast",
    "category": "reading",
-   "text": "Đi mãi một hướng hả? Thử hướng khác một chút, so kết quả xem.",
+   "text": "Làm mãi một cách mà chưa thấy đổi gì hả? Thử đổi một chút xem.",
    "status": "pending"
   },
   {
@@ -12325,7 +12397,7 @@
   {
    "id": "la.issue.capacity-before-agreement.02.direct",
    "category": "reading",
-   "text": "Nhìn lịch tuần này trước khi nói có với việc mới.",
+   "text": "Nhìn lịch tuần này trước khi nhận lời làm việc mới.",
    "status": "pending"
   },
   {
@@ -12374,6 +12446,30 @@
    "digest": "3dcb345f83448fd97b33570c102c94779812deff63868e11c37b59b6ffde9638"
   },
   {
+   "id": "la.issue.capacity-before-agreement.05.direct",
+   "category": "reading",
+   "text": "Hỏi việc này cần bao nhiêu giờ, rồi so với lịch của bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.05.roast",
+   "category": "reading",
+   "text": "Rảnh trong đầu khác rảnh trong lịch đó. Mở lịch ra đếm buổi trống đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.06.direct",
+   "category": "reading",
+   "text": "Chưa biết có kịp không thì nói: để mình xem lịch rồi trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.06.roast",
+   "category": "reading",
+   "text": "Nhận lời cái rụp rồi lịch kêu cứu hả? Xem lịch rồi hãy nhận.",
+   "status": "pending"
+  },
+  {
    "id": "la.issue.quick-reply.01.direct",
    "category": "reading",
    "text": "Đọc tới dòng cuối của tin nhắn rồi mới gõ trả lời.",
@@ -12403,7 +12499,7 @@
   {
    "id": "la.issue.quick-reply.02.roast",
    "category": "reading",
-   "text": "Gõ nhanh quá trả lời trật câu rồi kìa. Đọc lại đi.",
+   "text": "Gõ nhanh quá nên trả lời sai câu hỏi rồi kìa. Đọc lại đi.",
    "status": "pending"
   },
   {
@@ -12443,6 +12539,18 @@
    "digest": "15fbf3dc0ca41e62b3c207413dcc19a8282a8d1dc0dba8f4e585bd422713c8c9"
   },
   {
+   "id": "la.issue.quick-reply.05.direct",
+   "category": "reading",
+   "text": "Đọc tin xong, hít một hơi rồi mới gõ trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.05.roast",
+   "category": "reading",
+   "text": "Tin vừa đến là tay đã gõ rồi hả? Đọc hết rồi hẵng gửi.",
+   "status": "pending"
+  },
+  {
    "id": "la.issue.repair-reply.01.direct",
    "category": "reading",
    "text": "Nhắn lại một câu: lúc nãy mình nói hơi gắt.",
@@ -12454,13 +12562,13 @@
   {
    "id": "la.issue.repair-reply.01.roast",
    "category": "reading",
-   "text": "Gắt xong rồi im thì ai hiểu. Nhắn lại một câu cho xong chuyện.",
+   "text": "Gắt xong rồi im hả? Nhắn lại một câu ngắn cho người kia.",
    "status": "pending"
   },
   {
    "id": "la.issue.repair-reply.02.direct",
    "category": "reading",
-   "text": "Nhắn lại một câu nhẹ hơn cho câu lúc nãy.",
+   "text": "Thấy câu lúc nãy hơi vội thì nhắn lại một câu ngắn.",
    "status": "pending"
   },
   {
@@ -12493,13 +12601,13 @@
   {
    "id": "la.issue.repair-reply.04.direct",
    "category": "reading",
-   "text": "Sửa một câu cho dịu hơn là đủ, không cần giải thích dài.",
+   "text": "Thử nhắn lại một câu dịu hơn, ngắn thôi cũng được.",
    "status": "pending"
   },
   {
    "id": "la.issue.repair-reply.04.roast",
    "category": "reading",
-   "text": "Câu lúc nãy hơi gắt đó. Nhắn lại ngắn thôi, vậy là ổn.",
+   "text": "Câu lúc nãy nghe hơi gắt đó. Nhắn lại ngắn thôi, đừng viết dài.",
    "status": "pending"
   },
   {
@@ -12514,7 +12622,7 @@
   {
    "id": "la.issue.specific-feedback.01.roast",
    "category": "reading",
-   "text": "Gửi cả bài rồi hỏi ổn không thì ai cũng bảo ổn. Hỏi một đoạn thôi.",
+   "text": "Hỏi mỗi \"ổn không\" thì khó chỉ ra chỗ cần sửa. Hỏi một đoạn đi.",
    "status": "pending"
   },
   {
@@ -12529,7 +12637,7 @@
   {
    "id": "la.issue.specific-feedback.02.roast",
    "category": "reading",
-   "text": "Hỏi bài này được không thì ai cũng gật. Hỏi cụ thể một phần đi.",
+   "text": "Hỏi \"được không\" thì câu trả lời cũng chung chung. Hỏi cụ thể một phần đi.",
    "status": "pending"
   },
   {
@@ -12562,7 +12670,7 @@
   {
    "id": "la.issue.specific-feedback.04.roast",
    "category": "reading",
-   "text": "Hỏi cả bài thì nhận về cả rổ ý. Hỏi một chỗ thôi.",
+   "text": "Muốn người ta xem cả bài à? Chọn một chỗ để hỏi trước đi.",
    "status": "pending"
   },
   {
@@ -12586,7 +12694,7 @@
   {
    "id": "la.issue.name-the-need.02.direct",
    "category": "reading",
-   "text": "Nhắn cho một người: mình cần giúp việc này, tối nay.",
+   "text": "Nhắn cho một người, nói rõ việc bạn cần được giúp tối nay.",
    "status": "pending"
   },
   {
@@ -12628,7 +12736,7 @@
   {
    "id": "la.issue.name-the-need.04.roast",
    "category": "reading",
-   "text": "Im lặng chịu một mình hoài hả? Kể ra bạn cần gì đi.",
+   "text": "Cần gì thì nói ra một câu. Nhắn một người thử xem.",
    "status": "pending"
   },
   {
