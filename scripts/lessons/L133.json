@@ -1,5 +1,5 @@
 {
- "id": "L132",
+ "id": "L133",
  "title": "Một bước theo ngày trong lịch cho Daily phải đo ở cổng tiêu đề lặp 7 ngày: tiêu đề không được quay lại theo chu kỳ cố định bằng số tiêu đề (6 ngày), và nội dung chính không được lặp trong 7 ngày",
  "from": "Cổng lặp Daily bản phát hành tuần 25.12 (#133) và #1394: #1256 đưa nội dung chính lặp 1432 về 0 và cả thẻ không quay lại trong 90 ngày, nhưng tiêu đề lặp 7 ngày từ 2726 lên 6004; kiểm cả thẻ 90 ngày vẫn xanh nên không bắt được",
  "who": "claude",
