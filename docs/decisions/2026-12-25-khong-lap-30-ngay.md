@@ -57,7 +57,7 @@ Kiểm ở mức câu trên cả thẻ, giữa các phần với nhau: trong 90 
 
 ## 5. Hệ quả
 
-- **Chữ:** bộ này cần 349 câu, 266 câu chưa duyệt. 126 câu đã nằm chờ sẵn trong kho, 140 câu viết mới ở PR này: 60 câu mở đầu giải thích (4 cho mỗi chủ đề), 24 câu cho cung Mặt Trời, 54 việc nhẹ theo ngày, 1 cặp Lời của Lá. Tất cả `pending`; Codex duyệt theo lô như mọi câu khác. Không câu nào thuộc nhóm đồng ý, khủng hoảng hay an toàn. Lô duyệt nay lấy các nhóm này trước.
+- **Chữ:** bộ này cần 349 câu, 266 câu chưa duyệt. 126 câu đã nằm chờ sẵn trong kho, 140 câu viết mới ở PR này: 60 câu mở đầu giải thích (4 cho mỗi chủ đề), 24 câu cho cung Mặt Trời, 54 việc nhẹ theo ngày, 1 cặp Lời của Lá (cặp này nay đã vào nhánh chung qua #1397). Tất cả `pending`; đến cuối chiều 25.12 còn 205 câu chưa duyệt; Codex duyệt theo lô như mọi câu khác. Không câu nào thuộc nhóm đồng ý, khủng hoảng hay an toàn. Lô duyệt nay lấy các nhóm này trước.
 - **Sau 30 ngày:** câu quay lại từ ngày 31. Muốn 60 ngày thì mỗi chủ đề cần mười câu mỗi phần, 90 ngày cần mười lăm. Tiêu đề, cảnh và việc nhỏ đã có ít nhất mười bộ được duyệt cho mỗi chủ đề; giải thích và Lời của Lá là phần phải viết thêm.
 - **Chủ đề vẫn quay lại** sau sáu ngày với chữ khác. AC03 (cả thẻ không lặp 90 ngày) xem ở bảng trên.
 - **Lúc mới bật:** người đã đọc Daily cũ thuộc sẵn câu viết trong mã của từng chủ đề. Cách mới để câu đó ra sau cùng, ở lần gặp thứ năm của chủ đề, nên bốn tuần đầu gần như toàn câu mới. Mô phỏng 1.000 người đọc 30 ngày bản `main` rồi chuyển sang cách mới:
