@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as api from "../../shared/api/client";
 import { SESSION_EPOCH_KEY } from "../../shared/session/sessionIdentity";
+import { testLocks } from "../../shared/session/testLocks";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { PERSONAL_DATA_CLEARED_EVENT } from "../../shared/storage/clearPersonalData";
-import { SITUATION_MEMORY_KEY } from "../../shared/storage/situationMemory";
+import { clearSituationMemory, readSituation, SITUATION_MEMORY_KEY } from "../../shared/storage/situationMemory";
 import { CardPage } from "../card/CardPage";
 import { HomePage } from "./HomePage";
 import { NoteDetailPage } from "./NoteDetailPage";
@@ -281,5 +282,195 @@ describe("US-21 AC15 the choice made on Home follows to the full note", () => {
       window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_KEY }));
     });
     expect(await screen.findByRole("heading", { level: 1, name: reading.sections.hook })).toBeInTheDocument();
+  });
+});
+
+// Codex P1 on #1347 (auto-4): the choice, the erase or the write finishes after the screen that
+// started it is gone. Every case ends with what is on screen equal to `readSituation()`.
+describe("US-21 AC15 a storage write still waiting while the reader moves between screens", () => {
+  const LOCK_NAME = "la-lanh-situation-chip-v1";
+  const job = SITUATIONS.find((option) => option.value === "job_search")!;
+  const other = SITUATIONS.find((option) => option.value === "money_tight")!;
+  type User = ReturnType<typeof userEvent.setup>;
+
+  beforeEach(() => {
+    flag.on = true;
+    vi.clearAllMocks();
+    window.dispatchEvent(new StorageEvent("storage"));
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+    clearCachedDailyNote();
+    Object.defineProperty(navigator, "locks", { value: testLocks(), configurable: true });
+    vi.mocked(api.getDailyNote).mockResolvedValue(note);
+    vi.mocked(api.getCurrentMood).mockResolvedValue(null);
+    vi.mocked(api.getCurrentDailyExperiment).mockResolvedValue(null);
+    vi.mocked(api.listSavedNotes).mockResolvedValue([]);
+    vi.mocked(api.getBirthSupplement).mockRejectedValue(new Error("not found"));
+    vi.mocked(api.getMonthStatus).mockResolvedValue({ available: false, month: "2026-09", presets: [] });
+    vi.mocked(api.getResonanceStatus).mockResolvedValue({ consented: false, feedback_count: 0, last_choice: null });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, "locks");
+  });
+
+  // Holds the storage lock until `release()`, like another tab that is busy writing.
+  async function holdLock() {
+    let release = () => {};
+    let held = () => {};
+    const taken = new Promise<void>((done) => { held = done; });
+    void navigator.locks.request(LOCK_NAME, () => new Promise<void>((done) => { release = done; held(); }));
+    await taken;
+    return () => act(async () => {
+      release();
+      await new Promise((done) => setTimeout(done, 30));
+    });
+  }
+
+  const chip = () => screen.findByRole("region", { name: SITUATION_LEGEND });
+  const press = async (user: User, name: string) => user.click(within(await chip()).getByRole("button", { name }));
+  async function openFullNote(user: User) {
+    await user.click(screen.getByRole("link", { name: /Đọc đầy đủ/ }));
+    await screen.findByRole("heading", { level: 1 });
+  }
+  async function backHome(user: User) {
+    await user.click(screen.getByRole("button", { name: "Quay lại" }));
+    await chip();
+  }
+  async function startWithStoredChoice(user: User) {
+    const app = renderApp();
+    await chooseJobSearchOnHome(user);
+    await waitFor(() => expect(localStorage.getItem(SITUATION_MEMORY_KEY)).not.toBeNull());
+    return app;
+  }
+
+  function expectFullNoteMatches(expected: string | null) {
+    expect(readSituation()).toBe(expected);
+    const hook = readSituation() === "job_search" ? pack.job_search.hook : reading.sections.hook;
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(hook);
+  }
+  async function expectHomeMatches(expected: string | null) {
+    expect(readSituation()).toBe(expected);
+    const region = await chip();
+    for (const option of SITUATIONS) {
+      expect(within(region).getByRole("button", { name: option.label }), option.value)
+        .toHaveAttribute("aria-pressed", String(readSituation() === option.value));
+    }
+    const hook = readSituation() === "job_search" ? pack.job_search.hook : reading.sections.hook;
+    expect(screen.getByRole("heading", { name: hook })).toBeInTheDocument();
+  }
+
+  it("Bỏ chọn, open the full note, then the removal finishes: the full note drops the variant", async () => {
+    const user = userEvent.setup();
+    await startWithStoredChoice(user);
+    const release = await holdLock();
+    await press(user, SITUATION_CLEAR);
+    await openFullNote(user);
+    expectFullNoteMatches("job_search");
+    await release();
+    expectFullNoteMatches(null);
+  });
+
+  it("Bỏ chọn, full note, back to Home, then the removal finishes: the new chip is empty", async () => {
+    const user = userEvent.setup();
+    await startWithStoredChoice(user);
+    const release = await holdLock();
+    await press(user, SITUATION_CLEAR);
+    await openFullNote(user);
+    await backHome(user);
+    await expectHomeMatches("job_search");
+    await release();
+    await expectHomeMatches(null);
+  });
+
+  it("an erase of this memory still waiting while the full note opens: the variant goes when it finishes", async () => {
+    const user = userEvent.setup();
+    await startWithStoredChoice(user);
+    const release = await holdLock();
+    const erase = clearSituationMemory();
+    await openFullNote(user);
+    await release();
+    expect(await erase).toBe(true);
+    expectFullNoteMatches(null);
+  });
+
+  it("an erase of this memory still waiting after returning to Home: the chip empties when it finishes", async () => {
+    const user = userEvent.setup();
+    await startWithStoredChoice(user);
+    const release = await holdLock();
+    await openFullNote(user);
+    const erase = clearSituationMemory();
+    await backHome(user);
+    await release();
+    expect(await erase).toBe(true);
+    await expectHomeMatches(null);
+  });
+
+  it("a waiting write that lands after another tab's choice: the full note follows what the device holds", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    const release = await holdLock();
+    await press(user, job.label);
+    await openFullNote(user);
+    act(() => {
+      localStorage.setItem(SITUATION_MEMORY_KEY, JSON.stringify({ v: 1, scope: "epoch-a", situation: other.value }));
+      window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_KEY }));
+    });
+    expectFullNoteMatches(other.value);
+    await release();
+    expectFullNoteMatches("job_search");
+  });
+
+  it("select while the write waits, open the full note and come back: one choice throughout", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    const release = await holdLock();
+    await press(user, job.label);
+    await openFullNote(user);
+    expectFullNoteMatches("job_search");
+    await backHome(user);
+    await expectHomeMatches("job_search");
+    await release();
+    await expectHomeMatches("job_search");
+  });
+
+  it("Bỏ chọn, leave and return, choose again before the removal finishes: the newer choice stays", async () => {
+    const user = userEvent.setup();
+    await startWithStoredChoice(user);
+    const release = await holdLock();
+    await press(user, SITUATION_CLEAR);
+    await openFullNote(user);
+    await backHome(user);
+    await press(user, other.label);
+    await release();
+    await expectHomeMatches(other.value);
+    await openFullNote(user);
+    expectFullNoteMatches(other.value);
+  });
+
+  it("a refused removal finishing on the full note keeps the choice that is still stored", async () => {
+    const user = userEvent.setup();
+    await startWithStoredChoice(user);
+    const release = await holdLock();
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("refused"); });
+    await press(user, SITUATION_CLEAR);
+    await openFullNote(user);
+    await release();
+    expectFullNoteMatches("job_search");
+  });
+
+  it("the whole app closed while the removal waits: it still finishes and the next open shows nothing", async () => {
+    const user = userEvent.setup();
+    const app = await startWithStoredChoice(user);
+    const release = await holdLock();
+    await press(user, SITUATION_CLEAR);
+    app.unmount();
+    await release();
+    renderApp();
+    await expectHomeMatches(null);
   });
 });

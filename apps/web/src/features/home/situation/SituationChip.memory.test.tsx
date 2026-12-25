@@ -381,7 +381,10 @@ describe("#707 SituationChip remembers on this device", () => {
       expect(pressed(job.label)).toBe("true");
       release();
       await waitFor(() => expect(stored()).toBeNull());
+      // The other tab's write lands right behind the removal, and a real write always fires `storage`
+      // in this tab (the old simulation set the value with no event, which cannot happen).
       localStorage.setItem(SITUATION_MEMORY_KEY, otherTab);
+      act(() => { window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_KEY })); });
       await new Promise((done) => setTimeout(done, 50));
       expect(pressed(job.label), "the older removal does not undo what the device now holds").toBe("true");
       expect(readSituation()).toBe("job_search");

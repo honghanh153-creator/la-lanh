@@ -12,6 +12,7 @@ import {
   forgetSituation,
   readSituation,
   rememberSituation,
+  subscribeSituation,
 } from "./situationMemory";
 
 // #707: the real flag is off (situations.test.ts keeps it false). Only here it is turned on, to test
@@ -297,5 +298,77 @@ describe("#707 situation memory (device only)", () => {
       window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
       expect(readSituation()).toBe("job_search");
     });
+  });
+});
+
+describe("same-tab notices (Codex #1347 auto-4: a reader opened while an operation is still waiting)", () => {
+  beforeEach(() => {
+    flag.on = true;
+    window.dispatchEvent(new StorageEvent("storage"));
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: testLocks(), configurable: true } }));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("tells a reader when a choice, a write, Bỏ chọn and an erase each finish, with the value it should read", async () => {
+    const seen: Array<string | null> = [];
+    const stop = subscribeSituation(() => seen.push(readSituation()));
+    await chooseSituation("job_search");
+    expect(seen.at(0)).toBe("job_search");
+    expect(seen.at(-1)).toBe("job_search");
+    seen.length = 0;
+    await forgetSituation();
+    expect(seen.at(-1)).toBeNull();
+    seen.length = 0;
+    await chooseSituation("money_tight");
+    await clearSituationMemory();
+    expect(seen.at(-1)).toBeNull();
+    stop();
+  });
+
+  it("a removal that is still waiting for the lock tells the reader only once it has finished", async () => {
+    await chooseSituation("job_search");
+    let release = () => {};
+    let held = () => {};
+    const taken = new Promise<void>((done) => { held = done; });
+    void navigator.locks.request("la-lanh-situation-chip-v1", () => new Promise<void>((done) => { release = done; held(); }));
+    await taken;
+    const seen: Array<string | null> = [];
+    const stop = subscribeSituation(() => seen.push(readSituation()));
+    const forgotten = forgetSituation();
+    await Promise.resolve();
+    expect(seen).toEqual([]);
+    release();
+    expect(await forgotten).toBe(true);
+    expect(seen).toEqual([null]);
+    stop();
+  });
+
+  it("a refused removal still tells the reader, and it still reads the choice that is kept", async () => {
+    await chooseSituation("job_search");
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("refused"); });
+    const seen: Array<string | null> = [];
+    const stop = subscribeSituation(() => seen.push(readSituation()));
+    expect(await forgetSituation()).toBe(false);
+    expect(seen).toEqual(["job_search"]);
+    stop();
+  });
+
+  it("stops after unsubscribing, and a reader that throws never breaks the operation or the other readers", async () => {
+    const seen: Array<string | null> = [];
+    const stopThrowing = subscribeSituation(() => { throw new Error("broken reader"); });
+    const stopSeeing = subscribeSituation(() => seen.push(readSituation()));
+    await expect(chooseSituation("job_search")).resolves.toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    stopThrowing();
+    stopSeeing();
+    seen.length = 0;
+    await forgetSituation();
+    expect(seen).toEqual([]);
   });
 });

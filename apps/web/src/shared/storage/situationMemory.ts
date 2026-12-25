@@ -20,6 +20,10 @@
 //   it, but the screens that read the choice (the chip, the full note) must agree with what the
 //   person just saw. It is never stored or sent; it is dropped on "Bỏ chọn", on every erase, when
 //   the session changes, and when another tab writes or erases the record.
+// - Writes, "Bỏ chọn" and erases finish later, possibly after the screen that started them is
+//   gone (the reader opened the full note, or went back Home). `storage` events never reach the
+//   tab that wrote, so every operation tells this tab's readers when it finishes
+//   (`subscribeSituation`); each reader then reads `readSituation()` again.
 import { SITUATION_CHIP_ON } from "../../features/home/situation/flag";
 import { SITUATIONS, type Situation } from "../../features/home/situation/situations";
 import { currentSessionEpoch, sessionGeneration } from "../session/sessionIdentity";
@@ -87,6 +91,28 @@ let chosen: ChosenHere | null = null;
 
 const chosenHereStillHolds = (here: ChosenHere) =>
   sessionGeneration() === here.generation && epoch() === here.sessionEpoch && clearCount() === here.clears;
+
+// The screens of this tab that show the choice (the chip, the full note).
+const listeners = new Set<() => void>();
+
+/** `listener` runs after every choice, write, "Bỏ chọn" and erase of this tab finishes; read again then. */
+export function subscribeSituation(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+// A reader that throws must not break the operation that finished (they never throw or reject).
+const publish = () => {
+  for (const listener of [...listeners]) {
+    try {
+      listener();
+    } catch {
+      // The other readers still hear it.
+    }
+  }
+};
 
 // Another tab chose, forgot or erased: follow the device again, not this tab's older choice.
 if (typeof window !== "undefined") {
@@ -163,7 +189,7 @@ export function rememberSituation(owner: SituationWriteOwner | null, situation: 
     } catch {
       return false;
     }
-  }).catch(() => false);
+  }).catch(() => false).finally(publish);
 }
 
 /**
@@ -175,6 +201,7 @@ export function rememberSituation(owner: SituationWriteOwner | null, situation: 
 export function chooseSituation(situation: Situation): Promise<boolean> {
   if (!SITUATION_CHIP_ON || !isSituation(situation)) return Promise.resolve(false);
   chosen = { sessionEpoch: epoch(), generation: sessionGeneration(), clears: clearCount(), situation };
+  publish();
   return rememberSituation(beginSituationWrite(), situation);
 }
 
@@ -194,7 +221,7 @@ export function forgetSituation(): Promise<boolean> {
     } catch {
       return false;
     }
-  }).catch(() => false);
+  }).catch(() => false).finally(publish);
 }
 
 /**
@@ -207,6 +234,7 @@ export function forgetSituation(): Promise<boolean> {
  */
 export function clearSituationMemory(options: { keepScope?: string } = {}): Promise<boolean> {
   chosen = null;
+  publish();
   return withLock(() => {
     // Cold start of a tab (no epoch in sessionStorage yet) that the server confirms is the same
     // session: the record written under exactly that session stays. Anything else is erased.
@@ -224,5 +252,5 @@ export function clearSituationMemory(options: { keepScope?: string } = {}): Prom
       removed = false;
     }
     return fenced && removed;
-  }).catch(() => false);
+  }).catch(() => false).finally(publish);
 }

@@ -7,6 +7,7 @@ import {
   readSituation,
   SITUATION_MEMORY_CLEARS_KEY,
   SITUATION_MEMORY_KEY,
+  subscribeSituation,
 } from "../../../shared/storage/situationMemory";
 import { localEraseFailedText } from "../../profile/historyClearCopy";
 import { SITUATION_CLEAR, SITUATION_LEGEND, SITUATIONS, storyFor, type Situation } from "./situations";
@@ -52,6 +53,20 @@ export function SituationChip({
     };
     window.addEventListener(PERSONAL_DATA_CLEARED_EVENT, cleared);
     return () => window.removeEventListener(PERSONAL_DATA_CLEARED_EVENT, cleared);
+  }, []);
+
+  // A choice, write, "Bỏ chọn" or erase of this tab finished, maybe one started by a chip that is
+  // gone (the reader went to the full note and came back before it finished): show what is
+  // remembered now. `storage` events never reach the tab that wrote. Read once on subscribing too.
+  useEffect(() => {
+    const follow = () => {
+      const now = readSituation();
+      setSituation(now);
+      if (now === null) setRemoveFailed(false);
+    };
+    const unsubscribe = subscribeSituation(follow);
+    follow();
+    return unsubscribe;
   }, []);
 
   // Another tab forgot (history clear, delete, sign-out, "Bỏ chọn") or chose: follow the device.

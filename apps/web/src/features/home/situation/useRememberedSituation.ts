@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 
 import { PERSONAL_DATA_CLEARED_EVENT } from "../../../shared/storage/clearPersonalData";
-import { readSituation, SITUATION_MEMORY_CLEARS_KEY, SITUATION_MEMORY_KEY } from "../../../shared/storage/situationMemory";
+import {
+  readSituation,
+  SITUATION_MEMORY_CLEARS_KEY,
+  SITUATION_MEMORY_KEY,
+  subscribeSituation,
+} from "../../../shared/storage/situationMemory";
 import type { Situation } from "./situations";
 
 /**
@@ -21,7 +26,13 @@ export function useRememberedSituation(): Situation | null {
     };
     window.addEventListener(PERSONAL_DATA_CLEARED_EVENT, cleared);
     window.addEventListener("storage", sync);
+    // This tab's own choice, write, "Bỏ chọn" or erase fires no `storage` event and may finish after
+    // this page opened (US-21 AC15): read again when it does, and once now for one that just did.
+    const follow = () => setSituation(readSituation());
+    const unsubscribe = subscribeSituation(follow);
+    follow();
     return () => {
+      unsubscribe();
       window.removeEventListener(PERSONAL_DATA_CLEARED_EVENT, cleared);
       window.removeEventListener("storage", sync);
     };
