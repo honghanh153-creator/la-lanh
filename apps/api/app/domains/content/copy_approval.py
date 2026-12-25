@@ -371,6 +371,12 @@ def approved_ids(prefix: str) -> tuple[str, ...]:
     )
 
 
+def registry_ids(prefix: str) -> frozenset[str]:
+    """Ids of every entry that starts with ``prefix``, pending or not: to recognise an id only."""
+
+    return frozenset(key for key in _runtime_registry() if key.startswith(prefix))
+
+
 def copy_text(entry_id: str, fallback: str) -> str:
     """The approved sentence for ``entry_id``, or ``fallback`` (current approved copy)."""
 

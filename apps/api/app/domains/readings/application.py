@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from asyncio import to_thread
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
@@ -19,7 +20,12 @@ from app.domains.astro.models import (
 )
 from app.domains.birth.models import BirthSnapshotRecord
 from app.domains.content_rewrite.service import ContentRewriteService
-from app.domains.readings.companion import companion_issue_entry
+from app.domains.readings.companion import COMPANION_ISSUE_LINES, companion_issue_entry
+from app.domains.readings.companion_pool import (
+    AUTHORED_PAIR,
+    companion_pairs_after,
+    line_memory_approved,
+)
 from app.domains.readings.daily_psychology import (
     DAILY_PSYCHOLOGY_MATRIX_VERSION,
     StaleDailySelection,
@@ -32,8 +38,13 @@ from app.domains.readings.daily_rotation import (
 from app.domains.readings.daily_topics import TOPIC_WINDOW_DAYS, block_start
 from app.domains.readings.date_only_sky import local_day_sky_contacts
 from app.domains.readings.gates import evaluate_candidate
-from app.domains.readings.lighter_action import lighter_action_projection, mood_action_projection
+from app.domains.readings.lighter_action import (
+    issue_key_of,
+    lighter_action_projection,
+    mood_action_projection,
+)
 from app.domains.readings.models import (
+    LINE_PAIR_CANDIDATE_SCHEMA_VERSION,
     AuraTransitionProjection,
     AuraUnlockLayer,
     AvailableReadingUpdate,
@@ -45,6 +56,7 @@ from app.domains.readings.models import (
     EvidenceDisclosure,
     FactorSource,
     GenerationAttemptRecord,
+    LaLineProjection,
     PlanMode,
     ProfileReadiness,
     ReadingCandidate,
@@ -136,6 +148,7 @@ class ReadingApplicationService:
         daily_date_only_sky_from: date | None = None,
         keep_action_all_profiles: bool = False,
         daily_quiet_days: bool = False,
+        daily_la_line_memory: bool = False,
     ) -> None:
         self._repository = repository
         self._engine = engine
@@ -161,6 +174,9 @@ class ReadingApplicationService:
         # only an exact-time full synthesis offers the Daily action to keep, as before.
         self._keep_action_all_profiles = keep_action_all_profiles
         self._daily_quiet_days = daily_quiet_days
+        # W1 (owner, 17.11.2026; #626): a new Daily card takes the line after the one the reader's
+        # device says Lá showed last for that issue. Off by default. See `_line_memory_on`.
+        self._daily_la_line_memory = daily_la_line_memory
 
     async def project(
         self,
@@ -173,8 +189,14 @@ class ReadingApplicationService:
         external_generation_authorized: bool = False,
         background_lens: BackgroundLens | None = None,
         voice: ReadingVoice = ReadingVoice.DIRECT,
+        line_memory: Mapping[str, str] | None = None,
     ) -> ReadingProjection:
-        """Owner projection; ``voice`` is read-time presentation and is never persisted."""
+        """Owner projection; ``voice`` is read-time presentation and is never persisted.
+
+        ``line_memory`` is what the reader's device sent for this request (issue to the pair id
+        Lá showed last, #626). It only picks the line of a card that does not exist yet; it is
+        never stored, logged or passed on. A caller that has none starts the issue afresh.
+        """
 
         if snapshot.guest_id != guest_id:
             raise ReadingActivationConflict
@@ -194,7 +216,7 @@ class ReadingApplicationService:
             plan, plan_record, candidate, revision = replayed
         else:
             if frozen is not None:
-                daily_variety = frozen.plan.daily_variety
+                daily_variety = frozen.plan_record.plan.daily_variety
             elif rotation:
                 daily_variety = await self._daily_variety(
                     guest_id, snapshot.profile_id, source_chart, local_date, background_lens
@@ -211,6 +233,7 @@ class ReadingApplicationService:
                 background_lens=background_lens,
                 daily_variety=daily_variety,
                 current=current,
+                line_memory=line_memory,
             )
         lens_variant = canonical_lens_variant(plan.background_lens)
 
@@ -502,6 +525,7 @@ class ReadingApplicationService:
         background_lens: BackgroundLens | None,
         daily_variety: DailyVariety | None,
         current: datetime,
+        line_memory: Mapping[str, str] | None = None,
     ) -> tuple[ReadingPlan, ReadingPlanRecord, ReadingCandidate, ReadingRevisionRecord]:
         """Plan, render, gate and store one deterministic revision (replays by key)."""
 
@@ -513,7 +537,7 @@ class ReadingApplicationService:
             background_lens=background_lens,
             daily_variety=daily_variety,
         )
-        plan_record, _ = await self._repository.save_or_replay_plan(
+        plan_record, known = await self._repository.save_or_replay_plan(
             ReadingPlanRecord(
                 id=uuid4(),
                 guest_id=guest_id,
@@ -545,7 +569,7 @@ class ReadingApplicationService:
                 background_lens=background_lens,
                 daily_variety=daily_variety,
             )
-            plan_record, _ = await self._repository.save_or_replay_plan(
+            plan_record, known = await self._repository.save_or_replay_plan(
                 ReadingPlanRecord(
                     id=uuid4(),
                     guest_id=guest_id,
@@ -597,6 +621,24 @@ class ReadingApplicationService:
             )
             raise ReadingContentRejected
 
+        # Lá's line comes last, on the card that passed the gates with its final issue. A plan
+        # that was already served once keeps the line it was served with, whatever the device
+        # says now; only a card nobody has seen takes the next line.
+        served = (
+            await self._repository.first_deterministic_revision(
+                guest_id, snapshot.profile_id, plan_record.id
+            )
+            if known and daily_variety is not None
+            else None
+        )
+        if served is not None:
+            candidate, evaluation = _with_stored_line(
+                plan_record.plan, candidate, evaluation, served
+            )
+        elif daily_variety is not None and self._line_memory_on():
+            candidate, evaluation = _with_next_line(
+                plan_record.plan, candidate, evaluation, daily_variety, line_memory
+            )
         revision = await self._store_revision(
             guest_id, snapshot, plan_record, candidate, evaluation, current
         )
@@ -606,15 +648,17 @@ class ReadingApplicationService:
         self,
         guest_id: UUID,
         snapshot: BirthSnapshotRecord,
-        plan_record: ReadingPlanRecord,
+        frozen: _FrozenDaily,
         current: datetime,
     ) -> tuple[ReadingPlan, ReadingPlanRecord, ReadingCandidate, ReadingRevisionRecord] | None:
-        """Re-render an accepted plan exactly as stored: its selection, factors and transit.
+        """Re-render an accepted plan exactly as stored: its selection, factors, transit and the
+        line of Lá it was served with (#626), also after ``daily_la_line_memory`` is turned off.
 
         Nothing is recomputed from this request's engine results. ``None`` when the stored
         plan no longer renders or passes the gates under current rules.
         """
 
+        plan_record = frozen.plan_record
         try:
             candidate = self._renderer.render(plan_record.plan)
         except StaleDailySelection:
@@ -622,6 +666,18 @@ class ReadingApplicationService:
         evaluation = evaluate_candidate(plan_record.plan, candidate)
         if not evaluation.accepted or evaluation.publishable_candidate is None:
             return None
+        # A generated card has no pair id of its own; its plan's first deterministic card does.
+        served = (
+            frozen.active
+            if frozen.active.source is ReadingRevisionSource.DETERMINISTIC
+            else await self._repository.first_deterministic_revision(
+                guest_id, snapshot.profile_id, plan_record.id
+            )
+        )
+        if served is not None:
+            candidate, evaluation = _with_stored_line(
+                plan_record.plan, candidate, evaluation, served
+            )
         revision = await self._store_revision(
             guest_id, snapshot, plan_record, candidate, evaluation, current
         )
@@ -638,6 +694,7 @@ class ReadingApplicationService:
     ) -> ReadingRevisionRecord:
         source = ReadingRevisionSource.DETERMINISTIC
         gate_policy_version = canonical_gate_policy_version(evaluation)
+        content_version = _content_version(candidate)
         revision, _ = await self._repository.save_or_replay_revision(
             ReadingRevisionRecord(
                 id=uuid4(),
@@ -648,14 +705,14 @@ class ReadingApplicationService:
                     plan_key=plan_record.plan_key,
                     source=source,
                     renderer_version=candidate.renderer_version,
-                    content_version=DETERMINISTIC_CONTENT_VERSION,
+                    content_version=content_version,
                     schema_version=candidate.schema_version,
                     rules_version=plan_record.plan.rules_version,
                     gate_policy_version=gate_policy_version,
                 ),
                 source=source,
                 renderer_version=candidate.renderer_version,
-                content_version=DETERMINISTIC_CONTENT_VERSION,
+                content_version=content_version,
                 schema_version=candidate.schema_version,
                 rules_version=plan_record.plan.rules_version,
                 gate_policy_version=gate_policy_version,
@@ -664,6 +721,12 @@ class ReadingApplicationService:
             )
         )
         return revision
+
+    def _line_memory_on(self) -> bool:
+        """Lines are picked by device memory, and their ids sent, only while the setting is on
+        and the owner's sentence about that memory is approved (fail closed)."""
+
+        return self._daily_la_line_memory and line_memory_approved()
 
     def _rotation_applies(self, purpose: ReadingPurpose, local_date: date) -> bool:
         return (
@@ -675,7 +738,7 @@ class ReadingApplicationService:
 
     async def _frozen_daily_plan(
         self, guest_id: UUID, snapshot: BirthSnapshotRecord, scope_key: str
-    ) -> ReadingPlanRecord | None:
+    ) -> _FrozenDaily | None:
         """The accepted plan already served for this exact scope, if it must be replayed (AC04).
 
         Today's active reading for the same chart snapshot is replayed whole: its
@@ -697,12 +760,16 @@ class ReadingApplicationService:
             if revision is not None
             else None
         )
-        if plan_record is None or plan_record.chart_snapshot_id != snapshot.id:
+        if (
+            revision is None
+            or plan_record is None
+            or plan_record.chart_snapshot_id != snapshot.id
+        ):
             return None
         variety = plan_record.plan.daily_variety
         if variety is not None and variety.catalog_version != DAILY_PSYCHOLOGY_MATRIX_VERSION:
             return None
-        return plan_record
+        return _FrozenDaily(plan_record=plan_record, active=revision)
 
     async def _daily_variety(
         self,
@@ -1163,6 +1230,7 @@ class ReadingApplicationService:
             all_profiles=self._keep_action_all_profiles,
             on_current=on_current,
             quiet_days=self._daily_quiet_days,
+            la_line=self._line_memory_on(),
         )
 
     async def _hydrate(
@@ -1301,6 +1369,114 @@ def _takeaway_issue(candidate: ReadingCandidate) -> str | None:
     return key.removeprefix("psychology:") if key.startswith("psychology:") else None
 
 
+@dataclass(frozen=True)
+class _FrozenDaily:
+    """Today's opened Daily card: its accepted plan and the revision that is active."""
+
+    plan_record: ReadingPlanRecord
+    active: ReadingRevisionRecord
+
+
+def _content_version(candidate: ReadingCandidate) -> str:
+    """The content version a deterministic card is stored under.
+
+    A plan with a chosen line of Lá (#626) can be rendered with any line of its issue, so the
+    line is part of the version and of the revision key made from it: two requests that raced
+    with different device memories store two revisions, and the first one activated wins.
+    """
+
+    if candidate.companion_pair is None:
+        return DETERMINISTIC_CONTENT_VERSION
+    line = "\x1f".join(
+        (candidate.companion_pair, candidate.companion or "", candidate.companion_roast or "")
+    )
+    return f"{DETERMINISTIC_CONTENT_VERSION}+la-{sha256(line.encode()).hexdigest()[:12]}"
+
+
+def _with_line(
+    plan: ReadingPlan, candidate: ReadingCandidate, *, pair: str, direct: str, roast: str
+) -> tuple[ReadingCandidate, CandidateEvaluation] | None:
+    """``candidate`` carrying that line of Lá, or ``None`` when a gate refuses the card with it."""
+
+    lined = candidate.model_copy(
+        update={
+            "companion": direct,
+            "companion_roast": roast,
+            "companion_pair": pair,
+            "schema_version": LINE_PAIR_CANDIDATE_SCHEMA_VERSION,
+        }
+    )
+    evaluation = evaluate_candidate(plan, lined)
+    if not evaluation.accepted or evaluation.publishable_candidate is None:
+        return None
+    return lined, evaluation
+
+
+def _with_stored_line(
+    plan: ReadingPlan,
+    candidate: ReadingCandidate,
+    evaluation: CandidateEvaluation,
+    served: ReadingRevisionRecord,
+) -> tuple[ReadingCandidate, CandidateEvaluation]:
+    """The re-rendered card with the line its first showing stored; unchanged when that card
+    stored none (served before the memory was on, or an issue with one line)."""
+
+    stored = served.evaluation.publishable_candidate
+    if (
+        stored is None
+        or stored.companion_pair is None
+        or stored.companion is None
+        or stored.companion_roast is None
+        or _mechanism_key(stored) != _mechanism_key(candidate)
+    ):
+        return candidate, evaluation
+    lined = _with_line(
+        plan,
+        candidate,
+        pair=stored.companion_pair,
+        direct=stored.companion,
+        roast=stored.companion_roast,
+    )
+    return lined or (candidate, evaluation)
+
+
+def _with_next_line(
+    plan: ReadingPlan,
+    candidate: ReadingCandidate,
+    evaluation: CandidateEvaluation,
+    variety: DailyVariety,
+    line_memory: Mapping[str, str] | None,
+) -> tuple[ReadingCandidate, CandidateEvaluation]:
+    """A new card with the line after the one the device remembers for its issue (W1, #626).
+
+    A line the gates refuse on this card is skipped. Without any other line the card stays as it
+    was: Lá says the authored line and nothing about it is stored.
+    """
+
+    issue = issue_key_of(_mechanism_key(candidate))
+    if issue is None:
+        return candidate, evaluation
+    for item in companion_pairs_after(issue, variety, (line_memory or {}).get(issue)):
+        lined = _with_line(
+            plan, candidate, pair=item.pair, direct=item.line.direct, roast=item.line.roast
+        )
+        if lined is not None:
+            return lined
+    return candidate, evaluation
+
+
+def _la_line(candidate: ReadingCandidate) -> LaLineProjection | None:
+    """The id of the catalog line this card shows, or ``None`` when its line has no id: Luna's
+    own line, or the general line that belongs to no issue."""
+
+    issue = issue_key_of(_mechanism_key(candidate))
+    if issue is None or issue not in COMPANION_ISSUE_LINES:
+        return None
+    if candidate.companion_pair is not None:
+        return LaLineProjection(issue=issue, pair=candidate.companion_pair)
+    return None if candidate.companion else LaLineProjection(issue=issue, pair=AUTHORED_PAIR)
+
+
 def _companion_line(candidate: ReadingCandidate, purpose: ReadingPurpose) -> str | None:
     """Lá's line for a Daily card: Luna's line when generated, else the authored one."""
 
@@ -1320,6 +1496,8 @@ class _KeepPolicy:
     on_current: bool = True
     # US-03 section 26: send the `quiet_day` flag on the Daily note (off by default).
     quiet_days: bool = False
+    # W1 (#626): send the id of the catalog line the card shows (`la_line`; off by default).
+    la_line: bool = False
 
 
 def _content_projection(
@@ -1444,6 +1622,11 @@ def _content_projection(
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             and keep.quiet_days
             and quiet_copy_approved()
+            else None
+        ),
+        la_line=(
+            _la_line(candidate)
+            if projection.purpose is ReadingPurpose.DAILY_NOTE and keep.la_line
             else None
         ),
     )

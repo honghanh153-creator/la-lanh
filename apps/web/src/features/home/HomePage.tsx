@@ -48,6 +48,7 @@ import {
 import { birthCompletionPrompt } from "../../shared/astro/birthReadiness";
 import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
 import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
+import { beginLaLineMemoryWrite } from "../../shared/storage/laLineMemory";
 import {
   dismissReadingUpdate,
   isReadingUpdateDismissed,
@@ -70,6 +71,7 @@ import { useVibe } from "../../shared/vibe/useVibe";
 import { tapFeedback } from "../../shared/ui/la/haptics";
 import { NightSky } from "../../shared/ui/NightSky";
 import { homeCompanionLine, type HomeCompanionState } from "./companionLine";
+import { useRememberLaLine, type LaLineShown } from "./useRememberLaLine";
 import { NightNudgeNotice, WeekRecapNotice } from "./HomeRituals";
 import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
@@ -122,9 +124,14 @@ export function HomePage() {
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
   const { vibe } = useVibe();
   const direct = vibe === "direct";
+  // W1 (#626): who may remember Lá's line, captured when this screen opens and again when each
+  // Daily request starts, so an erase or a new session in between drops the write.
+  const [laLineWriterAtStart] = useState(beginLaLineMemoryWrite);
+  const laLineWriter = useRef(laLineWriterAtStart);
   const noteQuery = useQuery({
     queryKey: dailyContextQueryKey("auto", vibe),
     queryFn: async ({ signal }) => {
+      laLineWriter.current = beginLaLineMemoryWrite();
       const freshNote = direct ? await getDailyNote(signal) : await getDailyNote(signal, vibe);
       // The offline cache keeps the direct wording only.
       if (direct) writeCachedDailyNote(freshNote);
@@ -236,6 +243,11 @@ export function HomePage() {
   const [, refreshUnlock] = useState(0);
   const [recapDismissed, setRecapDismissed] = useState(false);
   const [lineDismissed, setLineDismissed] = useState(false);
+  // W1 (#626): the card's own line, to remember once the bubble shows it. With a mood picked Lá
+  // answers the mood instead, so that card's line was not said.
+  const laLine = !moneyShown && !mood && !moodQuery.isPending && note && activeReading?.la_line && activeReading.sections.companion?.trim()
+    ? { ...activeReading.la_line, day: note.note_date, appearance: activeReading.revision_id, writer: laLineWriter }
+    : null;
   const nightNudge = useNightNudge();
   const recapCount = useWeekRecap();
   const showGift = Boolean(
@@ -258,6 +270,7 @@ export function HomePage() {
       }
       // The angle is not read from, nor written to, the query cache (#1367).
       if (!baseNote) throw new Error("Missing daily note");
+      laLineWriter.current = beginLaLineMemoryWrite();
       const projection = direct
         ? await getContextualReading(nextContext)
         : await getContextualReading(nextContext, undefined, vibe);
@@ -664,7 +677,7 @@ export function HomePage() {
           </p>
         ) : null}
         <section aria-label="Lá" data-home-block="lead">
-          <HomeCompanion line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
+          <HomeCompanion laLine={laLine} line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
             {readingGift}
           </HomeCompanion>
           <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link>
@@ -715,7 +728,7 @@ export function HomePage() {
         <MoodPicker mood={mood} onOpenChange={setMoodSheetOpen} onSelect={(value) => { tapFeedback(); moodMutation.mutate({ mood: value, intent: captureMoodIntent() }); }} open={moodSheetOpen} pending={moodMutation.isPending} />
       </section>
 
-      <HomeCompanion line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
+      <HomeCompanion laLine={laLine} line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
         {readingGift ? (
           readingGift
         ) : showUnlock && completionPrompt ? (
@@ -1000,16 +1013,20 @@ function HomeExploreRoutes() {
 /** Lá's row: the sprout and one speech bubble, which is also the single "Lá nhắc" slot. */
 function HomeCompanion({
   children,
+  laLine = null,
   line,
   onDismissLine,
   status = false,
 }: {
   children?: ReactNode;
+  /** Which catalog line `line` is, when it is the card's own (W1, #626). */
+  laLine?: LaLineShown | null;
   line: string | null;
   onDismissLine?: () => void;
   status?: boolean;
 }) {
   const notice = Boolean(children);
+  useRememberLaLine(!notice && line ? laLine : null);
   if (!notice && !line) return null;
   return (
     <div className="home-la-row">

@@ -138,6 +138,14 @@ class Settings(BaseSettings):
     # server only adds a `quiet_day` flag computed from the editorial seed and the date. Off by
     # default; turning it on is a release decision (R12).
     daily_quiet_days: bool = False
+    # W1 (owner, 17.11.2026; #626): Lá's line on a new Daily card is the one after the line the
+    # reader's device says it showed last for that issue. The device sends catalog ids in a header
+    # (`X-La-Line-Memory`); the server uses them for that request only and never stores or logs
+    # them. The card itself stores the id of the line it shows (`reading-candidate/v5`), so a
+    # release that reads v5 must be the rollback target before this is on. Does nothing while the
+    # sentence `privacy.la-line-device-memory` is not approved. Off by default; turning it on is a
+    # release decision (R12).
+    daily_la_line_memory: bool = False
     # Hợp gu AL1 (owner, 20.11.2026) and AP2 (21.11.2026): the one-field invite link, where the
     # other person types their own birth date, is the only way in. On by default for the release
     # (owner AQ1/AP2); it still needs the owner-approved privacy.radar.invite-first.* sentences.
