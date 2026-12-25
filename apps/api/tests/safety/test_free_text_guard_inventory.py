@@ -31,6 +31,15 @@ EXCEPTIONS: dict[tuple[str, str], dict[str, str]] = {
     ("POST", "/v1/session/content-rewrite-consent"): {
         "body.consent_version": "Published consent version selected by the client.",
     },
+    ("POST", "/v1/session/money-consent"): {
+        "body.consent_version": "Published version; the service rejects any other value.",
+    },
+    ("POST", "/v1/month/saved"): {
+        "body.answer_key": "Server-issued key limited to 32 hex characters.",
+    },
+    ("POST", "/v1/public/radar/current/accept-date"): {
+        "body.consent_version": "Published version; the service rejects any other value.",
+    },
     ("POST", "/v1/account/login/code"): {
         "body.email": "Login address with email syntax, not reflective text.",
     },
