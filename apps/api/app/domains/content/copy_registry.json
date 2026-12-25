@@ -11711,18 +11711,6 @@
    "status": "pending"
   },
   {
-   "id": "la.issue.missing-context.05.direct",
-   "category": "reading",
-   "text": "Hỏi người gửi: phần này bạn muốn mình làm gì?",
-   "status": "pending"
-  },
-  {
-   "id": "la.issue.missing-context.05.roast",
-   "category": "reading",
-   "text": "Một câu cụt lủn mà bạn đã hiểu hết ý rồi hả? Hỏi lại cho chắc.",
-   "status": "pending"
-  },
-  {
    "id": "la.issue.too-many-open-loops.01.direct",
    "category": "reading",
    "text": "Chọn một việc, làm xong rồi mới sang việc khác.",
