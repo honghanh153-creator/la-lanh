@@ -96,8 +96,34 @@ Mô phỏng 30 ngày, 300 người giả cho mỗi góc, người đọc mở đ
 - **Cách làm:** cùng một wheel, thêm số thứ tự của góc. Mỗi góc xoay sáu chủ đề của riêng góc đó và đi qua năm câu của một chủ đề theo lượt khác với Daily. Không thêm công tắc, không thêm chữ. Daily chính không đổi chữ nào (so từng dòng với bản trước, 300 người × 30 ngày).
 - **Quan hệ** vẫn chỉ dùng việc nhỏ viết riêng cho hai người, không dùng bộ ba tiêu đề, cảnh, việc có sẵn.
 - **Dữ kiện:** kế hoạch của mọi góc mang chung các vị trí mà chủ đề trong ngày của bất kỳ góc nào cần. Vì vậy danh sách dữ kiện trong kế hoạch dài hơn trước; thẻ vẫn chỉ nêu dữ kiện của chủ đề đang đọc.
-- **Đọc cả Daily lẫn một góc mỗi ngày:** tiêu đề và việc nhỏ gần như không lặp (trung bình không quá 0,5 ngày mỗi người trong 30 ngày). Câu giải thích và Lời của Lá còn lặp trung bình 6 đến 15 ngày mỗi người, tùy góc, vì hai bên trùng chủ đề mà mỗi chủ đề chỉ có năm câu. Muốn hết thì mỗi chủ đề cần mười câu mở đầu, mười câu chốt, mười cặp Lời của Lá: thêm 75 câu mở đầu, 75 câu chốt và 75 cặp. Chưa viết.
+- **Đọc cả Daily lẫn một góc mỗi ngày:** xem mục 9.
 - **Lời đáp tâm trạng:** mỗi tâm trạng có một câu. Người chọn tâm trạng mỗi ngày gặp câu cũ khoảng 26 trên 30 ngày. Cách nhỏ nhất: giữ Lời của Lá hôm nay (US-04 AC15), sau cờ web tắt. Cách khác là viết 30 câu cho mỗi tâm trạng và mỗi giọng, 300 câu; chưa chọn.
 - **Biến thể theo chip (đang tắt, chưa sửa):** mỗi hoàn cảnh chỉ có một hoặc hai bộ cho vài chủ đề. Nếu bật trên wheel, người đang tìm việc gặp lại cùng một thẻ trung bình 4,2 ngày trong 30 ngày, vừa học vừa làm 3,3, đang kẹt tiền 2,0, bị gia đình thúc 1,0. Trước khi bật chip cần đổi để mỗi bộ chỉ ra một lần trong năm lần gặp chủ đề, các lần khác dùng thẻ thường.
 - **Lời chào:** chỉ hiện khi note không có Lời của Lá. Trong 90.000 note mô phỏng không có note nào như vậy, nên không sửa.
-- **Góc Tiền:** đường riêng, chưa đo.
+- **Góc Tiền (đang tắt, #935):** đếm từ mã và kho câu, chưa có người dùng nào đọc. Góc này lấy tiêu đề và giải thích của Daily hôm đó, còn cảnh, việc nhỏ và việc nhẹ là ba câu cố định theo hoàn cảnh; Lời của Lá không hiện. Có bốn hoàn cảnh, mỗi hoàn cảnh đúng một bộ. Người mở cùng một hoàn cảnh mỗi ngày gặp lại cả ba câu 29 trên 30 ngày; đổi đủ bốn hoàn cảnh vẫn gặp lại ít nhất 26 ngày. Muốn không lặp thì mỗi hoàn cảnh cần 30 bộ ba câu, tổng 360 câu. Đây là việc phải quyết trước khi bật góc Tiền.
+
+## 9. Người đọc cả Daily lẫn một góc: kệ câu thứ hai (PR riêng, xếp trên PR của mục 8)
+
+Hai bên trùng chủ đề mà mỗi chủ đề chỉ có năm câu, nên câu giải thích và Lời của Lá quay lại 6 đến 15 ngày trong 30 ngày. Xếp lại lịch chủ đề không đủ: mỗi góc chỉ có từ 6 tới 13 chủ đề, gần như luôn trùng một phần với Daily. Vì vậy cần thêm câu.
+
+- **Kệ thứ hai:** chủ đề của góc mà Daily cũng xoay tới thì lấy câu ở kệ riêng (`no_repeat_second_catalog.py`). Chủ đề chỉ góc đó có vẫn dùng kệ thứ nhất, giữ câu riêng theo lá số.
+- **Câu có sẵn dùng trước:** mỗi chủ đề lấy hai câu chốt của #1299 mà bộ thứ nhất chưa dùng, sáu cặp Lời của Lá của nhánh #626, và mười thẻ có sẵn cho chủ đề "Nói lại một câu" (chủ đề duy nhất mà Daily không có thẻ).
+- **Câu mới, trạng thái `pending`:** 75 câu mở đầu, 90 câu chốt (45 mỗi giọng), 138 câu Lời của Lá (69 cặp), 24 việc nhỏ. Cộng 12 câu của #626 là 339 dòng trong kho.
+- **Đủ mới dùng:** thiếu một câu thì góc đọc y như mục 8. Daily chính không đọc và không chờ kệ này. Hàng chờ duyệt xếp kệ này sau câu của bộ thứ nhất.
+- **Ghi vào kế hoạch của note:** `no_repeat_shelf = 2`. Note cũ không có trường này và giữ nguyên mã băm.
+
+Số đo mô phỏng, 300 người giả cho mỗi góc, 30 ngày từ ngày bật, coi câu chờ duyệt là đã duyệt, không phải bản live:
+
+| Góc | Giải thích và Lời của Lá, trước (ngày lặp mỗi người) | Mọi phần, sau |
+|---|---|---|
+| Quan hệ | 14,4 | **0** |
+| Công việc | 13,1 | **0** |
+| Giao tiếp | 11,1 | **0** |
+| Chăm mình | 8,1–8,4 | **0** |
+| Năng lượng | 6,0–6,2 | **0** |
+
+Còn lại, nói rõ:
+
+- **Từ ngày 31**, đo tới ngày 66, 100 người mỗi góc: giải thích và Lời của Lá không quay lại trước 30 ngày. Ở Quan hệ, tiêu đề quay lại sớm trung bình 6,5 ngày và cảnh 1,8 ngày trong 36 ngày, vì góc này chỉ dùng việc nhỏ viết cho hai người nên mỗi chủ đề chỉ có sáu thẻ. Ở Giao tiếp và Công việc, tiêu đề và việc nhỏ quay lại sau 28 hoặc 29 ngày, trung bình dưới một ngày mỗi người.
+- **Đọc Daily và từ hai góc trở lên** mỗi ngày: chưa phủ.
+- **"Vì sao hôm nay?"** nói về bầu trời của ngày, rất hiếm khi hiện; 1 đến 5 trong 300 người mỗi góc gặp lại một câu trong 30 ngày.

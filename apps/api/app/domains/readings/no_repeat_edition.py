@@ -21,6 +21,7 @@ from app.domains.readings.no_repeat_catalog import (
     NO_REPEAT_TAKEAWAYS,
     SLOTS_PER_ISSUE,
 )
+from app.domains.readings.no_repeat_second import second_shelf_fingerprint
 from app.domains.readings.takeaway_variants import roast_takeaway_id, takeaway_id
 
 
@@ -77,4 +78,5 @@ def edition_fingerprint() -> dict[str, object]:
         "no_repeat_rule": NO_REPEAT_RULE,
         "no_repeat_bundles": NO_REPEAT_BUNDLES,
         "no_repeat_takeaways": NO_REPEAT_TAKEAWAYS,
+        **second_shelf_fingerprint(),
     }

@@ -93,6 +93,13 @@ export const firstInBatch = [
 // The gap rule: readers who met the situation in S2 (`readersMet`, qa table l4-s2-theo-tinh-huong) times the
 // bundles still missing against `bundleTarget`. To change the order, change these tables, not the code.
 // `batchSize` and the exclusions are unchanged.
+// 25.12.2026: the second shelf of that edition (`no_repeat_second_catalog.py`) only serves readers of the
+// Daily and of an angle, and the Daily never waits for it: its lines come right after the edition's own.
+export const secondShelf = [
+  /^meaning\.daily\.[a-z-]+\.1[1-5]$/, /^takeaway\.(daily|roast)\.[a-z-]+\.(08|09|10)$/,
+  /^la\.issue\.(?!missing-context\.05\.)[a-z-]+\.(05|06|1[1-5])\./,
+  /^lighter\.day\.(light\.(0[7-9]|1[0-8])|(slow|clear)\.(2[5-9]|30))$/,
+];
 export const takeawayFirst = [/^takeaway\.daily\./, /^daily\.takeaway\./];
 export const bundleTarget = 30;
 export const lowestScoredSituations = ['decision-fatigue', 'automatic-caretaking'];
@@ -117,6 +124,7 @@ export function approvedBundleCounts(registry) {
 export const bundleGap = (situation, counts) => (readersMet[situation] ?? 0) * Math.max(0, bundleTarget - (counts[situation] ?? 0));
 export function rankOf(e, counts = {}) {
   const id = String(e.id ?? '');
+  if (secondShelf.some(re => re.test(id))) return [1, 1];
   if (takeawayFirst.some(re => re.test(id))) return [0, 0];
   if (firstInBatch.some(re => re.test(id))) return [1, 0];
   const m = bundlePart(id);

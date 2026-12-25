@@ -37,6 +37,7 @@ from app.domains.readings.models import (
 )
 from app.domains.readings.no_repeat import wheel_action_slot
 from app.domains.readings.no_repeat_catalog import DAY_ACTION_CATALOG
+from app.domains.readings.no_repeat_second_catalog import SECOND_DAY_ACTIONS
 
 LIGHTER_ACTION_PREFIX = "lighter.action."
 
@@ -445,11 +446,17 @@ def _wheel_line(kind: str, issue_key: str | None, action_key: str | None) -> tup
     slot = wheel_action_slot(kind, action_key)
     if slot is None or issue_key is None:
         return None
-    own, index = slot
-    if own:
+    source, index = slot
+    if source == "i":
         slots = light_slots(issue_key) if kind == "light" else mood_slots(kind, issue_key)
         return slots[index % len(slots)][:2]
-    lines = day_lines(kind)
+    return wheel_day_line(kind, source, index)
+
+
+def wheel_day_line(kind: str, source: str, index: int) -> tuple[str, str]:
+    """Line of the day ``index`` of a no-repeat card, from the first or the second shelf."""
+
+    lines = SECOND_DAY_ACTIONS[kind] if source == "e" else day_lines(kind)
     return lines[index % len(lines)]
 
 
@@ -471,6 +478,12 @@ def day_action_gaps(issue_keys: Iterable[str]) -> list[str]:
         for slot in mood_slots(kind, key)
     ]
     wanted += [line for kind in DAY_ACTION_CATALOG for line in day_lines(kind)]
+    return pinned_gaps(wanted)
+
+
+def pinned_gaps(wanted: Iterable[tuple[str, str]]) -> list[str]:
+    """The (entry id, digest) pairs that cannot be served with their pinned text."""
+
     return [
         entry
         for entry, digest in wanted

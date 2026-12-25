@@ -280,11 +280,16 @@ class DailyVariety(BaseModel):
     no_repeat_edition: int | None = Field(default=None, ge=1, le=999)
     # Days since the first Daily date of that edition; set together with it.
     no_repeat_day: int | None = Field(default=None, ge=0, le=100_000)
+    # 2 = the angle's topic of the day is also one of the Daily's six, so its lines come from the
+    # second shelf (``no_repeat_second_catalog``). Set by the planner. ``None`` = the first shelf.
+    no_repeat_shelf: Literal[2] | None = None
 
     @model_validator(mode="after")
     def _no_repeat_day_goes_with_its_edition(self) -> "DailyVariety":
         if (self.no_repeat_edition is None) != (self.no_repeat_day is None):
             raise ValueError("a no-repeat edition and its day are set together")
+        if self.no_repeat_shelf is not None and self.no_repeat_edition is None:
+            raise ValueError("a no-repeat shelf needs its edition")
         return self
 
     @model_serializer(mode="wrap")
@@ -292,7 +297,13 @@ class DailyVariety(BaseModel):
         # Plans made before the topic schedule keep their plan hash and identity unchanged.
         data = handler(self)
         if isinstance(data, dict):
-            for field in ("topic_history", "sky_contacts", "no_repeat_edition", "no_repeat_day"):
+            for field in (
+                "topic_history",
+                "sky_contacts",
+                "no_repeat_edition",
+                "no_repeat_day",
+                "no_repeat_shelf",
+            ):
                 if data.get(field) is None:
                     data.pop(field, None)
         return data

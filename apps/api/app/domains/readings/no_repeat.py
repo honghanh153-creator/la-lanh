@@ -21,7 +21,10 @@ and never raises for it.
 A reader who chooses an angle (Quan hệ, Công việc…) gets a wheel of six topics of that angle, by the
 same rules. The views share the lines of a topic: each walks them from its own place, so the same
 line stands in two views on different days, and only the last one, known from the ordinary Daily,
-stands last in all of them.
+stands last in all of them. A topic of an angle that is also one of the Daily's six takes its lines
+from a second shelf (``no_repeat_second_catalog``) once all of that is approved, so a reader of the
+Daily and one angle meets no line twice. A topic only the angle has keeps the first shelf, and with
+it the chart's own sentence.
 
 A topic is personal only when a situation of the chart supports it. When a chart supports fewer than
 six (a birth date on the edge of two signs), the missing positions are general topics: they carry no
@@ -70,11 +73,20 @@ from app.domains.readings.no_repeat_catalog import (
     NO_REPEAT_TAKEAWAYS,
     SLOTS_PER_ISSUE,
 )
+from app.domains.readings.no_repeat_second_catalog import (
+    SECOND_BUNDLES,
+    SECOND_COMPANION_PAIRS,
+    SECOND_DAY_ACTIONS,
+    SECOND_MEANINGS,
+    SECOND_TAKEAWAYS,
+)
 from app.domains.readings.takeaway_variants import takeaway_id
 
 NO_REPEAT_TOPICS = 6
 NO_REPEAT_WINDOW_DAYS = NO_REPEAT_TOPICS * SLOTS_PER_ISSUE
 AUTHORED_CARDS = 6
+# Card numbers of the second shelf start here, above every card of the first one.
+SECOND_SHELF_CARDS = 50
 MEANING_PREFIX = "meaning.daily."
 WHEEL_SITUATION_PREFIX = "situation.wheel."
 # What the walk means; part of the Daily content fingerprint once the edition is approved.
@@ -116,6 +128,7 @@ class WheelDay:
     first_day: int
     # Place in ``WHEEL_VIEWS``.
     view: int = 0
+    second_shelf: bool = False
 
     def slot(
         self, axis: str, size: int = SLOTS_PER_ISSUE, late: Mapping[int, int] = _CODE_LINE_LAST
@@ -131,6 +144,9 @@ class WheelDay:
             # Every angle starts past the five lines of the Daily itself, where there are enough.
             blocks = max(1, size // SLOTS_PER_ISSUE - 1)
             shift = SLOTS_PER_ISSUE * (1 + (self.view - 1) % blocks) if self.view else 0
+            if self.second_shelf:
+                # The Daily walks the same cards: stay as far from it as the list allows.
+                shift = size // 2
             return lines[(self.appearance + shift) % size]
         place = self.appearance % size
         return lines[place if place == size - 1 else (place + self.view) % (size - 1)]
@@ -160,6 +176,8 @@ class WheelTopic:
     issue_key: str
     situation: SupportedSituation | None
     first_general: bool = False
+    # A topic of an angle that the Daily itself has too.
+    shared: bool = False
 
 
 def wheel_applies(variety: DailyVariety | None, background_lens: BackgroundLens | None) -> bool:
@@ -182,6 +200,7 @@ def wheel_day(variety: DailyVariety, background_lens: BackgroundLens | None = No
         position,
         variety.day_index - variety.no_repeat_day,
         WHEEL_VIEWS.index(background_lens or BackgroundLens.AUTO),
+        variety.no_repeat_shelf == 2,
     )
 
 
@@ -296,6 +315,7 @@ def wheel_topics(plan: ReadingPlan) -> tuple[WheelTopic, ...]:
     for item in wheel_situations(plan):
         best.setdefault(item.issue_key, item)
     chosen = _six_topics(best, _general_topics(plan))
+    daily: frozenset[str] = frozenset()
     if plan.background_lens in LENS_ISSUES:
         in_view = LENS_ISSUES[plan.background_lens]
         daily = frozenset(chosen)
@@ -307,7 +327,7 @@ def wheel_topics(plan: ReadingPlan) -> tuple[WheelTopic, ...]:
         )
     order = rotation_order(plan.daily_variety.seed, tuple(chosen))
     first_general = next((key for key in order if chosen[key] is None), None)
-    return tuple(WheelTopic(key, chosen[key], key == first_general) for key in order)
+    return tuple(WheelTopic(key, chosen[key], key == first_general, key in daily) for key in order)
 
 
 def wheel_topic(plan: ReadingPlan) -> WheelTopic:
@@ -317,7 +337,8 @@ def wheel_topic(plan: ReadingPlan) -> WheelTopic:
 
 
 def wheel_takeaway(day: WheelDay, issue_key: str, code_takeaway: str) -> str:
-    numbers = NO_REPEAT_TAKEAWAYS[issue_key]
+    # In both lists the lines the ordinary Daily shows stand first, and are read last.
+    numbers = (SECOND_TAKEAWAYS if day.second_shelf else NO_REPEAT_TAKEAWAYS)[issue_key]
     late = {place: len(numbers) - place for place in range(len(numbers))}
     number = numbers[day.slot(f"takeaway:{issue_key}", late=late)]
     if number == 1:
@@ -326,9 +347,13 @@ def wheel_takeaway(day: WheelDay, issue_key: str, code_takeaway: str) -> str:
 
 
 def wheel_meaning(day: WheelDay, issue_key: str, situation_meaning: str) -> str:
-    """The sentence about the reader: the situation's own one, then the topic's other four."""
+    """The sentence about the reader: the situation's own one, then the topic's other four. The
+    second shelf has five others: the Daily already reads the situation's own one for this topic."""
 
     slot = day.slot(f"meaning:{issue_key}")
+    if day.second_shelf:
+        number = SECOND_MEANINGS[slot]
+        return approved_copy(f"{MEANING_PREFIX}{issue_key}.{number:02d}") or situation_meaning
     if slot == 0:
         return situation_meaning
     return approved_copy(f"{MEANING_PREFIX}{issue_key}.{slot:02d}") or situation_meaning
@@ -345,8 +370,15 @@ def wheel_card(
 ) -> tuple[str, str, str, int]:
     """Title, scene, action and card number. The first ``AUTHORED_CARDS`` numbers combine lines in
     code, each line in one card only; the others are approved bundles, served whole. With
-    ``own_actions`` (written for the other person, Quan hệ) there are no bundles, as before."""
+    ``own_actions`` (written for the other person, Quan hệ) there are no bundles, as before. A
+    topic the Daily has only authored cards for takes its own bundles on the second shelf."""
 
+    if day.second_shelf and (
+        others := SECOND_BUNDLES.get(WHEEL_VIEWS[day.view], {}).get(issue_key)
+    ):
+        number = others[day.slot(f"card-2:{issue_key}")]
+        if (bundle := approved_bundle_ordinals(issue_key).get(number)) is not None:
+            return (*bundle, SECOND_SHELF_CARDS + number)
     numbers = () if own_actions else NO_REPEAT_BUNDLES[issue_key]
     seen = day.bundles_before(issue_key)
     late = {
@@ -371,13 +403,15 @@ def wheel_companion_pair(day: WheelDay, issue_key: str) -> int | None:
     """Number of Lá's pair (``la.issue.<issue>.<nn>``), or ``None`` for the authored line."""
 
     slot = day.slot(f"companion:{issue_key}")
+    if day.second_shelf:
+        return SECOND_COMPANION_PAIRS[issue_key][slot]
     return None if slot == 0 else COMPANION_PAIRS[issue_key][slot - 1]
 
 
 # The small actions next to the card are looked up later, from the stored card (projection and
 # "keep this action"), so the stored ``action_key`` names them: ``i<n>`` is the topic's own line n
-# and ``d<n>`` a line of the day.
-_ACTION_CODE = re.compile(r"^nr1\.k\d+\.l([id]\d+)\.s([id]\d+)\.c([id]\d+)$")
+# and ``d<n>`` a line of the day; ``e<n>`` is a line of the day of the second shelf.
+_ACTION_CODE = re.compile(r"^nr1\.k\d+\.l([ide]\d+)\.s([ide]\d+)\.c([ide]\d+)$")
 _KIND_GROUP = {"light": 1, "slow": 2, "clear": 3}
 _OWN_LINES = {"light": 2, "slow": 1, "clear": 1}
 
@@ -387,6 +421,9 @@ def wheel_action_code(day: WheelDay, card: int) -> str:
         # The topic's own lines, which the ordinary Daily shows too, come after those of the day.
         days = SLOTS_PER_ISSUE - _OWN_LINES[kind]
         slot = day.appearance % SLOTS_PER_ISSUE
+        if slot >= days and day.second_shelf:
+            place = (slot - days) * NO_REPEAT_TOPICS + day.position
+            return f"e{place % len(SECOND_DAY_ACTIONS[kind])}"
         if slot >= days:
             return f"i{slot - days}"
         return f"d{day.day_line(kind, days * NO_REPEAT_TOPICS)}"
@@ -394,11 +431,12 @@ def wheel_action_code(day: WheelDay, card: int) -> str:
     return f"nr1.k{card:02d}.l{code('light')}.s{code('slow')}.c{code('clear')}"
 
 
-def wheel_action_slot(kind: str, action_key: str | None) -> tuple[bool, int] | None:
-    """(is the topic's own line, index) of a ``kind`` action; ``None`` when not a wheel card."""
+def wheel_action_slot(kind: str, action_key: str | None) -> tuple[str, int] | None:
+    """(source, index) of a ``kind`` action, with the source letter explained above; ``None``
+    when not a wheel card."""
 
     match = _ACTION_CODE.match((action_key or "").rpartition(":")[2])
     if match is None:
         return None
     code = match[_KIND_GROUP[kind]]
-    return code[0] == "i", int(code[1:])
+    return code[0], int(code[1:])

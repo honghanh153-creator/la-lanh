@@ -32,11 +32,11 @@ from app.domains.content.copy_approval import approved_copy, copy_digest
 from app.domains.readings.daily_psychology import DailyIssuePattern
 from app.domains.readings.lighter_action import (
     ACTION_SHAPES,
-    day_lines,
     issue_key_of,
     lighter_action_for,
     lighter_experiment_for,
     mood_action_for,
+    wheel_day_line,
     within_ten_minutes,
 )
 from app.domains.readings.models import LIGHTER_ACTION_MAX_CHARS, AloneActionProjection
@@ -192,11 +192,10 @@ def alone_action_for(
     seed = sha256(f"alone-v1\x1f{issue_key}\x1f{revision_id}".encode()).digest()
     entry_id, digest, _shape = slots[int.from_bytes(seed[:8], "big") % len(slots)]
     wheel = wheel_action_slot("clear", action_key)
-    if wheel is not None and not wheel[0]:
+    if wheel is not None and wheel[0] != "i":
         # A no-repeat card: the topic's own line once in five, then the day's clear line, which
         # never asks to reach anyone.
-        lines = day_lines("clear")
-        entry_id, digest = lines[wheel[1] % len(lines)]
+        entry_id, digest = wheel_day_line("clear", *wheel)
     text = _served(entry_id, digest)
     if text is None or needs_contact(text) or not within_ten_minutes(text):
         return None

@@ -43,6 +43,7 @@ from app.domains.readings.models import (
     _normalized_vietnamese_word_count,
 )
 from app.domains.readings.no_repeat import WHEEL_VIEWS, WheelTopic, wheel_applies, wheel_topic
+from app.domains.readings.no_repeat_second import second_shelf_ready
 
 PLANNER_RULES_VERSION = "factor-planner-v2"
 # Daily notes whose situation and transit are chosen together before persistence.
@@ -333,6 +334,9 @@ class ReadingPlanner:
             for view in WHEEL_VIEWS:
                 topics[view] = self._wheel_topic(chart, candidates, daily_variety, view)
                 natal = self._with_support(natal, candidates, topics[view])
+            daily_variety = self._on_its_shelf(
+                daily_variety, topics.get(background_lens or BackgroundLens.AUTO)
+            )
 
         def build(
             factors: list[DerivedFactor],
@@ -388,6 +392,17 @@ class ReadingPlanner:
             selection, transit = select_daily_situation(natal_plan, transit_plans)
         factors = with_transit(transit) if transit is not None else list(natal)
         return build(factors, has_transit=transit is not None, selection=selection)
+
+    @staticmethod
+    def _on_its_shelf(variety: DailyVariety, topic: WheelTopic | None) -> DailyVariety:
+        """``variety`` with the shelf today's lines come from: the second one for a topic of an
+        angle that the Daily has too, once that shelf is approved. A variety replayed from the
+        plan of another view may carry that view's shelf, so it is always set here."""
+
+        shelf = 2 if topic is not None and topic.shared and second_shelf_ready() else None
+        if variety.no_repeat_shelf == shelf:
+            return variety
+        return variety.model_copy(update={"no_repeat_shelf": shelf})
 
     def _wheel_topic(
         self,
@@ -457,19 +472,27 @@ class ReadingPlanner:
             allowed_language=("one-factor Vibe fallback", "Sun-only context"),
             forbidden_language=("full-chart synthesis", "Moon placement", "angle claims"),
         )
-        return self._build_plan(
-            tradition=result.provenance.tradition,
-            config_hash=result.provenance.config_hash,
-            purpose=purpose,
-            precision=TimePrecision.UNKNOWN,
-            mode=PlanMode.VIBE_FALLBACK,
-            factors=(factor,),
-            hero_factor_refs=(factor.id,),
-            composition=self._composition(has_transit=False),
-            background_lens=background_lens,
-            editorial_seed=editorial_seed,
-            daily_variety=daily_variety,
-        )
+
+        def build(variety: DailyVariety | None) -> ReadingPlan:
+            return self._build_plan(
+                tradition=result.provenance.tradition,
+                config_hash=result.provenance.config_hash,
+                purpose=purpose,
+                precision=TimePrecision.UNKNOWN,
+                mode=PlanMode.VIBE_FALLBACK,
+                factors=(factor,),
+                hero_factor_refs=(factor.id,),
+                composition=self._composition(has_transit=False),
+                background_lens=background_lens,
+                editorial_seed=editorial_seed,
+                daily_variety=variety,
+            )
+
+        plan = build(daily_variety)
+        if daily_variety is None or not wheel_applies(daily_variety, background_lens):
+            return plan
+        shelved = self._on_its_shelf(daily_variety, wheel_topic(plan))
+        return plan if shelved is daily_variety else build(shelved)
 
     def _approximate_plan(
         self,
