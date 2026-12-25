@@ -29,7 +29,7 @@ Chọn d, gọi trong mã là "wheel" (`no_repeat.py`).
 
 - Mỗi người có sáu chủ đề, mỗi ngày một chủ đề, theo một thứ tự riêng. Một chủ đề quay lại sau sáu ngày, tức năm lần trong 30 ngày. Mỗi phần của thẻ có năm câu cho mỗi chủ đề và đi hết năm câu mới quay lại câu đầu.
 - Chủ đề lấy từ tình huống mà lá số đó có, gần người đọc nhất trước. Người có giờ sinh đủ hoặc gần đúng có từ sáu chủ đề trở lên. Người chỉ có ngày sinh chỉ có ba hoặc bốn, nên thêm hai góc nhìn cho mỗi cung Mặt Trời (24 câu mới). Người sinh đúng ngày Mặt Trời đổi cung đọc chủ đề chung, thẻ không nói gì về riêng họ.
-- Câu của một ngày là hàm của lá số, hạt xoay và ngày. Nghỉ mấy ngày không đổi gì. Không đọc lịch sử, không nhớ trên máy, không thu thêm dữ liệu. Vì vậy cách này không cần phần nhớ trên máy của #1396.
+- Câu của một ngày là hàm của lá số, hạt xoay và ngày. Nghỉ mấy ngày không đổi gì. Không đọc lịch sử, không nhớ trên máy, không thu thêm dữ liệu. Vì vậy cách này không cần phần nhớ trên máy của #1396. Khi cả hai công tắc cùng bật, note của bộ này không đọc trí nhớ đó; chỉ note thường mới đọc.
 - Bật theo cả bộ: một câu chưa duyệt thì `edition_ready()` sai và người đọc nhận đúng note như trước. Công tắc là `LA_LANH_DAILY_NO_REPEAT_FROM`, một ngày, mặc định không đặt.
 - Các cổng nội dung của Daily giữ nguyên. `la.issue.missing-context.02.direct` đã duyệt nhưng cổng Daily chặn (đoán ý người khác), nên chủ đề đó dùng cặp 05 của nhánh `agent/claude/626-la-issue-rewrite`, chép nguyên chữ.
 - Giọng Cà khịa trên thẻ này bỏ phần mở và phần đệm cố định, vì hai phần đó giống nhau mỗi ngày.

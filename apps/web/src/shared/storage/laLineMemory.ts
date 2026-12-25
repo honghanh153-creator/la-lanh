@@ -18,12 +18,15 @@
 //   drops its write, and no erase can fall between a writer's check and its write.
 //
 // Privacy: pair ids are catalog keys, the day is the Daily's date, the appearance is the revision
-// id the app already caches with the note. No sentence text, birth data, mood or device id. It is
-// never sent anywhere by this module. History clear removes it (ProfilePage); delete profile,
+// id the app already caches with the note. No sentence text, birth data, mood or device id. Only
+// issue and pair ids are sent, in one header of the Daily request (`laLineMemoryHeader`), so the API
+// can pick the line after them; it does not store or log them. The day and the appearance stay on
+// the device. History clear removes it (ProfilePage); delete profile,
 // sign-out and every session change remove it (clearPersonalData). A clear counter (a count
 // only) stays so a late callback cannot write it back.
 //
-// Line selection does not read it yet: the API must first send pair ids (W1 phases 1–2).
+// It stays empty until the API sends pair ids (`la_line`), which it does only while its
+// `LA_LANH_DAILY_LA_LINE_MEMORY` setting is on. So while that is off nothing is kept or sent.
 import { currentSessionEpoch, sessionGeneration } from "../session/sessionIdentity";
 
 export const LA_LINE_MEMORY_KEY = "la-lanh-la-line-memory-v2";
@@ -32,6 +35,9 @@ const LOCK = "la-lanh-la-line-memory-v2";
 /** More issues than this are never kept; the issue seen longest ago is dropped first. */
 export const MAX_LA_LINE_ISSUES = 64;
 export const AUTHORED_PAIR = "authored";
+export const LA_LINE_MEMORY_HEADER = "X-La-Line-Memory";
+/** The API ignores a longer header whole (`MAX_LINE_MEMORY_BYTES`), so the oldest issues are left out. */
+export const MAX_HEADER_LENGTH = 2048;
 
 const ISSUE = "[a-z][a-z0-9]*(?:-[a-z0-9]+)*";
 const ISSUE_KEY = new RegExp(`^${ISSUE}$`);
@@ -119,6 +125,20 @@ const stillOwned = (owner: LaLineWriteOwner) =>
 export function lastLaLine(issue: string): LaLineEntry | null {
   if (!validIssue(issue)) return null;
   return read(epoch()).get(issue) ?? null;
+}
+
+/**
+ * What the API needs to pick the next line: `<issue>=<pair>` entries, or no header at all when
+ * nothing is remembered. Issue and pair ids only, all of them plain ASCII (checked by `read`).
+ */
+export function laLineMemoryHeader(): Record<string, string> {
+  let value = "";
+  for (const [issue, entry] of [...read(epoch())].reverse()) {
+    const next = `${value}${value ? "," : ""}${issue}=${entry.pair}`;
+    if (next.length > MAX_HEADER_LENGTH) break;
+    value = next;
+  }
+  return value ? { [LA_LINE_MEMORY_HEADER]: value } : {};
 }
 
 /**
