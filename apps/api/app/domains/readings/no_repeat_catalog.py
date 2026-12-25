@@ -13,9 +13,12 @@ bring a line back too soon. New copy goes in a new edition (see ``no_repeat``).
   "người kia muốn", which the Daily gate refuses as mind reading.
 * ``NO_REPEAT_SITUATIONS``: registry sentences that may make a topic part of a reader's six.
 * ``DAY_ACTION_CATALOG``: small actions of a day, not of a topic, by mood kind.
+* ``LENS_ISSUES``: the topics of each angle a reader can choose, by their arena in ``DAILY_ISSUES``.
 """
 
 from __future__ import annotations
+
+from app.domains.readings.models import BackgroundLens
 
 NO_REPEAT_EDITION = 1
 # Every issue has this many takeaways, meaning slots and companion lines in the edition.
@@ -71,6 +74,65 @@ COMPANION_PAIRS: dict[str, tuple[int, ...]] = {
     "repair-reply": (1, 2, 3, 4),
     "specific-feedback": (1, 2, 3, 4),
     "name-the-need": (1, 2, 3, 4),
+}
+LENS_ISSUES: dict[BackgroundLens, tuple[str, ...]] = {
+    BackgroundLens.RELATIONSHIPS: (
+        "missing-context",
+        "changed-plan",
+        "automatic-caretaking",
+        "group-pressure",
+        "avoid-small-conflict",
+        "defend-old-choice",
+        "capacity-before-agreement",
+        "quick-reply",
+        "repair-reply",
+        "specific-feedback",
+        "name-the-need",
+    ),
+    BackgroundLens.COMMUNICATION: (
+        "missing-context",
+        "changed-plan",
+        "perfect-before-start",
+        "group-pressure",
+        "avoid-small-conflict",
+        "defend-old-choice",
+        "capacity-before-agreement",
+        "quick-reply",
+        "repair-reply",
+        "specific-feedback",
+        "name-the-need",
+    ),
+    BackgroundLens.WORK: (
+        "missing-context",
+        "too-many-open-loops",
+        "changed-plan",
+        "comparison-loop",
+        "decision-fatigue",
+        "perfect-before-start",
+        "group-pressure",
+        "avoid-small-conflict",
+        "defend-old-choice",
+        "capacity-before-agreement",
+        "quick-reply",
+        "repair-reply",
+        "specific-feedback",
+    ),
+    BackgroundLens.ENERGY: (
+        "too-many-open-loops",
+        "comparison-loop",
+        "automatic-caretaking",
+        "decision-fatigue",
+        "capacity-before-agreement",
+        "name-the-need",
+    ),
+    BackgroundLens.SELF_CARE: (
+        "too-many-open-loops",
+        "comparison-loop",
+        "automatic-caretaking",
+        "decision-fatigue",
+        "capacity-before-agreement",
+        "name-the-need",
+    ),
 }
 NO_REPEAT_SITUATIONS: tuple[str, ...] = (
     "situation.pair.chiron-sun.tense",

@@ -1515,7 +1515,7 @@ def apply_daily_psychology(
     issues = {issue.key: issue for issue in DAILY_ISSUES}
     occurrence: int | None = None
     wheel = (
-        wheel_day(plan.daily_variety)
+        wheel_day(plan.daily_variety, plan.background_lens)
         if plan.daily_variety is not None
         and wheel_applies(plan.daily_variety, plan.background_lens)
         else None
@@ -1608,6 +1608,7 @@ def apply_daily_psychology(
             tuple(served_headline(text) for text in issue.headlines),
             issue.scenes,
             actions,
+            own_actions=arena is SemanticArena.RELATIONSHIPS and bool(issue.relationship_advice),
         )
         scene_key = f"psychology:{issue.key}:nr{NO_REPEAT_EDITION}-card-{card:02d}"
         action_key = f"psychology:{issue.key}:{wheel_action_code(wheel, card)}"

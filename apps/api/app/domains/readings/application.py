@@ -735,7 +735,7 @@ class ReadingApplicationService:
         if self._daily_variety_key is None:  # pragma: no cover - guarded by _rotation_applies
             raise RuntimeError("daily rotation needs a selection key")
         edition, edition_day = self._no_repeat_edition(local_date)
-        if edition is not None and background_lens in (None, BackgroundLens.AUTO):
+        if edition is not None and background_lens is not BackgroundLens.MONEY:
             return DailyVariety(
                 key_version=VARIETY_KEY_VERSION,
                 catalog_version=DAILY_PSYCHOLOGY_MATRIX_VERSION,
@@ -760,7 +760,7 @@ class ReadingApplicationService:
             ),
             topic_history=await self._topic_history(profile_id, chart, local_date, background_lens),
             sky_contacts=self._sky_contacts(chart, local_date),
-            # A lens keeps its own rotation, but its plan names the facts of today's wheel topic.
+            # The money angle keeps its own route, on the facts of today's wheel topics.
             no_repeat_edition=edition,
             no_repeat_day=edition_day,
         )

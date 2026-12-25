@@ -67,7 +67,7 @@ Kiểm ở mức câu trên cả thẻ, giữa các phần với nhau: trong 90 
   - Muốn về hẳn 0 thì cần thêm một câu mỗi chủ đề cho câu mở đầu, câu chốt và Lời của Lá, khoảng 45 câu. Chưa viết.
 - **Giữ nguyên ngày bật:** thứ tự câu đếm từ ngày đó. Đổi ngày là bắt đầu vòng mới, câu có thể quay lại sớm.
 - **Khi sửa hồ sơ:** người đọc sửa ngày hay giờ sinh thì bắt đầu một vòng mới.
-- **Chưa phủ:** các góc nhìn người đọc tự chọn, biến thể theo chip, lời chào, lời đáp tâm trạng.
+- **Góc nhìn, lời đáp tâm trạng, biến thể theo chip, lời chào:** mục 8.
 - **Dữ liệu:** không thu, không lưu, không ghi nhật ký thêm.
 
 ## 6. Đề xuất, chưa đổi trong PR này
@@ -81,3 +81,23 @@ Kiểm ở mức câu trên cả thẻ, giữa các phần với nhau: trong 90 
 - Rút duyệt một câu: cả bộ tự dừng cho note mới; note đã lưu có câu đó lùi về câu gốc của chủ đề.
 - Lùi bản API: kế hoạch của note làm khi đã bật mang khóa `no_repeat_edition` và `no_repeat_day`; bản API cũ hơn PR này từ chối khóa lạ (`extra="forbid"`). Vì vậy phát hành mã với công tắc tắt trước, và chỉ bật khi bản lùi gần nhất cũng đã có mã này.
 - Gỡ hẳn: chỉ revert PR khi chưa từng bật. Không có migration.
+
+## 8. Những phần ngoài thẻ Daily chính (PR riêng, xếp trên PR của bộ này)
+
+Mô phỏng 30 ngày, 300 người giả cho mỗi góc, người đọc mở đúng một góc mỗi ngày. "Trước" là khi bộ đã bật nhưng góc nhìn chưa đi theo wheel.
+
+| Góc | Tiêu đề, trước | Lời của Lá, trước | Mọi phần, sau |
+|---|---|---|---|
+| Quan hệ | 59,9% | 86,3% | **0** |
+| Giao tiếp | 50,3% | 85,9% | **0** |
+| Công việc | 51,3% | 85,7% | **0** |
+| Năng lượng, Chăm mình | 57,9% | 92,4% | **0** |
+
+- **Cách làm:** cùng một wheel, thêm số thứ tự của góc. Mỗi góc xoay sáu chủ đề của riêng góc đó và đi qua năm câu của một chủ đề theo lượt khác với Daily. Không thêm công tắc, không thêm chữ. Daily chính không đổi chữ nào (so từng dòng với bản trước, 300 người × 30 ngày).
+- **Quan hệ** vẫn chỉ dùng việc nhỏ viết riêng cho hai người, không dùng bộ ba tiêu đề, cảnh, việc có sẵn.
+- **Dữ kiện:** kế hoạch của mọi góc mang chung các vị trí mà chủ đề trong ngày của bất kỳ góc nào cần. Vì vậy danh sách dữ kiện trong kế hoạch dài hơn trước; thẻ vẫn chỉ nêu dữ kiện của chủ đề đang đọc.
+- **Đọc cả Daily lẫn một góc mỗi ngày:** tiêu đề và việc nhỏ gần như không lặp (trung bình không quá 0,5 ngày mỗi người trong 30 ngày). Câu giải thích và Lời của Lá còn lặp trung bình 6 đến 15 ngày mỗi người, tùy góc, vì hai bên trùng chủ đề mà mỗi chủ đề chỉ có năm câu. Muốn hết thì mỗi chủ đề cần mười câu mở đầu, mười câu chốt, mười cặp Lời của Lá: thêm 75 câu mở đầu, 75 câu chốt và 75 cặp. Chưa viết.
+- **Lời đáp tâm trạng:** mỗi tâm trạng có một câu. Người chọn tâm trạng mỗi ngày gặp câu cũ khoảng 26 trên 30 ngày. Cách nhỏ nhất: giữ Lời của Lá hôm nay (US-04 AC15), sau cờ web tắt. Cách khác là viết 30 câu cho mỗi tâm trạng và mỗi giọng, 300 câu; chưa chọn.
+- **Biến thể theo chip (đang tắt, chưa sửa):** mỗi hoàn cảnh chỉ có một hoặc hai bộ cho vài chủ đề. Nếu bật trên wheel, người đang tìm việc gặp lại cùng một thẻ trung bình 4,2 ngày trong 30 ngày, vừa học vừa làm 3,3, đang kẹt tiền 2,0, bị gia đình thúc 1,0. Trước khi bật chip cần đổi để mỗi bộ chỉ ra một lần trong năm lần gặp chủ đề, các lần khác dùng thẻ thường.
+- **Lời chào:** chỉ hiện khi note không có Lời của Lá. Trong 90.000 note mô phỏng không có note nào như vậy, nên không sửa.
+- **Góc Tiền:** đường riêng, chưa đo.

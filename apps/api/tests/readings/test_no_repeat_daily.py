@@ -25,6 +25,7 @@ from app.domains.content_rewrite.gates import _companion_failures
 from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_psychology import DAILY_ISSUES
 from app.domains.readings.models import (
+    BackgroundLens,
     DailyVariety,
     ReadingContentProjection,
     ReadingPurpose,
@@ -33,17 +34,20 @@ from app.domains.readings.no_repeat import (
     NO_REPEAT_TOPICS,
     NO_REPEAT_WINDOW_DAYS,
     WHEEL_SUN_ISSUES,
+    WHEEL_VIEWS,
     WheelDay,
 )
 from app.domains.readings.no_repeat_catalog import (
     COMPANION_PAIRS,
     DAY_ACTION_CATALOG,
+    LENS_ISSUES,
     NO_REPEAT_BUNDLES,
     NO_REPEAT_EDITION,
     NO_REPEAT_TAKEAWAYS,
     SLOTS_PER_ISSUE,
 )
 from app.domains.readings.no_repeat_edition import edition_copy_ids, edition_gaps, edition_ready
+from app.domains.readings.planner import ReadingPlanner
 from app.domains.readings.voice import ReadingVoice
 from tests.readings.test_application import MemoryReadingRepository
 from tests.readings.test_daily_card_90_days import _readers
@@ -103,6 +107,7 @@ async def _project(
     snapshot: Any,
     offset: int,
     voice: ReadingVoice = ReadingVoice.DIRECT,
+    lens: BackgroundLens | None = None,
 ) -> ReadingContentProjection:
     projection = await service.project(
         guest_id=GUEST,
@@ -110,6 +115,7 @@ async def _project(
         purpose=ReadingPurpose.DAILY_NOTE,
         requested_at=datetime.combine(FIRST_DAY + timedelta(days=offset), time(5), UTC),
         voice=voice,
+        background_lens=lens,
     )
     return projection.active
 
@@ -231,6 +237,13 @@ async def test_days_away_change_nothing(edition_approved: None) -> None:
         assert card_of(await _project(seldom, owner, snapshot, day)) == every_day[day]
 
 
+def _issue_of(repository: MemoryReadingRepository, active: ReadingContentProjection) -> str:
+    revision = next(r for key, r in repository.revisions.items() if key[2] == active.revision_id)
+    candidate = revision.evaluation.publishable_candidate
+    assert candidate is not None and candidate.semantic_blueprint is not None
+    return candidate.semantic_blueprint.scene_key.split(":")[1]
+
+
 @pytest.mark.parametrize(("kind", "count"), READERS)
 async def test_six_topics_take_turns(kind: str, count: int, edition_approved: None) -> None:
     for owner, snapshot in _readers(kind, count):
@@ -239,16 +252,86 @@ async def test_six_topics_take_turns(kind: str, count: int, edition_approved: No
         issues = []
         for day in range(2 * NO_REPEAT_TOPICS):
             active = await _project(service, owner, snapshot, day)
-            revision = next(
-                r for key, r in repository.revisions.items() if key[2] == active.revision_id
-            )
-            candidate = revision.evaluation.publishable_candidate
-            assert candidate is not None and candidate.semantic_blueprint is not None
-            issues.append(candidate.semantic_blueprint.scene_key.split(":")[1])
+            issues.append(_issue_of(repository, active))
         for start in range(NO_REPEAT_TOPICS):
             week = issues[start : start + NO_REPEAT_TOPICS - 1]
             assert all(a != b for a, b in pairwise(week)), (kind, issues)
         assert len(set(issues)) == NO_REPEAT_TOPICS, (kind, issues)
+
+
+# ---------------------------------------------------------------------- the angles a reader picks
+
+
+@pytest.mark.parametrize("lens", list(LENS_ISSUES))
+@pytest.mark.parametrize(
+    ("kind", "reader"), [("exact", 0), ("approximate", 1), ("date-only", 0), ("date-only", 12)]
+)
+async def test_an_angle_repeats_nothing_within_30_days_and_stays_in_its_topics(
+    kind: str, reader: int, lens: BackgroundLens, edition_approved: None
+) -> None:
+    owner, snapshot = _readers(kind, reader + 1)[reader]
+    repository = MemoryReadingRepository()
+    service = _service(repository)
+    served = []
+    issues = set()
+    for day in range(DAYS):
+        active = await _project(service, owner, snapshot, day, lens=lens)
+        served.append(card_of(active))
+        issues.add(_issue_of(repository, active))
+    assert repeats(served) == []
+    assert len(issues) == NO_REPEAT_TOPICS
+    assert issues <= set(LENS_ISSUES[lens])
+
+
+def test_every_angle_has_its_own_topics() -> None:
+    arenas = {issue.key: {arena.value for arena in issue.arenas} for issue in DAILY_ISSUES}
+    for lens, issues in LENS_ISSUES.items():
+        assert len(issues) >= NO_REPEAT_TOPICS, lens
+        assert set(issues) == {key for key, found in arenas.items() if lens.value in found}, lens
+
+
+@pytest.mark.parametrize("kind", ["exact", "approximate"])
+def test_an_angle_never_changes_the_facts_of_the_day(kind: str, edition_approved: None) -> None:
+    """US-03 AC22: another angle may change the scene, never the facts under it."""
+
+    _, snapshot = _readers(kind, 1)[0]
+    planner = ReadingPlanner()
+    for day in range(NO_REPEAT_TOPICS):
+        plans = [
+            planner.plan(
+                snapshot.result,
+                purpose=ReadingPurpose.DAILY_NOTE,
+                editorial_seed=str(day),
+                daily_variety=DailyVariety(
+                    key_version=1,
+                    catalog_version="c",
+                    seed="ab" * 16,
+                    day_index=day,
+                    no_repeat_edition=NO_REPEAT_EDITION,
+                    no_repeat_day=0,
+                ),
+                background_lens=lens,
+            )
+            for lens in (None, *WHEEL_VIEWS)
+        ]
+        facts = {tuple(sorted(factor.id for factor in plan.factors)) for plan in plans}
+        assert len(facts) == 1, day
+
+
+def test_every_view_ends_on_the_familiar_line() -> None:
+    """Lines 0..4 of a topic, 4 known from the ordinary Daily: each view reads the other four in
+    its own turn, and 4 on the fifth visit."""
+
+    turns = set()
+    for view in range(len(WHEEL_VIEWS)):
+        turn = tuple(
+            WheelDay("seed", visit, 0, visit * NO_REPEAT_TOPICS, view).slot("part", late={4: 1})
+            for visit in range(SLOTS_PER_ISSUE)
+        )
+        assert sorted(turn) == list(range(SLOTS_PER_ISSUE))
+        assert turn[-1] == 4
+        turns.add(turn)
+    assert len(turns) == SLOTS_PER_ISSUE - 1
 
 
 # ------------------------------------------------------------------------------- off by default

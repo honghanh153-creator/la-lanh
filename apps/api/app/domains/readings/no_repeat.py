@@ -18,6 +18,11 @@ every one of them is approved, and the caller then keeps the ordinary rotation, 
 edition never shows. A frozen note whose line is withdrawn later falls back to the authored text
 and never raises for it.
 
+A reader who chooses an angle (Quan hệ, Công việc…) gets a wheel of six topics of that angle, by the
+same rules. The views share the lines of a topic: each walks them from its own place, so the same
+line stands in two views on different days, and only the last one, known from the ordinary Daily,
+stands last in all of them.
+
 A topic is personal only when a situation of the chart supports it. When a chart supports fewer than
 six (a birth date on the edge of two signs), the missing positions are general topics: they carry no
 sentence about the reader, only the general takeaway.
@@ -26,7 +31,7 @@ sentence about the reader, only the general takeaway.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 
 from app.domains.content.copy_approval import (
@@ -58,6 +63,7 @@ from app.domains.readings.models import (
 )
 from app.domains.readings.no_repeat_catalog import (
     COMPANION_PAIRS,
+    LENS_ISSUES,
     NO_REPEAT_BUNDLES,
     NO_REPEAT_EDITION,
     NO_REPEAT_SITUATIONS,
@@ -72,7 +78,9 @@ AUTHORED_CARDS = 6
 MEANING_PREFIX = "meaning.daily."
 WHEEL_SITUATION_PREFIX = "situation.wheel."
 # What the walk means; part of the Daily content fingerprint once the edition is approved.
-NO_REPEAT_RULE = "wheel-6-topics-by-appearance-v2:familiar-lines-last"
+NO_REPEAT_RULE = "wheel-6-topics-by-appearance-v3:familiar-lines-last;lens-views"
+# The Daily itself, then every angle; the place in this list is the view number.
+WHEEL_VIEWS = (BackgroundLens.AUTO, *LENS_ISSUES)
 # In every list of lines, place 0 is the one written in code.
 _CODE_LINE_LAST = {0: 1}
 
@@ -106,6 +114,8 @@ class WheelDay:
     position: int
     # The calendar day (``day_index``) on which the edition began.
     first_day: int
+    # Place in ``WHEEL_VIEWS``.
+    view: int = 0
 
     def slot(
         self, axis: str, size: int = SLOTS_PER_ISSUE, late: Mapping[int, int] = _CODE_LINE_LAST
@@ -116,7 +126,14 @@ class WheelDay:
         who read them just before the edition began meets them again as late as possible."""
 
         order = cycle_order(self.seed, f"no-repeat-{NO_REPEAT_EDITION}:{axis}", 0, size)
-        return sorted(order, key=lambda value: late.get(value, 0))[self.appearance % size]
+        lines = sorted(order, key=lambda value: late.get(value, 0))
+        if size > SLOTS_PER_ISSUE:
+            # Every angle starts past the five lines of the Daily itself, where there are enough.
+            blocks = max(1, size // SLOTS_PER_ISSUE - 1)
+            shift = SLOTS_PER_ISSUE * (1 + (self.view - 1) % blocks) if self.view else 0
+            return lines[(self.appearance + shift) % size]
+        place = self.appearance % size
+        return lines[place if place == size - 1 else (place + self.view) % (size - 1)]
 
     def bundles_before(self, issue_key: str) -> dict[int, int]:
         """The approved cards the ordinary Daily could show for a topic in the window before the
@@ -146,21 +163,26 @@ class WheelTopic:
 
 
 def wheel_applies(variety: DailyVariety | None, background_lens: BackgroundLens | None) -> bool:
-    """Whether this Daily card is a wheel card. A lens the reader chose keeps its own rotation:
-    it must stay inside the lens, and no lens has six topics for every chart."""
+    """Whether this Daily card is a wheel card. The money angle keeps its own route."""
 
     return (
         variety is not None
         and variety.no_repeat_edition == NO_REPEAT_EDITION
-        and background_lens is None
+        and (background_lens or BackgroundLens.AUTO) in WHEEL_VIEWS
     )
 
 
-def wheel_day(variety: DailyVariety) -> WheelDay:
+def wheel_day(variety: DailyVariety, background_lens: BackgroundLens | None = None) -> WheelDay:
     if variety.no_repeat_day is None:
         raise ValueError("the wheel needs the day of its edition")
     appearance, position = divmod(variety.no_repeat_day, NO_REPEAT_TOPICS)
-    return WheelDay(variety.seed, appearance, position, variety.day_index - variety.no_repeat_day)
+    return WheelDay(
+        variety.seed,
+        appearance,
+        position,
+        variety.day_index - variety.no_repeat_day,
+        WHEEL_VIEWS.index(background_lens or BackgroundLens.AUTO),
+    )
 
 
 def _sun_signs(plan: ReadingPlan) -> tuple[str, ...]:
@@ -250,20 +272,39 @@ def _general_topics(plan: ReadingPlan) -> Iterator[str]:
     yield from ISSUE_THEMES
 
 
+def _six_topics(
+    supported: Mapping[str, SupportedSituation | None], general: Iterable[str]
+) -> dict[str, SupportedSituation | None]:
+    chosen = dict(list(supported.items())[:NO_REPEAT_TOPICS])
+    for issue_key in general:
+        if len(chosen) == NO_REPEAT_TOPICS:
+            break
+        chosen.setdefault(issue_key, None)
+    return chosen
+
+
 def wheel_topics(plan: ReadingPlan) -> tuple[WheelTopic, ...]:
-    """The reader's six topics in their fixed order. ``plan`` holds every factor of the chart that
-    may support a topic (a day's own selection of factors would change the six)."""
+    """The reader's six topics in their fixed order, all of the angle they chose if they chose one:
+    its topics the chart supports first, then its general topics, and in both, first those that are
+    not among the six of the Daily itself, so that a reader of both meets fewer lines twice.
+    ``plan`` holds every factor of the chart that may support a topic (a day's own selection of
+    factors would change the six)."""
 
     if plan.daily_variety is None:
         raise ValueError("the wheel needs a rotation seed")
     best: dict[str, SupportedSituation | None] = {}
     for item in wheel_situations(plan):
         best.setdefault(item.issue_key, item)
-    chosen = dict(list(best.items())[:NO_REPEAT_TOPICS])
-    for issue_key in _general_topics(plan):
-        if len(chosen) == NO_REPEAT_TOPICS:
-            break
-        chosen.setdefault(issue_key, None)
+    chosen = _six_topics(best, _general_topics(plan))
+    if plan.background_lens in LENS_ISSUES:
+        in_view = LENS_ISSUES[plan.background_lens]
+        daily = frozenset(chosen)
+        chosen = _six_topics(
+            {key: best[key] for key in sorted(best, key=daily.__contains__) if key in in_view},
+            sorted(
+                (key for key in _general_topics(plan) if key in in_view), key=daily.__contains__
+            ),
+        )
     order = rotation_order(plan.daily_variety.seed, tuple(chosen))
     first_general = next((key for key in order if chosen[key] is None), None)
     return tuple(WheelTopic(key, chosen[key], key == first_general) for key in order)
@@ -272,7 +313,7 @@ def wheel_topics(plan: ReadingPlan) -> tuple[WheelTopic, ...]:
 def wheel_topic(plan: ReadingPlan) -> WheelTopic:
     if plan.daily_variety is None:
         raise ValueError("the wheel needs a rotation seed")
-    return wheel_topics(plan)[wheel_day(plan.daily_variety).position]
+    return wheel_topics(plan)[wheel_day(plan.daily_variety, plan.background_lens).position]
 
 
 def wheel_takeaway(day: WheelDay, issue_key: str, code_takeaway: str) -> str:
@@ -299,11 +340,14 @@ def wheel_card(
     headlines: tuple[str, ...],
     scenes: tuple[str, ...],
     actions: tuple[str, ...],
+    *,
+    own_actions: bool = False,
 ) -> tuple[str, str, str, int]:
     """Title, scene, action and card number. The first ``AUTHORED_CARDS`` numbers combine lines in
-    code, each line in one card only; the others are approved bundles, served whole."""
+    code, each line in one card only; the others are approved bundles, served whole. With
+    ``own_actions`` (written for the other person, Quan hệ) there are no bundles, as before."""
 
-    numbers = NO_REPEAT_BUNDLES[issue_key]
+    numbers = () if own_actions else NO_REPEAT_BUNDLES[issue_key]
     seen = day.bundles_before(issue_key)
     late = {
         AUTHORED_CARDS + place: seen[number]

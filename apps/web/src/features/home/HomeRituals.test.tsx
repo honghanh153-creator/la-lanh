@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 
-import { listSavedNotes, type SavedNote } from "../../shared/api/client";
+import { listSavedNotes, type MoodValue, type SavedNote } from "../../shared/api/client";
 import { ThemeContext } from "../../shared/theme/themeContext";
+import { LA_MOOD_REACTIONS } from "../../shared/ui/la/laVoice";
 import { NightNudge, WeekRecap } from "./HomeRituals";
 
 vi.mock("../../shared/api/client", async (importOriginal) => ({
@@ -78,6 +79,23 @@ describe("homeCompanionLine", () => {
     expect(homeCompanionLine({ now: morning, companion: "Hỏi lại một câu thôi, đỡ hơn đoán cả buổi." }).text)
       .toBe("Hỏi lại một câu thôi, đỡ hơn đoán cả buổi.");
     expect(homeCompanionLine({ now: morning, companion: "  " }).text).toContain("buổi sáng");
+  });
+
+  it("keeps the card's line after a mood check-in only while the switch is on (US-04 AC15)", async () => {
+    const { homeCompanionLine } = await import("./companionLine");
+    const line = "Hỏi lại một câu thôi, đỡ hơn đoán cả buổi.";
+    const strained = "Mệt thì nói là hôm nay bạn chỉ giúp được một phần.";
+    const say = (companion: string | null, mood: MoodValue, keepDayLine?: boolean) =>
+      homeCompanionLine({ companion, mood, keepDayLine }).text;
+
+    expect(say(line, "Chill")).toBe(LA_MOOD_REACTIONS.Chill);
+    for (const mood of ["Rực", "Chill", "Đuối", "Căng", "Lạc trôi"] as const) expect(say(line, mood, true)).toBe(line);
+    // A line about being tired never stands next to "Rực" or "Chill", and no fixed answer returns.
+    expect(say(strained, "Rực", true)).toBeNull();
+    expect(say(strained, "Chill", true)).toBeNull();
+    expect(say(strained, "Đuối", true)).toBe(strained);
+    // A legacy note has no line of its own: Lá still answers the mood.
+    expect(say(null, "Chill", true)).toBe(LA_MOOD_REACTIONS.Chill);
   });
 });
 

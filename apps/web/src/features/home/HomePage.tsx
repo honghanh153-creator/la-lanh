@@ -70,6 +70,7 @@ import { useVibe } from "../../shared/vibe/useVibe";
 import { tapFeedback } from "../../shared/ui/la/haptics";
 import { NightSky } from "../../shared/ui/NightSky";
 import { homeCompanionLine, type HomeCompanionState } from "./companionLine";
+import { MOOD_KEEPS_DAY_LINE } from "./moodReplyFlag";
 import { NightNudgeNotice, WeekRecapNotice } from "./HomeRituals";
 import { useNightNudge, useWeekRecap } from "./homeRitualState";
 import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
@@ -434,7 +435,8 @@ export function HomePage() {
       settlePendingMoodPick(queryClient, payload.daily_note_id, intent);
       // An older pick answering late must not replace the message of a newer one.
       if (intent.savedAt < latestMoodAt.current) return;
-      setMessage(laMoodReaction(payload.mood, vibe));
+      // The mood button already names the saved mood; the fixed answer would repeat within days.
+      setMessage(MOOD_KEEPS_DAY_LINE ? null : laMoodReaction(payload.mood, vibe));
     },
     onError: (_error, { mood: value, intent }, context) => {
       // The pick keeps waiting and stays on screen, with its action; it is sent again later.

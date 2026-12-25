@@ -144,7 +144,7 @@ def daily_companion_line(
         and wheel_applies(variety, background_lens)
     ):
         issue_key = mechanism_key.removeprefix("psychology:")
-        number = wheel_companion_pair(wheel_day(variety), issue_key)
+        number = wheel_companion_pair(wheel_day(variety, background_lens), issue_key)
         if number is None:
             return None
         direct, roast = (

@@ -42,7 +42,7 @@ from app.domains.readings.models import (
     ReadingPurpose,
     _normalized_vietnamese_word_count,
 )
-from app.domains.readings.no_repeat import WheelTopic, wheel_applies, wheel_topic
+from app.domains.readings.no_repeat import WHEEL_VIEWS, WheelTopic, wheel_applies, wheel_topic
 
 PLANNER_RULES_VERSION = "factor-planner-v2"
 # Daily notes whose situation and transit are chosen together before persistence.
@@ -326,12 +326,13 @@ class ReadingPlanner:
         """
 
         mode = PlanMode.FULL_SYNTHESIS if hero_refs else PlanMode.LIMITED
-        topic: WheelTopic | None = None
+        topics: dict[BackgroundLens, WheelTopic] = {}
         if daily_variety is not None and daily_variety.no_repeat_edition is not None:
-            # Every lens carries the same facts (US-03 AC22), so the factors the day's topic rests
-            # on join the plan for a lens too, though a lens chooses its own situation.
-            topic = self._wheel_topic(chart, candidates, daily_variety)
-            natal = self._with_support(natal, candidates, topic)
+            # Every lens carries the same facts (US-03 AC22), so the factors that the day's topic
+            # of any lens rests on join the plan of all of them.
+            for view in WHEEL_VIEWS:
+                topics[view] = self._wheel_topic(chart, candidates, daily_variety, view)
+                natal = self._with_support(natal, candidates, topics[view])
 
         def build(
             factors: list[DerivedFactor],
@@ -366,6 +367,7 @@ class ReadingPlanner:
                 chart, transits, ReadingPurpose.DAILY_NOTE, candidates
             )
         )
+        topic = topics.get(background_lens or BackgroundLens.AUTO)
         if topic is not None and wheel_applies(daily_variety, background_lens):
             earlier = frozenset(
                 transit_contact_key(factor)
@@ -392,6 +394,7 @@ class ReadingPlanner:
         chart: NatalChart,
         candidates: tuple[DerivedFactor, ...],
         daily_variety: DailyVariety,
+        view: BackgroundLens,
     ) -> WheelTopic:
         """Today's topic of a no-repeat Daily, from every factor of the chart: the six topics must
         not depend on the factors a day happens to select. This wide plan is never stored."""
@@ -402,7 +405,7 @@ class ReadingPlanner:
             "precision": chart.time_precision,
             "purpose": ReadingPurpose.DAILY_NOTE,
             "tradition": chart.config.tradition,
-            "background_lens": None,
+            "background_lens": view,
             "daily_variety": daily_variety,
         }
         return wheel_topic(ReadingPlan.model_construct(**wide))

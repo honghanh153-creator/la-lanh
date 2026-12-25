@@ -191,11 +191,16 @@ cho phép.
 - **AC21 — Không cần nhớ gì.** Câu của một ngày tính từ lá số và ngày. Nghỉ mấy ngày không làm câu lặp lại sớm
   hơn. Không đọc lịch sử, không lưu thêm (giữ AC05).
 - **AC22 — Đủ mới bật.** Thiếu một câu đã duyệt thì cả bộ không chạy, người đọc nhận đúng note như khi cờ tắt.
-- Chưa phủ: các góc nhìn (Quan hệ, Công việc, Tiền...), bản biến thể theo chip (AC15), lời chào và lời đáp tâm trạng.
+- **AC23 — Góc nhìn tự chọn cũng không lặp.** Given bộ đã bật và người đọc xem mãi một góc (Quan hệ, Giao tiếp, Công
+  việc, Năng lượng, Chăm mình), Then AC19 đúng cho góc đó. Mọi chủ đề thuộc góc đã chọn, chủ đề lá số có đứng trước,
+  và ưu tiên chủ đề mà Daily không xoay tới. Dữ kiện lá số giống nhau ở mọi góc (US-03 AC22). Người đọc cả Daily
+  lẫn một góc vẫn có thể gặp lại câu giải thích và Lời của Lá: hai bên dùng chung kho năm câu mỗi chủ đề.
+- Chưa phủ: góc Tiền (đường riêng), bản biến thể theo chip (AC15, đang tắt; điều kiện bật ở tài liệu thiết kế).
+  Lời đáp tâm trạng: US-04 AC15.
 
 ## Definition of Done
 
-- AC01–AC14 có test và audit; AC15–AC22 có test, canary và số đo người giả, dựng sau cờ tắt. Manifest, allowlist và lịch qua CI.
+- AC01–AC14 có test và audit; AC15–AC23 có test, canary và số đo người giả, dựng sau cờ tắt. Manifest, allowlist và lịch qua CI.
 - Owner đọc 14 ngày mẫu cho 2 tình huống thí điểm trước khi mở rộng.
 - Owner duyệt giá trị ô và mẫu ghép (gồm Cà khịa).
 - Cập nhật content standard, baseline, data map (với F), runbook.
