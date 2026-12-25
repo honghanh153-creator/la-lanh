@@ -40,6 +40,7 @@ class SavedNoteService:
                     "clear_action": None,
                     "alone_action": None,
                     "common_line": None,
+                    "situation_variants": None,
                     "quiet_day": None,
                 }
             )
