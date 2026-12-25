@@ -7,6 +7,7 @@ pending lines approved in memory only, synthetic people only.
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from collections.abc import Iterator
 
@@ -49,7 +50,15 @@ from app.domains.readings.takeaway_variants import approved_takeaways
 from app.domains.readings.voice import ReadingVoice
 from tests.readings.test_application import MemoryReadingRepository
 from tests.readings.test_daily_card_90_days import _readers
-from tests.readings.test_no_repeat_daily import _project, _registry, _service, card_of, repeats
+from tests.readings.test_daily_thesis_roles import _gives_command
+from tests.readings.test_no_repeat_daily import (
+    HELD_COPY,
+    _project,
+    _registry,
+    _service,
+    card_of,
+    repeats,
+)
 
 READERS = [("exact", 0), ("approximate", 1), ("date-only", 0), ("date-only", 12)]
 
@@ -168,7 +177,7 @@ def test_the_shelf_is_part_of_the_fingerprint_only_once_ready(
         _without(monkeypatch, *missing)
         seen.append(daily_content_fingerprint())
     assert seen[0] == seen[1] != seen[2]
-    assert not [i for i in approved_takeaways() if i.endswith((".08", ".09", ".10"))]
+    assert not [i for i in approved_takeaways() if i.endswith((".08", ".09", ".10", ".11", ".12"))]
 
 
 def test_every_topic_has_five_of_every_part() -> None:
@@ -205,6 +214,17 @@ def test_no_line_is_on_both_shelves_or_written_twice() -> None:
     assert len(ids) == len(set(ids))
     assert [i for i in ids if i not in registry] == []
     assert [t for t, n in Counter(registry[i].text for i in ids).items() if n > 1] == []
+
+
+def test_the_shelf_waits_for_no_line_that_cannot_be_approved() -> None:
+    """Same rule as edition 1: one held line would keep the shelf off for good."""
+
+    registry = copy_approval.load_registry()
+    held = json.loads(HELD_COPY.read_text(encoding="utf-8"))["held"]
+    lines = [*second_shelf_copy_ids(), *(i for day in SECOND_DAY_ACTIONS.values() for i, _ in day)]
+    assert [i for i in lines if i in held] == []
+    ends = [i for i in second_shelf_copy_ids() if i.startswith("takeaway.")]
+    assert [i for i in ends if _gives_command(registry[i].text)] == []
 
 
 def test_the_small_actions_are_short_and_reach_nobody() -> None:

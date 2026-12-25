@@ -57,7 +57,8 @@ Kiểm ở mức câu trên cả thẻ, giữa các phần với nhau: trong 90 
 
 ## 5. Hệ quả
 
-- **Chữ:** bộ này cần 349 câu, 266 câu chưa duyệt. 126 câu đã nằm chờ sẵn trong kho, 140 câu viết mới ở PR này: 60 câu mở đầu giải thích (4 cho mỗi chủ đề), 24 câu cho cung Mặt Trời, 54 việc nhẹ theo ngày, 1 cặp Lời của Lá (cặp này nay đã vào nhánh chung qua #1397). Tất cả `pending`; đến cuối chiều 25.12 còn 205 câu chưa duyệt; Codex duyệt theo lô như mọi câu khác. Không câu nào thuộc nhóm đồng ý, khủng hoảng hay an toàn. Lô duyệt nay lấy các nhóm này trước.
+- **Chữ:** bộ này cần 349 câu, 266 câu chưa duyệt. 126 câu đã nằm chờ sẵn trong kho, 140 câu viết mới ở PR này: 60 câu mở đầu giải thích (4 cho mỗi chủ đề), 24 câu cho cung Mặt Trời, 54 việc nhẹ theo ngày, 1 cặp Lời của Lá (cặp này nay đã vào nhánh chung qua #1397). Tất cả `pending`; sau khi nhận lô duyệt #1395 (tối 25.12) còn 260 câu chưa duyệt; Codex duyệt theo lô như mọi câu khác. Không câu nào thuộc nhóm đồng ý, khủng hoảng hay an toàn. Lô duyệt nay lấy các nhóm này trước.
+- **Câu bị giữ lại:** #1395 giữ 16 câu không cho lô duyệt, vì bảo người đọc phải làm gì hoặc làm hỏng bộ kiểm câu chữ (`scripts/copy-batch-held.json`). Bốn câu trong số đó và ba câu cùng kiểu từng nằm trong bộ này; còn một câu bị giữ là công tắc không bao giờ có hiệu lực. Bộ đã đổi sang sáu câu khác có sẵn trong kho và viết lại một câu Cà khịa (`takeaway.roast.defend-old-choice.07`, vẫn `pending`). `test_the_edition_waits_for_no_line_that_cannot_be_approved` chặn chuyện này quay lại.
 - **Sau 30 ngày:** câu quay lại từ ngày 31. Muốn 60 ngày thì mỗi chủ đề cần mười câu mỗi phần, 90 ngày cần mười lăm. Tiêu đề, cảnh và việc nhỏ đã có ít nhất mười bộ được duyệt cho mỗi chủ đề; giải thích và Lời của Lá là phần phải viết thêm.
 - **Chủ đề vẫn quay lại** sau sáu ngày với chữ khác. AC03 (cả thẻ không lặp 90 ngày) xem ở bảng trên.
 - **Lúc mới bật:** người đã đọc Daily cũ thuộc sẵn câu viết trong mã của từng chủ đề. Cách mới để câu đó ra sau cùng, ở lần gặp thứ năm của chủ đề, nên bốn tuần đầu gần như toàn câu mới. Mô phỏng 1.000 người đọc 30 ngày bản `main` rồi chuyển sang cách mới:
@@ -107,8 +108,9 @@ Mô phỏng 30 ngày, 300 người giả cho mỗi góc, người đọc mở đ
 Hai bên trùng chủ đề mà mỗi chủ đề chỉ có năm câu, nên câu giải thích và Lời của Lá quay lại 6 đến 15 ngày trong 30 ngày. Xếp lại lịch chủ đề không đủ: mỗi góc chỉ có từ 6 tới 13 chủ đề, gần như luôn trùng một phần với Daily. Vì vậy cần thêm câu.
 
 - **Kệ thứ hai:** chủ đề của góc mà Daily cũng xoay tới thì lấy câu ở kệ riêng (`no_repeat_second_catalog.py`). Chủ đề chỉ góc đó có vẫn dùng kệ thứ nhất, giữ câu riêng theo lá số.
-- **Câu có sẵn dùng trước:** mỗi chủ đề lấy hai câu chốt của #1299 mà bộ thứ nhất chưa dùng, sáu cặp Lời của Lá của #1397, và mười thẻ có sẵn cho chủ đề "Nói lại một câu" (chủ đề duy nhất mà Daily không có thẻ).
-- **Câu mới, trạng thái `pending`:** 75 câu mở đầu, 90 câu chốt (45 mỗi giọng), 138 câu Lời của Lá (69 cặp), 24 việc nhỏ: 327 dòng mới trong kho. Cộng 12 câu của #1397 và 60 câu chốt của #1299 còn chờ duyệt, kệ này cần 399 câu được duyệt.
+- **Câu có sẵn dùng trước:** mỗi chủ đề lấy một hoặc hai câu chốt của #1299 mà bộ thứ nhất chưa dùng và không bị giữ lại, sáu cặp Lời của Lá của #1397, và mười thẻ có sẵn cho chủ đề "Nói lại một câu" (chủ đề duy nhất mà Daily không có thẻ).
+- **Câu mới, trạng thái `pending`:** 75 câu mở đầu, 120 câu chốt (60 mỗi giọng), 138 câu Lời của Lá (69 cặp), 24 việc nhỏ: 357 dòng mới trong kho. Cộng 12 câu của #1397 và 30 câu chốt của #1299 còn chờ duyệt, kệ này cần 399 câu được duyệt.
+- **Câu bị giữ lại:** như bộ thứ nhất, kệ này không chờ câu nằm trong danh sách giữ (`scripts/copy-batch-held.json`) hay câu chốt bảo người đọc phải làm gì, vì một câu như vậy sẽ giữ cả kệ tắt mãi. Có kiểm thử chặn.
 - **Đủ mới dùng:** thiếu một câu thì góc đọc y như mục 8. Daily chính không đọc và không chờ kệ này. Hàng chờ duyệt xếp kệ này sau câu của bộ thứ nhất.
 - **Ghi vào kế hoạch của note:** `no_repeat_shelf = 2`. Note cũ không có trường này và giữ nguyên mã băm.
 

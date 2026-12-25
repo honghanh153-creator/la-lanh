@@ -6,7 +6,7 @@ this shelf the angle takes other lines for those shared topics; the Daily keeps 
 like ``no_repeat_catalog`` and frozen the same way once released.
 
 * ``SECOND_MEANINGS``: numbers of ``meaning.daily.<issue>.<nn>``, the same for every topic.
-* ``SECOND_TAKEAWAYS``: the two takeaways edition 1 left out, then three written for this shelf.
+* ``SECOND_TAKEAWAYS``: takeaways edition 1 left out, then those written for this shelf (08 to 12).
 * ``SECOND_COMPANION_PAIRS``: Lá's ``la.issue`` pairs.
 * ``SECOND_BUNDLES``: whole cards for the one topic whose Daily has no bundles. Every action in
   them is for the other person, so Quan hệ keeps its promise.
@@ -20,20 +20,20 @@ from app.domains.readings.models import BackgroundLens
 SECOND_MEANINGS = (11, 12, 13, 14, 15)
 SECOND_TAKEAWAYS: dict[str, tuple[int, ...]] = {
     "missing-context": (5, 7, 8, 9, 10),
-    "too-many-open-loops": (6, 7, 8, 9, 10),
-    "changed-plan": (6, 7, 8, 9, 10),
-    "comparison-loop": (5, 7, 8, 9, 10),
-    "automatic-caretaking": (5, 7, 8, 9, 10),
-    "decision-fatigue": (6, 7, 8, 9, 10),
-    "perfect-before-start": (6, 7, 8, 9, 10),
-    "group-pressure": (4, 7, 8, 9, 10),
-    "avoid-small-conflict": (6, 7, 8, 9, 10),
-    "defend-old-choice": (6, 7, 8, 9, 10),
+    "too-many-open-loops": (7, 8, 9, 10, 11),
+    "changed-plan": (8, 9, 10, 11, 12),
+    "comparison-loop": (7, 8, 9, 10, 11),
+    "automatic-caretaking": (7, 8, 9, 10, 11),
+    "decision-fatigue": (8, 9, 10, 11, 12),
+    "perfect-before-start": (6, 8, 9, 10, 11),
+    "group-pressure": (4, 8, 9, 10, 11),
+    "avoid-small-conflict": (6, 8, 9, 10, 11),
+    "defend-old-choice": (8, 9, 10, 11, 12),
     "capacity-before-agreement": (2, 7, 8, 9, 10),
-    "quick-reply": (5, 7, 8, 9, 10),
-    "repair-reply": (6, 7, 8, 9, 10),
+    "quick-reply": (7, 8, 9, 10, 11),
+    "repair-reply": (7, 8, 9, 10, 11),
     "specific-feedback": (5, 7, 8, 9, 10),
-    "name-the-need": (6, 7, 8, 9, 10),
+    "name-the-need": (6, 8, 9, 10, 11),
 }
 SECOND_COMPANION_PAIRS: dict[str, tuple[int, ...]] = {
     "missing-context": (11, 12, 13, 14, 15),

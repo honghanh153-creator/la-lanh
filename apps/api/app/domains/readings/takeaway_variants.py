@@ -45,8 +45,8 @@ TAKEAWAY_ROTATION_RULE = (
 )
 # The takeaway written in code is number 01; the registry holds 02 to 07.
 TAKEAWAY_COUNT = 7
-# Numbers 08 to 10 belong to the second shelf of the no-repeat Daily: never in the walk below.
-LAST_TAKEAWAY = 10
+# Numbers 08 to 12 belong to the second shelf of the no-repeat Daily: never in the walk below.
+LAST_TAKEAWAY = 12
 
 
 def takeaway_id(issue_key: str, number: int) -> str:
