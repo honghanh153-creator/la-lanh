@@ -512,7 +512,10 @@
    "id": "daily.action.capacity-before-agreement.08",
    "category": "reading",
    "text": "Nói: Để mình xem lịch rồi báo bạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "ddb4e8028a441bdf5ef315e286619864abac4192c2c389251baa9ef8759683e4"
   },
   {
    "id": "daily.action.capacity-before-agreement.09",
@@ -686,7 +689,10 @@
    "id": "daily.action.changed-plan.09",
    "category": "reading",
    "text": "Xin người kia báo giờ hẹn mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "7d7d95a5da8c0007fb2ffe2edf27700a924d518a22496d22c93377068999567d"
   },
   {
    "id": "daily.action.changed-plan.10",
@@ -812,7 +818,10 @@
    "id": "daily.action.comparison-loop.03",
    "category": "reading",
    "text": "Ghi một bước tiến nhỏ của mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "eca645506c2b95d2456f22e972be959972d8b883ad5178da26ae2866c8580e4a"
   },
   {
    "id": "daily.action.comparison-loop.04",
@@ -896,7 +905,10 @@
    "id": "daily.action.comparison-loop.14",
    "category": "reading",
    "text": "Chọn một bước tiếp theo của mình mà bạn có thể làm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "e029d2ce2d66a39dbc7f789cd8f9e0a29c7a32d75986cb09b1252e9d31e0a6ee"
   },
   {
    "id": "daily.action.comparison-loop.15",
@@ -1268,7 +1280,10 @@
    "id": "daily.action.defend-old-choice.18",
    "category": "reading",
    "text": "Chọn một phần nhỏ để thử cách khác.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "41bf8c678bce505f5b9989c17c9055e9b6b3e3d9c456134d970aaa7371e17671"
   },
   {
    "id": "daily.action.defend-old-choice.19",
@@ -1670,7 +1685,10 @@
    "id": "daily.action.name-the-need.01",
    "category": "reading",
    "text": "Nhắn nhờ giúp một việc cụ thể.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "7fa1bf8c41daf6a8711b432d894a526242eb6a887f3c88043c118a527e42738a"
   },
   {
    "id": "daily.action.name-the-need.02",
@@ -1862,7 +1880,10 @@
    "id": "daily.action.perfect-before-start.02",
    "category": "reading",
    "text": "Đặt giờ gửi và chỉ sửa lỗi chính tả cho tới giờ đó.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "1f9afdedc2e122ea65028a05a325db599ab9bc77b9a2b8bf9db241278fb235c8"
   },
   {
    "id": "daily.action.perfect-before-start.03",
@@ -10019,7 +10040,10 @@
    "id": "daily.bundle.too-many-open-loops.05.action",
    "category": "reading",
    "text": "Chọn một tờ khai, điền xong và mang đi nộp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "be326f4668aa04032baf7478f02211351a76036ff716a9be1f8f96e5dc4645bf"
   },
   {
    "id": "daily.bundle.too-many-open-loops.05.headline",
@@ -11111,7 +11135,10 @@
    "id": "daily.bundle.perfect-before-start.11.action",
    "category": "reading",
    "text": "Gửi tin nhắn xin đổi ca cho quản lý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "344aea53b493689449a8a2c024e0ba215754b6b31c4a4116fd98a1e78494a7f0"
   },
   {
    "id": "daily.bundle.perfect-before-start.11.headline",
@@ -15908,7 +15935,10 @@
    "id": "web.action.quiet.open",
    "category": "reading",
    "text": "Cho mình một việc nhỏ",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "e7e6895bc533ede5ac98f045882f73290e071ed65420fd71a763ae2426e145ab"
   },
   {
    "id": "web.action.alone.show",
@@ -16238,7 +16268,10 @@
    "id": "situation.pair.mars-sun.tense",
    "category": "reading",
    "text": "Bạn dễ nhận thêm việc vì muốn chứng tỏ mình làm được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "7ebf6062b869f3f78ec07f4384239bbec2c5bd1b66724eb6df73b32d5aa80d55"
   },
   {
    "id": "daily.bundle.perfect-before-start.13.headline",
@@ -16271,7 +16304,10 @@
    "id": "daily.bundle.perfect-before-start.14.headline",
    "category": "reading",
    "text": "Khi bạn chưa gửi bản nháp bài nhóm đã đủ ý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "d8b8467193ade8f01fbc0d13131d9c30aaafa10e45da0184fb54739dffd97043"
   },
   {
    "id": "daily.bundle.perfect-before-start.14.scene",
@@ -16397,7 +16433,10 @@
    "id": "situation.pair.sun-venus.tense",
    "category": "reading",
    "text": "Bạn dễ nhường cho êm chuyện dù trong lòng chưa thật đồng ý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "7be39a0714f295ca85fe8f2f17599ed17b7d6bb6f78529df883bf844f1fd2ca4"
   },
   {
    "id": "lens.money.tuition-or-rent-shortfall.label",
@@ -16700,7 +16739,10 @@
    "id": "situation.pair.sun-uranus.coop",
    "category": "reading",
    "text": "Bạn dễ có hứng thử cách làm mới cho một việc đã quen.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "b854475a57d9c20977ee313118e3f7673f25707674d93d262969c7b0da0c3bd7"
   },
   {
    "id": "situation.pair.moon-pluto.coop",
@@ -16847,13 +16889,19 @@
    "id": "daily.bundle.changed-plan.14.headline",
    "category": "reading",
    "text": "Khi bạn chuyển sang làm ca đêm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "51a32db24b7166d16bc7163e2a926c49287f81d69adb11801272cd8a701213b7"
   },
   {
    "id": "daily.bundle.changed-plan.14.scene",
    "category": "reading",
    "text": "Khi bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "3e5a5a9f8d1677ff491c3613edaafc7fe38baf0c7a5ccc1242149a2a3d3123b7"
   },
   {
    "id": "daily.bundle.changed-plan.14.action",
@@ -16946,7 +16994,10 @@
    "id": "daily.bundle.too-many-open-loops.14.headline",
    "category": "reading",
    "text": "Khi gần tuần thi mà bạn còn nhiều bài chưa xong.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "72cbc45f361b24d7daadae43eef51cb6b2a1ccfed7870c7f176b2ec7a229ae4d"
   },
   {
    "id": "daily.bundle.too-many-open-loops.14.scene",
@@ -19349,7 +19400,10 @@
    "id": "takeaway.daily.changed-plan.06",
    "category": "reading",
    "text": "Chốt giờ mới xong rồi hãy xếp lại các việc khác trong ngày.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "d16391558d91e5058725a42329cf3280f25b720a8a03017b8a4baf57f10d3a96"
   },
   {
    "id": "takeaway.daily.changed-plan.07",
@@ -19382,7 +19436,10 @@
    "id": "takeaway.daily.automatic-caretaking.05",
    "category": "reading",
    "text": "Bạn có thể nói \"để mình xem lại\" trước khi nhận giúp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "c6f426fa5ab76909533ddbb48239e8224e39c826add67fed38129b225d9f28e9"
   },
   {
    "id": "takeaway.daily.automatic-caretaking.06",
@@ -19436,7 +19493,10 @@
    "id": "takeaway.daily.perfect-before-start.07",
    "category": "reading",
    "text": "Bạn có thể sửa sau khi nghe góp ý, không cần sửa hết trước khi gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "e288b7a0258c2348c4b765ec79a289141b5f2b62a4be4a5c5809fbb4f2dff389"
   },
   {
    "id": "takeaway.daily.group-pressure.05",
@@ -19460,7 +19520,10 @@
    "id": "takeaway.daily.group-pressure.07",
    "category": "reading",
    "text": "Bạn có thể đồng ý phần mình hiểu và hỏi thêm về phần chưa hiểu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "b70c1a169a4406e1feafec5997b33d52e2bf6dc0fa2bccc55342a675cb490c8d"
   },
   {
    "id": "takeaway.daily.avoid-small-conflict.05",
@@ -19481,13 +19544,19 @@
    "id": "takeaway.daily.avoid-small-conflict.07",
    "category": "reading",
    "text": "Bạn có thể nói \"để mình nghĩ đã\" thay vì đồng ý ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "0f89eb55547c96e299683344fcdb6d8c10fbc0e78a51c85ee9df9cbab9871620"
   },
   {
    "id": "takeaway.daily.defend-old-choice.05",
    "category": "reading",
    "text": "Bạn có thể giữ phần còn dùng được của cách cũ và đổi phần chưa ổn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "d86c3947a205d11544d746d8a721e9ad1e1db8919ff867af71aeea960e85c5b7"
   },
   {
    "id": "takeaway.daily.defend-old-choice.06",
@@ -19556,7 +19625,10 @@
    "id": "takeaway.daily.repair-reply.06",
    "category": "reading",
    "text": "Bạn có thể sửa một câu nói mà không cần giải thích hết mọi chuyện.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "dd7c2b1e6ef5c18a3b81dbe9aa91db7d4795b94e33b8670a61cae0ca2f77784a"
   },
   {
    "id": "takeaway.daily.repair-reply.07",
@@ -19652,13 +19724,19 @@
    "id": "takeaway.roast.changed-plan.03",
    "category": "reading",
    "text": "Bực vì lịch bị đổi là chuyện thường, cả ngày của bạn đã xếp sẵn mà.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "cabc0e37ef09ae8edce85572da434b2804edf89db8906bba5966f629abc110d2"
   },
   {
    "id": "takeaway.roast.changed-plan.04",
    "category": "reading",
    "text": "Hỏi rõ giờ mới trước, rồi hãy ngồi xếp lại phần còn lại của ngày.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "e45bac75bc3cff608c3c34c48dbb3d984781464057886ac0c158956811759a59"
   },
   {
    "id": "takeaway.roast.comparison-loop.02",
@@ -19700,7 +19778,10 @@
    "id": "takeaway.roast.decision-fatigue.02",
    "category": "reading",
    "text": "Chọn chậm giữa một đống lựa chọn đâu có nghĩa là bạn không biết mình muốn gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "881c5f6af56dc4a6a11c5ab551ec6fc3de6a2054fe135d005f3e1deb0f5a427e"
   },
   {
    "id": "takeaway.roast.decision-fatigue.03",
@@ -19736,7 +19817,10 @@
    "id": "takeaway.roast.group-pressure.02",
    "category": "reading",
    "text": "Cả nhóm gật nhanh thì bạn cũng không cần gật nhanh theo.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "5777fe6ac0fac8d189e474a86a9a5146cab02be12ef8054cd310ec4b5c6c927c"
   },
   {
    "id": "takeaway.roast.group-pressure.03",
@@ -19760,7 +19844,10 @@
    "id": "takeaway.roast.avoid-small-conflict.03",
    "category": "reading",
    "text": "Từ chối nhẹ nhàng thường ít rắc rối hơn nhận rồi làm không nổi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "6b728885516c691404038f4279fe23021f9d4f9f8e83873803bfc7666c9f99a6"
   },
   {
    "id": "takeaway.roast.avoid-small-conflict.04",
@@ -19778,13 +19865,19 @@
    "id": "takeaway.roast.defend-old-choice.03",
    "category": "reading",
    "text": "Đổi cách làm đâu có làm công sức trước đó biến mất.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "347fa8588025902f86d9e9b0f0d588ba54442906c73c56a43798d15f75354973"
   },
   {
    "id": "takeaway.roast.defend-old-choice.04",
    "category": "reading",
    "text": "Cách cũ chỉ đáng giữ khi hôm nay nó còn giúp được bạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "b545a8c7f7b6b19884d236529a2a4fd7ea14f0c08500541ed58f28be068f0582"
   },
   {
    "id": "takeaway.roast.capacity-before-agreement.02",
@@ -19820,7 +19913,10 @@
    "id": "takeaway.roast.quick-reply.04",
    "category": "reading",
    "text": "Câu bật ra đầu tiên thường là phản xạ, chưa chắc là ý bạn muốn nói.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "5e6f8da5e6a4db381866bf1d5eedcf5bfd5febccfca7c24addbd0eeb06dcfcb6"
   },
   {
    "id": "takeaway.roast.repair-reply.02",
@@ -19844,7 +19940,10 @@
    "id": "takeaway.roast.specific-feedback.02",
    "category": "reading",
    "text": "Hỏi đúng chỗ bạn lo thì người đọc mới góp ý đúng chỗ đó.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "c0fbd10f5857edc876ac7b0bf30f950d95783d8e4a5443c9f110c87449925c46"
   },
   {
    "id": "takeaway.roast.specific-feedback.03",
@@ -19922,7 +20021,10 @@
    "id": "takeaway.roast.changed-plan.06",
    "category": "reading",
    "text": "Chốt giờ mới rồi hãy xếp lại, xếp trước là dễ phải xếp lần nữa.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "ea240d0907b2977e53b083594aea9e07b2fd1432da7e15d2fdc6ba3a42cf1316"
   },
   {
    "id": "takeaway.roast.changed-plan.07",
@@ -19970,7 +20072,10 @@
    "id": "takeaway.roast.decision-fatigue.05",
    "category": "reading",
    "text": "Tìm lựa chọn hoàn hảo thì hơi lâu, chọn cái đủ ổn rồi đi tiếp đi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "b9273b9e57df8222249035a24ecb8732687c4cc5df8eadacb68613bfa1255c5c"
   },
   {
    "id": "takeaway.roast.decision-fatigue.06",
@@ -19988,7 +20093,10 @@
    "id": "takeaway.roast.perfect-before-start.05",
    "category": "reading",
    "text": "Bản nháp đầu chỉ cần cho người ta biết bạn định làm gì, không cần lên bìa tạp chí.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "e54b7af08d95f53eaf375168999e882485a634d8478b59773f8233e87290f813"
   },
   {
    "id": "takeaway.roast.perfect-before-start.06",
@@ -20000,7 +20108,10 @@
    "id": "takeaway.roast.perfect-before-start.07",
    "category": "reading",
    "text": "Sửa sau khi nghe góp ý cũng được, đâu cần sửa hết rồi mới dám gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "503899a518cafbbe3e70d1b2e59f590371816767abe560cd53c0d7d1985090e1"
   },
   {
    "id": "takeaway.roast.group-pressure.05",
@@ -20018,7 +20129,10 @@
    "id": "takeaway.roast.group-pressure.07",
    "category": "reading",
    "text": "Phần hiểu thì đồng ý, phần chưa hiểu thì hỏi, không cần gật hết cho trọn gói.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "e8974a718152d1ff4172b5ac48c156973afc5488f36d10b29c30e38ed8de567b"
   },
   {
    "id": "takeaway.roast.avoid-small-conflict.05",
@@ -20036,13 +20150,19 @@
    "id": "takeaway.roast.avoid-small-conflict.07",
    "category": "reading",
    "text": "Câu \"để mình nghĩ đã\" có sẵn đó, đâu bắt buộc phải gật ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "5bad97e13e46193fbdaa26c549606079b6ee30c057bfe1ac3bfad221bf6e36ab"
   },
   {
    "id": "takeaway.roast.defend-old-choice.05",
    "category": "reading",
    "text": "Giữ phần dùng được, đổi phần chưa ổn, đâu cần bỏ hết hay giữ hết.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "43c75b9390598a13c55f8eca13293c1bbc71350fbc0f2ffe1d351855c04f7124"
   },
   {
    "id": "takeaway.roast.defend-old-choice.06",
@@ -20150,7 +20270,10 @@
    "id": "web.lens-cards.heading",
    "category": "reading",
    "text": "Hôm nay bạn muốn đọc về gì?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "d080ce09695693b56428373d67dc85b1054117c2592085ad51acc536fb9470f9"
   },
   {
    "id": "web.lens-cards.rest",
@@ -21717,7 +21840,10 @@
    "id": "daily.bundle.missing-context.23.scene",
    "category": "reading",
    "text": "Khi anh trai nhắn hỏi bạn đóng tiền học chưa mà không nói vì sao, bạn thấy như bị trách.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-25",
+   "digest": "dcaa02ccf80e6636fb1cc290aba4b6b90f59e9740a62e82194b972f6426a95ae"
   },
   {
    "id": "daily.bundle.missing-context.23.action",
