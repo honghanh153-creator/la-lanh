@@ -108,27 +108,26 @@ under v4 is reused.
     past the error.
   - Staging and production have generation off, so no v2 revision exists there today. Record the
     first v2 write in the release log before enabling the pilot.
-  - Since #626 a deterministic Daily card also carries a line when Lá's line for the day is an
-    approved extra pair (`la.issue.*` in the copy registry) rather than the authored first line.
-    Such a card stores both voices (`companion` and `companion_roast`, #657) and is
-    `reading-candidate/v3`; a v2 reader cannot open it.
-  - Approving a pair does not start v3 writes on its own. Line selection is switched off in code
-    (`EXTRA_LINE_SELECTION_ENABLED = False` in `readings/companion_pool.py`, decision D of
-    17.11.2026), so `daily_companion_line` returns nothing and every deterministic card stays v1,
-    whatever is approved. No pair is approved at the time of writing either.
-  - v3 writes start in an environment only when both hold there: a release with selection
-    switched on, and at least one pair whose two sentences are approved and pass the line rules.
-    Generation can still be off at that point.
-  - The rollback floor moves at the first v3 revision actually stored, not at the approval and not
-    at the release that switches selection on. Record that first stored v3 revision in the release
-    log; from then on the rollback target must keep a reader with `companion_roast`.
-  - Withdrawing or editing the approval of one pair stops new v3 cards with that pair only. Every
-    other pair that is still approved and valid keeps producing v3 cards
-    (`extra_lines_by_issue` in `readings/companion_pool.py` drops only the pair that is no longer
-    approved).
-  - To stop all new v3 writes, switch selection off again in a release, or withdraw every
-    eligible pair. A partial withdrawal is not a stop.
-  - Either way, cards already stored keep both voices and still need the v3 reader.
+  - Since #626 (W1) the API can pick Lá's line on a deterministic Daily card from the issue's
+    authored line and its approved extra pairs (`la.issue.*` in the copy registry). It takes the
+    pair after the one the device says it showed last (`X-La-Line-Memory`). A card with a picked
+    line stores both voices (`companion` and `companion_roast`, #657) and the pair's id
+    (`companion_pair`) and is `reading-candidate/v5`; an older reader cannot open it.
+  - Approving a pair starts nothing. Lines are picked, and v5 is written, only when all hold in
+    that environment: `LA_LANH_DAILY_LA_LINE_MEMORY=true` (default `false`), the sentence
+    `privacy.la-line-device-memory` is approved in the registry, and the issue has at least one
+    eligible extra pair besides its authored line.
+  - Turning it on is a release step with the owner's yes. Order: (1) release API and web with the
+    setting off, so every reader knows v5, CORS allows the header and the privacy page shows the
+    sentence; (2) record that release as the new rollback floor; (3) set the setting to `true`.
+  - The rollback floor moves at the first v5 revision actually stored. Record it in the release
+    log; from then on the rollback target must keep a reader with `companion_pair`.
+  - To stop new v5 writes, set the setting to `false`. Cards already stored keep their line and
+    still need the v5 reader. Withdrawing one pair stops new cards with that pair only.
+  - The web sends the header only while the device remembers a line, and it remembers one only
+    when the API sent `la_line`. If the API goes back to a release from before the header while the
+    web is served from another origin, that origin's Daily requests fail the CORS preflight on
+    devices that still remember a line. Do not take the API below the floor in step 2 after step 3.
   - Since #1299 a deterministic Daily card whose takeaway comes from the copy registry
     (`takeaway.daily.*`) also stores the Roast sentence that goes with it (`takeaway_roast`, `""`
     when that sentence was not approved yet), so the card keeps its Roast wording when the sentence

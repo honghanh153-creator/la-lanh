@@ -54,6 +54,7 @@ from app.domains.mood.service import MoodService
 from app.domains.radar.service import RadarService
 from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_rotation import derive_variety_key
+from app.domains.readings.line_memory import LINE_MEMORY_HEADER
 from app.domains.readings.money_erasure import PostgresMoneyDataEraser
 from app.domains.readings.postgres import PostgresReadingRepository
 from app.domains.readings.repository import ReadingRepository
@@ -353,6 +354,7 @@ def create_app(
                     daily_date_only_sky_from=resolved_settings.daily_date_only_sky_from,
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
                     daily_quiet_days=resolved_settings.daily_quiet_days,
+                    daily_la_line_memory=resolved_settings.daily_la_line_memory,
                 )
         try:
             yield
@@ -454,6 +456,7 @@ def create_app(
             "Idempotency-Key",
             "X-CSRF-Token",
             "X-La-Lanh-Client",
+            LINE_MEMORY_HEADER,
             "X-Request-ID",
         ],
     )

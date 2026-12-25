@@ -3986,6 +3986,30 @@
         "title": "InviteResponse",
         "type": "object"
       },
+      "LaLineProjection": {
+        "additionalProperties": false,
+        "description": "Which catalog line of Lá this reading shows (W1, #626): ids only, for the device memory.",
+        "properties": {
+          "issue": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Issue",
+            "type": "string"
+          },
+          "pair": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Pair",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "pair"
+        ],
+        "title": "LaLineProjection",
+        "type": "object"
+      },
       "LighterActionProjection": {
         "additionalProperties": false,
         "description": "A lighter thing to do, offered next to the card's own action (#627).\n\nThe card and its action never change; the reader's device decides which one to show.",
@@ -6448,6 +6472,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ExperimentProjection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "la_line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaLineProjection"
               },
               {
                 "type": "null"
@@ -11516,6 +11550,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "X-La-Line-Memory",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-La-Line-Memory"
+            }
+          },
+          {
             "in": "cookie",
             "name": "la_lanh_guest",
             "required": false,
@@ -11587,6 +11637,22 @@
                 }
               ],
               "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-La-Line-Memory",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-La-Line-Memory"
             }
           }
         ],
