@@ -48,6 +48,22 @@
   "takeaway.roast.changed-plan.06": {
    "digest": "ea240d0907b2977e53b083594aea9e07b2fd1432da7e15d2fdc6ba3a42cf1316",
    "reason": "Hợp đồng Daily v7: lời khuyên chỉ ở micro_action; test_approved_registry_takeaway_gives_no_advice (#1392, #1395)"
+  },
+  "takeaway.roast.decision-fatigue.05": {
+   "digest": "b9273b9e57df8222249035a24ecb8732687c4cc5df8eadacb68613bfa1255c5c",
+   "reason": "Takeaway ra lệnh cho người đọc (Codex #1395 auto-1): Daily v7 chỉ cho micro_action bảo làm gì, takeaway chỉ giải thích"
+  },
+  "takeaway.roast.perfect-before-start.07": {
+   "digest": "503899a518cafbbe3e70d1b2e59f590371816767abe560cd53c0d7d1985090e1",
+   "reason": "Takeaway ra lệnh cho người đọc (Codex #1395 auto-1): Daily v7 chỉ cho micro_action bảo làm gì, takeaway chỉ giải thích"
+  },
+  "takeaway.roast.group-pressure.07": {
+   "digest": "e8974a718152d1ff4172b5ac48c156973afc5488f36d10b29c30e38ed8de567b",
+   "reason": "Takeaway ra lệnh cho người đọc (Codex #1395 auto-1): Daily v7 chỉ cho micro_action bảo làm gì, takeaway chỉ giải thích"
+  },
+  "takeaway.roast.defend-old-choice.05": {
+   "digest": "43c75b9390598a13c55f8eca13293c1bbc71350fbc0f2ffe1d351855c04f7124",
+   "reason": "Takeaway ra lệnh cho người đọc (Codex #1395 auto-1): Daily v7 chỉ cho micro_action bảo làm gì, takeaway chỉ giải thích"
   }
  }
 }

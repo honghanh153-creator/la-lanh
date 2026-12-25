@@ -664,6 +664,48 @@ test('#1395: a held sentence is neither sent nor approved until its text changes
   assert.deepEqual(next.entries.map(e => e.status), ['pending', 'approved'], 'Codex saying yes does not release a hold');
 });
 
+// #1395 auto-1 (Codex P2): the test above never went through batchFor or main, so removing the filter
+// from `unreviewed` left it green. These two drive the batch the way the loop does.
+test('#1395: batchFor leaves a held sentence out, and takes it back once its text changes', () => {
+  const reg = { version: 'copy-registry/v1', entries: [
+    { id: 'tarot.a', category: 'reading', text: 'Câu thử A.', status: 'pending' },
+    { id: 'tarot.b', category: 'reading', text: 'Câu thử B.', status: 'pending' },
+  ] };
+  const held = { 'tarot.a': { digest: digest('Câu thử A.'), reason: 'thử' } };
+  assert.deepEqual(batchFor(reg, {}, held).map(e => e.id), ['tarot.b']);
+  const edited = { ...reg, entries: reg.entries.map(e => e.id === 'tarot.a' ? { ...e, text: 'Câu thử A, viết lại.' } : e) };
+  assert.deepEqual(batchFor(edited, {}, held).map(e => e.id).sort(), ['tarot.a', 'tarot.b'], 'changed text is no longer held');
+  assert.deepEqual(batchFor(reg, {}, {}).map(e => e.id).sort(), ['tarot.a', 'tarot.b'], 'no hold, both go');
+});
+
+test('#1395: main never sends or approves a held sentence, and a rewritten one is approved again', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copy-review-held-'));
+  try {
+    const reg = { version: 'copy-registry/v1', entries: [
+      { id: 'tarot.a', category: 'reading', text: 'Câu thử A.', status: 'pending' },
+      { id: 'tarot.b', category: 'reading', text: 'Câu thử B.', status: 'pending' },
+    ] };
+    const held = { 'tarot.a': { digest: digest('Câu thử A.'), reason: 'thử' } };
+    const approveBoth = join(dir, 'both.json');
+    writeFileSync(approveBoth, JSON.stringify({ decisions: [
+      { id: 'tarot.a', decision: 'approve', reason: 'rõ' }, { id: 'tarot.b', decision: 'approve', reason: 'rõ' }] }));
+    const approveB = join(dir, 'b.json');
+    writeFileSync(approveB, JSON.stringify({ decisions: [{ id: 'tarot.b', decision: 'approve', reason: 'rõ' }] }));
+    const go = (file, entries, extra = {}) => {
+      writeFileSync(join(dir, 'reg.json'), JSON.stringify({ ...reg, entries }));
+      return main(['--dry-run', '--fake-codex', file], { run: () => {}, out: { write() {} }, registryPath: join(dir, 'reg.json'), held, ...extra });
+    };
+    // The batch main builds has no tarot.a, so a decision on it is an unexpected id.
+    assert.throws(() => go(approveBoth, reg.entries), /unexpected decision id: tarot\.a/);
+    const result = go(approveB, reg.entries);
+    assert.deepEqual(result.registry.entries.map(e => e.status), ['pending', 'approved']);
+    // Rewritten text: the hold no longer fits, so it is sent and Codex can approve it.
+    const rewritten = reg.entries.map(e => e.id === 'tarot.a' ? { ...e, text: 'Câu thử A, viết lại.' } : e);
+    const again = go(approveBoth, rewritten);
+    assert.deepEqual(again.registry.entries.map(e => e.status), ['approved', 'approved']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('#1395: the committed hold file lists only pending sentences whose text it was written for', () => {
   const file = JSON.parse(readFileSync(heldPath, 'utf8'));
   const registryFile = JSON.parse(readFileSync(new URL('../apps/api/app/domains/content/copy_registry.json', import.meta.url), 'utf8'));

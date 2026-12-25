@@ -126,9 +126,9 @@ export function rankOf(e, counts = {}) {
   if (m && bundleGap(m[1], counts) > 0) return [3, -bundleGap(m[1], counts)];
   return [4, 0];
 }
-export const batchFor = (registry, rejected = {}) => {
+export const batchFor = (registry, rejected = {}, held = readHeld()) => {
   const counts = approvedBundleCounts(registry);
-  return unreviewed(registry, rejected)
+  return unreviewed(registry, rejected, held)
     .map((e, i) => [rankOf(e, counts), i, e])
     .sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[1] - b[1])
     .map(([, , e]) => e)
@@ -300,7 +300,7 @@ function writeBatch(registry, body, date, branch, work, dir, run) {
 }
 
 export function main(argv, { run = execFileSync, out = process.stdout, registryPath = null, rejectedFile = registryPath ? null : rejectedPath,
-  savedFile = registryPath ? null : savedPath, judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {}, agentsFile = agentsPath(),
+  savedFile = registryPath ? null : savedPath, held = readHeld(), judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {}, agentsFile = agentsPath(),
   epoch = null, writer = {}, count = applyOnce, countPath = dayStatePath(at.date) } = {}) {
   const dryRun = argv.includes('--dry-run');
   const fakeAt = argv.indexOf('--fake-codex');
@@ -323,7 +323,7 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     ({ date, decisions } = saved);
     reviewed = new Map(saved.reviewed);
   } else {
-    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {});
+    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {}, held);
     if (!pending.length) { out.write('no pending copy\n'); return { status: 'empty' }; }
     date = at.date;
     // #949 r1 (C4): the slot is reserved under the agents lock; a kept limit calls nothing.
@@ -391,7 +391,7 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     // Item 7: the judge log for the agreement measure; local only, never in git.
     if (!dryRun && judgeLog) recordJudgements(decisions, reviewed, date, judgeLog);
   }
-  const next = applyDecisions(registry, decisions, date, reviewed);
+  const next = applyDecisions(registry, decisions, date, reviewed, held);
   const changed = next.entries.some((e, i) => e !== registry.entries[i]);
   const body = renderBody(decisions, date);
   if (!dryRun && rejectedFile) recordRejected(decisions, reviewed, rejectedFile);

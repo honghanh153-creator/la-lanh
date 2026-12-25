@@ -1,7 +1,7 @@
 {
  "approved": {
   "copy_registry": {
-   "approved": "9454c68ec20f03b3858f412a425b37c4f0d298b6c7395c099b6b6bc63d15112b",
+   "approved": "ff5f23e9e63ce0d104a34e7f558ef5e9fe7635e1028de60394bc10e667bf9041",
    "version": "copy-registry/v1"
   },
   "daily": {
@@ -35,7 +35,7 @@
     "app.domains.readings.daily_psychology.CAPACITY_AT_WORK_MEANING": "a73c7a630f0adbde452aa2a31180d452bc6f873bdc40a5c4b981bb97c4ada228",
     "app.domains.readings.daily_psychology.DAILY_BUNDLE_SCHEDULE_RULE": "638a14b83f05de43481376fd0cd507fac980c5db496ef3e1ebaa9590c73a3949",
     "app.domains.readings.daily_psychology.DAILY_ISSUES": "41284d2a890d0aa3188fa9cb594925915a20701f48a74ed8ef7bc4eff9fa54a1",
-    "app.domains.readings.daily_psychology.DAILY_PSYCHOLOGY_CONTENT_FINGERPRINT": "e0600b0cdb5d42d16251e9bf987cd3f63556b3dd797bd8e36bb679fcde69e137",
+    "app.domains.readings.daily_psychology.DAILY_PSYCHOLOGY_CONTENT_FINGERPRINT": "cb0cddb83a64b760106e433856ba3d37dc99e858b1ea9ae5a1285014508f8674",
     "app.domains.readings.daily_psychology.DAILY_ROTATION_RULE": "271a92534c46a3a71eeba89b668a4950592a54b672252ab6575728d54e4eb89b",
     "app.domains.readings.daily_psychology.FALLBACK_ISSUE_KEY": "275d3363598b1b243540ebb6a9616f650dc3ad740279da44a9af3da9f1442a58",
     "app.domains.readings.daily_psychology.HOUSE_ARENAS": "bf39f41134bbb536b1f4b99eb91087cde11a221426561047869e57ae9f8b24b7",

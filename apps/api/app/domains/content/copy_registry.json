@@ -20144,10 +20144,7 @@
    "id": "takeaway.roast.decision-fatigue.05",
    "category": "reading",
    "text": "Tìm lựa chọn hoàn hảo thì hơi lâu, chọn cái đủ ổn rồi đi tiếp đi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-25",
-   "digest": "b9273b9e57df8222249035a24ecb8732687c4cc5df8eadacb68613bfa1255c5c"
+   "status": "pending"
   },
   {
    "id": "takeaway.roast.decision-fatigue.06",
@@ -20180,10 +20177,7 @@
    "id": "takeaway.roast.perfect-before-start.07",
    "category": "reading",
    "text": "Sửa sau khi nghe góp ý cũng được, đâu cần sửa hết rồi mới dám gửi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-25",
-   "digest": "503899a518cafbbe3e70d1b2e59f590371816767abe560cd53c0d7d1985090e1"
+   "status": "pending"
   },
   {
    "id": "takeaway.roast.group-pressure.05",
@@ -20201,10 +20195,7 @@
    "id": "takeaway.roast.group-pressure.07",
    "category": "reading",
    "text": "Phần hiểu thì đồng ý, phần chưa hiểu thì hỏi, không cần gật hết cho trọn gói.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-25",
-   "digest": "e8974a718152d1ff4172b5ac48c156973afc5488f36d10b29c30e38ed8de567b"
+   "status": "pending"
   },
   {
    "id": "takeaway.roast.avoid-small-conflict.05",
@@ -20231,10 +20222,7 @@
    "id": "takeaway.roast.defend-old-choice.05",
    "category": "reading",
    "text": "Giữ phần dùng được, đổi phần chưa ổn, đâu cần bỏ hết hay giữ hết.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-25",
-   "digest": "43c75b9390598a13c55f8eca13293c1bbc71350fbc0f2ffe1d351855c04f7124"
+   "status": "pending"
   },
   {
    "id": "takeaway.roast.defend-old-choice.06",
