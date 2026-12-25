@@ -57,7 +57,7 @@ FIRST_DAY = date(2026, 12, 25)
 DAYS = 62
 HELD_COPY = Path(__file__).resolve().parents[4] / "scripts" / "copy-batch-held.json"
 READERS = [("exact", 3), ("approximate", 3), ("date-only", 18)]
-REMEMBERED: dict[str, str] = {issue: f"la.issue.{issue}.02" for issue in DAILY_ISSUES}
+REMEMBERED = {issue.key: f"la.issue.{issue.key}.02" for issue in DAILY_ISSUES}
 MOOD_OFFERS = {"light": "lighter_action", "slow": "slow_action", "clear": "clear_action"}
 
 
@@ -304,7 +304,9 @@ async def test_the_device_memory_does_not_move_the_line_of_the_day(edition_appro
 
     owner, snapshot = _readers("exact", 1)[0]
 
-    async def lines(service: ReadingApplicationService, days: range) -> list[str | None]:
+    async def lines(no_repeat_from: date | None, memory: dict[str, str]) -> list[str | None]:
+        service = _service(MemoryReadingRepository(), no_repeat_from, line_memory=True)
+        assert service._line_memory_on()
         return [
             (
                 await service.project(
@@ -313,21 +315,15 @@ async def test_the_device_memory_does_not_move_the_line_of_the_day(edition_appro
                     purpose=ReadingPurpose.DAILY_NOTE,
                     requested_at=datetime.combine(FIRST_DAY + timedelta(days=day), time(5), UTC),
                     voice=ReadingVoice.DIRECT,
-                    line_memory=REMEMBERED,
+                    line_memory=memory,
                 )
             ).active.sections.companion
-            for day in days
+            for day in range(NO_REPEAT_WINDOW_DAYS)
         ]
 
-    both = _service(MemoryReadingRepository(), line_memory=True)
-    assert both._line_memory_on()
-    alone = _service(MemoryReadingRepository())
-    month = range(NO_REPEAT_WINDOW_DAYS)
-    assert await lines(both, month) == await lines(alone, month)
-
+    assert await lines(FIRST_DAY, REMEMBERED) == await lines(FIRST_DAY, {})
     # The same memory does move the line of the ordinary card.
-    ordinary = _service(MemoryReadingRepository(), None, line_memory=True)
-    assert await lines(ordinary, month) != await lines(both, month)
+    assert await lines(None, REMEMBERED) != await lines(None, {})
 
 
 # --------------------------------------------------------------------------- the edition's stock
