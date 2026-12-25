@@ -78,7 +78,9 @@ import "./compact/home-compact.css";
 import { HOME_COMPACT_COPY } from "./compact/copy";
 import { homeCompactOn } from "./compact/flag";
 import { HomeAnglesSlot, HomePackSlot } from "./homeSlots";
+import { LENS_CARD_ANGLES } from "./lensCards/lensCardAngles";
 import { lensBridge } from "./lensCards/lensBridge";
+import { lensCardsOffered } from "./lensCards/offered";
 import { MoneyLensPanel } from "./money/MoneyLensPanel";
 import { useMoneyLens } from "./money/useMoneyLens";
 import { SITUATION_CHIP_ON } from "./situation/flag";
@@ -573,12 +575,35 @@ export function HomePage() {
     </button>
   );
 
+  // US-30 AC-LC-05: on the "Nghỉ" angle, with the cards on offer, no small task is handed out.
+  const hideRestOffer = !moneyShown && lensCardsOffered() && context === LENS_CARD_ANGLES.rest;
+  // Today's offer can be folded (a quiet day, AC-QUIET-06) or not handed out (the Nghỉ angle); an
+  // action kept earlier stays on screen in both, with its stop button, and so does the error of a
+  // failed stop or load (US-03 AC33, §22).
+  const heldAction = dailyExperiment.experiment || dailyExperiment.errorMessage ? (
+    <>
+      {dailyExperiment.experiment ? (
+        <HeldExperiment
+          busy={dailyExperiment.status === "choosing" || dailyExperiment.status === "undoing" || dailyExperiment.status === "reflecting"}
+          experiment={dailyExperiment.experiment}
+          onUndo={() => {
+            const held = dailyExperiment.experiment;
+            if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
+          }}
+          status={dailyExperiment.status}
+        />
+      ) : null}
+      <ExperimentError error={dailyExperiment.errorMessage} />
+    </>
+  ) : null;
+
   const noteSection = activeReading ? (
     <HomeDailySignal
       activeReading={shownReading ?? activeReading}
       compact={compact}
       noteDate={note.note_date}
       actionView={actionView}
+      hideAction={hideRestOffer}
       kept={shownExperiment ? (
         <ExperimentControls
           currentExperiment={dailyExperiment.experiment}
@@ -609,24 +634,7 @@ export function HomePage() {
           status={dailyExperiment.status}
         />
       ) : null}
-      held={readOnlyToday.readOnly && readOnlyToday.quiet && (dailyExperiment.experiment || dailyExperiment.errorMessage) ? (
-        // A quiet day folds today's offer only; an action kept earlier stays on screen (AC-QUIET-06),
-        // and so does the error of a failed stop or load (US-03 §22).
-        <>
-          {dailyExperiment.experiment ? (
-            <HeldExperiment
-              busy={dailyExperiment.status === "choosing" || dailyExperiment.status === "undoing" || dailyExperiment.status === "reflecting"}
-              experiment={dailyExperiment.experiment}
-              onUndo={() => {
-                const held = dailyExperiment.experiment;
-                if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
-              }}
-              status={dailyExperiment.status}
-            />
-          ) : null}
-          <ExperimentError error={dailyExperiment.errorMessage} />
-        </>
-      ) : null}
+      held={(readOnlyToday.readOnly && readOnlyToday.quiet) || hideRestOffer ? heldAction : null}
       detailPath={moneyShown ? undefined : "/note/today"}
       decoration={noteDecoration}
       readOnlyToday={readOnlyToday}
@@ -868,6 +876,7 @@ function CompactNoteDate({ date }: { date: string }) {
 function HomeDailySignal({
   activeReading,
   actionView,
+  hideAction,
   compact = false,
   noteDate,
   kept,
@@ -883,6 +892,8 @@ function HomeDailySignal({
   /** The date of the note on screen: compact Trang chủ has no hero, so this line is the only place that shows it. */
   noteDate: string;
   actionView: DailyActionChoice;
+  /** The "Nghỉ" card hands out no task: today's offer is not drawn; only an action kept earlier is (``held``). */
+  hideAction: boolean;
   /** Keep / stop keeping / look back, when the action on screen can be kept. */
   kept: ReactNode;
   /** The action kept earlier, shown while a quiet day folds today's offer (US-03 AC-QUIET-06). */
@@ -901,7 +912,7 @@ function HomeDailySignal({
   const lighter = actionView.lighterShown ? actionView.alternative : null;
   // The alone action stands in for whichever of the two is on screen (#703).
   const alone = actionView.aloneShown ? actionView.aloneAction : null;
-  const action = alone?.action || lighter?.action || experiment?.action || activeReading.sections.micro_action;
+  const action = hideAction ? null : (alone?.action || lighter?.action || experiment?.action || activeReading.sections.micro_action);
 
   return (
     <section aria-label="Note hôm nay" className={compact ? "home-daily-signal home-daily-signal--compact" : "home-daily-signal"}>
@@ -915,14 +926,14 @@ function HomeDailySignal({
           {activeReading.common_line && !compact ? <p className="home-daily-signal__body">{activeReading.common_line}</p> : null}
         </div>
         <div className="home-daily-signal__glass uv-glass">
-          {action && !compact ? (
+          {!compact && (action || (hideAction && held)) ? (
             <aside
-              aria-label={readOnlyToday.readOnly ? FOLDED_ACTION_LABEL : "Việc có thể thử hôm nay"}
+              aria-label={readOnlyToday.readOnly || hideAction ? FOLDED_ACTION_LABEL : "Việc có thể thử hôm nay"}
               className={`home-daily-signal__advice${readOnlyToday.readOnly ? " home-daily-signal__advice--read-only" : ""}`}
             >
               <Sparkle aria-hidden="true" className="home-advice-star" key="star" weight="fill" />
               {readOnlyToday.quietFolded ? <p className="home-daily-signal__quiet-line">{QUIET_DAY_LINE}</p> : null}
-              {readOnlyToday.readOnly ? (held ? <div className="home-daily-signal__kept">{held}</div> : null) : (
+              {readOnlyToday.readOnly || hideAction ? (held ? <div className="home-daily-signal__kept">{held}</div> : null) : (
                 <Fragment key="action">
                   <span>Thử một việc nhỏ</span>
                   <p>{action}</p>
@@ -942,11 +953,13 @@ function HomeDailySignal({
                 </Fragment>
               )}
               {/* Same key in both states: the button, and the focus on it, survive the press. */}
-              <ReadOnlyToggle
-                className="home-daily-signal__read-only"
-                control={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle, quiet: readOnlyToday.quiet, quietFolded: readOnlyToday.quietFolded }}
-                key="read-only-toggle"
-              />
+              {hideAction ? null : (
+                <ReadOnlyToggle
+                  className="home-daily-signal__read-only"
+                  control={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle, quiet: readOnlyToday.quiet, quietFolded: readOnlyToday.quietFolded }}
+                  key="read-only-toggle"
+                />
+              )}
             </aside>
           ) : null}
           <footer className="home-note-footer">{detailPath ? <Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link> : null}{toolbar}</footer>
