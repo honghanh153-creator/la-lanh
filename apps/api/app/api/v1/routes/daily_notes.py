@@ -32,6 +32,7 @@ from app.domains.readings.application import (
     ReadingApplicationService,
     ReadingContentRejected,
 )
+from app.domains.readings.line_memory import LINE_MEMORY_HEADER, parse_line_memory
 from app.domains.readings.models import (
     BackgroundLens,
     MoneySituation,
@@ -339,6 +340,7 @@ async def get_daily_note(
     response: Response,
     guest_token: Annotated[str | None, Cookie(alias="la_lanh_guest")] = None,
     voice: Annotated[ReadingVoice, Query()] = ReadingVoice.DIRECT,
+    line_memory: Annotated[str | None, Header(alias=LINE_MEMORY_HEADER)] = None,
 ) -> DailyNoteResponse | Response:
     _no_store(response)
     settings = request.app.state.settings
@@ -366,6 +368,7 @@ async def get_daily_note(
                 and await request.app.state.content_rewrite_authorization.authorized_guest(guest.id)
             ),
             voice=voice,
+            line_memory=parse_line_memory(line_memory),
         )
     except BirthDomainError as error:
         return _problem(error)
@@ -392,6 +395,7 @@ async def project_daily_note_context(
     request: Request,
     response: Response,
     csrf_token: Annotated[str | None, Header(alias="X-CSRF-Token")] = None,
+    line_memory: Annotated[str | None, Header(alias=LINE_MEMORY_HEADER)] = None,
 ) -> ReadingProjection | Response:
     _no_store(response)
     settings = request.app.state.settings
@@ -420,6 +424,7 @@ async def project_daily_note_context(
                 and await request.app.state.content_rewrite_authorization.authorized_guest(guest.id)
             ),
             voice=body.voice,
+            line_memory=parse_line_memory(line_memory),
         )
         await _daily_service(request).assert_current_birth_source(snapshot)
         return projection

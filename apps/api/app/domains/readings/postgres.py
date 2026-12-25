@@ -130,6 +130,23 @@ class PostgresReadingRepository:
             row = await _find_plan(session, guest_id, profile_id, plan_id)
             return _plan_record(row, self._envelope) if row is not None else None
 
+    async def first_deterministic_revision(
+        self, guest_id: UUID, profile_id: UUID, plan_id: UUID
+    ) -> ReadingRevisionRecord | None:
+        async with rewrite_session(self._sessions) as session:
+            row = await session.scalar(
+                select(ReadingRevisionRow)
+                .where(
+                    ReadingRevisionRow.guest_id == guest_id,
+                    ReadingRevisionRow.profile_id == profile_id,
+                    ReadingRevisionRow.plan_id == plan_id,
+                    ReadingRevisionRow.source == ReadingRevisionSource.DETERMINISTIC.value,
+                )
+                .order_by(ReadingRevisionRow.created_at, ReadingRevisionRow.id)
+                .limit(1)
+            )
+            return _revision_record(row, self._envelope) if row is not None else None
+
     async def save_or_replay_revision(
         self, record: ReadingRevisionRecord
     ) -> tuple[ReadingRevisionRecord, bool]:

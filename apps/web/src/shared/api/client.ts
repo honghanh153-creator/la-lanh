@@ -9,6 +9,7 @@ import {
   verifiedCookieHasChanged,
 } from "../session/sessionIdentity";
 import { awaitChartRelease, isChartDerivedRead } from "../storage/chartQuarantineGate";
+import { laLineMemoryHeader } from "../storage/laLineMemory";
 import { readCachedDailyNote } from "../storage/noteCache";
 import {
   acknowledgeSavedMutation,
@@ -976,7 +977,7 @@ export function correctBirthDate(input: {
 export async function getDailyNote(signal?: AbortSignal, voice?: AppVibe): Promise<DailyNote> {
   // Voice is read-time wording only; the stored and shared reading stays direct.
   const path = voice === "roast" ? "/daily-note?voice=roast" : "/daily-note";
-  const note = await request<DailyNote>(path, { signal });
+  const note = await request<DailyNote>(path, { signal, headers: laLineMemoryHeader() });
   activeDailyReading = note.reading_projection
     ? {
         scopeKey: note.reading_projection.scope_key,
@@ -1002,6 +1003,7 @@ export async function getContextualReading(
     headers: {
       "Content-Type": "application/json",
       ...csrfHeader(),
+      ...laLineMemoryHeader(),
     },
     body: JSON.stringify(
       voice === "roast"
