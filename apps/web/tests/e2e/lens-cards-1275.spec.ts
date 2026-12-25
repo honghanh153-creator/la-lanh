@@ -248,6 +248,30 @@ test.describe("with the flag on in a throwaway build", () => {
     }
   });
 
+  test("the Nghỉ card hands out no small task and another card brings it back (AC-LC-05, 06)", async ({ page }, testInfo) => {
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+    await page.route(`${FLAG_ON_ORIGIN}/v1/daily-note/context`, (route) => route.fulfill({ status: 200, json: contextReading }));
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      const group = cards(page);
+      const action = page.getByRole("complementary", { name: "Việc có thể thử hôm nay" });
+      await expect(action).toContainText(OWN);
+      await group.getByRole("button", { name: "Nghỉ" }).click();
+      await expect(group.getByRole("button", { name: "Nghỉ" })).toHaveAttribute("aria-pressed", "true");
+      await expect(action).toHaveCount(0);
+      await expect(page.getByText(OWN)).toHaveCount(0);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(0);
+      await group.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-rest-angle-${width}.png`), animations: "disabled", scale: "css" });
+      await group.getByRole("button", { name: "Người" }).click();
+      await expect(group.getByRole("button", { name: "Người" })).toHaveAttribute("aria-pressed", "true");
+      await expect(action).toContainText(OWN);
+    }
+  });
+
   test("a failed change keeps the note, says so, and a second tap tries again (AC-LC-04)", async ({ page }) => {
     await serveFlagOnBuild(page, dist);
     await page.setViewportSize({ width: 360, height: 800 });
