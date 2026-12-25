@@ -22,6 +22,7 @@ Mỗi chủ đề Daily chỉ có một câu của Lá, nên chủ đề quay l�
 - **Thời điểm chọn:** một lần, sau khi biết chủ đề cuối cùng và trước khi thẻ được ghi. Thẻ ghi cả hai giọng và mã cặp (`companion_pair`), nên mở lại, đổi giọng hay sửa kho câu sau đó đều giữ nguyên câu.
 - **Header `X-La-Line-Memory`:** `chủ đề=mã cặp`, cách nhau dấu phẩy, tối đa 2.048 byte. Sai dạng, trùng chủ đề hoặc quá dài thì bỏ cả header và chọn như máy chưa nhớ gì. Không ghi log, không lưu.
 - **Khi nào máy nhớ:** chỉ khi Trang chủ đã hiện câu đó. Nếu một thông báo đang chiếm ô của Lá, hoặc người đọc đã chọn mood nên Lá trả lời theo mood, câu của thẻ chưa được nói nên không nhớ.
+- **Ai được ghi trí nhớ:** quyền ghi được lấy lúc mỗi yêu cầu bắt đầu và đi cùng đúng thẻ mà yêu cầu đó mang về (theo mã bản đọc). Yêu cầu sau không cho yêu cầu trước mượn quyền, nên câu trả lời của một yêu cầu gửi trước khi "Xoá lịch sử" không ghi lại được điều vừa xoá, kể cả khi trang đã tải lại thẻ trong lúc chờ.
 
 ## 4. Câu nào vẫn có thể lặp (AC1)
 
@@ -35,6 +36,7 @@ Mỗi chủ đề Daily chỉ có một câu của Lá, nên chủ đề quay l�
 - Hợp đồng thêm trường tuỳ chọn `la_line` và một header tuỳ chọn; vắng khi tắt.
 - Thẻ có câu chọn là `reading-candidate/v5`. Bản cũ hơn không mở được, nên phải phát hành bản đọc được v5 (cài đặt tắt) trước khi bật.
 - Mốc AC2/AC3 (≤20% ngày lặp trong 30 ngày) cần nhiều câu hơn số đã duyệt. Số đo nằm trong PR.
+- Dữ liệu cá nhân, mô hình đe doạ ngắn và việc phải xong trước khi bật: `docs/legal/2026-12-25-la-line-memory-g8-review.md`.
 
 ## 6. Cách hoàn tác
 

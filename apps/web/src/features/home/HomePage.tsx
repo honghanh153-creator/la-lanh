@@ -48,7 +48,7 @@ import {
 import { birthCompletionPrompt } from "../../shared/astro/birthReadiness";
 import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
 import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
-import { beginLaLineMemoryWrite } from "../../shared/storage/laLineMemory";
+import { beginLaLineMemoryWrite, type LaLineWriteOwner } from "../../shared/storage/laLineMemory";
 import {
   dismissReadingUpdate,
   isReadingUpdateDismissed,
@@ -126,15 +126,19 @@ export function HomePage() {
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
   const { vibe } = useVibe();
   const direct = vibe === "direct";
-  // W1 (#626): who may remember Lá's line, captured when this screen opens and again when each
-  // Daily request starts, so an erase or a new session in between drops the write.
-  const [laLineWriterAtStart] = useState(beginLaLineMemoryWrite);
-  const laLineWriter = useRef(laLineWriterAtStart);
+  // W1 (#626): who may remember Lá's line, captured when each request starts and kept with the
+  // reading it brought (by revision id), so an erase or a new session in between drops the write.
+  // Never one shared owner: a request that starts after an erase must not lend its owner to an
+  // answer asked for before it. A reading already here when the screen opens uses the owner of then.
+  const [laLineOwnerAtStart] = useState(beginLaLineMemoryWrite);
+  const laLineOwners = useRef(new Map<string, LaLineWriteOwner | null>());
   const noteQuery = useQuery({
     queryKey: dailyContextQueryKey("auto", vibe),
     queryFn: async ({ signal }) => {
-      laLineWriter.current = beginLaLineMemoryWrite();
+      const laLineOwner = beginLaLineMemoryWrite();
       const freshNote = direct ? await getDailyNote(signal) : await getDailyNote(signal, vibe);
+      const freshRevision = freshNote.reading_projection?.active.revision_id;
+      if (freshRevision) laLineOwners.current.set(freshRevision, laLineOwner);
       // The offline cache keeps the direct wording only.
       if (direct) writeCachedDailyNote(freshNote);
       return freshNote;
@@ -247,8 +251,9 @@ export function HomePage() {
   const [lineDismissed, setLineDismissed] = useState(false);
   // W1 (#626): the card's own line, to remember once the bubble shows it. With a mood picked Lá
   // answers the mood instead, so that card's line was not said.
+  const shownLaLineOwner = activeReading ? laLineOwners.current.get(activeReading.revision_id) : undefined;
   const laLine = !moneyShown && !mood && !moodQuery.isPending && note && activeReading?.la_line && activeReading.sections.companion?.trim()
-    ? { ...activeReading.la_line, day: note.note_date, appearance: activeReading.revision_id, writer: laLineWriter }
+    ? { ...activeReading.la_line, day: note.note_date, appearance: activeReading.revision_id, owner: shownLaLineOwner === undefined ? laLineOwnerAtStart : shownLaLineOwner }
     : null;
   const nightNudge = useNightNudge();
   const recapCount = useWeekRecap();
@@ -272,10 +277,11 @@ export function HomePage() {
       }
       // The angle is not read from, nor written to, the query cache (#1367).
       if (!baseNote) throw new Error("Missing daily note");
-      laLineWriter.current = beginLaLineMemoryWrite();
+      const laLineOwner = beginLaLineMemoryWrite();
       const projection = direct
         ? await getContextualReading(nextContext)
         : await getContextualReading(nextContext, undefined, vibe);
+      laLineOwners.current.set(projection.active.revision_id, laLineOwner);
       return { ...baseNote, reading_projection: projection };
     },
     onSuccess: (nextNote, nextContext, requestContext) => {

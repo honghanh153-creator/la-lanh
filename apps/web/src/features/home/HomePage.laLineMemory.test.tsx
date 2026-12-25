@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getBirthSupplement,
+  getContextualReading,
   getCurrentDailyExperiment,
   getCurrentMood,
   getDailyNote,
@@ -20,6 +21,7 @@ import { clearLaLineMemory, lastLaLine } from "../../shared/storage/laLineMemory
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
 import { ThemeContext } from "../../shared/theme/themeContext";
 import { HomePage } from "./HomePage";
+import { lensBridge } from "./lensCards/lensBridge";
 
 // W1 (#626): the device remembers a line of Lá only once Home has shown it. Only API I/O is mocked.
 vi.mock("../../shared/api/client", async (original) => {
@@ -27,6 +29,7 @@ vi.mock("../../shared/api/client", async (original) => {
   return {
     ...actual,
     getBirthSupplement: vi.fn(),
+    getContextualReading: vi.fn(),
     getCurrentDailyExperiment: vi.fn(),
     getCurrentMood: vi.fn(),
     getDailyNote: vi.fn(),
@@ -69,8 +72,29 @@ function note(laLine: { issue: string; pair: string } | null = { issue: "changed
   };
 }
 
-function renderHome() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const ANGLE_LINE = "Câu thử của Lá cho góc công việc.";
+const angleRemembered = { pair: "la.issue.unclear-role.01", day: remembered.day, appearance: "00000000-0000-4000-8000-000000000020" };
+
+/** What the API answers for an angle: its own revision, issue and line. */
+function angle(): NonNullable<DailyNote["reading_projection"]> {
+  const projection = note({ issue: "unclear-role", pair: angleRemembered.pair }).reading_projection!;
+  return {
+    ...projection,
+    active: { ...projection.active, revision_id: angleRemembered.appearance, sections: { ...projection.active.sections, companion: ANGLE_LINE } },
+  };
+}
+
+/** Ask for the work angle the way the cards do, and answer it when the test says so. */
+async function askForWorkAngle() {
+  let answer!: (value: ReturnType<typeof angle>) => void;
+  vi.mocked(getContextualReading).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+  await waitFor(() => expect(lensBridge.getState().ready).toBe(true));
+  act(() => { expect(lensBridge.request("work")).toBe(true); });
+  await waitFor(() => expect(getContextualReading).toHaveBeenCalledTimes(1));
+  return () => act(async () => { answer(angle()); await Promise.resolve(); });
+}
+
+function renderHome(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <ThemeContext.Provider value={{ theme: "light", setTheme: vi.fn() }}>
@@ -151,6 +175,35 @@ describe("Home remembers the line Lá showed (W1, #626)", () => {
     act(() => answer(note()));
     await screen.findByText(LINE);
     await settle();
+    expect(lastLaLine("changed-plan")).toBeNull();
+  });
+
+  it("does not bring an angle's line back when a Daily request starts after the clear and before the angle answers (Codex P1, #1396)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderHome(client);
+    await screen.findByText(LINE);
+    await waitFor(() => expect(lastLaLine("changed-plan")).toEqual(remembered));
+    const answerAngle = await askForWorkAngle();
+    // "Xoá lịch sử" in another tab: it moves the shared clear counter and removes the record.
+    await clearLaLineMemory();
+    // The ordinary Daily is then asked for again, with an owner captured after the clear.
+    await act(async () => { await client.refetchQueries({ queryKey: ["daily-note"] }); });
+    expect(getDailyNote).toHaveBeenCalledTimes(2);
+    await answerAngle();
+    await screen.findByText(ANGLE_LINE);
+    await settle();
+    expect(lastLaLine("unclear-role")).toBeNull();
+  });
+
+  it("remembers the line of an angle asked for after the clear", async () => {
+    renderHome();
+    await screen.findByText(LINE);
+    await waitFor(() => expect(lastLaLine("changed-plan")).toEqual(remembered));
+    await clearLaLineMemory();
+    const answerAngle = await askForWorkAngle();
+    await answerAngle();
+    await screen.findByText(ANGLE_LINE);
+    await waitFor(() => expect(lastLaLine("unclear-role")).toEqual(angleRemembered));
     expect(lastLaLine("changed-plan")).toBeNull();
   });
 
