@@ -7,7 +7,7 @@
  "status": "done",
  "test": {
   "file": "scripts/codex-copy-review.test.mjs",
-  "name": "#1395: a held sentence is neither sent nor approved until its text changes"
+  "name": "#1395: main never sends or approves a held sentence, and a rewritten one is approved again"
  },
  "caller": {
   "file": "scripts/codex-copy-review.mjs",
