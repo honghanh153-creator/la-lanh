@@ -19703,10 +19703,7 @@
    "id": "takeaway.roast.changed-plan.04",
    "category": "reading",
    "text": "Hỏi rõ giờ mới trước, rồi hãy ngồi xếp lại phần còn lại của ngày.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-25",
-   "digest": "e45bac75bc3cff608c3c34c48dbb3d984781464057886ac0c158956811759a59"
+   "status": "pending"
   },
   {
    "id": "takeaway.roast.comparison-loop.02",
@@ -19991,10 +19988,7 @@
    "id": "takeaway.roast.changed-plan.06",
    "category": "reading",
    "text": "Chốt giờ mới rồi hãy xếp lại, xếp trước là dễ phải xếp lần nữa.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-25",
-   "digest": "ea240d0907b2977e53b083594aea9e07b2fd1432da7e15d2fdc6ba3a42cf1316"
+   "status": "pending"
   },
   {
    "id": "takeaway.roast.changed-plan.07",
