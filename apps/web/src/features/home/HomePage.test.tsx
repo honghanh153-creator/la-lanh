@@ -655,7 +655,8 @@ describe("HomePage rich reading", () => {
     onTestFinished(() => { moodReply.keepsDayLine = false; });
     const user = userEvent.setup();
     const line = "Hỏi lại một câu thôi, đỡ hơn đoán cả buổi.";
-    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection({ ...vibe, sections: { ...vibe.sections, companion: line } })));
+    const withLine = { ...vibe, sections: { ...vibe.sections, companion: line } };
+    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(withLine)));
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Chọn cảm giác hôm nay" }));
