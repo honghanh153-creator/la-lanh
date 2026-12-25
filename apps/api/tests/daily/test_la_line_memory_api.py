@@ -6,6 +6,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -22,11 +23,13 @@ ORIGIN = "http://127.0.0.1:5173"
 NOON = datetime(2026, 12, 25, 5, 0, tzinfo=UTC)  # noon in Ho Chi Minh City
 
 
-def _app(on: bool) -> Any:
+def _app(on: bool, folder: Path) -> Any:
     return create_app(
         Settings(
             environment="test",
-            database_url="sqlite+aiosqlite:///:memory:",
+            # A file, not ":memory:": the pool replaces a connection older than five minutes, so
+            # moving the clock a day would open a second, empty in-memory database.
+            database_url=f"sqlite+aiosqlite:///{folder / 'la-line-memory.db'}",
             cors_origins=[ORIGIN],
             guest_cookie_name="la_lanh_guest",
             guest_cookie_secure=False,
@@ -37,14 +40,10 @@ def _app(on: bool) -> Any:
 
 
 @contextmanager
-def _reader(
-    on: bool, *, raise_server_exceptions: bool = True
-) -> Iterator[tuple[TestClient, dict[str, str]]]:
+def _reader(on: bool, folder: Path) -> Iterator[tuple[TestClient, dict[str, str]]]:
     """A made-up reader with a birth date only."""
 
-    with TestClient(
-        _app(on), base_url=ORIGIN, raise_server_exceptions=raise_server_exceptions
-    ) as client:
+    with TestClient(_app(on, folder), base_url=ORIGIN) as client:
         guest = client.post(
             "/v1/guest-sessions",
             json={
@@ -70,18 +69,18 @@ def _active(client: TestClient, memory: str | None) -> dict[str, Any]:
     return active
 
 
-def test_while_off_the_response_says_nothing_about_the_line() -> None:
-    with time_machine.travel(NOON, tick=True), _reader(False) as (client, _):
+def test_while_off_the_response_says_nothing_about_the_line(tmp_path: Path) -> None:
+    with time_machine.travel(NOON, tick=True), _reader(False, tmp_path) as (client, _):
         assert "la_line" not in client.get("/v1/daily-note").text
 
 
-def test_the_card_tells_its_pair_and_the_next_one_differs() -> None:
+def test_the_card_tells_its_pair_and_the_next_one_differs(tmp_path: Path) -> None:
     """Every day of a fortnight, with the pairs the owner approved."""
 
     deep = set(extra_pairs_by_issue())
     memory: dict[str, str] = {}
     changed = 0
-    with time_machine.travel(NOON, tick=True) as clock, _reader(True) as (client, _):
+    with time_machine.travel(NOON, tick=True) as clock, _reader(True, tmp_path) as (client, _):
         for day in range(14):
             clock.move_to(NOON + timedelta(days=day))
             header = ",".join(f"{issue}={pair}" for issue, pair in memory.items())
@@ -99,8 +98,8 @@ def test_the_card_tells_its_pair_and_the_next_one_differs() -> None:
     assert changed > 0
 
 
-def test_the_context_card_reads_the_same_header() -> None:
-    with time_machine.travel(NOON, tick=True), _reader(True) as (client, headers):
+def test_the_context_card_reads_the_same_header(tmp_path: Path) -> None:
+    with time_machine.travel(NOON, tick=True), _reader(True, tmp_path) as (client, headers):
 
         def context(memory: str) -> Any:
             response = client.post(
@@ -119,22 +118,20 @@ def test_the_context_card_reads_the_same_header() -> None:
 
 
 @pytest.mark.parametrize("memory", ["not a memory", "a=b,a=b", "x" * 5000, "%0a=1"])
-def test_a_bad_header_is_ignored(memory: str) -> None:
-    with time_machine.travel(NOON, tick=True), _reader(True) as (client, _):
+def test_a_bad_header_is_ignored(memory: str, tmp_path: Path) -> None:
+    with time_machine.travel(NOON, tick=True), _reader(True, tmp_path) as (client, _):
         assert _active(client, memory)["la_line"]["pair"]
 
 
 def test_the_header_never_reaches_a_log(
-    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     pair = next(pairs[0].pair for pairs in extra_pairs_by_issue().values())
     issue = pair.split(".")[2]
     marks = ("not-a-known-issue", pair)
     header = f"{issue}={pair},{marks[0]}={AUTHORED_PAIR}"
     caplog.set_level(logging.DEBUG)
-    # A server error comes back as a 500 answer, as in production, instead of failing the test.
-    reader = _reader(True, raise_server_exceptions=False)
-    with time_machine.travel(NOON, tick=True), reader as (client, _):
+    with time_machine.travel(NOON, tick=True), _reader(True, tmp_path) as (client, _):
         _active(client, header)
         _active(client, f"{header},broken")
 
@@ -143,16 +140,22 @@ def test_the_header_never_reaches_a_log(
 
         service = cast(Any, client.app).state.reading_application_service
         monkeypatch.setattr(service, "project", broken)
-        failed = client.get("/v1/daily-note", headers={LINE_MEMORY_HEADER: header})
-        assert failed.status_code == 500
-        assert not any(mark in failed.text for mark in marks)
+        # A broken reading leaves the plain note and logs the failure without its message.
+        note = client.get("/v1/daily-note", headers={LINE_MEMORY_HEADER: header})
+        assert note.status_code == 200
+        assert note.json()["reading_projection"] is None
+        assert not any(mark in note.text for mark in marks)
     ours = [record for record in caplog.records if not record.name.startswith("httpx")]
+    failures = [record.exc_text or "" for record in ours if record.levelno >= logging.ERROR]
+    assert len(failures) == 1
+    assert "RuntimeError: <message redacted>" in failures[0]
     for record in ours:
-        assert not any(mark in record.getMessage() for mark in marks), record.name
+        written = f"{record.getMessage()} {record.exc_text}"
+        assert not any(mark in written for mark in marks), record.name
 
 
-def test_the_browser_may_send_the_header() -> None:
-    with TestClient(_app(False), base_url=ORIGIN) as client:
+def test_the_browser_may_send_the_header(tmp_path: Path) -> None:
+    with TestClient(_app(False, tmp_path), base_url=ORIGIN) as client:
         preflight = client.options(
             "/v1/daily-note",
             headers={
