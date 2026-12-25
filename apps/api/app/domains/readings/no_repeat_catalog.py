@@ -43,20 +43,20 @@ NO_REPEAT_BUNDLES: dict[str, tuple[int, ...]] = {
 }
 NO_REPEAT_TAKEAWAYS: dict[str, tuple[int, ...]] = {
     "missing-context": (1, 3, 4, 6, 2),
-    "too-many-open-loops": (1, 2, 3, 4, 5),
-    "changed-plan": (1, 2, 4, 3, 5),
-    "comparison-loop": (1, 2, 3, 6, 4),
+    "too-many-open-loops": (1, 2, 3, 4, 6),
+    "changed-plan": (1, 2, 3, 5, 7),
+    "comparison-loop": (1, 3, 6, 4, 5),
     "automatic-caretaking": (1, 2, 3, 4, 6),
-    "decision-fatigue": (1, 2, 3, 4, 5),
+    "decision-fatigue": (1, 2, 3, 4, 6),
     "perfect-before-start": (1, 2, 5, 3, 4),
     "group-pressure": (1, 2, 3, 5, 6),
     "avoid-small-conflict": (1, 2, 3, 4, 5),
-    "defend-old-choice": (1, 2, 4, 3, 5),
+    "defend-old-choice": (1, 2, 4, 3, 7),
     "capacity-before-agreement": (1, 3, 4, 5, 6),
     "quick-reply": (1, 3, 6, 2, 4),
     "repair-reply": (1, 3, 2, 4, 5),
     "specific-feedback": (1, 2, 4, 6, 3),
-    "name-the-need": (1, 2, 5, 3, 4),
+    "name-the-need": (1, 2, 3, 4, 7),
 }
 COMPANION_PAIRS: dict[str, tuple[int, ...]] = {
     "missing-context": (1, 3, 4, 5),
