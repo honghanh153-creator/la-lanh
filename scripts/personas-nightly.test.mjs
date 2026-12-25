@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { acquireLock } from './collab-lock.mjs';
+import { agentStatus, noteCallResult, reserveCall } from './collab-agents.mjs';
+import { applyOnce } from './collab-writer.mjs';
 import { personasReceiptResult, readReceipts, receiptSummary, writeRunReceipt } from './collab-run-receipt.mjs';
 import { dayCap, dayStatePath, readJson, stateDir, writeJson } from './collab-trust.mjs';
 import { checkJudgeOutput, checkLabelOutput, classifyChanges, codex, compareRuns, crossLeaks, dayDir, finish, nextDay, nightlyDir, pickCodexItems, pickIds, prepare, raiseNew, renderNightly, safetyReasons, seedOf, startRun, unionLabels, withFailureReceipt } from './personas-nightly.mjs';
@@ -529,4 +531,130 @@ test('a second prepare for the same date waits for the lock and leaves a running
   const fresh = await withIdleOS(t, () => startRun(day, async reset => { const dir = reset(); seen = existsSync(join(dir, 'personas-200.json')); return { status: 'ok' }; }, { anyTime: true, waitMs: 0, stepMs: 1 }));
   assert.equal(fresh.status, 'ok');
   assert.equal(seen, false, 'the lock holder starts from an empty folder');
+});
+
+// #949 r1 (C4): a Codex limit kept until a later reset: the night calls nothing and counts nothing.
+test('a kept Codex limit stops the nightly Codex call before it is counted', () => {
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  const date = '2026-11-17';
+  writeJson(agentsFile, { codex: { status: 'limited', untilMs: Date.parse(`${date}T23:10:00+07:00`) + 3600000 } });
+  mkdirSync(dayDir(date), { recursive: true });
+  writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+  writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const result = codex(date, { run: () => { throw new Error('should not run'); }, ...at, agentsFile });
+  assert.equal(result.status, 'limited');
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 3, 'nothing counted');
+});
+
+// #949 r4: a busy day writer makes no call, so the reset probe is given back and the retry runs at once.
+test('personas night: a busy writer gives back the reset probe; the retry calls Codex', () => {
+  const date = '2026-11-12'; // its own night: the attempt it records must not reach the other tests
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  writeJson(agentsFile, { codex: { status: 'limited', untilMs: at.nowMs() - 1000, probedAtMs: null } });
+  rmSync(dayDir(date), { recursive: true, force: true });
+  mkdirSync(dayDir(date), { recursive: true });
+  writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+  writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+  let busy = true;
+  let calls = 0;
+  const count = (path, key, change, opts) => (busy ? { status: 'busy' } : applyOnce(path, key, change, opts));
+  const run = () => { calls++; throw Object.assign(new Error('spawnSync codex ETIMEDOUT'), { stderr: '' }); };
+  assert.equal(codex(date, { run, ...at, agentsFile, count }).status, 'busy');
+  assert.equal(calls, 0);
+  assert.equal(readJson(agentsFile, {}).codex.probedAtMs ?? null, null, 'the probe is given back');
+  assert.equal(agentStatus(readJson(agentsFile, {}), 'codex', at.nowMs()), 'probe');
+  busy = false;
+  codex(date, { run, ...at, agentsFile, count });
+  assert.equal(calls, 1, 'the retry is not held for an hour');
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4);
+});
+
+// #949 r2 (N2, A1): the nightly caller keeps a reset found only in stderr; a timeout is not a recovery.
+test('personas night: a reset in stderr is kept; a timeout keeps Codex limited', () => {
+  const date = '2026-11-18';
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const setup = () => {
+    const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+    writeJson(agentsFile, { codex: { status: 'limited', untilMs: at.nowMs() - 1000 } });
+    rmSync(dayDir(date), { recursive: true, force: true });
+    mkdirSync(dayDir(date), { recursive: true });
+    writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+    writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+    return agentsFile;
+  };
+  let agentsFile = setup();
+  const limited = codex(date, { run: () => { throw Object.assign(new Error('Command failed: codex exec'), { stdout: '', stderr: 'ERROR: You have hit your usage limit. try again at Dec 4th, 2026 7:35 AM' }); }, ...at, agentsFile });
+  assert.equal(limited.status, 'failed');
+  assert.equal(readJson(agentsFile, {}).codex.until, '2026-12-04T00:35:00.000Z');
+  agentsFile = setup();
+  codex(date, { run: () => { throw Object.assign(new Error('spawnSync codex ETIMEDOUT'), { stderr: '' }); }, ...at, agentsFile });
+  assert.equal(readJson(agentsFile, {}).codex.status, 'limited', 'a timeout does not bring Codex back');
+});
+
+// #949 r6 (result generation): a newer limit recorded by another caller while the night's call runs
+// survives the night's late success, with its reset; a rerun before the reset calls nothing.
+test('personas night r6: a late success keeps a newer limit and its reset; no call before the reset', () => {
+  const date = '2026-11-11'; // its own night
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const reset = at.nowMs() + 3600000;
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  rmSync(dayDir(date), { recursive: true, force: true });
+  mkdirSync(dayDir(date), { recursive: true });
+  writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+  writeFileSync(join(dayDir(date), 'codex-sample.jsonl'), '');
+  writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+  let calls = 0;
+  const run = (bin, args) => {
+    calls++;
+    const other = reserveCall('codex', { path: agentsFile, nowMs: at.nowMs() });
+    assert.equal(other.ok, true);
+    noteCallResult('codex', { limited: true, untilMs: reset, slot: other, path: agentsFile, nowMs: at.nowMs() });
+    writeFileSync(args[args.indexOf('-o') + 1], '[]');
+  };
+  codex(date, { run, ...at, agentsFile });
+  assert.equal(calls, 1);
+  const after = readJson(agentsFile, {}).codex;
+  assert.equal(after.status, 'limited', 'the late success does not clear the newer limit');
+  assert.equal(after.untilMs, reset, 'and keeps its reset');
+  const state = readJson(join(dayDir(date), 'state.json'), {});
+  delete state.codexAttempt;
+  writeJson(join(dayDir(date), 'state.json'), state);
+  const attempts = join(nightlyDir(), 'codex-attempts.json');
+  const { [date]: _done, ...rest } = readJson(attempts, {});
+  writeJson(attempts, rest); // the one-attempt-per-night guard is not what this test checks
+  const again = codex(date, { run, ...at, agentsFile });
+  assert.equal(again.status, 'limited');
+  assert.equal(calls, 1, 'no call before the reset');
+});
+
+// #949 r6 (F4, traced through the real caller): the night's run is counted under one key per night
+// and the attempt is recorded before the call. A crash after the count and before the call leaves one
+// count; the rerun finds the count already made (no second +1), records the attempt and makes the
+// one call that count pays for; any later run that night calls nothing.
+test('personas night r6 (F4): a crash between the count and the call: one count pays for the one later call; no third', () => {
+  const date = '2026-11-08';
+  const at = { now: () => ({ date, hour: 23, minute: 10 }), nowMs: () => Date.parse(`${date}T23:10:00+07:00`) };
+  const agentsFile = join(mkdtempSync(join(tmpdir(), 'agents-')), 'agents.json');
+  rmSync(dayDir(date), { recursive: true, force: true });
+  mkdirSync(dayDir(date), { recursive: true });
+  writeJson(join(dayDir(date), 'state.json'), { date, start: 'a'.repeat(40), end: 'b'.repeat(40), codexItems: ['x'] });
+  writeFileSync(join(dayDir(date), 'codex-sample.jsonl'), '');
+  writeJson(dayStatePath(date), { codexRuns: 3, failures: 0 });
+  const attempts = join(nightlyDir(), 'codex-attempts.json');
+  const { [date]: _old, ...rest } = readJson(attempts, {});
+  writeJson(attempts, rest);
+  let calls = 0;
+  const run = (bin, args) => { calls++; writeFileSync(args[args.indexOf('-o') + 1], '[]'); };
+  const crash = (...args) => { applyOnce(...args); throw new Error('process killed after the count'); };
+  assert.throws(() => codex(date, { run, ...at, agentsFile, count: crash }), /killed/);
+  assert.equal(calls, 0, 'the crashed run made no call');
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4, 'but its run is counted');
+  assert.equal(codex(date, { run, ...at, agentsFile }).status, 'scored');
+  assert.equal(calls, 1);
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4, 'the rerun reuses the count it already made');
+  assert.equal(codex(date, { run, ...at, agentsFile }).status, 'skipped', 'one call a night');
+  assert.equal(calls, 1);
+  assert.equal(readJson(dayStatePath(date), {}).codexRuns, 4);
 });

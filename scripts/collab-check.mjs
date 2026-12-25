@@ -1,6 +1,8 @@
 // Author check: run `pnpm check` on the exact PR head, then post the receipt line.
-// Usage: node scripts/collab-check.mjs --pr N           (this checkout, must be at the PR head)
-//        node scripts/collab-check.mjs --pr N --clone   (dedicated clone ~/.cache/la-lanh-collab/author)
+// Usage: node scripts/collab-check.mjs --pr N --clone   (dedicated clone ~/.cache/la-lanh-collab/author; reads CI like the auto loop)
+//        node scripts/collab-check.mjs --pr N --clone --local   (the same clone, but `pnpm check` on this Mac)
+//        node scripts/collab-check.mjs --pr N --local   (this checkout, must be at the PR head; `pnpm check` on this Mac)
+//   A hand run is refused unless the tick holds integration for PR N, or `--manual-override` is added (20.12.2026).
 //        node scripts/collab-check.mjs --guard          (private-data scan of this branch, for pre-push)
 // One check on the machine at a time: two checks share the API and e2e ports and give false receipts.
 import { guardListState } from './collab-hooks.mjs';
@@ -8,7 +10,9 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bindReceipt, boundedTimeout, checkSeal, clean, cutoffAt, cutoffMs, hhmmOf, integration, isOwnPr, isSha, lastStartAt, makeGh, planOpensAt, repo, signReceipt, stateDir, vnNow } from './collab-trust.mjs';
+import { orderActive, readOvernightOrder } from './collab-controller-contract.mjs';
 import { withFileLock } from './collab-lock.mjs';
+import { activeReservation } from './collab-reservation.mjs';
 import { mayTouch, readClaim, sessionId, withPrLock } from './collab-pr-claim.mjs';
 import { preflightFailure, readPreflight, recordPreflight, runPreflight } from './collab-preflight.mjs';
 import { runGroup, syncWithIntegration } from './collab-heal.mjs';
@@ -67,8 +71,11 @@ export const cleanupReserveMs = 15000;
 // After pnpm check: two git calls and one gh comment (fixed 60 s) must still fit before the Git/GitHub
 // cutoff, or the receipt is lost and the same head is checked again (#243).
 export const finalizeReserveMs = 2 * 60000;
-export function checkBudgetMs({ auto, clock = vnNow, nowMs = Date.now }) {
+export function checkBudgetMs({ auto, clock = vnNow, nowMs = Date.now, order = readOvernightOrder() }) {
   if (!auto) return 90 * 60000;
+  // NIGHT-1 (01.12.2026): inside a recorded overnight order with the owner's words, automatic checks
+  // run until the order ends; without one this is R9 unchanged.
+  if (orderActive(order, nowMs())) return Math.max(0, Math.min(90 * 60000, Date.parse(order.until) - nowMs()) - cleanupReserveMs);
   const t = clock();
   const minute = t.hour * 60 + t.minute;
   if (minute < planOpensAt || minute >= lastStartAt) return 0;
@@ -148,8 +155,29 @@ export function guardHits(terms, { diff = '', texts = {} } = {}) {
 
 // Where the author check comes from (owner 12.11.2026, trial): `ci` reads the `check` job of the
 // pr-check workflow at the exact head instead of running the PR's install/build/check on the Mac.
-// Anything else keeps the local `pnpm check`. Rollback: drop LA_LANH_CHECK_SOURCE from collab-cron.sh.
-export const checkSource = (env = process.env) => (env.LA_LANH_CHECK_SOURCE === 'ci' ? 'ci' : 'local');
+// L116 (#1294, 20.12.2026): the default is `ci`, the same as the auto loop, so a hand-run
+// `collab-check --pr N --clone` never takes the machine lock or runs `pnpm check` on the Mac by
+// accident. The local `pnpm check` needs an explicit `LA_LANH_CHECK_SOURCE=local` or the `--local` flag.
+export const checkSource = (env = process.env) => (env.LA_LANH_CHECK_SOURCE === 'local' ? 'local' : 'ci');
+
+// The command line: `--local` asks for the Mac's own `pnpm check`; `--pr N` without `--clone` runs in
+// this checkout, which is local by nature, so it needs `--local` too. Returns the way to run, or an error.
+//
+// Coordinator 20.12.2026 (#1289 converged twice too late): a hand-run check syncs the branch, changes the head and
+// restarts CI for about 35 minutes while integration moves on. The tick holds integration for the PR whose turn
+// it is (collab-reservation.mjs), so a hand-run for any other PR, or when nothing is reserved, is refused with
+// "để vòng tự động lấy lượt". Only the explicit `--manual-override` goes past. `reservation` is the one in force
+// (default: read from the state dir); tests pass it in.
+export function cliMode(args, env = process.env, reservation = activeReservation()) {
+  const local = args.includes('--local');
+  const clone = args.includes('--clone');
+  if (!clone && !local) return { error: 'Chạy `--pr N` không kèm `--clone` là chạy `pnpm check` ngay trên máy này: thêm `--local` nếu thật sự cần, hoặc dùng `--clone` để đọc kết quả CI như vòng tự động.' };
+  const number = Number(args[args.indexOf('--pr') + 1]);
+  if (!args.includes('--manual-override') && reservation?.pr !== number) {
+    return { error: `Để vòng tự động lấy lượt: chạy tay sẽ đồng bộ nhánh, đổi head và bắt CI chạy lại khoảng 35 phút trong lúc integration đổi, nên PR không hội tụ. ${reservation ? `Integration đang giữ cho #${reservation.pr}.` : 'Hiện chưa giữ lượt cho PR nào.'} Chỉ chạy tay khi thật cần, kèm cờ \`--manual-override\`.` };
+  }
+  return { clone, source: local ? 'local' : checkSource(env) };
+}
 
 // The `check` job of the newest pr-check workflow run on this exact head. Only `success` passes; a
 // run or job that has not finished is pending; any other conclusion (failure, cancelled, skipped,
@@ -251,7 +279,9 @@ export function prePushRanges(input = '') {
 // one commit and removed in the next is still caught. `-m` adds a merge's diff against each parent
 // (a conflict resolution can introduce text neither side had); `--no-renames` shows a renamed file
 // as added; the separate `--name-only` pass catches paths with no content hunk at all (an empty
-// file, a rename-only change). quotePath off keeps Vietnamese paths readable. Fails closed: with
+// file, a rename-only change). quotePath off keeps Vietnamese paths readable. R14 incident 05.12:
+// each outgoing commit's author and committer name and email are scanned too (a private mailbox in
+// them is published with the commit); a hit names the field, never the value. Fails closed: with
 // terms set and no readable history, or an unreadable list, the scan blocks.
 export function privateHits(pr, git, terms, ranges = [[`origin/${integration}..HEAD`]]) {
   let list;
@@ -260,7 +290,7 @@ export function privateHits(pr, git, terms, ranges = [[`origin/${integration}..H
   try {
     const log = args => git(['-c', 'core.quotePath=false', 'log', '-m', '--no-renames', ...args]);
     const hits = ranges.flatMap(range => [
-      ...guardHits(list, { diff: log(['-p', '--no-color', '--unified=0', '--format=', ...range]), texts: { 'commit message': log(['--format=%B', ...range]) } }),
+      ...guardHits(list, { diff: log(['-p', '--no-color', '--unified=0', '--format=', ...range]), texts: { 'commit message': log(['--format=%B', ...range]), 'commit author/committer': log(['--format=%an%n%ae%n%cn%n%ce', ...range]) } }),
       ...log(['--name-only', '--format=', ...range]).split('\n').filter(path => path && guardHits(list, { texts: { x: path } }).length).map(path => redact(path, list)),
     ]);
     if (pr.title || pr.body) hits.push(...guardHits(list, { texts: { 'PR title/body': `${pr.title ?? ''}\n${pr.body ?? ''}` } }));
@@ -402,7 +432,7 @@ export function runCheckInClone(number, { gh = makeGh(), run = execFileSync, aut
   if (!isSha(pr.headRefOid)) throw new Error('PR head SHA unavailable.');
   // Never fetch, build or run a PR that is not the owner's own branch (fork or outside author).
   if (!isOwnPr(pr)) return { status: 'refused', reason: 'PR không phải của owner hoặc từ fork: không chạy code của nó' };
-  if (checkBudgetMs({ auto, clock }) <= 0) return { status: 'refused', reason: `ngoài giờ chạy tự động (sau ${hhmmOf(lastStartAt)})` };
+  if (checkBudgetMs({ auto, clock, nowMs: rest.nowMs ?? Date.now }) <= 0) return { status: 'refused', reason: `ngoài giờ chạy tự động (sau ${hhmmOf(lastStartAt)})` };
   const held = heldPreflight({ ...pr, number: pr.number ?? number }, rest.held);
   if (held) return held;
   const source = rest.source ?? checkSource();
@@ -468,10 +498,12 @@ if (isMain(import.meta.url)) {
   }
   const number = Number(args[args.indexOf('--pr') + 1]);
   if (!args.includes('--pr') || !Number.isInteger(number) || number <= 0) {
-    process.stderr.write('Usage: node scripts/collab-check.mjs --pr N [--clone] | --busy | --guard\n'); process.exit(2);
+    process.stderr.write('Usage: node scripts/collab-check.mjs --pr N --clone [--local] --manual-override | --pr N --local --manual-override | --busy | --guard\n'); process.exit(2);
   }
+  const mode = cliMode(args);
+  if (mode.error) { process.stderr.write(`${mode.error}\n`); process.exit(2); }
   try {
-    const result = args.includes('--clone') ? runCheckInClone(number) : runCheck(number);
+    const result = mode.clone ? runCheckInClone(number, { source: mode.source }) : runCheck(number);
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (result.status !== 'PASS') process.exitCode = 3;
   } catch (error) { process.stderr.write(`collab-check failed: ${clean(error.message, 500)}\n`); process.exitCode = 1; }

@@ -39,7 +39,14 @@ export type LighterSwitch = {
   /** The switch label while the card's action is shown; defaults to the lighter one. */
   label?: string;
 };
-export type ReadOnlySwitch = { readOnly: boolean; onToggle: () => void };
+export type ReadOnlySwitch = {
+  readOnly: boolean;
+  onToggle: () => void;
+  /** Why the day starts folded (US-03 section 26); absent on an ordinary day. */
+  quiet?: "day" | "tired" | null;
+  /** True while the box is folded only because the day starts folded. */
+  quietFolded?: boolean;
+};
 /** The action that needs no contact with anyone, when it can stand in for the one on screen (#703). */
 export type AloneSwitch = {
   shown: boolean;
@@ -54,6 +61,10 @@ export const SHOW_LIGHTER_ACTION = "Xem việc nhẹ hơn";
 export const READ_ONLY_TODAY = "Hôm nay chỉ muốn đọc";
 export const SHOW_ACTION_AGAIN = "Hiện lại việc nhỏ";
 export const FOLDED_ACTION_LABEL = "Việc nhỏ hôm nay đang ẩn";
+// US-03 section 26 (quiet days): same text as `web.action.quiet.*` in the copy store, pending until
+// Codex approves it; they reach people only while the server's `daily_quiet_days` setting is on.
+export const QUIET_DAY_LINE = "Hôm nay chỉ đọc, không có việc nào.";
+export const OPEN_QUIET_ACTION = "Cho mình một việc nhỏ";
 // Same text as `web.action.alone.*` in the copy store; the same test holds them equal.
 export const SHOW_ALONE_ACTION = "Xem việc làm một mình";
 export const SHOW_PREVIOUS_ACTION = "Quay lại việc trước";
@@ -78,7 +89,7 @@ export function AloneToggle({ className, control }: { className: string; control
 export function ReadOnlyToggle({ className, control }: { className: string; control: ReadOnlySwitch }) {
   return (
     <button className={`text-button ${className}`} onClick={control.onToggle} type="button">
-      {control.readOnly ? SHOW_ACTION_AGAIN : READ_ONLY_TODAY}
+      {!control.readOnly ? READ_ONLY_TODAY : control.quietFolded ? (control.quiet === "tired" ? SHOW_LIGHTER_ACTION : OPEN_QUIET_ACTION) : SHOW_ACTION_AGAIN}
     </button>
   );
 }
@@ -214,7 +225,17 @@ function ExperimentSection({
   if (readOnly?.readOnly) {
     // Folded to one line (#700). Every branch returns a <section>, so the toggle keeps its focus.
     return (
-      <section aria-label={FOLDED_ACTION_LABEL} className="reading-content__action reading-content__action--read-only">
+      <section
+        aria-label={readOnly.quietFolded ? QUIET_DAY_LINE : FOLDED_ACTION_LABEL}
+        className="reading-content__action reading-content__action--read-only"
+      >
+        {readOnly.quietFolded ? <p className="reading-content__quiet-line">{QUIET_DAY_LINE}</p> : null}
+        {/* A quiet day folds today's offer only; an action kept earlier stays on screen (AC-QUIET-06). */}
+        {readOnly.quiet && currentExperiment ? (
+          <HeldExperiment busy={isBusy(status)} experiment={currentExperiment} onUndo={onUndo} status={status} />
+        ) : null}
+        {/* A failed stop or load must still say so while folded (US-03 §22). */}
+        {readOnly.quiet ? <ExperimentError error={error} /> : null}
         {readOnlyToggle}
       </section>
     );
@@ -256,6 +277,42 @@ function ExperimentSection({
   );
 }
 
+function isBusy(status: DailyExperimentStatus): boolean {
+  return status === "choosing" || status === "undoing" || status === "reflecting";
+}
+
+/**
+ * The action the reader already holds, shown on its own. It stays on screen when the day's offer is
+ * folded (US-03 AC-QUIET-06): folding hides today's offer, never what was kept.
+ */
+export function HeldExperiment({
+  experiment,
+  busy,
+  onUndo,
+  status,
+}: {
+  experiment: DailyExperiment;
+  busy: boolean;
+  onUndo?: () => void;
+  status: DailyExperimentStatus;
+}) {
+  return (
+    <div className="reading-content__held-experiment">
+      <p className="eyebrow">Việc đang giữ</p>
+      <p className="reading-content__experiment-action">{experiment.action}</p>
+      <div className="reading-content__experiment-cues">
+        <p><strong>Để ý:</strong> {experiment.observation}</p>
+        <p className="reading-content__permission">{experiment.permission}</p>
+      </div>
+      {experiment.state === "chosen" ? (
+        <button className="text-button" disabled={busy} onClick={onUndo} type="button">
+          {status === "undoing" ? "Đang bỏ giữ…" : "Bỏ giữ việc này"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Keep, stop keeping, replace and look back on the day's action. Home and the note page render
  * this one component over the same server state, so the two cannot drift apart (US-03 AC33).
@@ -281,7 +338,7 @@ export function ExperimentControls({
   const [replaceConfirming, setReplaceConfirming] = useState(false);
   const [reflectionOpen, setReflectionOpen] = useState(false);
   const currentMatches = currentExperiment?.action_key === experiment.action_key;
-  const busy = status === "choosing" || status === "undoing" || status === "reflecting";
+  const busy = isBusy(status);
 
   useEffect(() => {
     setReplaceConfirming(false);
@@ -306,21 +363,7 @@ export function ExperimentControls({
         </div>
       ) : null}
 
-      {currentExperiment && !currentMatches ? (
-        <div className="reading-content__held-experiment">
-          <p className="eyebrow">Việc đang giữ</p>
-          <p className="reading-content__experiment-action">{currentExperiment.action}</p>
-          <div className="reading-content__experiment-cues">
-            <p><strong>Để ý:</strong> {currentExperiment.observation}</p>
-            <p className="reading-content__permission">{currentExperiment.permission}</p>
-          </div>
-          {currentExperiment.state === "chosen" ? (
-            <button className="text-button" disabled={busy} onClick={onUndo} type="button">
-              {status === "undoing" ? "Đang bỏ giữ…" : "Bỏ giữ việc này"}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {currentExperiment && !currentMatches ? <HeldExperiment busy={busy} experiment={currentExperiment} onUndo={onUndo} status={status} /> : null}
 
       {!currentMatches ? (
         <button
@@ -368,9 +411,14 @@ export function ExperimentControls({
         </fieldset>
       ) : null}
 
-      {error ? <p className="reading-content__experiment-error" role="alert">{error}</p> : null}
+      <ExperimentError error={error} />
     </>
   );
+}
+
+/** The one place the held-action error is drawn, so a folded box cannot lose it (US-03 §22). */
+export function ExperimentError({ error }: { error: string | null }) {
+  return error ? <p className="reading-content__experiment-error" role="alert">{error}</p> : null;
 }
 
 function Evidence({ content }: { content: ReadingContentModel }) {

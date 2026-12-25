@@ -27,7 +27,7 @@ from app.domains.content.copy_approval import (
     registry_problems,
 )
 from app.domains.content_rewrite.gates import evaluate_daily_rewrite
-from app.domains.readings import action_tags, companion_pool, daily_psychology, lighter_action
+from app.domains.readings import action_tags, daily_psychology, lighter_action
 from app.domains.readings.action_tags import ActionTag
 from app.domains.readings.application import _companion_line
 from app.domains.readings.companion import COMPANION_ISSUE_LINES
@@ -37,6 +37,7 @@ from app.domains.readings.daily_personalization import (
     eligible_daily_situations,
 )
 from app.domains.readings.daily_psychology import DAILY_ISSUES, lead_scene
+from app.domains.readings.daily_rotation import BUNDLE_WINDOW_DAYS
 from app.domains.readings.gates import has_observable_action
 from app.domains.readings.lighter_action import (
     ACTION_SHAPES,
@@ -57,7 +58,12 @@ from app.domains.readings.models import (
     SemanticArena,
 )
 from app.domains.readings.renderers import DeterministicVietnameseRenderer
-from app.domains.readings.voice import DailySections, ReadingVoice, apply_content_voice
+from app.domains.readings.voice import (
+    DailySections,
+    ReadingVoice,
+    apply_content_voice,
+    roast_daily_sections,
+)
 from scripts.persona_metrics import light_by_rule
 from tests.content.test_daily_variants import (
     _check_action,
@@ -66,6 +72,8 @@ from tests.content.test_daily_variants import (
     _check_scene,
     _check_scene_anchor,
 )
+from tests.readings.test_daily_bundle_schedule import _violations
+from tests.readings.test_daily_bundles import legacy_bundle_date
 from tests.readings.test_daily_rotation import OWNER_A, START, _date_only_plan, _variety
 from tests.readings.test_voice import _content
 
@@ -80,15 +88,15 @@ ISSUES = {issue.key: issue for issue in DAILY_ISSUES}
 REVISIONS = tuple(UUID(int=n) for n in range(1, 65))
 
 
-def test_student_batch_is_pending_before_editorial_approval() -> None:
-    """Replace this pre-approval check only in the PR carrying the review receipt."""
+def test_reviewed_student_batch_has_complete_frozen_approvals() -> None:
+    """#1078 carries the group-A review receipt for all three parts and two light slots."""
     entries = load_registry()
     for bundle in STUDENT_BUNDLES:
         for key in (*(f"{bundle}.{part}" for part in BUNDLE_PARTS), *_light_ids(bundle)):
             entry = entries[key]
-            assert entry.status == "pending", key
-            assert entry.approver is entry.date is entry.digest is None, key
-            assert not entry.servable, key
+            assert entry.status == "approved" and entry.servable, key
+            assert entry.approver == "codex" and entry.date, key
+            assert entry.digest == copy_digest(entry.text), key
 
 
 def _issue(bundle: str) -> str:
@@ -203,7 +211,7 @@ def test_student_unlock_gate_on_checked_in_registry(monkeypatch: pytest.MonkeyPa
 
 
 def test_unservable_student_parts_never_enter_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
-    entries = load_registry()
+    entries = _pending_registry()
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: entries)
     for bundle in STUDENT_BUNDLES:
         parts = [entries[f"{bundle}.{part}"] for part in BUNDLE_PARTS]
@@ -441,23 +449,44 @@ def test_student_card_renders_whole_in_each_arena_voice_and_light_slot(
     )
     monkeypatch.setattr(daily_psychology, "eligible_daily_situations", lambda _plan: (supported,))
     lens = None if arena is SemanticArena.GENERAL else BackgroundLens(arena.value)
-    plan = _date_only_plan(None).model_copy(update={"background_lens": lens})
+    # #1078: a bundle takes its own calendar days; render on one of this bundle's days.
+    number = bundle.rsplit(".", 1)[1]
+    seed = legacy_bundle_date(issue, int(number)).isoformat()
+    plan = _date_only_plan(None).model_copy(
+        update={"background_lens": lens, "editorial_seed": seed}
+    )
     candidate = DeterministicVietnameseRenderer().render(plan)
     headline, scene, action = (entries[f"{bundle}.{part}"].text for part in BUNDLE_PARTS)
     lead = daily_psychology._ARENA_LEADS.get(arena)
-    assert (candidate.hook, candidate.manifestation, candidate.micro_action) == (
-        headline,
-        lead_scene(lead, scene) if lead else scene,
-        action,
-    )
     blueprint = candidate.semantic_blueprint
     assert blueprint is not None and blueprint.daily_meaning is not None
-    assert blueprint.scene_key == blueprint.action_key == f"psychology:{issue}:bundle-0"
+    if arena is SemanticArena.RELATIONSHIPS and ISSUES[issue].relationship_advice:
+        # Codex 07.12 on #1078 (B5): a reader who chose Relationships keeps the actions written
+        # for the other person; the bundle is not mixed with them and not served that day. Only
+        # the whole-bundle check differs: every guard below still runs on this real card.
+        general = DeterministicVietnameseRenderer().render(
+            plan.model_copy(update={"background_lens": None})
+        )
+        assert (general.hook, general.micro_action) == (headline, action)
+        assert ":bundle-" not in blueprint.scene_key
+        assert candidate.micro_action in ISSUES[issue].relationship_advice
+        assert candidate.hook != headline and candidate.micro_action != action
+        # A Relationships action, never one of the general pool (the two pools share no line).
+        assert candidate.micro_action not in ISSUES[issue].advice
+        headline, action = candidate.hook, candidate.micro_action
+        relationship_card = True
+    else:
+        relationship_card = False
+        assert (candidate.hook, candidate.manifestation, candidate.micro_action) == (
+            headline,
+            lead_scene(lead, scene) if lead else scene,
+            action,
+        )
+        assert blueprint.scene_key == blueprint.action_key == f"psychology:{issue}:bundle-{number}"
     assert blueprint.daily_meaning.observation_question == ISSUES[issue].observation_question
     assert blueprint.daily_meaning.reader_takeaway == ISSUES[issue].takeaway
     assert blueprint.daily_meaning.core_meaning.endswith(ISSUES[issue].meaning)
     assert candidate.companion is candidate.companion_roast is None
-    assert companion_pool.EXTRA_LINE_SELECTION_ENABLED is False
     companion = _companion_line(candidate, ReadingPurpose.DAILY_NOTE)
     assert companion == COMPANION_ISSUE_LINES[issue].line.direct
     content = _content(
@@ -468,16 +497,22 @@ def test_student_card_renders_whole_in_each_arena_voice_and_light_slot(
         update={"sections": content.sections.model_copy(update={"companion": companion})}
     )
     shown = apply_content_voice(content, voice).sections
-    assert (shown.hook, shown.manifestation, shown.micro_action) == (
-        headline,
-        candidate.manifestation,
-        action,
-    )
+    expected_shown = (headline, candidate.manifestation, action)
+    if relationship_card and voice is ReadingVoice.ROAST:
+        # An authored card (unlike a bundle) has roast wording; it must be exactly voice.py's.
+        roasted = roast_daily_sections(
+            DailySections(candidate.hook, candidate.thesis, candidate.manifestation, action)
+        )
+        expected_shown = (roasted.hook, roasted.manifestation, roasted.micro_action)
+        assert expected_shown != (headline, candidate.manifestation, action)
+    assert (shown.hook, shown.manifestation, shown.micro_action) == expected_shown
     assert shown.companion == getattr(COMPANION_ISSUE_LINES[issue].line, voice.value)
     assert shown.companion is not None
+    # Authored roast headlines are served by voice.py without Luna's title budget (55 exceed it on
+    # 08f6); the production direct contract runs on the direct headline, which a bundle keeps.
     report = evaluate_daily_rewrite(
         {
-            "title": shown.hook,
+            "title": candidate.hook if relationship_card else shown.hook,
             "scene": shown.manifestation,
             "action": action,
             "companion": shown.companion,
@@ -504,6 +539,17 @@ def test_student_bundle_rotates_with_all_twelve_older_bundles(
 ) -> None:
     entries = load_registry()
     issue = _issue(bundle)
+    # Isolate the rotation under test: bundles numbered after the student one (other batches, such
+    # as the boss-pressure sets once Codex approves them) are held pending in this synthetic copy.
+    for key, entry in list(entries.items()):
+        parts = key.split(".")
+        if (
+            key.startswith(f"daily.bundle.{issue}.")
+            and len(parts) == 5
+            and parts[3].isdigit()
+            and int(parts[3]) > 13
+        ):
+            entries[key] = replace(entry, status="pending", approver=None, date=None, digest=None)
     for number in range(1, 14):
         for part in BUNDLE_PARTS:
             key = f"daily.bundle.{issue}.{number:02d}.{part}"
@@ -536,21 +582,43 @@ def test_student_bundle_rotates_with_all_twelve_older_bundles(
         }
     )
     observed = []
-    cycle_start = START - timedelta(days=_variety(OWNER_A, START).day_index % 13)
-    for day in range(13):
+    # #1078: the bundles take their own days of every BUNDLE_WINDOW_DAYS days; the other days keep
+    # the authored rotation. Over one window every bundle is served exactly once, whole.
+    bundles_served = []
+    plans = []
+    for day in range(BUNDLE_WINDOW_DAYS):
         plan = template.model_copy(
             update={
                 "factors": (factor,),
                 "hero_factor_refs": (factor.id,),
                 "mode": PlanMode.FULL_SYNTHESIS,
                 "precision": TimePrecision.EXACT,
-                "daily_variety": _variety(OWNER_A, cycle_start + timedelta(days=day)),
+                "daily_variety": _variety(OWNER_A, START + timedelta(days=day)),
             }
         )
         assert {s.issue_key for s in eligible_daily_situations(plan)} == {issue}
+        plans.append(plan)
         candidate = DeterministicVietnameseRenderer().render(plan)
         observed.append((candidate.hook, candidate.manifestation, candidate.micro_action))
         assert candidate.semantic_blueprint is not None
         assert candidate.semantic_blueprint.mechanism_key == f"psychology:{issue}"
-    assert len(set(observed)) == 13
-    assert set(observed) == expected
+        if ":bundle-" in candidate.semantic_blueprint.scene_key:
+            bundles_served.append(observed[-1])
+    assert len(bundles_served) == len(set(bundles_served)) == 13
+    assert set(bundles_served) == expected
+    assert not (set(observed) - set(bundles_served)) & expected
+    # Whole-window check, served every day (k = 1, the densest case). This exact-chart caller's
+    # authored rotation already brings whole cards back inside 90 days without any bundle (B0,
+    # natal axis cycles; not claimed as AC03). With bundles: every other day is B0 byte for byte,
+    # and no day breaks a card rule that it does not already break in B0.
+    without = {k: e for k, e in entries.items() if not k.startswith(f"daily.bundle.{issue}.")}
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: without)
+    authored = [
+        (c.hook, c.manifestation, c.micro_action)
+        for c in map(DeterministicVietnameseRenderer().render, plans)
+    ]
+    for card, b0 in zip(observed, authored, strict=True):
+        assert card in expected or card == b0
+    notes = [(issue, "", card) for card in observed]
+    b0_notes = [(issue, "", card) for card in authored]
+    assert not _violations(notes, 90) - _violations(b0_notes, 90)

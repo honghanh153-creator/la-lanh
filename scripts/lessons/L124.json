@@ -1,0 +1,23 @@
+{
+ "id": "L124",
+ "title": "Test xóa dữ liệu không so chuỗi con ngắn (như năm sinh) với bản ghi có digest ngẫu nhiên; so theo token nguyên, nên một digest tình cờ chứa \"1990\" không làm CI đỏ",
+ "from": "CI đỏ của PR #1321 (20.12.2026, run 50615763011): test_turning_a_pair_off_records_one_digest_and_refusals_record_nothing đỏ vì digest hex ngẫu nhiên chứa \"1990\", PR chỉ sửa tài liệu",
+ "who": "claude",
+ "due": "2026-12-23",
+ "status": "done",
+ "test": {
+  "file": "apps/api/tests/erasure_journal/test_radar_weekly_pair_erasures.py",
+  "name": "test_a_digest_that_happens_to_contain_the_year_is_not_a_leak"
+ },
+ "caller": {
+  "file": "apps/api/tests/erasure_journal/test_radar_weekly_pair_erasures.py",
+  "contains": "assert not _leaks(exported, pair_id)"
+ },
+ "progress": {
+  "done": "Test chính dùng _leaks: tên cặp là chuỗi con (uuid đủ dài, không trùng ngẫu nhiên), năm sinh so theo token nguyên. Test mới ghim cả hai chiều: digest chứa 1990 không phải lộ; 1990, 1990-01-01 hay uuid của cặp vẫn đỏ. Đỏ-xanh: trả về so chuỗi con thì test mới đỏ.",
+  "remaining": "Các test pytest khác có so chuỗi con ngắn với digest: chưa rà hết."
+ },
+ "closedBy": {
+  "pr": 1324
+ }
+}

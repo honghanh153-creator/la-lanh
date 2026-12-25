@@ -115,11 +115,46 @@ def test_pending_lighter_copy_is_never_offered(monkeypatch: pytest.MonkeyPatch) 
     assert lighter_action_projection(REVISIONS[0], keepable=True) is None
 
 
-def test_checked_in_registry_offers_only_approved_lighter_copy() -> None:
-    approved = {entry.text for entry in POOL.values() if entry.servable}
-    for revision in REVISIONS[:50]:
+def test_checked_in_registry_offers_each_card_its_own_slot_only_when_approved() -> None:
+    """Per-slot contract (module docstring): a card offers the sentence of its pinned slot only
+    while that entry is approved at the slot's frozen digest. An unapproved slot offers nothing
+    and is never filled by a neighbour, so a partly approved pool is a valid state."""
+
+    frozen = dict(LIGHTER_CATALOG)
+    servable = {
+        entry_id: entry.text
+        for entry_id, entry in POOL.items()
+        if entry.servable and copy_digest(entry.text) == frozen.get(entry_id)
+    }
+    offered = unserved = 0
+    for revision in REVISIONS:
+        slot = lighter_action._slot(revision, None)
+        assert slot is not None
+        expected = servable.get(slot[0])
+        assert lighter_action_for(revision) == expected, slot[0]
+        offered += expected is not None
+        unserved += expected is None
+    # The checked-in pool is partly approved: both sides of the contract are exercised.
+    if servable and len(servable) < len(frozen):
+        assert offered and unserved
+
+
+def test_an_unapproved_slot_offers_nothing_while_the_others_are_offered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Negative control for the per-slot oracle: withhold one slot, other cards are unchanged."""
+
+    withheld = LIGHTER_CATALOG[0][0]
+    by_id = {entry["id"]: entry for entry in _approved_pool()}
+    _use(monkeypatch, *(entry for key, entry in by_id.items() if key != withheld))
+    for revision in REVISIONS:
+        slot = lighter_action._slot(revision, None)
+        assert slot is not None
         action = lighter_action_for(revision)
-        assert action is None if not approved else action in approved
+        if slot[0] == withheld:
+            assert action is None
+        else:
+            assert action == by_id[slot[0]]["text"]
 
 
 def test_offer_is_stable_per_card_and_keyed_to_it(monkeypatch: pytest.MonkeyPatch) -> None:

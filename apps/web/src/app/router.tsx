@@ -27,6 +27,7 @@ import { ResponseManagementPage } from "../features/la-chung/ResponseManagementP
 import { RetiredFeaturePage } from "../features/la-chung/RetiredFeaturePage";
 import { ResultPage } from "../features/la-chung/ResultPage";
 import { PublicRadarPage } from "../features/radar/PublicRadarPage";
+import { RadarCardPage } from "../features/radar/RadarCardPage";
 import { RadarContinuePage } from "../features/radar/RadarContinuePage";
 import { RadarLandingPage } from "../features/radar/RadarLandingPage";
 import { RadarOwnerResultPage } from "../features/radar/RadarOwnerResultPage";
@@ -38,8 +39,11 @@ import { ProfilePage } from "../features/profile/ProfilePage";
 import { AuraCutoverPage } from "../features/reveal/AuraCutoverPage";
 import { RevealPage } from "../features/reveal/RevealPage";
 import { SavedPage } from "../features/saved/SavedPage";
+import { WeekNotePage } from "../features/week/WeekNotePage";
 import { WelcomePage } from "../features/welcome/WelcomePage";
 import { TarotPage } from "../features/tarot/TarotPage";
+import { MonthAskPage } from "../features/month/MonthAskPage";
+import { RestPage } from "../features/home/compact/RestPage";
 import { ContentStudioPage } from "../features/studio/ContentStudioPage";
 import { AppShell } from "./AppShell";
 
@@ -106,6 +110,8 @@ export const appRoutes: RouteObject[] = [
       { path: "vong-la/setup", element: <RadarStartPage /> },
       { path: "home", element: <HomePage /> },
       { path: "note/today", element: <NoteDetailPage /> },
+      // US-26 (#1115): answers 404 → /home while the server flag is off.
+      { path: "week", element: <WeekNotePage /> },
       { path: "card", element: <CardPage /> },
       { path: "birth-card", element: <BirthCardPage /> },
       { path: "share/:token", element: <SharePreviewPage /> },
@@ -114,6 +120,8 @@ export const appRoutes: RouteObject[] = [
       { path: "existing-user", element: <ExistingUserPage key="google-login" /> },
       { path: "auth/callback", element: <ExistingUserPage key="google-callback" /> },
       { path: "tarot", element: <TarotPage /> },
+      { path: "hoi-thang", element: <MonthAskPage /> },
+      { path: "nghi", element: <RestPage /> },
       { path: "tarot/:sessionId", element: <TarotPage /> },
     ],
   },
@@ -130,6 +138,11 @@ export const appRoutes: RouteObject[] = [
   {
     path: "/radar/i/:token",
     element: <PublicRadarPage />,
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: "/radar/the/:token",
+    element: <RadarCardPage />,
     errorElement: <RouteErrorPage />,
   },
 ];

@@ -1,0 +1,19 @@
+{
+ "id": "L94",
+ "title": "Lease điều phối gắn với đúng tiến trình: cùng tiến trình gia hạn giữ epoch; tiến trình khác còn sống cùng tên việc phải chờ; tiến trình cũ đã chết thì người nhận lease có epoch mới; tiến trình cũ không nhả hay ghi được lease mới",
+ "from": "Codex R1 #949 30.11: gia hạn lease chỉ so holder và jobId, nên một tiến trình khác còn sống giữ cùng epoch",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-agents.test.mjs",
+  "name": "lease identity (#949 r5): same process renews; another live process waits; a dead one is replaced with a new epoch; the old context cannot release or write"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "lease = tickLease"
+ },
+ "closedBy": {
+  "pr": 949
+ }
+}

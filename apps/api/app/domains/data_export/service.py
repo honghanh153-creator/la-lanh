@@ -9,11 +9,12 @@ Inventory, inclusions and exclusions: docs/plans/2026-10-29-privacy-export-and-b
 """
 
 import json
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.domains.accounts.tables import AccountDeviceRow, AccountRow
@@ -44,6 +45,7 @@ from app.domains.data_export.models import (
     ExportRadarSent,
     ExportReadingEvidence,
     ExportReadingSections,
+    ExportSavedMonthAnswer,
     ExportSavedNote,
     ExportSavedReading,
     ExportShareLink,
@@ -56,7 +58,7 @@ from app.domains.data_export.models import (
 from app.domains.experiments.postgres import _payload_context as experiment_context
 from app.domains.experiments.tables import DailyExperimentRow
 from app.domains.guest.errors import GuestExpired
-from app.domains.guest.tables import ConsentRow, GuestSessionRow
+from app.domains.guest.tables import MONEY_CONSENT_PURPOSE, ConsentRow, GuestSessionRow
 from app.domains.history.postgres import unavailable_daily
 from app.domains.history.tables import HistoryRetentionPolicyRow
 from app.domains.human_tarot.models import HumanTarotExportItem
@@ -68,6 +70,8 @@ from app.domains.matching.tables import (
     MatchingProfileRow,
     MatchingVerificationRow,
 )
+from app.domains.month_answer.saved import decrypt_saved
+from app.domains.month_answer.tables import SavedMonthAnswerRow
 from app.domains.mood.postgres import mood_value
 from app.domains.mood.tables import MoodCheckInRow
 from app.domains.radar.models import RadarStatus
@@ -75,9 +79,16 @@ from app.domains.radar.service import RECEIPT_TTL
 from app.domains.radar.tables import RadarRequestRow
 from app.domains.readings.application import _content_projection as content_projection
 from app.domains.readings.models import ReadingContentProjection, ReadingPurpose
+from app.domains.readings.money_erasure import is_keyed_lens_variant, keyed_lens_projection
+from app.domains.readings.money_lens import (
+    MoneyConsentChecker,
+    MoneyKeyRing,
+    stored_money_is_authentic,
+)
+from app.domains.readings.postgres import _plan_record as plan_record
 from app.domains.readings.postgres import _projection_record as projection_record
 from app.domains.readings.postgres import _revision_record as revision_record
-from app.domains.readings.tables import ReadingProjectionRow, ReadingRevisionRow
+from app.domains.readings.tables import ReadingPlanRow, ReadingProjectionRow, ReadingRevisionRow
 from app.domains.resonance.postgres import _payload_context as resonance_context
 from app.domains.resonance.tables import ResonanceFeedbackRow
 from app.domains.saved.postgres import _snapshot_payload as saved_snapshot
@@ -120,6 +131,18 @@ NOT_INCLUDED = (
 _BIRTH_RETRIES = 3
 
 
+@dataclass(frozen=True, slots=True)
+class MoneyExportGate:
+    """What lets a money reading into the file: the live consent generation and the kept keys.
+
+    Each money record is then checked against exactly this pair (#709 section 4), so a reading of
+    an older generation or consent version, or one the kept keys cannot reproduce, stays out.
+    """
+
+    generation: UUID
+    ring: MoneyKeyRing
+
+
 class DataExportService:
     def __init__(
         self,
@@ -138,20 +161,75 @@ class DataExportService:
         self._human_tarot = human_tarot
         self._max_items = max_items
 
-    async def export(self, guest_id: UUID, *, now: datetime | None = None) -> DataExport:
+    async def export(
+        self,
+        guest_id: UUID,
+        *,
+        now: datetime | None = None,
+        money_consent: MoneyConsentChecker | None = None,
+        money_ring: MoneyKeyRing | None = None,
+    ) -> DataExport:
         """Assemble the file; a birth change that commits during assembly rebuilds all of it.
+
+        Money lens readings (#935 AC3) go into the file only while the owner holds a live money
+        consent: the generation is read before assembly and again before the file is handed back.
+        No checker, an error, or no generation means no money reading is collected. If the
+        generation ended or changed while the file was assembled (a withdrawal won the race), the
+        whole file is rebuilt from scratch, so text collected before the withdrawal is dropped.
+        Bytes already handed over cannot be recalled; that limit is documented, not hidden.
+
+        Each money record is also authenticated against that generation and ``money_ring`` (the
+        kept HMAC keys); no ring means no money reading (#709 section 4). The consent is read one
+        last time AFTER every other await (the birth check), so no await is left between the final
+        consent read and the hand-over (#709 section 6.5, Codex auto-1).
 
         Codex auto-1: removing time/place deletes Daily notes, saved notes and derived readings,
         so refreshing only the birth section would leave already-collected erased content in the
         file. The whole assembly is redone from scratch; repeated changes answer 409.
         """
 
+        return (
+            await self.export_for_delivery(
+                guest_id, now=now, money_consent=money_consent, money_ring=money_ring
+            )
+        )[0]
+
+    async def export_for_delivery(
+        self,
+        guest_id: UUID,
+        *,
+        now: datetime | None = None,
+        money_consent: MoneyConsentChecker | None = None,
+        money_ring: MoneyKeyRing | None = None,
+    ) -> tuple[DataExport, UUID | None]:
+        """``export`` plus the money consent generation the file was built under.
+
+        The generation is ``None`` when no money reading went into the file. A caller that hands
+        the file over with a generation must do it inside the held consent (see money_lens),
+        because the read at the end of the assembly is not a fence against a withdrawal that
+        commits right after it (#709 section 6.5, review auto-2 on #1127).
+        """
+
         current = now or datetime.now(UTC)
         for _ in range(_BIRTH_RETRIES):
             birth_profile, birth_key = await self._birth_profile(guest_id)
-            result = await self._assemble(guest_id, current, birth_profile)
-            if await self._birth_key(guest_id) == birth_key:
-                return result
+            generation = await _money_generation(money_consent, guest_id)
+            gate = (
+                MoneyExportGate(generation, money_ring)
+                if generation is not None and money_ring is not None
+                else None
+            )
+            # Positional on purpose: tests wrap ``_assemble`` with ``*args``.
+            result = await self._assemble(guest_id, current, birth_profile, gate)
+            if await self._birth_key(guest_id) != birth_key:
+                continue
+            # The last await before the file is handed back: a withdrawal or a new generation
+            # that committed at any earlier point rebuilds the file (fail closed).
+            if gate is not None and (
+                await _money_generation(money_consent, guest_id) != generation
+            ):
+                continue
+            return result, (gate.generation if gate is not None else None)
         raise DataExportBusy
 
     async def _assemble(
@@ -159,6 +237,7 @@ class DataExportService:
         guest_id: UUID,
         current: datetime,
         birth_profile: ExportBirthProfile | None,
+        money: MoneyExportGate | None = None,
     ) -> DataExport:
         truncated: list[str] = []
         tarot_views = await self._tarot.export_views(
@@ -184,8 +263,11 @@ class DataExportService:
             account = await self._account(session, guest_id, truncated)
             consents = await self._consents(session, guest_id, truncated)
             history_retention = await self._history(session, guest_id)
-            daily_notes = await self._daily_notes(session, guest_id, current, truncated)
+            daily_notes = await self._daily_notes(
+                session, guest_id, current, truncated, money=money
+            )
             saved_notes = await self._saved_notes(session, guest_id, truncated)
+            saved_month_answers = await self._saved_month_answers(session, guest_id, truncated)
             share_links = await self._share_links(session, guest_id, current, truncated)
             note_feedback = await self._feedback(session, guest_id, current, truncated)
             daily_experiments = await self._experiments(session, guest_id, current, truncated)
@@ -223,6 +305,7 @@ class DataExportService:
             history_retention=history_retention,
             daily_notes=daily_notes,
             saved_notes=saved_notes,
+            saved_month_answers=saved_month_answers,
             share_links=share_links,
             note_feedback=note_feedback,
             daily_experiments=daily_experiments,
@@ -355,7 +438,15 @@ class DataExportService:
         rows = await self._rows(
             session,
             select(ConsentRow)
-            .where(ConsentRow.guest_id == guest_id)
+            .where(
+                ConsentRow.guest_id == guest_id,
+                # A withdrawn money generation is evidence kept only until its purge (#935
+                # AC3/AC6): an export made after the withdrawal does not list it.
+                or_(
+                    ConsentRow.purpose != MONEY_CONSENT_PURPOSE,
+                    ConsentRow.revoked_at.is_(None),
+                ),
+            )
             .order_by(ConsentRow.accepted_at.desc(), ConsentRow.id),
             "consents",
             truncated,
@@ -380,7 +471,13 @@ class DataExportService:
         )
 
     async def _daily_notes(
-        self, session: AsyncSession, guest_id: UUID, now: datetime, truncated: list[str]
+        self,
+        session: AsyncSession,
+        guest_id: UUID,
+        now: datetime,
+        truncated: list[str],
+        *,
+        money: MoneyExportGate | None,
     ) -> list[ExportDailyNote]:
         # Same visibility as the app: notes past their history window are hidden and pending
         # cleanup, so the file does not resurrect what the person was told is gone.
@@ -401,7 +498,7 @@ class DataExportService:
                 )
             )
         }
-        readings = await self._visible_daily_readings(session, guest_id, rows)
+        readings = await self._visible_daily_readings(session, guest_id, rows, money=money)
         notes: list[ExportDailyNote] = []
         for row in rows:
             content = daily_content(row, self._envelope)
@@ -424,16 +521,23 @@ class DataExportService:
         return notes
 
     async def _visible_daily_readings(
-        self, session: AsyncSession, guest_id: UUID, notes: list[DailyNoteRow]
+        self,
+        session: AsyncSession,
+        guest_id: UUID,
+        notes: list[DailyNoteRow],
+        *,
+        money: MoneyExportGate | None,
     ) -> dict[date, list[ExportSavedReading]]:
         """The Daily reading text the person sees: the active revision of each visible note's
         projection (Codex r55). Never an available draft, an id, a key or evaluation metadata, and
-        nothing is generated here."""
+        nothing is generated here. A money reading is left out unless ``money`` (a live consent
+        generation and the kept keys, #935 AC3) AND it authenticates against exactly that
+        generation and those keys (#709 section 4): one decision per record."""
 
         dates = {row.note_date for row in notes}
         if not dates:
             return {}
-        pairs = await session.execute(
+        query = (
             select(ReadingProjectionRow, ReadingRevisionRow)
             .join(
                 ReadingRevisionRow,
@@ -447,14 +551,92 @@ class DataExportService:
             )
             .order_by(ReadingProjectionRow.local_date.desc(), ReadingProjectionRow.created_at)
         )
+        if money is None:
+            query = query.where(~keyed_lens_projection())
+        pairs = await session.execute(query)
         found: dict[date, list[ExportSavedReading]] = {}
         for projection_row, revision_row in pairs.tuples():
             if projection_row.local_date is None:
+                continue
+            if is_keyed_lens_variant(projection_row.lens_variant) and not (
+                money is not None
+                and await self._money_record_is_authentic(
+                    session, guest_id, money, projection_row, revision_row
+                )
+            ):
                 continue
             content = content_projection(
                 revision_record(revision_row, self._envelope), projection_record(projection_row)
             )
             found.setdefault(projection_row.local_date, []).append(_reading(content))
+        return found
+
+    async def _money_record_is_authentic(
+        self,
+        session: AsyncSession,
+        guest_id: UUID,
+        money: MoneyExportGate,
+        projection_row: ReadingProjectionRow,
+        revision_row: ReadingRevisionRow,
+    ) -> bool:
+        """One money projection against the live generation and the kept keys; any doubt, or a
+        plan that cannot be read, is False (the record stays out of the file)."""
+
+        try:
+            plan_row = await session.scalar(
+                select(ReadingPlanRow).where(
+                    ReadingPlanRow.id == revision_row.plan_id, ReadingPlanRow.guest_id == guest_id
+                )
+            )
+            if plan_row is None:
+                return False
+            return stored_money_is_authentic(
+                money.ring,
+                owner=guest_id,
+                generation=money.generation,
+                projection=projection_record(projection_row),
+                plan=plan_record(plan_row, self._envelope),
+                revision=revision_record(revision_row, self._envelope),
+            )
+        except Exception:  # unreadable or inconsistent: never exported
+            return False
+
+    async def _saved_month_answers(
+        self, session: AsyncSession, guest_id: UUID, truncated: list[str]
+    ) -> list[ExportSavedMonthAnswer]:
+        rows = await self._rows(
+            session,
+            select(SavedMonthAnswerRow)
+            .where(SavedMonthAnswerRow.guest_id == guest_id)
+            .order_by(SavedMonthAnswerRow.saved_at.desc()),
+            "saved_month_answers",
+            truncated,
+        )
+        found: list[ExportSavedMonthAnswer] = []
+        for row in rows:
+            content = decrypt_saved(row, self._envelope).content
+            basis = content.get("basis")
+            basis = cast(dict[str, object], basis) if isinstance(basis, dict) else {}
+
+            def text(value: object) -> str | None:
+                return value if isinstance(value, str) else None
+
+            found.append(
+                ExportSavedMonthAnswer(
+                    saved_at=row.saved_at,
+                    month=row.month,
+                    topic=row.topic,
+                    topic_label=text(content.get("topic_label")),
+                    question=text(content.get("question")),
+                    tip=text(content.get("tip")),
+                    theme=text(content.get("theme")),
+                    act=text(content.get("act")),
+                    say=text(content.get("say")),
+                    basis=text(basis.get("line")),
+                    basis_detail=text(basis.get("detail")),
+                    disclaimer=text(content.get("disclaimer")),
+                )
+            )
         return found
 
     async def _saved_notes(
@@ -740,6 +922,18 @@ class DataExportService:
             ],
             verification_status=verification,
         )
+
+
+async def _money_generation(checker: MoneyConsentChecker | None, guest_id: UUID) -> UUID | None:
+    """The live money consent generation, or None. Fail closed: a missing checker or any error
+    reads as "no consent", which only ever removes money readings from the file."""
+
+    if checker is None:
+        return None
+    try:
+        return await checker.money_generation(guest_id)
+    except Exception:  # an unreadable consent must hide money, never show it
+        return None
 
 
 def _text(value: object) -> str | None:

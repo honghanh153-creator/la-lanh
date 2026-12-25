@@ -1,0 +1,19 @@
+{
+ "id": "L111",
+ "title": "Hết lượt nhà cung cấp giữa một đợt lỗi không mở lại lần gọi Codex điều phối khi không có gì mới",
+ "from": "Issue #1081 (fix-forward từ review PR #1073 @ ad523d06, 06.12): chặn gọi lặp dựa vào trạng thái lần gọi cuối, nên sau một lần hết lượt nhà cung cấp, khi việc đứng rời hàng, lô gồm toàn việc đã lỗi vẫn được gọi lại và tốn thêm lượt. Gốc: đợt lỗi được nhận ra qua trạng thái lần gọi cuối thay vì qua chính lịch sử lỗi",
+ "who": "claude",
+ "due": "2026-12-13",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-codex-control.test.mjs",
+  "name": "CTRL-1 episode (#1081, L111): a provider limit neither opens nor ends a failure episode"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }"
+ },
+ "closedBy": {
+  "pr": 1083
+ }
+}

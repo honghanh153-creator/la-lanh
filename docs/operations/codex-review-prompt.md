@@ -57,8 +57,10 @@ Name those four kinds in `owner_actions` (empty when the PR touches none). They 
 not change the verdict: a correct PR can still need the owner. Use `cost_access` for a new cost, paid
 service, provider or access; `release` for shipping to real users; `data_collection` only when the PR
 turns on collecting or storing new personal data (work kept behind a switched-off flag is not it);
-`sensitive_copy` for privacy, consent, crisis or safety text a user can see. Set `blocks` to `release`
-only for sensitive copy kept pending (`status: pending`, served only after approval); otherwise `merge`.
+`sensitive_copy` for privacy, consent, crisis or safety text a user can see. R2 requires `blocks: release`
+for every sensitive-copy action, whether already rendered or kept pending. The other three kinds use
+`blocks: merge`. Unsafe runtime privacy or consent behavior is a blocking finding with concrete evidence,
+not a sensitive-copy merge hold. Keep the release hold until the owner actually approves release copy.
 Give `file:line` evidence with synthetic wording.
 
 Same class (retro S2, #124 took seven rounds): when a finding is a pattern (a regex, a missing check, a

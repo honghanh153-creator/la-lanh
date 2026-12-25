@@ -5,7 +5,26 @@ operator or Codex session should be able to use it without relying on chat histo
 status checklist is
 `docs/plans/2026-09-26-hetzner-supabase-public-beta-deployment-plan.md`.
 
-## Current production — 2026-11-28
+## Current production — 2026-12-18
+
+Release `8f967bf74a9c` is live (`main` = `8f967bf74a9cf0052a2bba315eb319e229391026`, #1260: `main` merged into
+`collab/integration` `95fffb9e`; tree identical to `95fffb9e`; image `sha256:35a5dee40850…`; Alembic head
+`20261214_0047` after the additive `0046` and the index-only `0047`, rehearsed first). Weekly release approved by the
+owner ("phát hành", 18.12). AE1 stays set in `app.env` (byte-identical to the previous release); no other switch is
+set and the new features stay off by code default. Staging runs the same image. Rollback anchor:
+`la-lanh:8d682aabd435` (app only; `0046` and `0047` do not break the old image). Receipt:
+[production-release-2026-12-18](../reviews/production-release-2026-12-18/receipt.md).
+
+## Previous production — 2026-12-04
+
+Release `8d682aabd435` was live (`main` = `8d682aabd43597c22b7aad7de106a7f72d068ae6`, #1048: `collab/integration`
+`09ab4ddb` with `main` as its ancestor; tree identical to `09ab4ddb`; image `sha256:6bf30edfbb6c…`; Alembic head
+`20261120_0045` after the additive `0043`–`0045`, rehearsed first). Weekly release approved by the owner ("Cm1",
+04.12). AE1 stays set in `app.env`; no other switch is set. Staging runs the same image. Rollback anchor:
+`la-lanh:5518cca34786` (app only, the new tables are additive). Receipt:
+[production-release-2026-12-04](../reviews/production-release-2026-12-04/receipt.md).
+
+## Previous production — 2026-11-28
 
 Release `5518cca34786` is live (`main` = `5518cca3478649ed2b8cedf1e7c6f37ec8cd24ce`, #953: `collab/integration`
 `a3a12222` merged with `main`; tree identical to `a3a12222`; image `sha256:7517a74c5638…`; Alembic head unchanged at
@@ -264,7 +283,11 @@ runtime UID/GID `65532:65532`, so the non-root process can read the Compose-moun
 Network policy:
 
 - Hetzner Cloud firewall: ICMP, TCP 22, TCP 80, and TCP 443 only.
-- Host UFW: TCP 22 only from the current operator IP; TCP 80/443 and UDP 443 publicly reachable.
+- Host UFW: TCP 22, 80/443 and UDP 443 publicly reachable. Since 2026-11-28 (owner decision BQ2)
+  SSH is no longer tied to the operator IP: sshd is key-only (`PasswordAuthentication no`,
+  `KbdInteractiveAuthentication no`, `PermitRootLogin prohibit-password`) and fail2ban's `sshd`
+  jail bans repeated failures (`/etc/fail2ban/jail.d/la-lanh-sshd.local`: 5 tries / 10 min,
+  1 h ban, increasing to 1 week).
 - TCP 8080 and PostgreSQL ports are never opened publicly.
 
 ## Phase 0 — resume and preflight
@@ -315,8 +338,10 @@ Verify SSH without weakening the firewall:
 ssh -i ~/.ssh/la_lanh_hetzner_ed25519 root@2.28.136.44
 ```
 
-If SSH times out after the operator's public IP changed, use the Hetzner web console to update the
-host UFW rule before retrying. Do not temporarily expose password SSH.
+SSH works from any network with the operator key. If it times out, check the Hetzner Cloud firewall,
+host UFW and `fail2ban-client status sshd` (an operator address can be banned after repeated failed
+logins; `fail2ban-client set sshd unbanip <ip>` from the Hetzner web console). Never enable password
+SSH, and keep the fail2ban jail active whenever TCP 22 is public.
 
 On the VPS, inspect non-secret state:
 
@@ -326,6 +351,8 @@ docker compose version
 systemctl is-active docker
 systemctl --failed
 ufw status verbose
+fail2ban-client status sshd
+sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)'
 find /opt/la-lanh/secrets -maxdepth 1 -type f -printf '%f %m %u:%g\n'
 ```
 

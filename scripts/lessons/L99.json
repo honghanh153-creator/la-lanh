@@ -1,0 +1,19 @@
+{
+ "id": "L99",
+ "title": "Lượt tick nhả đúng lease của mình khi kết thúc, kể cả khi lỗi, nên lượt sau nhận ngay; lượt đã bị nhận thay giữa chừng không nhả được lease của người nhận",
+ "from": "Yêu cầu sửa r6 #949 30.11 (release-owned-lease, P2) và phản biện độc lập vòng 5 #949 (F1)",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "#949 r6 (F1): a tick releases its own lease on a normal end and on a thrown error; the next process acquires at once"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "releaseHeld = releaseOwnLease"
+ },
+ "closedBy": {
+  "pr": 949
+ }
+}

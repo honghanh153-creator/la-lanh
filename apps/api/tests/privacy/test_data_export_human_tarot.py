@@ -86,12 +86,12 @@ def _export(client: TestClient, headers: dict[str, str], at: datetime) -> dict[s
     """POST the export through the real route (cookie, CSRF, origin) at a fixed server time."""
 
     service = _state(client).data_export_service
-    original = type(service).export
-    service.export = functools.partial(original, service, now=at.astimezone(UTC))
+    original = type(service).export_for_delivery
+    service.export_for_delivery = functools.partial(original, service, now=at.astimezone(UTC))
     try:
         response = client.post(EXPORT, headers=headers)
     finally:
-        del service.export
+        del service.export_for_delivery
     assert response.status_code == 200
     body = cast(dict[str, Any], response.json())
     DataExport.model_validate(body)  # strict schema: no unexpected field

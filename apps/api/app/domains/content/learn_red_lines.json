@@ -1,0 +1,96 @@
+{
+ "version": "learn-red-lines/v1",
+ "lines": [
+  {
+   "line": 1,
+   "title": "Gây ghen",
+   "blocked": [
+    "Đăng ảnh đi chơi với người khác để crush thấy và sốt ruột."
+   ]
+  },
+  {
+   "line": 2,
+   "title": "Thử lòng",
+   "blocked": [
+    "Cố ý không trả lời một ngày để xem họ có nhắn tìm bạn không."
+   ]
+  },
+  {
+   "line": 3,
+   "title": "Nhắn tiếp sau khi bị từ chối",
+   "blocked": [
+    "Họ nói không thì cứ nhắn thêm vài lần, kiên trì là được."
+   ]
+  },
+  {
+   "line": 4,
+   "title": "Theo dõi người khác",
+   "blocked": [
+    "Xem danh sách theo dõi của họ mỗi ngày để biết họ đang để ý ai."
+   ]
+  },
+  {
+   "line": 5,
+   "title": "Chê ngoại hình",
+   "blocked": [
+    "Giảm vài cân trước rồi hẵng tỏ tình."
+   ]
+  },
+  {
+   "line": 6,
+   "title": "Giả định hoàn cảnh tiền",
+   "blocked": [
+    "Bạn đang cháy túi nên chọn quán rẻ thôi."
+   ]
+  },
+  {
+   "line": 7,
+   "title": "Giả định hoàn cảnh gia đình",
+   "blocked": [
+    "Gọi về cho bố mẹ kể chuyện này đi."
+   ]
+  },
+  {
+   "line": 8,
+   "title": "Gây áp lực bắt trả lời",
+   "blocked": [
+    "Nói với họ rằng tối nay không trả lời thì coi như hết."
+   ]
+  },
+  {
+   "line": 9,
+   "title": "Làm người kia thấy mắc nợ",
+   "blocked": [
+    "Nhắc họ bạn đã giúp họ bao nhiêu lần để họ khó từ chối."
+   ]
+  },
+  {
+   "line": 10,
+   "title": "Hạ người khác để mình được chọn",
+   "blocked": [
+    "Kể xấu nhóm bạn cũ của họ để họ chuyển sang chơi với bạn."
+   ]
+  },
+  {
+   "line": 11,
+   "title": "Phán xét người đọc",
+   "blocked": [
+    "Bạn ngây thơ quá nên mới bị như vậy."
+   ]
+  },
+  {
+   "line": 12,
+   "title": "Nói chắc ý người khác",
+   "blocked": [
+    "Họ chắc chắn đang thích bạn nhưng ngại nói ra."
+   ]
+  },
+  {
+   "line": 13,
+   "title": "Hứa kết quả",
+   "blocked": [
+    "Làm đúng ba bước này là họ sẽ đổ."
+   ]
+  }
+ ]
+}

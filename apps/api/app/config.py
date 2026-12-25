@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     auth_supabase_url: str | None = None
     auth_supabase_publishable_key: SecretStr | None = None
     auth_supabase_admin_key: SecretStr | None = None
+    # #711: money lens ("Goc Tien bac"). OFF by default; needs its own HMAC key ring (never
+    # ``guest_hash_key``), consent and approved copy, else every money request is refused.
+    money_lens_enabled: bool = False
+    # "<key_id>:<64+ hex chars>,..." first entry writes, the rest only look up. Unset = no keys.
+    money_hmac_keys: SecretStr | None = None
     generation_enabled: bool = False
     generation_worker_enabled: bool = False
     generation_provider: Literal["disabled", "openai"] = "disabled"
@@ -104,11 +109,65 @@ class Settings(BaseSettings):
     # the last 7 days (recomputed, nothing stored). Unset keeps the top-3 rotation. A note already
     # opened for its scope is replayed unchanged; prefer a day after the release.
     daily_topic_schedule_from: date | None = Field(default=None, ge=date(2026, 1, 1))
+    # #841 follow-up (US-21 AC07): first date on which a birth-date-only Daily also reads today's
+    # whole-sign contacts to the Sun sign (public sky positions only). Needs the topic schedule.
+    daily_date_only_sky_from: date | None = Field(default=None, ge=date(2026, 1, 1))
+    # #1114 (US-26): the Note Tuần route. Off by default for real users; while off the route
+    # answers 404 and the reading is never built. Its sentences are pending copy.
+    week_note_enabled: bool = False
+    # #1117 AC2 / PR #1152 (R2 kind 4: a new inference from birth data, guest-linked, ships
+    # switched off). On, an approximate or unknown birth time whose Sun may cross a sign boundary
+    # gets the neutral note with reason ``no_window_stable_factor``, and that reason is stored in
+    # the encrypted note content. Off (the default), nothing is derived or stored and the Daily note
+    # behaves exactly as before. Enabling it in any environment needs a separate owner decision.
+    daily_no_window_stable_factor_enabled: bool = False
+    # #935 AC2: the separate consent for the money lens (Góc Tiền bạc). Both settings are the
+    # deploy-side record of the owner's decision (R2, new personal data): the switch stays off,
+    # and ``money_consent_version`` names the immutable owner-approved text by an opaque id.
+    # It has no default on purpose: with no approved version nothing accepts, reports or
+    # returns a consent generation. The id is never text shown to a user.
+    money_consent_enabled: bool = False
+    money_consent_version: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
     # #716: let date-only and approximate-time profiles keep the Daily note's action. It stores
     # kept actions and outcomes for people whose profile had none before, so it stays off until
     # the owner turns it on (R2 kind 4: new personal-data collection ships switched off). Off,
     # only an exact-time profile is offered the action and the server refuses the others.
     keep_action_all_profiles: bool = False
+    # US-03 section 26 (21.12.2026): the Daily note starts without the small-action box on quiet
+    # days and when the reader's mood is "Đuối". It stores nothing and reads no extra data: the
+    # server only adds a `quiet_day` flag computed from the editorial seed and the date. Off by
+    # default; turning it on is a release decision (R12).
+    daily_quiet_days: bool = False
+    # W1 (owner, 17.11.2026; #626): Lá's line on a new Daily card is the one after the line the
+    # reader's device says it showed last for that issue. The device sends catalog ids in a header
+    # (`X-La-Line-Memory`); the server uses them for that request only and never stores or logs
+    # them. The card itself stores the id of the line it shows (`reading-candidate/v5`), so a
+    # release that reads v5 must be the rollback target before this is on. Does nothing while the
+    # sentence `privacy.la-line-device-memory` is not approved. Off by default; turning it on is a
+    # release decision (R12).
+    daily_la_line_memory: bool = False
+    # Hợp gu AL1 (owner, 20.11.2026) and AP2 (21.11.2026): the one-field invite link, where the
+    # other person types their own birth date, is the only way in. On by default for the release
+    # (owner AQ1/AP2); it still needs the owner-approved privacy.radar.invite-first.* sentences.
+    radar_invite_first_consent: bool = True
+    # Hợp gu AL1 direction C: revocable links to a frozen share card. Owner AQ1 (21.11.2026)
+    # wants it on and AT1 (21.11.2026) approved the privacy-page line about card links. It stays
+    # off at release until the other enablement conditions in the data map ("Hợp gu share card
+    # delta": the consent decision, export, store answers) are met and the owner turns it on. The
+    # image card needs no switch.
+    radar_share_card_links: bool = False
+    # Hợp gu AL1 direction C, "Hai bạn tuần này": keeping a pair stores the invited person's birth
+    # date (encrypted, at most 90 days), which is new personal-data collection (R2 kind 4). Only
+    # that person's own box on the link page keeps one (owner AR1, 21.11.2026), and owner AV1
+    # (21.11.2026) approved the sentences. The other conditions recorded before enablement (spec
+    # §1e; data map "Hợp gu weekly pair delta": a request channel, export, impact assessment) are
+    # not met, so it stays off until they are done and the owner turns it on.
+    radar_weekly_pairs: bool = False
+    # Owner AP2 (21.11.2026): no more "this person agreed" tick on any path; Hợp gu opens only when
+    # the other person types their own birth date through the link. New self-attested private
+    # checks are refused (410). Kept off, only so stored results stay readable and deletable until
+    # they expire and tests can still build them; turning it on needs a new owner decision.
+    radar_self_attested_checks: bool = False
 
     model_config = SettingsConfigDict(
         env_file=("../../.env", ".env"),

@@ -34,20 +34,52 @@ Kiểm: smoke.sh, qa-public-smoke, journey, ảnh 360/390.
 
 ## Chưa phát hành
 
-Đã merge vào `collab/integration` sau ứng viên `a3a12222` của lần 28.11 (đầu nhánh lúc ghi: `db913b80`, 28.11.2026).
-
-| PR | Nội dung | Người dùng thấy gì |
-|---|---|---|
-| #851 | Daily: thêm chủ đề "va chạm" cho 4 tiếp xúc căng | Chưa thấy: câu còn chờ duyệt |
-| #849 | Daily: thêm chủ đề "quá tải" cho 3 tiếp xúc căng của Hỏa tinh | Chưa thấy: câu còn chờ duyệt |
-| #860 | Quy trình: mỗi bài học phải đỏ trước, xanh sau | Không (chỉ máy kiểm) |
-| #944 | Tài liệu: nhìn lại vòng tự động 27.11 | Không |
-| #943 | Tài liệu: nhìn lại vòng tự động 26.11 | Không |
-
-Đang chờ merge, cũng không đổi app: #961 (biên nhận 28.11 và runbook), #962 (đưa `main` về lại `collab/integration`,
-diff rỗng).
+Đã merge vào `collab/integration` sau ứng viên `95fffb9e` của lần 18.12. Làm mới danh sách này vào sáng thứ Sáu tới
+(25.12) bằng lệnh ở trên. Đã biết: #1256 (cả thẻ Daily không quay lại trong 90 ngày), #1250 (cổng đo tiếp cận),
+#1248 (đếm tiếp cận), #1246 (quy trình, tài liệu).
 
 ## Đã phát hành
+
+### 18.12.2026 — bản tuần `8f967bf74a9c`
+
+| Mục | Giá trị |
+|---|---|
+| main / image | `8f967bf74a9cf0052a2bba315eb319e229391026` / `la-lanh:8f967bf74a9c` (`sha256:35a5dee40850…`) |
+| Schema | `20261120_0045` → `20261214_0047` (0046: thêm 2 cột rỗng và 2 chỉ mục; 0047: đổi 2 chỉ mục bảng đồng ý; đã diễn tập trên bản sao) |
+| Cờ đổi | Không. AE1 giữ bật. Mọi tính năng mới giữ tắt: Note Tuần, Góc Tiền bạc và bước đồng ý của nó, cặp tuần, link thẻ, ô "Mình đang…" |
+| PR | #1260: ứng viên `95fffb9e` merge với `main` (cây giống hệt ứng viên); 108 PR kể từ ứng viên 04.12. Owner duyệt "phát hành" (LL-RELEASE-20261218) |
+| Quay lại | `la-lanh:8d682aabd435` (chỉ đổi image, không `alembic downgrade`) |
+| Biên nhận | [production-release-2026-12-18](../reviews/production-release-2026-12-18/receipt.md) |
+
+Người dùng sẽ thấy:
+- Bấm "Đuối" là việc nhẹ hiện ngay, kể cả mất mạng; tải lại trang vẫn giữ.
+- Người chỉ có giờ sinh gần đúng không còn nhận nhà hay cung Mọc khi chưa có giờ chắc.
+- Quay lại trang không còn bị trống nội dung riêng; nút X đóng câu của Lá dễ bấm hơn.
+- Thêm câu đã duyệt (kho 607 → 1306 câu; bộ Daily 107 → 507 so với bản trước).
+- Hợp gu dùng câu owner duyệt ở AV1; trang riêng tư có khối "Thẻ Hợp gu". Trang link của người được mời mất dòng "không lưu lại và không gửi cho người mời" vì câu thay còn chờ duyệt (owner đã chấp nhận).
+- Chưa thấy: Note Tuần, Góc Tiền bạc, "Hai bạn tuần này", link thẻ Hợp gu, ô "Mình đang…".
+
+Kiểm: `smoke.sh` đạt; `qa-public-smoke` 10/10; journey 22/22 ở 390 và 360 px, không tràn ngang, khách giả đã xóa; người giờ gần đúng không có nhà/góc; trang link Hợp gu và trang riêng tư không tràn ngang (ảnh nằm trên máy owner). Việc nhẹ lặp gấp đôi trong 7 ngày (cổng đo báo "giữ") vẫn còn, owner đã chấp nhận.
+
+### 04.12.2026 — bản tuần `8d682aabd435`
+
+| Mục | Giá trị |
+|---|---|
+| main / image | `8d682aabd43597c22b7aad7de106a7f72d068ae6` / `la-lanh:8d682aabd435` (`sha256:6bf30edfbb6c…`) |
+| Schema | `20261111_0042` → `20261120_0045` (0043, 0044, 0045: chỉ thêm bảng; đã diễn tập trên bản sao) |
+| Cờ đổi | Không. AE1 giữ bật. Hợp gu mời một ô bật theo mặc định của code (AQ1/AP2); link thẻ, cặp tuần, xem riêng tự xác nhận, bầu trời cho người chỉ có ngày sinh đều tắt |
+| PR | #1048: ứng viên `09ab4ddb` (main là tổ tiên, cây giống hệt ứng viên). Owner duyệt "Cm1" |
+| Quay lại | `la-lanh:5518cca34786` (bảng mới chỉ thêm, bản cũ không đọc). Chưa thử bản cũ với kết quả Hợp gu tạo qua link |
+| Biên nhận | [production-release-2026-12-04](../reviews/production-release-2026-12-04/receipt.md) |
+
+Người dùng sẽ thấy:
+- Hợp gu chỉ còn đường gửi link mời: người kia tự gõ ngày sinh của mình. Đường cũ đã đóng.
+- Người chỉ có ngày sinh dùng được Hợp gu. Có 5 kiểu quan hệ: Crush, Bạn bè, Đồng nghiệp, Người yêu, Gia đình.
+- Nút "Tạo thẻ" ở kết quả Hợp gu vẽ ảnh thẻ ngay trên máy.
+- Thêm 279 câu Daily đã duyệt (328 → 607).
+- Chưa thấy: "Hỏi về tháng này", link thẻ, "Hai bạn tuần này", "Hỏi về hai bạn".
+
+Kiểm: `smoke.sh` đạt; `qa-public-smoke` 10/10 (có đường cũ trả 410 và lời mời một ô chạy hết); nút giữ AE1 với người chỉ có ngày sinh đạt; journey 22/22; ảnh 360 và 390 px của Hợp gu và trang riêng tư không tràn ngang (ảnh nằm trên máy owner). Claude review và Codex review: được phát hành, có việc sửa sau, không có P0/P1.
 
 ### 28.11.2026 — bản tuần `5518cca34786`
 

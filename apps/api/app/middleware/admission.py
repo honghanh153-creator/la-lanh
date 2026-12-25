@@ -79,10 +79,19 @@ def _policy(request: Request) -> AdmissionPolicy | None:
     if request.method == "POST" and path == "/v1/session/data-export":
         # A full decrypting read of one profile: a person needs it rarely, a scraper often.
         return AdmissionPolicy("data-export", per_peer=5, global_limit=60)
+    if path == "/v1/session/money-consent":
+        # #935: a consent write or read; a person needs it rarely, so bound one peer tightly.
+        return AdmissionPolicy("money-consent", per_peer=30, global_limit=360)
     if request.method == "POST" and path == "/v1/guest-sessions":
         return AdmissionPolicy("guest-create", per_peer=10, global_limit=120)
     if request.method == "POST" and path == "/v1/tarot/sessions":
         return AdmissionPolicy("tarot-session-create", per_peer=20, global_limit=240)
+    if request.method in {"POST", "DELETE"} and path.startswith("/v1/month/saved"):
+        return AdmissionPolicy("month-saved", per_peer=30, global_limit=360)
+    if request.method == "POST" and path == "/v1/month/answers":
+        return AdmissionPolicy("month-answer", per_peer=30, global_limit=360)
+    if request.method == "GET" and path in {"/v1/month/window", "/v1/month/overview"}:
+        return AdmissionPolicy("month-read", per_peer=60, global_limit=600)
     if request.method == "GET" and path == "/v1/human-tarot/availability":
         return AdmissionPolicy("human-tarot-availability", per_peer=120, global_limit=1200)
     if request.method == "POST" and path == "/v1/human-tarot/requests":
@@ -112,6 +121,9 @@ def _policy(request: Request) -> AdmissionPolicy | None:
     if request.method == "GET" and (path == "/v1/daily-note" or path.startswith("/v1/daily-note/")):
         # PV-5: every Daily read rebuilds today's selection from the chart; bound one peer.
         return AdmissionPolicy("daily-read", per_peer=120, global_limit=1200)
+    if request.method == "GET" and path == "/v1/week-note":
+        # #1114: one read rebuilds a week (seven days of sky) from the chart; bound one peer.
+        return AdmissionPolicy("week-read", per_peer=60, global_limit=600)
     if (
         request.method == "GET"
         and path.startswith("/v1/insights/")

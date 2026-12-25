@@ -7,9 +7,10 @@ import { agentMarker } from './collab-trust.mjs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkPrep, dayList, mergedLimit, label7w, mergedItems, pickPlan, plannedEntry, prepRefs, quotaIssues, serious, startBlock, uiHold, workUnits } from './collab-quota.mjs';
+import { checkPrep, dayList, drainAt, drainState, mergedLimit, label7w, mergedItems, pickPlan, plannedEntry, prepRefs, quotaIssues, serious, startBlock, uiHold, workUnits } from './collab-quota.mjs';
 import { writeJson } from './collab-trust.mjs';
 import { renderProgress, workProgress } from './collab-work.mjs';
+import { planList, recordList } from './collab-turn.mjs';
 
 // Turns arrive priority-sorted (ops → content → privacy → feature); 7-week work is feature.
 const turn = (number, { area = 'ops', turn = 'claude-check', item = null } = {}) => ({ number, title: `pr ${number}`, area, turn, item, source: 'AC', userSees: 'x' });
@@ -193,6 +194,12 @@ test('planner: a failed merged-PR read blocks fresh starts, never incidents; the
   assert.equal(uiHold({ path }), true);
   writeJson(path, { status: 'approved' });
   assert.equal(uiHold({ path }), false);
+  writeJson(path, { status: 'owner_approved_for_integration' });
+  assert.equal(uiHold({ path }), false, 'the owner approval of 28.11 as recorded on the host releases the hold');
+  for (const status of ['owner_approval_pending', 'not_approved', 'approvedish', 'owner_rejected', '', null]) {
+    writeJson(path, { status });
+    assert.equal(uiHold({ path }), true, `status ${JSON.stringify(status)} still holds`);
+  }
 });
 
 test('planner: a merged-PR page that reaches the limit is unread, not complete (Codex r1 on #954)', () => {
@@ -211,4 +218,77 @@ test('planner: a merged-PR page that reaches the limit is unread, not complete (
   const live = workUnits({ turns: [], prs: [], issues: quotaIssues(gh([]), { hold: false, readMerged: false }) });
   assert.equal(asked.length, before);
   assert.deepEqual(live.filter(u => u.ready && u.incident).map(u => u.item), [960]);
+});
+
+// BT1 step 0 (owner 28.11.2026): while 15 or more PRs are open the plan holds only work in progress,
+// incidents and safety issues; no issue-only unit starts.
+test('drain: at 15 open PRs no new issue-only item starts; in-progress PRs, incidents and safety still go', () => {
+  assert.equal(drainAt, 15);
+  const open = n => Array.from({ length: n }, (_, i) => prOf(300 + i));
+  const turns = [turn(300, { area: 'feature' }), turn(301)];
+  // Codex r1 on #978: the safety issue and the P2 incident carry no 7-week label, and the list comes
+  // from the issue loader, so the exemption is tested on the path the plan really reads.
+  const raw = [task(101, [label7w, 'area:content']),task(960, ['incident']), task(961, ['safety']), task(962, ['incident', 'severity:P2']), task(963, ['area:feature'])];
+  const issues = quotaIssues(fakeGh({ issues: raw, merged: [] }), { hold: true });
+  assert.deepEqual(issues.map(i => i.number).sort(), [101, 960, 961, 962], 'the loader reads 7-week, incident and safety issues, nothing else');
+  assert.equal(issues.find(i => i.number === 961).startBlock, null, 'the UI hold does not stop a safety issue');
+  const busy = workUnits({ turns, prs: open(15), issues });
+  assert.equal(busy.find(u => u.item === 101).skip, 'đang dọn PR mở (15 PR máy làm tiếp được ≥ 15)');
+  assert.equal(busy.find(u => u.item === 101).ready, false);
+  assert.deepEqual(busy.filter(u => u.ready).map(u => u.key), ['pr:300', 'pr:301', 'item:960', 'item:962', 'item:961'], 'loader order: incidents, then safety');
+  // The turn's plan list (its caller, collab-plan.mjs) carries the drain state next to the day's list.
+  const list = planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => issues });
+  assert.deepEqual(list.drain, { on: true, open: 15, at: 15, total: 15, held: 0 });
+  assert.equal(planList({ gh: null, turns, prs: open(15), comments: [], date: '2026-11-29', issues: () => { throw new Error('x'); } }).drain.on, true, 'a failed label read still drains');
+  assert.ok(!list.items.some(u => u.item === 101), 'no new item in the plan');
+  assert.match(list.note, /#101 \(đang dọn PR mở/);
+  // A morning list that names the new item does not pass.
+  const prep = checkPrep(['pr:300', 'item:101'], busy);
+  assert.equal(prep.ok, false);
+  assert.match(prep.reasons.join(), /item:101 đang giữ \(đang dọn PR mở/);
+  // Below 15 the item is ready again.
+  const calm = workUnits({ turns, prs: open(14), issues });
+  assert.equal(calm.find(u => u.item === 101).ready, true);
+  assert.equal(drainState(open(14)).on, false);
+  assert.equal(drainState(null).on, false);
+});
+
+// CJ1 (owner 03.12.2026): only PRs the machine can work on count toward the drain. Drafts, PRs
+// labelled needs-owner and PRs stacked on another PR wait for someone else and do not hold new work.
+test('CJ1: drafts, needs-owner and stacked PRs do not count toward the drain; unknown base still counts', () => {
+  const base = { baseRefName: 'collab/integration' };
+  const work = Array.from({ length: 14 }, (_, i) => ({ ...prOf(400 + i), ...base }));
+  const held = [
+    { ...prOf(500), ...base, isDraft: true },
+    { ...prOf(501, ['needs-owner']), ...base },
+    { ...prOf(502), baseRefName: 'agent/claude/other' },
+  ];
+  const d = drainState([...work, ...held]);
+  assert.deepEqual(d, { on: false, open: 14, at: 15, total: 17, held: 3 });
+  const turns = [turn(400)];
+  const issues = [task(101, [label7w, 'area:content'])];
+  assert.equal(workUnits({ turns, prs: [...work, ...held], issues }).find(u => u.item === 101).ready, true, 'new work may start');
+  // One more workable PR reaches the mark; a PR with no base field counts (fail safe).
+  assert.equal(drainState([...work, ...held, prOf(503)]).on, true);
+  assert.equal(drainState([...work, { ...prOf(504), ...base, isDraft: false }]).on, true);
+});
+
+// #978 follow-up (R7: incidents and safety work go first). A safety issue or PR goes first and apart,
+// like a serious incident, also while the open queue drains: 15 ordinary PRs must not take every seat
+// while it waits. An incident marked severity:P2 or lower stays drain-exempt but is not urgent.
+// Case shape from Anti's host check of #978 (anti978-producer-20261129); this code is Claude's.
+test('R7 follow-up: a standalone safety issue and a safety PR go first and apart while 15 ordinary PRs fill the seats; a P2 incident does not', () => {
+  const prs = [...Array.from({ length: 15 }, (_, i) => prOf(i + 1)), prOf(16, ['safety'])];
+  const turns = prs.map(p => turn(p.number));
+  const issues = [task(1001, ['safety', 'area:ops']), task(1002, ['incident', 'severity:P2'])];
+  const units = workUnits({ turns, prs, issues });
+  assert.equal(units.find(u => u.item === 1001).ready, true, 'the drain lets the safety issue start');
+  assert.equal(units.find(u => u.item === 1002).ready, true, 'the P2 incident is still drain-exempt');
+  assert.equal(units.find(u => u.item === 1002).incident, false, 'but not urgent');
+  const list = pickPlan(units);
+  assert.deepEqual(list.incidents.map(u => u.key), ['pr:16', 'item:1001'], 'safety work goes first, outside the five seats');
+  assert.deepEqual(keys(list), ['pr:1', 'pr:2', 'pr:3', 'pr:4', 'pr:5']);
+  const record = recordList(list);
+  assert.deepEqual(record.incidentKeys, ['pr:16', 'item:1001'], 'the day state keeps them as first-in-line work');
+  assert.deepEqual(checkPrep(['pr:1', 'pr:2', 'pr:3'], units).incidents.map(u => u.key), ['pr:16', 'item:1001'], 'a morning list also carries them');
 });

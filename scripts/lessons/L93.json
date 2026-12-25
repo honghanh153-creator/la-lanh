@@ -1,0 +1,19 @@
+{
+ "id": "L93",
+ "title": "Lượt Codex được ghi vào trạng thái ngày trước khi gọi Codex: khóa ghi bận hoặc mất lease thì không gọi và trả lại lượt thử; gọi rồi lỗi vẫn tính một lượt; Codex báo hết mức thì trả lại lượt và giữ giờ thử lại, lượt sau không gọi lại trước giờ đó",
+ "from": "retro 28.11 (S66): máy gọi lại Codex 4 lượt tick liền dù câu trả lời đã ghi giờ thử lại; Codex R1 #949 30.11: lượt Codex được đếm sau khi gọi và có đường ghi vòng qua lease",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "review: Codex is counted before the call; busy or fenced writer calls nothing; a failed call stays counted"
+ },
+ "caller": {
+  "file": "scripts/codex-review.mjs",
+  "contains": "counted = countCodexRun({ key: runKey"
+ },
+ "closedBy": {
+  "pr": 949
+ }
+}

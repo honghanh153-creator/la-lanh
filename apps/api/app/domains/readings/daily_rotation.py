@@ -20,8 +20,10 @@ stability contract across Python versions).
 from __future__ import annotations
 
 import hmac
+import math
 from collections.abc import Mapping, Sequence
 from datetime import date
+from functools import cache
 from hashlib import sha256
 from math import gcd
 from uuid import UUID
@@ -148,6 +150,106 @@ def staircase_slots(seed: str, axes: Sequence[tuple[str, int]], step: int) -> tu
         slots.append(cycle_order(seed, axis, 0, n)[index % n])
         period *= n
     return tuple(slots)
+
+
+CARD_DAYS = 90  # US-21 AC03: a whole card does not come back within this many days
+SCENE_STEP_DAYS = 7  # the scene takes its extra step every 7 days, see ``calendar_slots``
+
+
+@cache
+def _calendar_action_shift(n_headline: int, n_scene: int, n_action: int) -> int | None:
+    """The extra step per headline cycle that the action axis needs, or ``None`` if none works.
+
+    The smallest shift ``r`` (checked by walking a whole period of the three sequences, not
+    sampled) for which every axis changes on every day and no card comes back within
+    ``CARD_DAYS``. ``None`` for axis sizes the walk is not built for.
+    """
+
+    if n_headline < 3 or n_scene <= SCENE_STEP_DAYS or n_action < 8:
+        return None
+    horizon = math.lcm(n_headline * n_headline, SCENE_STEP_DAYS * n_scene, n_headline * n_action)
+    for shift in range(1, n_action - 1):
+        last: dict[tuple[int, int, int], int] = {}
+        previous: tuple[int, int, int] | None = None
+        for day in range(horizon + CARD_DAYS):
+            card = (
+                (day + day // n_headline) % n_headline,
+                (day + day // SCENE_STEP_DAYS) % n_scene,
+                (day + shift * (day // n_headline)) % n_action,
+            )
+            if previous is not None and any(a == b for a, b in zip(card, previous, strict=True)):
+                break
+            if card in last and day - last[card] < CARD_DAYS:
+                break
+            last[card] = day
+            previous = card
+        else:
+            return shift
+    return None
+
+
+def calendar_slots(seed: str, axes: Sequence[tuple[str, int]], day: int) -> tuple[int, ...]:
+    """One value for each of (headline, scene, action) on calendar ``day``.
+
+    For a situation whose appearances are not counted (a frozen natal selection, or a one-situation
+    pool; ``staircase_slots`` takes the appearance count when there is one). Each axis walks its
+    own fixed per-person order by ``day`` plus an extra step now and then, so that:
+
+    * the headline does not come back on the day six days later (an exact 6-day cycle, as plain
+      ``staircase_slots(day)`` gave, repeated it on every third, second or every appearance of a
+      situation served every 6, 3 or 2 days: 6004 days in 29,000 on the gate against 2726 before
+      #1256, #1394). An extra step per cycle moves the match to days five apart across a cycle
+      boundary, which a situation served every 2, 3, 4 or 6 days never reaches;
+    * the scene, with 8 values and an extra step only every 7 days, never shows the same scene on
+      two days less than 7 days apart, whatever days the situation is served on (the gate's
+      "main content" repeat stays 0);
+    * the action takes an extra step of ``_calendar_action_shift`` per headline cycle, chosen so
+      that the whole card comes back only after at least ``CARD_DAYS`` days (US-21 AC03) and every
+      axis changes every day (AC02).
+
+    For axis sizes that walk is not built for, this is plain ``staircase_slots(day)``.
+    """
+
+    if day < 0:
+        raise ValueError("day must not be negative")
+    sizes = tuple(n for _, n in axes)
+    shift = _calendar_action_shift(*sizes) if len(sizes) == 3 else None
+    if shift is None:
+        return staircase_slots(seed, axes, day)
+    steps = (
+        day + day // sizes[0],
+        day + day // SCENE_STEP_DAYS,
+        day + shift * (day // sizes[0]),
+    )
+    return tuple(
+        cycle_order(seed, axis, 0, n)[step % n] for (axis, n), step in zip(axes, steps, strict=True)
+    )
+
+
+# Approved bundles (#1078): a bundle may only be served on one calendar day of every window, so
+# the same bundle never comes back within the window, whatever the situation schedule does
+# (occurrence counts restart when the topic schedule or the date-only sky switches on; calendar
+# days do not). Both windows are primes, so they share no factor with any situation's return
+# period (2 to 6 days) and every bundle meets a day its situation is served.
+BUNDLE_WINDOW_DAYS = 97
+LEGACY_BUNDLE_WINDOW_DAYS = 367
+
+
+def bundle_ordinal_on_day(seed: str, situation: str, day: int, window: int) -> int:
+    """The bundle ordinal (1..``window``) that owns calendar ``day`` for ``situation``.
+
+    One fixed per-person permutation of the whole window gives every ordinal exactly one day in
+    each ``window`` days. It does not depend on how many bundles are approved or on their order
+    (root on #1091): approving or withdrawing a bundle never moves another one, so a bundle comes
+    back exactly every ``window`` days and never sooner. The caller serves the bundle only when
+    that ordinal is approved; every other day keeps the authored rotation unchanged.
+    """
+
+    if window < 1:
+        raise ValueError("a bundle window needs at least one day")
+    if day < 0:
+        raise ValueError("day must not be negative")
+    return cycle_order(seed, f"bundle:{situation}", 0, window)[day % window] + 1
 
 
 def top_k_slot(index: int, pool_size: int) -> int:

@@ -1,0 +1,142 @@
+{
+ "issue": "perfect-before-start",
+ "group_segment": "final_year_job_hunt",
+ "persona": "P022",
+ "day_offset": 3,
+ "date": "2026-11-17",
+ "git_head": "65c9e5984144a84076318964d5cfb077cbb6c957",
+ "note": {
+  "id": "79356d86-3696-4d09-bc74-b2757f895220",
+  "note_date": "2026-11-17",
+  "title": "Kế hoạch chắc vẫn có thể đổi.",
+  "body": "Bạn thích biết mình đang dựa vào đâu. Hôm nay, đổi một bước nhỏ có thể dễ hơn giữ cả kế hoạch cũ.",
+  "full_body": "Bạn thích biết mình đang dựa vào đâu. Hôm nay, đổi một bước nhỏ có thể dễ hơn giữ cả kế hoạch cũ. Mặt Trời Nhân Mã cho bạn cách bước vào ngày mới, còn Mặt Trăng Kim Ngưu giữ nhu cầu cảm xúc theo một nhịp riêng. Sao Thủy Ma Kết kể cách bạn gọi tên điều đang xảy ra; Sao Kim Bọ Cạp nhắc điều thật sự quý, còn Sao Hỏa Cự Giải cho thấy nơi năng lượng muốn được dùng. Tổng hòa chart làm nguyên tố Đất nổi bật, nhưng không phải nhãn cố định. Hôm nay, chọn một hành động thật với mình và chừa chỗ cho phần còn do dự. Nếu chưa rõ, dừng vài phút trước khi trả lời. Đây là gợi ý chiêm nghiệm, không phải dự đoán hay quyết định thay bạn.",
+  "context_label": "Đất · Kiên định · Mặt Trời Nhân Mã",
+  "content_version": "daily-note-v4",
+  "persona_mode": "aura",
+  "persona_label": "Chắc",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": false,
+  "fallback_reason": null,
+  "created_at": "2026-11-17T05:01:00Z",
+  "awakening": {
+   "headline": "Aura của bạn vừa thức tỉnh",
+   "summary": "Note giờ được đọc từ cách các hành tinh cá nhân thương lượng với nhau, không còn chỉ từ cung Mặt Trời.",
+   "factors": [
+    "Mặt Trời · Nhân Mã",
+    "Mặt Trăng · Kim Ngưu",
+    "Sao Thủy · Ma Kết",
+    "Sao Kim · Bọ Cạp",
+    "Sao Hỏa · Cự Giải"
+   ],
+   "precision_label": "Chart chính xác theo giờ, nơi sinh và múi giờ đã chọn",
+   "scoring_version": "aura-element-modality-v1",
+   "confidence": "high"
+  },
+  "sky_chapter": {
+   "title": "Món quà: một điều đáng để ý hôm nay",
+   "summary": "Nhu cầu hiểu cho rõ rồi mới nói đang gặp một lực muốn có khoảng mềm để tưởng tượng và cảm nhận; hai nhịp có thể xuất hiện cùng lúc, khiến bạn khó chọn việc cần giải quyết trước. Ngoài đời, thử để ý khi bạn soạn rồi sửa một tin nhắn hoặc mở thêm tài liệu để né câu chính.",
+   "phase": "approaching",
+   "phase_label": "Đang rõ dần",
+   "signal_label": "Hải Vương x Sao Thủy · kéo căng",
+   "orb": 1.1176,
+   "observed_at": "2026-11-17T12:00:00Z",
+   "orb_policy_version": "transit-orbs-v1",
+   "ranking_version": "sky-chapter-salience-v1",
+   "disclaimer": "Dùng như một giả thuyết để quan sát hôm nay, không phải lý do để quyết định thay bạn."
+  },
+  "reading_projection": {
+   "scope_key": "42f892c415276cb714ec92947290e81b5213675594b84061a6c55061edf1a3ea",
+   "active": {
+    "revision_id": "11b5ad53-a832-4aa0-a94a-dc20e7afb746",
+    "source": "deterministic",
+    "mode": "full_synthesis",
+    "purpose": "daily_note",
+    "tradition": "western",
+    "precision": "exact",
+    "sections": {
+     "hook": "Khi gần hạn nộp mà bạn vẫn sửa hồ sơ.",
+     "thesis": "Bạn dễ muốn làm cho đúng nhưng vẫn cần nhận góp ý. Người đọc cần một bản nháp, không cần một bản hoàn hảo.",
+     "manifestation": "Khi hồ sơ trên máy đã đủ ý, bạn vẫn sửa mãi dù định gửi bạn xem giúp trước hạn nộp.",
+     "transit": null,
+     "micro_action": "Gửi bản hồ sơ hiện có cho người bạn định nhờ xem giúp.",
+     "companion": "Bản nháp đủ ý rồi đó. Gửi đi để được góp ý."
+    },
+    "evidence": {
+     "title": "Căn cứ trong lá số",
+     "claims": [
+      "Sao Thủy đồng cung Mặt Trời (orb 1.914°)",
+      "Sao Thủy ở Ma Kết, 0.676° (thuận hành)",
+      "Mặt Trời ở Nhà 12",
+      "Mặt Trời ở Nhân Mã, 28.762° (thuận hành)"
+     ],
+     "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+    },
+    "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+    "created_at": "2026-11-17T05:01:00Z",
+    "experiment": {
+     "action_key": "003a4d953e8d24e4b411168245c8efb5929c6b930fd31c8e0914378d9567026d",
+     "action": "Gửi bản hồ sơ hiện có cho người bạn định nhờ xem giúp.",
+     "observation": "Bạn đã gửi bản nháp hoặc hẹn được giờ gửi chưa?",
+     "permission": "Không hợp với tình huống của bạn thì bỏ qua."
+    },
+    "lighter_action": {
+     "action": "Để bản đang làm dở đó, duỗi vai và cổ một phút.",
+     "weight": "light",
+     "experiment": {
+      "action_key": "cdda538065249abb09fa19907b2100e4a1dbb038b7e032ed4752ecaad2669e0d",
+      "action": "Để bản đang làm dở đó, duỗi vai và cổ một phút.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "slow_action": {
+     "action": "Đọc lại bản nháp một lần thật chậm, không sửa chữ nào.",
+     "weight": "slow",
+     "experiment": {
+      "action_key": "afb58bf1cd08641722a03d267a0921d1d7268c58864f0670721c2eb2d051847d",
+      "action": "Đọc lại bản nháp một lần thật chậm, không sửa chữ nào.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "clear_action": {
+     "action": "Gửi bản nháp đang có cho một người, ghi rõ đây là bản chưa xong.",
+     "weight": "clear",
+     "experiment": {
+      "action_key": "65ada732e14f9ee1e7d4bc3b850075c6842a8ef51af0296dcc0d09f8a473de71",
+      "action": "Gửi bản nháp đang có cho một người, ghi rõ đây là bản chưa xong.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "alone_action": {
+     "action": "Đặt đồng hồ mười phút rồi viết bản nháp đầu, chưa sửa gì.",
+     "replaces": [
+      "card",
+      "clear"
+     ],
+     "experiment": {
+      "action_key": "c109d8f842c555b64d9c5520aa8360bacee4cccff243263c3a72d17e2b0da29e",
+      "action": "Đặt đồng hồ mười phút rồi viết bản nháp đầu, chưa sửa gì.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "common_line": "Bạn không phải người duy nhất gặp chuyện này."
+   },
+   "available_update": null,
+   "aura_transition": {
+    "profile_readiness": "aura_ready",
+    "transition_id": "97b5793385ba03a075114fa1e4ccc5664d0fcc984b7d0b26a53719450dca65e5",
+    "acknowledged": true,
+    "unlock_layers": [
+     "multi_factor",
+     "house_arena"
+    ]
+   }
+  }
+ }
+}

@@ -46,13 +46,18 @@ export function setPendingChartQuarantine(next: PendingChartQuarantine | null): 
 
 // Reads whose answer is the current chart's derived content (saved notes and share links survive
 // a correction on the server, D2, so they stay readable).
-const DERIVED_READS = ["/daily-note", "/insights/", "/birth-profile/supplement", "/radar/", "/matching/", "/public/radar/current"];
+const DERIVED_READS = ["/daily-note", "/week-note", "/insights/", "/birth-profile/supplement", "/radar/", "/matching/", "/public/radar/current"];
 // Codex r60: the receipt is the recipient's chart-derived pair result. Codex r61: the profile itself
 // carries the birth date and its calculation; only the reconciliation read passes, through the
 // explicit `bypassChartQuarantine` request option (never by path).
-const EXACT_DERIVED_READS = new Set(["/public/radar/receipt", "/birth-profile"]);
+const EXACT_DERIVED_READS = new Set(["/public/radar/receipt", "/birth-profile", "/month/window", "/month/overview"]);
+
+// Codex auto-2 (PR #797): the month answer is computed from the chart by a POST, so it waits like
+// a derived read. Saving and deleting send no chart content back and stay free.
+const DERIVED_COMPUTATIONS = new Set(["/month/answers"]);
 
 export function isChartDerivedRead(path: string, method = "GET"): boolean {
+  if (method === "POST") return DERIVED_COMPUTATIONS.has(path.split("?")[0]);
   if (method !== "GET") return false;
   return EXACT_DERIVED_READS.has(path.split("?")[0]) || DERIVED_READS.some((prefix) => path.startsWith(prefix));
 }

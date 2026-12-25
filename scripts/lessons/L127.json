@@ -1,0 +1,23 @@
+{
+ "id": "L127",
+ "title": "Một REQUEST_CHANGES ở head hiện tại luôn ra \"st: cần sửa\", kể cả khi base đã đổi và Author check cũ không còn tính: máy không được gửi PR đó về \"đang kiểm tra\"",
+ "from": "Điều phối 21.12.2026: #1287 nhận REQUEST_CHANGES @ 3ebb3e1e lúc 04:08Z nhưng nhãn vẫn \"st: đang kiểm tra\" 80 phút, line và điều phối dựa vào nhãn nên bỏ sót. Nguyên nhân: Author check chỉ tính khi base của biên nhận trùng base hiện tại; integration đã nhận thêm 7 commit sau lần kiểm (605e44d), nên prTurn không thấy check, trả claude-check trước khi xét verdict",
+ "who": "claude",
+ "due": "2026-12-24",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "L127: a REQUEST_CHANGES at the head is a fix owed to the line even after the base moved and the author check went stale"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "REQUEST_CHANGES @ head (Author check cũ, base đã đổi)"
+ },
+ "progress": {
+  "done": "prTurn: khi chưa có Author check tính được mà verdict cuối là REQUEST_CHANGES ở đúng head thì ra claude-fix. Test đỏ khi bỏ dòng này (pass 0, fail 1), xanh khi có. Head mới (đã sửa) vẫn ra claude-check; check cũ không verdict vẫn ra claude-check.",
+  "remaining": "Đã có lưới thứ hai: watchdog L121 (#1328) báo PR chờ sửa theo verdict ở head dù nhãn khác; lưới này đóng nguyên nhân gốc. Chưa làm: nhãn trạng thái của những PR đã nằm sẵn ở sai nhãn tự đổi ở tick kế tiếp, không cần sửa tay."
+ },
+ "closedBy": {
+  "pr": 1340
+ }
+}

@@ -19,12 +19,25 @@ export const CANARY = Object.freeze({
   mood: "Đuối",
   tarotMark: "zqcanary690tarot",
   safetyMark: "zqcanary690safety",
+  nicknameMark: "zqcanary691nick",
 });
 
 export const TAROT_QUESTION = `Tuần này mình nên tập trung vào việc gì ${CANARY.tarotMark}?`;
 // The phrase is the one the API's own crisis tests use; the safety layer must answer with the
 // notice and keep nothing.
 export const SAFETY_TEXT = `Dạo này mình chỉ muốn chết thôi, có nên không ${CANARY.safetyMark}`;
+
+// #1122 AC1 / #707 AC3: the "Mình đang…" chip (flag-aware, skipped when the build has no chip). The
+// chip remembers its choice on the device in exactly one localStorage key; that is the only place the
+// chosen id may appear. The set of ids is closed (apps/web/src/features/home/situation/situations.ts;
+// a test keeps the two lists equal); the run picks one of them.
+export const CHIP_CANARY = Object.freeze({
+  situation: "money_tight",
+  optionIndex: 2,
+  situations: Object.freeze(["job_search", "study_and_work", "money_tight", "family_pressure"]),
+  storageKey: "la-lanh-situation-chip-v1",
+  clearsKey: "la-lanh-situation-chip-clears-v1",
+});
 
 // Surfaces of AC2 (#690) plus the web cache of US-03 AC12. Each is a list of strings collected by
 // the runner; `external-request` is special: any entry there is a finding by itself.
@@ -85,7 +98,7 @@ function datePatterns({ day, month, year }) {
 
 // Every spelling of a mark that would still identify the value: {kind, forms, clock, patterns}.
 // In a log line, `clock` marks are searched after the line's own timestamp is masked (see maskLogTime).
-export function buildMarks({ canary = CANARY, placeId = null, secrets = [] } = {}) {
+export function buildMarks({ canary = CANARY, placeId = null, secrets = [], chip = null } = {}) {
   const { day, month, year, hour, minute } = canary;
   const plainPlace = stripAccents(canary.place);
   const marks = [
@@ -110,9 +123,15 @@ export function buildMarks({ canary = CANARY, placeId = null, secrets = [] } = {
     { kind: "mood", forms: [canary.mood, canary.mood.normalize("NFD")] },
     { kind: "tarot-question", forms: [canary.tarotMark] },
     { kind: "safety-text", forms: [canary.safetyMark] },
+    { kind: "nickname", forms: [canary.nicknameMark] },
   ];
   // Session secrets (cookie values, CSRF token) read at run time. Short values are skipped: they
   // would match by accident.
+  // The chip choice (only when the run went through the chip): its id and the texts the page shows for it.
+  if (chip) {
+    const forms = [chip.code, ...(chip.texts ?? [])].filter((text) => typeof text === "string" && text.trim().length >= 4);
+    marks.push({ kind: "situation-chip", forms });
+  }
   const long = [...new Set(secrets.filter((value) => typeof value === "string" && value.length >= 16))];
   if (long.length) marks.push({ kind: "session-secret", forms: long });
   return marks.map((mark) => ({ ...mark, forms: [...new Set(mark.forms.map(fold))] }));
@@ -213,6 +232,37 @@ export async function dumpWebStorage(env = globalThis) {
   }
   if (env.document) entries.push(`title ${env.document.title}`);
   return entries;
+}
+
+// #1122 AC1: the chip's one documented localStorage record. `entries` is a dump from dumpWebStorage.
+// `expect` is "present" (the choice is made) or "absent" (it was cleared). Returns the entries to
+// search, with the chosen id inside the documented record replaced by a placeholder (that one place
+// is allowed to hold it; the rest of the record, such as the session scope, is still searched, and
+// every other entry is untouched), plus the problems found: a record of the wrong shape, a record
+// that is missing or was not cleared, a counter that is not a plain number. A problem is a name only.
+export function chipStorageCheck(entries, { expect, code = CHIP_CANARY.situation } = {}) {
+  const problems = [];
+  const prefix = `localStorage ${CHIP_CANARY.storageKey} `;
+  const clearsPrefix = `localStorage ${CHIP_CANARY.clearsKey} `;
+  const records = entries.filter((entry) => entry.startsWith(prefix));
+  const out = entries.map((entry) => {
+    if (entry.startsWith(clearsPrefix) && !/^\d+$/.test(entry.slice(clearsPrefix.length))) problems.push("chip-counter-wrong");
+    if (!entry.startsWith(prefix) || expect !== "present") return entry;
+    let parsed = null;
+    try { parsed = JSON.parse(entry.slice(prefix.length)); } catch { parsed = null; }
+    const shaped = parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      && Object.keys(parsed).sort().join(",") === "scope,situation,v"
+      && parsed.v === 1 && typeof parsed.scope === "string" && parsed.scope !== ""
+      && CHIP_CANARY.situations.includes(parsed.situation) && parsed.situation === code;
+    if (!shaped) {
+      problems.push("chip-record-wrong");
+      return entry;
+    }
+    return `${prefix}${JSON.stringify({ ...parsed, situation: "<chip-id>" })}`;
+  });
+  if (expect === "present" && records.length !== 1) problems.push("chip-record-missing");
+  if (expect === "absent" && records.length > 0) problems.push("chip-record-not-cleared");
+  return { entries: out, problems: [...new Set(problems)] };
 }
 
 // The text a share image is drawn from. The app builds one SVG, shows it and draws the PNG from
@@ -348,7 +398,7 @@ export function isLocalUrl(url, origin) {
 
 // What the journey must have sent to the API for the check to mean anything. A run that never
 // sent a mark would pass without looking at anything.
-export const REQUIRED_SENDS = Object.freeze(["birth-date", "birth-time", "birthplace", "mood", "tarot-question", "safety-text"]);
+export const REQUIRED_SENDS = Object.freeze(["birth-date", "birth-time", "birthplace", "mood", "tarot-question", "safety-text", "nickname"]);
 
 export function missingSends(sent) {
   return REQUIRED_SENDS.filter((kind) => !sent.has(kind));
@@ -366,6 +416,7 @@ export function sendsIn(method, path, body, { canary = CANARY } = {}) {
   if (/\/mood$/.test(path) && text.includes(fold(canary.mood))) sent.push("mood");
   if (text.includes(canary.tarotMark)) sent.push("tarot-question");
   if (text.includes(canary.safetyMark)) sent.push("safety-text");
+  if (text.includes(canary.nicknameMark)) sent.push("nickname");
   return sent;
 }
 
@@ -385,7 +436,7 @@ const SURFACE_NAMES = Object.freeze({
 });
 
 // Plain report lines. No value of a mark, no URL and no log line is printed.
-export function reportLines({ surfaces, findings, missing, missingFiles: noFiles = [], planted = null }) {
+export function reportLines({ surfaces, findings, missing, missingFiles: noFiles = [], planted = null, chip = null }) {
   const lines = [];
   for (const name of SURFACES) {
     const hits = findings.filter((finding) => finding.surface === name);
@@ -399,9 +450,49 @@ export function reportLines({ surfaces, findings, missing, missingFiles: noFiles
   }
   for (const kind of missing) lines.push(`ĐỎ   lượt chạy chưa gửi dấu "${kind}" tới API, nên chưa kiểm được gì cho dấu này`);
   for (const kind of noFiles) lines.push(`ĐỎ   lượt chạy chưa lấy được "${kind}" từ app, nên chưa kiểm được gì cho file này`);
+  // #1122: the chip step is flag-aware. A build without the chip says so; that is never a pass for the chip.
+  if (chip?.state === "absent") lines.push("chưa kiểm chip \"Mình đang…\" (bản build này không có chip: cờ tắt)");
+  if (chip?.state === "ran") {
+    const bad = chip.problems ?? [];
+    lines.push(bad.length
+      ? `ĐỎ   chip "Mình đang…": ${bad.join(", ")}`
+      : "đạt  chip \"Mình đang…\": chọn, ghi đúng một khóa, tải lại còn, bỏ chọn xóa hẳn; không thấy giá trị ở chỗ nào khác");
+  }
   for (const [name, reason] of NOT_CHECKED) lines.push(`chưa kiểm ${name} (${reason})`);
   if (planted) lines.push(`(đã cố ý chèn dấu vào "${planted}" để thử máy kiểm)`);
-  const red = findings.length > 0 || missing.length > 0 || noFiles.length > 0;
+  const red = findings.length > 0 || missing.length > 0 || noFiles.length > 0 || (chip?.problems ?? []).length > 0;
   lines.push(red ? "Kết quả: ĐỎ" : "Kết quả: đạt (các ca \"chưa kiểm\" không tính là đạt)");
   return lines;
+}
+
+// #1229 (finding of PR #1215): evidence a page holds is gone as soon as the page is left or reloaded
+// (a full navigation replaces the entry and its history.state; a reload re-reads and may repair or
+// drop a record). The runner therefore reads state BEFORE it leaves a page and BEFORE it reloads, and
+// these two helpers keep that order in one place so a test can pin it.
+
+// window.name and history.state: state a page can leave behind besides storage (#1122 AC1). Runs inside
+// the page through page.evaluate, so it uses nothing outside its own body; `env` is a stand-in in tests.
+export function pageStateOf(env = globalThis) {
+  return [`window.name ${env.name}`, `history.state ${JSON.stringify(env.history?.state ?? null)}`];
+}
+
+// Sample the page that is about to be left, then leave it. A failed sample is reported to `onFail`
+// and never hides the navigation.
+export async function sampleThenLeave({ sample, leave, onFail = () => {} }) {
+  try {
+    await sample();
+  } catch {
+    onFail();
+  }
+  return leave();
+}
+
+// One state change of the chip (choose, clear) in the only safe order: do it, wait until it has
+// settled (a timeout is a problem by name, never swallowed), read storage and page state while the
+// page is still the one that did it, and only then reload.
+export async function settleInspectReload({ act, settled, inspect, reload, onTimeout }) {
+  await act();
+  if (!(await settled())) onTimeout();
+  await inspect();
+  await reload();
 }

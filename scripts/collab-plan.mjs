@@ -37,10 +37,21 @@ export function copyReview(files = []) {
 
 export const committedTurns = turns => turns.filter(t => t.turn !== 'hold').slice(0, planMax);
 
-export function planState(now, comments = []) {
+// Calendar day before `date` (YYYY-MM-DD), by UTC arithmetic so no host time zone enters.
+export const prevDate = date => new Date(Date.parse(`${date}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+
+// NIGHT-1 continuation (04.12): `night` is true only while a recorded owner overnight order is active
+// (collab-controller-contract.mjs orderActive, checked by the caller with the real clock). Outside
+// 06:50–23:35 it keeps the plan that already ran: from 23:35 today's plan, after midnight yesterday's.
+// It never makes a plan at night (no plan to continue → closed) and an owner Giữ still holds it.
+// Without an active order this is R9 unchanged.
+export function planState(now, comments = [], { night = false } = {}) {
   const at = minutes(now);
-  const plan = comments.filter(c => isTrusted(c) && String(c.body ?? '').includes(planMarker(now.date))).at(-1);
-  if (at < planOpensAt || at >= lastStartAt) return { state: 'closed', plan: plan ?? null, dropped: [] };
+  const normal = at >= planOpensAt && at < lastStartAt;
+  const planDate = !normal && night && at < planOpensAt ? prevDate(now.date) : now.date;
+  const plan = comments.filter(c => isTrusted(c) && String(c.body ?? '').includes(planMarker(planDate))).at(-1);
+  if (!normal && !night) return { state: 'closed', plan: plan ?? null, dropped: [] };
+  if (!normal && !plan) return { state: 'closed', reason: 'night-no-plan', plan: null, dropped: [], planDate };
   if (!plan) return { state: 'not-made', plan: null, dropped: [] };
   let action = null;
   const dropped = new Set();
@@ -52,8 +63,9 @@ export function planState(now, comments = []) {
     reply.dropped.forEach(n => dropped.add(n));
     if (reply.action !== 'drop') action = reply.action;
   }
-  const state = action === 'hold' ? 'held' : action === 'approve' ? 'open' : at >= autoStartAt ? 'open' : 'waiting';
-  return { state, reason: action ?? (state === 'open' ? 'auto-start' : 'waiting-owner'), plan, dropped: [...dropped].sort((a, b) => a - b) };
+  const state = action === 'hold' ? 'held' : action === 'approve' ? 'open' : !normal || at >= autoStartAt ? 'open' : 'waiting';
+  const out = { state, reason: action ?? (state === 'open' ? (normal ? 'auto-start' : 'night-order') : 'waiting-owner'), plan, dropped: [...dropped].sort((a, b) => a - b) };
+  return normal ? out : { ...out, planDate };
 }
 
 function copyLines(committed) {
@@ -86,6 +98,8 @@ export function renderPlan(now, turns, { codexLeft, cap = codexDailyCap, gap = n
     `   - Người dùng thấy gì: ${clean(t.userSees ?? 'chưa ghi', 160)}`,
   ].join('\n'));
   const have7w = list ? list.items.filter(u => u.plan7w).length : 0;
+  // BT1 step 0: while the open queue drains, the plan says so and never asks for new backlog work.
+  const drain = list?.drain?.on ? list.drain : null;
   const quota = !list ? [] : [
     list.note,
     list.unknown ? '**Kế hoạch 7 tuần:** chưa xác định được (không đọc được nhãn), cần xem lại.'
@@ -106,9 +120,10 @@ export function renderPlan(now, turns, { codexLeft, cap = codexDailyCap, gap = n
     ...(health.length ? ['', '**Tác vụ hẹn giờ:**', ...health] : []),
     '',
     ...quota,
+    ...(drain ? [`**Đang dọn PR mở:** ${drain.open} PR máy làm tiếp được (từ ${drain.at} trở lên; không tính ${drain.held ?? 0} PR chờ owner, nháp hoặc chờ PR khác). Hôm nay không mở việc mới; chỉ làm việc đang dở, sự cố và an toàn.`, ''] : []),
     `**Việc chọn hôm nay (${planMin}–${planMax} việc):**`,
     ...(items.length ? items : ['Chưa có việc nào sẵn sàng.']),
-    ...(short > 0 ? [`Còn thiếu ${short} việc so với mức ${planMin}: Claude chọn tiếp từ backlog \`auto: yes\` khi có chỗ (mỗi lúc 1 việc đang làm + 1 việc đang review), và ghi nguồn / AC cùng dòng "Người dùng thấy gì" vào issue này.`] : []),
+    ...(short > 0 && !drain ? [`Còn thiếu ${short} việc so với mức ${planMin}: Claude chọn tiếp từ backlog \`auto: yes\` khi có chỗ (mỗi lúc 1 việc đang làm + 1 việc đang review), và ghi nguồn / AC cùng dòng "Người dùng thấy gì" vào issue này.`] : []),
     ...copyLines(committed),
     'Tiến độ hôm nay = việc xong / việc đã chọn (xong là đã merge vào integration). PR khác trong bảng làm nếu kịp.',
     '',
@@ -116,7 +131,8 @@ export function renderPlan(now, turns, { codexLeft, cap = codexDailyCap, gap = n
     '|---|---|---|---|---|',
     ...(rows.length ? rows : ['| — | — | — | Không có PR mở | — |']),
     '',
-    'Khi hàng đợi review trống, Claude làm tiếp việc `auto: yes` trong backlog theo cùng thứ tự ưu tiên.',
+    drain ? 'Khi hàng đợi review trống, Claude sửa tiếp PR đang mở, không mở việc mới cho tới khi còn dưới ' + drain.at + ' PR.'
+      : 'Khi hàng đợi review trống, Claude làm tiếp việc `auto: yes` trong backlog theo cùng thứ tự ưu tiên.',
     '',
     'Plan này chạy ngay khi đăng, không cần chị duyệt. Muốn dừng hay bỏ việc thì trả lời bằng một comment mới, bất cứ lúc nào trong ngày:',
     '- chữ `Giữ` để dừng chạy tự động hôm nay;',
@@ -145,10 +161,10 @@ export function planIssue(gh) {
   return number;
 }
 
-export function readPlanStatus(gh, now = vnNow()) {
+export function readPlanStatus(gh, now = vnNow(), { night = false } = {}) {
   const number = planIssue(gh);
   const issue = gh.json(['issue', 'view', String(number), '--repo', repo, '--json', 'comments']);
-  return { issue: number, comments: issue.comments ?? [], ...planState(now, issue.comments ?? []) };
+  return { issue: number, comments: issue.comments ?? [], ...planState(now, issue.comments ?? [], { night }) };
 }
 
 export function makePlan(gh, now, turns, { codexLeft, cap = codexDailyCap, gap = null, health = [], list = null }) {

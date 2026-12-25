@@ -27,8 +27,7 @@ from app.domains.astro.models import (
     TransitToNatalSnapshot,
     ZodiacSign,
 )
-from app.domains.radar.reading import CONTEXTS as RADAR_CONTEXTS
-from app.domains.radar.reading import build_radar_reading
+from app.domains.radar.reading import CONTEXTS, FALLBACK_CONTEXTS, build_radar_reading
 from app.domains.readings.clarity_lint import (
     DAILY_FOLLOW_DAYS,
     AstroFacts,
@@ -48,6 +47,10 @@ from app.domains.tarot.models import TarotContext, TarotReading, TarotSpread, Ta
 from app.domains.tarot.variants import choose_variants
 from app.domains.tarot.voice import effective_voice
 
+# Hợp gu AL1: coworker and family serve the approved "someone" sentences until their own
+# registry lines are approved, so the corpus samples only contexts with their own tables.
+RADAR_CONTEXTS = tuple(context for context in CONTEXTS if context not in FALLBACK_CONTEXTS)
+
 # A12 minimums from the spec; the committed baseline may only raise them.
 MINIMUM_SAMPLES = {"daily": 60, "tarot": 200, "radar": 80, "kham_pha": 80}
 DAILY_COUNT = 64
@@ -59,7 +62,9 @@ DAILY_FOLLOW_START = date(2026, 10, 1)
 _SEED = 20261101
 # A fixed, non-secret key so stored Tarot variants are exercised deterministically.
 _TAROT_VARIETY_KEY = b"content-clarity-synthetic-variety-key"
-_LENSES = tuple(lens for lens in BackgroundLens if lens is not BackgroundLens.AUTO)
+_LENSES = tuple(
+    lens for lens in BackgroundLens if lens not in (BackgroundLens.AUTO, BackgroundLens.MONEY)
+)
 _SPREAD_CARDS = {TarotSpread.ONE_CARD: 1, TarotSpread.THREE_CARD: 3, TarotSpread.FIVE_CARD: 5}
 _TAROT_QUESTIONS: dict[TarotContext, tuple[str, ...]] = {
     TarotContext.GENERAL: (

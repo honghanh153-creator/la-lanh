@@ -1,0 +1,22 @@
+{
+ "id": "L117",
+ "title": "Kênh điều phối không có dòng mới nào do đầu điều phối gửi quá 24 giờ thì tick mở ops-alert (dòng gửi tới đầu điều phối không tính); có dòng mới thì đóng lại",
+ "from": "Phiên điều phối 20.12.2026: từ 10.12 tới 19.12 các phiên khác ghi hơn 200 dòng gửi tới đầu điều phối trong state/dieu-phoi-codex.log, đầu điều phối gần như không ghi dòng nào, không ai báo động; kế hoạch tuần 12–19.12 đóng 0 việc",
+ "who": "claude",
+ "due": "2026-12-22",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-watchdog.test.mjs",
+  "name": "L117: no line sent by the coordinator head for over 24 hours opens an alert; lines addressed to it do not count; a new line ends it"
+ },
+ "caller": {
+  "file": "scripts/collab-watchdog.mjs",
+  "contains": "const channel = coordinatorState(nowMs);"
+ },
+ "progress": {
+  "done": "collab-watchdog.mjs đọc kênh điều phối mỗi tick, tìm dòng mới nhất do codex-root hoặc coordinator-claude gửi; quá 24 giờ thì alert một lần mỗi đợt im lặng qua cùng đường ops-alert và đóng khi có dòng mới. Không có file kênh thì không báo. Test đỏ-xanh: nâng ngưỡng lên thì test đỏ. Chủ của approved.json (tác vụ codex-doi-soat) ghi ở docs/operations/codex-doi-soat.md: chỉ Codex."
+ },
+ "closedBy": {
+  "pr": 1308
+ }
+}

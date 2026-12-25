@@ -1,0 +1,35 @@
+{
+ "git_head": "65c9e5984144a84076318964d5cfb077cbb6c957",
+ "window": "2026-11-14 .. 2026-12-12 (29 days, persona_sim START)",
+ "flags": "persona_sim defaults: daily_variety_from=2026-10-19; daily_topic_schedule_from=None; daily_date_only_sky_from=None; generation off; local SQLite; no network",
+ "judge": "none (reach counted mechanically from the served headline)",
+ "groups": {
+  "dang_tim_viec": {
+   "segment": "final_year_job_hunt",
+   "personas_run": 53,
+   "persona_days": 1537,
+   "personas_reached_any_of_4_bundles": 6,
+   "bundle_days_by_issue": {
+    "changed-plan": 2,
+    "decision-fatigue": 1,
+    "defend-old-choice": 3
+   },
+   "personas_with_one_of_the_4_situations_any_day": 41,
+   "required_min_personas": 30,
+   "enough_sample": false
+  },
+  "vua_hoc_vua_lam": {
+   "segment": "part_time_job",
+   "personas_run": 58,
+   "persona_days": 1682,
+   "personas_reached_any_of_4_bundles": 2,
+   "bundle_days_by_issue": {
+    "defend-old-choice": 1,
+    "changed-plan": 1
+   },
+   "personas_with_one_of_the_4_situations_any_day": 34,
+   "required_min_personas": 30,
+   "enough_sample": false
+  }
+ }
+}

@@ -9,6 +9,7 @@ import {
   type getInsightOverview,
 } from "../../shared/api/client";
 import { birthCompletionPrompt } from "../../shared/astro/birthReadiness";
+import { lockedReasonKey, precisionReasonText } from "./precisionReasonCopy";
 
 type Overview = Awaited<ReturnType<typeof getInsightOverview>>;
 
@@ -16,6 +17,9 @@ type Overview = Awaited<ReturnType<typeof getInsightOverview>>;
 export function InsightQueryStates({ insight }: { insight: UseQueryResult<Overview> }) {
   const supplement = useQuery({ queryKey: ["birth-supplement"], queryFn: ({ signal }) => getBirthSupplement(signal), retry: false });
   const completionPrompt = birthCompletionPrompt(supplement.data);
+  // Hidden until the copy registry approves the sentence (precisionReasonCopy.ts).
+  const reasonKey = lockedReasonKey(supplement.data);
+  const lockedReason = completionPrompt && reasonKey ? precisionReasonText(reasonKey) : null;
   const missingSession = isGuestSessionUnavailable(insight.error);
   return (
     <>
@@ -47,7 +51,7 @@ export function InsightQueryStates({ insight }: { insight: UseQueryResult<Overvi
           <Clock size={36} />
           <p className="eyebrow">Bản đọc tổng quan</p>
           <h2>{completionPrompt ? "Hiểu mình rõ hơn, từ lá số của bạn." : "Đang kiểm tra thông tin bản đọc."}</h2>
-          {completionPrompt ? <><p>{completionPrompt.body}</p><small>Dữ liệu bổ sung dùng để tính lá số và cá nhân hóa bản đọc. Bạn có thể xóa trong Mình.</small><Link className="electric-button" to="/birth-time">{completionPrompt.cta}</Link></> : supplement.isPending ? <p role="status">Đang kiểm tra giờ và nơi sinh đã lưu…</p> : <><p>Chưa mở được bản đọc. Không cần điền lại khi thông tin đã đủ.</p><button className="electric-button" type="button" onClick={() => { void supplement.refetch(); void insight.refetch(); }}>Thử tải lại bản đọc</button></>}
+          {completionPrompt ? <><p>{completionPrompt.body}</p>{lockedReason ? <p className="insight-precision-note">{lockedReason}</p> : null}<small>Dữ liệu bổ sung dùng để tính lá số và cá nhân hóa bản đọc. Bạn có thể xóa trong Mình.</small><Link className="electric-button" to="/birth-time">{completionPrompt.cta}</Link></> : supplement.isPending ? <p role="status">Đang kiểm tra giờ và nơi sinh đã lưu…</p> : <><p>Chưa mở được bản đọc. Không cần điền lại khi thông tin đã đủ.</p><button className="electric-button" type="button" onClick={() => { void supplement.refetch(); void insight.refetch(); }}>Thử tải lại bản đọc</button></>}
         </section>
       ) : null}
     </>

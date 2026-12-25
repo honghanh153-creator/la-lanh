@@ -15,8 +15,12 @@ const NOW = new Date('2026-11-22T08:00:00Z'); // 15:00 in Vietnam
 const ago = minutes => new Date(NOW.getTime() - minutes * 60000).toISOString();
 const line = (id, model, usage, timestamp = NOW.toISOString()) => `${JSON.stringify({ type: 'assistant', timestamp, message: { id, model, usage } })}\n`;
 
-test('owner 22.11: below 85% normal, 85–94% saving, 95% or more fallback', () => {
-  assert.equal(modeFor(84.9), 'normal');
+test('owner 03.12: below 70% normal, 70–84% critical, 85–94% saving, 95% or more fallback', () => {
+  // Owner 03.12 (14-day plan): 70% critical path only, 80% tell the owner, 95% reserve.
+  assert.equal(modeFor(69.9), 'normal');
+  assert.equal(modeFor(70), 'critical');
+  assert.equal(modeFor(81), 'critical');
+  assert.equal(modeFor(84.9), 'critical');
   assert.equal(modeFor(85), 'saving');
   assert.equal(modeFor(94.9), 'saving');
   assert.equal(modeFor(95), 'fallback');
@@ -181,4 +185,10 @@ test('R2(4): the transcript scan is off by default; it reads nothing until the o
   const on = usageTick({ home: h, root: join(h, 'projects'), now: NOW });
   assert.match(on.line, /hôm nay theo dự án: la-lanh 100%/);
   assert.equal(existsSync(join(h, 'state', 'claude-usage-scan.json')), true);
+});
+
+test('owner 03.12: at 81% the board says Claude is for the critical path only', () => {
+  const health = usageHealth({ fresh: true, percent: 81, at: NOW.toISOString(), mode: 'critical' });
+  assert.equal(health.length, 1);
+  assert.match(health[0], /81% tuần: chỉ dùng Claude cho việc chính/);
 });

@@ -10,6 +10,7 @@ import { ReadingContent } from "../../shared/ui/ReadingContent";
 import { ReadingDisclaimer } from "../../shared/ui/ReadingDisclaimer";
 import { InsightQueryStates } from "./InsightQueryStates";
 import { parseAyanamsa, parseHouseSystem, parseTradition } from "./insightConfig";
+import { precisionReasonText } from "./precisionReasonCopy";
 import "./insights.css";
 import { LaLoading } from "../../shared/ui/la/LaLoading";
 
@@ -36,6 +37,11 @@ export function ReadingDetailPage() {
     queryFn: ({ signal }) => getInsightOverview({ tradition, houseSystem, ayanamsa }, signal),
     retry: false,
   });
+  // A ready overview is a real chart reading, so only an inexact time (approximate window) gets a reason: it
+  // says the reading keeps to what holds across the window. "Date only" is true on the locked screen, never
+  // here, so no place sentence is chosen on this screen (exact time without a place is locked, not ready).
+  const reasonKey = overviewQuery.data?.time_precision !== "exact" ? "approxTime" : null;
+  const precisionReason = reasonKey && overviewQuery.data ? precisionReasonText(reasonKey) : null;
   const focusedClaim = claimId === "synthesis" || claimId === "overview"
     ? null
     : overviewQuery.data?.reading?.claims.find((claim) => claim.id === claimId);
@@ -71,6 +77,7 @@ export function ReadingDetailPage() {
               Bạn biết giờ sinh chính xác? <Link to="/birth-time">Thêm vào nhé</Link>, Lá sẽ đọc thêm được cách người khác nhìn thấy bạn lúc mới gặp, và những chuyện bạn hay gặp trong cuộc sống thường xoay quanh điều gì.
             </p>
           ) : null}
+          {precisionReason ? <p className="insight-precision-note">{precisionReason}</p> : null}
           {overviewQuery.data.reading.claims.map((claim) => (
             <FocusedClaimContent
               claim={claim}

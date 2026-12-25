@@ -30,7 +30,7 @@ from app.domains.content_rewrite.postgres import authorization_fingerprint
 from app.domains.content_rewrite.send_fence import drain_sends, pending_sends
 from app.domains.content_rewrite.tables import ContentRewriteJobRow, RewriteSendFenceRow
 from app.domains.erasure_journal.journal import ErasureJournal, ErasureKind
-from app.domains.guest.errors import AccountErasurePending, GuestExpired
+from app.domains.guest.errors import AccountErasurePending, ConsentPurposeInvalid, GuestExpired
 from app.domains.guest.models import (
     ConsentRecord,
     CreationMaterial,
@@ -39,7 +39,12 @@ from app.domains.guest.models import (
     OnboardingStatus,
     StoredCreation,
 )
-from app.domains.guest.tables import ConsentRow, GuestCreationRow, GuestSessionRow
+from app.domains.guest.tables import (
+    MONEY_CONSENT_PURPOSE,
+    ConsentRow,
+    GuestCreationRow,
+    GuestSessionRow,
+)
 from app.domains.history.tables import HistoryRetentionPolicyRow
 from app.domains.radar.tables import RadarRequestRow
 from app.domains.readings.tables import ReadingGenerationAttemptRow
@@ -359,6 +364,9 @@ class PostgresGuestRepository:
         return removed
 
     async def has_consent(self, guest_id: UUID, version: str, purpose: str) -> bool:
+        # The money consent has generations: only its own repository answers for it (#935).
+        if purpose == MONEY_CONSENT_PURPOSE:
+            raise ConsentPurposeInvalid
         async with self._sessions() as session:
             return (
                 await session.scalar(
@@ -373,6 +381,10 @@ class PostgresGuestRepository:
             )
 
     async def save_consent(self, consent: ConsentRecord) -> None:
+        # This upsert overwrites one row per purpose; for the money consent that would revive a
+        # withdrawn generation, so only the money repository may write it (#935).
+        if consent.purpose == MONEY_CONSENT_PURPOSE:
+            raise ConsentPurposeInvalid
         async with self._sessions() as session, session.begin():
             guest = await session.scalar(
                 select(GuestSessionRow)
@@ -408,6 +420,11 @@ class PostgresGuestRepository:
                 row.revoked_at = None
 
     async def revoke_consent(self, guest_id: UUID, purpose: str, revoked_at: datetime) -> None:
+        # This update rewrites every row of the purpose, which would overwrite the one-time
+        # withdrawal time of an older money generation; also a journal replay must not end a
+        # newer generation (#935). Money withdraws only through its own repository.
+        if purpose == MONEY_CONSENT_PURPOSE:
+            raise ConsentPurposeInvalid
         async with self._sessions() as session, session.begin():
             # Same lock as rewrite execution: a completed withdrawal is a hard fence.
             await session.scalar(

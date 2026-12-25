@@ -11,7 +11,7 @@ import { expect, test, type Locator, type Page, type Route } from "@playwright/t
 // - have no horizontal page overflow;
 // - keep the key text and actions inside the viewport, with a target of at least 24 px (WCAG 2.2
 //   2.5.8);
-// - show the mood sentence on /privacy, word for word.
+// - show the mood sentence and the Lá line sentence (#626) on /privacy, word for word.
 // Vite preview with every /v1 call answered by fake data; no real data. Screenshots go next to the
 // key screens, so ui-screens.yml uploads them for review.
 
@@ -24,6 +24,10 @@ const WIDTHS = [360, 390] as const;
 const noteSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/shared/config/moodLighterTaskNote.ts"), "utf8");
 const MOOD_LIGHTER_TASK_NOTE = /export const MOOD_LIGHTER_TASK_NOTE = "([^"]+)";/.exec(noteSource)?.[1] ?? "";
 if (!MOOD_LIGHTER_TASK_NOTE) throw new Error("MOOD_LIGHTER_TASK_NOTE not found in moodLighterTaskNote.ts");
+// The approved sentence on what Lá remembers on the device (W1, #626), read the same way.
+const laLineSource = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../src/shared/config/laLineMemoryNote.ts"), "utf8");
+const LA_LINE_MEMORY_NOTE = /export const LA_LINE_MEMORY_NOTE = "([^"]+)";/.exec(laLineSource)?.[1] ?? "";
+if (!LA_LINE_MEMORY_NOTE) throw new Error("LA_LINE_MEMORY_NOTE not found in laLineMemoryNote.ts");
 
 async function guestApi(page: Page) {
   const unmocked: string[] = [];
@@ -81,6 +85,7 @@ const routes = [
     ready: (page: Page) => page.getByRole("heading", { name: "Lá Lành dùng dữ liệu thế nào?" }),
     targets: (page: Page) => [
       { what: "câu mood đã duyệt", locator: page.getByText(MOOD_LIGHTER_TASK_NOTE, { exact: true }), action: false },
+      { what: "câu Lá ghi nhớ đã duyệt", locator: page.getByText(LA_LINE_MEMORY_NOTE, { exact: true }), action: false },
       { what: "nút Mình hiểu rồi", locator: page.getByRole("button", { name: "Mình hiểu rồi" }), action: true },
     ],
   },

@@ -1,0 +1,23 @@
+{
+ "id": "L112",
+ "title": "Một lần Codex duyệt chữ hợp lệ (status, người duyệt, ngày, digest đúng chữ) không làm đỏ test nào ghim trạng thái pending trong registry thật; chữ pending vẫn không bao giờ được phục vụ, và đổi status không bằng chứng vẫn đỏ",
+ "from": "Issue #1188 (fix-forward từ review PR #1185 @ 49cfa42, 14.12): sự cố ở #1183, hai lần trên PR #1182, test ghim 'vẫn pending' trong registry thật chặn một lần duyệt hợp lệ của Codex. Gốc: test hỏi trạng thái registry thật thay vì hỏi 'pending có được phục vụ không' trên bản sao ép pending",
+ "who": "claude",
+ "due": "2026-12-21",
+ "status": "done",
+ "test": {
+  "file": "apps/api/tests/content/test_copy_state.py",
+  "name": "test_valid_approval_does_not_turn_the_real_registry_tests_red"
+ },
+ "caller": {
+  "file": "apps/api/tests/content/copy_state.py",
+  "contains": "def real_state_problems("
+ },
+ "progress": {
+  "done": "PR #1185 (đã merge) chuyển bốn file test của lô Daily sang helper copy_state.py. PR sửa #1188 thêm test_copy_state.py: chạy chính các test registry thật của lô trên bản sao đã duyệt đủ bằng chứng (xanh), trên bản sao ép pending (xanh, không phục vụ gì), và trên bản đổi status không bằng chứng (đỏ, năm ca). Đỏ-xanh đã thử: thêm lại một dòng ghim pending vào test của lô thì test mới đỏ. pnpm check chạy nó qua api:test (pytest toàn apps/api). PR sửa #1331 (fix-forward từ #1318): thêm vào test_copy_state.py ba kiểm thật của lô viết lại và câu thông báo chip (test_chip_notice_and_rewrites.py) và câu kế hoạch không có khung giờ (test_no_window_stable_factor.py); ba file đó không còn ghim pending trong registry thật, phần 'pending không được phục vụ' chạy trên bản sao ép pending. registry_with_approved duyệt chữ thuộc nhóm riêng tư/đồng ý/khủng hoảng/an toàn bằng owner, đúng luật mục.",
+  "remaining": "Đã có test và chỗ gọi trên integration. closedBy là PR #1189 (đã merge 14.12, Codex duyệt); bài chỉ đóng thật khi Codex APPROVE chính PR đổi trạng thái này."
+ },
+ "closedBy": {
+  "pr": 1189
+ }
+}

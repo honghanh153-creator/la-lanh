@@ -2,10 +2,18 @@
 
 The Sun sign's own situation, its element's and its modality's (cardinal, fixed, mutable), all
 resting on the date-only Sun factor alone.
+
+These are the base situations (B0). The extra Sun-sign angles of the copy registry widen the pool
+once approved (``test_date_only_extra_situations.py``); here every angle is held pending by an
+explicit registry, so this file keeps measuring B0 whatever copy batches approve (#701).
+Tests that ask for ``live_registry`` read the registry the app serves instead, so the same
+temporal contracts also hold for the pool readers actually get.
 """
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
 from datetime import date, timedelta
 from itertools import pairwise
 from uuid import UUID
@@ -13,11 +21,19 @@ from uuid import UUID
 import pytest
 
 from app.domains.astro.models import DateOnlySunResult, ZodiacSign
+from app.domains.content import copy_approval
+from app.domains.content.copy_approval import (
+    REGISTRY_PATH,
+    approved_bundle_ordinals,
+    load_registry,
+    parse_registry,
+)
 from app.domains.readings import daily_psychology
 from app.domains.readings.daily_personalization import (
     PLACEMENT_ISSUES,
     SIGN_ELEMENTS,
     SIGN_MODALITIES,
+    SUN_EXTRA_ISSUES,
     SUN_ISSUES,
     SUN_MODALITY_ISSUES,
     eligible_daily_situations,
@@ -50,6 +66,32 @@ SIGNS = tuple(SUN_ISSUES)
 ELEMENT_COLLISION_SIGNS = {"aries", "taurus", "cancer", "aquarius"}
 # Signs where one of the three tables repeats another, so two situations rotate instead of three.
 TWO_SITUATION_SIGNS = {"aries", "taurus", "gemini", "cancer", "scorpio", "aquarius"}
+
+
+@pytest.fixture
+def live_registry() -> None:
+    """Opt out of B0: the test reads the copy registry the app serves, as it is."""
+
+
+@pytest.fixture(autouse=True)
+def _base_pool_only(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """B0: the live registry with every ``situation.sun.*`` angle pending; all else unchanged."""
+
+    if "live_registry" in request.fixturenames:
+        yield
+        return
+    raw = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    entries = [
+        {key: item[key] for key in ("id", "category", "text")} | {"status": "pending"}
+        if item["id"].startswith("situation.sun.")
+        else item
+        for item in raw["entries"]
+    ]
+    registry = parse_registry({"version": raw["version"], "entries": entries})
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+    yield
 
 
 def _source(sign: str, status: str = "certain") -> DateOnlySunResult:
@@ -171,7 +213,9 @@ def test_a_lens_that_excludes_the_signs_situation_keeps_the_fallback_without_rot
 
 
 @pytest.mark.parametrize("sign", SIGNS)
-@pytest.mark.parametrize("lens", [lens for lens in BackgroundLens if lens.value != "auto"])
+@pytest.mark.parametrize(
+    "lens", [lens for lens in BackgroundLens if lens.value not in ("auto", "money")]
+)
 def test_no_lens_brings_the_element_situation_in_without_rotation(
     sign: str, lens: BackgroundLens
 ) -> None:
@@ -235,16 +279,29 @@ def _full_cards(
 
 @pytest.mark.parametrize("schedule", [False, True])
 @pytest.mark.parametrize("sign", SIGNS)
+@pytest.mark.parametrize("catalog", ["generic", "mixed"])
 def test_a_situation_shows_all_its_headlines_before_one_comes_back(
-    sign: str, schedule: bool
+    sign: str, schedule: bool, catalog: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # A situation served every k-th day walks one fixed headline order by appearance (d // k), so
     # any 6 appearances in a row show 6 different headlines. Scenes only change between consecutive
     # appearances (they take an extra staircase step at each headline period, Codex on #778).
     # By calendar day the situation met only every k-th position of each reshuffled cycle and
     # repeated a headline after about n / 2 appearances.
+    # #1091 preserves the six-headline generic cycle, while approved whole bundles have their
+    # own calendar days. Exercise both catalogs without imposing a six-period on mixed output.
+    if catalog == "generic":
+        monkeypatch.setattr(daily_psychology, "approved_bundle_ordinals", lambda _issue: {})
     k = len(_expected(sign))
     cards = _days_of_cards(sign, 6 * 3 * 3, schedule=schedule)
+    if catalog == "mixed":
+        bundle_headlines = {
+            bundle[0]
+            for issue in _expected(sign)
+            for bundle in approved_bundle_ordinals(issue).values()
+        }
+        assert any(headline in bundle_headlines for _, _, headline, _ in cards)
+        assert any(headline not in bundle_headlines for _, _, headline, _ in cards)
     by_issue: dict[str, list[tuple[int, str, str]]] = {}
     for index, issue, headline, scene in cards:
         by_issue.setdefault(issue, []).append((index // k, headline, scene))
@@ -255,8 +312,9 @@ def test_a_situation_shows_all_its_headlines_before_one_comes_back(
         headlines = [entry[1] for entry in seen]
         for start in range(len(headlines) - 6 + 1):
             assert len(set(headlines[start : start + 6])) == 6, (sign, issue)
-        # ...and exactly every 6 appearances the headlines start over in the same order.
-        assert all(headlines[i] == headlines[i + 6] for i in range(len(headlines) - 6))
+        # The unchanged generic catalog repeats after exactly six appearances.
+        if catalog == "generic":
+            assert all(headlines[i] == headlines[i + 6] for i in range(len(headlines) - 6))
         # Consecutive appearances differ on every axis (US-21 AC02).
         for (_, h1, s1), (_, h2, s2) in pairwise(seen):
             assert h1 != h2 and s1 != s2, (sign, issue)
@@ -288,13 +346,95 @@ def _repeats_within_a_week(cards: list[tuple[int, str, str, str]]) -> int:
 
 
 @pytest.mark.parametrize("sign", ["virgo", "libra", "aries", "scorpio"])
-def test_headlines_come_back_less_often_than_with_calendar_day_rotation(
+def test_headlines_do_not_come_back_within_a_week_by_appearance_or_by_calendar_day(
     sign: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     by_appearance = _repeats_within_a_week(_days_of_cards(sign, 58))
     monkeypatch.setattr(daily_psychology, "_occurrence_index", lambda plan, pool: None)
     by_calendar_day = _repeats_within_a_week(_days_of_cards(sign, 58))
 
-    # A headline now comes back only after the situation's other five: 12 or 18 days later.
+    # A headline now comes back only after the situation's other five: 12 or 18 days later. The
+    # calendar-day walk used for readers whose appearances are not counted shows no headline
+    # again within a week for a situation served every 2 or 3 days either (#1394); the plain
+    # calendar day made it come back exactly 6 days later.
     assert by_appearance == 0
-    assert by_calendar_day > 0
+    assert by_calendar_day == 0
+
+
+# Live registry (#701): the pool a birth-date-only reader gets today is the base situations plus
+# the Sun-sign angles approved in the copy registry. Its size is read from the eligible pool, never
+# assumed: B0 cardinality and the six-headline period are not imposed here.
+
+
+def _live_angles(sign: str) -> tuple[set[str], set[str]]:
+    """(approved, pending) extra angles of ``sign`` in the registry the app serves."""
+
+    registry = load_registry()
+    extras = set(SUN_EXTRA_ISSUES[sign])
+    approved = {i for i in extras if registry[f"situation.sun.{sign}.{i}"].servable}
+    return approved, extras - approved
+
+
+def _live_inventory(sign: str) -> set[str]:
+    plan = ReadingPlanner().plan(
+        _source(sign),
+        purpose=ReadingPurpose.DAILY_NOTE,
+        editorial_seed=START.isoformat(),
+        daily_variety=_variety(START),
+    )
+    return {situation.issue_key for situation in eligible_daily_situations(plan)}
+
+
+@pytest.mark.parametrize("schedule", [False, True])
+@pytest.mark.parametrize("sign", SIGNS)
+def test_the_live_pool_serves_its_approved_angles_and_never_a_pending_one(
+    sign: str, schedule: bool, live_registry: None
+) -> None:
+    approved, pending = _live_angles(sign)
+    inventory = _live_inventory(sign)
+    assert inventory == _expected(sign) | approved
+    assert not inventory & pending
+    served = {issue for _, issue, _, _, _ in _full_cards(sign, 60, schedule=schedule)}
+    assert served <= inventory and not served & pending
+    if schedule:
+        # The topic schedule walks the whole pool.
+        assert served == inventory
+    else:
+        # Without it the day rotates the top three of the pool (US-21 AC05).
+        assert len(served) == min(len(inventory), 3)
+
+
+@pytest.mark.parametrize("schedule", [False, True])
+@pytest.mark.parametrize("sign", SIGNS)
+def test_with_the_live_pool_a_whole_card_never_comes_back_within_90_days(
+    sign: str, schedule: bool, live_registry: None
+) -> None:
+    # US-21 AC03 on the pool readers actually get (same contract as the B0 test above).
+    cards = _full_cards(sign, 150, schedule=schedule)
+    last: dict[tuple[str, str, str, str], int] = {}
+    for index, issue, headline, scene, action in cards:
+        key = (issue, headline, scene, action)
+        if key in last:
+            assert index - last[key] >= 90, (sign, schedule, key, index - last[key])
+        last[key] = index
+
+
+@pytest.mark.parametrize("schedule", [False, True])
+@pytest.mark.parametrize("sign", SIGNS)
+def test_with_the_live_pool_consecutive_days_and_appearances_differ(
+    sign: str, schedule: bool, live_registry: None
+) -> None:
+    cards = _full_cards(sign, 90, schedule=schedule)
+    issues = [issue for _, issue, _, _, _ in cards]
+    # US-21 AC05: never the same situation two days running when the pool has two or more.
+    assert all(a != b for a, b in pairwise(issues)), (sign, schedule)
+    by_issue: dict[str, list[tuple[str, str, str]]] = {}
+    for _, issue, headline, scene, action in cards:
+        by_issue.setdefault(issue, []).append((headline, scene, action))
+    for issue, seen in by_issue.items():
+        # US-21 AC02: consecutive appearances of a situation differ on headline and scene, and on
+        # the action whenever the situation has two or more action lines.
+        several_actions = len({action for _, _, action in seen}) >= 2
+        for (h1, s1, a1), (h2, s2, a2) in pairwise(seen):
+            assert h1 != h2 and s1 != s2, (sign, schedule, issue)
+            assert a1 != a2 or not several_actions, (sign, schedule, issue)

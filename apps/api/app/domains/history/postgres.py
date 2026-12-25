@@ -22,7 +22,7 @@ from app.domains.history.errors import HistoryBusy
 from app.domains.history.tables import HistoryRetentionPolicyRow
 from app.domains.human_tarot.tables import HumanTarotRequestRow
 from app.domains.mood.tables import MoodCheckInRow
-from app.domains.radar.tables import RadarRequestRow
+from app.domains.radar.tables import RadarRequestRow, RadarWeeklyPairRow
 from app.domains.readings.tables import (
     ReadingGenerationAttemptRow,
     ReadingPlanRow,
@@ -346,7 +346,7 @@ class PostgresHistoryRepository:
             resonance &= ResonanceFeedbackRow.expires_at <= now
             experiments &= DailyExperimentRow.expires_at <= now
         # Delete feedback first, without affecting its source or consent.
-        return [
+        criteria: list[tuple[Any, ColumnElement[bool]]] = [
             (MoodCheckInRow, moods),
             (ResonanceFeedbackRow, resonance),
             (DailyExperimentRow, experiments),
@@ -354,8 +354,19 @@ class PostgresHistoryRepository:
             (TarotSessionRow, tarot),
             (HumanTarotRequestRow, human_tarot),
             (RadarRequestRow, radar),
-            (DailyNoteRow, daily),
         ]
+        if not manual:
+            # A kept "Hai bạn tuần này" pair past its 90 days: the encrypted birth date and
+            # nickname of the other person go physically, not just from view. A manual history
+            # clear leaves live pairs alone; each has its own "turn off" deletion.
+            criteria.append(
+                (
+                    RadarWeeklyPairRow,
+                    (RadarWeeklyPairRow.owner_guest_id == guest_id)
+                    & (RadarWeeklyPairRow.expires_at <= now),
+                )
+            )
+        return [*criteria, (DailyNoteRow, daily)]
 
     async def _daily_plan_ids(
         self,

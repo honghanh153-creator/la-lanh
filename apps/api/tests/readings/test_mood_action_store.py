@@ -99,7 +99,11 @@ def test_catalog_is_exactly_the_checked_in_pending_sentences() -> None:
         for entry_id, digest, _shape in mood_slots(kind, issue)
     }
     assert catalog == {key: copy_digest(entry.text) for key, entry in POOL.items()}
-    assert {entry.status for entry in POOL.values()} == {"pending"}
+    # Pending, or approved by the Codex copy batch with the catalog's own text.
+    assert all(
+        entry.status == "pending" or (entry.servable and entry.approver == "codex")
+        for entry in POOL.values()
+    )
     assert {entry.category for entry in POOL.values()} == {"reading"}
     light = {entry.text for key, entry in REGISTRY.items() if key.startswith(ISSUE_LIGHT_PREFIX)}
     texts = [entry.text for entry in POOL.values()]

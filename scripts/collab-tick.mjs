@@ -1,7 +1,9 @@
 // launchd entry for the collab safety net: one tick (plan, owner gate, merges, Codex reviews).
 // Kept apart from collab-turn.mjs because codex-review.mjs imports collab-turn.mjs.
 import { execFileSync } from 'node:child_process';
+import { antiDispatchStep, readSwitch } from './collab-anti-dispatch.mjs';
 import { runReview } from './codex-review.mjs';
+import { runControl } from './collab-codex-control.mjs';
 import { dailyReceiptAudit, runMerge } from './collab-merge.mjs';
 import { ciCheck, heavyJobFree, runCheckInClone } from './collab-check.mjs';
 import { incidentPreflightAlert, incidentPreflightSubject, runPreflight } from './collab-preflight.mjs';
@@ -13,6 +15,7 @@ import { realSources } from './collab-snapshot.mjs';
 import { planIssue } from './collab-plan.mjs';
 import { healthLines, readBeats, watch } from './collab-watchdog.mjs';
 import { alertMissed, ghIssues } from './collab-missed-run.mjs';
+import { outHealth, outSubject, outWatch } from './collab-task-out-watch.mjs';
 import { pendingCount, readSaved, runCopyBatch, savedPath } from './codex-copy-review.mjs';
 import { hookHealth } from './collab-hooks.mjs';
 import { agentGateWatch, gateAlertSubject, rulesHookAlertSubject, rulesHookHealth, rulesHookWatch, rulesSheetHealth, skillRuleHealth, wrapperHealth } from './collab-ops-wrapper.mjs';
@@ -71,7 +74,10 @@ export function runTick(gh = makeGh(), preflight = () => missingTools(), { run =
       const result = runPreflight(pr);
       try { incidentAlert(pr, result, text => opsAlert(gh, text, incidentPreflightSubject)); } catch {}
       return result;
-    }, heavyFree: () => heavyJobFree(), board, check: (n, o) => runCheckInClone(n, { ...o, gh }), ciStatus: head => ciCheck(gh, head), review: (n, o) => runReview(n, { ...o, gh }), merge: n => runMerge(n, { gh }), alert: text => opsAlert(gh, text),
+    }, heavyFree: () => heavyJobFree(), board, check: (n, o) => runCheckInClone(n, { ...o, gh }), ciStatus: head => ciCheck(gh, head), review: (n, o) => runReview(n, { ...o, gh }), control: (facts, o) => runControl(facts, o), merge: n => runMerge(n, { gh }), alert: text => opsAlert(gh, text),
+    // #1075 r1: no transport is loaded here. The old Antigravity bridge is not an admitted route; a native
+    // adapter would come by its own reviewed PR. Until then every round is blocked with the gate named.
+    anti: (part, prs, o) => antiDispatchStep({ part, prs, switchOn: readSwitch(), transport: null, ...o }),
     watchdog: () => {
       try { alertMissed({ beats: readBeats(), issues: ghIssues(gh.raw) }); } catch {}
       // P1-B: once a day, any merge of the last 24 hours without signed evidence opens an ops alert.
@@ -80,8 +86,10 @@ export function runTick(gh = makeGh(), preflight = () => missingTools(), { run =
       try { gateWatch({ alert: text => opsAlert(gh, text, gateAlertSubject), resolve: text => resolveOpsAlert(gh, text, gateAlertSubject), today: vnNow().date }); } catch {}
       // L37: the owner-rules hook (re-load of the rules sheet, R3 deny) is installed and passes its selftest.
       try { rulesWatch({ alert: text => opsAlert(gh, text, rulesHookAlertSubject), resolve: text => resolveOpsAlert(gh, text, rulesHookAlertSubject), today: vnNow().date }); } catch {}
+      // L122: a scheduled task that refuses to run for more than two nights in a row (codex-doi-soat: 15 nights unseen).
+      try { outWatch({ alert: text => opsAlert(gh, text, outSubject), resolve: text => resolveOpsAlert(gh, text, outSubject) }); } catch {}
       return watch({ alert: text => opsAlert(gh, text, watchdogSubject), resolve: text => resolveOpsAlert(gh, text, watchdogSubject) });
-    }, health: () => [...healthLines(readBeats()), ...(() => { try { return [receipts()]; } catch { return []; } })(), ...(() => { try { return [proofLine()]; } catch { return []; } })(), ...hookHealth(), ...wrapperHealth(), ...skillRuleHealth(), ...rulesSheetHealth(), ...rulesHookHealth(), ...(usageNow()?.health ?? [])], copyPending: () => pendingCount(), copyBatch: () => runCopyBatch(), copySaved: () => Boolean(readSaved(savedPath, vnNow().date)),
+    }, health: () => [...healthLines(readBeats()), ...(() => { try { return outHealth(); } catch { return []; } })(), ...(() => { try { return [receipts()]; } catch { return []; } })(), ...(() => { try { return [proofLine()]; } catch { return []; } })(), ...hookHealth(), ...wrapperHealth(), ...skillRuleHealth(), ...rulesSheetHealth(), ...rulesHookHealth(), ...(usageNow()?.health ?? [])], copyPending: () => pendingCount(), copyBatch: ({ epoch, writer } = {}) => runCopyBatch({ epoch, writer }), copySaved: () => Boolean(readSaved(savedPath, vnNow().date)),
     notify: (notes, comments) => postOwnerNotes(gh, planIssue(gh), notes, comments),
     metrics: ({ prs, turns }) => renderMetrics(collectMetrics({ gh, prs, turns })),
     // Research item 3: a night audit that read or judged anything leaves a receipt.

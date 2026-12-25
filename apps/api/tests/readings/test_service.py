@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -106,10 +107,29 @@ def _same_sign_reading() -> list[ReadingClaim]:
     )
 
 
-def test_a_card_never_repeats_an_earlier_cards_everyday_or_watch_sentence() -> None:
-    """New-user persona run 20.11.2026: Sun and Mercury in one sign printed the same
-    "Ngoài đời" and "Khi căng" sentence on both cards."""
+def _no_planet_sentence_approved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The checked-in registry with every per-planet sentence pending (in memory only)."""
 
+    data = json.loads(copy_approval.REGISTRY_PATH.read_text(encoding="utf-8"))
+    for entry in data["entries"]:
+        if entry["id"].startswith(("insight.everyday.", "insight.watch.")):
+            for field in ("approver", "date", "digest"):
+                entry.pop(field, None)
+            entry["status"] = "pending"
+    registry = parse_registry(data)
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
+
+
+def test_a_card_never_repeats_an_earlier_cards_everyday_or_watch_sentence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """New-user persona run 20.11.2026: Sun and Mercury in one sign printed the same
+    "Ngoài đời" and "Khi căng" sentence on both cards.
+
+    While no planet has an approved sentence of its own, the second card stays empty instead
+    of repeating the first; the fixture pins that state whatever the checked-in registry says."""
+
+    _no_planet_sentence_approved(monkeypatch)
     claims = _same_sign_reading()
     everyday = [claim.manifestation for claim in claims if claim.manifestation]
     assert len(everyday) == len(set(everyday)), everyday

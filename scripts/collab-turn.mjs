@@ -3,17 +3,22 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
-import { dayList, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, workUnits } from './collab-quota.mjs';
+import { nightWindow, orderActive, readOvernightOrder } from './collab-controller-contract.mjs';
+import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgent, urgentWith, itemLabels, withItem, workUnits } from './collab-quota.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
-import { claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
+import { claimReads, claimsByPr, mayTouch, pruneClaims, readClaims } from './collab-pr-claim.mjs';
+import { evidenceAt, takeoverOf, trackStalls } from './collab-fix-stall.mjs';
 import { plannedWork, workRef } from './collab-work.mjs';
 import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees } from './collab-preflight.mjs';
 import { syncStatusLabels } from './collab-labels.mjs';
 import { deletionProblem, sizeProblem, withRepeatNote } from './collab-size.mjs';
 import { withFileLock } from './collab-lock.mjs';
-import { bufferStatus, dailyLaneLabel, queueTopUp, wipCount } from './collab-buffer.mjs';
+import { agentStatus, antiHostBlocked, availableAgents, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
+import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
+import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
+import { failFamily, retryRounds, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
 import { afterDecision, disputeView, settleDisputes } from './collab-disagree.mjs';
 import { isMain } from './is-main.mjs';
 import { activeReservation, followHead, releaseReservation, reserve } from './collab-reservation.mjs';
@@ -51,8 +56,21 @@ const waitsOnClaude = (o, opts) => ['claude-fix', 'hold'].includes(prTurn(o, { .
 export const personaFixLabel = 'persona-fix';
 const has = (p, name) => (p.labels ?? []).some(l => (l.name ?? l) === name);
 // Trial 18–19.11: Daily-lane PRs rank after the 7-week plan and before the rest (owner 17.11).
-export const fileRank = p => (has(p, 'incident') ? 3 : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0);
-const fileOrder = prs => sortByPriority(prs).sort((a, b) => fileRank(b) - fileRank(a) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
+// #978 follow-up (R7: incidents and safety work go first): urgent work ranks first, by the same rule
+// as the plan and the lanes (`urgent` in collab-quota.mjs: a serious incident or `safety`), on the PR
+// or on the item issue it does (`items`, from itemLabels). Before, the issue's label reached the plan
+// only after this gate had held its PR. #994 r1: an incident marked severity:P2 or lower is not urgent
+// (L60) and ranks below urgent work, but keeps its old place above the 7-week plan and the rest.
+// #996 (L92): the PR's and the issue's labels are read together, so a severity on either side counts.
+// FIX-999: rank 3 reads `incident` from the same joined labels, so a PR marked severity:P2 doing an
+// incident issue ranks like a PR marked incident doing a P2 issue. An unread issue leaves the PR's own.
+export const fileRank = (p, items = new Map()) => {
+  const joined = withItem(p.labels, items, workRef(p.body));
+  // L125 (20.12.2026): a 7-week PR is also one whose item issue carries the plan label (`Việc: #N`); the
+  // lines pick their own items and never label their PRs. Same joined labels as `incident` above.
+  return urgent(joined) ? 4 : joined.includes('incident') ? 3 : joined.includes(label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0;
+};
+const fileOrder = (prs, items) => sortByPriority(prs).sort((a, b) => fileRank(b, items) - fileRank(a, items) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
 
 export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}) {
   const mine = new Set(prFiles(pr));
@@ -69,13 +87,15 @@ export function fileBlocker(pr, prs = [], { dropped = [], probes, ...opts } = {}
   // #729 (L04, due 20.11) was approved at 16:06 and waited all evening behind #753, which had not
   // passed its check yet. Its own turn is read without the file gate (open: []).
   if (prTurn(pr, { dropped, ...opts, open: [] }).turn === 'merge') return null;
-  const order = fileOrder([pr, ...shared]);
+  const order = fileOrder([pr, ...shared], opts.issueLabels);
   return order.slice(0, order.indexOf(pr)).find(o => !waitsOnClaude(o, { dropped, ...opts }))?.number ?? null;
 }
 
 // L25: the dispute state is read by default, so the review command (codex-review.mjs) routes the
 // same way as the tick and the merge gate (Codex 15.11: a caller without it refused after a decision).
-export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes } = {}) {
+// `purpose`: 'work' (the tick, the merge path, every default caller) or 'review' (the read-only
+// review command only). It changes one thing: how a needs-owner label is routed.
+export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles, disputes = disputeView(), probes, issueLabels: items, purpose = 'work' } = {}) {
   const head = pr.headRefOid;
   const out = (turn, reason, extra = {}) => ({ number: pr.number, title: pr.title, area: classifyArea(pr), head, base: pr.baseRefName, tip: isSha(pr.baseTipOid) ? pr.baseTipOid : null, turn, reason, files: prFiles(pr), bodyHash: bodyHash(pr.body),
     source: gateValue(pr.body, 'G1') || null, userSees: userSees(pr.body), item: workRef(pr.body), ...extra });
@@ -83,14 +103,17 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   if (!isOwnPr(pr)) return out('hold', 'PR không phải của owner hoặc từ fork: không chạy, không review');
   if (pr.baseRefName === 'main') return out('hold', 'base là main: chỉ owner');
   if (pr.isDraft) return out('hold', 'draft');
-  if (labels.includes('needs-owner')) return out('hold', 'needs-owner');
+  // R2 deadlock (30.11.2026): a read-only review may look at an owner hold again; it never removes
+  // the label and never permits a merge. Every other purpose holds here as before.
+  const ownerHeld = labels.includes('needs-owner');
+  if (ownerHeld && purpose !== 'review') return out('hold', 'needs-owner');
   const deletion = deletionProblem(pr);
   if (deletion) return out('hold', deletion);
   // L25: an open dispute holds the PR; after a decision only a newer check and review count.
   if (disputes[pr.number]?.hold) return out('hold', disputes[pr.number].hold);
   if (dropped.includes(pr.number)) return out('hold', 'owner bỏ khỏi plan hôm nay');
   if (pr.baseRefName !== integration) return out('hold', `xếp chồng trên ${pr.baseRefName}`);
-  const blocker = fileBlocker(pr, open, { dropped, preflight, baseFiles, disputes, probes });
+  const blocker = fileBlocker(pr, open, { dropped, preflight, baseFiles, disputes, probes, issueLabels: items });
   if (blocker) return out('hold', `chờ PR #${blocker} cùng file`);
   // A conflict needs Claude at any stage: on 02.11 an approved PR in conflict kept every tick on a
   // refused merge for three hours, and checking or reviewing a head that cannot merge wastes the run (K24).
@@ -102,6 +125,11 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   const last = state.last?.verdict;
   const pre = check ? null : preflightFailure(preflight, pr);
   if (pre) return out('claude-fix', `preflight: ${clean(pre.join('; '), 200)}`);
+  // L127 (#1287, 21.12.2026): a REQUEST_CHANGES at this head is a fix owed to the line even when no author check
+  // counts any more. The check only counts for the live base, so every merge into integration after the check
+  // made it stale, and the PR went to claude-check ("st: đang kiểm tra") for 80 minutes while the fix was owed.
+  // Checking the head again is pointless until the fix is pushed: a new head has no such verdict.
+  if (!check && last?.verdict === 'REQUEST_CHANGES' && last.sha === head) return out('claude-fix', 'REQUEST_CHANGES @ head (Author check cũ, base đã đổi)');
   if (!check) return out('claude-check', 'chưa có Author check có biên nhận @ head trên base hiện tại');
   // #254: preflight runs only before a check, so a PR checked before the size cap would reach
   // review or merge without it. The cap is applied here too, before review and merge routing.
@@ -109,6 +137,9 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   if (size) return out('claude-fix', `preflight: ${clean(size, 200)}`);
   // #508: `cause` routes the CI recheck; the reason text may gain a repeat note (collab-size).
   if (check.status === 'FAIL') return out('claude-fix', 'Author check FAIL @ head', { cause: 'author-fail' });
+  // Only the review purpose gets here with the label, after every gate above: the answer is a review
+  // or nothing, never a merge.
+  if (ownerHeld) return out('codex-review', 'review chỉ đọc; giữ needs-owner và cổng merge');
   if (!last || last.sha !== head) return out('codex-review', last ? `verdict cuối cho ${last.sha.slice(0, 7)}` : 'chưa có verdict');
   if (last.verdict === 'REQUEST_CHANGES') return out('claude-fix', 'REQUEST_CHANGES @ head');
   if (state.stale) return out('codex-review', `review lại: ${clean(state.stale, 200)}`);
@@ -119,10 +150,11 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
 // machine then picks as before, never as if there were no 7-week items.
 export function planList({ gh, turns, prs, comments, date, issues = () => quotaIssues(gh) }) {
   try {
-    return dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date });
+    // L29 keeps this exact call; BT1 step 0 adds the open-PR drain state next to the list.
+    return { ...dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date }), drain: drainState(prs) };
   } catch (error) {
     const units = workUnits({ turns, prs, issues: [] });
-    return { source: 'machine', unknown: true, note: `Chưa xác định được chỗ cho kế hoạch 7 tuần (${clean(error.message, 120)}); máy chọn theo thứ tự cũ.`, ...pickPlan(units, { need: 0 }) };
+    return { source: 'machine', unknown: true, note: `Chưa xác định được chỗ cho kế hoạch 7 tuần (${clean(error.message, 120)}); máy chọn theo thứ tự cũ.`, ...pickPlan(units, { need: 0 }), drain: drainState(prs) };
   }
 }
 // Selections are recorded by stable key (item:N or pr:N), so execution follows an item to whatever
@@ -140,23 +172,27 @@ export function recordList(list, carried = []) {
 const entryKey = e => (e.item ? `item:${e.item}` : `pr:${e.pr}`);
 // The day's dropped work, as keys: `Bỏ #N` names a PR or an item; a PR dropped by number also
 // drops the item it works on.
+// #949 r1 (C2): a shared-state change outside the tick: under the host writer lock, never fenced
+// (no coordinator epoch), never written around a busy lock. The tick passes its own fenced writer.
+export const lockedWrite = (path, mutate, fallback = {}) => mustWrite(fencedWrite(path, mutate, { fallback }), path);
+
 // The day's drops, kept in the day state, so an item stays dropped after its PR closes; held
 // turns for dropped work never reach the active area, a queue or a re-pick (Codex r3 on #544).
 // Codex r4 on #544: drops become PR numbers before turnsFor, so prTurn holds them and fileBlocker
 // lets work behind them move, at every call (tick, re-pick, queue refresh, --status).
-export function dropSet(plan, prs, dayPath = null, day = {}) {
+export function dropSet(plan, prs, dayPath = null, day = {}, write = lockedWrite) {
   const d = dayPath ? readJson(dayPath, day) : day;
   const dropped = plan?.dropped ?? [];
   const keys = new Set([...(d.droppedKeys ?? []), ...dropped.flatMap(n => [`pr:${n}`, `item:${n}`])]);
   for (const p of prs ?? []) if (dropped.includes(p.number)) { const item = workRef(p.body); keys.add(item ? `item:${item}` : `pr:${p.number}`); }
-  if (dayPath && keys.size !== (d.droppedKeys ?? []).length) writeJson(dayPath, { ...d, droppedKeys: [...keys].sort() });
+  if (dayPath && keys.size !== (d.droppedKeys ?? []).length) write(dayPath, cur => ({ ...cur, droppedKeys: [...new Set([...(cur.droppedKeys ?? []), ...keys])].sort() }), day);
   const numbers = (prs ?? []).filter(p => keys.has(`pr:${p.number}`) || (workRef(p.body) && keys.has(`item:${workRef(p.body)}`))).map(p => p.number);
   return { keys, prs: [...new Set([...dropped, ...numbers])] };
 }
-export function dayDrops(plan, turns, dayPath, day) {
+export function dayDrops(plan, turns, dayPath, day, write = lockedWrite) {
   const d = readJson(dayPath, day);
   const keys = new Set([...(d.droppedKeys ?? []), ...droppedKeysOf(plan, turns)]);
-  if (keys.size !== (d.droppedKeys ?? []).length) writeJson(dayPath, { ...d, droppedKeys: [...keys].sort() });
+  if (keys.size !== (d.droppedKeys ?? []).length) write(dayPath, cur => ({ ...cur, droppedKeys: [...new Set([...(cur.droppedKeys ?? []), ...keys])].sort() }), day);
   return keys;
 }
 export const applyDrops = (turns, keys) => turns.map(t => (t.turn !== 'hold' && keys.has(unitKey(t)) ? { ...t, turn: 'hold', reason: 'owner bỏ việc này khỏi plan hôm nay' } : t));
@@ -170,25 +206,27 @@ export function droppedKeysOf(plan, turns) {
 // Replacement after `Bỏ #N` (a PR or an item number): dropped selections leave; the rest stay,
 // finished ones included; pickPlan fills the freed seats (7-week first while short). The note is
 // saved before posting and retried until it is delivered.
-export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssues(gh) }) {
+export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssues(gh), write = lockedWrite }) {
   let d = readJson(dayPath, day);
   if (d.replanNote) {
     gh.comment('issue', planIssue(gh), d.replanNote);
-    writeJson(dayPath, { ...readJson(dayPath, d), replanNote: null });
+    write(dayPath, cur => ({ ...cur, replanNote: null }), d);
     return { delivered: true };
   }
   if (!Array.isArray(d.plannedKeys)) return null;
   const prs = gh.openPrs();
   // Codex r2–r4 on #544: every drop of the day (by PR or item number) stays dropped, for selection
   // and execution alike, also after the dropped PR closes.
-  const drops = dropSet(plan, prs, dayPath, d);
+  const drops = dropSet(plan, prs, dayPath, d, write);
   d = readJson(dayPath, d);
   const all = drops.keys;
-  const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), all);
   const droppedKeys = d.plannedKeys.filter(k => all.has(k));
   const dropKey = droppedKeys.sort().join(',');
   if (!dropKey || d.replannedFor === dropKey) return null;
-  const units = workUnits({ turns, prs, issues: issues() }).filter(u => !all.has(u.key));
+  // One read of the issues serves the file gate and the units (#978 follow-up).
+  const found = issues();
+  const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: found }), all);
+  const units = workUnits({ turns, prs, issues: found }).filter(u => !all.has(u.key));
   const keep = d.plannedKeys.filter(k => !all.has(k));
   // Every kept selection keeps its original entry and class; only replacements are classified
   // now (Codex r2/r3 on #544).
@@ -204,17 +242,25 @@ export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssue
   const record = { ...base, planned: turns.filter(t => base.plannedKeys.includes(unitKey(t)) || (base.incidentKeys ?? []).includes(unitKey(t))).map(t => t.number) };
   const note = [`Cập nhật plan ${date}: ${list.note}`, ...(lines.length ? ['Việc thêm vào:', ...lines] : ['Không còn việc sẵn sàng để chọn bù.']),
     `Kế hoạch 7 tuần: ${record.planned7wKeys.length} việc (mục tiêu ${min7w}).`, '', `${agentMarker} replan date=${date} drop=${dropKey} -->`].join('\n');
-  writeJson(dayPath, { ...d, ...record, replannedFor: dropKey, planVersion: (d.planVersion ?? 1) + 1, replanNote: note });
+  write(dayPath, cur => ({ ...cur, ...record, replannedFor: dropKey, planVersion: (cur.planVersion ?? 1) + 1, replanNote: note }), d);
   gh.comment('issue', planIssue(gh), note);
-  writeJson(dayPath, { ...readJson(dayPath, d), replanNote: null });
+  write(dayPath, cur => ({ ...cur, replanNote: null }), d);
   return { added: added.map(u => u.key) };
 }
 
-export function turnsFor(prs, options = {}) {
+// `issues`: the open issues read by issueFacts (null or missing: no issue makes a PR urgent).
+export function turnsFor(prs, { issues, ...options } = {}) {
   const preflight = options.preflight ?? readPreflight();
   const disputes = options.disputes ?? disputeView();
   const probes = options.probes ?? probeView();
-  return sortByPriority(prs).map(pr => withRepeatNote(prTurn(pr, { ...options, open: prs, preflight, disputes, probes }), pr));
+  const items = itemLabels(issues);
+  return sortByPriority(prs).map(pr => withRepeatNote(prTurn(pr, { ...options, open: prs, preflight, disputes, probes, issueLabels: items }), pr));
+}
+// #978 follow-up: the incident, safety and 7-week issues, read once per pass before turnsFor so the
+// file gate sees an item issue's own labels. A failed read is logged and returns null: the pass
+// then grants no urgency from issues (fail safe), the way the tick's incident refresh already did.
+export function issueFacts(gh, log = () => {}) {
+  try { return quotaIssues(gh, { readMerged: false }); } catch (error) { log(`incident refresh failed, planned incidents only: ${clean(error.message, 200)}`); return null; }
 }
 
 // Owner order: finish every content PR before privacy, and privacy before features.
@@ -242,13 +288,22 @@ export function activeArea(turns) {
 // reservation), so its PR runs check → review → merge. Incidents always go first.
 export const laneStarveTicks = 2;
 export const laneOrder = ['incident', 'plan7w', 'daily', 'process'];
-export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new Set(), starved = {} }) {
+export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new Set(), starved = {}, issues = null }) {
   const byNumber = new Map(prs.map(p => [p.number, p]));
   const labelled = (t, name) => (byNumber.get(t.number)?.labels ?? []).some(l => (l.name ?? l) === name);
+  // #978 follow-up: a PR labelled `safety` or a serious incident is incident-lane work by its own
+  // labels, also when the issue read failed or the PR names no item. #996 (L92): read together with
+  // the labels of the item issue it does (`issues`, from issueFacts), as the plan does in workUnits.
+  const items = itemLabels(issues);
+  const urgentPr = t => { const p = byNumber.get(t.number); return urgentWith(p?.labels, items, t.item ?? workRef(p?.body)); };
+  // L125 (20.12.2026, R7): the 7-week lane is the PR's own label, the day's kept keys, or the plan label
+  // on its item issue (`Việc: #N`), the way workUnits reads it. Lines pick their own items, so their
+  // PRs are never in `kept`; before, they fell into the process lane behind every ops PR by area.
+  const planPr = t => { const p = byNumber.get(t.number); return withItem(p?.labels, items, t.item ?? workRef(p?.body)).includes(label7w); };
   const laneOf = new Map();
   for (const t of live) {
     const key = unitKey(t);
-    laneOf.set(t, incidentKeys.has(key) ? 'incident' : kept.has(key) || labelled(t, label7w) || labelled(t, personaFixLabel) ? 'plan7w'
+    laneOf.set(t, incidentKeys.has(key) || urgentPr(t) ? 'incident' : kept.has(key) || planPr(t) || labelled(t, personaFixLabel) ? 'plan7w'
       : labelled(t, dailyLaneLabel) ? 'daily' : 'process');
   }
   const rank = t => areaOrder.indexOf(t.area);
@@ -346,10 +401,28 @@ const defaultReservations = {
   release: (pr, why) => releaseReservation(pr, why),
 };
 
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations } = {}) {
+// Null while Codex may be called; otherwise why the reviews wait and until when.
+export function independentWait(agents, nowMs) {
+  let state = {};
+  try { state = agents() ?? {}; } catch { return null; }
+  if (['available', 'probe'].includes(agentStatus(state, 'codex', nowMs))) return null;
+  return { reason: `${waitIndependent}: Codex chưa dùng được${state.codex?.until ? ` tới ${state.codex.until}` : ''}`, until: state.codex?.until ?? null };
+}
+
+// NIGHT-1 (04.12): no new start once the window is closed, or under an order with less than this left.
+export const orderStartReserveMs = 20 * 60000;
+export function tickLate({ time = () => vnNow(), nowMs = Date.now(), order = readOvernightOrder() } = {}) {
+  const w = nightWindow({ clock: () => time(), nowMs, order });
+  return !w.open || (w.byOrder && w.deadlineMs - nowMs < orderStartReserveMs);
+}
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, control = null, anti = null } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
+  // NIGHT-1 wiring (04.12): the recorded owner overnight order is re-read at every admission, so an
+  // order that ends (07:00) or is removed stops new work at once. A failed read is no order.
+  const orderNow = () => { try { return overnight(); } catch { return null; } };
+  const night = () => orderActive(orderNow(), nowMs());
   return withLock(() => {
     const dayPath = dayStatePath(now.date);
     const day = readJson(dayPath, { codexRuns: 0, failures: 0 });
@@ -361,6 +434,50 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
     const seq = (seqNow.date === now.date ? seqNow.seq ?? 0 : 0) + 1;
     writeJson(seqPath, { date: now.date, seq });
     const heartbeat = status => writeJson(join(stateDir, 'heartbeat.json'), { at: new Date().toISOString(), vn: now, status });
+    // #948 (b): every round asks for the coordinator lease first. Without it the round writes no
+    // shared state: it only beats the heartbeat and, for an expired lease with no proof that the old
+    // job stopped, raises an alert (collab-agents.mjs decideLease).
+    let held;
+    try {
+      let state = {};
+      try { state = agents() ?? {}; } catch {}
+      held = lease({ available: availableAgents(state, nowMs()), nowMs: nowMs() });
+    } catch (error) { held = { action: 'wait', reason: `lease lỗi: ${clean(error.message, 200)}` }; }
+    if (!['acquire', 'renew', 'takeover'].includes(held?.action)) {
+      heartbeat('lease-wait');
+      if (held?.alert && alert) { try { alert(held.alert); } catch {} }
+      log(`lease: ${held?.action ?? 'wait'} (${clean(held?.reason ?? '', 200)})`);
+      return { status: 'lease-wait', reason: held?.reason ?? null, alert: held?.alert ?? null };
+    }
+    // #949 r6 (F1): the round hands its own lease back on every way out (normal end, a write that did
+    // not land, a thrown error), so the next round acquires at once instead of waiting for this
+    // process's PID to go. releaseLease refuses unless the lease still has this round's epoch and this
+    // process's identity, so a round whose lease was taken over never releases its successor.
+    try {
+    if (held.action !== 'renew') log(`lease: ${held.action} ${held.lease?.holder} epoch ${held.lease?.epoch} (${held.reason})`);
+    // #949 r1 (C2): from here every shared-state write of the round is fenced by the lease epoch,
+    // under the host writer lock. A write that does not land (lease lost, lock busy) throws
+    // StateWriteError and ends the round; nothing is written around the lock.
+    const epoch = held.lease?.epoch ?? null;
+    // ACK-1 (owner-accepted unified plan 05.12, §4): every round, open or closed, sweeps the dispatched
+    // tasks: the actual recipient's pickup by 30 minutes and a useful artifact by 60. Each overdue stage
+    // is warned once and kept on the task record; nothing is reassigned and no claim is touched.
+    let clockWarnings = [];
+    try { const w = taskClock({ claims: claimsByPr(), nowMs: nowMs() }); clockWarnings = Array.isArray(w) ? w : []; } catch (error) { log(`task clock: ${clean(error.message, 200)}`); }
+    for (const w of clockWarnings) log(`task clock: ${w.text}`);
+    // Codex auto-2/3 on #1073: the clock warns each stage once, and the control step runs only after
+    // the plan gate. A warning first seen on a round that leaves early (plan being made, waiting, held,
+    // closed, or any later early return) is handed to the control step here, record-only: it is kept
+    // as pending, and no model call starts. The open round sends it.
+    if (control && clockWarnings.length) {
+      try { control({ clockWarnings }, { nowMs: nowMs(), log, persistOnly: true, writer: { waitMs: 20000, ...fence, epoch } }); }
+      catch (error) { log(`codex control (giữ cảnh báo): ${clean(error.message, 200)}`); }
+    }
+    const write = (path, mutate, fallback = day) => mustWrite(fencedWrite(path, mutate, { ...fence, epoch, fallback }), path);
+    // #949 r5: a Codex run is counted by its caller (codex-review.mjs, codex-copy-review.mjs) before
+    // the model is called, so the tick counts no run itself and never writes around the lease.
+    const writeOnce = (key, mutate) => mustWrite(applyOnce(dayPath, key, mutate, { ...fence, epoch, fallback: day, waitMs: 20000 }), dayPath);
+    const availableNow = () => { let state = {}; try { state = agents() ?? {}; } catch {} return availableAgents(state, nowMs()); };
     // The phone-visible board must never break a tick.
     // Outcome numbers (collab-metrics.mjs) are read once per tick, never at night.
     let metricLines = null;
@@ -409,29 +526,34 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
           if (audit?.status === 'error') log(`merge audit stopped, retry next run: ${clean(audit.error, 200)}`);
         } catch (error) { log(`merge audit failed, retry next run: ${clean(error.message, 200)}`); }
       }
-      let plan = readPlanStatus(gh, now);
+      let plan = readPlanStatus(gh, now, { night: night() });
+      // After midnight under the order the plan that continues is yesterday's: its picks, drops and
+      // incidents stay in its own day file; the Codex quota stays on the actual day (dayPath).
+      const planDay = plan.planDate ?? now.date;
+      const planPath = planDay === now.date ? dayPath : dayStatePath(planDay);
+      const planDayState = planDay === now.date ? day : readJson(planPath, {});
       if (plan.state === 'not-made') {
         const prs = gh.openPrs();
-        const turns = turnsFor(prs, { baseFiles: gh.compareFiles });
+        const turns = turnsFor(prs, { baseFiles: gh.compareFiles, issues: issueFacts(gh, log) });
         measure(prs, turns);
         // Progress is items done / items picked (owner 12.11.2026): remember what was picked.
         // L11: the items picked are recorded now, so a PR body edited later cannot change the count.
         // Owner 15.11: one list a day, with at least 2 seats kept for the 7-week plan (collab-quota.mjs).
         const list = planList({ gh, turns, prs, comments: plan.comments, date: now.date });
-        writeJson(dayPath, { ...readJson(dayPath, day), ...recordList(list) });
+        write(dayPath, cur => ({ ...cur, ...recordList(list) }));
         makePlan(gh, now, turns, { codexLeft: Math.max(0, dayCap(day) - day.codexRuns), cap: dayCap(day), gap: tickGap(readJson(join(stateDir, 'heartbeat.json'), null)), health: readHealth(), list });
         heartbeat('plan-made');
         show({ status: 'plan-made', turns });
         return { status: 'plan-made' };
       }
       // Owner `Bỏ #N` on a picked item: pick a replacement with the same rules, once per drop set.
-      if (plan.state !== 'closed') { try { replan({ gh, plan, dayPath, day, date: now.date }); } catch (error) { log(`replan failed, retry next run: ${clean(error.message, 200)}`); } }
+      if (plan.state !== 'closed') { try { replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write }); } catch (error) { if (error instanceof StateWriteError) throw error; log(`replan failed, retry next run: ${clean(error.message, 200)}`); } }
       if (plan.state !== 'open') {
         heartbeat(plan.state);
         if (plan.state === 'closed') { show({ status: plan.state, turns: [] }); return { status: plan.state }; }
         const prs = gh.openPrs();
-        const drops = dropSet(plan, prs, dayPath, day);
-        const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), drops.keys);
+        const drops = dropSet(plan, prs, planPath, planDayState, write);
+        const turns = applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: issueFacts(gh, log) }), drops.keys);
         measure(prs, turns);
         show({ status: plan.state, turns });
         tell({ turns, comments: plan.comments });
@@ -441,17 +563,20 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // serial and the state on GitHub keeps work from repeating, so an hourly gate only cost time.
       const prs = gh.openPrs();
       // One session per PR (owner 16.11): a claim goes only once GitHub confirms its PR is closed or
-      // merged (Codex r1 on #597: absence from this list is not proof).
-      try { const gone = pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state) }); if (gone.length) log(`claims dropped for closed PRs: ${gone.join(', ')}`); }
+      // merged (Codex r1 on #597: absence from this list is not proof), the number is an issue, or
+      // the claim is abandoned (L91: 3 hours with no commit or comment of its session).
+      try { pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state), ...claimReads(gh, prs), log }); }
       catch (error) { log(`claim prune failed: ${clean(error.message, 200)}`); }
-      const drops = dropSet(plan, prs, dayPath, day);
+      const drops = dropSet(plan, prs, planPath, planDayState, write);
       const gone = drops.keys;
-      const turns = applyDrops(ciRechecks(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), prs, { ci: ciStatus, seen: recheckedKeys(now.date), log }), gone);
+      // #978 follow-up: the issues are read before the file gate and serve the incident refresh below.
+      const facts = issueFacts(gh, log);
+      const turns = applyDrops(ciRechecks(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: facts }), prs, { ci: ciStatus, seen: recheckedKeys(now.date), log }), gone);
       // Labels follow the final turns, after a green CI re-run may have moved a PR to claude-check.
       try { if (gh.raw) syncStatusLabels(gh, prs, turns); } catch (error) { log(`status labels: ${String(error.message ?? error).slice(0, 200)}`); }
       // #253: the scheduled tick samples the flow metric and owns the buffer top-up, so the
       // persisted queue and --status agree and the metric does not depend on report reads.
-      const { queue: startBuffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, now.date) });
+      const { queue: startBuffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, planDay), claimed: Object.keys(claimsByPr()) });
       measure(prs, turns);
       let area = activeArea(turns);
       // Owner 15.11: the kept 7-week items are worked first, or the seats are empty words. Since 21.11 (R7) the
@@ -459,22 +584,24 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // Codex r1 on #544: by stable key, so a PR opened later for a picked item counts; serious
       // incidents first, then the kept 7-week items, then the active area.
       const dayNow = readJson(dayPath, day);
+      const planNow = planPath === dayPath ? dayNow : readJson(planPath, planDayState);
       // Codex r5 on #544: a serious incident opened after the plan also goes first; the day's
       // selections and drops stay as they are. A failed read keeps the planned incidents only.
-      let liveIncidents = [];
-      try { liveIncidents = workUnits({ turns, prs, issues: quotaIssues(gh, { readMerged: false }) }).filter(u => u.ready && u.incident).map(u => u.key); }
-      catch (error) { log(`incident refresh failed, planned incidents only: ${clean(error.message, 200)}`); }
-      const incidentKeys = new Set([...(dayNow.incidentKeys ?? []), ...liveIncidents]);
-      const kept = new Set(dayNow.planned7wKeys ?? []);
+      const liveIncidents = facts ? workUnits({ turns, prs, issues: facts }).filter(u => u.ready && u.incident).map(u => u.key) : [];
+      const incidentKeys = new Set([...(planNow.incidentKeys ?? []), ...liveIncidents]);
+      const kept = new Set(planNow.planned7wKeys ?? []);
       // A dropped item is not worked, even through another PR that names it (Codex r2 on #544).
       const live = turns.filter(t => !gone.has(unitKey(t)));
       // R7 lanes (21.11): incidents, kept 7-week items, Daily, then every other PR in the process lane.
-      const lanePlan = laneWork({ live, prs, incidentKeys, kept, starved: dayNow.laneStarved ?? {} });
+      const lanePlan = laneWork({ live, prs, incidentKeys, kept, issues: facts, starved: dayNow.laneStarved ?? {} });
       if (lanePlan.hungry.length) log(`lane first after ${laneStarveTicks} ticks without work: ${lanePlan.hungry.join(', ')}`);
       let work = lanePlan.work;
       area = work.find(t => machineTurns.has(t.turn))?.area ?? area;
       const done = [];
-      const late = () => { const t = time(); return t.hour * 60 + t.minute >= lastStartAt; };
+      // NIGHT-1: late means no new start. Without an order this is R9 (open 06:50–23:35); under an
+      // active order it is open until the order ends, minus orderStartReserveMs so nothing new starts
+      // that could not finish before the order's end. check and review still apply their own budgets.
+      const late = () => tickLate({ time, nowMs: nowMs(), order: orderNow() });
       // 17.11.2026 (#633): a PR ready to merge is merged whatever its area. Merging costs no Codex run
       // or heavy job, while waiting lets another area's merge move integration and void its check and
       // review (#633 waited 45 minutes behind content work, then needed a new check and review).
@@ -485,11 +612,27 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // stands, only the holder may be merged, from any area; a holder that left the queue or was
       // pushed to by someone else is released first.
       const waitingTurns = ['claude-check', 'codex-review', 'merge'];
+      // RETRY-1 (unified plan 05.12, §4): three failed rounds of one family stop the automatic check
+      // of this PR; a new commit, a new day or an ACK does not reset it (collab-task-clock.mjs).
+      // Codex r1 on #1066: read once per PR and tick, and applied before integration is reserved. A
+      // stopped PR is not checked, so it neither takes nor keeps the reservation: holding it would
+      // leave every other PR unsynced and refuse their merges for the whole window.
+      const stopSeen = new Map();
+      const retryStopped = t => {
+        if (t?.turn !== 'claude-check') return null;
+        if (!stopSeen.has(t.number)) {
+          let family = null;
+          try { family = rounds.stopped(t.number); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
+          stopSeen.set(t.number, family ?? null);
+        }
+        return stopSeen.get(t.number);
+      };
       let held = reservations.active(nowMs());
       if (held) {
         const t = live.find(x => x.number === held.pr);
         const why = !t ? 'không còn trong hàng' : !waitingTurns.includes(t.turn) ? `rời hàng (${t.turn})`
-          : t.head && t.head !== held.head ? 'head đổi ngoài tick' : null;
+          : t.head && t.head !== held.head ? 'head đổi ngoài tick'
+          : retryStopped(t) ? `ngắt tự thử (${retryStopped(t)})` : null;
         if (why) { reservations.release(held.pr, why); log(`reservation #${held.pr} released: ${why}`); held = null; }
         else work = [t, ...work.filter(x => x !== t)];
       }
@@ -500,8 +643,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         const result = merge(t.number);
         done.push({ pr: t.number, merge: result });
         if (result?.status === 'merged') {
-          const d = readJson(dayPath, day);
-          writeJson(dayPath, { ...d, mergedToday: [...(d.mergedToday ?? []).filter(m => m.number !== t.number), { number: t.number, title: t.title }] });
+          write(dayPath, d => ({ ...d, mergedToday: [...(d.mergedToday ?? []).filter(m => m.number !== t.number), { number: t.number, title: t.title }] }));
         }
       }
       // Author checks need no AI: the tick runs them in the dedicated clone, one at a time, then reviews.
@@ -527,9 +669,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // The holder merged in this tick (runMerge released it): integration is free for a new front.
       if (held && mergedNow.has(held.pr)) { reservations.release(held.pr, 'đã merge'); held = null; }
       let front = held && live.find(x => x.number === held.pr && ['claude-check', 'codex-review'].includes(x.turn) && mayTouch(x.number).ok)?.number || null;
-      // No new reservation from lastStartAt (23:35): nothing new starts, so nothing should wait.
-      if (!held && now.hour * 60 + now.minute < lastStartAt) {
-        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok)) {
+      // No new reservation from lastStartAt (23:35), or under an order too close to its end: nothing new starts, so nothing should wait.
+      if (!held && !tickLate({ time: () => now, nowMs: nowMs(), order: orderNow() })) {
+        for (const t of work.filter(x => ['claude-check', 'codex-review'].includes(x.turn) && !mergedNow.has(x.number) && mayTouch(x.number).ok && !retryStopped(x))) {
           const r = reservations.reserve(t.number, t.head, { nowMs: nowMs(), tip: mergedNow.size ? liveTip(t.number) : t.tip });
           if (r.refused) { log(`reservation #${t.number} refused: ${r.refused}`); continue; }
           if (r.reservation?.pr === t.number) { front = t.number; log(`reservation #${t.number} until ${new Date(r.reservation.expiresAtMs).toISOString()}`); }
@@ -546,11 +688,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         try { head = gh.pr(t.number).headRefOid; } catch (error) { log(`recheck head #${t.number}: ${clean(error.message, 200)}`); }
         if (head !== t.head) return;
         const key = status === 'preflight' ? bodyKey(t.recheck, t.bodyHash) : t.recheck;
-        const d = readJson(dayPath, day);
-        writeJson(dayPath, { ...d, rechecked: [...new Set([...(d.rechecked ?? []), key])] });
+        write(dayPath, d => ({ ...d, rechecked: [...new Set([...(d.rechecked ?? []), key])] }));
       };
       for (const t of work.filter(t => t.turn === 'claude-check')) {
         if (late() || checks >= checksPerTick || nowMs() - startedMs > drainMinutes * 60000) break;
+        if (retryStopped(t)) continue;
         const pre = preflight(t.number);
         if (pre?.status === 'FAIL') { recordPreflight(t.number, t.head, { ...pre, bodyHash: pre.bodyHash ?? t.bodyHash }); done.push({ pr: t.number, preflight: pre }); markRechecked(t, 'preflight'); continue; }
         if (checks > 0 && !heavyFree()) break;
@@ -562,22 +704,36 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         markRechecked(t, result?.status);
         if (result?.status === 'preflight') { recordPreflight(t.number, t.head, { status: 'FAIL', reasons: result.reasons ?? [], bodyHash: result.bodyHash ?? t.bodyHash }); checks -= 1; continue; }
         if (result?.status === 'PASS') checked.push(t);
+        if (result?.status === 'FAIL') {
+          let r = null;
+          try { r = rounds.record(t.number, failFamily(result), t.head); } catch (error) { log(`retry rounds #${t.number}: ${clean(error.message, 200)}`); }
+          if (r?.newlyStopped) { log(`retry stopped #${t.number}: ${failFamily(result)} ${r.rounds} rounds`); done.push({ pr: t.number, retryStopped: { family: failFamily(result), rounds: r.rounds } }); }
+        }
         // ci-pending: this head's CI is still running; the next PR may already have its result.
         // synced: the front got a new head (CI runs on it); the PRs behind it still read their CI.
         // waiting: a PR behind the front is behind integration too; it is synced on its own turn.
         if (!['PASS', 'FAIL', 'ci-pending', 'synced', 'waiting'].includes(result?.status)) break;
       }
-      for (const t of reviewSlots([...checked, ...work.filter(t => t.turn === 'codex-review')], lanePlan.lane)) {
+      // Three-agent dispatch A/B (28.11): Codex out of quota is not called again before its reset;
+      // the PRs wait for an independent review, nobody else approves them.
+      const codexWait = independentWait(agents, nowMs());
+      if (codexWait) log(`codex review: ${codexWait.reason}`);
+      for (const t of codexWait ? [] : reviewSlots([...checked, ...work.filter(t => t.turn === 'codex-review')], lanePlan.lane)) {
         const fresh = readJson(dayPath, day);
         if (done.filter(d => d.review).length >= 2 || fresh.codexRuns >= dayCap(fresh) - auditReserve || late()) break;
+        // #949 r1 (C1): per-PR dispatch. The PR's implementer (body line and branch prefix) decides
+        // who may approve; a PR nobody independent may approve waits, logged, and no model is called.
+        const dispatch = reviewPlan({ author: implementerOf(prs.find(p => p.number === t.number) ?? t), available: availableNow() });
+        if (dispatch.status !== 'review' || dispatch.approver !== 'codex') { log(`codex review #${t.number}: ${dispatch.reason ?? 'người duyệt khác'}`); continue; }
         show({ status: 'running', doing: `Codex review #${t.number}`, expectMinutes: 30, area, turns, done });
-        const result = review(t.number, { auto: true, now: time() });
+        const result = review(t.number, { auto: true, now: time(), epoch, writer: fence });
         done.push({ pr: t.number, review: result });
-        // Usage limit: wait for the reset; busy: a direct review holds the clone. The next run retries.
-        if (['limit', 'busy'].includes(result?.status)) break;
+        // Usage limit: wait for the reset; busy: a direct review holds the clone or the writer lock;
+        // fenced: this round lost the lease. The next run retries.
+        if (['limit', 'limited', 'busy', 'fenced'].includes(result?.status)) break;
       }
       // R7: each lane's starved ticks, kept in the day state for the next tick.
-      { const d = readJson(dayPath, day); writeJson(dayPath, { ...d, laneStarved: nextStarved({ starved: d.laneStarved ?? {}, lanes: lanePlan.lanes, busy: lanePlan.busy, done }) }); }
+      write(dayPath, d => ({ ...d, laneStarved: nextStarved({ starved: d.laneStarved ?? {}, lanes: lanePlan.lanes, busy: lanePlan.busy, done }) }));
       // Owner 06.11.2026: Codex approves one batch of non-sensitive copy a day. The tick runs it at
       // most once a day, from copyBatchAt (08:00), only while copy outside the owner-only groups is
       // pending, inside the daily Codex cap, and never next to an open batch PR on the same file.
@@ -596,14 +752,19 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         if ((!today.copyBatch || retry) && budgetOk && !batchOpen) {
           try { pending = copyPending(); } catch (error) { log(`copy batch: registry unreadable: ${clean(error.message, 200)}`); }
         }
+        // #949 r1 (C4): a batch that would call Codex waits while Codex is limited; publishing saved
+        // decisions calls no model. codex-copy-review.mjs reserves the call itself.
+        const copyWait = pending > 0 && !copySaved() ? independentWait(agents, nowMs()) : null;
+        if (copyWait) { log(`copy batch: ${copyWait.reason}`); pending = 0; }
         if (pending > 0) {
           show({ status: 'running', doing: 'Codex duyệt lô câu chữ hằng ngày', expectMinutes: 25, area, turns, done });
-          const result = copyBatch();
+          const result = copyBatch({ epoch, writer: fence });
           done.push({ copy: result });
-          if (result?.status !== 'busy') {
+          // busy: the review lock or the writer was taken; limited: Codex is resting; fenced: this
+          // round lost the lease; capped (#949 r6): the day cap was reached in the locked count.
+          // Nothing was called or counted; a later tick retries.
+          if (!['busy', 'limited', 'fenced', 'capped'].includes(result?.status)) {
             const fresh = readJson(dayPath, day);
-            // Only a run that called Codex spends the cap; a retry publishes saved decisions.
-            const spent = result?.codex === false || result?.status === 'empty' ? 0 : 1;
             const attempts = (fresh.copyBatch?.status === 'error' ? fresh.copyBatch.attempts ?? 1 : 0) + 1;
             const reason = clean(result?.reason ?? 'không rõ', 300);
             // Each failed attempt queues its own alert; a later success never erases one that
@@ -612,9 +773,10 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
               ? [`Lô duyệt câu chữ hằng ngày lỗi (lần ${attempts}/${copyBatchAttempts}, ${now.date}): ${reason}. `
                 + (attempts >= copyBatchAttempts ? 'Đã hết lượt thử hôm nay, Claude cần sửa nguyên nhân.' : 'Lượt sau thử lại; quyết định Codex đã lưu nên không tốn thêm lượt Codex.')]
               : [])];
-            writeJson(dayPath, { ...fresh, codexRuns: (fresh.codexRuns ?? 0) + spent, copyAlerts, copyBatch: {
-              status: result?.status ?? 'unknown', at: new Date().toISOString(), attempts,
-              ...(result?.reason ? { reason } : {}) } });
+            const at = new Date().toISOString();
+            writeOnce(`copy-batch:${now.date}:${attempts}:${at}`, cur => ({ ...cur,
+              copyAlerts: [...(cur.copyAlerts ?? []), ...copyAlerts.filter(a => !(fresh.copyAlerts ?? []).includes(a))], copyBatch: {
+                status: result?.status ?? 'unknown', at, attempts, ...(result?.reason ? { reason } : {}) } }));
           }
         }
       }
@@ -624,8 +786,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         if (!alert) break;
         try {
           alert(text);
-          const latest = readJson(dayPath, day);
-          writeJson(dayPath, { ...latest, copyAlerts: (latest.copyAlerts ?? []).filter(t => t !== text) });
+          write(dayPath, latest => ({ ...latest, copyAlerts: (latest.copyAlerts ?? []).filter(t => t !== text) }));
         } catch (error) { log(`copy batch alert failed, retry next run: ${clean(error.message, 200)}`); break; }
       }
       // Retro S1 (K26/K31: 02.11 and 03.11 ran about two hours with no area): count runs in a row
@@ -633,34 +794,84 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       const idleRuns = area ? 0 : (readJson(dayPath, day).idleRuns ?? 0) + 1;
       // #237: remember whether the idle alert was delivered, so a failed delivery retries next run.
       const idleAlerted = idleRuns ? Boolean(readJson(dayPath, day).idleAlerted) : false;
-      writeJson(dayPath, { ...readJson(dayPath, day), idleRuns, idleAlerted });
+      write(dayPath, cur => ({ ...cur, idleRuns, idleAlerted }));
       // #158/#159: after merges, checks or reviews the queue and buffer are read again, so the
       // top-up describes what is left now, not the list fetched before this run's work.
       const left = done.length ? gh.openPrs() : prs;
-      const leftTurns = done.length ? applyDrops(turnsFor(left, { dropped: dropSet(plan, left, null, readJson(dayPath, day)).prs, baseFiles: gh.compareFiles }), gone) : turns;
-      const buffer = done.length ? queueTopUp(wipCount(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, now.date) })) : startBuffer;
-      writeJson(join(stateDir, 'claude-queue.json'), {
+      const leftTurns = done.length ? applyDrops(turnsFor(left, { dropped: dropSet(plan, left, null, readJson(planPath, planDayState)).prs, baseFiles: gh.compareFiles, issues: facts }), gone) : turns;
+      // C5: the saved queue is the same admitted view --status and the lane lines show.
+      // C6: live jobs are the claimed PRs; the unclaimed backlog does not take developer slots.
+      // BT1 step 0 (#978): admittedQueue carries the drain of the open PRs that are left.
+      const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()) });
+      const stoppedNow = leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f, head: t.head ?? null, tip: t.tip ?? null }] : []; });
+      // 7-day plan step 2 (owner 05.12): the machine calls Codex once, short and read-only, only when
+      // this round has new facts that need a judgment (collab-codex-control.mjs). No facts, the same
+      // facts, outside hours or over its own budget: no call. Decisions go to the queue, not to writes.
+      let controlResult = null;
+      if (control) {
+        const headOf = n => gh.pr(n)?.headRefOid ?? null;
+        const taskOf = id => readJson(taskClockPath(), {}).tasks?.[id] ?? null;
+        // Anti P2 on #1073: no new control call once the night window is closing (tickLate, same rule as
+        // new starts); facts stay pending for the next open round.
+        const closing = late();
+        try { controlResult = control({ clockWarnings, retryStopped: stoppedNow, lanes: buffer.lanes }, { nowMs: nowMs(), log, headOf, taskOf, writer: { waitMs: 20000, ...fence, epoch }, ...(closing ? { window: { open: false } } : {}) }); }
+        catch (error) { log(`codex control: ${clean(error.message, 200)}`); }
+      }
+      // Anti review A/C (05.12): fix items split by their real writer; one queue file, one view each.
+      const fixes = partitionFixes(leftTurns.filter(t => t.turn === 'claude-fix'), left);
+      const brief = t => ({ number: t.number, title: t.title, head: t.head, reason: t.reason, writer: t.writer });
+      // Anti review C: at most one Anti fix goes through Anti's own job path per round
+      // (collab-anti-dispatch.mjs). DEFAULT OFF; the result names each gate still missing.
+      let antiResult = null;
+      if (anti) {
+        // Anti interim review of 70acc3a0 (P1-B): no new job once the night window is closing, and the
+        // coordinator epoch is checked at every boundary, so a tick that lost its lease changes nothing.
+        try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null, late: late(), epoch, ...(fence.lease ? { lease: fence.lease } : {}) }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
+      }
+      // L129 (23.12.2026): a claude-fix item that waited over an hour with no new commit and no live claim is marked
+      // `takeover: true` for whoever reads the queue (collab-fix-stall.mjs). The tracker keeps when each head started waiting.
+      const stallsNow = trackStalls({ prev: readJson(join(stateDir, 'fix-stall.json'), {}), nowMs: nowMs(),
+        items: fixes.claude.map(t => ({ number: t.number, head: t.head, evidence: evidenceAt(left.find(p => p.number === t.number), t) })) });
+      write(join(stateDir, 'fix-stall.json'), () => stallsNow, {});
+      const claimsRead = readClaims();
+      const marked = fixes.claude.map(t => ({ ...t, ...takeoverOf({ head: t.head, since: stallsNow[t.number]?.since, claim: claimsRead.ok ? claimsRead.claims[t.number] ?? null : null, claimsRead: claimsRead.ok, nowMs: nowMs() }) }));
+      write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
-        at: new Date().toISOString(), plan: plan.state, area, items: leftTurns.filter(t => t.turn === 'claude-fix' && mayTouch(t.number, autopilotSession).ok),
+        at: new Date().toISOString(), plan: plan.state, area, items: marked.filter(t => mayTouch(t.number, autopilotSession).ok),
+        takeover: marked.filter(t => t.takeover && mayTouch(t.number, autopilotSession).ok).map(t => t.number),
+        // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
+        // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
+        writers: {
+          anti: { items: fixes.anti.map(brief), blocked: fixes.anti.length ? antiHostBlocked : null, dispatch: antiResult ?? { status: 'off' } },
+          codex: { items: fixes.codex.map(brief) },
+          unknown: { items: fixes.unknown.map(brief), held: 'không rõ agent thực hiện (dòng "Agent thực hiện" và nhánh agent/<tên>/ phải khớp): giữ, không giao Claude' },
+        },
         claimed: Object.entries(claimsByPr()).map(([n, c]) => ({ pr: Number(n), session: c?.session ?? null, since: c?.at ?? null })),
         // Plan top-up (owner 31.10.2026), WIP 1 + 1 since 12.11: Claude opens the next backlog task
         // only when nothing is in progress and review has room, and never from lastStartAt on.
-        topUp: buffer.topUp && !late(),
-        topUpCount: late() ? 0 : buffer.topUpCount, buffer: buffer.buffer, inProgress: buffer.inProgress, inReview: buffer.inReview,
+        // C: host backpressure on top of the lanes: 3 in progress, 2 waiting for review at most.
+        topUp: buffer.topUp, topUpCount: buffer.topUpCount, buffer: buffer.buffer, inProgress: buffer.inProgress, inReview: buffer.inReview,
+        backpressure: buffer.backpressure, liveJobs: buffer.liveJobs, independentReview: independentWait(agents, nowMs()),
         // Two lanes (owner 16.11): where a new task may open, 7-week first, and each lane's counts.
-        topUpLanes: late() ? [] : buffer.topUpLanes ?? [], lanes: buffer.lanes ?? null,
+        topUpLanes: buffer.topUpLanes, lanes: buffer.lanes,
+        // BT1 step 0: while the open queue drains, every top-up above is already off; the state says why.
+        drain: buffer.drain ?? null,
+        // ACK-1 / RETRY-1: this round's new overdue warnings and the PRs whose auto check is stopped.
+        taskClock: clockWarnings,
+        retryStopped: stoppedNow.map(({ pr, family }) => ({ pr, family })),
+        // Record-only: `delivered: false` until a reader delivers them; the latest stay through idle rounds.
+        control: controlResult ? { status: controlResult.status, decisions: controlResult.latest ?? [], delivered: false } : null,
         idleRuns,
-      });
+      }), {});
       if (idleRuns >= idleAlertRuns && !idleAlerted && alert) {
         try {
-          alert(`collab tick chạy không ${idleRuns} lượt liền (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): plan không còn PR nào để làm, cần bổ sung việc từ backlog`);
-          writeJson(dayPath, { ...readJson(dayPath, day), idleAlerted: true });
+          alert(`collab tick chạy không ${idleRuns} lượt liền (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): plan không còn PR nào để làm, ${buffer.drain?.on ? `${drainReason(buffer.drain)}: không bổ sung việc mới, Claude sửa tiếp PR đang mở` : 'cần bổ sung việc từ backlog'}`);
+          write(dayPath, cur => ({ ...cur, idleAlerted: true }));
         } catch (error) { log(`idle alert failed, retry next run: ${clean(error.message, 200)}`); }
       }
       const errors = done.filter(d => d.review?.status === 'error' || d.merge?.status === 'error' || d.check?.status === 'error' || d.copy?.status === 'error');
-      const failures = errors.length ? (readJson(dayPath, day).failures ?? 0) + 1 : 0;
-      writeJson(dayPath, { ...readJson(dayPath, day), lastRunHour: now.hour, failures, streakAt: streak(failures, readJson(dayPath, day).streakAt) });
+      const { failures } = write(dayPath, cur => { const n = errors.length ? (cur.failures ?? 0) + 1 : 0; return { ...cur, lastRunHour: now.hour, failures: n, streakAt: streak(n, cur.streakAt) }; });
       // An unresolved copy batch error keeps the run red until a batch succeeds; a quiet tick after
       // the last retry must not look healthy (Codex 13.11). It is not counted as a new failure.
       const stuckBatch = readJson(dayPath, day).copyBatch;
@@ -676,11 +887,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // with the reason; the count resets on a green tick.
       const prevStuck = readJson(dayPath, day);
       const stuckRuns = stuck && !errors.length ? (prevStuck.stuckSeq === seq - 1 ? (prevStuck.stuckRuns ?? 0) + 1 : 1) : 0;
-      writeJson(dayPath, { ...readJson(dayPath, day), stuckRuns, stuckSeq: stuckRuns ? seq : null });
+      write(dayPath, cur => ({ ...cur, stuckRuns, stuckSeq: stuckRuns ? seq : null }));
       if (stuckRuns >= stuckAlertRuns && !readJson(dayPath, day).stuckAlerted && alert) {
         try {
           alert(`collab tick đỏ ${stuckRuns} lượt liền mà không có lỗi mới (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): ${stuck}`);
-          writeJson(dayPath, { ...readJson(dayPath, day), stuckAlerted: true });
+          write(dayPath, cur => ({ ...cur, stuckAlerted: true }));
         } catch (error) { log(`stuck alert failed, retry next run: ${clean(error.message, 200)}`); }
       }
       tell({ turns: leftTurns, comments: plan.comments });
@@ -689,15 +900,34 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // still red (the unresolved copy batch) now rides in the logged result too.
       return { status: red ? 'ran-with-errors' : 'ran', area, done, ...(stuck ? { stuck } : {}) };
     } catch (error) {
-      const failures = (readJson(dayPath, day).failures ?? 0) + 1;
-      writeJson(dayPath, { ...readJson(dayPath, day), failures, streakAt: streak(failures, readJson(dayPath, day).streakAt) });
+      // A write that did not land ends the round quietly: the lease moved on (fenced) or the lock
+      // stayed busy. Nothing more is written; the next round starts from the files as they are.
+      if (error instanceof StateWriteError) {
+        heartbeat(`state-${error.status}`);
+        log(`tick stopped: ${clean(error.message, 200)}`);
+        return { status: error.status, reason: clean(error.message, 300) };
+      }
+      let failures = (readJson(dayPath, day).failures ?? 0) + 1;
+      try { ({ failures } = write(dayPath, cur => { const n = (cur.failures ?? 0) + 1; return { ...cur, failures: n, streakAt: streak(n, cur.streakAt) }; })); }
+      catch (writeError) { log(`failure count not saved: ${clean(writeError.message, 200)}`); }
       heartbeat(`error: ${clean(error.message, 200)}`);
       show({ status: 'error', error: error.message });
       tell();
       if (failures === 2 && alert) alert(`collab tick lỗi 2 lần liên tiếp (${now.date} ${now.hour}:${String(now.minute).padStart(2, '0')}): ${clean(error.message, 300)}`);
       return { status: 'error', error: clean(error.message, 300) };
     }
+    } finally {
+      try { if (releaseHeld(held) === false) log(`lease: not released (epoch ${held.lease?.epoch} no longer this round's)`); }
+      catch (error) { log(`lease release failed: ${clean(error.message, 200)}`); }
+    }
   });
+}
+
+// The round's own lease, by this process's identity (releaseLease defaults: pid, host, token).
+export function releaseOwnLease(held) {
+  const own = held?.lease;
+  if (!own?.holder || !own.jobId || !Number.isInteger(own.epoch)) return null;
+  return releaseLease({ me: own.holder, jobId: own.jobId, epoch: own.epoch });
 }
 
 // Ticks run every 10 minutes; a heartbeat older than 30 minutes means the Mac slept or was off.
@@ -710,11 +940,11 @@ export function tickGap(last, nowMs = Date.now()) {
 
 // #253: --status and --report count the same plan-aware turns as the tick, so a PR dropped from
 // today's plan is never sampled as actionable.
-export function planTurns(gh, now) {
-  const plan = readPlanStatus(gh, now);
+export function planTurns(gh, now, { order = readOvernightOrder(), nowMs = Date.now() } = {}) {
+  const plan = readPlanStatus(gh, now, { night: orderActive(order, nowMs) });
   const prs = gh.openPrs();
-  const drops = dropSet(plan, prs, null, readJson(dayStatePath((now ?? vnNow()).date), {}));
-  return { plan, prs, turns: applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles }), drops.keys) };
+  const drops = dropSet(plan, prs, null, readJson(dayStatePath(plan.planDate ?? (now ?? vnNow()).date), {}));
+  return { plan, prs, turns: applyDrops(turnsFor(prs, { dropped: drops.prs, baseFiles: gh.compareFiles, issues: issueFacts(gh) }), drops.keys) };
 }
 
 // S8 (retro 08.11, K35): one open ops-alert per subject. A repeat becomes a comment on the open
@@ -766,11 +996,15 @@ if (isMain(import.meta.url)) {
       process.stderr.write('Use: node scripts/collab-tick.mjs\n'); process.exitCode = 2;
     } else if (args.includes('--status')) {
       const { plan, prs, turns } = planTurns(gh);
-      const { queue: buffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, vnNow().date) });
+      // C5: the live admitted view wins over the saved queue's counts; the saved file adds only its items.
+      const t = vnNow();
+      // #1054: after midnight under the order the seven-week picks are the continued plan's.
+      const { queue: buffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()) });
       process.stdout.write(`${JSON.stringify({ plan: plan.state, reason: plan.reason, dropped: plan.dropped, queue: { ...readJson(join(stateDir, 'claude-queue.json'), null), ...buffer } })}\n`);
     } else {
-      const { prs, turns } = planTurns(gh);
-      const { lines } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, vnNow().date) });
+      const { plan, prs, turns } = planTurns(gh);
+      const t = vnNow();
+      const { lines } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()) });
       process.stdout.write(`${args.includes('--json') ? JSON.stringify(turns, null, 2) : [renderReport(turns), ...lines].join('\n')}\n`);
     }
   } catch (error) { process.stderr.write(`collab-turn failed: ${clean(error.message, 500)}\n`); process.exitCode = 1; }

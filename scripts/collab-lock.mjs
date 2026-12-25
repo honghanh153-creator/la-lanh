@@ -69,7 +69,8 @@ function claim(path, ctx, depth = 0) {
 }
 
 // Returns a release function when the lock was taken, or null while a live run holds it.
-// Stale: the owner PID is dead, or the lock is older than `staleMs`. `pause(step)` is a test hook.
+// Stale: the owner PID is dead, or the lock is older than `staleMs` (`staleMs: Infinity`: only a
+// dead owner, as the host writer uses since #949 r6). `pause(step)` is a test hook.
 export function acquireLock(path, { staleMs, alive = pidAlive, nowMs = Date.now, pause = () => {}, waitMs = 0 } = {}) {
   const ctx = { alive, nowMs, pause, waitMs };
   const stale = o => (o.pid !== null && !alive(o.pid)) || nowMs() - o.mtimeMs > staleMs;

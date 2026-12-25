@@ -177,10 +177,13 @@ const kindText = { cost_access: 'chi phí, dịch vụ hoặc quyền truy cập
 
 export function recordAnswer(number, { kinds: kindList, answer, quote, gh = makeGh() } = {}) {
   const kinds = kindsOf(kindList);
-  const words = clean(String(quote ?? ''), 1000).trim();
+  // Codex on #1015: strip and trim before shortening, and check the whole text, so 1001 spaces are no
+  // owner words (shortening first left "[...truncated]") and a newline after the cut is still seen.
+  const stripped = clean(String(quote ?? ''), Infinity).trim();
+  const words = stripped ? clean(stripped, 1000) : '';
   if (!kinds.length || !answerKindsRe.test(kinds.join(','))) return { status: 'refused', reason: 'kinds phải là các loại cost_access, release, sensitive_copy, data_collection' };
   if (!answerCodeRe.test(String(answer ?? ''))) return { status: 'refused', reason: 'answer phải là mã ngắn, ví dụ "M1 N1"' };
-  if (!words || words.includes('\n') || words.includes('-->')) return { status: 'refused', reason: 'cần lời owner nguyên văn trên một dòng (--quote)' };
+  if (!words || stripped.includes('\n') || stripped.includes('-->')) return { status: 'refused', reason: 'cần lời owner nguyên văn trên một dòng (--quote)' };
   const pr = gh.pr(number);
   if (pr.state !== 'OPEN' || pr.baseRefName !== integration || !isOwnPr(pr)) return { status: 'refused', reason: 'PR không mở, không vào collab/integration hoặc không phải của owner' };
   const head = pr.headRefOid;

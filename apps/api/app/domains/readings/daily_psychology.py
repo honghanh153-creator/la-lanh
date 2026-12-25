@@ -5,7 +5,8 @@ from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 
 from app.domains.astro.models import TimePrecision, Tradition
-from app.domains.content.copy_approval import approved_bundles, approved_texts
+from app.domains.content.copy_approval import approved_bundle_ordinals, approved_texts
+from app.domains.readings import takeaway_variants
 from app.domains.readings.daily_personalization import (
     BODY_DOMAINS,
     CAPACITY_AT_WORK_MEANING,
@@ -25,15 +26,26 @@ from app.domains.readings.daily_personalization import (
     eligible_daily_situations,
 )
 from app.domains.readings.daily_rotation import (
+    BUNDLE_WINDOW_DAYS,
     DAILY_TOP_K,
-    axis_slot,
-    round_robin_slot,
+    LEGACY_BUNDLE_WINDOW_DAYS,
+    bundle_ordinal_on_day,
+    calendar_slots,
     staircase_slots,
     top_k_slot,
 )
-from app.domains.readings.daily_topics import TOPIC_POOL_SIZE, pick_topic, rotation_order
+from app.domains.readings.daily_topics import (
+    SCHEDULE_BLOCK_DAYS,
+    TOPIC_POOL_SIZE,
+    block_start,
+    pick_topic,
+    rotation_order,
+)
 from app.domains.readings.headline_rewrites import served_headline
-from app.domains.readings.interpretive_lenses import daily_mixed_radix_slots
+from app.domains.readings.interpretive_lenses import (
+    daily_editorial_value,
+    daily_mixed_radix_slots,
+)
 from app.domains.readings.knowledge import InterpretationFrame, body_label, semantic_arena
 from app.domains.readings.models import (
     DailyMeaningBrief,
@@ -45,11 +57,23 @@ from app.domains.readings.models import (
     ReadingPurpose,
     SemanticArena,
 )
+from app.domains.readings.takeaway_variants import (
+    approved_takeaways,
+    roast_takeaway,
+    served_takeaway,
+)
 
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
 # fingerprint, so a stored note keeps its revision when the rule changes.
-DAILY_ROTATION_RULE = "date-only-staircase-by-appearance-v2"
+DAILY_ROTATION_RULE = "staircase-by-appearance-or-stepped-calendar-day-v4"
+# How approved bundles share the days with that rotation (``bundle_ordinal_on_day``). In the
+# fingerprint only while a bundle is approved, so a catalog without bundles keeps its revision.
+DAILY_BUNDLE_SCHEDULE_RULE = (
+    "bundle-ordinal-permutation-97-legacy-367-relationships-keeps-advice-v2"
+)
+# Plans without per-person rotation have no seed; one shared phase for them.
+LEGACY_BUNDLE_SEED = "legacy-editorial"
 
 
 @dataclass(frozen=True)
@@ -1066,7 +1090,7 @@ WHY_TODAY_GISTS: dict[str, str] = {
     "quick-reply": "chuyện bạn trả lời trước khi kịp hiểu rõ",
     "repair-reply": "chuyện bạn trả lời vội rồi mới thấy gắt",
     "specific-feedback": "chuyện bạn muốn nhận góp ý thật cụ thể",
-    "name-the-need": "chuyện bạn nói ra điều mình thật sự cần",
+    "name-the-need": "chuyện bạn nói điều mình cần",
 }
 if set(WHY_TODAY_GISTS) != {issue.key for issue in DAILY_ISSUES}:
     raise ValueError("Every Daily issue needs exactly one why-today gist")
@@ -1105,9 +1129,14 @@ def daily_content_fingerprint() -> str:
     differently under the same revision.
     """
 
-    bundles = {issue.key: found for issue in DAILY_ISSUES if (found := approved_bundles(issue.key))}
+    bundles = {
+        issue.key: {f"{ordinal:02d}": bundle for ordinal, bundle in found.items()}
+        for issue in DAILY_ISSUES
+        if (found := approved_bundle_ordinals(issue.key))
+    }
     registry_pairs = approved_registry_pairs()
     sun_extras = approved_sun_extras()
+    takeaways = approved_takeaways()
     return sha256(
         json.dumps(
             {
@@ -1127,11 +1156,24 @@ def daily_content_fingerprint() -> str:
                 "context_meanings": [CAPACITY_AT_WORK_MEANING, REPAIR_REPLY_MEANING],
                 "rotation": DAILY_ROTATION_RULE,
                 # Only present once a bundle is approved, so today's revision stays put.
-                **({"bundles": bundles} if bundles else {}),
+                **(
+                    {"bundles": bundles, "bundle_schedule": DAILY_BUNDLE_SCHEDULE_RULE}
+                    if bundles
+                    else {}
+                ),
                 # Same rule for approved pair-rule sentences (#847): absent while all are pending.
                 **({"registry_pairs": registry_pairs} if registry_pairs else {}),
                 # And for approved extra Sun angles of a date-only reader (#859).
                 **({"sun_extras": sun_extras} if sun_extras else {}),
+                # And for approved takeaways (#1299): the explanation ends with the served one.
+                **(
+                    {
+                        "takeaways": takeaways,
+                        "takeaway_rotation": takeaway_variants.TAKEAWAY_ROTATION_RULE,
+                    }
+                    if takeaways
+                    else {}
+                ),
             },
             ensure_ascii=False,
             sort_keys=True,
@@ -1266,7 +1308,7 @@ def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituati
         return pool[issue_slot]
     if variety.topic_history is not None:
         keys = [situation.issue_key for situation in pool]
-        if plan.precision is TimePrecision.UNKNOWN:
+        if plan.precision is TimePrecision.UNKNOWN and variety.sky_contacts is None:
             # Date-only: the pool is the same every day, so a fixed per-reader order walked by
             # day spaces every topic ``len(pool)`` days apart without any history.
             order = rotation_order(variety.seed, keys)
@@ -1287,12 +1329,13 @@ def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int 
 
     A date-only pool is the same every day (the Sun sign's situations, in rank order), so its
     situation comes back every ``k`` days, ``k = min(len(pool), DAILY_TOP_K)``, and day ``d`` is
-    its ``d // k``-th appearance. Headline, scene, action and bundle walk one fixed per-person
-    order each by that count (``staircase_slots``; a bundle alone, ``round_robin_slot``), so a
-    headline (and a bundle) comes back only after every other one, ``n * k`` days later (6
-    headlines, 2 situations: 12 days), and a whole card only after every combination. Scenes and
-    actions take an extra step when the axes before them finish a period, so they are not promised
-    to show every line before one repeats; they only change between consecutive appearances.
+    its ``d // k``-th appearance. Headline, scene and action walk one fixed per-person order each
+    by that count (``staircase_slots``; approved bundles take calendar days instead, see
+    ``bundle_ordinal_on_day``), so a headline comes back only after every other one, ``n * k``
+    days later (6 headlines, 2 situations: 12 days), and a whole card only after every
+    combination. Scenes and actions take an extra step when the axes before them finish a period,
+    so they are not promised to show every line before one repeats; they only change between
+    consecutive appearances.
     Walking reshuffled cycles by the calendar day (as before) let a situation served every second
     day meet only every second position of each cycle, so it repeated after about half its lines,
     often within a week.
@@ -1305,6 +1348,16 @@ def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int 
     variety = plan.daily_variety
     if variety is None or plan.daily_selection is not None or len(pool) < 2:
         return None
+    if variety.sky_contacts is not None:
+        # Date-only sky (#862): the pool changes by day, so a topic no longer comes back every
+        # ``len(pool)`` days. The topic schedule never serves a topic two days running while
+        # another exists, so ``day_index // 2`` moves on at every return; a headline then comes
+        # back only after six returns (measured: 7-day headline repeats 11.9% with len(pool)).
+        # The pairs of days are counted from the reader's schedule block: a block starts with an
+        # empty history, so its first day may repeat the topic of the day before it. Those two
+        # days are never one pair (a block has an even number of days), so the lines still move.
+        start = block_start(variety.seed, variety.day_index)
+        return (start + SCHEDULE_BLOCK_DAYS) // 2 + (variety.day_index - start) // 2
     if variety.topic_history is not None:
         # ``rotation_order`` walks the whole pool: a topic comes back every ``len(pool)`` days.
         return variety.day_index // len(pool)
@@ -1417,38 +1470,51 @@ def apply_daily_psychology(
             ("scene", len(issue.scenes)),
             ("action", len(actions)),
         )
-        if occurrence is None:
-            headline_slot, scene_slot, advice_slot = (
-                axis_slot(variety.seed, axis, size, variety.day_index) for axis, size in axes
-            )
-        else:
-            # One fixed order per axis, walked as a staircase so the whole card repeats only
-            # after every combination (Codex auto-1 on #778, US-21 AC03).
-            headline_slot, scene_slot, advice_slot = staircase_slots(
-                variety.seed,
-                tuple((f"{axis}:{issue.key}", size) for axis, size in axes),
-                occurrence,
-            )
+        # One fixed order per axis, walked as a staircase so the whole card repeats only after
+        # every combination (Codex auto-1 on #778, US-21 AC03). Without an appearance count (a
+        # frozen natal selection, whose pool changes with the day's transits, or a one-situation
+        # pool) the walk is by calendar day (``calendar_slots``): a situation's card is then a
+        # function of the day alone, so it cannot come back within 90 days whatever days the
+        # situation is served on (#1253). Independent per-axis cycles (``axis_slot``) repeated a
+        # whole card after 4 to 12 days. A plain day as the step made the headline come back
+        # exactly every 6 days, so it repeated within a week (#1394).
+        keyed = tuple((f"{axis}:{issue.key}", size) for axis, size in axes)
+        headline_slot, scene_slot, advice_slot = (
+            calendar_slots(variety.seed, keyed, variety.day_index)
+            if occurrence is None
+            else staircase_slots(variety.seed, keyed, occurrence)
+        )
     headline = served_headline(issue.headlines[headline_slot])
     scene, action = issue.scenes[scene_slot], ""
     scene_key = f"psychology:{issue.key}:scene-{scene_slot}"
     action_key = f"psychology:{issue.key}:{arena.value}-advice-{advice_slot}"
-    # Owner 10.11: once a situation has approved bundles, the day serves one whole bundle
-    # (headline, scene, action written together) so lines never mismatch. No bundles:
-    # the independent rotation above stays exactly as before.
-    bundles = approved_bundles(issue.key)
-    if bundles:
-        if variety is None:
-            (bundle_slot,) = daily_mixed_radix_slots(plan.editorial_seed, (len(bundles),))
-        else:
-            bundle_slot = (
-                axis_slot(variety.seed, "bundle", len(bundles), variety.day_index)
-                if occurrence is None
-                else round_robin_slot(variety.seed, f"bundle:{issue.key}", len(bundles), occurrence)
-            )
-        headline, scene, action = bundles[bundle_slot]
-        scene_key = f"psychology:{issue.key}:bundle-{bundle_slot}"
-        action_key = f"psychology:{issue.key}:bundle-{bundle_slot}"
+    # Owner 10.11: an approved bundle (headline, scene, action written together) is served whole,
+    # never mixed with lines of the rotation above. #1078: bundles take their own days of the
+    # calendar (``bundle_ordinal_on_day``, keyed by the bundle's registry number, so approving or
+    # withdrawing another bundle never moves it) and every other day keeps the rotation above
+    # unchanged, so a whole card still never comes back within 90 days (365 for plans without
+    # rotation). Serving
+    # only bundles brought a card back after (bundles x days between appearances): 18 days.
+    # A reader who chose the Relationships lens keeps the actions written for the other person.
+    bundles = approved_bundle_ordinals(issue.key)
+    if arena is SemanticArena.RELATIONSHIPS and issue.relationship_advice:
+        bundles = {}
+    ordinal = (
+        None
+        if not bundles
+        else bundle_ordinal_on_day(
+            LEGACY_BUNDLE_SEED,
+            issue.key,
+            daily_editorial_value(plan.editorial_seed),
+            LEGACY_BUNDLE_WINDOW_DAYS,
+        )
+        if variety is None
+        else bundle_ordinal_on_day(variety.seed, issue.key, variety.day_index, BUNDLE_WINDOW_DAYS)
+    )
+    if ordinal is not None and ordinal in bundles:
+        headline, scene, action = bundles[ordinal]
+        scene_key = f"psychology:{issue.key}:bundle-{ordinal:02d}"
+        action_key = f"psychology:{issue.key}:bundle-{ordinal:02d}"
     else:
         action = actions[advice_slot]
     scene_arena = (
@@ -1470,7 +1536,26 @@ def apply_daily_psychology(
     # Limits (example scene, date-only reading) live in the evidence and the one
     # page disclaimer, never inside the main text.
     core_meaning = f"{personal_meaning} {issue.meaning}"
-    takeaway = issue.takeaway
+    # US-21 AC03 (extension): the takeaway takes turns per appearance, like headline and scene,
+    # so a date-only reader does not read the same explanation every third day.
+    takeaway = (
+        issue.takeaway
+        if variety is None
+        else served_takeaway(
+            variety.seed,
+            issue.key,
+            issue.takeaway,
+            variety.day_index if occurrence is None else occurrence,
+        )
+    )
+    # A takeaway from the registry carries its Roast sentence with it (stored with the card, so
+    # a replay never reads today's registry); "" says the Roast sentence was not approved yet.
+    takeaway_roast = (
+        None
+        if takeaway == issue.takeaway
+        else roast_takeaway(issue.key, issue.takeaway, takeaway) or ""
+    )
+    takeaway_direct = None if takeaway == issue.takeaway else takeaway
     allowed_refs = {
         factor.id
         for factor in plan.factors
@@ -1521,6 +1606,8 @@ def apply_daily_psychology(
         mechanism_key=f"psychology:{issue.key}",
         scene_key=scene_key,
         action_key=action_key,
+        takeaway_roast=takeaway_roast,
+        takeaway_direct=takeaway_direct,
         daily_meaning=DailyMeaningBrief(
             core_meaning=core_meaning,
             reader_takeaway=takeaway,

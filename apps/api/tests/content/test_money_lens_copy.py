@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -81,16 +82,59 @@ def test_ids_cover_the_four_stories_and_nothing_else() -> None:
         money_copy_id("family_remittance", "amount")
 
 
-def test_batch_is_pending_and_unserved_before_approval() -> None:
-    """Replace this pre-approval check only in the PR carrying the review receipt."""
+def _pending(entry: CopyEntry) -> CopyEntry:
+    return replace(entry, status="pending", approver=None, date=None, digest=None)
+
+
+def _all_pending_registry() -> dict[str, CopyEntry]:
     entries = load_registry()
     for key in IDS:
-        entry = entries[key]
-        assert entry.category == "reading", key
-        assert entry.status == "pending" and not entry.servable, key
-        assert entry.approver is entry.date is entry.digest is None, key
-        assert copy_approval.approved_copy(key) is None, key
+        entries[key] = _pending(entries[key])
+    return entries
+
+
+def test_batch_is_unserved_until_a_whole_set_is_approved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Codex approves sentence by sentence (14.12); a story serves only when all four are.
+
+    The money API (#711) is flag OFF and nothing under ``app`` calls ``money_copy`` yet, so an
+    approved sentence still reaches nobody. Negative control: with the lens sentences pending,
+    nothing is served, even for the sentences the real registry has approved.
+    """
+    entries = load_registry()
+    for key in IDS:
+        assert entries[key].category == "reading", key
+    for situation in MONEY_SITUATIONS:
+        parts = [entries[money_copy_id(situation, part)] for part in MONEY_COPY_PARTS]
+        if not all(part.servable for part in parts):
+            assert money_copy(situation) is None, situation
+    pending = _all_pending_registry()
+    for key in IDS:
+        assert pending[key].status == "pending" and not pending[key].servable, key
+        assert pending[key].approver is pending[key].date is pending[key].digest is None, key
+    monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: pending)
     assert all(money_copy(situation) is None for situation in MONEY_SITUATIONS)
+    assert all(copy_approval.approved_copy(key) is None for key in IDS)
+
+
+# The only runtime file allowed to name the copy module or ``money_copy(`` (#711). It reaches the
+# user solely through ``authorize``, behind four gates: flag, keys, live consent generation (#935)
+# and the whole approved set. Behaviour tests holding those gates shut: test_money_lens_api.py
+# (flag off even with approved copy, missing or withdrawn consent, any one of the four parts
+# pending) and test_money_consent_wiring.py. A new caller anywhere else must turn this test red;
+# add it here only after review.
+_MONEY_COPY_CALLERS = ["domains/readings/money_lens.py"]
+
+
+def test_only_the_reviewed_caller_names_the_money_copy() -> None:
+    """Exact allowlist: any other runtime file naming the money copy is a new, unreviewed path."""
+    app_dir = Path(copy_approval.__file__).resolve().parents[2]
+    callers = sorted(
+        path.relative_to(app_dir).as_posix()
+        for path in app_dir.rglob("*.py")
+        if path.name != "money_lens_copy.py"
+        and ("money_lens_copy" in path.read_text() or "money_copy(" in path.read_text())
+    )
+    assert callers == _MONEY_COPY_CALLERS
 
 
 @pytest.mark.parametrize("key", IDS)
@@ -171,7 +215,7 @@ def test_one_whole_set_unlocks_without_the_others(
 
 @pytest.mark.parametrize("missing", MONEY_COPY_PARTS)
 def test_partial_approval_serves_nothing(missing: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    entries = load_registry()
+    entries = _all_pending_registry()
     situation = "family_remittance"
     for part in MONEY_COPY_PARTS:
         if part != missing:

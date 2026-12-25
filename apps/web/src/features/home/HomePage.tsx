@@ -18,6 +18,7 @@ import {
   getBirthSupplement,
   getContextualReading,
   getDailyNote,
+  getMonthStatus,
   getResonanceStatus,
   isGuestSessionUnavailable,
   isReadingContentRejected,
@@ -27,7 +28,10 @@ import {
   type ResonanceChoice,
   type SignalContext,
 } from "../../shared/api/client";
-import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, resetDailyActionChoice, useDailyActionView, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { MONTH_STATUS_KEY } from "../month/monthQueries";
+import { monthCopy } from "../month/monthCopy";
+import { isMondayInVietnam, monthReminderOn } from "../month/monthReminder";
+import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, quietKind, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { currentSessionEpoch, sessionGeneration } from "../../shared/session/sessionIdentity";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
@@ -42,7 +46,9 @@ import {
   type MoodIntent,
 } from "../../shared/storage/pendingMood";
 import { birthCompletionPrompt } from "../../shared/astro/birthReadiness";
-import { dailyContextPath, dailyContextQueryKey } from "../../shared/astro/dailyContext";
+import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey } from "../../shared/astro/dailyContext";
+import { beginLaLineMemoryWrite, type LaLineWriteOwner } from "../../shared/storage/laLineMemory";
 import {
   dismissReadingUpdate,
   isReadingUpdateDismissed,
@@ -54,7 +60,7 @@ import { useOnboardingMotion } from "../../shared/ui/onboardingMotion";
 import { AppNav } from "../../shared/ui/AppNav";
 import { AppSheet } from "../../shared/ui/AppSheet";
 import { BrandMark } from "../../shared/ui/BrandMark";
-import { AloneToggle, ExperimentControls, FOLDED_ACTION_LABEL, ReadOnlyToggle, SHOW_ORIGINAL_ACTION } from "../../shared/ui/ReadingContent";
+import { AloneToggle, ExperimentControls, ExperimentError, FOLDED_ACTION_LABEL, HeldExperiment, QUIET_DAY_LINE, ReadOnlyToggle, SHOW_ORIGINAL_ACTION } from "../../shared/ui/ReadingContent";
 import { ReadingUpdateGift } from "../../shared/ui/ReadingUpdateGift";
 import { WHY_TODAY_ID } from "../../shared/ui/readingLabels";
 import { ResonanceFeedback } from "../../shared/ui/ResonanceFeedback";
@@ -65,9 +71,23 @@ import { useVibe } from "../../shared/vibe/useVibe";
 import { tapFeedback } from "../../shared/ui/la/haptics";
 import { NightSky } from "../../shared/ui/NightSky";
 import { homeCompanionLine, type HomeCompanionState } from "./companionLine";
+import { useRememberLaLine, type LaLineShown } from "./useRememberLaLine";
 import { NightNudgeNotice, WeekRecapNotice } from "./HomeRituals";
 import { useNightNudge, useWeekRecap } from "./homeRitualState";
+import { RadarWeeklyCard } from "../radar/RadarWeeklyCard";
 import "./home-vitality.css";
+import "./compact/home-compact.css";
+import { HOME_COMPACT_COPY } from "./compact/copy";
+import { homeCompactOn } from "./compact/flag";
+import { HomeAnglesSlot, HomePackSlot } from "./homeSlots";
+import { LENS_CARD_ANGLES } from "./lensCards/lensCardAngles";
+import { lensBridge } from "./lensCards/lensBridge";
+import { lensCardsOffered } from "./lensCards/offered";
+import { MoneyLensPanel } from "./money/MoneyLensPanel";
+import { useMoneyLens } from "./money/useMoneyLens";
+import { SITUATION_CHIP_ON } from "./situation/flag";
+import { SituationChip } from "./situation/SituationChip";
+import { dayNumberOf, variantFor, withSituationVariant, type Situation } from "./situation/situations";
 
 const RITUAL_KEY = "la-lanh-daily-ritual-v1";
 const UNLOCK_SNOOZE_KEY = "la-lanh-birth-supplement-snooze-until";
@@ -98,15 +118,27 @@ const moods: readonly { value: MoodValue; emoji: string; hint: string }[] = [
 const MOOD_QUESTION = "Hôm nay bạn thấy sao?";
 const isMoodValue = (value: unknown): value is MoodValue => moods.some((item) => item.value === value);
 
+/** A stored money reading: bound to the session, the chart data and the Daily note it was asked for. */
+type MoneyStored = { note: DailyNote; revision: number; generation: number; epoch: string | null; noteId: string };
+
 export function HomePage() {
   const queryClient = useQueryClient();
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
   const { vibe } = useVibe();
   const direct = vibe === "direct";
+  // W1 (#626): who may remember Lá's line, captured when each request starts and kept with the
+  // reading it brought (by revision id), so an erase or a new session in between drops the write.
+  // Never one shared owner: a request that starts after an erase must not lend its owner to an
+  // answer asked for before it. A reading already here when the screen opens uses the owner of then.
+  const [laLineOwnerAtStart] = useState(beginLaLineMemoryWrite);
+  const laLineOwners = useRef(new Map<string, LaLineWriteOwner | null>());
   const noteQuery = useQuery({
     queryKey: dailyContextQueryKey("auto", vibe),
     queryFn: async ({ signal }) => {
+      const laLineOwner = beginLaLineMemoryWrite();
       const freshNote = direct ? await getDailyNote(signal) : await getDailyNote(signal, vibe);
+      const freshRevision = freshNote.reading_projection?.active.revision_id;
+      if (freshRevision) laLineOwners.current.set(freshRevision, laLineOwner);
       // The offline cache keeps the direct wording only.
       if (direct) writeCachedDailyNote(freshNote);
       return freshNote;
@@ -115,17 +147,50 @@ export function HomePage() {
     initialDataUpdatedAt: direct && cachedAtStart ? 0 : undefined,
   });
   const baseNote = noteQuery.data;
-  const [contextualNote, setContextualNote] = useState<{ note: DailyNote; revision: number }>();
-  const [contextChoice, setContextChoice] = useState<{ value: SignalContext; revision: number }>({ value: "auto", revision: chartDataRevision(queryClient) });
+  // Which note the Home is showing: the angle and its answer belong to this note only (US-30 AC-LC-08).
+  const noteIdentity = baseNote ? `${baseNote.id}:${baseNote.note_date}` : null;
+  const noteIdentityNow = useRef(noteIdentity);
+  noteIdentityNow.current = noteIdentity;
+  const [contextualNote, setContextualNote] = useState<{ note: DailyNote; revision: number; noteIdentity: string | null }>();
+  // An angle, from a card (US-30) or from "Đổi góc đọc", stays in memory: never in a link, never in
+  // the query cache (US-03 AC23, AC-LC-07, #1367). The note page and the card page get it through
+  // `dailyAngleHandoff`.
+  const [contextChoice, setContextChoice] = useState<{ value: SignalContext; revision: number; noteIdentity: string | null }>({ value: "auto", revision: chartDataRevision(queryClient), noteIdentity: null });
   const currentRevision = chartDataRevision(queryClient);
-  const context = contextChoice.revision === currentRevision ? contextChoice.value : "auto";
+  const choiceHolds = contextChoice.revision === currentRevision && contextChoice.noteIdentity === noteIdentity;
+  const context = choiceHolds ? contextChoice.value : "auto";
   const [contextSheetOpen, setContextSheetOpen] = useState(false);
+  // #712: the money note lives only here, in memory. Never in the query cache, a store or a link;
+  // it is dropped when the chart data or the session changes, and when any other angle is chosen.
+  const [moneyNote, setMoneyNote] = useState<MoneyStored>();
+  // Bumped when the server says the consent is gone: an answer asked for before that is dropped.
+  const moneyWithdrawals = useRef(0);
+  const moneyShown = moneyNote !== undefined
+    && baseNote !== undefined
+    && moneyNote.noteId === baseNote.id
+    && moneyNote.revision === currentRevision
+    && moneyNote.generation === sessionGeneration()
+    && moneyNote.epoch === currentSessionEpoch();
+  useEffect(() => {
+    if (moneyNote && !moneyShown) setMoneyNote(undefined);
+  }, [moneyNote, moneyShown]);
   // One pause state for the whole app: a pause set during onboarding carries into Home,
   // and resuming here resumes the app shell's decoration too.
   const motion = useOnboardingMotion();
   const motionPaused = motion.paused;
-  const note = contextualNote?.revision === currentRevision ? contextualNote.note : baseNote;
+  const note = moneyShown && moneyNote
+    ? moneyNote.note
+    : contextualNote?.revision === currentRevision && contextualNote.noteIdentity === noteIdentity ? contextualNote.note : baseNote;
+  // The note page and the card page read the angle on screen from here, not from the address (#1367).
+  const heldContext = !moneyShown && context !== "auto" && note && noteIdentity ? context : null;
+  useEffect(() => {
+    if (heldContext && note && noteIdentity) dailyAngleHandoff.hold(queryClient, { context: heldContext, note, noteIdentity, vibe });
+    else dailyAngleHandoff.clear();
+  }, [heldContext, note, noteIdentity, queryClient, vibe]);
   const activeReading = note?.reading_projection?.active;
+  // US-21 AC15: the chip choice lives on this device; the words for it come in the reading itself.
+  const [situation, setSituation] = useState<Situation | null>(null);
+  const shownReading = activeReading && SITUATION_CHIP_ON ? withSituationVariant(activeReading, situation) : activeReading;
   const availableUpdate = note?.reading_projection?.available_update;
   const moodQuery = useQuery({
     queryKey: dailyMoodKey(note?.id),
@@ -149,32 +214,32 @@ export function HomePage() {
   //   save) goes through one ordering rule, `newerMoodRow`: it is applied only if it is not older,
   //   by the server's own time, than the row already applied. Answers arriving out of order (a
   //   slow save from before Home was reopened, a slow read) therefore cannot put an older mood back.
-  // - the unsaved pick: a mood picked here whose save is pending or failed, with its note id.
-  // The control shows the unsaved pick while there is one, otherwise the saved mood. A Home left
-  // open past midnight gets the next day's note; both are keyed by note, so yesterday's mood does
-  // not follow it (US-04 AC12).
-  const [unsavedPick, setUnsavedPick] = useState<{ noteId: string; value: MoodValue } | null>(null);
+  // - the waiting pick: a mood picked for this note whose save is pending or failed. It is shared
+  //   in memory with the note page and outlives this screen (#674, `PendingMoodPick`).
+  // The control and the suggested action both show the waiting pick while there is one, otherwise
+  // the saved mood, so picking "Đuối" shows the lighter action at once, also with no connection.
+  // A Home left open past midnight gets the next day's note; both are keyed by note, so
+  // yesterday's mood does not follow it (US-04 AC12).
+  const waitingPick = usePendingMoodPick(note?.id);
   const savedMood = moodQuery.data?.mood ?? null;
-  const unsavedMood = unsavedPick && unsavedPick.noteId === note?.id ? unsavedPick.value : null;
-  const mood = unsavedMood ?? savedMood;
-  // The lighter action follows the saved mood only (#627): never while a pick for this note is
-  // unsaved, whatever the saved mood is at that moment.
-  const actionView = useDailyActionView(note?.id, activeReading, unsavedMood ? null : savedMood);
+  const mood = waitingPick?.mood ?? savedMood;
+  const actionView = useDailyActionView(note?.id, activeReading, mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with the note page, in memory only.
-  const readOnlyToday = useReadOnlyToday(note?.id);
+  const readOnlyToday = useReadOnlyToday(note?.id, quietKind(activeReading?.quiet_day, mood, Boolean(activeReading?.lighter_action)));
   const moonLabel = useMemo(() => moonPhase().label, []);
   const ritual = useDailyRitual(note?.note_date);
   const [moodSheetOpen, setMoodSheetOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   // The kept action is the same server state the note page uses (US-03 AC33). It is read only
   // when today's reading offers an action that can be kept.
-  const shownExperiment = (actionView.aloneShown
+  // A money note never offers to keep an action (US-03 §25, AC-MONEY-02).
+  const shownExperiment = moneyShown ? null : (actionView.aloneShown
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
       ? actionView.alternative?.experiment
-      : activeReading?.experiment) ?? null;
+      : shownReading?.experiment) ?? null;
   const dailyExperiment = useDailyExperiment({
-    enabled: Boolean(note?.id && offersKeepableAction(activeReading)),
+    enabled: Boolean(note?.id && !moneyShown && offersKeepableAction(activeReading)),
     onChosen: () => setMessage("Đã giữ một việc nhỏ để thử hôm nay. Bạn có thể dừng bất cứ lúc nào."),
     onUndone: () => setMessage("Đã bỏ giữ việc nhỏ. Không có streak hay đánh dấu hoàn thành nào được tạo."),
     onReflected: () => setMessage("Đã lưu phần nhìn lại riêng cho thử nghiệm này."),
@@ -184,10 +249,17 @@ export function HomePage() {
   const [, refreshUnlock] = useState(0);
   const [recapDismissed, setRecapDismissed] = useState(false);
   const [lineDismissed, setLineDismissed] = useState(false);
+  // W1 (#626): the card's own line, to remember once the bubble shows it. With a mood picked Lá
+  // answers the mood instead, so that card's line was not said.
+  const shownLaLineOwner = activeReading ? laLineOwners.current.get(activeReading.revision_id) : undefined;
+  const laLine = !moneyShown && !mood && !moodQuery.isPending && note && activeReading?.la_line && activeReading.sections.companion?.trim()
+    ? { ...activeReading.la_line, day: note.note_date, appearance: activeReading.revision_id, owner: shownLaLineOwner === undefined ? laLineOwnerAtStart : shownLaLineOwner }
+    : null;
   const nightNudge = useNightNudge();
   const recapCount = useWeekRecap();
   const showGift = Boolean(
     context === "auto"
+    && !moneyShown
     && note?.reading_projection
     && availableUpdate
     && !isReadingUpdateDismissed(note.reading_projection.scope_key, availableUpdate.revision_id)
@@ -197,29 +269,32 @@ export function HomePage() {
   const showUnlock = Boolean(completionPrompt) && snoozedUntil <= Date.now();
 
   const contextMutation = useMutation({
-    onMutate: () => ({ revision: chartDataRevision(queryClient) }),
+    onMutate: () => ({ revision: chartDataRevision(queryClient), noteIdentity: noteIdentityNow.current }),
     mutationFn: async (nextContext: SignalContext) => {
       if (nextContext === "auto") {
         if (!baseNote) throw new Error("Missing daily note");
         return baseNote;
       }
-      const cached = queryClient.getQueryData<DailyNote>(dailyContextQueryKey(nextContext, vibe));
-      if (cached) return cached;
+      // The angle is not read from, nor written to, the query cache (#1367).
       if (!baseNote) throw new Error("Missing daily note");
+      const laLineOwner = beginLaLineMemoryWrite();
       const projection = direct
         ? await getContextualReading(nextContext)
         : await getContextualReading(nextContext, undefined, vibe);
+      laLineOwners.current.set(projection.active.revision_id, laLineOwner);
       return { ...baseNote, reading_projection: projection };
     },
     onSuccess: (nextNote, nextContext, requestContext) => {
       if (requestContext.revision !== chartDataRevision(queryClient)) return;
+      // The note changed while this was on its way: the answer belongs to the old note.
+      if (requestContext.noteIdentity !== noteIdentityNow.current) return;
       if (nextContext !== "auto") {
-        queryClient.setQueryData(dailyContextQueryKey(nextContext, vibe), nextNote);
-        setContextualNote({ note: nextNote, revision: requestContext.revision });
+        setContextualNote({ note: nextNote, revision: requestContext.revision, noteIdentity: requestContext.noteIdentity });
       } else {
         setContextualNote(undefined);
       }
-      setContextChoice({ value: nextContext, revision: requestContext.revision });
+      setContextChoice({ value: nextContext, revision: requestContext.revision, noteIdentity: requestContext.noteIdentity });
+      setMoneyNote(undefined);
       setContextSheetOpen(false);
       setResonance(null);
       setMessage(nextContext === "auto" ? "Đã trở về góc tự động." : "Đã đổi góc nhìn cho note này.");
@@ -234,9 +309,63 @@ export function HomePage() {
   });
 
   const handleContextSelect = (nextContext: SignalContext) => {
-    if (nextContext === context) return;
+    // On a money note the angle underneath is still "auto": choosing it must leave the money note.
+    if (nextContext === context && !moneyShown) return;
     contextMutation.mutate(nextContext);
   };
+
+  // A new note (another id or date) while this screen stays mounted: the old angle, a pending ask
+  // and an old error go (US-30 AC-LC-08).
+  const resetContextRequest = contextMutation.reset;
+  useEffect(() => { resetContextRequest(); }, [noteIdentity, resetContextRequest]);
+
+  // US-30: the three cards in the angles slot read this state and ask through this handler. In memory
+  // only; forgotten when this screen goes (another chart, session or note mounts a fresh one).
+  const lensRequest = useRef(handleContextSelect);
+  lensRequest.current = handleContextSelect;
+  useEffect(() => {
+    lensBridge.setHandler((lens) => lensRequest.current(lens));
+    return () => lensBridge.reset();
+  }, []);
+  useEffect(() => {
+    lensBridge.publish({
+      selected: moneyShown ? "auto" : context,
+      pending: contextMutation.isPending ? contextMutation.variables : null,
+      failed: contextMutation.isError,
+      ready: Boolean(baseNote),
+    });
+  }, [baseNote, context, contextMutation.isError, contextMutation.isPending, contextMutation.variables, moneyShown]);
+
+  // #712: absent unless the flag, the approved copy and the server all agree (useMoneyLens).
+  const money = useMoneyLens({
+    sheetOpen: contextSheetOpen,
+    stamp: () => ({
+      revision: chartDataRevision(queryClient),
+      generation: sessionGeneration(),
+      epoch: currentSessionEpoch(),
+      noteId: baseNote?.id ?? null,
+      withdrawals: moneyWithdrawals.current,
+    }),
+    onWithdrawn: () => {
+      moneyWithdrawals.current += 1;
+      setMoneyNote(undefined);
+    },
+    onReading: (projection, asked) => {
+      // A reading for another session or another chart must never reach this screen.
+      if (
+        asked.revision !== chartDataRevision(queryClient)
+        || asked.generation !== sessionGeneration()
+        || asked.epoch !== currentSessionEpoch()
+        || asked.withdrawals !== moneyWithdrawals.current
+        || !baseNote
+        || asked.noteId !== baseNote.id
+      ) return;
+      setMoneyNote({ note: { ...baseNote, reading_projection: projection }, ...asked, noteId: baseNote.id });
+      setContextSheetOpen(false);
+      setResonance(null);
+      setMessage("Đã đổi góc nhìn cho note này.");
+    },
+  });
 
   const resonanceMutation = useMutation({
     mutationFn: (choice: ResonanceChoice) => {
@@ -272,7 +401,14 @@ export function HomePage() {
     onMutate: ({ mood: value, intent }) => {
       const previous = mood;
       // An older replay never takes the screen back from a newer pick (Codex #449).
-      const newest = intent.savedAt >= latestMoodAt.current;
+      // The shared waiting pick holds the same rule across a Home that was closed and reopened.
+      const shown = note && intent.savedAt >= latestMoodAt.current
+        ? showPendingMoodPick(queryClient, note.id, value, intent)
+        : "older";
+      const newest = shown !== "older";
+      // A newly picked mood starts from its own default action, at the moment it is picked. A
+      // pick that is only being sent again keeps the action the reader chose meanwhile (#674).
+      if (note && shown === "new") resetDailyActionChoice(queryClient, note.id);
       if (note) {
         // Offline, this request pauses in memory and onError never runs, so a reload before
         // reconnecting would lose both this choice and the older one retired below (Codex auto-3
@@ -280,7 +416,6 @@ export function HomePage() {
         // in flight, and a success acknowledges it. Online, nothing changes.
         if (!onlineManager.isOnline()) keepPendingMood(note.id, value, intent);
         retireOlderPendingMood(note.id, intent);
-        if (newest) setUnsavedPick({ noteId: note.id, value });
         // A mood read already on its way is older than this pick; drop it.
         void queryClient.cancelQueries({ queryKey: dailyMoodKey(note.id) });
       }
@@ -306,19 +441,24 @@ export function HomePage() {
       // save answered first, or another tab's save was read meanwhile), this answer changes
       // nothing. Then read the mood again: that replaces any read still on its way (which started
       // before this answer and could carry "no mood" from before the save) with a fresh one.
+      const waiting = readPendingMoodPick(queryClient, payload.daily_note_id);
       const accepted = applySavedMood(queryClient, payload);
       void queryClient.invalidateQueries({ queryKey: dailyMoodKey(payload.daily_note_id) });
-      // A rejected (older) answer changed nothing, so it must not undo the reader's own choice of
-      // which action to see either.
-      if (accepted) resetDailyActionChoice(queryClient, payload.daily_note_id);
-      // An older pick answering while a newer one on this screen still waits must not clear that
-      // newer pick or replace its message (Codex #449).
+      // With no pick waiting, the screen follows the saved row, so an accepted answer that changes
+      // it starts from that mood's default action. While a pick waits, the screen keeps showing the
+      // pick and its action was already reset when it was picked. A rejected (older) answer changed
+      // nothing, so it must not undo the reader's own choice of which action to see either.
+      if (accepted && !waiting) resetDailyActionChoice(queryClient, payload.daily_note_id);
+      // Answered: this pick (and any older one) stops waiting and the saved mood shows. If the
+      // answer was rejected because a newer row is already applied (another tab saved meanwhile),
+      // that newer saved mood shows. A later pick on this device keeps waiting (Codex #449).
+      settlePendingMoodPick(queryClient, payload.daily_note_id, intent);
+      // An older pick answering late must not replace the message of a newer one.
       if (intent.savedAt < latestMoodAt.current) return;
-      // Saved: the pick for that note is no longer unsaved; the control reads the saved mood.
-      setUnsavedPick((current) => (current?.noteId === payload.daily_note_id ? null : current));
       setMessage(laMoodReaction(payload.mood, vibe));
     },
     onError: (_error, { mood: value, intent }, context) => {
+      // The pick keeps waiting and stays on screen, with its action; it is sent again later.
       if (context?.noteId) keepPendingMood(context.noteId, value, intent);
       if (intent.savedAt < latestMoodAt.current) return;
       setMessage("Đã giữ cảm xúc trên máy. Lá Lành sẽ đồng bộ khi có mạng.");
@@ -358,6 +498,7 @@ export function HomePage() {
     return (
       <main className="app-page home-page signal-note-home" data-home-motion="running">
         <HomeHeader />
+        {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
         <HomeValueHero moon={moonLabel} />
         <section className="home-daily-signal__paper home-note-state" role={noteQuery.isError || missingSession ? "alert" : undefined}>
           <NightSky dim moon nebula={false} stars={3} />
@@ -393,14 +534,27 @@ export function HomePage() {
       if (open) contextMutation.reset();
       setContextSheetOpen(open);
     }}
-    onSelect={handleContextSelect}
+    extra={money.available || moneyShown ? {
+      label: money.copy.lensName.text,
+      detail: money.copy.lensDetail.text,
+      showPanel: money.available && money.view !== "list",
+      panel: <MoneyLensPanel money={money} />,
+      selected: moneyShown,
+      // While the server has not (or no longer) confirmed the lens, a shown money note keeps its
+      // label but its button is not usable.
+      busy: money.busy,
+      disabled: contextMutation.isPending || !money.available,
+      onOpen: money.open,
+    } : null}
+    onSelect={(value) => handleContextSelect(value)}
     open={contextSheetOpen}
     pending={pendingContext}
     selected={context}
   />;
-  const quickActions = (
+  // A money note has no share, feedback or keep controls (US-03 §25): its text never leaves the screen.
+  const quickActions = moneyShown ? null : (
     <ResonanceFeedback
-      sharePath={dailyContextPath("/card", context)}
+      sharePath="/card"
       consented={resonanceQuery.data?.consented ?? false}
       onSubmit={(choice) => resonanceMutation.mutate(choice)}
       pending={resonanceMutation.isPending}
@@ -408,20 +562,161 @@ export function HomePage() {
     />
   );
 
+  const compact = homeCompactOn();
+  const readingGift = showGift && availableUpdate && note.reading_projection ? (
+    <ReadingUpdateGift
+      activeMode={activeReading?.mode}
+      onActivate={() => {
+        if (!note.reading_projection || !availableUpdate) return;
+        activationMutation.mutate({
+          scopeKey: note.reading_projection.scope_key,
+          revisionId: availableUpdate.revision_id,
+        });
+      }}
+      onDismiss={() => {
+        dismissReadingUpdate(note.reading_projection!.scope_key, availableUpdate.revision_id);
+        refreshGift((value) => value + 1);
+      }}
+      pending={activationMutation.isPending}
+      update={availableUpdate}
+    />
+  ) : null;
+
+  const motionControl = (
+    <button
+      aria-label={motionPaused ? "Bật chuyển động" : "Tạm dừng chuyển động"}
+      className="home-motion-toggle"
+      onClick={motion.toggle}
+      title={motionPaused ? "Bật chuyển động" : "Tạm dừng chuyển động"}
+      type="button"
+    >
+      {motionPaused ? <Play aria-hidden="true" size={19} /> : <Pause aria-hidden="true" size={19} />}
+    </button>
+  );
+
+  // US-30 AC-LC-05: on the "Nghỉ" angle, with the cards on offer, no small task is handed out.
+  const hideRestOffer = !moneyShown && lensCardsOffered() && context === LENS_CARD_ANGLES.rest;
+  // Today's offer can be folded (a quiet day, AC-QUIET-06) or not handed out (the Nghỉ angle); an
+  // action kept earlier stays on screen in both, with its stop button, and so does the error of a
+  // failed stop or load (US-03 AC33, §22).
+  const heldAction = dailyExperiment.experiment || dailyExperiment.errorMessage ? (
+    <>
+      {dailyExperiment.experiment ? (
+        <HeldExperiment
+          busy={dailyExperiment.status === "choosing" || dailyExperiment.status === "undoing" || dailyExperiment.status === "reflecting"}
+          experiment={dailyExperiment.experiment}
+          onUndo={() => {
+            const held = dailyExperiment.experiment;
+            if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
+          }}
+          status={dailyExperiment.status}
+        />
+      ) : null}
+      <ExperimentError error={dailyExperiment.errorMessage} />
+    </>
+  ) : null;
+
+  const noteSection = activeReading ? (
+    <HomeDailySignal
+      activeReading={shownReading ?? activeReading}
+      compact={compact}
+      noteDate={note.note_date}
+      actionView={actionView}
+      hideAction={hideRestOffer}
+      kept={shownExperiment ? (
+        <ExperimentControls
+          currentExperiment={dailyExperiment.experiment}
+          error={dailyExperiment.errorMessage}
+          experiment={shownExperiment}
+          onChoose={() => {
+            if (!note || !activeReading) return;
+            const held = dailyExperiment.experiment;
+            const expectedHeld = held && held.action_key !== shownExperiment.action_key ? held : null;
+            dailyExperiment.choose({
+              daily_note_id: note.id,
+              revision_id: activeReading.revision_id,
+              background_lens: context,
+              action_key: shownExperiment.action_key,
+              consent_version: "action-experiment-v1",
+              expected_experiment_id: expectedHeld?.id ?? null,
+              expected_version: expectedHeld?.version ?? null,
+            });
+          }}
+          onReflect={(outcome) => {
+            const held = dailyExperiment.experiment;
+            if (held) dailyExperiment.reflect({ experiment_id: held.id, expected_version: held.version, outcome });
+          }}
+          onUndo={() => {
+            const held = dailyExperiment.experiment;
+            if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
+          }}
+          status={dailyExperiment.status}
+        />
+      ) : null}
+      held={(readOnlyToday.readOnly && readOnlyToday.quiet) || hideRestOffer ? heldAction : null}
+      detailPath={moneyShown ? undefined : "/note/today"}
+      decoration={noteDecoration}
+      readOnlyToday={readOnlyToday}
+      toolbar={quickActions}
+    />
+  ) : (
+    <section aria-label="Note hôm nay" className={`home-daily-signal home-daily-signal--legacy${compact ? " home-daily-signal--compact" : ""}`}>
+      <article className="home-daily-signal__paper">
+        <NightSky glow orbits planet />
+        {noteDecoration}
+        <div className="home-daily-signal__copy">
+          {compact ? <CompactNoteDate date={note.note_date} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
+          <h2>{note.title}</h2>
+          <p className="home-daily-signal__body">{note.body}</p>
+        </div>
+        <div className="home-daily-signal__glass uv-glass">
+          <footer className="home-note-footer"><Link to="/note/today">Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{quickActions}</footer>
+        </div>
+      </article>
+    </section>
+  );
+
+
+  // US-27: with the flag on, Trang chủ is at most three blocks: Lá (line, Nghỉ, mood), the pack slot,
+  // and the note with the angles slot. Everything else moves to the bottom bar (see AppNav).
+  if (compact) {
+    return (
+      <main className="app-page home-page signal-note-home home-compact" data-home-motion={motionPaused ? "paused" : "running"} data-ritual={ritual ? "today" : undefined}>
+        <HomeHeader motionControl={motionControl} />
+        {noteQuery.isError ? (
+          <p className="cache-status" role="status">
+            {missingSession
+              ? <>Đang xem bản đã mở gần nhất trên máy · <Link to="/welcome">Mở lại Trạm để cập nhật Note và Bản đồ</Link></>
+              : "Đang xem đúng bản đã mở gần nhất trên máy"}
+          </p>
+        ) : null}
+        <section aria-label="Lá" data-home-block="lead">
+          <HomeCompanion laLine={laLine} line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
+            {readingGift}
+          </HomeCompanion>
+          <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link>
+          <section aria-labelledby="home-mood-title" className="home-mood-check">
+            <h2 id="home-mood-title">{MOOD_QUESTION}</h2>
+            <MoodPicker mood={mood} onOpenChange={setMoodSheetOpen} onSelect={(value) => { tapFeedback(); moodMutation.mutate({ mood: value, intent: captureMoodIntent() }); }} open={moodSheetOpen} pending={moodMutation.isPending} />
+          </section>
+        </section>
+        <HomePackSlot noteDate={note.note_date} />
+        <section data-home-block="note">
+          {noteSection}
+          <HomeAnglesSlot noteDate={note.note_date} />
+          <HomeMonthLink />
+        </section>
+        <p className="sr-only" aria-live="polite" role="status">{message}</p>
+        {message ? <p className="home-status" aria-hidden="true">{message}</p> : null}
+        <AppNav />
+      </main>
+    );
+  }
+
   return (
     <main className="app-page home-page signal-note-home" data-home-motion={motionPaused ? "paused" : "running"} data-ritual={ritual ? "today" : undefined}>
-      <HomeHeader motionControl={
-        <button
-          aria-label={motionPaused ? "Bật chuyển động" : "Tạm dừng chuyển động"}
-          className="home-motion-toggle"
-          onClick={motion.toggle}
-          title={motionPaused ? "Bật chuyển động" : "Tạm dừng chuyển động"}
-          type="button"
-        >
-          {motionPaused ? <Play aria-hidden="true" size={19} /> : <Pause aria-hidden="true" size={19} />}
-        </button>
-      } />
-      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={activeReading?.sections.transit ? `${dailyContextPath("/note/today", context)}#${WHY_TODAY_ID}` : undefined} />
+      <HomeHeader motionControl={motionControl} />
+      <HomeValueHero date={note.note_date} moon={moonLabel} whyPath={!moneyShown && activeReading?.sections.transit ? `/note/today#${WHY_TODAY_ID}` : undefined} />
 
       {noteQuery.isError ? (
         <p className="cache-status" role="status">
@@ -431,61 +726,15 @@ export function HomePage() {
         </p>
       ) : null}
 
-      {activeReading ? (
-        <HomeDailySignal
-          activeReading={activeReading}
-          actionView={actionView}
-          kept={shownExperiment ? (
-            <ExperimentControls
-              currentExperiment={dailyExperiment.experiment}
-              error={dailyExperiment.errorMessage}
-              experiment={shownExperiment}
-              onChoose={() => {
-                if (!note || !activeReading) return;
-                const held = dailyExperiment.experiment;
-                const expectedHeld = held && held.action_key !== shownExperiment.action_key ? held : null;
-                dailyExperiment.choose({
-                  daily_note_id: note.id,
-                  revision_id: activeReading.revision_id,
-                  background_lens: context,
-                  action_key: shownExperiment.action_key,
-                  consent_version: "action-experiment-v1",
-                  expected_experiment_id: expectedHeld?.id ?? null,
-                  expected_version: expectedHeld?.version ?? null,
-                });
-              }}
-              onReflect={(outcome) => {
-                const held = dailyExperiment.experiment;
-                if (held) dailyExperiment.reflect({ experiment_id: held.id, expected_version: held.version, outcome });
-              }}
-              onUndo={() => {
-                const held = dailyExperiment.experiment;
-                if (held) dailyExperiment.undo({ experiment_id: held.id, expected_version: held.version });
-              }}
-              status={dailyExperiment.status}
-            />
-          ) : null}
-          detailPath={dailyContextPath("/note/today", context)}
-          decoration={noteDecoration}
-          readOnlyToday={readOnlyToday}
-          toolbar={quickActions}
-        />
-      ) : (
-        <section aria-label="Note hôm nay" className="home-daily-signal home-daily-signal--legacy">
-          <article className="home-daily-signal__paper">
-            <NightSky glow orbits planet />
-            {noteDecoration}
-            <div className="home-daily-signal__copy">
-              <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>
-              <h2>{note.title}</h2>
-              <p className="home-daily-signal__body">{note.body}</p>
-            </div>
-            <div className="home-daily-signal__glass uv-glass">
-              <footer className="home-note-footer"><Link to={dailyContextPath("/note/today", context)}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{quickActions}</footer>
-            </div>
-          </article>
-        </section>
-      )}
+      {/* US-27: places other lines fill (empty until they do), see homeSlots.tsx. */}
+      <HomePackSlot noteDate={note.note_date} />
+
+      {noteSection}
+
+      <HomeAnglesSlot noteDate={note.note_date} />
+
+      {/* #706: "Mình đang…" stays off until the owner approves its notice and copy (AC2). */}
+      {SITUATION_CHIP_ON ? <SituationChip dayNumber={dayNumberOf(note.note_date)} onChange={setSituation} storyHidden={variantFor(activeReading, situation) !== null} /> : null}
 
       {/* US-04 AC-GWT-01 / US-03 AC21: a secondary check-in after the Note, never before it. */}
       <section aria-labelledby="home-mood-title" className="home-mood-check">
@@ -493,24 +742,9 @@ export function HomePage() {
         <MoodPicker mood={mood} onOpenChange={setMoodSheetOpen} onSelect={(value) => { tapFeedback(); moodMutation.mutate({ mood: value, intent: captureMoodIntent() }); }} open={moodSheetOpen} pending={moodMutation.isPending} />
       </section>
 
-      <HomeCompanion line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
-        {showGift && availableUpdate && note.reading_projection ? (
-          <ReadingUpdateGift
-            activeMode={activeReading?.mode}
-            onActivate={() => {
-              if (!note.reading_projection || !availableUpdate) return;
-              activationMutation.mutate({
-                scopeKey: note.reading_projection.scope_key,
-                revisionId: availableUpdate.revision_id,
-              });
-            }}
-            onDismiss={() => {
-              dismissReadingUpdate(note.reading_projection!.scope_key, availableUpdate.revision_id);
-              refreshGift((value) => value + 1);
-            }}
-            pending={activationMutation.isPending}
-            update={availableUpdate}
-          />
+      <HomeCompanion laLine={laLine} line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
+        {readingGift ? (
+          readingGift
         ) : showUnlock && completionPrompt ? (
           <aside aria-label="Còn lá ẩn chờ bạn mở" className="home-la-notice unlock-note">
             <strong className="home-la-notice__eyebrow">Còn lá ẩn chờ bạn mở</strong>
@@ -533,6 +767,8 @@ export function HomePage() {
           <NightNudgeNotice {...nightNudge} />
         ) : null}
       </HomeCompanion>
+
+      <RadarWeeklyCard />
 
       <HomeExploreRoutes />
 
@@ -646,20 +882,43 @@ function HomeValueHero({ date, moon, whyPath, children }: { date?: string; moon?
   );
 }
 
+/**
+ * US-27 AC-HG06: the compact note shows its own date. The full Trang chủ shows it in the hero, which the
+ * compact one leaves out; without this line a note from the cache (up to 36 hours old, when the refresh
+ * fails) would stand under today's page with no date (US-03 S14O). The "Đang xem đúng bản đã mở gần nhất
+ * trên máy" line above it says why when the refresh failed.
+ */
+function CompactNoteDate({ date }: { date: string }) {
+  return <p className="home-daily-signal__eyebrow"><time dateTime={date}>{formatNoteDate(date)}</time></p>;
+}
+
 function HomeDailySignal({
   activeReading,
   actionView,
+  hideAction,
+  compact = false,
+  noteDate,
   kept,
+  held,
   detailPath,
   decoration,
   readOnlyToday,
   toolbar,
 }: {
   activeReading: NonNullable<DailyNote["reading_projection"]>["active"];
+  /** US-27: title and a short line only; the one-line common line and the rest stay on the full note. */
+  compact?: boolean;
+  /** The date of the note on screen: compact Trang chủ has no hero, so this line is the only place that shows it. */
+  noteDate: string;
   actionView: DailyActionChoice;
+  /** The "Nghỉ" card hands out no task: today's offer is not drawn; only an action kept earlier is (``held``). */
+  hideAction: boolean;
   /** Keep / stop keeping / look back, when the action on screen can be kept. */
   kept: ReactNode;
-  detailPath: string;
+  /** The action kept earlier, shown while a quiet day folds today's offer (US-03 AC-QUIET-06). */
+  held: ReactNode;
+  /** Absent on a money note: the full note page would show a different, plain note. */
+  detailPath: string | undefined;
   decoration: ReactNode;
   /** "Hôm nay chỉ muốn đọc": folds the action box to one line for this note (#700). */
   readOnlyToday: ReadOnlyToday;
@@ -672,27 +931,28 @@ function HomeDailySignal({
   const lighter = actionView.lighterShown ? actionView.alternative : null;
   // The alone action stands in for whichever of the two is on screen (#703).
   const alone = actionView.aloneShown ? actionView.aloneAction : null;
-  const action = alone?.action || lighter?.action || experiment?.action || activeReading.sections.micro_action;
+  const action = hideAction ? null : (alone?.action || lighter?.action || experiment?.action || activeReading.sections.micro_action);
 
   return (
-    <section aria-label="Note hôm nay" className="home-daily-signal">
+    <section aria-label="Note hôm nay" className={compact ? "home-daily-signal home-daily-signal--compact" : "home-daily-signal"}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
         {decoration}
         <div className="home-daily-signal__copy">
-          <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>
+          {compact ? <CompactNoteDate date={noteDate} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{activeReading.sections.hook}</h2>
           {body ? <p className="home-daily-signal__body">{body}</p> : null}
-          {activeReading.common_line ? <p className="home-daily-signal__body">{activeReading.common_line}</p> : null}
+          {activeReading.common_line && !compact ? <p className="home-daily-signal__body">{activeReading.common_line}</p> : null}
         </div>
         <div className="home-daily-signal__glass uv-glass">
-          {action ? (
+          {!compact && (action || (hideAction && held)) ? (
             <aside
-              aria-label={readOnlyToday.readOnly ? FOLDED_ACTION_LABEL : "Việc có thể thử hôm nay"}
+              aria-label={readOnlyToday.readOnly || hideAction ? FOLDED_ACTION_LABEL : "Việc có thể thử hôm nay"}
               className={`home-daily-signal__advice${readOnlyToday.readOnly ? " home-daily-signal__advice--read-only" : ""}`}
             >
               <Sparkle aria-hidden="true" className="home-advice-star" key="star" weight="fill" />
-              {readOnlyToday.readOnly ? null : (
+              {readOnlyToday.quietFolded ? <p className="home-daily-signal__quiet-line">{QUIET_DAY_LINE}</p> : null}
+              {readOnlyToday.readOnly || hideAction ? (held ? <div className="home-daily-signal__kept">{held}</div> : null) : (
                 <Fragment key="action">
                   <span>Thử một việc nhỏ</span>
                   <p>{action}</p>
@@ -712,25 +972,48 @@ function HomeDailySignal({
                 </Fragment>
               )}
               {/* Same key in both states: the button, and the focus on it, survive the press. */}
-              <ReadOnlyToggle
-                className="home-daily-signal__read-only"
-                control={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle }}
-                key="read-only-toggle"
-              />
+              {hideAction ? null : (
+                <ReadOnlyToggle
+                  className="home-daily-signal__read-only"
+                  control={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle, quiet: readOnlyToday.quiet, quietFolded: readOnlyToday.quietFolded }}
+                  key="read-only-toggle"
+                />
+              )}
             </aside>
           ) : null}
-          <footer className="home-note-footer"><Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{toolbar}</footer>
+          <footer className="home-note-footer">{detailPath ? <Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link> : null}{toolbar}</footer>
         </div>
       </article>
     </section>
   );
 }
 
+/** US-27: the month question leaves the explore list but stays one tap from the note when it is open. */
+function HomeMonthLink() {
+  const month = useQuery({ queryKey: MONTH_STATUS_KEY, queryFn: ({ signal }) => getMonthStatus(signal), retry: false });
+  if (month.data?.available !== true) return null;
+  return <Link className="home-month-link" to="/hoi-thang">{HOME_COMPACT_COPY.monthLink}</Link>;
+}
+
 function HomeExploreRoutes() {
+  // US-25: the month entry shows only once every month sentence is approved. Home never shows a
+  // month answer or a date; the weekly line is off unless the person turned it on in Khám phá.
+  const month = useQuery({ queryKey: MONTH_STATUS_KEY, queryFn: ({ signal }) => getMonthStatus(signal), retry: false });
+  const monthOn = month.data?.available === true;
   return (
     <section aria-label="Khám phá thêm" className="home-explore-routes">
       <h2>Muốn hỏi chuyện khác?</h2>
+      {monthOn && monthReminderOn() && isMondayInVietnam() ? (
+        <Link className="home-month-reminder" to="/insights">{monthCopy("month.ui.reminder_home")}</Link>
+      ) : null}
       <div className="home-explore-routes__choices">
+        {monthOn ? (
+          <Link to="/hoi-thang">
+            <img alt="" src="/assets/ultraviolet/moon.webp" />
+            <strong>{monthCopy("month.ui.entry")}</strong>
+            <CaretRight aria-hidden="true" weight="bold" />
+          </Link>
+        ) : null}
         <Link to="/tarot">
           <img alt="" src="/assets/ultraviolet/tarot.webp" />
           <strong>Rút Tarot</strong>
@@ -749,16 +1032,20 @@ function HomeExploreRoutes() {
 /** Lá's row: the sprout and one speech bubble, which is also the single "Lá nhắc" slot. */
 function HomeCompanion({
   children,
+  laLine = null,
   line,
   onDismissLine,
   status = false,
 }: {
   children?: ReactNode;
+  /** Which catalog line `line` is, when it is the card's own (W1, #626). */
+  laLine?: LaLineShown | null;
   line: string | null;
   onDismissLine?: () => void;
   status?: boolean;
 }) {
   const notice = Boolean(children);
+  useRememberLaLine(!notice && line ? laLine : null);
   if (!notice && !line) return null;
   return (
     <div className="home-la-row">
@@ -779,6 +1066,7 @@ function HomeLoading() {
   return (
     <main className="app-page home-page signal-note-home" data-home-motion="running">
       <HomeHeader />
+      {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
       <HomeValueHero moon={moonPhase().label} />
       <section aria-busy="true" aria-label="Đang mở tín hiệu hôm nay" className="home-daily-signal__paper home-note-skeleton">
         <NightSky moon nebula={false} stars={0} />

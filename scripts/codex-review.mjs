@@ -14,6 +14,9 @@ import { applyPolicy, isBlocking, ownerHolds, validateOutput } from './collab-re
 import { answerStillHolds, coveredKinds, sealedAnswers } from './collab-owner-answer.mjs';
 import { isMain } from './is-main.mjs';
 import { auditReserve } from './collab-audit.mjs';
+import { agentsPath, cancelCall, implementerOf, mayApprove, noteCallResult, parseResetAt, reserveCall, waitIndependent } from './collab-agents.mjs';
+import { leaseHolds } from './collab-writer.mjs';
+import { countCodexRun, orderActive, readOvernightOrder, refundCodexRun } from './collab-controller-contract.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const promptPath = join(here, '..', 'docs', 'operations', 'codex-review-prompt.md');
@@ -94,7 +97,7 @@ export function prepareClone(number, head, run = execFileSync, left = () => Infi
   return dir;
 }
 
-const isLimit = text => /usage limit|rate limit|quota|too many requests|\b429\b/i.test(text);
+export const isLimit = text => /usage limit|rate limit|quota|too many requests|\b429\b/i.test(text);
 
 export function runCodex({ dir, prompt, outPath, timeoutMs, run = execFileSync }) {
   // The real run is a process group: the timeout kills Codex and everything it started (05.11.2026).
@@ -105,7 +108,8 @@ export function runCodex({ dir, prompt, outPath, timeoutMs, run = execFileSync }
     { input: prompt, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
   } catch (error) {
     const text = `${error.stdout ?? ''}\n${error.stderr ?? ''}\n${error.message ?? ''}`;
-    return { status: isLimit(text) ? 'limit' : 'error', error: clean(text.trim().split('\n').slice(-5).join(' '), 400) };
+    // #949 r2 (N2): the reset time is read from the whole output before the error is cut short.
+    return { status: isLimit(text) ? 'limit' : 'error', error: clean(text.trim().split('\n').slice(-5).join(' '), 400), untilMs: parseResetAt(text) };
   }
   return { status: 'ok' };
 }
@@ -162,9 +166,12 @@ function readReviewLogs(dir = join(stateDir, 'logs')) {
 // Time kept after Codex for the git check and up to five gh calls (60 s each) that publish the result.
 export const reviewFinalizeReserveMs = 5 * 60000;
 
-function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(), run = execFileSync, now = vnNow(), clock = vnNow, readOut, nowMs = Date.now, onCodexStart = () => {} } = {}) {
+function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(), run = execFileSync, now = vnNow(), clock = vnNow, readOut, nowMs = Date.now, onCodexStart = () => {}, agentsFile = agentsPath(), epoch = null, writer = {} } = {}) {
   // Scheduled runs: every gh and git call ends by cutoffAt (minus 15 s cleanup); direct runs keep fixed caps.
-  const cutoff = cutoffMs(now.date) - 15000;
+  // NIGHT-1 (01.12.2026): a recorded overnight order with the owner's words moves the end to its until.
+  const night = auto ? readOvernightOrder() : null;
+  const byOrder = orderActive(night, nowMs());
+  const cutoff = (byOrder ? Date.parse(night.until) : cutoffMs(now.date)) - 15000;
   const left = auto && Number.isFinite(cutoff) ? () => cutoff - nowMs() : () => Infinity;
   const gh = ghIn.withDeadline?.(left) ?? ghIn;
   const pr = gh.pr(number);
@@ -176,7 +183,14 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   if (!isSha(reviewedBase)) return { status: 'refused', reason: `không đọc được SHA hiện tại của ${integration}` };
   // prTurn holds fork/outside PRs; checked here too so a direct call never reviews one.
   if (!isOwnPr(pr)) return { status: 'refused', reason: 'PR không phải của owner hoặc từ fork' };
-  const turn = prTurn(pr);
+  // #949 r1 (C3): Codex is the approver (R1) and never approves its own work. The implementing
+  // agent comes from the PR itself, so the tick, a manual run and the CLI all hit this check.
+  const author = implementerOf(pr);
+  if (!author) return { status: 'refused', reason: `${waitIndependent}: PR không ghi rõ agent thực hiện (dòng "Agent thực hiện" và tên branch phải khớp)` };
+  if (!mayApprove('codex', author)) return { status: 'refused', reason: `${waitIndependent}: PR do ${author} làm, Codex không duyệt việc của chính mình` };
+  // R2 deadlock (30.11.2026): this command only reads, so it may review a PR that carries
+  // needs-owner; the label and the merge gate stay as they are.
+  const turn = prTurn(pr, { purpose: 'review' });
   if (turn.turn !== 'codex-review') return { status: 'refused', reason: `lượt hiện tại là ${turn.turn}: ${turn.reason}` };
   const dayPath = dayStatePath(now.date);
   const day = readJson(dayPath, { codexRuns: 0, failures: 0 });
@@ -187,8 +201,7 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   if (day.codexRuns >= cap) {
     const words = auto ? '' : overCapWords(overCap);
     if (!words) return { status: 'refused', reason: auto ? `hết ${cap} lượt Codex tự động hôm nay (1 lượt giữ cho soát đêm)` : `hết ${cap} lượt Codex hôm nay (1 lượt giữ cho soát đêm); chạy tay vượt trần cần --over-cap "<lời owner>"` };
-    const cur = readJson(dayPath, day);
-    writeJson(dayPath, { ...cur, overCapLog: [...(cur.overCapLog ?? []), { at: new Date(nowMs()).toISOString(), pr: number, codexRuns: cur.codexRuns ?? 0, quote: words }] });
+    // The owner's words are logged with the count itself (countCodexRun, one locked write).
   }
 
   const trusted = trustedComments(pr.comments);
@@ -233,15 +246,49 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // Scheduled runs start nothing from lastStartAt and stop by cutoffAt; direct runs get 30 minutes.
   const startAt = clock();
   const startMinute = startAt.hour * 60 + startAt.minute;
-  if (auto && (startMinute < planOpensAt || startMinute >= lastStartAt)) return { status: 'refused', reason: `ngoài giờ chạy tự động (sau ${hhmmOf(lastStartAt)})` };
+  if (auto && !byOrder && (startMinute < planOpensAt || startMinute >= lastStartAt)) return { status: 'refused', reason: `ngoài giờ chạy tự động (sau ${hhmmOf(lastStartAt)})` };
   // Codex must end early enough that the verdict, labels and fix-forward issue still fit before
   // the Git/GitHub cutoff (#243); without that room, it does not start.
-  const untilCutoff = Math.min((cutoffAt - startMinute) * 60000, left()) - reviewFinalizeReserveMs;
+  const untilCutoff = (byOrder ? left() : Math.min((cutoffAt - startMinute) * 60000, left())) - reviewFinalizeReserveMs;
   if (auto && untilCutoff < 60000) return { status: 'refused', reason: `không đủ thời gian để đăng kết quả trước ${hhmmOf(cutoffAt)}` };
+  // Three-agent dispatch A (28.11): a Codex limit is kept with its reset time, so the tick does
+  // not call Codex again before it; after the reset one probe call is noted.
+  // #949 r1 (C4): the availability check and the probe note are one step under the agents lock.
+  const slot = reserveCall('codex', { path: agentsFile, nowMs: nowMs() });
+  if (!slot.ok) return { status: slot.status, reason: `${waitIndependent}: ${slot.reason}` };
+  // #949 r5 (count before call): the run is counted through the host writer BEFORE Codex starts,
+  // keyed by its stamp, so a retry never counts it twice. A busy or fenced writer stops here with no
+  // Codex call and gives the reset probe back; nothing writes around the lock or the lease.
+  const runKey = `codex-run:${stamp}`;
+  // #949 r6 (F3): the change reads only the locked state; a missing file starts from the writer's
+  // fallback, so a field another writer removed after the first read is not brought back.
+  // R8-1/STATE-1 (01.12.2026): the cap is checked again inside the same locked write that counts
+  // (collab-controller-contract.mjs), so two runs started at 79 cannot both count to 81.
+  let counted = { status: 'busy' };
+  // R8-ACTUAL-DAY (02.12.2026): the day is read again inside the locked count, not taken from the
+  // start of prep, so a review whose fetch crossed midnight counts (and is capped) on the new day.
+  for (let i = 0; i < 3 && counted.status === 'busy'; i++) counted = countCodexRun({ key: runKey, overCap: overCapWords(overCap), auto, pr: number, dayOf: () => clock().date, nowMs: nowMs(), writer: { waitMs: 20000, ...writer, epoch } });
+  if (!['counted', 'duplicate'].includes(counted.status)) {
+    cancelCall(slot, { path: agentsFile });
+    if (counted.status === 'refused') return { status: 'refused', reason: `hết ${counted.cap} lượt Codex hôm nay (1 lượt giữ cho soát đêm); chưa gọi Codex` };
+    return counted.status === 'fenced'
+      ? { status: 'fenced', reason: 'mất lease điều phối; chưa gọi Codex' }
+      : { status: 'busy', reason: 'chưa ghi được lượt Codex vào trạng thái ngày (khóa đang bận); chưa gọi Codex' };
+  }
   onCodexStart();
   const result = runCodex({ dir, prompt, outPath, timeoutMs: auto ? Math.min(30 * 60000, untilCutoff) : 30 * 60000, run });
-  if (result.status === 'limit') return { status: 'limit', reason: result.error };
-  writeJson(dayPath, { ...readJson(dayPath, day), codexRuns: (readJson(dayPath, day).codexRuns ?? 0) + 1 });
+  if (result.status === 'limit') {
+    noteCallResult('codex', { limited: true, reason: result.error, untilMs: result.untilMs, slot, path: agentsFile, nowMs: nowMs() });
+    // A limit answer was not a run: its count is taken back once, on the day it was counted
+    // (counted.path). A busy or fenced writer keeps one count too many, the safe side of the cap.
+    refundCodexRun({ key: runKey, path: counted.path, nowMs: nowMs(), writer: { waitMs: 20000, ...writer, epoch } });
+    return { status: 'limit', reason: result.error };
+  }
+  // #949 r2 (A1): only a run that finished says Codex is back; an error keeps the probe's backoff.
+  // A failed run stays counted: Codex was called.
+  noteCallResult('codex', { ok: result.status === 'ok', slot, path: agentsFile, nowMs: nowMs() });
+  // A coordinator fenced out of the lease while Codex read posts nothing.
+  if (!leaseHolds(epoch, writer.lease)) return { status: 'fenced', reason: 'mất lease điều phối trong lúc Codex đọc; không đăng verdict' };
   if (result.status !== 'ok') return { status: 'error', reason: result.error };
   // The verdict must describe what Codex actually read.
   if (git(['rev-parse', 'HEAD'], dir, run, left) !== head) throw new Error('Review clone moved while Codex was reading; verdict not posted.');
@@ -272,7 +319,8 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   // stop defers, splits or closes work, never bypasses a blocking finding), and an incomplete review is
   // REQUEST_CHANGES for Claude to split the PR. needs-owner is only for the owner's four kinds, which
   // Codex names in owner_actions (A2): a merge hold adds needs-owner (the merge gate refuses it), a
-  // release hold for pending sensitive copy adds owner-release-check and lets the PR merge.
+  // release hold for sensitive copy (R2: always release, never merge) adds owner-release-check and
+  // lets the PR merge.
   // P1 on #591: the labels go on before the verdict is posted, so a failed label call never leaves a
   // usable APPROVE without its hold; it throws and nothing is posted. A label without a verdict only
   // holds more.
@@ -295,6 +343,8 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
     gh.raw(['pr', 'edit', String(pr.number), '--repo', repo, '--add-label', releaseLabel]);
   }
 
+  // C3 at signing: the identity checked before Codex ran is checked again on the fresh copy.
+  if (implementerOf(after) !== author) return { status: 'refused', reason: `${waitIndependent}: agent thực hiện của PR đổi trong lúc review` };
   const round = trusted.filter(c => c.auto && c.verdict).length + 1;
   // P1-B: the receipt is written before the comment, so every posted verdict has one.
   const receipt = signReceipt({ kind: 'verdict', pr: pr.number, head, base: reviewedBase, result: policy.verdict, p2: policy.fixForward.length });

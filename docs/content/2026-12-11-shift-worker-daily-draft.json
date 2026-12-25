@@ -1,0 +1,204 @@
+{
+  "version": "shift-worker-daily-draft/v1",
+  "issue": "#1118",
+  "status": "pending",
+  "note": "Bản nháp đã review. Headline, scene, action đã vào copy_registry.json ở trạng thái pending (có tag trong normal_action_tags.json); việc nhẹ chưa vào kho vì khe việc nhẹ của mỗi tình huống đã đóng băng và cần catalog mới. Digest là SHA-256 của chữ đã chuẩn hóa NFC.",
+  "bundles": [
+    {
+      "id": "daily.bundle.changed-plan.14",
+      "issue": "changed-plan",
+      "situation": "ca xoay sang ca đêm",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.changed-plan.14.headline",
+        "text": "Khi bạn chuyển sang làm ca đêm.",
+        "digest": "51a32db24b7166d16bc7163e2a926c49287f81d69adb11801272cd8a701213b7"
+      },
+      "scene": {
+        "id": "daily.bundle.changed-plan.14.scene",
+        "text": "Khi bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
+        "digest": "3e5a5a9f8d1677ff491c3613edaafc7fe38baf0c7a5ccc1242149a2a3d3123b7"
+      },
+      "action": {
+        "id": "daily.bundle.changed-plan.14.action",
+        "text": "Ghi giờ ca mới vào lịch, rồi chọn một khoảng thời gian để ngủ trước hoặc sau ca.",
+        "digest": "82e789f1bc70f1bc481d5b89b319d9a8a67acbec92be1be554a7c44233f57842",
+        "shape": "rest"
+      },
+      "light": {
+        "id": "lighter.shift.changed-plan.14",
+        "text": "Ngồi yên ba phút, chưa cần xếp giờ ngủ cho cả tuần.",
+        "digest": "79802e0d5ae98c49f1d88cd7d7557cd5d90b7a848547375a5b10a08a16a06fe9",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.changed-plan.15",
+      "issue": "changed-plan",
+      "situation": "về muộn, hẹn bạn bè",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.changed-plan.15.headline",
+        "text": "Khi quản lý hỏi bạn ở lại thêm một tiếng.",
+        "digest": "a3aff188e57e0dea99388f1f63b398fc7fcc4c6797aca80d28331dcbac9a778f"
+      },
+      "scene": {
+        "id": "daily.bundle.changed-plan.15.scene",
+        "text": "Khi quản lý hỏi bạn ở lại thêm một tiếng, bạn đang tính lại lịch hẹn tối với bạn bè.",
+        "digest": "3f3a66ecb600803ae5d0f0e4e4a72b8c50cb40cd664668d8a22ac49ab15a44f4"
+      },
+      "action": {
+        "id": "daily.bundle.changed-plan.15.action",
+        "text": "Kiểm tra giờ bạn rảnh sau ca, rồi nhắn bạn bè giờ bạn có thể tới.",
+        "digest": "ddc4859264b15acde5d78700976fb4d0e2bc1332c7ddd6f73b7f1697f136039d",
+        "shape": "connection"
+      },
+      "light": {
+        "id": "lighter.shift.changed-plan.15",
+        "text": "Tắt điện thoại năm phút, chưa cần tính giờ hẹn tối.",
+        "digest": "3e591f3772cd682f88471d0930997b42d49b557df1e26fb8a66bf9e7639b560f",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.decision-fatigue.14",
+      "issue": "decision-fatigue",
+      "situation": "vừa hết ca đêm",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.decision-fatigue.14.headline",
+        "text": "Khi bạn hết ca đêm và khó chọn món ăn.",
+        "digest": "4f7e08cd45ae52f7340f9f24279af3c3d5513075e101ccf3bf3f16147a263ab5"
+      },
+      "scene": {
+        "id": "daily.bundle.decision-fatigue.14.scene",
+        "text": "Khi bạn vừa hết ca đêm, bạn đứng trước tủ lạnh mà chưa chọn được món nào.",
+        "digest": "09de6d99e42a63b833e98a2a8db8fa30e9a03d3e415811fab12653e8626c7606"
+      },
+      "action": {
+        "id": "daily.bundle.decision-fatigue.14.action",
+        "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
+        "digest": "b327046a62a1fb3f6142798cb62aa8edc19f6caae7d5d6e8a9e5e666fa4fbe11",
+        "shape": "body"
+      },
+      "light": {
+        "id": "lighter.shift.decision-fatigue.14",
+        "text": "Uống một ly nước, chưa cần chọn gì trong năm phút.",
+        "digest": "b7898acefebda8bb7625d12e11a45e11f4fea0b589197cba1b1276ef74dcdac1",
+        "shape": "body"
+      }
+    },
+    {
+      "id": "daily.bundle.too-many-open-loops.13",
+      "issue": "too-many-open-loops",
+      "situation": "nghỉ giữa ca",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.too-many-open-loops.13.headline",
+        "text": "Khi nghỉ giữa ca, bạn vẫn nghĩ tới nhiều việc dở.",
+        "digest": "9b326bff2fd27249bc8c8acd9fe8c41cfdb6275c7b36e9ac26c23d5018d6ae7d"
+      },
+      "scene": {
+        "id": "daily.bundle.too-many-open-loops.13.scene",
+        "text": "Khi tới giờ nghỉ giữa ca, bạn cầm điện thoại xem lại mấy việc lặt vặt còn dở.",
+        "digest": "fe3aa5d2554b68266b799009bd95cb4d0185b84b9cb66fde33c2bf8d8eed70a7"
+      },
+      "action": {
+        "id": "daily.bundle.too-many-open-loops.13.action",
+        "text": "Chọn một việc dở cần xong hôm nay, ghi vào ghi chú, gác các việc còn lại tới sau ca.",
+        "digest": "0cd507053c23021ea1bd07948544cac750eb2f6aaae3aab8feab325b3b2d90cf",
+        "shape": "study_work"
+      },
+      "light": {
+        "id": "lighter.shift.too-many-open-loops.13",
+        "text": "Đi bộ vài bước ở chỗ nghỉ, việc dở để sang sau ca.",
+        "digest": "5df9af45ff1dff45e60bb2e95f9fabe5b4de5edf4d9bde3c8b20d2a70a63c2d8",
+        "shape": "body"
+      }
+    },
+    {
+      "id": "daily.bundle.capacity-before-agreement.15",
+      "issue": "capacity-before-agreement",
+      "situation": "đổi ca cuối tuần",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.capacity-before-agreement.15.headline",
+        "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần.",
+        "digest": "dc9bf570e91a6f8f338451ad38f5eb24f0d02b960e3d45420162bd30f460a12c"
+      },
+      "scene": {
+        "id": "daily.bundle.capacity-before-agreement.15.scene",
+        "text": "Khi đồng nghiệp nhờ bạn đổi ca cuối tuần, bạn muốn nhận lời dù ngày đó là ngày nghỉ của bạn.",
+        "digest": "ecbd0391f53397a106f1242abdb28425232afe4308923df0d35fd527eff774ff"
+      },
+      "action": {
+        "id": "daily.bundle.capacity-before-agreement.15.action",
+        "text": "Kiểm tra lại lịch nghỉ của bạn, rồi nhắn đồng nghiệp rõ là bạn nhận đổi ca hay không.",
+        "digest": "d378eb291a9f97780ad687f8969865d6258a8d26fa53371d025940366309eb2e",
+        "shape": "boundary"
+      },
+      "light": {
+        "id": "lighter.shift.capacity-before-agreement.15",
+        "text": "Uống nước, nghỉ hai phút, chuyện đổi ca để sang lát nữa.",
+        "digest": "f2cfd2a95c73e59cdb6ba7ecd6ed62be89e1e69fadb503b8396e04b7d1cf87ed",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.automatic-caretaking.13",
+      "issue": "automatic-caretaking",
+      "situation": "về nhà sau ca",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.automatic-caretaking.13.headline",
+        "text": "Khi vừa hết ca, có người nhờ bạn giúp thêm.",
+        "digest": "bdd90bb3b5ba5c3db96fcbe6e2bff4acd9ae0fdf1bc4a8eddd2757541af08a4c"
+      },
+      "scene": {
+        "id": "daily.bundle.automatic-caretaking.13.scene",
+        "text": "Khi vừa hết ca về tới nhà, có người nhờ bạn giúp thêm một việc nữa và bạn định nhận luôn.",
+        "digest": "6bb0167084b02581c2ade6b8625c45bfdd78f342fa2cf0cf044037069301e05d"
+      },
+      "action": {
+        "id": "daily.bundle.automatic-caretaking.13.action",
+        "text": "Nói với người nhờ là bạn giúp được sau khi nghỉ, hoặc hỏi xem họ dời sang hôm sau được không.",
+        "digest": "27cb50861106ba9c3735503cb6b91d49f7703d9fdba7964ba6359c520bc8d38f",
+        "shape": "boundary"
+      },
+      "light": {
+        "id": "lighter.shift.automatic-caretaking.13",
+        "text": "Ngồi xuống uống nước ba phút, việc nhờ thêm hoãn tới lát nữa.",
+        "digest": "3dac6271752c57473e82b0978f910d630a42faf52da2d71ccb322273e6b826a3",
+        "shape": "rest"
+      }
+    },
+    {
+      "id": "daily.bundle.quick-reply.13",
+      "issue": "quick-reply",
+      "situation": "ngủ ngày dậy thấy tin nhóm",
+      "status": "pending",
+      "headline": {
+        "id": "daily.bundle.quick-reply.13.headline",
+        "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
+        "digest": "328c298783ab2815f0d3700891cc6d73bd195b0e1ef8351a151f0db3d920bef8"
+      },
+      "scene": {
+        "id": "daily.bundle.quick-reply.13.scene",
+        "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
+        "digest": "ea374976d0b9077c04c09fa5d7f24c151cf9a757a1a8a769e39c4b95577fc398"
+      },
+      "action": {
+        "id": "daily.bundle.quick-reply.13.action",
+        "text": "Đọc hết tin nhắn nhóm một lượt rồi mới trả lời tin về giờ ca.",
+        "digest": "5e5bbc6cddd46a5d4ecb8b64f786a7a5a3d56528d1fe8283ea953b53ea8556d3",
+        "shape": "connection"
+      },
+      "light": {
+        "id": "lighter.shift.quick-reply.13",
+        "text": "Nghỉ ba phút, uống nước rồi hãy cầm điện thoại lên.",
+        "digest": "8f46ef88f483cf43b31b4958eee9aeace347db259a335b101ea981bc19f1eb56",
+        "shape": "rest"
+      }
+    }
+  ]
+}

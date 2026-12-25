@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -42,7 +43,7 @@ from app.domains.readings.daily_psychology import (
     split_scene_lead,
 )
 from app.domains.readings.daily_rotation import axis_slot
-from app.domains.readings.gates import scene_contains_advice
+from app.domains.readings.gates import has_observable_action, scene_contains_advice
 from app.domains.readings.review_agent import BANNED_CORE_FRAGMENTS, OPAQUE_CORE_FRAGMENTS
 
 PARTS = {"headline": "headlines", "scene": "scenes", "action": "advice"}
@@ -167,7 +168,33 @@ def test_real_registry_serves_no_pending_daily_text() -> None:
             assert not pending & set(getattr(issue, field))
 
 
-@pytest.mark.parametrize("key", _part_keys(DAILY, "action"))
+# Pending action lines that the authoring verbs accept but the runtime gate does not (#1078,
+# #1091), each pinned to the digest of its exact pending text. Approving or editing the line ends
+# the exception: the guard below then fails until the line passes the runtime gate. Never list an
+# approved line here.
+_KNOWN_RUNTIME_ACTION_EXCEPTIONS: dict[str, str] = {
+    "daily.action.changed-plan.20": (
+        "232092af48eda77dc6177bc80592be1bc29b10abe2953951f5cdda47a6794f66"
+    ),
+}
+
+
+def _is_runtime_action_exception(key: str, entry: Any) -> bool:
+    return entry.status == "pending" and _KNOWN_RUNTIME_ACTION_EXCEPTIONS.get(key) == copy_digest(
+        entry.text
+    )
+
+
+def _action_params() -> list[Any]:
+    return [
+        pytest.param(key, marks=pytest.mark.xfail(reason="pending runtime exception", strict=True))
+        if _is_runtime_action_exception(key, DAILY[key])
+        else key
+        for key in _part_keys(DAILY, "action")
+    ]
+
+
+@pytest.mark.parametrize("key", _action_params())
 def test_action_variant_passes_card_gates(key: str) -> None:
     _check_action(key, DAILY[key].text)
 
@@ -179,6 +206,38 @@ def _check_action(key: str, text: str) -> None:
     folded = _fold(text)
     assert any(folded.startswith(_fold(verb)) for verb in _ACTION_VERBS), key
     assert any(_fold(a) in folded for a in ISSUES[match["issue"]].action_anchors), key
+    # The runtime meaning gate must accept it too, or an approved line is rejected when served.
+    assert has_observable_action(text), key
+
+
+def _runtime_action_guard(daily: dict[str, Any]) -> list[str]:
+    """Approved action lines the runtime gate rejects, and exceptions that are no longer the exact
+    pending line they were pinned to."""
+
+    found = [
+        key
+        for key in _part_keys(daily, "action")
+        if daily[key].status == "approved" and not has_observable_action(daily[key].text)
+    ]
+    found += [
+        key
+        for key in _KNOWN_RUNTIME_ACTION_EXCEPTIONS
+        if key not in daily or not _is_runtime_action_exception(key, daily[key])
+    ]
+    return found
+
+
+def test_no_approved_action_line_fails_the_runtime_gate() -> None:
+    assert _runtime_action_guard(DAILY) == []
+
+
+def test_approving_or_editing_a_runtime_exception_turns_the_guard_red() -> None:
+    key = "daily.action.changed-plan.20"
+    entry = DAILY[key]
+    approved = replace(entry, status="approved", approver="codex", digest=copy_digest(entry.text))
+    assert key in _runtime_action_guard({**DAILY, key: approved})
+    edited = replace(entry, text=f"{entry.text} Ghi lại.")
+    assert key in _runtime_action_guard({**DAILY, key: edited})
 
 
 @pytest.mark.parametrize("key", _part_keys(DAILY, "scene"))
@@ -301,7 +360,9 @@ def test_capacity_recipient_lines_live_only_in_whole_bundles() -> None:
         if key.startswith(prefix):
             number, part = key[len(prefix) :].split(".")
             bundles.setdefault(number, {})[part] = entry.text
-    assert len(bundles) == 12 and all(set(found) == set(PARTS) for found in bundles.values())
+    # 01-12 from #404; 13-14 are the student family stories of #705; 15 is the pending
+    # shift-worker set of #1118; 16 is the pending boss-pressure set of #1119.
+    assert len(bundles) == 16 and all(set(found) == set(PARTS) for found in bundles.values())
     for number, found in bundles.items():
         assert not _PRE_AGREEMENT.search(found["action"].lower()), number
         # An action that names a person names one the same bundle's scene names.
@@ -335,8 +396,9 @@ def test_changed_plan_lines_fit_one_rescheduling_situation() -> None:
     registry = [
         entry.text for key, entry in DAILY.items() if key.split(".")[2:3] == ["changed-plan"]
     ]
-    # 68 rotation lines plus 13 bundles of 3 parts; pending bundles must fit the frame too.
-    assert len(registry) == 68 + 13 * 3
+    # 68 rotation lines plus 16 bundles of 3 parts (14 and 15 are the pending shift-worker sets of
+    # #1118, 16 the pending boss-pressure set of #1119); pending bundles must fit the frame too.
+    assert len(registry) == 68 + 16 * 3
     pool = (*issue.headlines, *issue.scenes, *issue.advice, *issue.relationship_advice)
     texts = (*pool, *registry)
     off_frame = [text for text in texts if _CHANGED_PLAN_OFF_FRAME.search(text.lower())]

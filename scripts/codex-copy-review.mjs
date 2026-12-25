@@ -13,8 +13,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acquireLock } from './collab-lock.mjs';
 import { dispatch } from './collab-dispatch.mjs';
-import { agentMarker, assertAgentBody, clean, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
+import { agentMarker, assertAgentBody, clean, dayCap, dayStatePath, integration, repo, stateDir, vnNow } from './collab-trust.mjs';
+import { auditReserve } from './collab-audit.mjs';
 import { isMain } from './is-main.mjs';
+import { agentsPath, cancelCall, limitOf, noteCallResult, reserveCall } from './collab-agents.mjs';
+import { applyOnce, leaseHolds } from './collab-writer.mjs';
+import { isLimit } from './codex-review.mjs';
 import { calibrationExamples, judgeLogPath, recordJudgements, renderExamples } from './codex-copy-calibration.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -42,6 +46,10 @@ export const ruleDocs = [
   'docs/foundation/la-lanh-plain-vietnamese-content-standard.md',
   'docs/operations/decision-checklist.md',
 ];
+// #693: a Học line is reviewed against the red lines list (decision-checklist.md, "Bài Học"), so the
+// prompt names it only when the batch holds a `learn.*` line; other copy is not judged by it.
+export const learnRedLinesDoc = 'docs/content/learn-red-lines.md';
+export const hasLearnLine = pending => pending.some(e => String(e.id).startsWith('learn.'));
 
 // Same digest as app/domains/content/copy_approval.py (sha256 of the NFC text).
 export const digest = text => createHash('sha256').update(String(text).normalize('NFC')).digest('hex');
@@ -58,7 +66,14 @@ export const batchSize = 200;
 // Without this, 200 rejected entries would fill every later batch and nothing after them is read.
 export const rejectedPath = join(stateDir, 'copy-rejected.json');
 export const readRejected = (path = rejectedPath) => { try { return JSON.parse(readFileSync(path, 'utf8')) ?? {}; } catch { return {}; } };
-const unreviewed = (registry, rejected) => selectPending(registry).filter(e => rejected[e.id] !== digest(e.text));
+// 25.12.2026 (#1395): an entry that was approved, broke the clarity ratchet or a content test, and went back
+// to pending is "held": the batch neither sends nor approves it until its text changes (the hold is bound to
+// the digest of the text it was written for). #1392 set 7 takeaways back to pending and the next batch
+// approved the same 7 again, because nothing told it why they were pending. `held` is a committed file.
+export const heldPath = join(root, 'scripts', 'copy-batch-held.json');
+export const readHeld = (path = heldPath) => { try { return JSON.parse(readFileSync(path, 'utf8'))?.held ?? {}; } catch { return {}; } };
+export const isHeld = (entry, held = readHeld()) => held[entry.id]?.digest === digest(entry.text);
+const unreviewed = (registry, rejected, held = readHeld()) => selectPending(registry).filter(e => rejected[e.id] !== digest(e.text) && !isHeld(e, held));
 // 20.11.2026 (returning-user persona run, #777): the batch read pending copy in registry order, so
 // the lighter Daily actions for a "Đuối" day (lighter.*, #627/#699: built, served as soon as they are
 // approved) sat behind about 500 bundle lines and no persona ever saw one. Copy that a finished
@@ -68,9 +83,57 @@ const unreviewed = (registry, rejected) => selectPending(registry).filter(e => r
 // (answers and screen labels) are approved, and the Khám phá planet lines (insight.everyday.* and insight.watch.*, #775) wait the
 // same way; both go first too. Owner-only copy never enters the batch (selectPending).
 export const firstInBatch = [/^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./];
-const rank = e => (firstInBatch.some(re => re.test(String(e.id ?? ''))) ? 0 : 1);
-export const batchFor = (registry, rejected = {}) =>
-  unreviewed(registry, rejected).map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , e]) => e).slice(0, batchSize);
+// 21.12.2026 (S2 measure, #1342 section 9b): the Daily explanation repeated on 26 of 29 days for a reader
+// with a birth date only, and the loose scenes and headlines (`daily.scene.*`, `daily.headline.*`) never
+// enter this batch by design (see `codeCoupled` and `bundleOnly`), so the only way new Daily words reach
+// readers is a whole bundle `daily.bundle.<situation>.<nn>.*`. The order of one batch is therefore:
+//   0  the explanation variants (#1299: `takeaway.daily.*` / `daily.takeaway.*`): copy the repeat waits on;
+//   1  `firstInBatch` above: copy a finished feature waits on;
+//   2  bundles of the situations the S2 judge scored lowest (`lowestScoredSituations`, in that order);
+//   3  every other bundle, the situation with the largest gap first (see `bundleGap`);
+//   4  the rest, in registry order.
+// The gap rule: readers who met the situation in S2 (`readersMet`, qa table l4-s2-theo-tinh-huong) times the
+// bundles still missing against `bundleTarget`. To change the order, change these tables, not the code.
+// `batchSize` and the exclusions are unchanged.
+export const takeawayFirst = [/^takeaway\.daily\./, /^daily\.takeaway\./];
+export const bundleTarget = 30;
+export const lowestScoredSituations = ['decision-fatigue', 'automatic-caretaking'];
+export const readersMet = {
+  'quick-reply': 322, 'missing-context': 285, 'avoid-small-conflict': 276, 'too-many-open-loops': 271,
+  'automatic-caretaking': 273, 'name-the-need': 261, 'defend-old-choice': 241, 'group-pressure': 210,
+  'specific-feedback': 209, 'perfect-before-start': 217, 'changed-plan': 202, 'capacity-before-agreement': 131,
+  'decision-fatigue': 68, 'comparison-loop': 22, 'repair-reply': 21,
+};
+const bundlePart = id => /^daily\.bundle\.([a-z-]+)\.(\d+)\.(headline|scene|action)$/.exec(String(id ?? ''));
+// Whole bundles already approved (all three parts), per situation: the registry is the only source.
+export function approvedBundleCounts(registry) {
+  const parts = new Map();
+  for (const e of registry.entries ?? []) {
+    const m = bundlePart(e.id);
+    if (m && e.status === 'approved') parts.set(`${m[1]}.${m[2]}`, (parts.get(`${m[1]}.${m[2]}`) ?? 0) + 1);
+  }
+  const counts = {};
+  for (const [key, n] of parts) if (n === 3) counts[key.split('.')[0]] = (counts[key.split('.')[0]] ?? 0) + 1;
+  return counts;
+}
+export const bundleGap = (situation, counts) => (readersMet[situation] ?? 0) * Math.max(0, bundleTarget - (counts[situation] ?? 0));
+export function rankOf(e, counts = {}) {
+  const id = String(e.id ?? '');
+  if (takeawayFirst.some(re => re.test(id))) return [0, 0];
+  if (firstInBatch.some(re => re.test(id))) return [1, 0];
+  const m = bundlePart(id);
+  if (m && lowestScoredSituations.includes(m[1])) return [2, lowestScoredSituations.indexOf(m[1])];
+  if (m && bundleGap(m[1], counts) > 0) return [3, -bundleGap(m[1], counts)];
+  return [4, 0];
+}
+export const batchFor = (registry, rejected = {}, held = readHeld()) => {
+  const counts = approvedBundleCounts(registry);
+  return unreviewed(registry, rejected, held)
+    .map((e, i) => [rankOf(e, counts), i, e])
+    .sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[1] - b[1])
+    .map(([, , e]) => e)
+    .slice(0, batchSize);
+};
 export function recordRejected(decisions, reviewed, path = rejectedPath) {
   const rejected = readRejected(path);
   for (const d of decisions) if (d.decision === 'reject' && reviewed.has(d.id)) rejected[d.id] = reviewed.get(d.id);
@@ -113,6 +176,7 @@ export function buildPrompt(pending, examples = []) {
     'Duyệt (approve) chỉ khi câu: êm, rõ, dễ hiểu ngay lần đầu; tiếng Việt đời thường; có chủ thể;',
     'không dự đoán sự kiện đời sống; không giải thích cơ chế kỹ thuật; không đụng quyền riêng tư,',
     'đồng ý, khủng hoảng hay an toàn. Nghi ngờ thì reject và nêu lý do ngắn.',
+    ...(hasLearnLine(pending) ? [`Câu có id bắt đầu bằng learn. là câu bài Học: đọc thêm ${learnRedLinesDoc}; câu chạm một lằn ranh đỏ (kể cả diễn đạt lại) thì reject và nêu lằn ranh nào.`] : []),
     ...renderExamples(examples),
     'Trả về đúng schema: một quyết định cho mỗi id dưới đây.',
     rows,
@@ -142,10 +206,10 @@ export function failReason(error) {
   return clean(cause && cause !== head ? `${head} — ${cause}` : head, 300);
 }
 
-export function applyDecisions(registry, decisions, date, reviewed = null) {
+export function applyDecisions(registry, decisions, date, reviewed = null, held = readHeld()) {
   const approve = new Set(decisions.filter(d => d.decision === 'approve').map(d => d.id));
   const entries = registry.entries.map(e =>
-    e.status === 'pending' && !ownerOnly.has(e.category) && !bundleOnly(e.id) && !codeCoupled(e.id) && approve.has(e.id)
+    e.status === 'pending' && !ownerOnly.has(e.category) && !bundleOnly(e.id) && !isHeld(e, held) && !codeCoupled(e.id) && approve.has(e.id)
       && (!reviewed || reviewed.get(e.id) === digest(e.text))
       ? { ...e, status: 'approved', approver: 'codex', date, digest: digest(e.text) }
       : e);
@@ -236,7 +300,8 @@ function writeBatch(registry, body, date, branch, work, dir, run) {
 }
 
 export function main(argv, { run = execFileSync, out = process.stdout, registryPath = null, rejectedFile = registryPath ? null : rejectedPath,
-  savedFile = registryPath ? null : savedPath, judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {} } = {}) {
+  savedFile = registryPath ? null : savedPath, held = readHeld(), judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {}, agentsFile = agentsPath(),
+  epoch = null, writer = {}, count = applyOnce, countPath = dayStatePath(at.date) } = {}) {
   const dryRun = argv.includes('--dry-run');
   const fakeAt = argv.indexOf('--fake-codex');
   // Review a pinned integration snapshot unless a test passes its own registry file.
@@ -258,20 +323,75 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     ({ date, decisions } = saved);
     reviewed = new Map(saved.reviewed);
   } else {
-    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {});
+    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {}, held);
     if (!pending.length) { out.write('no pending copy\n'); return { status: 'empty' }; }
     date = at.date;
-    if (fakeAt < 0) progress.codexRan = true;
-    const result = fakeAt >= 0
-      ? JSON.parse(readFileSync(argv[fakeAt + 1], 'utf8'))
-      : runCodex(buildPrompt(pending, calibrationExamples(registry)), join(mkdtempSync(join(tmpdir(), 'copy-codex-')), 'out.json'), run);
+    // #949 r1 (C4): the slot is reserved under the agents lock; a kept limit calls nothing.
+    // #949 r5 (count before call): the Codex call is counted in the day state through the host
+    // writer BEFORE it starts (R8: manual and scheduled runs share one cap). A busy or fenced writer
+    // stops here with no call and gives the reset probe back; a call that ran or failed stays counted.
+    // #949 r6 (direct-copy-cap): the day cap is checked on the locked day state, in the same write
+    // that counts the run, so two runs at 79 cannot both start. An owner grant (ownerExtraCodex)
+    // raises it through dayCap. A run the tick starts (it has a lease epoch) also keeps the audit's
+    // reserved run, as the tick's own check does; a direct run stops at dayCap.
+    let countKey = null;
+    let slot = null;
+    let capped = null;
+    const capOf = d => dayCap(d) - (epoch !== null ? auditReserve : 0);
+    const change = by => d => ({ ...d, codexRuns: Math.max(0, (d.codexRuns ?? 0) + by) });
+    const reserve = d => {
+      if ((d.codexRuns ?? 0) >= capOf(d)) { capped = { runs: d.codexRuns ?? 0, cap: capOf(d) }; return d; }
+      return change(1)(d);
+    };
+    if (fakeAt < 0) {
+      slot = reserveCall('codex', { path: agentsFile });
+      if (!slot.ok) { out.write(`codex limited: ${slot.reason}\n`); return { status: 'limited', reason: slot.reason }; }
+      countKey = `codex-copy:${date}:${randomBytes(8).toString('hex')}`;
+      let counted = { status: 'busy' };
+      for (let i = 0; i < 3 && counted?.status === 'busy'; i++) counted = count(countPath, countKey, reserve, { waitMs: 20000, ...writer, epoch, fallback: { codexRuns: 0, failures: 0 } });
+      if (capped) {
+        cancelCall(slot, { path: agentsFile });
+        const reason = `hết lượt Codex hôm nay (${capped.runs}/${capped.cap}); chưa gọi Codex`;
+        out.write(`${reason}\n`);
+        return { status: 'capped', reason };
+      }
+      if (!['applied', 'duplicate'].includes(counted?.status)) {
+        cancelCall(slot, { path: agentsFile });
+        const fenced = counted?.status === 'fenced';
+        const reason = fenced ? 'mất lease điều phối; chưa gọi Codex' : 'chưa ghi được lượt Codex vào trạng thái ngày; chưa gọi Codex';
+        out.write(`${reason}\n`);
+        return { status: fenced ? 'fenced' : 'busy', reason };
+      }
+      progress.codexRan = true;
+    }
+    let result;
+    try {
+      result = fakeAt >= 0
+        ? JSON.parse(readFileSync(argv[fakeAt + 1], 'utf8'))
+        : runCodex(buildPrompt(pending, calibrationExamples(registry)), join(mkdtempSync(join(tmpdir(), 'copy-codex-')), 'out.json'), run);
+    } catch (error) {
+      // #949 r2 (N2, A1): limit and reset come from stdout, stderr and message together; a failure
+      // that is not a limit leaves the agent state alone.
+      if (fakeAt < 0) {
+        const seen = limitOf(error, isLimit);
+        noteCallResult('codex', { ...seen, slot, path: agentsFile });
+        // A limit answer was not a run: its count is taken back under its own key (a busy writer
+        // keeps one count too many, the safe side of the cap). Any other failure stays counted.
+        if (seen.limited) {
+          count(countPath, `${countKey}:limit`, change(-1), { waitMs: 20000, ...writer, epoch, fallback: { codexRuns: 0, failures: 0 } });
+          progress.codexLimited = true;
+        }
+      }
+      throw error;
+    }
+    if (fakeAt < 0) noteCallResult('codex', { ok: true, slot, path: agentsFile });
     decisions = validateDecisions(result, pending);
     reviewed = new Map(pending.map(e => [e.id, digest(e.text)]));
     if (!dryRun && savedFile) writeSaved(savedFile, { date, decisions, reviewed: [...reviewed] });
     // Item 7: the judge log for the agreement measure; local only, never in git.
     if (!dryRun && judgeLog) recordJudgements(decisions, reviewed, date, judgeLog);
   }
-  const next = applyDecisions(registry, decisions, date, reviewed);
+  const next = applyDecisions(registry, decisions, date, reviewed, held);
   const changed = next.entries.some((e, i) => e !== registry.entries[i]);
   const body = renderBody(decisions, date);
   if (!dryRun && rejectedFile) recordRejected(decisions, reviewed, rejectedFile);
@@ -281,6 +401,8 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     out.write('no copy approved in this batch\n'); return { status: 'no-approvals', registry: next, body };
   }
   if (!base) throw new Error('publishing needs the integration snapshot (no --registry file)');
+  // A coordinator that lost the lease publishes nothing; the saved decisions stay for the next round.
+  if (!leaseHolds(epoch, writer.lease)) { out.write('lease lost; batch not published\n'); return { status: 'fenced', reason: 'mất lease điều phối; chưa mở PR lô câu chữ' }; }
   const url = openBatchPr(next, body, date, base, run, at, gate);
   if (savedFile) dropSaved(savedFile);
   out.write(`${url}\n`);
@@ -291,18 +413,36 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
 // time). Busy means nothing started; the tick retries on its next run.
 // `codex` says whether this run spent a Codex call, so the tick counts the daily cap honestly,
 // also when the run failed after Codex answered.
-export function runCopyBatch({ lock = () => { mkdirSync(stateDir, { recursive: true }); return acquireLock(join(stateDir, 'review.lock'), { staleMs: 45 * 60000 }); },
-  run = progress => main([], { out: { write: () => {} }, progress }) } = {}) {
+// #949 r5: `epoch`/`writer` fence the count and the publish to the tick's coordinator lease.
+const reviewLock = () => { mkdirSync(stateDir, { recursive: true }); return acquireLock(join(stateDir, 'review.lock'), { staleMs: 45 * 60000 }); };
+export function runCopyBatch({ epoch = null, writer = {}, lock = reviewLock,
+  run = progress => main([], { out: { write: () => {} }, progress, epoch, writer }) } = {}) {
   const release = lock();
   if (!release) return { status: 'busy' };
   const progress = {};
   try {
     const result = run(progress);
     return { status: result.status, codex: Boolean(progress.codexRan), ...(result.url ? { url: result.url } : {}) };
-  } catch (error) { return { status: 'error', codex: Boolean(progress.codexRan), reason: failReason(error) }; }
+  } catch (error) {
+    // A Codex limit is a known wait (its reset time is kept), not a failure: the tick retries later
+    // without spending an attempt or alerting.
+    if (progress.codexLimited) return { status: 'limited', codex: true, reason: failReason(error) };
+    return { status: 'error', codex: Boolean(progress.codexRan), reason: failReason(error) };
+  }
   finally { release(); }
 }
 
+// #949 r6 (direct-copy-cap): a direct run that may call Codex holds review.lock like every other
+// Codex caller (review, audit, personas, the tick's batch), so it never runs beside them. A
+// --dry-run still calls Codex (it only skips publishing), so it takes the lock too; only a
+// --fake-codex run calls no model and needs no lock.
+export function cli(argv, { lock = reviewLock, out = process.stdout, run = (a, o) => main(a, o) } = {}) {
+  if (argv.includes('--fake-codex')) return run(argv, { out });
+  const release = lock();
+  if (!release) { out.write('review.lock đang bận (một lượt Codex khác đang chạy); chưa gọi Codex\n'); return { status: 'busy' }; }
+  try { return run(argv, { out }); } finally { release(); }
+}
+
 if (isMain(import.meta.url)) {
-  try { main(process.argv.slice(2)); } catch (error) { process.stderr.write(`codex-copy-review failed: ${error.message}\n`); process.exitCode = 1; }
+  try { if (cli(process.argv.slice(2))?.status === 'busy') process.exitCode = 1; } catch (error) { process.stderr.write(`codex-copy-review failed: ${error.message}\n`); process.exitCode = 1; }
 }

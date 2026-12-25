@@ -1,0 +1,19 @@
+{
+ "id": "L98",
+ "title": "PR đã merge mà writer bận lúc ghi thì để lại bản ghi chờ; lần runMerge sau ghi đúng một mục cho ngày đó, giữ lượt Codex của người khác, không merge lần hai, chạy lại không ghi thêm",
+ "from": "Yêu cầu sửa r6 #949 30.11 (merge-record-recovery, P2)",
+ "who": "claude",
+ "due": "2026-11-30",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-merge-gate.test.mjs",
+  "name": "runMerge r6: a busy writer leaves a pending record; a later run writes it once; no second merge"
+ },
+ "caller": {
+  "file": "scripts/collab-merge.mjs",
+  "contains": "recoverMerged({ gh, write })"
+ },
+ "closedBy": {
+  "pr": 949
+ }
+}

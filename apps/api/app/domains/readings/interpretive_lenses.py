@@ -390,20 +390,24 @@ def resolve_daily_editorial_variant(
     )
 
 
+def daily_editorial_value(seed: str | None) -> int:
+    """The number a plan without per-person rotation walks: the local date's ordinal."""
+
+    if seed:
+        try:
+            local_date = date.fromisoformat(seed.split(":", 1)[0])
+        except ValueError:
+            return int.from_bytes(sha256(seed.encode()).digest()[:8], "big")
+        return local_date.toordinal()
+    return int.from_bytes(sha256(b"evergreen-editorial-slots").digest()[:8], "big")
+
+
 def daily_mixed_radix_slots(seed: str | None, radices: tuple[int, ...]) -> tuple[int, ...]:
     """Map a local date to a stable tuple that repeats only after product(radices)."""
 
     if any(radix < 1 for radix in radices):
         raise ValueError("Daily editorial radices must all be positive")
-    if seed:
-        try:
-            local_date = date.fromisoformat(seed.split(":", 1)[0])
-        except ValueError:
-            value = int.from_bytes(sha256(seed.encode()).digest()[:8], "big")
-        else:
-            value = local_date.toordinal()
-    else:
-        value = int.from_bytes(sha256(b"evergreen-editorial-slots").digest()[:8], "big")
+    value = daily_editorial_value(seed)
     slots: list[int] = []
     for radix in radices:
         slots.append(value % radix)

@@ -12,6 +12,7 @@ from app.domains.daily.tables import DailyNoteRow
 from app.domains.erasure_journal.journal import ErasureJournal, ErasureKind
 from app.domains.history.postgres import unavailable_daily
 from app.domains.readings.models import ReadingContentProjection
+from app.domains.readings.postgres import is_money_revision
 from app.domains.readings.tables import ReadingRevisionRow
 from app.domains.saved.errors import SavedRevisionUnavailable
 from app.domains.saved.models import SavedNoteRecord
@@ -59,6 +60,13 @@ class PostgresSavedNoteRepository:
                     )
                 )
                 if revision is None:
+                    raise SavedRevisionUnavailable
+                # A money reading is never saved (#709 section 5, #935 AC3): the fence sits at
+                # the commit, so it holds for any caller. The lens is read from the encrypted
+                # plan, never from the request.
+                if await is_money_revision(
+                    session, self._envelope, record.guest_id, record.revision_id
+                ):
                     raise SavedRevisionUnavailable
             try:
                 async with session.begin_nested():
@@ -125,9 +133,19 @@ def _snapshot_context(record_id: UUID) -> bytes:
 # the Daily card, so it is never written: the stored snapshot keeps the released shape, and an
 # older release that forbids unknown fields can still read every saved note after a rollback.
 # The same holds for the slow and clear actions (#701), the alone action and the "others meet
-# this too" line (#703).
+# this too" line (#703), the situation pack of the chip (US-21 AC15), the `quiet_day`
+# calendar flag (US-03 section 26), and the id of Lá's line for the device memory (#626).
 _NOT_SAVED = frozenset(
-    {"lighter_action", "slow_action", "clear_action", "alone_action", "common_line"}
+    {
+        "lighter_action",
+        "slow_action",
+        "clear_action",
+        "alone_action",
+        "common_line",
+        "situation_variants",
+        "quiet_day",
+        "la_line",
+    }
 )
 
 

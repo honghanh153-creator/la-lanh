@@ -1,0 +1,23 @@
+{
+ "id": "L118",
+ "title": "Mỗi tick đọc máy: quá 60 worktree, bộ nhớ trống dưới 8%, một tiến trình git quá 4 GB hoặc fseventsd quá 8 GB thì mở ops-alert (chỉ tên lệnh con git, không đường dẫn), một lần mỗi đợt, đóng khi hết vượt; watchdog không tự dừng hay xóa gì",
+ "from": "Sự cố 03:39 ngày 20.12.2026: máy 16 GB hết bộ nhớ, kernel watchdog panic, máy dừng ở màn hình đăng nhập tới 05:47. Tám báo cáo Jetsam từ 13.12 cho thấy fseventsd 8,8 → 25,7 GB, Google Drive 7–12 GB, 198 worktree (75 GB), một tiến trình git 26 → 30 GB; không ai nhìn",
+ "who": "claude",
+ "due": "2026-12-22",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-watchdog.test.mjs",
+  "name": "L118: too many worktrees, low free memory, a huge git or fseventsd each open one alert; the public text has no path; a quiet machine alerts nothing"
+ },
+ "caller": {
+  "file": "scripts/collab-watchdog.mjs",
+  "contains": "const reading = machine({ nowMs });"
+ },
+ "progress": {
+  "done": "collab-watchdog.mjs có machineProblems (đọc số worktree, memory_pressure, ps), nối vào watch qua cùng đường ops-alert; ngưỡng đặt để bắt đúng số liệu 20.12; đọc không được thì không báo; LA_LANH_MACHINE_WATCH=off là công tắc quay lui. Đỏ-xanh đã thử: nâng ngưỡng worktree lên thì test đỏ.",
+  "remaining": "Tick chạy từ launchd có thể không đọc được thư mục worktree trong Documents (TCC): khi đó chỉ có tín hiệu bộ nhớ, git và fseventsd; cấp quyền hoặc đặt LA_LANH_WORKTREES_DIR là việc trên máy của chị."
+ },
+ "closedBy": {
+  "pr": 1308
+ }
+}

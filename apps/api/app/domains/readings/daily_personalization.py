@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.domains.astro.models import TimePrecision
+from app.domains.astro.models import TimePrecision, Tradition
 from app.domains.content.copy_approval import approved_copy
 from app.domains.readings.house_meanings import HOUSE_MEANINGS, many_doors
 from app.domains.readings.models import (
@@ -19,10 +19,11 @@ from app.domains.readings.models import (
     FactorRole,
     ReadingDomain,
     ReadingPlan,
+    ReadingPurpose,
     SemanticArena,
 )
 
-PERSONALIZATION_VERSION = "daily-semantic-eligibility-v6"
+PERSONALIZATION_VERSION = "daily-semantic-eligibility-v7"
 
 # Sun-only angles follow the existing sign catalog's distinct stresses, not a
 # numeric offset into unrelated situations. They remain general editorial lenses.
@@ -330,6 +331,62 @@ REGISTRY_PAIR_RULES: tuple[RegistryPairRule, ...] = (
         "avoid-small-conflict",
         "situation.pair.sun-venus.tense",
     ),
+    # Trines and sextiles (#841 follow-up): the most frequent cooperative transit contacts without
+    # a rule. Each reads as a strength that tips into a Daily situation, never as an event.
+    RegistryPairRule(
+        frozenset({"jupiter", "sun"}),
+        "coop",
+        "specific-feedback",
+        "situation.pair.jupiter-sun.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"jupiter", "mercury"}),
+        "coop",
+        "too-many-open-loops",
+        "situation.pair.jupiter-mercury.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"jupiter", "moon"}),
+        "coop",
+        "automatic-caretaking",
+        "situation.pair.jupiter-moon.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"sun", "uranus"}),
+        "coop",
+        "changed-plan",
+        "situation.pair.sun-uranus.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"moon", "pluto"}),
+        "coop",
+        "name-the-need",
+        "situation.pair.moon-pluto.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"moon", "saturn"}),
+        "coop",
+        "capacity-before-agreement",
+        "situation.pair.moon-saturn.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"neptune", "sun"}),
+        "coop",
+        "group-pressure",
+        "situation.pair.neptune-sun.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"neptune", "venus"}),
+        "coop",
+        "missing-context",
+        "situation.pair.neptune-venus.coop",
+    ),
+    RegistryPairRule(
+        frozenset({"mars", "pluto"}),
+        "coop",
+        "defend-old-choice",
+        "situation.pair.mars-pluto.coop",
+    ),
 )
 
 
@@ -379,6 +436,22 @@ def _registry_pair(bodies: frozenset[str], kind: str) -> tuple[str, str] | None:
         if rule.bodies == bodies and rule.kind == kind:
             text = approved_copy(rule.copy_id)
             return (rule.issue, text) if text else None
+    return None
+
+
+def _sky_situation(bodies: frozenset[str], kind: str) -> tuple[str, str] | None:
+    """(issue, tendency sentence) of a pair rule for a date-only sky contact, if one applies:
+    an existing ``PAIR_RULES`` entry (its approved sentences) or an approved registry rule."""
+
+    rule = next((rule for rule in PAIR_RULES if rule.bodies == bodies), None)
+    if rule is None:
+        return _registry_pair(bodies, kind)
+    if kind == "tense":
+        return rule.tension_issue, rule.tension_meaning
+    if kind == "coop":
+        return rule.cooperative_issue, rule.cooperative_meaning
+    if rule.conjunction_issue and rule.conjunction_meaning:
+        return rule.conjunction_issue, rule.conjunction_meaning
     return None
 
 
@@ -439,6 +512,34 @@ class SupportedSituation:
     @property
     def arenas(self) -> tuple[SemanticArena, ...]:
         return self.house.arenas if self.house else ()
+
+
+def _approximate_sun_angles(plan: ReadingPlan, factor: DerivedFactor) -> bool:
+    """Whether a certain Sun placement of an approximate-time Daily also opens the Sun sign's
+    modality and approved extra angles (#701 AC5, successor C).
+
+    An approximate Daily reads at most four time-stable placements, one situation each, so it
+    met at most four stories in 14 days. The Sun placement already in the plan names the sign as
+    surely as a birth date does, so it supports the same sign-level angles a date-only Daily
+    gets: nothing is added to the plan (no factor, no sky contact, no date-only factor), and the
+    lens filter, the chooser and the frozen selection are unchanged. Only with the topic schedule
+    on (the plan carries a topic history), Western, and a Sun placement with its own evidence.
+    """
+
+    variety = plan.daily_variety
+    return (
+        plan.precision is TimePrecision.APPROXIMATE
+        and plan.purpose is ReadingPurpose.DAILY_NOTE
+        and plan.tradition is Tradition.WESTERN
+        and variety is not None
+        and variety.topic_history is not None
+        and factor.kind is FactorKind.PLANET_PLACEMENT
+        and factor.subjects == ("sun",)
+        and factor.domain is BODY_DOMAINS["sun"]
+        and factor.confidence is FactorConfidence.HIGH
+        and factor.evidence_refs == (factor.id,)
+        and not factor.child_refs
+    )
 
 
 def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ...]:
@@ -506,6 +607,49 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
                 context,
             )
         )
+        if body == "sun" and _approximate_sun_angles(plan, factor):
+            # Successor C (#701): the same sign-level angles as a birth date alone (element,
+            # modality, approved extras, in that order), on the Sun placement already in the
+            # plan, ranked below its own situation. Only approved, well-formed sentences open an
+            # extra angle.
+            shown = {key}
+            element_key = PLACEMENT_ISSUES["sun"][SIGN_ELEMENTS[sign]]
+            if element_key not in shown:
+                shown.add(element_key)
+                situations.append(
+                    SupportedSituation(
+                        element_key,
+                        PLACEMENT_MEANINGS[element_key],
+                        (factor.id,),
+                        f"element-sun-{sign}",
+                        (role_priority, 0, int(factor.strength * 4) - 1),
+                    )
+                )
+            modality_key = SUN_MODALITY_ISSUES[SIGN_MODALITIES[sign]]
+            if modality_key not in shown:
+                shown.add(modality_key)
+                situations.append(
+                    SupportedSituation(
+                        modality_key,
+                        PLACEMENT_MEANINGS[modality_key],
+                        (factor.id,),
+                        f"modality-sun-{sign}",
+                        (role_priority, 0, int(factor.strength * 4) - 2),
+                    )
+                )
+            for step, extra_key in enumerate(SUN_EXTRA_ISSUES.get(sign, ()), start=3):
+                sentence = approved_copy(f"situation.sun.{sign}.{extra_key}")
+                if sentence and extra_key not in shown:
+                    shown.add(extra_key)
+                    situations.append(
+                        SupportedSituation(
+                            extra_key,
+                            sentence,
+                            (factor.id,),
+                            f"extra-sun-{sign}-{extra_key}",
+                            (role_priority, 0, int(factor.strength * 4) - step),
+                        )
+                    )
         if factor.kind is FactorKind.DATE_ONLY_VIBE and plan.daily_variety is not None:
             # US-21 AC07: a birth date alone still supports the Sun's element, so a
             # date-only Daily has a second situation to rotate with. It rests on the
@@ -550,6 +694,21 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
                             (factor.id,),
                             f"extra-sun-{sign}-{extra_key}",
                             (role_priority, 0, int(factor.strength * 4) - step),
+                        )
+                    )
+            # Today's sky against the Sun sign (date-only sky, switched on by the caller).
+            for code in plan.daily_variety.sky_contacts or ():
+                sky_body, sky_kind = code.split(":")
+                found = _sky_situation(frozenset({sky_body, "sun"}), sky_kind)
+                if found and found[0] not in shown:
+                    shown.add(found[0])
+                    situations.append(
+                        SupportedSituation(
+                            found[0],
+                            found[1],
+                            (factor.id,),
+                            f"sky-{sky_body}-{sky_kind}-sun-{sign}",
+                            (role_priority, 0, int(factor.strength * 4) - 6),
                         )
                     )
 

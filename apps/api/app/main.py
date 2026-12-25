@@ -47,13 +47,18 @@ from app.domains.identity.service import OwnerIdentityService
 from app.domains.la_chung.service import LaChungService
 from app.domains.matching.postgres import PostgresMatchingRepository
 from app.domains.matching.service import MatchingService
+from app.domains.money_consent import MoneyConsentService, PostgresMoneyConsentRepository
+from app.domains.month_answer.saved import PostgresSavedMonthAnswers
 from app.domains.mood.postgres import PostgresMoodRepository
 from app.domains.mood.service import MoodService
 from app.domains.radar.service import RadarService
 from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_rotation import derive_variety_key
+from app.domains.readings.line_memory import LINE_MEMORY_HEADER
+from app.domains.readings.money_erasure import PostgresMoneyDataEraser
 from app.domains.readings.postgres import PostgresReadingRepository
 from app.domains.readings.repository import ReadingRepository
+from app.domains.readings.week_note import WeekNoteService
 from app.domains.resonance.postgres import PostgresResonanceRepository
 from app.domains.resonance.service import ResonanceService
 from app.domains.saved.postgres import PostgresSavedNoteRepository
@@ -75,6 +80,7 @@ from app.infrastructure.log_redaction import install_log_redaction
 from app.middleware.admission import AdmissionControlMiddleware
 from app.middleware.body_limit import BodyLimitMiddleware
 from app.middleware.correlation import CorrelationIdMiddleware
+from app.middleware.final_send import FinalSendMiddleware
 from app.observability.metrics import MetricsMiddleware, metrics_response
 
 
@@ -187,6 +193,21 @@ def create_app(
             ttl=timedelta(days=resolved_settings.guest_ttl_days),
             replay_window=timedelta(minutes=resolved_settings.guest_replay_minutes),
         )
+        # #935: the money consent. Always built so the money API (#711) can ask it; with the
+        # switch off or no approved version it answers "no generation" and routes answer 404.
+        app.state.money_consent = MoneyConsentService(
+            PostgresMoneyConsentRepository(
+                database.sessions,
+                PostgresMoneyDataEraser(
+                    envelope,
+                    resolved_settings.money_hmac_keys.get_secret_value()
+                    if resolved_settings.money_hmac_keys is not None
+                    else None,
+                ),
+            ),
+            enabled=resolved_settings.money_consent_enabled,
+            version=resolved_settings.money_consent_version,
+        )
         app.state.owner_identity_service = OwnerIdentityService(
             database.sessions,
             credential_hasher,
@@ -262,6 +283,10 @@ def create_app(
                 generation_prompt_version=OPENAI_REWRITE_PROMPT_VERSION,
                 content_rewrite_service=content_rewrite_service,
                 erasure_journal=erasure_journal,
+                invite_first_consent=resolved_settings.radar_invite_first_consent,
+                share_card_links=resolved_settings.radar_share_card_links,
+                weekly_pairs=resolved_settings.radar_weekly_pairs,
+                self_attested_checks=resolved_settings.radar_self_attested_checks,
             )
             if app.state.birth_chart_service is not None and engine is not None
             else None
@@ -269,9 +294,17 @@ def create_app(
         app.state.reading_application_service = None
         if engine is not None:
             daily_service = DailyNoteService(
-                PostgresDailyNoteRepository(database.sessions, envelope), birth_repo, engine
+                PostgresDailyNoteRepository(database.sessions, envelope),
+                birth_repo,
+                engine,
+                no_window_stable_factor=resolved_settings.daily_no_window_stable_factor_enabled,
             )
             app.state.daily_note_service = daily_service
+            app.state.week_note_service = WeekNoteService(
+                engine,
+                derive_variety_key(resolved_settings.guest_hash_key.get_secret_value().encode()),
+                date_only_sky_from=resolved_settings.daily_date_only_sky_from,
+            )
             app.state.mood_service = MoodService(
                 PostgresMoodRepository(
                     database.sessions,
@@ -290,6 +323,9 @@ def create_app(
                     erasure_journal,
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
                 )
+            )
+            app.state.saved_month_answers = PostgresSavedMonthAnswers(
+                database.sessions, envelope, erasure_journal
             )
             app.state.saved_note_service = SavedNoteService(
                 PostgresSavedNoteRepository(database.sessions, envelope, erasure_journal),
@@ -315,7 +351,10 @@ def create_app(
                     ),
                     daily_variety_from=resolved_settings.daily_variety_from,
                     daily_topic_schedule_from=resolved_settings.daily_topic_schedule_from,
+                    daily_date_only_sky_from=resolved_settings.daily_date_only_sky_from,
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
+                    daily_quiet_days=resolved_settings.daily_quiet_days,
+                    daily_la_line_memory=resolved_settings.daily_la_line_memory,
                 )
         try:
             yield
@@ -417,6 +456,7 @@ def create_app(
             "Idempotency-Key",
             "X-CSRF-Token",
             "X-La-Lanh-Client",
+            LINE_MEMORY_HEADER,
             "X-Request-ID",
         ],
     )
@@ -435,6 +475,8 @@ def create_app(
         methods=["GET"],
         include_in_schema=False,
     )
+    # Last added = outermost: it must stay the last middleware added (see final_send.py).
+    application.add_middleware(FinalSendMiddleware)
     return application
 
 

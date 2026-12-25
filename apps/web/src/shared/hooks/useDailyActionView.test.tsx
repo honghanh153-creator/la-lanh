@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { getCurrentMood, type MoodCheckIn, type MoodValue, type ReadingContent } from "../api/client";
 import { clearChartDerivedData } from "../storage/clearChartDerivedData";
-import { applySavedMood, dailyActionViewKey, dailyMoodKey, dailyReadOnlyKey, newerMoodRow, readDailyMood, resetDailyActionChoice, useDailyActionView, useReadOnlyToday } from "./useDailyActionView";
+import { acknowledgePendingMood, captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY, PENDING_MOOD_TTL_MS } from "../storage/pendingMood";
+import { applySavedMood, DAILY_ACTION_VIEW_KEY, dailyActionViewKey, dailyMoodKey, dailyPendingMoodKey, dailyQuietOpenKey, dailyReadOnlyKey, newerMoodRow, quietKind, readDailyMood, readPendingMoodPick, resetDailyActionChoice, restorePendingMoodPick, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "./useDailyActionView";
 
 vi.mock("../api/client", async (original) => ({
   ...(await original<typeof import("../api/client")>()),
@@ -120,6 +121,290 @@ describe("useDailyActionView (#627)", () => {
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain("Đuối");
     await act(async () => { await clearChartDerivedData(client); });
     await waitFor(() => expect(result.current.lighterShown).toBe(true));
+  });
+});
+
+describe("the waiting pick (#674)", () => {
+  const NEXT_NOTE_ID = "00000000-0000-4000-8000-000000000002";
+  const EPOCH_KEY = "la-lanh-session-epoch";
+  const at = (savedAt: number) => captureMoodIntent(savedAt);
+
+  function setupPick(noteId = NOTE_ID) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const hook = renderHook(({ id }: { id: string }) => usePendingMoodPick(id), { wrapper, initialProps: { id: noteId } });
+    return { client, wrapper, ...hook };
+  }
+
+  it("is on screen from the moment it is picked, and is shared by every screen of the same note", async () => {
+    const { client, wrapper, result } = setupPick();
+    expect(result.current).toBeNull();
+    const now = Date.now();
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Đuối", at(now))).toBe("new"); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    const otherScreen = renderHook(() => usePendingMoodPick(NOTE_ID), { wrapper });
+    expect(otherScreen.result.current?.mood).toBe("Đuối");
+    expect(readPendingMoodPick(client, NOTE_ID)?.mood).toBe("Đuối");
+  });
+
+  it("orders picks by the time they were made: a later pick wins, an older one never comes back", async () => {
+    const { client, result } = setupPick();
+    const now = Date.now();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 20)); });
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Rực", at(now - 10))).toBe("new"); });
+    await waitFor(() => expect(result.current?.mood).toBe("Rực"));
+    // The older pick is sent again, answers late or fails late: nothing changes.
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 20))).toBe("older"); });
+    act(() => { settlePendingMoodPick(client, NOTE_ID, at(now - 20)); });
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current?.mood).toBe("Rực");
+    // The same pick being sent again is not a new pick.
+    act(() => { expect(showPendingMoodPick(client, NOTE_ID, "Rực", at(now - 10))).toBe("same"); });
+  });
+
+  it("stops waiting when its own save, or a later one, is answered", async () => {
+    const { client, result } = setupPick();
+    const now = Date.now();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 20)); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    act(() => { settlePendingMoodPick(client, NOTE_ID, at(now - 20)); });
+    await waitFor(() => expect(result.current).toBeNull());
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(now - 10)); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    act(() => { settlePendingMoodPick(client, NOTE_ID, at(now)); });
+    await waitFor(() => expect(result.current).toBeNull());
+  });
+
+  it("belongs to one note: yesterday's pick does not follow the next day's note (US-04 AC12)", async () => {
+    const { client, result, rerender } = setupPick();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now())); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+    rerender({ id: NEXT_NOTE_ID });
+    expect(result.current).toBeNull();
+    expect(readPendingMoodPick(client, NEXT_NOTE_ID)).toBeNull();
+  });
+
+  it("counts only for the session that made it and only for 24 hours from the pick", () => {
+    sessionStorage.setItem(EPOCH_KEY, "epoch-a");
+    onTestFinished(() => sessionStorage.removeItem(EPOCH_KEY));
+    const client = new QueryClient();
+    const now = Date.now();
+    showPendingMoodPick(client, NOTE_ID, "Đuối", at(now));
+    expect(readPendingMoodPick(client, NOTE_ID)?.mood).toBe("Đuối");
+    // Another session on this device never sees it.
+    sessionStorage.setItem(EPOCH_KEY, "epoch-b");
+    expect(readPendingMoodPick(client, NOTE_ID)).toBeNull();
+    sessionStorage.setItem(EPOCH_KEY, "epoch-a");
+    expect(readPendingMoodPick(client, NOTE_ID)?.mood).toBe("Đuối");
+
+    // A pick first made 24 hours ago is no longer sent, so it is no longer shown; a pick stamped
+    // in the future is not trusted either.
+    const old = new QueryClient();
+    showPendingMoodPick(old, NOTE_ID, "Đuối", at(now - PENDING_MOOD_TTL_MS));
+    expect(readPendingMoodPick(old, NOTE_ID)).toBeNull();
+    showPendingMoodPick(old, NOTE_ID, "Đuối", at(now + 60_000));
+    expect(readPendingMoodPick(old, NOTE_ID)).toBeNull();
+    // Neither of them is kept in memory at all.
+    expect(old.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+  });
+
+  describe("is removed from memory at its 24-hour deadline (#1058 review, US-04 AC14)", () => {
+    const held = (client: QueryClient) => JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data));
+    // The cache itself never drops the entry (as under the screens' own `gcTime`), so only the
+    // deadline can remove it.
+    const keepForever = () => new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+
+    it("with no screen open: the mood, its time and its session leave the cache", () => {
+      vi.useFakeTimers();
+      sessionStorage.setItem(EPOCH_KEY, "epoch-kept");
+      onTestFinished(() => { sessionStorage.removeItem(EPOCH_KEY); vi.useRealTimers(); });
+      // A failed save, then the app stays open on another route: nothing reads the pick.
+      const client = keepForever();
+      showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+      vi.advanceTimersByTime(PENDING_MOOD_TTL_MS - 1);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toMatchObject({ mood: "Đuối" });
+      vi.advanceTimersByTime(1);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+      expect(held(client)).not.toContain("Đuối");
+      expect(held(client)).not.toContain("epoch-kept");
+    });
+
+    it("on a screen that stays open: the pick leaves the screen at the deadline, without a reload", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => { vi.useRealTimers(); });
+      const { client, result } = setupPick();
+      act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now())); });
+      act(() => { vi.advanceTimersByTime(1); }); // React Query hands updates over on a timer.
+      expect(result.current?.mood).toBe("Đuối");
+      act(() => { vi.advanceTimersByTime(PENDING_MOOD_TTL_MS); });
+      expect(result.current).toBeNull();
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+    });
+
+    it("counts from the first pick: sending it again does not renew the deadline", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => { vi.useRealTimers(); });
+      const HOUR = 60 * 60 * 1000;
+      const client = keepForever();
+      const first = at(Date.now());
+      showPendingMoodPick(client, NOTE_ID, "Đuối", first);
+      vi.advanceTimersByTime(23 * HOUR);
+      expect(showPendingMoodPick(client, NOTE_ID, "Đuối", first)).toBe("same");
+      vi.advanceTimersByTime(HOUR);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+      // A pick restored after a reload (a new cache) keeps the time it was first made, too.
+      const reloaded = keepForever();
+      showPendingMoodPick(reloaded, NOTE_ID, "Đuối", at(Date.now() - 23 * HOUR));
+      vi.advanceTimersByTime(HOUR - 1);
+      expect(reloaded.getQueryData(dailyPendingMoodKey(NOTE_ID))).toMatchObject({ mood: "Đuối" });
+      vi.advanceTimersByTime(1);
+      expect(reloaded.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+    });
+
+    it("leaves a later pick alone when an earlier one reaches its deadline", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => { vi.useRealTimers(); });
+      const HOUR = 60 * 60 * 1000;
+      const client = keepForever();
+      showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+      vi.advanceTimersByTime(HOUR);
+      showPendingMoodPick(client, NOTE_ID, "Căng", at(Date.now()));
+      vi.advanceTimersByTime(23 * HOUR);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toMatchObject({ mood: "Căng" });
+      vi.advanceTimersByTime(HOUR);
+      expect(client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeNull();
+    });
+  });
+
+  it("lives in memory only: no storage, no request, kept across a blanket refetch, gone when chart-derived data is cleared", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const stored = () => JSON.stringify({ ...localStorage, ...sessionStorage });
+    const before = stored();
+    const { client, result } = setupPick();
+    act(() => { showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now())); });
+    await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+
+    expect(stored()).toBe(before);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // It is never written into the saved-mood query, which holds server rows only.
+    expect(client.getQueryData(dailyMoodKey(NOTE_ID))).toBeUndefined();
+    await act(async () => { await client.invalidateQueries(); });
+    expect(result.current?.mood).toBe("Đuối");
+
+    await act(async () => { await clearChartDerivedData(client); });
+    await waitFor(() => expect(result.current).toBeNull());
+    expect(readPendingMoodPick(client, NOTE_ID)).toBeNull();
+    fetchSpy.mockRestore();
+  });
+
+  describe("after a reload (#674 part 2)", () => {
+    const stored = () => JSON.stringify({ ...localStorage, ...sessionStorage });
+    function failedSaveThenReload(mood: MoodValue, savedAt: number, noteId = NOTE_ID) {
+      sessionStorage.setItem(EPOCH_KEY, "epoch-reload");
+      onTestFinished(() => { sessionStorage.removeItem(EPOCH_KEY); clearPendingMood(); });
+      // What a failed or offline save leaves on the device (US-04 AC07). The memory is gone.
+      keepPendingMood(noteId, mood, at(savedAt));
+    }
+
+    it("puts the stored waiting pick back on screen, with the time it was first made", async () => {
+      const savedAt = Date.now() - 60_000;
+      failedSaveThenReload("Đuối", savedAt);
+      const before = stored();
+      const fetchSpy = vi.spyOn(globalThis, "fetch");
+      const { client, result } = setupPick();
+      await waitFor(() => expect(result.current).toMatchObject({ mood: "Đuối", savedAt }));
+      // Read only: the stored entry is untouched (Home still sends it once), nothing is requested.
+      expect(stored()).toBe(before);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      fetchSpy.mockRestore();
+      // Home sending that same pick again is not a new pick.
+      expect(showPendingMoodPick(client, NOTE_ID, "Đuối", at(savedAt))).toBe("same");
+    });
+
+    it("drives the action view on a screen that never sends the pick (the note page)", async () => {
+      failedSaveThenReload("Đuối", Date.now() - 60_000);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+      const { result } = renderHook(() => useDailyActionView(NOTE_ID, reading, usePendingMoodPick(NOTE_ID)?.mood ?? null), { wrapper });
+      await waitFor(() => expect(result.current).toMatchObject({ lighterShown: true, canSwitch: true }));
+    });
+
+    it("restores nothing for another note, another session, an expired entry or one already replaced", async () => {
+      const now = Date.now();
+      failedSaveThenReload("Đuối", now - 60_000);
+      const idle = async () => { await act(async () => { await Promise.resolve(); }); };
+
+      const otherNote = setupPick(NEXT_NOTE_ID);
+      await idle();
+      expect(otherNote.result.current).toBeNull();
+
+      sessionStorage.setItem(EPOCH_KEY, "epoch-other");
+      const otherSession = setupPick();
+      await idle();
+      expect(otherSession.result.current).toBeNull();
+      expect(otherSession.client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeFalsy();
+      sessionStorage.setItem(EPOCH_KEY, "epoch-reload");
+
+      // A later pick was accepted (this tab before the reload, or another tab).
+      acknowledgePendingMood(NOTE_ID, at(now));
+      const replaced = setupPick();
+      await idle();
+      expect(replaced.result.current).toBeNull();
+
+      clearPendingMood();
+      localStorage.setItem(PENDING_MOOD_KEY, JSON.stringify({ session_epoch: "epoch-reload", note_id: NOTE_ID, mood: "Đuối", saved_at: now - PENDING_MOOD_TTL_MS }));
+      const expired = setupPick();
+      await idle();
+      expect(expired.result.current).toBeNull();
+      expect(expired.client.getQueryData(dailyPendingMoodKey(NOTE_ID))).toBeFalsy();
+
+      localStorage.setItem(PENDING_MOOD_KEY, JSON.stringify({ session_epoch: "epoch-reload", note_id: NOTE_ID, mood: "Vui", saved_at: now }));
+      const unknownMood = setupPick();
+      await idle();
+      expect(unknownMood.result.current).toBeNull();
+    });
+
+    it("never takes the screen back from a later pick made in this session", async () => {
+      const now = Date.now();
+      failedSaveThenReload("Đuối", now - 60_000);
+      const { client, result } = setupPick();
+      await waitFor(() => expect(result.current?.mood).toBe("Đuối"));
+      act(() => { showPendingMoodPick(client, NOTE_ID, "Rực", at(now)); });
+      await waitFor(() => expect(result.current?.mood).toBe("Rực"));
+      act(() => { restorePendingMoodPick(client, NOTE_ID); });
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current?.mood).toBe("Rực");
+    });
+
+    it("is not restored once the device's stored copy is cleared", async () => {
+      failedSaveThenReload("Đuối", Date.now() - 60_000);
+      clearPendingMood();
+      const { result } = setupPick();
+      await act(async () => { await Promise.resolve(); });
+      expect(result.current).toBeNull();
+    });
+  });
+
+  it("goes with the action view on a history clear (same key family)", () => {
+    const client = new QueryClient();
+    showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+    expect(dailyPendingMoodKey(NOTE_ID)[0]).toBe(DAILY_ACTION_VIEW_KEY);
+    // The profile page's history clear removes every query of this family.
+    client.removeQueries({ queryKey: [DAILY_ACTION_VIEW_KEY] });
+    expect(readPendingMoodPick(client, NOTE_ID)).toBeNull();
+  });
+
+  it("drives the action view: the lighter action shows for a waiting Đuối pick over an older saved mood", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    applySavedMood(client, { id: "row-saved", daily_note_id: NOTE_ID, mood: "Chill", checked_in_at: "2026-09-07T10:00:00Z" });
+    showPendingMoodPick(client, NOTE_ID, "Đuối", at(Date.now()));
+    const { result } = renderHook(() => {
+      const pick = usePendingMoodPick(NOTE_ID);
+      const saved = client.getQueryData<MoodCheckIn | null>(dailyMoodKey(NOTE_ID))?.mood ?? null;
+      return useDailyActionView(NOTE_ID, reading, pick?.mood ?? saved);
+    }, { wrapper });
+    expect(result.current).toMatchObject({ lighterShown: true, canSwitch: true });
   });
 });
 
@@ -284,6 +569,78 @@ describe("useReadOnlyToday (#700)", () => {
     await act(async () => { await clearChartDerivedData(client); });
     await waitFor(() => expect(result.current.readOnly).toBe(false));
     fetchSpy.mockRestore();
+  });
+});
+
+describe("quiet days: the small-action box starts folded (US-03 section 26)", () => {
+  const MOODS: MoodValue[] = ["Rực", "Chill", "Đuối", "Căng", "Lạc trôi"];
+
+  it("AC-QUIET-04, 05: a quiet day folds for every mood; Đuối folds only when the server has the feature on and a lighter action exists", () => {
+    for (const lighter of [true, false]) {
+      for (const mood of [...MOODS, null, undefined]) {
+        expect(quietKind(true, mood, lighter), String(mood)).toBe("day");
+        expect(quietKind(false, mood, lighter), `${String(mood)} ${lighter}`).toBe(mood === "Đuối" && lighter ? "tired" : null);
+        // AC-QUIET-11: no field from the server means the feature is off, whatever the mood.
+        expect(quietKind(null, mood, lighter), String(mood)).toBeNull();
+        expect(quietKind(undefined, mood, lighter), String(mood)).toBeNull();
+      }
+    }
+  });
+
+  function setupQuiet(initial: { id: string | undefined; quiet: "day" | "tired" | null }) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const hook = renderHook(({ id, quiet }: { id: string | undefined; quiet: "day" | "tired" | null }) => useReadOnlyToday(id, quiet), { wrapper, initialProps: initial });
+    return { client, ...hook };
+  }
+
+  it("starts folded, opens on one press and folds again on the next", async () => {
+    const { result } = setupQuiet({ id: NOTE_ID, quiet: "day" });
+    expect(result.current).toMatchObject({ readOnly: true, quiet: "day", quietFolded: true });
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current).toMatchObject({ readOnly: false, quietFolded: false }));
+    act(() => result.current.toggle());
+    // The reader folded it themself: the ordinary fold (#700), not the day's default.
+    await waitFor(() => expect(result.current).toMatchObject({ readOnly: true, quietFolded: false }));
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current).toMatchObject({ readOnly: false, quietFolded: false }));
+  });
+
+  it("an ordinary day is unchanged: open, and no quiet state", () => {
+    const { result } = setupQuiet({ id: NOTE_ID, quiet: null });
+    expect(result.current).toMatchObject({ readOnly: false, quiet: null, quietFolded: false });
+  });
+
+  it("a mood that stops being Đuối opens the box again, unless the reader asked for it already", async () => {
+    const { result, rerender } = setupQuiet({ id: NOTE_ID, quiet: "tired" });
+    expect(result.current.readOnly).toBe(true);
+    rerender({ id: NOTE_ID, quiet: null });
+    expect(result.current.readOnly).toBe(false);
+    rerender({ id: NOTE_ID, quiet: "tired" });
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current.readOnly).toBe(false));
+    rerender({ id: NOTE_ID, quiet: null });
+    expect(result.current.readOnly).toBe(false);
+  });
+
+  it("belongs to one note: the next day starts folded again, and nothing is stored or sent", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const stored = () => JSON.stringify({ ...localStorage, ...sessionStorage });
+    const before = stored();
+    const { client, result, rerender } = setupQuiet({ id: NOTE_ID, quiet: "day" });
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current.readOnly).toBe(false));
+    expect(client.getQueryData(dailyQuietOpenKey(NOTE_ID))).toBe(true);
+    rerender({ id: "00000000-0000-4000-8000-000000000002", quiet: "day" });
+    expect(result.current.readOnly).toBe(true);
+    expect(stored()).toBe(before);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("does nothing without a note", () => {
+    const { result } = setupQuiet({ id: undefined, quiet: "day" });
+    expect(result.current).toMatchObject({ readOnly: false, quietFolded: false });
   });
 });
 

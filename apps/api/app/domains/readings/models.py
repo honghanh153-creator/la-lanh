@@ -54,6 +54,15 @@ class BackgroundLens(StrEnum):
     WORK = "work"
     ENERGY = "energy"
     SELF_CARE = "self_care"
+    # #711: only the Daily context request may carry it, and only with a ``MoneySituation``.
+    MONEY = "money"
+
+
+class MoneySituation(StrEnum):
+    TUITION_OR_RENT_SHORTFALL = "tuition_or_rent_shortfall"
+    MONTH_END_SHORTFALL = "month_end_shortfall"
+    FAMILY_REMITTANCE = "family_remittance"
+    COSTLY_SOCIAL_INVITATION = "costly_social_invitation"
 
 
 class FactorSource(StrEnum):
@@ -263,13 +272,18 @@ class DailyVariety(BaseModel):
     # recomputed from the chart, never stored apart from this plan. ``None`` = the top-3 rotation
     # with the AC05 guard pair (plans before the switch, and dates before it).
     topic_history: tuple[str, ...] | None = Field(default=None, max_length=6)
+    # Date-only sky (#841 follow-up, US-21 AC07): today's whole-sign contacts to the reader's Sun
+    # sign as "<body>:<kind>" codes from public positions. ``None`` = not switched on.
+    sky_contacts: tuple[str, ...] | None = Field(default=None, max_length=12)
 
     @model_serializer(mode="wrap")
     def _drop_absent_topic_history(self, handler: SerializerFunctionWrapHandler) -> Any:
         # Plans made before the topic schedule keep their plan hash and identity unchanged.
         data = handler(self)
-        if isinstance(data, dict) and data.get("topic_history") is None:
-            data.pop("topic_history", None)
+        if isinstance(data, dict):
+            for field in ("topic_history", "sky_contacts"):
+                if data.get(field) is None:
+                    data.pop(field, None)
         return data
 
 
@@ -302,9 +316,14 @@ class ReadingPlan(BaseModel):
     daily_selection: DailySelection | None = None
     # Absent on plans stored before B3-1a; canonical keys omit it when None.
     daily_variety: DailyVariety | None = None
+    # Money lens only (#711): the sub-story lives in the encrypted plan, never in a plain column.
+    # Absent on every other plan; canonical keys omit it when None.
+    money_situation: MoneySituation | None = None
 
     @model_validator(mode="after")
     def validate_plan(self) -> "ReadingPlan":
+        if (self.background_lens is BackgroundLens.MONEY) != (self.money_situation is not None):
+            raise ValueError("a money plan carries exactly one sub-story and no other plan does")
         factor_by_id = {factor.id: factor for factor in self.factors}
         if self.daily_variety is not None and self.purpose is not ReadingPurpose.DAILY_NOTE:
             raise ValueError("only a Daily note carries a daily rotation")
@@ -571,6 +590,13 @@ class SemanticBlueprint(BaseModel):
 # cards) has no ``companion_roast`` and forbids extra fields. Rollback floor:
 # luna-rewrite-release-runbook.md.
 COMPANION_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v3"
+# A card that stores the Roast sentence of its takeaway (``takeaway_roast``). v4, not v3: a v3
+# reader forbids the extra field. Rollback floor: luna-rewrite-release-runbook.md.
+TAKEAWAY_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v4"
+# A Daily card that stores the pair id of Lá's line (``companion_pair``, W1 of #626). v5 for every
+# such card, with or without a stored takeaway: older readers forbid the extra field. Written only
+# while ``daily_la_line_memory`` is on. Rollback floor: luna-rewrite-release-runbook.md.
+LINE_PAIR_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v5"
 
 
 class ReadingCandidate(BaseModel):
@@ -596,6 +622,22 @@ class ReadingCandidate(BaseModel):
     # The roast wording of an approved extra pair, stored with its direct line so an opened card
     # keeps both voices when the pair is edited or withdrawn later (#657). Empty otherwise.
     companion_roast: str | None = Field(default=None, max_length=200)
+    # The stable id of the pair the two sentences above come from: ``la.issue.<issue>.<nn>`` or
+    # ``authored`` (W1, #626). Set only on a deterministic card whose line was picked with the
+    # reader's device memory; Luna's own line has no pair id. It names a catalog entry, and what
+    # the device remembered is never stored.
+    companion_pair: str | None = Field(default=None, min_length=1, max_length=96)
+    # Money lens (#711): the approved light action stored with the reading the user saw, so a
+    # replay never depends on today's registry. Empty on every other candidate.
+    money_light: str | None = Field(default=None, max_length=200)
+    # The Roast sentence of the takeaway the card shows, stored with the card so a replay never
+    # depends on today's registry (Codex on #1299). "" means the card was opened while that Roast
+    # sentence was not approved, and says the issue's jab. Empty (None) on every other candidate.
+    takeaway_roast: str | None = Field(default=None, max_length=200)
+    # The direct sentence of that takeaway, stored beside the Roast sentence: the Roast voice finds
+    # the card's own takeaway in its thesis by this text, so revising or withdrawing the direct
+    # registry entry later changes nothing (Codex r5 on #1299). Set exactly when takeaway_roast is.
+    takeaway_direct: str | None = Field(default=None, max_length=200)
 
     @model_serializer(mode="wrap")
     def _omit_empty_companion(self, handler: SerializerFunctionWrapHandler) -> Any:
@@ -605,7 +647,14 @@ class ReadingCandidate(BaseModel):
         # use reading-candidate/v2; see docs/operations/luna-rewrite-release-runbook.md.
         data = handler(self)
         if isinstance(data, dict):
-            for key in ("companion", "companion_roast"):
+            for key in (
+                "companion",
+                "companion_roast",
+                "companion_pair",
+                "money_light",
+                "takeaway_roast",
+                "takeaway_direct",
+            ):
                 if data.get(key) is None:
                     data.pop(key, None)
         return data
@@ -781,6 +830,7 @@ class ExperimentProjection(BaseModel):
 
 
 LIGHTER_ACTION_MAX_CHARS = 120
+SITUATION_VARIANT_MAX_CHARS = 240
 
 
 class LighterActionProjection(BaseModel):
@@ -840,6 +890,13 @@ class ReadingSectionsProjection(BaseModel):
     # The stored roast wording of that line, when the card stored one (#657). Used only to
     # voice the card; never sent over the API.
     companion_roast: str | None = Field(default=None, exclude=True)
+    # The stored Roast sentence of the takeaway ("" = the jab); same use, never sent over the API.
+    takeaway_roast: str | None = Field(default=None, exclude=True)
+    # The direct sentence stored with it; same use, never sent over the API.
+    takeaway_direct: str | None = Field(default=None, exclude=True)
+    # The issue that stored sentence belongs to (from the stored blueprint); the stored sentence
+    # is only looked for in that issue's card, never matched against every issue.
+    takeaway_issue: str | None = Field(default=None, exclude=True)
 
 
 class ReadingEvidenceProjection(BaseModel):
@@ -848,6 +905,32 @@ class ReadingEvidenceProjection(BaseModel):
     title: str
     claims: tuple[str, ...]
     framework_disclosure: str
+
+
+SituationChoice = Literal["job_search", "study_and_work", "money_tight", "family_pressure"]
+
+
+class SituationVariantProjection(BaseModel):
+    """A student bundle of the card's own Daily issue (#706, US-21 AC15): words only.
+
+    Sent to every reader alike; the reader's device decides which one, if any, to show. The
+    server never learns the choice.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hook: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+    manifestation: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+    micro_action: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+
+
+class LaLineProjection(BaseModel):
+    """Which catalog line of Lá this reading shows (W1, #626): ids only, for the device memory."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    issue: str = Field(min_length=1, max_length=64)
+    pair: str = Field(min_length=1, max_length=96)
 
 
 class ReadingContentProjection(BaseModel):
@@ -876,6 +959,23 @@ class ReadingContentProjection(BaseModel):
     alone_action: AloneActionProjection | None = None
     # Daily only (#703): one short "others meet this too" line, for a few everyday issues.
     common_line: str | None = Field(default=None, min_length=1, max_length=LIGHTER_ACTION_MAX_CHARS)
+    # Daily only (US-21 AC15): the same words for every reader, keyed by the chip values of #706.
+    # The device picks; the server reads no choice. While the server flag is off, or the card has
+    # no pack, the key is not sent at all: a reading serializes byte for byte as it did before.
+    situation_variants: dict[SituationChoice, SituationVariantProjection] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    # Daily only (US-03 section 26): present only while `daily_quiet_days` is on. True on a quiet
+    # day (the small-action box starts folded). False means "feature on, not a quiet day"; the
+    # reader's device then folds the box when the mood of the day is "Đuối". Absent: feature off.
+    # Computed from the editorial seed and the date only; never from user data.
+    # `exclude_if`: with the setting off the key is absent, not null, so the reading is byte for
+    # byte what it was before section 26 (AC-QUIET-11). It also keeps the OpenAPI schema as is.
+    quiet_day: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Daily only (W1, #626): the catalog line in ``sections.companion``, for the reader's device to
+    # remember. Present only while `daily_la_line_memory` is on and the line is a catalog line (not
+    # Luna's own). It always describes the line in this reading, in the voice that was asked for.
+    la_line: LaLineProjection | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AvailableReadingUpdate(BaseModel):
@@ -925,7 +1025,9 @@ def canonical_reading_plan_key(plan: ReadingPlan, *, chart_snapshot_id: UUID | N
     # Plans stored before B1b (daily_selection) or B3-1a (daily_variety) lack the
     # field; omitting it when None keeps their identity unchanged on re-keying.
     excluded = {
-        field for field in ("daily_selection", "daily_variety") if getattr(plan, field) is None
+        field
+        for field in ("daily_selection", "daily_variety", "money_situation")
+        if getattr(plan, field) is None
     } or None
     factual_key = sha256(
         plan.model_dump_json(exclude_none=False, exclude=excluded).encode()
@@ -1005,6 +1107,9 @@ def canonical_lens_variant(background_lens: BackgroundLens | None) -> str | None
     return sha256(f"reading-projection-lens-v1\x1f{background_lens.value}".encode()).hexdigest()
 
 
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
 class ReadingPlanRecord(BaseModel):
     """Immutable encrypted-at-rest plan owned by one guest birth profile."""
 
@@ -1021,6 +1126,17 @@ class ReadingPlanRecord(BaseModel):
 
     @model_validator(mode="after")
     def validate_identity(self) -> "ReadingPlanRecord":
+        if self.plan.background_lens is BackgroundLens.MONEY:
+            # A money plan is identified by a keyed HMAC (#709 section 4), checked against the
+            # key ring where the keys live. It can never carry an unkeyed hash identity.
+            unkeyed = {
+                canonical_reading_plan_key(self.plan),
+                canonical_reading_plan_key(self.plan, chart_snapshot_id=self.chart_snapshot_id),
+            }
+            if not _HEX64.fullmatch(self.plan_key) or self.plan_key in unkeyed:
+                raise ValueError("a money plan needs a keyed identity")
+            _validate_aware(self.created_at, "created_at")
+            return self
         # Historical rows use the factual-only identity and remain readable.
         if self.plan_key not in {
             canonical_reading_plan_key(self.plan),
@@ -1106,6 +1222,21 @@ class ReadingProjectionRecord(BaseModel):
 
     @model_validator(mode="after")
     def validate_scope(self) -> "ReadingProjectionRecord":
+        unkeyed = {canonical_lens_variant(lens) for lens in BackgroundLens}
+        if self.lens_variant == canonical_lens_variant(BackgroundLens.MONEY):
+            raise ValueError("the money lens never has an unkeyed identity")
+        if self.lens_variant is not None and self.lens_variant not in unkeyed:
+            # A keyed lens identity (money, #709 section 4): the HMAC scope and lens are checked
+            # against the key ring by the code that holds the keys, not derivable here.
+            if not _HEX64.fullmatch(self.scope_key):
+                raise ValueError("a keyed projection needs a keyed scope identity")
+            if self.active_revision_id is not None and (
+                self.active_revision_id == self.available_revision_id
+            ):
+                raise ValueError("active and available revisions must be different")
+            _validate_aware(self.created_at, "created_at")
+            _validate_aware(self.updated_at, "updated_at")
+            return self
         expected = canonical_projection_scope_key(
             purpose=self.purpose,
             tradition=self.tradition,

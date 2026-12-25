@@ -8,6 +8,7 @@ import {
   createRadarInvite,
   deleteRadarResult,
   deleteGuest,
+  getContextualReading,
   getDailyNote,
   getContentRewriteStatus,
   getHealth,
@@ -21,6 +22,7 @@ import {
   setContentRewriteConsent,
   SESSION_EPOCH_KEY,
 } from "./client";
+import { beginLaLineMemoryWrite, LA_LINE_MEMORY_KEY, lastLaLine, rememberLaLine } from "../storage/laLineMemory";
 import { readSavedNoteMutationQueue } from "../storage/savedNoteMutationQueue";
 import { testLocks, testRequestUrl } from "../session/testLocks";
 
@@ -138,15 +140,20 @@ describe("API client reliability", () => {
     });
     await verifyAccountCode("012345", "login-nonce");
     expect(sessionStorage.getItem(SESSION_EPOCH_KEY)).toBe("account-b");
+    // Which line Lá said last (W1) stays while sign-out is not confirmed and goes once it is.
+    await rememberLaLine(beginLaLineMemoryWrite(), "changed-plan", { pair: "la.issue.changed-plan.02", day: "2026-11-18", appearance: "00000000-0000-4000-8000-0000000000a1" });
     vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
     await expect(logoutAccount()).rejects.toThrow("offline");
     expect(sessionStorage.getItem(SESSION_EPOCH_KEY)).toBe("account-b");
+    expect(lastLaLine("changed-plan")?.pair).toBe("la.issue.changed-plan.02");
     vi.mocked(fetch).mockImplementationOnce(() => {
       document.cookie = "la_lanh_csrf=; Max-Age=0; path=/";
       return Promise.resolve(new Response(null, { status: 204 }));
     });
     await logoutAccount();
     expect(sessionStorage.getItem(SESSION_EPOCH_KEY)).toBeNull();
+    expect(lastLaLine("changed-plan")).toBeNull();
+    expect(localStorage.getItem(LA_LINE_MEMORY_KEY)).toBeNull();
   });
 
   it("uses a single API prefix and CSRF protection for rewrite consent", async () => {
@@ -223,6 +230,26 @@ describe("API client reliability", () => {
       format: "story_9_16",
       revision_id: newRevisionId,
     });
+  });
+
+  it("sends Lá's remembered lines with the Daily and an angle, and no header when there are none (W1, #626)", async () => {
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(jsonResponse({
+      id: "note-a", scope_key: "scope-a", active: { revision_id: "revision-a" },
+    })));
+    const sent = (call: number) => new Headers(fetchMock.mock.calls[call]?.[1]?.headers);
+
+    await getDailyNote();
+    expect(sent(0).has("X-La-Line-Memory")).toBe(false);
+
+    await rememberLaLine(beginLaLineMemoryWrite(), "changed-plan", {
+      pair: "la.issue.changed-plan.02", day: "2026-12-25", appearance: "00000000-0000-4000-8000-000000000010",
+    });
+    await getDailyNote();
+    await getContextualReading("work");
+    expect(sent(1).get("X-La-Line-Memory")).toBe("changed-plan=la.issue.changed-plan.02");
+    expect(sent(2).get("X-La-Line-Memory")).toBe("changed-plan=la.issue.changed-plan.02");
+    expect(sent(2).get("Content-Type")).toBe("application/json");
   });
 
   it("aborts a request after 15 seconds and classifies the timeout as queueable connectivity loss", async () => {

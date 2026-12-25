@@ -31,6 +31,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from scripts import persona_preflight
+
 ROOT = Path(__file__).resolve().parents[3]
 PERSONAS = ROOT / "qa" / "personas" / "personas-100.json"
 WEB_CATALOG = ROOT / "apps" / "web" / "src" / "shared" / "ui" / "la" / "laCatalog.generated.ts"
@@ -97,6 +99,11 @@ def _client(db_url: str) -> Any:
                 if os.environ.get("PERSONA_SIM_TOPIC_SCHEDULE_FROM")
                 else None
             ),
+            daily_date_only_sky_from=(
+                date.fromisoformat(os.environ["PERSONA_SIM_DATE_ONLY_SKY_FROM"])
+                if os.environ.get("PERSONA_SIM_DATE_ONLY_SKY_FROM")
+                else None
+            ),
         )
     )
     client = TestClient(app, base_url=ORIGIN)
@@ -111,7 +118,7 @@ def _section(note: dict[str, Any], name: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
-# The saved mood's offer, as ``MOOD_ALTERNATIVES`` in useDailyActionView.ts (#627, #701).
+# The offer of the mood on screen, as ``MOOD_ALTERNATIVES`` in useDailyActionView.ts (#627, #701).
 MOOD_ALTERNATIVES: dict[str, str] = {
     "Đuối": "lighter_action",
     "Căng": "slow_action",
@@ -122,10 +129,12 @@ MOOD_ALTERNATIVES: dict[str, str] = {
 def shown_action(active: dict[str, Any], saved_mood: str | None) -> dict[str, Any]:
     """The small action on the persona's screen, chosen the way the web chooses it (#627, #701).
 
-    Same rule as ``useDailyActionView.ts`` / ``HomePage.tsx``: the saved mood's offer is shown
-    only when the reading carries it and the server confirmed that mood for this note: "Đuối"
-    the lighter action, "Căng" the slow one, "Lạc trôi" one clear step. Other moods, and a mood
-    that was not saved, never change the action. The persona does not press the switch. The kept
+    Same rule as ``useDailyActionView.ts`` / ``HomePage.tsx``: the offer of the mood on screen is
+    shown when the reading carries it: "Đuối" the lighter action, "Căng" the slow one, "Lạc trôi"
+    one clear step; "Rực" and "Chill" never change the action. On the web the mood on screen is the
+    pick still waiting to be saved if there is one, else the saved mood (US-04 AC14, 05.12, #674).
+    A persona's save is always answered before it reads the action, so here that mood is the saved
+    one (``saved_mood``). The persona does not press the switch. The kept
     action is the one on screen (``NoteDetailPage.tsx``), so its experiment comes back with it;
     an offer without one cannot be kept.
 
@@ -440,6 +449,7 @@ def main() -> None:
     personas = json.loads(Path(args.personas).read_text(encoding="utf-8"))["personas"]
     if args.only:
         personas = [p for p in personas if p["id"] in set(args.only)]
+    persona_preflight.require(personas)
     batches = [personas[i :: args.workers] for i in range(args.workers)]
     started = time.monotonic()
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
@@ -464,6 +474,7 @@ def main() -> None:
         json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
     print(json.dumps(meta, ensure_ascii=False))
+    persona_preflight.require(personas, results)  # after the files: a bad run stays readable
 
 
 if __name__ == "__main__":

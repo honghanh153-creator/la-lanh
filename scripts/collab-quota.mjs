@@ -25,7 +25,13 @@ const names = labels => (labels ?? []).map(l => l?.name ?? l);
 // L60 (21.11.2026): hotfix #863 had `incident` without a severity, so the loop did not take it first
 // while collab/integration was red. An incident is serious unless it is explicitly marked lower
 // (`severity:P2` or below): a missing severity fails safe, first in line.
-export const serious = labels => { const n = names(labels); return n.includes('incident') && !n.some(x => /^severity:P[2-9]$/.test(x)); };
+// FIX-999 (review of #999, L92): with the PR's and the issue's labels read together, an explicit
+// `severity:P0`/`severity:P1` on either side wins over a known lower severity on the other, so a real
+// high incident is not demoted. A missing severity on one side never outweighs a P2 on the other (#996).
+// A severity label outside P0..P9 is unknown and ignored, so it fails safe like a missing one.
+const highSeverity = n => n.some(x => /^severity:P[01]$/.test(x));
+const lowSeverity = n => n.some(x => /^severity:P[2-9]$/.test(x));
+export const serious = labels => { const n = names(labels); return n.includes('incident') && (highSeverity(n) || !lowSeverity(n)); };
 
 // Three-agent dispatch 28.11.2026, part D. Two reasons an open 7-week issue with no open PR must not
 // start new work by itself (they never hide an incident, and never touch a unit that has an open PR):
@@ -38,12 +44,50 @@ export const serious = labels => { const n = names(labels); return n.includes('i
 export const uiApprovalPath = () => join(stateDir, 'state', 'ui-master-approval.json');
 export const uiHoldOpen = ['area:ops', 'area:content', 'area:privacy'];
 // A missing file means this host never set the hold; a file with any status other than approved holds.
+// The owner's approval of 28.11 was recorded as `owner_approved_for_integration`; reading only
+// `^approved` kept every feature issue held for eleven days after she approved. Approved means the
+// status is `approved` or `owner_approved`, alone or followed by `_<scope>`; anything else holds.
+export const uiApproved = status => /^(owner_)?approved(_|$)/i.test(String(status ?? ''));
 export function uiHold({ path = uiApprovalPath() } = {}) {
   const s = readJson(path, null);
   if (!s) return false;
-  return !/^approved/i.test(String(s.status ?? ''));
+  return !uiApproved(s.status);
 }
 export const mergedBase = 'collab/integration';
+// BT1 step 0 (owner 28.11.2026, 3-agent coordination): while `drainAt` or more PRs are open, the plan
+// holds only work already in progress (units with an open PR) plus incidents and safety issues. No
+// issue-only unit starts, so the open queue drains before new work opens.
+// CJ1 (owner 03.12.2026): the drain counts only the PRs the machine can work on. A draft, a PR
+// labelled needs-owner and a PR stacked on another PR (its base is not collab/integration) wait for
+// someone else, so they do not hold new work. A PR whose base is unknown still counts (fail safe).
+export const drainAt = 15;
+export const drainHeld = pr => pr?.isDraft === true || names(pr?.labels).includes('needs-owner')
+  || (typeof pr?.baseRefName === 'string' && pr.baseRefName !== mergedBase);
+export const drainState = prs => {
+  const all = Array.isArray(prs) ? prs : [];
+  const open = all.filter(pr => !drainHeld(pr)).length;
+  return { on: open >= drainAt, open, at: drainAt, total: all.length, held: all.length - open };
+};
+export const drainReason = d => `đang dọn PR mở (${d.open} PR máy làm tiếp được ≥ ${d.at})`;
+// Codex r1 on #978: the exemption has to be reachable. Any incident (also `severity:P2`) and any issue
+// labelled `safety` is read by `quotaIssues` and is a unit in `workUnits`, with or without the 7-week label.
+export const safetyLabel = 'safety';
+export const drainExempt = labels => { const n = names(labels); return serious(labels) || n.includes('incident') || n.includes(safetyLabel); };
+// R7 (owner 16.11: incidents and safety work go first). #978 follow-up: a unit labelled `safety` (on
+// the PR or on its item issue) goes first and apart like a serious incident, also while the queue
+// drains; before, a standalone safety issue was admitted but 15 ordinary PRs took every seat. Being
+// drain-exempt is wider than being urgent: an incident marked `severity:P2` or lower is exempt only.
+export const urgent = labels => serious(labels) || names(labels).includes(safetyLabel);
+// #996 (L92): a PR's urgency reads its own labels and its item issue's labels together, as workUnits
+// does, so `incident` on one side and `severity:P2` on the other is a P2 incident, not urgent. Before,
+// the file gate and the lanes read each side alone and let such a PR hold a safety PR. `itemLabels`
+// maps each read item issue to its label names (the file gate and the lanes read it); unread facts
+// (null) give an empty map, so only the PR's own labels count.
+// `withItem` is that joined list; fileRank reads `incident` from it too, so a P2 incident ranks the same
+// whichever side carries the label.
+export const itemLabels = issues => new Map((issues ?? []).map(i => [i.number, names(i.labels)]));
+export const withItem = (prLabels, items, item) => [...names(prLabels), ...(items?.get(item) ?? [])];
+export const urgentWith = (prLabels, items, item) => urgent(withItem(prLabels, items, item));
 // The criteria a PR claims, ranges included ("#714 AC1–AC5" names AC1 to AC5).
 export function claimedIds(body) {
   const ids = new Set(claimedCriteria(body));
@@ -77,7 +121,8 @@ export function startBlock(issue, { merged = new Map(), hold = false, mergedKnow
     const missing = issueCriteria(issue.body).filter(id => !done.claimed.has(id));
     return missing.length ? `đã có PR #${done.pr} merge, còn ${missing.join(', ')} chưa có PR nhận; cần mở việc tiếp` : `đã có PR #${done.pr} merge, đủ tiêu chí; cần đóng issue`;
   }
-  if (hold && !n.some(l => uiHoldOpen.includes(l))) return 'đang giữ UI và tính năng mới';
+  // The UI hold is about new screens and features; an incident or safety issue is neither.
+  if (hold && !drainExempt(issue.labels) && !n.some(l => uiHoldOpen.includes(l))) return 'đang giữ UI và tính năng mới';
   return null;
 }
 
@@ -96,7 +141,7 @@ export function readMergedItems(gh, { limit = mergedLimit } = {}) {
 export function quotaIssues(gh, { hold = uiHold(), readMerged = true, limit = mergedLimit } = {}) {
   const read = label => gh.json(['issue', 'list', '--repo', repo, '--state', 'open', '--label', label, '--limit', '200', '--json', 'number,title,labels,body']);
   const byNumber = new Map();
-  for (const label of [label7w, 'incident']) for (const i of read(label) ?? []) byNumber.set(i.number, i);
+  for (const label of [label7w, 'incident', safetyLabel]) for (const i of read(label) ?? []) byNumber.set(i.number, i);
   let merged = new Map();
   let mergedKnown = true;
   if (readMerged) { try { merged = readMergedItems(gh, { limit }); } catch { mergedKnown = false; } } else mergedKnown = false;
@@ -108,6 +153,7 @@ export function quotaIssues(gh, { hold = uiHold(), readMerged = true, limit = me
 // Issue-only units (7-week task issues with criteria, no open PR, not needs-owner) come after PRs;
 // one with a `startBlock` (part D) is listed as not ready, with the reason, so it is never picked.
 export function workUnits({ turns, prs, issues }) {
+  const drain = drainState(prs);
   const prLabels = new Map((prs ?? []).map(p => [p.number, names(p.labels)]));
   const issueBy = new Map((issues ?? []).map(i => [i.number, i]));
   const units = new Map();
@@ -118,7 +164,7 @@ export function workUnits({ turns, prs, issues }) {
     u.prs.push(t.number);
     u.turns.push(t);
     u.plan7w ||= labels.includes(label7w);
-    u.incident ||= serious(labels.map(name => ({ name })));
+    u.incident ||= urgent(labels);
     units.set(key, u);
   }
   const out = [...units.values()].map(u => ({ ...u, ready: u.turns.some(t => t.turn !== 'hold') }));
@@ -126,9 +172,9 @@ export function workUnits({ turns, prs, issues }) {
   for (const i of issues ?? []) {
     const n = names(i.labels);
     if (named.has(i.number) || n.includes('needs-owner') || !issueCriteria(i.body).length) continue;
-    if (!n.includes(label7w) && !serious(i.labels)) continue;
-    const block = i.startBlock ?? null;
-    out.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: serious(i.labels), area: 'feature', title: i.title, ready: !block, start: !block, ...(block ? { skip: block } : {}) });
+    if (!n.includes(label7w) && !drainExempt(i.labels)) continue;
+    const block = i.startBlock ?? (drain.on && !drainExempt(i.labels) ? drainReason(drain) : null);
+    out.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: urgent(i.labels), area: 'feature', title: i.title, ready: !block, start: !block, ...(block ? { skip: block } : {}) });
   }
   return out;
 }
@@ -223,7 +269,8 @@ if (isMain(import.meta.url)) {
   try {
     const gh = makeGh();
     const prs = gh.openPrs();
-    const units = workUnits({ turns: turnsFor(prs, { baseFiles: gh.compareFiles }), prs, issues: quotaIssues(gh) });
+    const issues = quotaIssues(gh);
+    const units = workUnits({ turns: turnsFor(prs, { baseFiles: gh.compareFiles, issues }), prs, issues });
     const r = checkPrep(String(process.argv[at + 1] ?? '').split(',').filter(Boolean), units);
     process.stdout.write(`${JSON.stringify({ ok: r.ok, reasons: r.reasons, plan7w: r.items?.filter(u => u.plan7w).map(u => u.key), want: r.want })}\n`);
     process.exitCode = r.ok ? 0 : 3;

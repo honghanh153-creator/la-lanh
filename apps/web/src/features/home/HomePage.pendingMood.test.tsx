@@ -132,7 +132,10 @@ describe("Home pending mood lifecycle (P04)", () => {
   vi.mocked(checkInMood).mockImplementation(storing({id:"00000000-0000-4000-8000-000000000099",daily_note_id:baseNoteId,mood:"Chill",checked_in_at:"2026-10-22T00:00:00Z"}));
   Object.defineProperty(navigator,"onLine",{value:false,configurable:true});
   renderPage(); await screen.findByRole("heading",{name:vibe.sections.hook});
+  // After a reload the waiting pick is back on the mood control before anything is sent (#674).
+  await screen.findByRole("button",{name:"Cảm giác hôm nay: Chill"});
   expect(checkInMood).not.toHaveBeenCalled();
+  expect(JSON.parse(localStorage.getItem("la-lanh-pending-mood-v1")!).mood).toBe("Chill");
   Object.defineProperty(navigator,"onLine",{value:true,configurable:true});
   act(()=>{window.dispatchEvent(new Event("online"));window.dispatchEvent(new Event("online"));});
   await waitFor(()=>expect(checkInMood).toHaveBeenCalledTimes(1));
@@ -170,7 +173,8 @@ describe("Home pending mood lifecycle (P04)", () => {
   Object.defineProperty(navigator,"onLine",{value:false,configurable:true});
   act(()=>{window.dispatchEvent(new Event("offline"));});
   const user=userEvent.setup(); renderPage();
-  await user.click(await screen.findByRole("button",{name:"Chọn cảm giác hôm nay"}));
+  // The pick queued on the earlier visit is on the control again after the reload (#674).
+  await user.click(await screen.findByRole("button",{name:"Cảm giác hôm nay: Chill"}));
   await user.click(screen.getByRole("button",{name:/Rực/}));
   await screen.findByRole("button",{name:"Cảm giác hôm nay: Rực"});
   expect(localStorage.getItem("la-lanh-pending-mood-v1")).toBeNull();
@@ -187,7 +191,7 @@ describe("Home pending mood lifecycle (P04)", () => {
   vi.mocked(checkInMood).mockImplementation(storing({id:"00000000-0000-4000-8000-000000000097",daily_note_id:baseNoteId,mood:"Rực",checked_in_at:"2026-10-22T00:02:00Z"}));
   Object.defineProperty(navigator,"onLine",{value:false,configurable:true});
   const user=userEvent.setup(); const first=renderPage();
-  await user.click(await screen.findByRole("button",{name:"Chọn cảm giác hôm nay"}));
+  await user.click(await screen.findByRole("button",{name:"Cảm giác hôm nay: Chill"}));
   act(()=>{onlineManager.setOnline(false);}); // TanStack now pauses the check-in in memory
   await user.click(screen.getByRole("button",{name:/Rực/}));
   await screen.findByRole("button",{name:"Cảm giác hôm nay: Rực"});
@@ -197,6 +201,9 @@ describe("Home pending mood lifecycle (P04)", () => {
   // Reload while still offline: the paused request and the in-memory client are gone.
   first.unmount();
   renderPage();
+  // Still offline after the reload: the newer pick shows, not the older one and not "no mood" (#674).
+  await screen.findByRole("button",{name:"Cảm giác hôm nay: Rực"});
+  expect(checkInMood).not.toHaveBeenCalled();
   Object.defineProperty(navigator,"onLine",{value:true,configurable:true});
   act(()=>{onlineManager.setOnline(true); window.dispatchEvent(new Event("online"));});
   await waitFor(()=>expect(checkInMood).toHaveBeenCalledTimes(1));
