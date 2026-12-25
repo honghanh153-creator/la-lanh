@@ -8,12 +8,14 @@ as approved, in memory only: they are what the edition waits for. Synthetic peop
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -48,10 +50,12 @@ from app.domains.readings.voice import ReadingVoice
 from tests.readings.test_application import MemoryReadingRepository
 from tests.readings.test_daily_card_90_days import _readers
 from tests.readings.test_daily_rotation import GUEST, KEY
+from tests.readings.test_daily_thesis_roles import _gives_command
 
 FIRST_DAY = date(2026, 12, 25)
 # Longer than two windows, so windows that start on any day of the first month are checked too.
 DAYS = 62
+HELD_COPY = Path(__file__).resolve().parents[4] / "scripts" / "copy-batch-held.json"
 READERS = [("exact", 3), ("approximate", 3), ("date-only", 18)]
 MOOD_OFFERS = {"light": "lighter_action", "slow": "slow_action", "clear": "clear_action"}
 
@@ -324,6 +328,20 @@ def test_no_line_of_the_edition_is_written_twice() -> None:
     assert [i for i in ids if i not in registry] == []
     twice = [t for t, n in Counter(registry[i].text for i in ids).items() if n > 1]
     assert twice == []
+
+
+def test_the_edition_waits_for_no_line_that_cannot_be_approved() -> None:
+    """The switch works only when every line is approved, so one held line keeps it off for good.
+
+    The copy batch never approves a held line (``copy-batch-held.json``, #1395), and an approved
+    takeaway that tells the reader what to do breaks ``test_daily_thesis_roles``."""
+
+    registry = copy_approval.load_registry()
+    held = json.loads(HELD_COPY.read_text(encoding="utf-8"))["held"]
+    lines = [*edition_copy_ids(), *(i for day in DAY_ACTION_CATALOG.values() for i, _ in day)]
+    assert [i for i in lines if i in held] == []
+    ends = [i for i in edition_copy_ids() if i.startswith("takeaway.")]
+    assert [i for i in ends if _gives_command(registry[i].text)] == []
 
 
 def test_the_daily_gate_takes_every_companion_line_of_the_edition() -> None:
