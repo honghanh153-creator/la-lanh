@@ -61,7 +61,7 @@ FIRST_DAY = date(2026, 12, 25)
 DAYS = 62
 HELD_COPY = Path(__file__).resolve().parents[4] / "scripts" / "copy-batch-held.json"
 READERS = [("exact", 3), ("approximate", 3), ("date-only", 18)]
-REMEMBERED = {issue: f"la.issue.{issue}.02" for issue in DAILY_ISSUES}
+REMEMBERED: dict[str, str] = {issue: f"la.issue.{issue}.02" for issue in DAILY_ISSUES}
 MOOD_OFFERS = {"light": "lighter_action", "slow": "slow_action", "clear": "clear_action"}
 
 
