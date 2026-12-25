@@ -32,7 +32,6 @@ from app.domains.readings.daily_rotation import (
     bundle_ordinal_on_day,
     calendar_slots,
     staircase_slots,
-    top_k_slot,
 )
 from app.domains.readings.daily_topics import (
     SCHEDULE_BLOCK_DAYS,
@@ -1299,6 +1298,15 @@ def _situation_pool(
     )
 
 
+def _issue_phase(seed: str, length: int) -> int:
+    """Stable per-reader phase offset so readers sharing one pool do not march in lockstep."""
+
+    if length < 1:
+        return 0
+    digest = sha256(f"{seed}\x1fissue-phase".encode()).digest()
+    return int.from_bytes(digest[:8], "big") % length
+
+
 def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituation | None:
     if not pool:
         return None
@@ -1312,16 +1320,21 @@ def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituati
             # Date-only: the pool is the same every day, so a fixed per-reader order walked by
             # day spaces every topic ``len(pool)`` days apart without any history.
             order = rotation_order(variety.seed, keys)
-            return pool[keys.index(order[variety.day_index % len(order)])]
+            phase = _issue_phase(variety.seed, len(order))
+            return pool[keys.index(order[(variety.day_index + phase) % len(order)])]
         history = [key or None for key in variety.topic_history]
         return pool[pick_topic(keys, history, seed=variety.seed, index=variety.day_index)]
-    slot = top_k_slot(variety.day_index, len(pool))
+    keys = [situation.issue_key for situation in pool]
+    order = rotation_order(variety.seed, keys)
+    phase = _issue_phase(variety.seed, len(order))
+    pos = (variety.day_index + phase) % len(order)
+    chosen_key = order[pos]
     recent = variety.recent_issue_keys
-    if len(pool) >= 2 and len(recent) == 2 and recent[0] == recent[1] == pool[slot].issue_key:
+    if len(order) >= 2 and len(recent) == 2 and recent[0] == recent[1] == chosen_key:
         # AC05: the guard pair. Plans since PR #39 pass (D-1, D-1) only on odd days, so an odd
         # day never repeats the even day before it; older frozen plans replay their stored pair.
-        slot = (slot + 1) % len(pool)
-    return pool[slot]
+        chosen_key = order[(pos + 1) % len(order)]
+    return pool[keys.index(chosen_key)]
 
 
 def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int | None:

@@ -19,6 +19,7 @@ from app.domains.astro.models import (
     TransitToNatalSnapshot,
 )
 from app.domains.readings.daily_psychology import select_daily_situation
+from app.domains.readings.daily_rotation import cycle_order
 from app.domains.readings.models import (
     JYOTISH_INTERPRETATION_KNOWLEDGE_VERSION,
     WESTERN_INTERPRETATION_KNOWLEDGE_VERSION,
@@ -238,7 +239,9 @@ class ReadingPlanner:
             # plan that served one situation for every day. No transit, aspect, house, angle or
             # Moon fact is used; public precision stays approximate.
             stable = self._stable_placements(chart, purpose)
-            selected, hero_refs = self._select_natal(stable, purpose, editorial_seed)
+            selected, hero_refs = self._select_natal(
+                stable, purpose, editorial_seed, daily_variety=daily_variety
+            )
             if hero_refs:
                 return self._daily_plan(
                     chart,
@@ -262,7 +265,9 @@ class ReadingPlanner:
             )
 
         candidates = self._natal_candidates(chart, purpose)
-        selected, hero_refs = self._select_natal(candidates, purpose, editorial_seed)
+        selected, hero_refs = self._select_natal(
+            candidates, purpose, editorial_seed, daily_variety=daily_variety
+        )
         if purpose is ReadingPurpose.DAILY_NOTE and chart.config.tradition is Tradition.WESTERN:
             return self._daily_plan(
                 chart,
@@ -727,6 +732,8 @@ class ReadingPlanner:
         candidates: tuple[DerivedFactor, ...],
         purpose: ReadingPurpose,
         editorial_seed: str | None,
+        *,
+        daily_variety: DailyVariety | None = None,
     ) -> tuple[list[DerivedFactor], tuple[str, ...]]:
         maximum = _MAX_NATAL_FACTORS[purpose]
         by_id = {factor.id: factor for factor in candidates}
@@ -741,7 +748,7 @@ class ReadingPlanner:
         ]
         if purpose is ReadingPurpose.DAILY_NOTE:
             personal_values = {body.value for body in _PERSONAL_BODIES}
-            focus_domain = self._daily_focus_domain(editorial_seed)
+            focus_domain = self._daily_focus_domain(editorial_seed, daily_variety)
             higher_order_candidates.sort(
                 key=lambda factor: (
                     -sum(subject in personal_values for subject in factor.subjects),
@@ -752,7 +759,12 @@ class ReadingPlanner:
             )
         higher_order = None
         if higher_order_candidates:
-            if purpose is ReadingPurpose.DAILY_NOTE and editorial_seed:
+            if purpose is ReadingPurpose.DAILY_NOTE and daily_variety is not None:
+                # Per-reader rotation breaks cross-user phase lock for identical birth dates.
+                pool = higher_order_candidates[: min(4, len(higher_order_candidates))]
+                order = cycle_order(daily_variety.seed, "planner:higher-order", 0, len(pool))
+                higher_order = pool[order[daily_variety.day_index % len(order)]]
+            elif purpose is ReadingPurpose.DAILY_NOTE and editorial_seed:
                 # Rotate within the strongest personal factors so a new local day
                 # changes the visible synthesis, not merely its revision identity.
                 pool = higher_order_candidates[: min(4, len(higher_order_candidates))]
@@ -1077,7 +1089,10 @@ class ReadingPlanner:
         )
 
     @staticmethod
-    def _daily_focus_domain(editorial_seed: str | None) -> ReadingDomain:
+    def _daily_focus_domain(
+        editorial_seed: str | None,
+        daily_variety: DailyVariety | None = None,
+    ) -> ReadingDomain:
         domains = (
             ReadingDomain.CORE,
             ReadingDomain.EMOTIONS,
@@ -1085,5 +1100,8 @@ class ReadingPlanner:
             ReadingDomain.RELATING,
             ReadingDomain.DRIVE,
         )
+        if daily_variety is not None:
+            order = cycle_order(daily_variety.seed, "planner:focus-domain", 0, len(domains))
+            return domains[order[daily_variety.day_index % len(order)]]
         digest = sha256((editorial_seed or "evergreen").encode()).digest()
         return domains[int.from_bytes(digest[:2], "big") % len(domains)]
