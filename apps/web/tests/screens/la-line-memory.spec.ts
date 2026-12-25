@@ -76,7 +76,8 @@ async function fakeApi(page: Page) {
       "GET /v1/daily-note/resonance": { consented: false, feedback_count: 0, last_choice: null },
       "GET /v1/daily-note/experiment": null,
       "GET /v1/saved-notes": [],
-      "GET /v1/birth-profile/supplement": { profile_id: "profile-test", profile_level: 3, birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null, approx_window: null },
+      // Time and place are both given: a missing one puts a notice in Lá's bubble instead of her line.
+      "GET /v1/birth-profile/supplement": { profile_id: "profile-test", profile_level: 3, birth_time_mode: "exact", time_precision: "exact", place_display_name: "Nơi thử", timezone_id: "Asia/Ho_Chi_Minh", approx_window: null },
       "GET /v1/month/status": { available: false, month: "2026-12", presets: [] },
       "GET /v1/radar/weekly": { version: "radar-weekly-v1", items: [] },
     };
