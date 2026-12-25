@@ -83,7 +83,7 @@ import { MoneyLensPanel } from "./money/MoneyLensPanel";
 import { useMoneyLens } from "./money/useMoneyLens";
 import { SITUATION_CHIP_ON } from "./situation/flag";
 import { SituationChip } from "./situation/SituationChip";
-import { dayNumberOf } from "./situation/situations";
+import { dayNumberOf, variantFor, withSituationVariant, type Situation } from "./situation/situations";
 
 const RITUAL_KEY = "la-lanh-daily-ritual-v1";
 const UNLOCK_SNOOZE_KEY = "la-lanh-birth-supplement-snooze-until";
@@ -175,6 +175,9 @@ export function HomePage() {
     else dailyAngleHandoff.clear();
   }, [heldContext, note, noteIdentity, queryClient, vibe]);
   const activeReading = note?.reading_projection?.active;
+  // US-21 AC15: the chip choice lives on this device; the words for it come in the reading itself.
+  const [situation, setSituation] = useState<Situation | null>(null);
+  const shownReading = activeReading && SITUATION_CHIP_ON ? withSituationVariant(activeReading, situation) : activeReading;
   const availableUpdate = note?.reading_projection?.available_update;
   const moodQuery = useQuery({
     queryKey: dailyMoodKey(note?.id),
@@ -221,7 +224,7 @@ export function HomePage() {
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
       ? actionView.alternative?.experiment
-      : activeReading?.experiment) ?? null;
+      : shownReading?.experiment) ?? null;
   const dailyExperiment = useDailyExperiment({
     enabled: Boolean(note?.id && !moneyShown && offersKeepableAction(activeReading)),
     onChosen: () => setMessage("Đã giữ một việc nhỏ để thử hôm nay. Bạn có thể dừng bất cứ lúc nào."),
@@ -572,7 +575,7 @@ export function HomePage() {
 
   const noteSection = activeReading ? (
     <HomeDailySignal
-      activeReading={activeReading}
+      activeReading={shownReading ?? activeReading}
       compact={compact}
       noteDate={note.note_date}
       actionView={actionView}
@@ -704,7 +707,7 @@ export function HomePage() {
       <HomeAnglesSlot noteDate={note.note_date} />
 
       {/* #706: "Mình đang…" stays off until the owner approves its notice and copy (AC2). */}
-      {SITUATION_CHIP_ON ? <SituationChip dayNumber={dayNumberOf(note.note_date)} /> : null}
+      {SITUATION_CHIP_ON ? <SituationChip dayNumber={dayNumberOf(note.note_date)} onChange={setSituation} storyHidden={variantFor(activeReading, situation) !== null} /> : null}
 
       {/* US-04 AC-GWT-01 / US-03 AC21: a secondary check-in after the Note, never before it. */}
       <section aria-labelledby="home-mood-title" className="home-mood-check">

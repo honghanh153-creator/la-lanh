@@ -27,6 +27,9 @@ import { LaLoading } from "../../shared/ui/la/LaLoading";
 import { useVibe } from "../../shared/vibe/useVibe";
 import { WeekNoteEntry } from "../week/WeekNoteEntry";
 import { noWindowReasonText } from "./noWindowReasonCopy";
+import { SITUATION_CHIP_ON } from "./situation/flag";
+import { useRememberedSituation } from "./situation/useRememberedSituation";
+import { withSituationVariant } from "./situation/situations";
 
 export function NoteDetailPage() {
   const navigate = useNavigate();
@@ -57,6 +60,10 @@ export function NoteDetailPage() {
   const waiting = unverified && query.isFetching;
   const note = unverified ? undefined : handoff?.note ?? query.data;
   const activeReading = note?.reading_projection?.active;
+  // US-21 AC15: the choice kept on this device picks the words of the card here too, as on Home.
+  // Only what is shown changes: the save, the share card and every request keep the plain reading (AC18).
+  const situation = useRememberedSituation();
+  const shownReading = activeReading && SITUATION_CHIP_ON ? withSituationVariant(activeReading, situation) : activeReading;
   const availableUpdate = note?.reading_projection?.available_update;
   const savedQuery = useQuery({
     queryKey: ["saved-notes"],
@@ -110,7 +117,7 @@ export function NoteDetailPage() {
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
       ? actionView.alternative?.experiment
-      : activeReading?.experiment;
+      : shownReading?.experiment;
 
   const chooseExperiment = () => {
     if (!note || !activeReading || !shownExperiment) return;
@@ -156,7 +163,7 @@ export function NoteDetailPage() {
           ) : null}
           {noWindowReasonText(note.fallback_reason) ? <p className="note-fallback-reason" data-testid="no-window-reason">{noWindowReasonText(note.fallback_reason)}</p> : null}
           {activeReading ? <ReadingContent
-            content={activeReading}
+            content={shownReading ?? activeReading}
             currentExperiment={dailyExperiment.experiment}
             experimentError={dailyExperiment.errorMessage}
             experimentStatus={dailyExperiment.status}

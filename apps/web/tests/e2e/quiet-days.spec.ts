@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 
 // US-03 section 26 ("Ngày chỉ đọc"): the small-action box starts folded on a quiet day and on a day
 // with the mood "Đuối", and starts open when the server's `daily_quiet_days` setting is off. Three
@@ -189,8 +189,9 @@ for (const scenario of CASES) {
 
         const url = page.url();
         const storedBefore = await stored(page);
-        let requests = 0;
-        const count = () => { requests += 1; };
+        // Kept as text, so a failure names the request (a red CI run once showed only "Received 1").
+        const requests: string[] = [];
+        const count = (request: Request) => { requests.push(`${request.method()} ${request.url()} (${request.resourceType()})`); };
         page.on("request", count);
         await page.getByRole("button", { name: scenario.ask, exact: true }).focus();
         await page.keyboard.press("Enter");
@@ -199,7 +200,7 @@ for (const scenario of CASES) {
         await expectFits(page, width, FOLD);
         await expect(page.getByText(QUIET_LINE)).toHaveCount(0);
         page.off("request", count);
-        expect(requests, "no request while opening").toBe(0);
+        expect(requests.length, `no request while opening, saw: ${requests.join(" | ")}`).toBe(0);
         expect(page.url(), "stays on the same screen").toBe(url);
         expect(await stored(page), "nothing written to device storage").toBe(storedBefore);
         await shot("opened");

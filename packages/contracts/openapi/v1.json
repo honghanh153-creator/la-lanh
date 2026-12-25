@@ -6492,6 +6492,28 @@
           "sections": {
             "$ref": "#/components/schemas/ReadingSectionsProjection"
           },
+          "situation_variants": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/SituationVariantProjection"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "job_search",
+                    "study_and_work",
+                    "money_tight",
+                    "family_pressure"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation Variants"
+          },
           "slow_action": {
             "anyOf": [
               {
@@ -7221,6 +7243,37 @@
         ],
         "title": "ShareLinkStatus",
         "type": "string"
+      },
+      "SituationVariantProjection": {
+        "additionalProperties": false,
+        "description": "A student bundle of the card's own Daily issue (#706, US-21 AC15): words only.\n\nSent to every reader alike; the reader's device decides which one, if any, to show. The\nserver never learns the choice.",
+        "properties": {
+          "hook": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Hook",
+            "type": "string"
+          },
+          "manifestation": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Manifestation",
+            "type": "string"
+          },
+          "micro_action": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Micro Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hook",
+          "manifestation",
+          "micro_action"
+        ],
+        "title": "SituationVariantProjection",
+        "type": "object"
       },
       "SkyChapterResponse": {
         "properties": {
