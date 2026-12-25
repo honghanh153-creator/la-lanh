@@ -1656,8 +1656,9 @@ def apply_daily_psychology(
     thesis = f"{personal_meaning} {takeaway}"
     if wheel is not None and selected is None:
         # A general topic says nothing about the reader. Saying so every day would be the one
-        # repeated line, so the note is read once a window; the evidence panel always has it.
-        if not (general_note and wheel.appearance % SLOTS_PER_ISSUE == 0):
+        # repeated line, so the note is read once a window, on the last visit (the ordinary Daily
+        # shows it too); the evidence panel always has it.
+        if not (general_note and wheel.appearance % SLOTS_PER_ISSUE == SLOTS_PER_ISSUE - 1):
             thesis = takeaway
     allowed_refs = {
         factor.id

@@ -114,7 +114,8 @@ class Settings(BaseSettings):
     daily_date_only_sky_from: date | None = Field(default=None, ge=date(2026, 1, 1))
     # First Daily date on which no line comes back within 30 days (``no_repeat``). Unset, or while
     # any line of the pinned edition is not approved, keeps the rotations above. An opened note is
-    # replayed unchanged; prefer a day after the release.
+    # replayed unchanged; prefer a day after the release. Keep the date
+    # once it is on: the order of the lines is counted from it.
     daily_no_repeat_from: date | None = Field(default=None, ge=date(2026, 1, 1))
     # #1114 (US-26): the Note Tuần route. Off by default for real users; while off the route
     # answers 404 and the reading is never built. Its sentences are pending copy.

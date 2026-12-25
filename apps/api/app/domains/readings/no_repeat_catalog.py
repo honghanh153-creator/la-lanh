@@ -8,6 +8,7 @@ bring a line back too soon. New copy goes in a new edition (see ``no_repeat``).
   situations with a chip pack (``situation_variants``) leave its bundles out, so a line the device
   may swap in is never also a card of another day.
 * ``NO_REPEAT_TAKEAWAYS``: explanation endings, by ``takeaway_variants`` number (1 is in code).
+  Walked from the last to the first: the one in code and those already served stand first.
 * ``COMPANION_PAIRS``: Lá's ``la.issue`` pairs. Pair 02 of ``missing-context`` is left out: it says
   "người kia muốn", which the Daily gate refuses as mind reading.
 * ``NO_REPEAT_SITUATIONS``: registry sentences that may make a topic part of a reader's six.
@@ -38,21 +39,21 @@ NO_REPEAT_BUNDLES: dict[str, tuple[int, ...]] = {
     "name-the-need": (1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12),
 }
 NO_REPEAT_TAKEAWAYS: dict[str, tuple[int, ...]] = {
-    "missing-context": (1, 2, 3, 4, 6),
+    "missing-context": (1, 3, 4, 6, 2),
     "too-many-open-loops": (1, 2, 3, 4, 5),
-    "changed-plan": (1, 2, 3, 4, 5),
-    "comparison-loop": (1, 2, 3, 4, 6),
+    "changed-plan": (1, 2, 4, 3, 5),
+    "comparison-loop": (1, 2, 3, 6, 4),
     "automatic-caretaking": (1, 2, 3, 4, 6),
     "decision-fatigue": (1, 2, 3, 4, 5),
-    "perfect-before-start": (1, 2, 3, 4, 5),
+    "perfect-before-start": (1, 2, 5, 3, 4),
     "group-pressure": (1, 2, 3, 5, 6),
     "avoid-small-conflict": (1, 2, 3, 4, 5),
-    "defend-old-choice": (1, 2, 3, 4, 5),
+    "defend-old-choice": (1, 2, 4, 3, 5),
     "capacity-before-agreement": (1, 3, 4, 5, 6),
-    "quick-reply": (1, 2, 3, 4, 6),
-    "repair-reply": (1, 2, 3, 4, 5),
-    "specific-feedback": (1, 2, 3, 4, 6),
-    "name-the-need": (1, 2, 3, 4, 5),
+    "quick-reply": (1, 3, 6, 2, 4),
+    "repair-reply": (1, 3, 2, 4, 5),
+    "specific-feedback": (1, 2, 4, 6, 3),
+    "name-the-need": (1, 2, 5, 3, 4),
 }
 COMPANION_PAIRS: dict[str, tuple[int, ...]] = {
     "missing-context": (1, 3, 4, 5),

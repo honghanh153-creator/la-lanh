@@ -1,12 +1,17 @@
 """No line comes back within 30 days: the "wheel" of a Daily note (US-21).
 
 A reader gets six topics that fit their own chart, in one fixed per-reader order, one topic a day.
-Day ``d`` is appearance ``d // 6`` of position ``d % 6``, and every part of the card (title, scene,
+Day ``d`` of the edition, counted from the date it was switched on, is appearance ``d // 6`` of
+position ``d % 6``, and every part of the card (title, scene,
 action, both explanation sentences, Lá's line, the lighter, slow, clear and no-contact actions) is
 a fixed per-reader order walked by appearance. Five appearances of one topic are 30 days, and each
 part has at least five lines per topic, so a line cannot return before day 30, whatever days the
 reader opens. Nothing is remembered on the device or read from stored history (US-21 AC05): the
 card is a function of the chart, the reader's rotation seed and the calendar day.
+
+Lines the ordinary Daily already shows stand at the end of each order: a reader who read them just
+before the switch meets them again about a month later, not in the first days. Moving the date once
+the edition is on would restart every order, so it stays as it is.
 
 The lines are pinned in ``no_repeat_catalog``. ``no_repeat_edition.edition_ready`` is false until
 every one of them is approved, and the caller then keeps the ordinary rotation, so a half-approved
@@ -21,7 +26,7 @@ sentence about the reader, only the general takeaway.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
 from app.domains.content.copy_approval import (
@@ -39,7 +44,11 @@ from app.domains.readings.daily_personalization import (
     SupportedSituation,
     eligible_daily_situations,
 )
-from app.domains.readings.daily_rotation import cycle_order
+from app.domains.readings.daily_rotation import (
+    BUNDLE_WINDOW_DAYS,
+    bundle_ordinal_on_day,
+    cycle_order,
+)
 from app.domains.readings.daily_topics import ISSUE_THEMES, rotation_order
 from app.domains.readings.models import (
     BackgroundLens,
@@ -63,7 +72,9 @@ AUTHORED_CARDS = 6
 MEANING_PREFIX = "meaning.daily."
 WHEEL_SITUATION_PREFIX = "situation.wheel."
 # What the walk means; part of the Daily content fingerprint once the edition is approved.
-NO_REPEAT_RULE = "wheel-6-topics-by-appearance-v1"
+NO_REPEAT_RULE = "wheel-6-topics-by-appearance-v2:familiar-lines-last"
+# In every list of lines, place 0 is the one written in code.
+_CODE_LINE_LAST = {0: 1}
 
 # The two angles that take a birth-date-only reader from four topics (three for some signs) to six.
 WHEEL_SUN_ISSUES: dict[str, tuple[str, ...]] = {
@@ -93,18 +104,35 @@ class WheelDay:
     seed: str
     appearance: int
     position: int
+    # The calendar day (``day_index``) on which the edition began.
+    first_day: int
 
-    def slot(self, axis: str, size: int = SLOTS_PER_ISSUE) -> int:
-        """Which of ``size`` values ``axis`` takes: every value once in ``size`` appearances."""
+    def slot(
+        self, axis: str, size: int = SLOTS_PER_ISSUE, late: Mapping[int, int] = _CODE_LINE_LAST
+    ) -> int:
+        """Which of ``size`` values ``axis`` takes: every value once in ``size`` appearances.
+
+        ``late`` ranks the values the ordinary Daily already shows, higher is later, so a reader
+        who read them just before the edition began meets them again as late as possible."""
 
         order = cycle_order(self.seed, f"no-repeat-{NO_REPEAT_EDITION}:{axis}", 0, size)
-        return order[self.appearance % size]
+        return sorted(order, key=lambda value: late.get(value, 0))[self.appearance % size]
 
-    def day_line(self, axis: str, first_slot: int, size: int) -> int:
-        """A line of the day (not of the topic): one per position from appearance slot
-        ``first_slot`` on, starting at a per-reader place in the list."""
+    def bundles_before(self, issue_key: str) -> dict[int, int]:
+        """The approved cards the ordinary Daily could show for a topic in the window before the
+        edition began, ranked by day: the most recent one highest."""
 
-        place = (self.appearance % SLOTS_PER_ISSUE - first_slot) * NO_REPEAT_TOPICS + self.position
+        days = range(max(0, self.first_day - NO_REPEAT_WINDOW_DAYS), self.first_day)
+        return {
+            bundle_ordinal_on_day(self.seed, issue_key, day, BUNDLE_WINDOW_DAYS): rank
+            for rank, day in enumerate(days, start=1)
+        }
+
+    def day_line(self, axis: str, size: int) -> int:
+        """A line of the day (not of the topic): one per position from the first appearance on,
+        starting at a per-reader place in the list."""
+
+        place = self.appearance % SLOTS_PER_ISSUE * NO_REPEAT_TOPICS + self.position
         return (place + cycle_order(self.seed, f"no-repeat-day:{axis}", 0, size)[0]) % size
 
 
@@ -129,8 +157,10 @@ def wheel_applies(variety: DailyVariety | None, background_lens: BackgroundLens 
 
 
 def wheel_day(variety: DailyVariety) -> WheelDay:
-    appearance, position = divmod(variety.day_index, NO_REPEAT_TOPICS)
-    return WheelDay(variety.seed, appearance, position)
+    if variety.no_repeat_day is None:
+        raise ValueError("the wheel needs the day of its edition")
+    appearance, position = divmod(variety.no_repeat_day, NO_REPEAT_TOPICS)
+    return WheelDay(variety.seed, appearance, position, variety.day_index - variety.no_repeat_day)
 
 
 def _sun_signs(plan: ReadingPlan) -> tuple[str, ...]:
@@ -246,7 +276,9 @@ def wheel_topic(plan: ReadingPlan) -> WheelTopic:
 
 
 def wheel_takeaway(day: WheelDay, issue_key: str, code_takeaway: str) -> str:
-    number = NO_REPEAT_TAKEAWAYS[issue_key][day.slot(f"takeaway:{issue_key}")]
+    numbers = NO_REPEAT_TAKEAWAYS[issue_key]
+    late = {place: len(numbers) - place for place in range(len(numbers))}
+    number = numbers[day.slot(f"takeaway:{issue_key}", late=late)]
     if number == 1:
         return code_takeaway
     return approved_copy(takeaway_id(issue_key, number)) or code_takeaway
@@ -272,7 +304,13 @@ def wheel_card(
     code, each line in one card only; the others are approved bundles, served whole."""
 
     numbers = NO_REPEAT_BUNDLES[issue_key]
-    card = day.slot(f"card:{issue_key}", AUTHORED_CARDS + len(numbers))
+    seen = day.bundles_before(issue_key)
+    late = {
+        AUTHORED_CARDS + place: seen[number]
+        for place, number in enumerate(numbers)
+        if number in seen
+    } | dict.fromkeys(range(AUTHORED_CARDS), NO_REPEAT_WINDOW_DAYS + 1)
+    card = day.slot(f"card:{issue_key}", AUTHORED_CARDS + len(numbers), late)
     if card >= AUTHORED_CARDS:
         bundle = approved_bundle_ordinals(issue_key).get(numbers[card - AUTHORED_CARDS])
         if bundle is not None:
@@ -302,11 +340,12 @@ _OWN_LINES = {"light": 2, "slow": 1, "clear": 1}
 
 def wheel_action_code(day: WheelDay, card: int) -> str:
     def code(kind: str) -> str:
-        own = _OWN_LINES[kind]
+        # The topic's own lines, which the ordinary Daily shows too, come after those of the day.
+        days = SLOTS_PER_ISSUE - _OWN_LINES[kind]
         slot = day.appearance % SLOTS_PER_ISSUE
-        if slot < own:
-            return f"i{slot}"
-        return f"d{day.day_line(kind, own, (SLOTS_PER_ISSUE - own) * NO_REPEAT_TOPICS)}"
+        if slot >= days:
+            return f"i{slot - days}"
+        return f"d{day.day_line(kind, days * NO_REPEAT_TOPICS)}"
 
     return f"nr1.k{card:02d}.l{code('light')}.s{code('slow')}.c{code('clear')}"
 

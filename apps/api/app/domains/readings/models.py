@@ -278,13 +278,21 @@ class DailyVariety(BaseModel):
     # No repeat within 30 days (``no_repeat``): the pinned edition of lines this day walks.
     # ``None`` = the rotation above.
     no_repeat_edition: int | None = Field(default=None, ge=1, le=999)
+    # Days since the first Daily date of that edition; set together with it.
+    no_repeat_day: int | None = Field(default=None, ge=0, le=100_000)
+
+    @model_validator(mode="after")
+    def _no_repeat_day_goes_with_its_edition(self) -> "DailyVariety":
+        if (self.no_repeat_edition is None) != (self.no_repeat_day is None):
+            raise ValueError("a no-repeat edition and its day are set together")
+        return self
 
     @model_serializer(mode="wrap")
     def _drop_absent_topic_history(self, handler: SerializerFunctionWrapHandler) -> Any:
         # Plans made before the topic schedule keep their plan hash and identity unchanged.
         data = handler(self)
         if isinstance(data, dict):
-            for field in ("topic_history", "sky_contacts", "no_repeat_edition"):
+            for field in ("topic_history", "sky_contacts", "no_repeat_edition", "no_repeat_day"):
                 if data.get(field) is None:
                     data.pop(field, None)
         return data

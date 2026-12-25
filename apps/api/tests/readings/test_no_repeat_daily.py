@@ -13,6 +13,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
+from itertools import pairwise
 from typing import Any
 from uuid import UUID
 
@@ -23,7 +24,11 @@ from app.domains.content import copy_approval
 from app.domains.content_rewrite.gates import _companion_failures
 from app.domains.readings.application import ReadingApplicationService
 from app.domains.readings.daily_psychology import DAILY_ISSUES
-from app.domains.readings.models import ReadingContentProjection, ReadingPurpose
+from app.domains.readings.models import (
+    DailyVariety,
+    ReadingContentProjection,
+    ReadingPurpose,
+)
 from app.domains.readings.no_repeat import (
     NO_REPEAT_TOPICS,
     NO_REPEAT_WINDOW_DAYS,
@@ -34,6 +39,7 @@ from app.domains.readings.no_repeat_catalog import (
     COMPANION_PAIRS,
     DAY_ACTION_CATALOG,
     NO_REPEAT_BUNDLES,
+    NO_REPEAT_EDITION,
     NO_REPEAT_TAKEAWAYS,
     SLOTS_PER_ISSUE,
 )
@@ -175,6 +181,44 @@ async def test_no_sentence_comes_back_within_30_days(
     assert broken == []
 
 
+@pytest.mark.parametrize(("kind", "count"), READERS)
+async def test_a_line_known_before_the_switch_waits_for_the_last_visit(
+    kind: str, count: int, edition_approved: None
+) -> None:
+    """A reader who used the ordinary Daily until the switch knows its line of a topic already.
+    It takes the topic's fifth visit, so it stays away for 25 days even at the switch.
+
+    The explanation is left out: once these takeaways are approved the ordinary Daily shows them
+    too, so what a reader knows by then depends on how long the switch waited."""
+
+    known: list[tuple[str, int, int, str]] = []
+    for owner, snapshot in _readers(kind, count):
+        service = _service(
+            MemoryReadingRepository(),
+            no_repeat_from=FIRST_DAY + timedelta(days=NO_REPEAT_WINDOW_DAYS),
+        )
+        served = [
+            card_of(await _project(service, owner, snapshot, day))
+            for day in range(2 * NO_REPEAT_WINDOW_DAYS)
+        ]
+        known += [
+            (str(owner), earlier, day, line)
+            for earlier, day, part, line in repeats(served)
+            if day >= NO_REPEAT_WINDOW_DAYS and part in ("title", "scene", "companion")
+        ]
+    last_visit = NO_REPEAT_WINDOW_DAYS - NO_REPEAT_TOPICS
+    assert [hit for hit in known if hit[2] - hit[1] <= last_visit] == []
+
+
+def test_an_edition_and_its_day_are_set_together() -> None:
+    fields = {"key_version": 1, "catalog_version": "c", "seed": "ab" * 16, "day_index": 40}
+    with pytest.raises(ValueError, match="set together"):
+        DailyVariety(**fields, no_repeat_edition=NO_REPEAT_EDITION)
+    with pytest.raises(ValueError, match="set together"):
+        DailyVariety(**fields, no_repeat_day=0)
+    assert "no_repeat_day" not in DailyVariety(**fields).model_dump()
+
+
 async def test_days_away_change_nothing(edition_approved: None) -> None:
     """The line of a day follows from the chart and the date: not from what was opened before."""
 
@@ -202,7 +246,7 @@ async def test_six_topics_take_turns(kind: str, count: int, edition_approved: No
             issues.append(candidate.semantic_blueprint.scene_key.split(":")[1])
         for start in range(NO_REPEAT_TOPICS):
             week = issues[start : start + NO_REPEAT_TOPICS - 1]
-            assert all(a != b for a, b in zip(week, week[1:], strict=False)), (kind, issues)
+            assert all(a != b for a, b in pairwise(week)), (kind, issues)
         assert len(set(issues)) == NO_REPEAT_TOPICS, (kind, issues)
 
 
@@ -297,5 +341,5 @@ def test_the_daily_gate_takes_every_companion_line_of_the_edition() -> None:
 
 def test_five_visits_of_a_topic_use_five_slots() -> None:
     for start in range(7):
-        days = [WheelDay("ab" * 32, start + visit, 0) for visit in range(SLOTS_PER_ISSUE)]
+        days = [WheelDay("ab" * 32, start + visit, 0, 60) for visit in range(SLOTS_PER_ISSUE)]
         assert len({day.slot("ending:quick-reply") for day in days}) == SLOTS_PER_ISSUE

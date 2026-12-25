@@ -183,7 +183,8 @@ cho phép.
 - **AC19 — Không câu nào quay lại trong 30 ngày.** Given cờ `daily_no_repeat_from` đã tới ngày và mọi câu của bộ
   đã duyệt, Then với cùng người đọc, không câu nào trên thẻ Daily (tiêu đề, cảnh, hai câu giải thích, việc nhỏ và
   việc nhẹ của từng tâm trạng, Lời của Lá, "Vì sao hôm nay?") hiện lại khi chưa đủ 30 ngày. Đúng cho ba loại giờ
-  sinh và cả hai giọng. Mốc 30 ngày trượt theo từng ngày, không tính theo tháng.
+  sinh và cả hai giọng. Mốc 30 ngày trượt theo từng ngày, không tính theo tháng. Tính từ ngày bật: người đã đọc
+  Daily cũ gặp lại câu cũ của tiêu đề, cảnh và Lời của Lá sau ít nhất 25 ngày.
 - **AC20 — Chủ đề vẫn là của người đọc.** Mỗi người xoay sáu chủ đề, mỗi ngày một chủ đề, chọn từ tình huống lá số
   đó có, gần nhất trước. Người chỉ có ngày sinh dùng chủ đề của cung Mặt Trời. Không đủ dữ liệu (Mặt Trời nằm ở
   ranh giới hai cung) thì đọc chủ đề chung và thẻ không nói gì về riêng họ.

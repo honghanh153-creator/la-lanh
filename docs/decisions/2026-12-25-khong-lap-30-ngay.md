@@ -60,7 +60,13 @@ Kiểm ở mức câu trên cả thẻ, giữa các phần với nhau: trong 90 
 - **Chữ:** bộ này cần 349 câu, 266 câu chưa duyệt. 126 câu đã nằm chờ sẵn trong kho, 140 câu viết mới ở PR này: 60 câu mở đầu giải thích (4 cho mỗi chủ đề), 24 câu cho cung Mặt Trời, 54 việc nhẹ theo ngày, 1 cặp Lời của Lá. Tất cả `pending`; Codex duyệt theo lô như mọi câu khác. Không câu nào thuộc nhóm đồng ý, khủng hoảng hay an toàn. Lô duyệt nay lấy các nhóm này trước.
 - **Sau 30 ngày:** câu quay lại từ ngày 31. Muốn 60 ngày thì mỗi chủ đề cần mười câu mỗi phần, 90 ngày cần mười lăm. Tiêu đề, cảnh và việc nhỏ đã có ít nhất mười bộ được duyệt cho mỗi chủ đề; giải thích và Lời của Lá là phần phải viết thêm.
 - **Chủ đề vẫn quay lại** sau sáu ngày với chữ khác. AC03 (cả thẻ không lặp 90 ngày) xem ở bảng trên.
-- **Lúc mới bật và khi sửa hồ sơ:** những ngày đầu có thể gặp lại câu của cách cũ. Người đọc sửa ngày hay giờ sinh thì bắt đầu một vòng mới.
+- **Lúc mới bật:** người đã đọc Daily cũ thuộc sẵn câu viết trong mã của từng chủ đề. Cách mới để câu đó ra sau cùng, ở lần gặp thứ năm của chủ đề, nên bốn tuần đầu gần như toàn câu mới. Mô phỏng 1.000 người đọc 30 ngày bản `main` rồi chuyển sang cách mới:
+  - Bật ngay khi mã này lên bản chính: trung bình 2,0 ngày mỗi người trong 29 ngày đầu có một câu đã đọc trong 30 ngày trước đó (nhiều nhất 6, 38 người không có ngày nào), dồn vào ngày thứ 25 đến 29. Câu đó đã vắng ít nhất 25 ngày. Từ ngày thứ 31: 0.
+  - Bản đầu của PR này, khi câu viết trong mã nằm lẫn trong vòng: 9,8 ngày mỗi người.
+  - Phát hành rồi 30 ngày sau mới bật: 6,7 ngày với các câu đã duyệt hôm nay, 9,9 ngày nếu cả bộ đã duyệt, vì Daily thường cũng dùng dần các câu giải thích đã duyệt. **Vì vậy nên bật sớm nhất có thể sau khi phát hành**, ngay khi bản lùi gần nhất đã có mã này (mục 7). Khoảng chờ vài ngày chưa đo riêng, nằm giữa hai mức trên.
+  - Muốn về hẳn 0 thì cần thêm một câu mỗi chủ đề cho câu mở đầu, câu chốt và Lời của Lá, khoảng 45 câu. Chưa viết.
+- **Giữ nguyên ngày bật:** thứ tự câu đếm từ ngày đó. Đổi ngày là bắt đầu vòng mới, câu có thể quay lại sớm.
+- **Khi sửa hồ sơ:** người đọc sửa ngày hay giờ sinh thì bắt đầu một vòng mới.
 - **Chưa phủ:** các góc nhìn người đọc tự chọn, biến thể theo chip, lời chào, lời đáp tâm trạng.
 - **Dữ liệu:** không thu, không lưu, không ghi nhật ký thêm.
 
@@ -71,7 +77,7 @@ Kiểm ở mức câu trên cả thẻ, giữa các phần với nhau: trong 90 
 ## 7. Cách hoàn tác
 
 - Chưa bật: không đặt `LA_LANH_DAILY_NO_REPEAT_FROM` thì Daily giữ nguyên.
-- Đã bật cần tắt: bỏ biến đó rồi khởi động lại API. Note đã lưu vẫn đọc được. Không có dữ liệu phải dọn.
+- Đã bật cần tắt: bỏ biến đó rồi khởi động lại API. Bật lại thì dùng đúng ngày cũ. Note đã lưu vẫn đọc được. Không có dữ liệu phải dọn.
 - Rút duyệt một câu: cả bộ tự dừng cho note mới; note đã lưu có câu đó lùi về câu gốc của chủ đề.
-- Lùi bản API: kế hoạch của note làm khi đã bật mang khóa `no_repeat_edition`; bản API cũ hơn PR này từ chối khóa lạ (`extra="forbid"`). Vì vậy phát hành mã với công tắc tắt trước, và chỉ bật khi bản lùi gần nhất cũng đã có mã này.
+- Lùi bản API: kế hoạch của note làm khi đã bật mang khóa `no_repeat_edition` và `no_repeat_day`; bản API cũ hơn PR này từ chối khóa lạ (`extra="forbid"`). Vì vậy phát hành mã với công tắc tắt trước, và chỉ bật khi bản lùi gần nhất cũng đã có mã này.
 - Gỡ hẳn: chỉ revert PR khi chưa từng bật. Không có migration.

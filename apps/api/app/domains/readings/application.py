@@ -734,7 +734,7 @@ class ReadingApplicationService:
 
         if self._daily_variety_key is None:  # pragma: no cover - guarded by _rotation_applies
             raise RuntimeError("daily rotation needs a selection key")
-        edition = self._no_repeat_edition(local_date)
+        edition, edition_day = self._no_repeat_edition(local_date)
         if edition is not None and background_lens in (None, BackgroundLens.AUTO):
             return DailyVariety(
                 key_version=VARIETY_KEY_VERSION,
@@ -744,6 +744,7 @@ class ReadingApplicationService:
                 ),
                 day_index=day_index(local_date),
                 no_repeat_edition=edition,
+                no_repeat_day=edition_day,
             )
         return DailyVariety(
             key_version=VARIETY_KEY_VERSION,
@@ -761,12 +762,16 @@ class ReadingApplicationService:
             sky_contacts=self._sky_contacts(chart, local_date),
             # A lens keeps its own rotation, but its plan names the facts of today's wheel topic.
             no_repeat_edition=edition,
+            no_repeat_day=edition_day,
         )
 
-    def _no_repeat_edition(self, local_date: date) -> int | None:
-        if self._daily_no_repeat_from is None or local_date < self._daily_no_repeat_from:
-            return None
-        return NO_REPEAT_EDITION if edition_ready() else None
+    def _no_repeat_edition(self, local_date: date) -> tuple[int, int] | tuple[None, None]:
+        """The edition of ``local_date`` and the day of its walk, or neither."""
+
+        first_day = self._daily_no_repeat_from
+        if first_day is None or local_date < first_day or not edition_ready():
+            return None, None
+        return NO_REPEAT_EDITION, (local_date - first_day).days
 
     def _sky_contacts(
         self, chart: DateOnlySunResult | NatalChart, local_date: date
