@@ -189,7 +189,11 @@ for (const scenario of CASES) {
 
         // The browser fetches each font file of the bundle only when a weight is first drawn, which can fall
         // inside the count below (CI once saw the 900 file). Load them all first: the count stays at zero for everything.
-        await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())).then(() => undefined));
+        await page.evaluate(async () => {
+          const loading: Promise<FontFace>[] = [];
+          document.fonts.forEach((face) => { loading.push(face.load()); });
+          await Promise.all(loading);
+        });
 
         const url = page.url();
         const storedBefore = await stored(page);
