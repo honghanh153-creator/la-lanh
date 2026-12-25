@@ -51,6 +51,8 @@ function reading(revision: string, hook: string, microAction: string, transit: s
       transit,
       micro_action: microAction,
     },
+    // A keepable offer, so a kept action is read at all (``offersKeepableAction``).
+    experiment: { action_key: revision.repeat(32).slice(0, 64), action: microAction, observation: "Bạn thấy nhẹ hơn chưa?", permission: "Không hợp thì bỏ qua." },
     evidence: { title: "Căn cứ trong lá số", claims: ["Một dữ kiện đã duyệt"], framework_disclosure: "Chiêm tinh là một khung diễn giải." },
     disclaimer: "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
     created_at: "2026-09-07T00:00:00Z",
@@ -122,6 +124,69 @@ describe("US-30 cards on Trang chủ (AC-LC-05, 06)", () => {
     await user.click(within(cards()).getByRole("button", { name: "Người" }));
     expect(await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." })).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: ACTION_LABEL })).toHaveTextContent(PEOPLE_ACTION);
+  });
+
+  // US-03 AC33 and AC-QUIET-06: not handing out today's task never hides an action kept earlier,
+  // its stop button, or the error of a failed stop. Same class as the quiet day (#1344).
+  const keptEarlier: api.DailyExperiment = {
+    id: "10000000-0000-4000-8000-000000000001", version: 1, daily_note_id: noteId,
+    revision_id: base.revision_id, state: "chosen", background_lens: "auto",
+    action_key: "e".repeat(64), action: "Uống một ly nước rồi ngồi yên hai phút.",
+    observation: "Bạn thấy nhẹ hơn chưa?", permission: "Không hợp thì bỏ qua.", outcome: null,
+    created_at: "2026-09-07T12:00:00Z", updated_at: "2026-09-07T12:00:00Z",
+    expires_at: "2026-10-07T12:00:00Z", reflected_at: null,
+  };
+
+  it("on the Nghỉ card an action kept earlier stays on screen and can be stopped (AC-LC-05, US-03 AC33)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getCurrentDailyExperiment).mockResolvedValue(keptEarlier);
+    vi.mocked(api.undoDailyExperiment).mockImplementation(() => {
+      vi.mocked(api.getCurrentDailyExperiment).mockResolvedValue(null);
+      return Promise.resolve();
+    });
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+
+    await user.click(within(cards()).getByRole("button", { name: "Nghỉ" }));
+    await screen.findByRole("heading", { name: "Hôm nay cho phép mình dừng." });
+    // Today's task is not handed out ...
+    expect(screen.queryByText(REST_ACTION)).not.toBeInTheDocument();
+    expect(screen.queryByText("Thử một việc nhỏ")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Giữ để thử hôm nay" })).not.toBeInTheDocument();
+    // ... but the one kept earlier is still there, with its stop button.
+    const card = within(await screen.findByRole("complementary", { name: "Việc nhỏ hôm nay đang ẩn" }));
+    expect(await card.findByText("Việc đang giữ")).toBeInTheDocument();
+    expect(card.getByText(keptEarlier.action)).toBeInTheDocument();
+    await user.click(card.getByRole("button", { name: "Bỏ giữ việc này" }));
+    await waitFor(() => expect(api.undoDailyExperiment).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.undoDailyExperiment).mock.calls[0][0]).toEqual({ experiment_id: keptEarlier.id, expected_version: 1 });
+  });
+
+  it("on the Nghỉ card a failed stop says so and the kept action stays held (US-03 section 22)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getCurrentDailyExperiment).mockResolvedValue(keptEarlier);
+    vi.mocked(api.undoDailyExperiment).mockRejectedValue(new Error("offline"));
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    await user.click(within(cards()).getByRole("button", { name: "Nghỉ" }));
+    await screen.findByRole("heading", { name: "Hôm nay cho phép mình dừng." });
+
+    const card = within(await screen.findByRole("complementary", { name: "Việc nhỏ hôm nay đang ẩn" }));
+    expect(await card.findByText("Việc đang giữ")).toBeInTheDocument();
+    expect(card.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(card.getByRole("button", { name: "Bỏ giữ việc này" }));
+    expect(await card.findByRole("alert")).toHaveTextContent("Chưa đồng bộ được việc nhỏ này");
+    expect(card.getByText(keptEarlier.action)).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Bỏ giữ việc này" })).toBeEnabled();
+  });
+
+  it("on the Nghỉ card with nothing kept there is no action box at all (AC-LC-05)", async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    await user.click(within(cards()).getByRole("button", { name: "Nghỉ" }));
+    await screen.findByRole("heading", { name: "Hôm nay cho phép mình dừng." });
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   });
 
   it("with the flag off the page is unchanged: asking for the rest angle still shows its task (AC-LC-02)", async () => {
