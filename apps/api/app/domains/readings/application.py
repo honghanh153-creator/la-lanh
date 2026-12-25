@@ -760,11 +760,7 @@ class ReadingApplicationService:
             if revision is not None
             else None
         )
-        if (
-            revision is None
-            or plan_record is None
-            or plan_record.chart_snapshot_id != snapshot.id
-        ):
+        if revision is None or plan_record is None or plan_record.chart_snapshot_id != snapshot.id:
             return None
         variety = plan_record.plan.daily_variety
         if variety is not None and variety.catalog_version != DAILY_PSYCHOLOGY_MATRIX_VERSION:

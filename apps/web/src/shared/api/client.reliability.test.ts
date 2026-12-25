@@ -234,7 +234,9 @@ describe("API client reliability", () => {
 
   it("sends Lá's remembered lines with the Daily and an angle, and no header when there are none (W1, #626)", async () => {
     sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(jsonResponse({ id: "note-a" })));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(jsonResponse({
+      id: "note-a", scope_key: "scope-a", active: { revision_id: "revision-a" },
+    })));
     const sent = (call: number) => new Headers(fetchMock.mock.calls[call]?.[1]?.headers);
 
     await getDailyNote();

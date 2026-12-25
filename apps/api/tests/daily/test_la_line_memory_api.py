@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 
 import pytest
@@ -30,16 +30,21 @@ def _app(on: bool) -> Any:
             cors_origins=[ORIGIN],
             guest_cookie_name="la_lanh_guest",
             guest_cookie_secure=False,
+            daily_variety_from=date(2026, 1, 1),  # the per-person rotation, as in production
             daily_la_line_memory=on,
         )
     )
 
 
 @contextmanager
-def _reader(on: bool) -> Iterator[tuple[TestClient, dict[str, str]]]:
+def _reader(
+    on: bool, *, raise_server_exceptions: bool = True
+) -> Iterator[tuple[TestClient, dict[str, str]]]:
     """A made-up reader with a birth date only."""
 
-    with TestClient(_app(on), base_url=ORIGIN) as client:
+    with TestClient(
+        _app(on), base_url=ORIGIN, raise_server_exceptions=raise_server_exceptions
+    ) as client:
         guest = client.post(
             "/v1/guest-sessions",
             json={
@@ -66,7 +71,7 @@ def _active(client: TestClient, memory: str | None) -> dict[str, Any]:
 
 
 def test_while_off_the_response_says_nothing_about_the_line() -> None:
-    with time_machine.travel(NOON, tick=False), _reader(False) as (client, _):
+    with time_machine.travel(NOON, tick=True), _reader(False) as (client, _):
         assert "la_line" not in client.get("/v1/daily-note").text
 
 
@@ -76,7 +81,7 @@ def test_the_card_tells_its_pair_and_the_next_one_differs() -> None:
     deep = set(extra_pairs_by_issue())
     memory: dict[str, str] = {}
     changed = 0
-    with time_machine.travel(NOON, tick=False) as clock, _reader(True) as (client, _):
+    with time_machine.travel(NOON, tick=True) as clock, _reader(True) as (client, _):
         for day in range(14):
             clock.move_to(NOON + timedelta(days=day))
             header = ",".join(f"{issue}={pair}" for issue, pair in memory.items())
@@ -95,7 +100,7 @@ def test_the_card_tells_its_pair_and_the_next_one_differs() -> None:
 
 
 def test_the_context_card_reads_the_same_header() -> None:
-    with time_machine.travel(NOON, tick=False), _reader(True) as (client, headers):
+    with time_machine.travel(NOON, tick=True), _reader(True) as (client, headers):
 
         def context(memory: str) -> Any:
             response = client.post(
@@ -115,7 +120,7 @@ def test_the_context_card_reads_the_same_header() -> None:
 
 @pytest.mark.parametrize("memory", ["not a memory", "a=b,a=b", "x" * 5000, "%0a=1"])
 def test_a_bad_header_is_ignored(memory: str) -> None:
-    with time_machine.travel(NOON, tick=False), _reader(True) as (client, _):
+    with time_machine.travel(NOON, tick=True), _reader(True) as (client, _):
         assert _active(client, memory)["la_line"]["pair"]
 
 
@@ -127,7 +132,9 @@ def test_the_header_never_reaches_a_log(
     marks = ("not-a-known-issue", pair)
     header = f"{issue}={pair},{marks[0]}={AUTHORED_PAIR}"
     caplog.set_level(logging.DEBUG)
-    with time_machine.travel(NOON, tick=False), _reader(True) as (client, _):
+    # A server error comes back as a 500 answer, as in production, instead of failing the test.
+    reader = _reader(True, raise_server_exceptions=False)
+    with time_machine.travel(NOON, tick=True), reader as (client, _):
         _active(client, header)
         _active(client, f"{header},broken")
 
@@ -136,7 +143,9 @@ def test_the_header_never_reaches_a_log(
 
         service = cast(Any, client.app).state.reading_application_service
         monkeypatch.setattr(service, "project", broken)
-        client.get("/v1/daily-note", headers={LINE_MEMORY_HEADER: header})
+        failed = client.get("/v1/daily-note", headers={LINE_MEMORY_HEADER: header})
+        assert failed.status_code == 500
+        assert not any(mark in failed.text for mark in marks)
     ours = [record for record in caplog.records if not record.name.startswith("httpx")]
     for record in ours:
         assert not any(mark in record.getMessage() for mark in marks), record.name

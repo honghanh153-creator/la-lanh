@@ -7,6 +7,7 @@ remembers and stores the pair id of the card it was shown.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from itertools import pairwise
 
@@ -353,12 +354,7 @@ async def test_the_stored_card_keeps_both_wordings_when_the_catalog_changes(
     roasts = [device.stored(card).companion_roast for card in cards]
     use_pool({})  # every extra pair withdrawn
     edited = {
-        issue: entry.__class__(
-            **{
-                **{name: getattr(entry, name) for name in entry.__dataclass_fields__},
-                "line": CompanionLine("Câu gốc đã sửa sau đó.", "Câu khịa đã sửa sau đó."),
-            }
-        )
+        issue: replace(entry, line=CompanionLine("Câu gốc đã sửa sau.", "Câu khịa đã sửa sau."))
         for issue, entry in COMPANION_ISSUE_LINES.items()
     }
     monkeypatch.setattr(companion_pool, "COMPANION_ISSUE_LINES", edited)

@@ -9,6 +9,7 @@ import {
   getCurrentDailyExperiment,
   getCurrentMood,
   getDailyNote,
+  getMonthStatus,
   getResonanceStatus,
   listSavedNotes,
   type DailyNote,
@@ -29,6 +30,7 @@ vi.mock("../../shared/api/client", async (original) => {
     getCurrentDailyExperiment: vi.fn(),
     getCurrentMood: vi.fn(),
     getDailyNote: vi.fn(),
+    getMonthStatus: vi.fn(),
     getResonanceStatus: vi.fn(),
     listSavedNotes: vi.fn(),
   };
@@ -88,7 +90,7 @@ describe("Home remembers the line Lá showed (W1, #626)", () => {
     sessionStorage.clear();
     clearCachedDailyNote();
     sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
-    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: testLocks(), configurable: true } }));
+    Object.defineProperty(navigator, "locks", { value: testLocks(), configurable: true });
     // A weekday noon: neither the Sunday recap nor the night nudge takes Lá's bubble.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 25, 12));
@@ -96,13 +98,14 @@ describe("Home remembers the line Lá showed (W1, #626)", () => {
     vi.mocked(getCurrentDailyExperiment).mockResolvedValue(null);
     vi.mocked(getCurrentMood).mockResolvedValue(null);
     vi.mocked(listSavedNotes).mockResolvedValue([]);
+    vi.mocked(getMonthStatus).mockResolvedValue({ available: false, month: "2026-12", presets: [] });
     vi.mocked(getBirthSupplement).mockRejectedValue(new Error("none"));
     vi.mocked(getResonanceStatus).mockResolvedValue({ consented: false, feedback_count: 0, last_choice: null });
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "locks");
   });
 
   it("writes the pair, the note's date and the revision once the line is on screen", async () => {
