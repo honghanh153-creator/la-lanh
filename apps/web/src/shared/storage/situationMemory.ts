@@ -15,6 +15,15 @@
 //   cleared after it began (history clear, delete profile, sign-out), checked
 //   under a Web Lock shared by all tabs, right before writing. Every erase advances a counter
 //   (a count only) under the same lock, so a tab opened before the erase cannot write it back.
+// - The choice a person just made is also held in this tab's memory (`chosen`), set the moment
+//   they choose and before any write: the write is asynchronous (Web Lock) and storage may refuse
+//   it, but the screens that read the choice (the chip, the full note) must agree with what the
+//   person just saw. It is never stored or sent; it is dropped on "Bỏ chọn", on every erase, when
+//   the session changes, and when another tab writes or erases the record.
+// - Writes, "Bỏ chọn" and erases finish later, possibly after the screen that started them is
+//   gone (the reader opened the full note, or went back Home). `storage` events never reach the
+//   tab that wrote, so every operation tells this tab's readers when it finishes
+//   (`subscribeSituation`); each reader then reads `readSituation()` again.
 import { SITUATION_CHIP_ON } from "../../features/home/situation/flag";
 import { SITUATIONS, type Situation } from "../../features/home/situation/situations";
 import { currentSessionEpoch, sessionGeneration } from "../session/sessionIdentity";
@@ -70,9 +79,57 @@ function recordScope(): string | null {
   }
 }
 
+// The choice made in this tab, with who made it (US-21 AC15). `sessionEpoch` is `null` when
+// session storage is blocked: then the choice lives only as long as this page does.
+type ChosenHere = {
+  sessionEpoch: string | null;
+  generation: number;
+  clears: number;
+  situation: Situation;
+};
+let chosen: ChosenHere | null = null;
+
+const chosenHereStillHolds = (here: ChosenHere) =>
+  sessionGeneration() === here.generation && epoch() === here.sessionEpoch && clearCount() === here.clears;
+
+// The screens of this tab that show the choice (the chip, the full note).
+const listeners = new Set<() => void>();
+
+/** `listener` runs after every choice, write, "Bỏ chọn" and erase of this tab finishes; read again then. */
+export function subscribeSituation(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+// A reader that throws must not break the operation that finished (they never throw or reject).
+const publish = () => {
+  for (const listener of [...listeners]) {
+    try {
+      listener();
+    } catch {
+      // The other readers still hear it.
+    }
+  }
+};
+
+// Another tab chose, forgot or erased: follow the device again, not this tab's older choice.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || event.key === SITUATION_MEMORY_KEY || event.key === SITUATION_MEMORY_CLEARS_KEY) {
+      chosen = null;
+    }
+  });
+}
+
 /** The remembered choice for this session, or `null` (flag off, none, foreign, malformed, blocked). */
 export function readSituation(): Situation | null {
   if (!SITUATION_CHIP_ON) return null;
+  if (chosen) {
+    if (chosenHereStillHolds(chosen)) return chosen.situation;
+    chosen = null;
+  }
   const scope = epoch();
   if (!scope) return null;
   try {
@@ -132,22 +189,39 @@ export function rememberSituation(owner: SituationWriteOwner | null, situation: 
     } catch {
       return false;
     }
-  }).catch(() => false);
+  }).catch(() => false).finally(publish);
+}
+
+/**
+ * One explicit choice: hold it in this tab right now, then try to remember it on the device.
+ * `readSituation()` returns it from the moment this is called, whether the write is slow, refused
+ * or done, so the full note opened a moment after the tap shows what the chip shows. The returned
+ * promise is the write only (`true` when stored). With the chip off nothing is held or written.
+ */
+export function chooseSituation(situation: Situation): Promise<boolean> {
+  if (!SITUATION_CHIP_ON || !isSituation(situation)) return Promise.resolve(false);
+  chosen = { sessionEpoch: epoch(), generation: sessionGeneration(), clears: clearCount(), situation };
+  publish();
+  return rememberSituation(beginSituationWrite(), situation);
 }
 
 /**
  * "Bỏ chọn": forget the choice on this device now. Does not move the erase counter, so the chip
- * that is still open can remember a new choice afterwards. Resolves `false` when storage refused.
+ * that is still open can remember a new choice afterwards. Resolves `false` when storage refused;
+ * the choice held in this tab is let go only when the device really forgot it.
  */
 export function forgetSituation(): Promise<boolean> {
+  const held = chosen;
   return withLock(() => {
     try {
       localStorage.removeItem(SITUATION_MEMORY_KEY);
+      // Only the choice that was held when "Bỏ chọn" was pressed; one made since stays.
+      if (chosen === held) chosen = null;
       return true;
     } catch {
       return false;
     }
-  }).catch(() => false);
+  }).catch(() => false).finally(publish);
 }
 
 /**
@@ -159,6 +233,8 @@ export function forgetSituation(): Promise<boolean> {
  * is the one that wrote the record: that record is kept (a different session erases it).
  */
 export function clearSituationMemory(options: { keepScope?: string } = {}): Promise<boolean> {
+  chosen = null;
+  publish();
   return withLock(() => {
     // Cold start of a tab (no epoch in sessionStorage yet) that the server confirms is the same
     // session: the record written under exactly that session stays. Anything else is erased.
@@ -176,5 +252,5 @@ export function clearSituationMemory(options: { keepScope?: string } = {}): Prom
       removed = false;
     }
     return fenced && removed;
-  }).catch(() => false);
+  }).catch(() => false).finally(publish);
 }

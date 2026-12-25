@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { Profiler } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PERSONAL_DATA_CLEARED_EVENT, clearPersonalDataOnDevice } from "../../../shared/storage/clearPersonalData";
 import { SESSION_EPOCH_KEY } from "../../../shared/session/sessionIdentity";
 import { testLocks } from "../../../shared/session/testLocks";
-import { clearSituationMemory, SITUATION_MEMORY_CLEARS_KEY, SITUATION_MEMORY_KEY } from "../../../shared/storage/situationMemory";
+import { clearSituationMemory, readSituation, SITUATION_MEMORY_CLEARS_KEY, SITUATION_MEMORY_KEY } from "../../../shared/storage/situationMemory";
 import { SituationChip } from "./SituationChip";
 import { localEraseFailedText } from "../../profile/historyClearCopy";
 import { dayNumberOf, SITUATION_CLEAR, SITUATIONS } from "./situations";
@@ -39,6 +40,8 @@ function elsewhere() {
 describe("#707 SituationChip remembers on this device", () => {
   beforeEach(() => {
     flag.on = true;
+    // A choice held in this tab outlives a test; another tab's change lets it go.
+    window.dispatchEvent(new StorageEvent("storage"));
     localStorage.clear();
     sessionStorage.clear();
     sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
@@ -257,5 +260,134 @@ describe("#707 SituationChip remembers on this device", () => {
       document.removeEventListener("click", leak);
       window.history.replaceState(null, "", "/");
     }
+  });
+
+  // Codex P1 on #1347 round 2: the choice is held in the tab before the write. No button may be
+  // locked, hidden or move while that write is still waiting for the lock.
+  it("while the write is still waiting for the lock, every button stays enabled and Bỏ chọn is shown", async () => {
+    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: { request: () => new Promise(() => {}) }, configurable: true } }));
+    const user = userEvent.setup();
+    render(<SituationChip dayNumber={day} />);
+    await user.click(screen.getByRole("button", { name: money.label }));
+
+    expect(stored()).toBeNull();
+    expect(pressed(money.label)).toBe("true");
+    for (const option of SITUATIONS) expect(screen.getByRole("button", { name: option.label })).toBeEnabled();
+    expect(screen.getByRole("button", { name: SITUATION_CLEAR })).toBeEnabled();
+    // Choosing another one while the first write waits works at once.
+    await user.click(screen.getByRole("button", { name: SITUATIONS[0].label }));
+    expect(pressed(SITUATIONS[0].label)).toBe("true");
+    expect(pressed(money.label)).toBe("false");
+  });
+
+  // CI run 51577929389 had a red "Bỏ chọn" click; the cause was test time, not a loop (the mobile case
+  // took 24-31 s of 30 s). This keeps the loop theory closed: one press is a few renders and reads.
+  it("pressing Bỏ chọn removes the record once and renders and reads a bounded number of times", async () => {
+    const user = userEvent.setup();
+    let renders = 0;
+    render(
+      <Profiler id="chip" onRender={() => { renders += 1; }}>
+        <SituationChip dayNumber={day} />
+      </Profiler>,
+    );
+    await user.click(screen.getByRole("button", { name: money.label }));
+    await waitFor(() => expect(stored()).not.toBeNull());
+
+    const reads = vi.spyOn(Storage.prototype, "getItem");
+    const removals = vi.spyOn(Storage.prototype, "removeItem");
+    renders = 0;
+    await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+    await waitFor(() => expect(pressed(money.label)).toBe("false"));
+    await new Promise((done) => setTimeout(done, 200));
+
+    expect(stored()).toBeNull();
+    expect(removals.mock.calls.filter(([key]) => key === SITUATION_MEMORY_KEY)).toHaveLength(1);
+    expect(renders, "renders after one press").toBeLessThanOrEqual(3);
+    expect(reads.mock.calls.length, "storage reads after one press").toBeLessThanOrEqual(10);
+    reads.mockRestore();
+    removals.mockRestore();
+  });
+
+  // Codex P1 on #1347 round 3: an older "Bỏ chọn" that finishes late must not undo a newer choice.
+  // The chip and what the full note reads (`readSituation()`) must name the same choice afterwards.
+  describe("an older Bỏ chọn finishing late (Codex round 3)", () => {
+    const LOCK_NAME = "la-lanh-situation-chip-v1";
+    const job = SITUATIONS.find((option) => option.value === "job_search")!;
+    // Holds the storage lock until `release()`, like another tab that is busy writing.
+    async function holdLock() {
+      let release = () => {};
+      let held = () => {};
+      const taken = new Promise<void>((done) => { held = done; });
+      void navigator.locks.request(LOCK_NAME, () => new Promise<void>((done) => { release = done; held(); }));
+      await taken;
+      return () => release();
+    }
+
+    it("choose, hold the lock, Bỏ chọn, choose another, release: the chip, the device and the full note agree", async () => {
+      const user = userEvent.setup();
+      render(<SituationChip dayNumber={day} />);
+      await user.click(screen.getByRole("button", { name: money.label }));
+      await waitFor(() => expect(stored()).not.toBeNull());
+
+      const release = await holdLock();
+      await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+      await user.click(screen.getByRole("button", { name: job.label }));
+      expect(pressed(job.label)).toBe("true");
+      release();
+
+      await waitFor(() => expect(JSON.parse(stored() ?? "null")).toEqual({ v: 1, scope: "epoch-a", situation: "job_search" }));
+      await new Promise((done) => setTimeout(done, 50));
+      expect(pressed(job.label), "the chip keeps the newer choice").toBe("true");
+      expect(screen.getByRole("button", { name: SITUATION_CLEAR })).toBeInTheDocument();
+      expect(readSituation(), "the full note reads the same choice").toBe("job_search");
+    });
+
+    it("the same, when the first Bỏ chọn is refused by storage: no erase sentence over the newer choice", async () => {
+      const user = userEvent.setup();
+      render(<SituationChip dayNumber={day} />);
+      await user.click(screen.getByRole("button", { name: money.label }));
+      await waitFor(() => expect(stored()).not.toBeNull());
+
+      const release = await holdLock();
+      const real = (Storage.prototype as { removeItem: (this: Storage, key: string) => void }).removeItem;
+      vi.spyOn(Storage.prototype, "removeItem").mockImplementation(function (this: Storage, key: string) {
+        if (key === SITUATION_MEMORY_KEY) throw new Error("refused");
+        real.call(this, key);
+      });
+      await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+      await user.click(screen.getByRole("button", { name: job.label }));
+      release();
+
+      await waitFor(() => expect(JSON.parse(stored() ?? "null")).toEqual({ v: 1, scope: "epoch-a", situation: "job_search" }));
+      await new Promise((done) => setTimeout(done, 50));
+      expect(pressed(job.label)).toBe("true");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(readSituation()).toBe("job_search");
+    });
+
+    it("another tab choosing while an older Bỏ chọn waits: the chip follows the device afterwards", async () => {
+      const user = userEvent.setup();
+      render(<SituationChip dayNumber={day} />);
+      await user.click(screen.getByRole("button", { name: money.label }));
+      await waitFor(() => expect(stored()).not.toBeNull());
+
+      const release = await holdLock();
+      await user.click(screen.getByRole("button", { name: SITUATION_CLEAR }));
+      // Another tab's write is queued behind this tab's removal and lands right after it; its storage
+      // event reaches this tab while the older removal is still waiting.
+      const otherTab = JSON.stringify({ v: 1, scope: "epoch-a", situation: "job_search" });
+      localStorage.setItem(SITUATION_MEMORY_KEY, otherTab);
+      act(() => { window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_KEY })); });
+      expect(pressed(job.label)).toBe("true");
+      release();
+      await waitFor(() => expect(stored()).toBeNull());
+      // The other tab's write lands right behind the removal, and a real write always fires `storage`
+      // in this tab (the old simulation set the value with no event, which cannot happen).
+      localStorage.setItem(SITUATION_MEMORY_KEY, otherTab);
+      act(() => { window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_KEY })); });
+      await new Promise((done) => setTimeout(done, 50));
+      expect(pressed(job.label), "the older removal does not undo what the device now holds").toBe("true");
+      expect(readSituation()).toBe("job_search");
+    });
   });
 });

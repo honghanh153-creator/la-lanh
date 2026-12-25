@@ -14,6 +14,7 @@ from app.domains.readings.models import (
     ReadingPurpose,
     ReadingRevisionSource,
     ReadingSectionsProjection,
+    SituationVariantProjection,
 )
 from app.domains.saved.models import SavedNoteRecord
 from app.domains.saved.service import SavedNoteService
@@ -147,6 +148,14 @@ async def test_saved_copy_leaves_out_the_live_lighter_action() -> None:
                 action="Viết ra giấy một câu mình muốn nói.", replaces=("card",)
             ),
             "common_line": "Nhiều bạn cũng gặp chuyện này.",
+            # US-21 AC15: and so is the situation pack of the chip.
+            "situation_variants": {
+                "job_search": SituationVariantProjection(
+                    hook="Khi hồ sơ chưa có hồi âm.",
+                    manifestation="Bạn đã gửi vài nơi và chưa ai trả lời.",
+                    micro_action="Chọn một chỗ sửa lại hồ sơ.",
+                )
+            },
         }
     )
 

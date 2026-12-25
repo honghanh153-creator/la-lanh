@@ -820,6 +820,7 @@ class ExperimentProjection(BaseModel):
 
 
 LIGHTER_ACTION_MAX_CHARS = 120
+SITUATION_VARIANT_MAX_CHARS = 240
 
 
 class LighterActionProjection(BaseModel):
@@ -896,6 +897,23 @@ class ReadingEvidenceProjection(BaseModel):
     framework_disclosure: str
 
 
+SituationChoice = Literal["job_search", "study_and_work", "money_tight", "family_pressure"]
+
+
+class SituationVariantProjection(BaseModel):
+    """A student bundle of the card's own Daily issue (#706, US-21 AC15): words only.
+
+    Sent to every reader alike; the reader's device decides which one, if any, to show. The
+    server never learns the choice.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hook: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+    manifestation: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+    micro_action: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+
+
 class ReadingContentProjection(BaseModel):
     """The single private response contract shared by Daily and Insights."""
 
@@ -922,6 +940,12 @@ class ReadingContentProjection(BaseModel):
     alone_action: AloneActionProjection | None = None
     # Daily only (#703): one short "others meet this too" line, for a few everyday issues.
     common_line: str | None = Field(default=None, min_length=1, max_length=LIGHTER_ACTION_MAX_CHARS)
+    # Daily only (US-21 AC15): the same words for every reader, keyed by the chip values of #706.
+    # The device picks; the server reads no choice. While the server flag is off, or the card has
+    # no pack, the key is not sent at all: a reading serializes byte for byte as it did before.
+    situation_variants: dict[SituationChoice, SituationVariantProjection] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     # Daily only (US-03 section 26): present only while `daily_quiet_days` is on. True on a quiet
     # day (the small-action box starts folded). False means "feature on, not a quiet day"; the
     # reader's device then folds the box when the mood of the day is "Đuối". Absent: feature off.
