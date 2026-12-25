@@ -303,7 +303,10 @@ def test_top_k_rotates_by_day_and_never_serves_a_third_day_in_a_row() -> None:
     base = _date_only_plan(_variety(OWNER_A, START))
     # PR 1.1: per-reader seeded order + phase; find the day this reader's cycle lands on ``a``.
     days = [START + timedelta(days=d) for d in range(3)]
-    order = [_pick(base.model_copy(update={"daily_variety": _variety(OWNER_A, day)}), pool).issue_key for day in days]  # type: ignore[union-attr]
+    order = [
+        _pick(base.model_copy(update={"daily_variety": _variety(OWNER_A, day)}), pool).issue_key  # type: ignore[union-attr]
+        for day in days
+    ]
     assert set(order) == {a, b, c}
     on_a = days[order.index(a)]
     after_a = order[(order.index(a) + 1) % 3]
