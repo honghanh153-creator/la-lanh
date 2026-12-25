@@ -3381,6 +3381,16 @@ export interface components {
             status: components["schemas"]["RequestStatus"];
         };
         /**
+         * LaLineProjection
+         * @description Which catalog line of Lá this reading shows (W1, #626): ids only, for the device memory.
+         */
+        LaLineProjection: {
+            /** Issue */
+            issue: string;
+            /** Pair */
+            pair: string;
+        };
+        /**
          * LighterActionProjection
          * @description A lighter thing to do, offered next to the card's own action (#627).
          *
@@ -4369,6 +4379,7 @@ export interface components {
             disclaimer: string;
             evidence: components["schemas"]["ReadingEvidenceProjection"];
             experiment?: components["schemas"]["ExperimentProjection"] | null;
+            la_line?: components["schemas"]["LaLineProjection"] | null;
             lighter_action?: components["schemas"]["LighterActionProjection"] | null;
             mode: components["schemas"]["PlanMode"];
             precision: components["schemas"]["TimePrecision"];
@@ -7217,7 +7228,9 @@ export interface operations {
             query?: {
                 voice?: components["schemas"]["ReadingVoice"];
             };
-            header?: never;
+            header?: {
+                "X-La-Line-Memory"?: string | null;
+            };
             path?: never;
             cookie?: {
                 la_lanh_guest?: string | null;
@@ -7271,6 +7284,7 @@ export interface operations {
             query?: never;
             header?: {
                 "X-CSRF-Token"?: string | null;
+                "X-La-Line-Memory"?: string | null;
             };
             path?: never;
             cookie?: never;

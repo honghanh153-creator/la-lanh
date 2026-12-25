@@ -604,6 +604,10 @@ COMPANION_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v3"
 # A card that stores the Roast sentence of its takeaway (``takeaway_roast``). v4, not v3: a v3
 # reader forbids the extra field. Rollback floor: luna-rewrite-release-runbook.md.
 TAKEAWAY_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v4"
+# A Daily card that stores the pair id of Lá's line (``companion_pair``, W1 of #626). v5 for every
+# such card, with or without a stored takeaway: older readers forbid the extra field. Written only
+# while ``daily_la_line_memory`` is on. Rollback floor: luna-rewrite-release-runbook.md.
+LINE_PAIR_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v5"
 
 
 class ReadingCandidate(BaseModel):
@@ -629,6 +633,11 @@ class ReadingCandidate(BaseModel):
     # The roast wording of an approved extra pair, stored with its direct line so an opened card
     # keeps both voices when the pair is edited or withdrawn later (#657). Empty otherwise.
     companion_roast: str | None = Field(default=None, max_length=200)
+    # The stable id of the pair the two sentences above come from: ``la.issue.<issue>.<nn>`` or
+    # ``authored`` (W1, #626). Set only on a deterministic card whose line was picked with the
+    # reader's device memory; Luna's own line has no pair id. It names a catalog entry, and what
+    # the device remembered is never stored.
+    companion_pair: str | None = Field(default=None, min_length=1, max_length=96)
     # Money lens (#711): the approved light action stored with the reading the user saw, so a
     # replay never depends on today's registry. Empty on every other candidate.
     money_light: str | None = Field(default=None, max_length=200)
@@ -652,6 +661,7 @@ class ReadingCandidate(BaseModel):
             for key in (
                 "companion",
                 "companion_roast",
+                "companion_pair",
                 "money_light",
                 "takeaway_roast",
                 "takeaway_direct",
@@ -927,6 +937,15 @@ class SituationVariantProjection(BaseModel):
     micro_action: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
 
 
+class LaLineProjection(BaseModel):
+    """Which catalog line of Lá this reading shows (W1, #626): ids only, for the device memory."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    issue: str = Field(min_length=1, max_length=64)
+    pair: str = Field(min_length=1, max_length=96)
+
+
 class ReadingContentProjection(BaseModel):
     """The single private response contract shared by Daily and Insights."""
 
@@ -966,6 +985,10 @@ class ReadingContentProjection(BaseModel):
     # `exclude_if`: with the setting off the key is absent, not null, so the reading is byte for
     # byte what it was before section 26 (AC-QUIET-11). It also keeps the OpenAPI schema as is.
     quiet_day: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Daily only (W1, #626): the catalog line in ``sections.companion``, for the reader's device to
+    # remember. Present only while `daily_la_line_memory` is on and the line is a catalog line (not
+    # Luna's own). It always describes the line in this reading, in the voice that was asked for.
+    la_line: LaLineProjection | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AvailableReadingUpdate(BaseModel):

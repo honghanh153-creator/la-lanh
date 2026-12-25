@@ -57,6 +57,7 @@ FIRST_DAY = date(2026, 12, 25)
 DAYS = 62
 HELD_COPY = Path(__file__).resolve().parents[4] / "scripts" / "copy-batch-held.json"
 READERS = [("exact", 3), ("approximate", 3), ("date-only", 18)]
+REMEMBERED = {issue: f"la.issue.{issue}.02" for issue in DAILY_ISSUES}
 MOOD_OFFERS = {"light": "lighter_action", "slow": "slow_action", "clear": "clear_action"}
 
 
@@ -89,7 +90,9 @@ def edition_approved(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def _service(
-    repository: MemoryReadingRepository, no_repeat_from: date | None = FIRST_DAY
+    repository: MemoryReadingRepository,
+    no_repeat_from: date | None = FIRST_DAY,
+    line_memory: bool = False,
 ) -> ReadingApplicationService:
     return ReadingApplicationService(
         repository,
@@ -97,6 +100,7 @@ def _service(
         daily_variety_key=KEY,
         daily_variety_from=date(2026, 1, 1),
         daily_no_repeat_from=no_repeat_from,
+        daily_la_line_memory=line_memory,
         keep_action_all_profiles=True,
     )
 
@@ -292,6 +296,38 @@ async def test_the_switch_is_off_unless_a_date_is_set(edition_approved: None) ->
         for day in (0, 1)
     ]
     assert same == [True, False]
+
+
+async def test_the_device_memory_does_not_move_the_line_of_the_day(edition_approved: None) -> None:
+    """With both switches on (#626, #1399), what a phone remembers changes the ordinary card only:
+    otherwise a remembered pair could pull a line of this month back."""
+
+    owner, snapshot = _readers("exact", 1)[0]
+
+    async def lines(service: ReadingApplicationService, days: range) -> list[str | None]:
+        return [
+            (
+                await service.project(
+                    guest_id=GUEST,
+                    snapshot=replace(snapshot, profile_id=owner),
+                    purpose=ReadingPurpose.DAILY_NOTE,
+                    requested_at=datetime.combine(FIRST_DAY + timedelta(days=day), time(5), UTC),
+                    voice=ReadingVoice.DIRECT,
+                    line_memory=REMEMBERED,
+                )
+            ).active.sections.companion
+            for day in days
+        ]
+
+    both = _service(MemoryReadingRepository(), line_memory=True)
+    assert both._line_memory_on()
+    alone = _service(MemoryReadingRepository())
+    month = range(NO_REPEAT_WINDOW_DAYS)
+    assert await lines(both, month) == await lines(alone, month)
+
+    # The same memory does move the line of the ordinary card.
+    ordinary = _service(MemoryReadingRepository(), None, line_memory=True)
+    assert await lines(ordinary, month) != await lines(both, month)
 
 
 # --------------------------------------------------------------------------- the edition's stock

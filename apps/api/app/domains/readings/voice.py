@@ -881,6 +881,8 @@ def voice_from_baseline(
         update={
             "source": ReadingRevisionSource.DETERMINISTIC,
             "sections": voiced.sections,
+            # The line shown is the baseline's, so its id is too (#626).
+            "la_line": baseline.la_line,
             "experiment": experiment,
         }
     )
