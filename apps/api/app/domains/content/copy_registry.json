@@ -11830,7 +11830,7 @@
   {
    "id": "la.issue.changed-plan.03.roast",
    "category": "reading",
-   "text": "Người kia đổi giờ hẹn, bạn đổi luôn mọi việc khác hả? Chốt giờ đã.",
+   "text": "Giờ hẹn đổi mà bạn đổi luôn mọi việc khác hả? Chốt giờ đã.",
    "status": "pending"
   },
   {
@@ -11911,7 +11911,7 @@
   {
    "id": "la.issue.comparison-loop.04.roast",
    "category": "reading",
-   "text": "Việc người khác làm thì họ tự ghi rồi. Bạn ghi việc của mình đi.",
+   "text": "Việc của người khác thì thôi. Ghi lại một việc của chính bạn đi.",
    "status": "pending"
   },
   {
@@ -12142,7 +12142,7 @@
   {
    "id": "la.issue.group-pressure.01.roast",
    "category": "reading",
-   "text": "Cả nhóm gật nên bạn gật theo hả? Hỏi một câu thôi cũng được.",
+   "text": "Gật theo cho kịp nhóm hả? Hỏi một câu thôi cũng được.",
    "status": "pending"
   },
   {
@@ -12205,7 +12205,7 @@
   {
    "id": "la.issue.group-pressure.05.roast",
    "category": "reading",
-   "text": "Đợi người khác hỏi hộ thì có khi chẳng ai hỏi. Bạn hỏi trước đi.",
+   "text": "Câu hỏi đó đang chờ ai hỏi vậy? Bạn hỏi trước đi.",
    "status": "pending"
   },
   {
@@ -12535,7 +12535,7 @@
   {
    "id": "la.issue.repair-reply.01.roast",
    "category": "reading",
-   "text": "Gắt xong rồi im hả? Nhắn lại một câu để người kia biết bạn quan tâm.",
+   "text": "Gắt xong rồi im hả? Nhắn lại một câu ngắn cho người kia.",
    "status": "pending"
   },
   {
@@ -12595,7 +12595,7 @@
   {
    "id": "la.issue.specific-feedback.01.roast",
    "category": "reading",
-   "text": "Chỉ hỏi ổn không thì người ta biết góp ý chỗ nào? Hỏi một đoạn đi.",
+   "text": "Hỏi mỗi \"ổn không\" thì khó chỉ ra chỗ cần sửa. Hỏi một đoạn đi.",
    "status": "pending"
   },
   {
@@ -12610,7 +12610,7 @@
   {
    "id": "la.issue.specific-feedback.02.roast",
    "category": "reading",
-   "text": "Hỏi \"được không\" thì người đọc biết trả lời gì? Hỏi cụ thể một phần đi.",
+   "text": "Hỏi \"được không\" thì câu trả lời cũng chung chung. Hỏi cụ thể một phần đi.",
    "status": "pending"
   },
   {
@@ -12709,7 +12709,7 @@
   {
    "id": "la.issue.name-the-need.04.roast",
    "category": "reading",
-   "text": "Chưa nhờ ai thì chưa ai biết bạn cần gì đâu. Nhắn một người thử xem.",
+   "text": "Cần gì thì nói ra một câu. Nhắn một người thử xem.",
    "status": "pending"
   },
   {
