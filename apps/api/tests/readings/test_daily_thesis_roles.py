@@ -140,7 +140,8 @@ _ADVICE_REGISTRY = re.compile(
 # has none of these and stays allowed. This is a net with holes, not a proof: the hold list in
 # scripts/copy-batch-held.json is what stops a reviewed sentence from coming back.
 _ACTION_VERBS = (
-    "giữ|sửa|chọn|hỏi|nói|gửi|làm|tìm|đổi|bỏ|xem|nhắn|mở|ghi|đọc|chốt|đợi|nghỉ|bấm|từ chối|đồng ý|thử"
+    "giữ|sửa|chọn|hỏi|nói|gửi|làm|tìm|đổi|bỏ|xem|nhắn|mở|ghi|đọc|chốt|đợi|nghỉ|bấm|"
+    "từ chối|đồng ý|thử"
 )
 _BARE_COMMAND = re.compile(
     r"\bđi\s*[.!?]*$"
@@ -151,7 +152,7 @@ _BARE_COMMAND = re.compile(
 
 
 def _gives_command(text: str) -> bool:
-    """True when any sentence of ``text`` matches the advice words or one of the bare-command shapes."""
+    """True when a sentence of ``text`` has an advice word or one of the bare-command shapes."""
 
     return any(
         _ADVICE_REGISTRY.search(sentence) or _BARE_COMMAND.search(sentence)
@@ -328,7 +329,7 @@ def test_bare_command_detector_catches_the_four_sentences_codex_found_in_1395() 
         "Hỏi lại một câu thường nhanh hơn đoán nhiều lần.",
         "Hỏi đúng chỗ bạn lo thì người đọc mới góp ý đúng chỗ đó.",
         "Bản nháp đầu chỉ cần cho người ta biết bạn định làm gì, không cần lên bìa tạp chí.",
-        "Câu \"để mình nghĩ đã\" có sẵn đó, đâu bắt buộc phải gật ngay.",
+        'Câu "để mình nghĩ đã" có sẵn đó, đâu bắt buộc phải gật ngay.',
         "Đổi cách làm đâu có làm công sức trước đó biến mất.",
         "Cuộc trò chuyện đi tiếp được khi bạn nói lại cho rõ.",
     ):
