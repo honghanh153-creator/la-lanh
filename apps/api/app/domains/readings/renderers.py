@@ -426,7 +426,7 @@ class DeterministicVietnameseRenderer:
         # approved extra pair is stored with the card, both voices (Codex r1 on #657), so a card
         # already opened keeps its line when pairs are approved, edited or withdrawn later.
         extra = (
-            daily_companion_line(frame.mechanism_key, plan.daily_variety)
+            daily_companion_line(frame.mechanism_key, plan.daily_variety, plan.background_lens)
             if frame.daily_meaning is not None
             else None
         )

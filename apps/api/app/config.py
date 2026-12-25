@@ -112,6 +112,10 @@ class Settings(BaseSettings):
     # #841 follow-up (US-21 AC07): first date on which a birth-date-only Daily also reads today's
     # whole-sign contacts to the Sun sign (public sky positions only). Needs the topic schedule.
     daily_date_only_sky_from: date | None = Field(default=None, ge=date(2026, 1, 1))
+    # First Daily date on which no line comes back within 30 days (``no_repeat``). Unset, or while
+    # any line of the pinned edition is not approved, keeps the rotations above. An opened note is
+    # replayed unchanged; prefer a day after the release.
+    daily_no_repeat_from: date | None = Field(default=None, ge=date(2026, 1, 1))
     # #1114 (US-26): the Note Tuần route. Off by default for real users; while off the route
     # answers 404 and the reading is never built. Its sentences are pending copy.
     week_note_enabled: bool = False

@@ -74,6 +74,13 @@ from app.domains.readings.money_lens import (
     overlay_money,
     stored_copy,
 )
+from app.domains.readings.no_repeat import (
+    NO_REPEAT_TOPICS,
+    NO_REPEAT_WINDOW_DAYS,
+    wheel_action_slot,
+)
+from app.domains.readings.no_repeat_catalog import NO_REPEAT_EDITION
+from app.domains.readings.no_repeat_edition import edition_ready
 from app.domains.readings.planner import ReadingPlanner
 from app.domains.readings.quiet_copy import quiet_copy_approved
 from app.domains.readings.quiet_day import quiet_day
@@ -136,6 +143,7 @@ class ReadingApplicationService:
         daily_date_only_sky_from: date | None = None,
         keep_action_all_profiles: bool = False,
         daily_quiet_days: bool = False,
+        daily_no_repeat_from: date | None = None,
     ) -> None:
         self._repository = repository
         self._engine = engine
@@ -161,6 +169,10 @@ class ReadingApplicationService:
         # only an exact-time full synthesis offers the Daily action to keep, as before.
         self._keep_action_all_profiles = keep_action_all_profiles
         self._daily_quiet_days = daily_quiet_days
+        # No line of the Daily back within 30 days (``no_repeat``): first date on the wheel. Needs
+        # every line of the edition approved (``edition_ready``); until then, and unset, nothing
+        # changes.
+        self._daily_no_repeat_from = daily_no_repeat_from
 
     async def project(
         self,
@@ -201,12 +213,16 @@ class ReadingApplicationService:
                 )
             else:
                 daily_variety = None
+            transits, earlier_transits = await self._daily_sky(
+                source_chart, purpose, observed_at, daily_variety
+            )
             plan, plan_record, candidate, revision = await self._deterministic_revision(
                 guest_id=guest_id,
                 snapshot=snapshot,
                 source_chart=source_chart,
                 purpose=purpose,
-                transits=await self._optional_transits(source_chart, purpose, observed_at),
+                transits=transits,
+                earlier_transits=earlier_transits,
                 editorial_seed=editorial_seed,
                 background_lens=background_lens,
                 daily_variety=daily_variety,
@@ -498,6 +514,7 @@ class ReadingApplicationService:
         source_chart: DateOnlySunResult | NatalChart,
         purpose: ReadingPurpose,
         transits: TransitToNatalSnapshot | None,
+        earlier_transits: tuple[TransitToNatalSnapshot, ...],
         editorial_seed: str | None,
         background_lens: BackgroundLens | None,
         daily_variety: DailyVariety | None,
@@ -509,6 +526,7 @@ class ReadingApplicationService:
             source_chart,
             purpose=purpose,
             transits=transits,
+            earlier_transits=earlier_transits,
             editorial_seed=editorial_seed,
             background_lens=background_lens,
             daily_variety=daily_variety,
@@ -716,6 +734,17 @@ class ReadingApplicationService:
 
         if self._daily_variety_key is None:  # pragma: no cover - guarded by _rotation_applies
             raise RuntimeError("daily rotation needs a selection key")
+        edition = self._no_repeat_edition(local_date)
+        if edition is not None and background_lens in (None, BackgroundLens.AUTO):
+            return DailyVariety(
+                key_version=VARIETY_KEY_VERSION,
+                catalog_version=DAILY_PSYCHOLOGY_MATRIX_VERSION,
+                seed=daily_variety_seed(
+                    self._daily_variety_key, profile_id, DAILY_PSYCHOLOGY_MATRIX_VERSION
+                ),
+                day_index=day_index(local_date),
+                no_repeat_edition=edition,
+            )
         return DailyVariety(
             key_version=VARIETY_KEY_VERSION,
             catalog_version=DAILY_PSYCHOLOGY_MATRIX_VERSION,
@@ -730,7 +759,14 @@ class ReadingApplicationService:
             ),
             topic_history=await self._topic_history(profile_id, chart, local_date, background_lens),
             sky_contacts=self._sky_contacts(chart, local_date),
+            # A lens keeps its own rotation, but its plan names the facts of today's wheel topic.
+            no_repeat_edition=edition,
         )
+
+    def _no_repeat_edition(self, local_date: date) -> int | None:
+        if self._daily_no_repeat_from is None or local_date < self._daily_no_repeat_from:
+            return None
+        return NO_REPEAT_EDITION if edition_ready() else None
 
     def _sky_contacts(
         self, chart: DateOnlySunResult | NatalChart, local_date: date
@@ -1112,6 +1148,29 @@ class ReadingApplicationService:
             guest_id, profile_id, acknowledged, current_snapshot_id=current_snapshot_id
         )
 
+    async def _daily_sky(
+        self,
+        chart: DateOnlySunResult | NatalChart,
+        purpose: ReadingPurpose,
+        observed_at: datetime,
+        daily_variety: DailyVariety | None,
+    ) -> tuple[TransitToNatalSnapshot | None, tuple[TransitToNatalSnapshot, ...]]:
+        """Today's transits and, for a no-repeat Daily, those of the topic's earlier days within
+        the window: recomputed from public positions, never read from what was served (AC05).
+        Without all of them nothing proves a "why today" sentence is new, so none is offered."""
+
+        transits = await self._optional_transits(chart, purpose, observed_at)
+        if transits is None or daily_variety is None or daily_variety.no_repeat_edition is None:
+            return transits, ()
+        earlier = [
+            await self._optional_transits(chart, purpose, observed_at - timedelta(days=days))
+            for days in range(NO_REPEAT_TOPICS, NO_REPEAT_WINDOW_DAYS, NO_REPEAT_TOPICS)
+        ]
+        known = tuple(item for item in earlier if item is not None)
+        if len(known) < len(earlier):
+            return None, ()
+        return transits, known
+
     async def _optional_transits(
         self,
         chart: DateOnlySunResult | NatalChart,
@@ -1376,6 +1435,7 @@ def _content_projection(
             takeaway_issue=_takeaway_issue(candidate)
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             else None,
+            roast_asides=wheel_action_slot("light", _card_action_key(candidate)) is None,
         ),
         evidence=ReadingEvidenceProjection(
             title=candidate.evidence.title,
@@ -1394,6 +1454,7 @@ def _content_projection(
                     if candidate.semantic_blueprint
                     else None
                 ),
+                action_key=_card_action_key(candidate),
             )
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             else None
@@ -1409,6 +1470,7 @@ def _content_projection(
                         if candidate.semantic_blueprint
                         else None
                     ),
+                    action_key=_card_action_key(candidate),
                 )
                 for kind in ("slow", "clear")
             }
@@ -1423,6 +1485,7 @@ def _content_projection(
                 keepable=experiment is not None,
                 mechanism_key=_mechanism_key(candidate),
                 card_action=candidate.micro_action,
+                action_key=_card_action_key(candidate),
             )
             if projection.purpose is ReadingPurpose.DAILY_NOTE
             else None
@@ -1447,6 +1510,10 @@ def _content_projection(
             else None
         ),
     )
+
+
+def _card_action_key(candidate: ReadingCandidate) -> str | None:
+    return candidate.semantic_blueprint.action_key if candidate.semantic_blueprint else None
 
 
 def _mechanism_key(candidate: ReadingCandidate) -> str | None:

@@ -18,7 +18,11 @@ from app.domains.astro.models import (
     TransitToNatalContact,
     TransitToNatalSnapshot,
 )
-from app.domains.readings.daily_psychology import select_daily_situation
+from app.domains.readings.daily_psychology import (
+    select_daily_situation,
+    select_wheel_situation,
+    transit_contact_key,
+)
 from app.domains.readings.models import (
     JYOTISH_INTERPRETATION_KNOWLEDGE_VERSION,
     WESTERN_INTERPRETATION_KNOWLEDGE_VERSION,
@@ -37,6 +41,7 @@ from app.domains.readings.models import (
     ReadingPurpose,
     _normalized_vietnamese_word_count,
 )
+from app.domains.readings.no_repeat import WheelTopic, wheel_applies, wheel_topic
 
 PLANNER_RULES_VERSION = "factor-planner-v2"
 # Daily notes whose situation and transit are chosen together before persistence.
@@ -215,7 +220,11 @@ class ReadingPlanner:
         background_lens: BackgroundLens | None = None,
         editorial_seed: str | None = None,
         daily_variety: DailyVariety | None = None,
+        earlier_transits: tuple[TransitToNatalSnapshot, ...] = (),
     ) -> ReadingPlan:
+        """``earlier_transits``: the sky on the earlier days of the same topic within the
+        no-repeat window (``no_repeat``), so a "why today" sentence is not offered twice."""
+
         if background_lens is BackgroundLens.AUTO:
             background_lens = None
         if daily_variety is not None and purpose is not ReadingPurpose.DAILY_NOTE:
@@ -273,6 +282,7 @@ class ReadingPlanner:
                 background_lens=background_lens,
                 editorial_seed=editorial_seed,
                 daily_variety=daily_variety,
+                earlier_transits=earlier_transits,
             )
         transit_factor = self._select_transit(chart, transits, purpose, candidates)
         if transit_factor is not None:
@@ -306,6 +316,7 @@ class ReadingPlanner:
         background_lens: BackgroundLens | None,
         editorial_seed: str | None,
         daily_variety: DailyVariety | None = None,
+        earlier_transits: tuple[TransitToNatalSnapshot, ...] = (),
     ) -> ReadingPlan:
         """Choose the Daily situation, then attach only a transit that explains it.
 
@@ -314,6 +325,12 @@ class ReadingPlanner:
         """
 
         mode = PlanMode.FULL_SYNTHESIS if hero_refs else PlanMode.LIMITED
+        topic: WheelTopic | None = None
+        if daily_variety is not None and daily_variety.no_repeat_edition is not None:
+            # Every lens carries the same facts (US-03 AC22), so the factors the day's topic rests
+            # on join the plan for a lens too, though a lens chooses its own situation.
+            topic = self._wheel_topic(chart, candidates, daily_variety)
+            natal = self._with_support(natal, candidates, topic)
 
         def build(
             factors: list[DerivedFactor],
@@ -348,9 +365,62 @@ class ReadingPlanner:
                 chart, transits, ReadingPurpose.DAILY_NOTE, candidates
             )
         )
-        selection, transit = select_daily_situation(natal_plan, transit_plans)
+        if topic is not None and wheel_applies(daily_variety, background_lens):
+            earlier = frozenset(
+                transit_contact_key(factor)
+                for snapshot in earlier_transits
+                for factor in self._transit_pool(
+                    chart, snapshot, ReadingPurpose.DAILY_NOTE, candidates
+                )
+            )
+            selection, transit = select_wheel_situation(
+                topic,
+                tuple(
+                    (item, plan)
+                    for item, plan in transit_plans
+                    if transit_contact_key(item) not in earlier
+                ),
+            )
+        else:
+            selection, transit = select_daily_situation(natal_plan, transit_plans)
         factors = with_transit(transit) if transit is not None else list(natal)
         return build(factors, has_transit=transit is not None, selection=selection)
+
+    def _wheel_topic(
+        self,
+        chart: NatalChart,
+        candidates: tuple[DerivedFactor, ...],
+        daily_variety: DailyVariety,
+    ) -> WheelTopic:
+        """Today's topic of a no-repeat Daily, from every factor of the chart: the six topics must
+        not depend on the factors a day happens to select. This wide plan is never stored."""
+
+        return wheel_topic(
+            ReadingPlan.model_construct(
+                factors=tuple(self._assign_roles(list(candidates), ())),
+                hero_factor_refs=(),
+                precision=chart.time_precision,
+                purpose=ReadingPurpose.DAILY_NOTE,
+                tradition=chart.config.tradition,
+                background_lens=None,
+                daily_variety=daily_variety,
+            )
+        )
+
+    @staticmethod
+    def _with_support(
+        selected: list[DerivedFactor], candidates: tuple[DerivedFactor, ...], topic: WheelTopic
+    ) -> list[DerivedFactor]:
+        """``selected`` plus the factors today's topic rests on, and theirs."""
+
+        if topic.situation is None:
+            return selected
+        by_id = {factor.id: factor for factor in candidates}
+        found = {factor.id: factor for factor in selected}
+        for ref in topic.situation.factor_refs:
+            for needed in (*by_id[ref].child_refs, ref):
+                found.setdefault(needed, by_id[needed])
+        return list(found.values())
 
     def _date_only_plan(
         self,

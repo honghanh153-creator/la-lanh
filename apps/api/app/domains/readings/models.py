@@ -275,13 +275,16 @@ class DailyVariety(BaseModel):
     # Date-only sky (#841 follow-up, US-21 AC07): today's whole-sign contacts to the reader's Sun
     # sign as "<body>:<kind>" codes from public positions. ``None`` = not switched on.
     sky_contacts: tuple[str, ...] | None = Field(default=None, max_length=12)
+    # No repeat within 30 days (``no_repeat``): the pinned edition of lines this day walks.
+    # ``None`` = the rotation above.
+    no_repeat_edition: int | None = Field(default=None, ge=1, le=999)
 
     @model_serializer(mode="wrap")
     def _drop_absent_topic_history(self, handler: SerializerFunctionWrapHandler) -> Any:
         # Plans made before the topic schedule keep their plan hash and identity unchanged.
         data = handler(self)
         if isinstance(data, dict):
-            for field in ("topic_history", "sky_contacts"):
+            for field in ("topic_history", "sky_contacts", "no_repeat_edition"):
                 if data.get(field) is None:
                     data.pop(field, None)
         return data
@@ -887,6 +890,8 @@ class ReadingSectionsProjection(BaseModel):
     # The issue that stored sentence belongs to (from the stored blueprint); the stored sentence
     # is only looked for in that issue's card, never matched against every issue.
     takeaway_issue: str | None = Field(default=None, exclude=True)
+    # False on a no-repeat card: Roast leaves out the issue's fixed scene tag and action frame.
+    roast_asides: bool = Field(default=True, exclude=True)
 
 
 class ReadingEvidenceProjection(BaseModel):

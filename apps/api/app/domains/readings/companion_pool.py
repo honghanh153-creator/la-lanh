@@ -36,7 +36,8 @@ from app.domains.readings.companion import (
     word_count,
 )
 from app.domains.readings.daily_rotation import cycle_order
-from app.domains.readings.models import DailyVariety
+from app.domains.readings.models import BackgroundLens, DailyVariety
+from app.domains.readings.no_repeat import wheel_applies, wheel_companion_pair, wheel_day
 from app.domains.readings.review_agent import BANNED_CORE_FRAGMENTS
 
 COMPANION_LINE_PREFIX = "la.issue."
@@ -125,7 +126,9 @@ def companion_pool_slot(seed: str, issue_key: str, size: int, occurrence: int) -
 
 
 def daily_companion_line(
-    mechanism_key: str | None, variety: DailyVariety | None
+    mechanism_key: str | None,
+    variety: DailyVariety | None,
+    background_lens: BackgroundLens | None = None,
 ) -> CompanionLine | None:
     """The extra pair Lá says for this Daily card, or ``None`` for the authored first line.
 
@@ -134,6 +137,21 @@ def daily_companion_line(
     changes.
     """
 
+    if (
+        variety is not None
+        and mechanism_key
+        and mechanism_key.startswith("psychology:")
+        and wheel_applies(variety, background_lens)
+    ):
+        issue_key = mechanism_key.removeprefix("psychology:")
+        number = wheel_companion_pair(wheel_day(variety), issue_key)
+        if number is None:
+            return None
+        direct, roast = (
+            approved_copy(f"{COMPANION_LINE_PREFIX}{issue_key}.{number:02d}.{voice}")
+            for voice in COMPANION_LINE_VOICES
+        )
+        return None if direct is None or roast is None else CompanionLine(direct, roast)
     if not EXTRA_LINE_SELECTION_ENABLED:
         return None
     if variety is None or not mechanism_key or not mechanism_key.startswith("psychology:"):

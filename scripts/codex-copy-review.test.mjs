@@ -176,6 +176,15 @@ test('month.* and insight.everyday|watch.* copy that hidden features wait on goe
   assert.ok(batch.indexOf('insight.other.q.01') === -1 || batch.indexOf('insight.other.q.01') > 3, 'other insight.* keeps registry order');
 });
 
+test('copy the no-repeat Daily edition waits on goes ahead of ordinary bundles', () => {
+  const waiting = ['meaning.daily.q.01', 'situation.wheel.leo.q', 'takeaway.roast.q.01', 'la.issue.q.05.direct', 'lighter.day.slow.01'];
+  const big = { version: 'copy-registry/v1', entries: [
+    ...Array.from({ length: batchSize + 5 }, (_, i) => ({ id: `daily.bundle.q.${i}.headline`, category: 'reading', text: `Câu thử ${i}.`, status: 'pending' })),
+    ...waiting.map((id, i) => ({ id, category: 'reading', text: `Câu chống lặp thử ${i}.`, status: 'pending' })),
+  ] };
+  assert.deepEqual(batchFor(big).slice(0, waiting.length).map(e => e.id).sort(), [...waiting].sort());
+});
+
 const entry = (id, status = 'pending') => ({ id, category: 'reading', text: 'Câu thử.', status });
 const bundle = (situation, n, status = 'pending') => ['headline', 'scene', 'action'].map(part => entry(`daily.bundle.${situation}.${String(n).padStart(2, '0')}.${part}`, status));
 

@@ -75,7 +75,12 @@ const unreviewed = (registry, rejected) => selectPending(registry).filter(e => r
 // 20.11.2026: "Hỏi về tháng này" (US-25, #794) stays hidden until all of its month.* sentences
 // (answers and screen labels) are approved, and the Khám phá planet lines (insight.everyday.* and insight.watch.*, #775) wait the
 // same way; both go first too. Owner-only copy never enters the batch (selectPending).
-export const firstInBatch = [/^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./];
+// 25.12.2026 (owner: no day may repeat): the no-repeat Daily edition is used only when every one of its
+// lines is approved (`no_repeat_edition.py`), so the lines it waits on go first as well.
+export const firstInBatch = [
+  /^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./,
+  /^meaning\.daily\./, /^situation\.wheel\./, /^takeaway\.roast\./, /^la\.issue\./,
+];
 // 21.12.2026 (S2 measure, #1342 section 9b): the Daily explanation repeated on 26 of 29 days for a reader
 // with a birth date only, and the loose scenes and headlines (`daily.scene.*`, `daily.headline.*`) never
 // enter this batch by design (see `codeCoupled` and `bundleOnly`), so the only way new Daily words reach

@@ -704,6 +704,7 @@ def roast_daily_sections(
     takeaway_roast: str | None = None,
     takeaway_direct: str | None = None,
     takeaway_issue: str | None = None,
+    asides: bool = True,
 ) -> DailySections:
     """Roast wording for one direct Daily card; unmatched sections pass through.
 
@@ -713,6 +714,9 @@ def roast_daily_sections(
     registry for its takeaway: the stored direct sentence is found in the thesis of its own issue
     even after the registry's direct entry is revised or withdrawn. Without them the registry is
     read, as for a card that stored nothing.
+
+    ``asides=False`` leaves out the issue's fixed scene tag and action frame, as a card from the
+    registry (``daily.bundle.*``) always had none: a no-repeat Daily would say them again.
     """
 
     # The stored sentence is only usable with the issue it was stored for (Codex r6 on #1299).
@@ -737,10 +741,11 @@ def roast_daily_sections(
     if _thesis_matches(issue, thesis, stored):
         insight = voice.gentle_jab if gentle else voice.jab
         for takeaway in _takeaway_texts(issue, stored):
-            if thesis.endswith(f" {takeaway}"):
+            if f" {thesis}".endswith(f" {takeaway}"):
                 # The jab is Roast's insight sentence; keeping the direct takeaway
-                # after it would say the same thing twice.
-                thesis = thesis[: -len(takeaway) - 1]
+                # after it would say the same thing twice. A general topic may be the takeaway
+                # alone.
+                thesis = thesis[: -len(takeaway)].rstrip()
                 # A takeaway that takes its turn (US-21 AC03) takes the jab's turn too, or Roast
                 # would say one sentence however often the issue returns: its approved Roast
                 # sentence, or the plain takeaway in the gentle arenas. Not approved: the jab.
@@ -761,14 +766,14 @@ def roast_daily_sections(
                 if thesis == direct or thesis.startswith(f"{direct} "):
                     thesis = f"{roast}{thesis[len(direct) :]}"
                     break
-        thesis = f"{insight} {thesis}"
+        thesis = f"{insight} {thesis}".rstrip()
 
     manifestation = sections.manifestation
-    if scene in issue.scenes:
+    if asides and scene in issue.scenes:
         manifestation = f"{sections.manifestation} {voice.scene_tag}"
 
     micro_action = sections.micro_action
-    if _ACTION_ISSUE.get(micro_action) == key:
+    if asides and _ACTION_ISSUE.get(micro_action) == key:
         frame = voice.gentle_action_frame if gentle else voice.action_frame
         micro_action = f"{frame} {micro_action}"
 
@@ -798,6 +803,7 @@ def apply_content_voice(
         current.takeaway_roast,
         current.takeaway_direct,
         current.takeaway_issue,
+        asides=current.roast_asides,
     )
     # Lá's line voices with the card. A stored pair (#657) keeps the roast it was opened with;
     # otherwise only an authored or approved direct line has a roast pair.

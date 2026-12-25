@@ -32,6 +32,7 @@ from app.domains.content.copy_approval import approved_copy, copy_digest
 from app.domains.readings.daily_psychology import DailyIssuePattern
 from app.domains.readings.lighter_action import (
     ACTION_SHAPES,
+    day_lines,
     issue_key_of,
     lighter_action_for,
     lighter_experiment_for,
@@ -39,6 +40,7 @@ from app.domains.readings.lighter_action import (
     within_ten_minutes,
 )
 from app.domains.readings.models import LIGHTER_ACTION_MAX_CHARS, AloneActionProjection
+from app.domains.readings.no_repeat import wheel_action_slot
 
 ContactKind = Literal["card", "light", "slow", "clear"]
 
@@ -178,7 +180,9 @@ def _served(entry_id: str, digest: str) -> str | None:
     return text
 
 
-def alone_action_for(revision_id: UUID, mechanism_key: str | None) -> str | None:
+def alone_action_for(
+    revision_id: UUID, mechanism_key: str | None, action_key: str | None = None
+) -> str | None:
     """The no-contact action of a card's Daily issue; ``None`` while unserved or unknown."""
 
     issue_key = issue_key_of(mechanism_key)
@@ -187,6 +191,12 @@ def alone_action_for(revision_id: UUID, mechanism_key: str | None) -> str | None
         return None
     seed = sha256(f"alone-v1\x1f{issue_key}\x1f{revision_id}".encode()).digest()
     entry_id, digest, _shape = slots[int.from_bytes(seed[:8], "big") % len(slots)]
+    wheel = wheel_action_slot("clear", action_key)
+    if wheel is not None and not wheel[0]:
+        # A no-repeat card: the topic's own line once in five, then the day's clear line, which
+        # never asks to reach anyone.
+        lines = day_lines("clear")
+        entry_id, digest = lines[wheel[1] % len(lines)]
     text = _served(entry_id, digest)
     if text is None or needs_contact(text) or not within_ten_minutes(text):
         return None
@@ -194,7 +204,7 @@ def alone_action_for(revision_id: UUID, mechanism_key: str | None) -> str | None
 
 
 def alone_offer_for(
-    revision_id: UUID, mechanism_key: str | None, card_action: str
+    revision_id: UUID, mechanism_key: str | None, card_action: str, action_key: str | None = None
 ) -> tuple[str, tuple[ContactKind, ...]] | None:
     """The alone action a card offers, and which of the card's actions ask to contact someone.
 
@@ -202,14 +212,14 @@ def alone_offer_for(
     offers (its own, the lighter, the slow, the clear one) asks the reader to reach anyone.
     """
 
-    text = alone_action_for(revision_id, mechanism_key)
+    text = alone_action_for(revision_id, mechanism_key, action_key)
     if text is None:
         return None
     offered: tuple[tuple[ContactKind, str | None], ...] = (
         ("card", card_action),
-        ("light", lighter_action_for(revision_id, mechanism_key)),
-        ("slow", mood_action_for("slow", revision_id, mechanism_key)),
-        ("clear", mood_action_for("clear", revision_id, mechanism_key)),
+        ("light", lighter_action_for(revision_id, mechanism_key, action_key)),
+        ("slow", mood_action_for("slow", revision_id, mechanism_key, action_key)),
+        ("clear", mood_action_for("clear", revision_id, mechanism_key, action_key)),
     )
     replaces = tuple(
         kind for kind, action in offered if action is not None and needs_contact(action)
@@ -218,9 +228,14 @@ def alone_offer_for(
 
 
 def alone_action_projection(
-    revision_id: UUID, *, keepable: bool, mechanism_key: str | None, card_action: str
+    revision_id: UUID,
+    *,
+    keepable: bool,
+    mechanism_key: str | None,
+    card_action: str,
+    action_key: str | None = None,
 ) -> AloneActionProjection | None:
-    offer = alone_offer_for(revision_id, mechanism_key, card_action)
+    offer = alone_offer_for(revision_id, mechanism_key, card_action, action_key)
     if offer is None:
         return None
     action, replaces = offer
