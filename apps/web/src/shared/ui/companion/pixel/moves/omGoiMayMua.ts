@@ -1,0 +1,35 @@
+import type { PixelMove } from "../pixelMove";
+
+/** Ôm gối mây mưa (Ngồi cùng): hugs a soft pillow beneath a quiet little rain cloud. 24 frames at 12 fps. */
+export const omGoiMayMua: PixelMove = {
+  id: "om-goi-may-mua",
+  name: "Ôm gối mây mưa",
+  group: "ngoi-cung",
+  fps: 12,
+  frames: [
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 0 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 1, sq: 1 },
+    { arm: "hold", pillow: true, eyes: "closed", mouth: "flat", cloud: 2, sq: 1 },
+    { arm: "hold", pillow: true, eyes: "closed", mouth: "flat", cloud: 0, lean: -1 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 1, lean: -1 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 2 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 0, sq: 1 },
+    { arm: "hold", pillow: true, eyes: "closed", mouth: "flat", cloud: 1, sq: 1 },
+    { arm: "hold", pillow: true, eyes: "closed", mouth: "flat", cloud: 2 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 0, lean: 1 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 1, lean: 1 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 2, sq: 1 },
+    { arm: "hold", pillow: true, eyes: "closed", mouth: "flat", cloud: 0, sq: 1 },
+    { arm: "hold", pillow: true, eyes: "closed", mouth: "flat", cloud: 1 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "flat", cloud: 2 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "smile", cloud: 0, sq: 1 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "smile", cloud: 1, heart: 0 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "smile", cloud: 2, heart: 1 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "smile", heart: 2 },
+    { arm: "hold", pillow: true, eyes: "soft", mouth: "smile", heart: 3 },
+    { arm: "hold", pillow: true, eyes: "soft", heart: 4 },
+    { arm: "hold", pillow: true, eyes: "open" },
+    { eyes: "open" },
+    {},
+  ],
+};
