@@ -270,3 +270,9 @@ def test_scores_of_two_rubrics_are_never_compared() -> None:
     assert l4.one_rubric(v7) == "app-judge-v7-2026-12-15"
     with pytest.raises(ValueError, match="rubric khác nhau"):
         l4.one_rubric(v7, v8)
+
+
+def test_rubric_v8_is_checked_on_people_nobody_read_while_writing_it() -> None:
+    sets = l4.load_sets()
+    assert len(set(sets["H2"])) == 100 and not set(sets["H2"]) & set(sets["R"])
+    assert l4.H2_SEED == "l4-h2:2026-12-26"

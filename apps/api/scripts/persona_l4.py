@@ -43,6 +43,9 @@ THRESHOLDS_VERSION = "l4-thresholds-2026-12-20-v1"
 QUIET_THRESHOLDS_VERSION = "s3-thresholds-2026-12-26-v2"
 R_SEED = "l4-r:2026-12-20"
 H_SEED = "l4-h:2026-12-20"
+# Drawn for rubric v8 (#689): v8 was written after reading the flags of H, so its stability is
+# measured on people outside R (which holds H).
+H2_SEED = "l4-h2:2026-12-26"
 R_SIZE = 200
 H_SIZE = 100
 BOOT_SEED = 20261220
@@ -194,7 +197,8 @@ def load_sets(path: Path = SETS_PATH, pool_path: Path = POOL) -> dict[str, Any]:
         raise ValueError("Danh sách id của 1000 người đã đổi từ lúc ghi các tập người này.")
     if defn != build_sets(people):
         raise ValueError("Tập người đã ghi không bằng kết quả bốc theo hạt đã ghi.")
-    return defn
+    outside_r = [p["id"] for p in people if p["id"] not in set(defn["R"])]
+    return {**defn, "H2": pick_lowest(outside_r, H2_SEED, H_SIZE)}
 
 
 def people_of(pool: Sequence[Mapping[str, Any]], ids: Iterable[str]) -> list[dict[str, Any]]:
@@ -868,7 +872,7 @@ def main() -> None:
     sub.add_parser("sets")
     pk = sub.add_parser("packets")
     pk.add_argument("--run", required=True)
-    pk.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    pk.add_argument("--set", dest="set_name", choices=["R", "J", "H", "H2", "ALL"], required=True)
     pk.add_argument("--out", required=True)
     pk.add_argument("--pass-name", default="first")
     pk.add_argument("--packs", type=int, default=None)
@@ -876,7 +880,7 @@ def main() -> None:
     pk.add_argument("--no-controls", action="store_true")
     sc = sub.add_parser("scores")
     sc.add_argument("--run", required=True)
-    sc.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    sc.add_argument("--set", dest="set_name", choices=["R", "J", "H", "H2", "ALL"], required=True)
     sc.add_argument("--idmap", required=True)
     sc.add_argument("--judged", nargs="+", required=True)
     sc.add_argument("--out", required=True)
