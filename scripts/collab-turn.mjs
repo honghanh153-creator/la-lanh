@@ -1,7 +1,7 @@
 // Whose turn is it on each open PR? `--report` replaces the registry PRs; `--tick` is the launchd safety net.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
+import { agentMarker, areaOrder, copyBatchAt, classifyArea, clean, codexDailyCap, dayCap, dayStatePath, reviewCap, integration, isOwnPr, makeGh, readJson, repo, reviewState, sortByPriority, stateDir, trustedComments, vnNow, writeJson, isSha } from './collab-trust.mjs';
 import { autoStartAt, committedTurns, lastStartAt, makePlan, planIssue, readPlanStatus } from './collab-plan.mjs';
 import { nightWindow, orderActive, readOvernightOrder } from './collab-controller-contract.mjs';
 import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, plannedEntry, quotaIssues, unitKey, urgent, urgentWith, itemLabels, withItem, workUnits } from './collab-quota.mjs';
@@ -727,7 +727,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       const claudeReview = claudeReviewItems(reviewable, prs, availableNow());
       for (const t of codexWait ? [] : reviewSlots(reviewable.filter(t => !claudeReview.some(c => c.number === t.number)), lanePlan.lane)) {
         const fresh = readJson(dayPath, day);
-        if (done.filter(d => d.review).length >= 2 || fresh.codexRuns >= dayCap(fresh) - auditReserve || late()) break;
+        if (done.filter(d => d.review).length >= 2 || late()) break;
+        // Workflow v3: admit by the cap this PR's review would run under (its size taken in); one PR
+        // over it does not stop a smaller or larger one behind it. runReview checks again under the lock.
+        const target = prs.find(p => p.number === t.number) ?? t;
+        if (fresh.codexRuns >= reviewCap(fresh, target) - auditReserve) { log(`codex review #${t.number}: hết lượt Codex tự động hôm nay`); continue; }
         // #949 r1 (C1): per-PR dispatch. The PR's implementer (body line and branch prefix) decides
         // who may approve; a PR nobody independent may approve waits, logged, and no model is called.
         const dispatch = reviewPlan({ author: implementerOf(prs.find(p => p.number === t.number) ?? t), available: availableNow() });
@@ -888,7 +892,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       const red = errors.length || stuck;
       heartbeat(red ? 'ran-with-errors' : 'ran');
       // A review waiting while the daily Codex cap is spent is a budget stop, not "no work" (#145 r2).
-      const capped = !done.length && work.some(t => t.turn === 'codex-review') && (readJson(dayPath, day).codexRuns ?? 0) >= dayCap(readJson(dayPath, day)) - auditReserve;
+      const capDay = readJson(dayPath, day);
+      const inReview = work.filter(t => t.turn === 'codex-review');
+      const capped = !done.length && inReview.length > 0 && inReview.every(t => (capDay.codexRuns ?? 0) >= reviewCap(capDay, prs.find(p => p.number === t.number) ?? t) - auditReserve);
       show({ status: red ? 'ran-with-errors' : done.length ? 'ran' : capped ? 'cap' : 'idle', area, turns, done, error: red ? [errors.length ? JSON.stringify(errors) : null, stuck].filter(Boolean).join(' · ') : null });
       if (failures === 2 && alert) alert(`collab tick có lỗi 2 lần liên tiếp (${now.date} ${now.hour}h): ${clean(JSON.stringify(errors), 300)}`);
       // Review of 16.11: 34 red ticks from 15:43 to 21:41 raised no alert, because a tick red only from the

@@ -3715,6 +3715,28 @@ test('L127: a REQUEST_CHANGES at the head is a fix owed to the line even after t
   assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [requestChanges(B, BASE)] })).turn, 'claude-check');
 });
 
+// Codex P1 on #1378: the scheduled loop admits by the cap the next PR's review would run under. With 26 M
+// PRs taken and 79 runs spent, the saved cap is 80 (79 automatic); PR 27 (M) raises it to 82 (81 automatic).
+test('V3-BUDGET tick: a busy day at the saved cap still reviews the next PR, whose size raises the cap', async () => {
+  const { leasePath } = await import('./collab-agents.mjs');
+  const t = vnAt('2026-12-05', 0, 5);
+  const p4 = dayPlan('2026-12-04');
+  const intake = Object.fromEntries(Array.from({ length: 26 }, (_, i) => [String(100 + i), 'M']));
+  const run = (extra = {}) => {
+    rmSync(leasePath(), { force: true });
+    trust.writeJson(trust.dayStatePath('2026-12-05'), { codexRuns: 79, reviewIntake: intake, ...extra });
+    const open = [pr({ number: 1, body: `${goodBody}\nMức: M`, files: [{ path: 'apps/web/a.ts', additions: 3 }], comments: [check(A)] })];
+    const gh = { ...fakeGh({ pr: open[0], open }), json: args => args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments: [p4] } };
+    const started = [];
+    const result = tick({ gh, clock: () => t, nowMs: () => t.ms, overnight: () => NIGHT_ORDER, merge: () => ({}), review: n => { started.push(n); return { status: 'posted' }; } });
+    return { result, started };
+  };
+  assert.equal(trust.dayCap({ codexRuns: 79, reviewIntake: intake }), 80, 'the saved cap before PR 1 joins');
+  assert.deepEqual(run().started, [1], 'PR 1 is admitted by the cap its own review runs under');
+  assert.deepEqual(run({ codexRuns: 81 }).started, [], 'past the raised cap nothing starts');
+  rmSync(trust.dayStatePath('2026-12-05'), { force: true });
+});
+
 // ---- L129 (23.12.2026): a claude-fix item that waited over an hour with no commit and no live claim is marked for takeover ----
 const stall = await import('./collab-fix-stall.mjs');
 const stallDate = '2026-12-23';

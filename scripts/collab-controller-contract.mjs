@@ -21,7 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from './is-main.mjs';
-import { clean, cutoffMs, dayCap, dayStatePath, hhmmOf, lastStartAt, planOpensAt, readJson, stateDir, vnNow } from './collab-trust.mjs';
+import { clean, cutoffMs, dayCap, dayStatePath, hhmmOf, lastStartAt, planOpensAt, readJson, stateDir, vnNow, withIntake } from './collab-trust.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { applyOnce, fencedWrite, opsKeep } from './collab-writer.mjs';
 
@@ -39,14 +39,16 @@ export function ownerWords(raw) {
 // R8-ACTUAL-DAY (Codex review of 9ca93b29, 02.12.2026): without an explicit `date` or `path`, the VN
 // day is read by `dayOf` inside the writer lock, so a run whose prep crossed midnight counts against
 // the new day's cap. The returned `path` is the reserved day; a refund must name it.
-export function countCodexRun({ key, overCap = '', auto = false, pr = null, date = null, path = null, dayOf = () => vnNow().date, nowMs = Date.now(), writer = {} } = {}) {
+export function countCodexRun({ key, overCap = '', auto = false, pr = null, size = null, date = null, path = null, dayOf = () => vnNow().date, nowMs = Date.now(), writer = {} } = {}) {
   if (!key) throw new Error('countCodexRun needs an idempotency key');
   const words = auto ? '' : ownerWords(overCap);
   let outcome = null;
   let reserved = path ?? (date ? dayStatePath(date) : null);
   let reservedDate = date;
   const target = reserved ?? (() => { reservedDate = dayOf(); reserved = dayStatePath(reservedDate); return reserved; });
-  const written = fencedWrite(target, cur => {
+  const written = fencedWrite(target, raw => {
+    // Workflow v3: the PR's size joins the day's intake in the same locked write that counts the run.
+    const cur = size ? withIntake(raw, pr, size) : raw;
     const runs = Number(cur.codexRuns) || 0;
     const cap = dayCap(cur) - auditReserve;
     if (cur._ops?.[key]) { outcome = { status: 'duplicate', count: runs, cap, overCap: false }; return cur; }

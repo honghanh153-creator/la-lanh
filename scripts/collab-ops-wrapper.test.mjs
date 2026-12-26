@@ -366,7 +366,7 @@ test('L44: the tick health line flags an owner-rules sheet that drifts from the 
   const real = readFileSync(join(repoRoot, sheetRel), 'utf8');
   const at = text => { const root = realpathSync(mkdtempSync(join(tmpdir(), 'rules-sheet-'))); mkdirSync(join(root, 'docs', 'operations'), { recursive: true }); if (text !== null) writeFileSync(join(root, sheetRel), text); return root; };
   assert.match(rulesSheetHealth({ root: at(real) })[0], /^- ✅ bảng luật owner: khớp code/);
-  const drifted = real.replace(/^(\| R8 \|[^|]*\|[^|]*)Trần 80 lượt/m, '$1Trần 60 lượt');
+  const drifted = real.replace(/^(\| R8 \|[^|]*\|[^|]*)sàn 80 lượt/m, '$1sàn 60 lượt');
   assert.notEqual(drifted, real);
   assert.match(rulesSheetHealth({ root: at(drifted) })[0], /^- ⚠️ bảng luật owner khác code: .*R8: bảng ghi 60 lượt/);
   assert.match(rulesSheetHealth({ root: at(null) })[0], /^- ⚠️ bảng luật owner: chưa kiểm được \(ENOENT\)/);

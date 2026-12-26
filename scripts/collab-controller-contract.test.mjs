@@ -236,3 +236,58 @@ test('NIGHT-1: the author check budget follows the order at 00:05 and stays R9 w
   const late = () => vn('2026-12-02T06:30:00+07:00');
   assert.equal(checkBudgetMs({ auto: true, clock: () => ({ date: '2026-12-02', hour: 6, minute: 30 }), nowMs: late, order }), 20 * 60000 - cleanupReserveMs);
 });
+
+// Workflow v3, đợt 1 (owner 21.12.2026): budget by PR count and size, 80 as the floor.
+const { dayCap: capOf, intakeBudget, prSize, withIntake } = await import('./collab-trust.mjs');
+test('V3-BUDGET: a quiet day keeps the 80 floor; a busy day grows by S×2 + M×3 + L×4 + the night run', () => {
+  assert.equal(capOf({ codexRuns: 0 }), 80);
+  const quiet = ['S', 'M', 'L'].reduce((d, s, i) => withIntake(d, i + 1, s), {});
+  assert.equal(intakeBudget(quiet), 2 + 3 + 4 + 1);
+  assert.equal(capOf(quiet), 80, 'never less than before');
+  const busy = Array.from({ length: 30 }, (_, i) => i + 1).reduce((d, pr) => withIntake(d, pr, 'M'), {});
+  assert.equal(capOf(busy), 30 * 3 + 1);
+  // A grant adds on top of the intake budget.
+  assert.equal(capOf({ ...busy, ownerExtraCodex: { granted: 10, base: 80 } }), 30 * 3 + 1 + 10);
+});
+
+test('V3-BUDGET: a PR counts once per day, at its largest size', () => {
+  let d = withIntake({}, 7, 'S');
+  d = withIntake(d, 7, 'S');
+  assert.equal(intakeBudget(d), 2 + 1);
+  d = withIntake(d, 7, 'L');
+  d = withIntake(d, 7, 'M');
+  assert.deepEqual(d.reviewIntake, { 7: 'L' });
+  assert.equal(withIntake({}, '7', 'S').reviewIntake, undefined, 'no entry without an integer PR');
+});
+
+test('V3-BUDGET: size is the declared level, raised to L on risky paths, else by code lines', () => {
+  assert.equal(prSize({ body: '- Mức: S — sửa chữ', files: [{ path: 'apps/web/a.ts', additions: 3 }] }), 'S');
+  assert.equal(prSize({ body: 'Mức: S', files: [{ path: 'apps/api/migrations/0042_x.sql', additions: 3 }] }), 'L');
+  assert.equal(prSize({ body: 'Mức: M', files: [{ path: 'apps/web/src/consent/banner.tsx', additions: 3 }] }), 'L');
+  assert.equal(prSize({ body: '', files: [{ path: 'apps/web/a.ts', additions: 90 }, { path: 'docs/x.md', additions: 900 }] }), 'S');
+  assert.equal(prSize({ body: '', files: [{ path: 'apps/web/a.ts', additions: 300 }] }), 'M');
+  assert.equal(prSize({ body: '', files: [{ path: 'apps/web/a.ts', additions: 500 }] }), 'L');
+});
+
+test('V3-BUDGET: the run that brings a busy day past 80 is counted when its PR joins the intake', () => {
+  const intake = Object.fromEntries(Array.from({ length: 29 }, (_, i) => [String(i + 1), 'M']));
+  const day = freshDay({ codexRuns: 79, failures: 0, reviewIntake: intake });
+  // 29 M = 87 + 1; with PR 30 (M) the budget is 91, minus the night run = 90 automatic runs.
+  const r = countCodexRun({ key: 'v3-a', date: day.date, auto: true, pr: 30, size: 'M' });
+  assert.equal(r.status, 'counted');
+  assert.equal(r.cap, 90);
+  assert.equal(day.read().reviewIntake['30'], 'M');
+  // Without a size (other callers) nothing joins the intake and the old rule holds.
+  const plain = freshDay({ codexRuns: 79, failures: 0 });
+  assert.equal(countCodexRun({ key: 'v3-b', date: plain.date, auto: true, pr: 31 }).status, 'refused');
+});
+
+// Codex P2 on #1378: risk words inside file names (underscore, hyphen, dot) also make a PR L.
+test('V3-BUDGET: risk words inside file names count, look-alike words do not', () => {
+  const size = path => prSize({ body: 'Mức: M', files: [{ path, additions: 3 }] });
+  for (const p of ['apps/api/app/api/v1/routes/money_consent.py', 'apps/api/app/domains/money_consent/service.py', 'apps/api/app/api/v1/routes/guest_sessions.py',
+    'apps/api/app/infrastructure/owner_session.py', 'apps/api/scripts/check_database_privacy.py', 'infra/hetzner/compose.auth.yaml', 'scripts/verify-privacy.mjs', 'scripts/collab-session-preflight.mjs'])
+    assert.equal(size(p), 'L', p);
+  for (const p of ['apps/web/src/author/card.tsx', 'apps/web/src/sessionless.ts', 'docs/authoring.md', 'apps/web/src/consentful/x.ts'])
+    assert.equal(size(p), 'M', p);
+});
