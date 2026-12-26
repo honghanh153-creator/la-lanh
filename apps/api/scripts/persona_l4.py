@@ -7,10 +7,15 @@ Thresholds were written first: ``qa/personas/thresholds-l4-2026-12-20.md`` (vers
     persona_l4 packets --run <dir> --set R|J|ALL --out <dir> [--packs N]
     persona_l4 scores  --run <dir> --idmap <file> --judged <files...> --out <scores.json>
     persona_l4 analyse --s0 <scores.json> --s1 <scores.json> --s2 <scores.json> --out <dir>
+    persona_l4 quiet   --open <scores.json> --folded <scores.json> --out <file.json>
+
+A run made with PERSONA_SIM_QUIET_DAYS=1 holds both arms of AC-QUIET-12: ``--box open`` shows the
+small action every day, ``--box folded`` folds it as the feature does. ``--days mixed`` spreads the
+judged days over the week, because days 1, 8, 15 and 22 are all Sundays, always a quiet day.
 
 Judging reuses ``persona_stability`` (rubric v7, opaque ids, planted cases, quote rule). Every
-person is judged on the same four days; one day per person gives a different scale. Pure
-functions plus small file readers; no app imports, no network, no provider.
+person is judged on four days; one day per person gives a different scale. Pure functions plus
+small file readers; no app imports at import time, no network, no provider.
 """
 
 from __future__ import annotations
@@ -191,6 +196,28 @@ def people_of(pool: Sequence[Mapping[str, Any]], ids: Iterable[str]) -> list[dic
 
 
 # ---------------------------------------------------------------- complaint keywords
+# Fixed 26.12.2026 before any S3 score (thresholds file of S3): "a task every day", AC-QUIET-12.
+TASK_WORDS = (
+    "giao việc",
+    "giao thêm việc",
+    "giao một việc",
+    "bắt làm",
+    "bắt mình làm",
+    "phải làm việc",
+    "việc phải làm",
+    "thêm việc",
+    "nhiều việc",
+    "nhiều bước",
+    "bước nhỏ",
+    "nhiệm vụ",
+    "ngày nào cũng có việc",
+    "ngày nào cũng có một việc",
+    "ngày nào cũng một việc",
+)
+QUIET_MAX_SHARE = 0.12
+QUIET_MAX_DROP = 0.05
+MIXED_SEED = "l4-mixed:2026-12-26"
+TENSE_MOODS = ("Căng", "Lạc trôi")
 
 
 def _strip_accents(text: str) -> str:
@@ -210,6 +237,7 @@ def _compile(words: Sequence[str]) -> list[re.Pattern[str]]:
 
 _MONEY = _compile(MONEY_WORDS)
 _SHIFT = _compile(SHIFT_WORDS)
+_TASK = _compile(TASK_WORDS)
 
 
 def _matches(text: object, patterns: Sequence[re.Pattern[str]]) -> bool:
@@ -226,6 +254,10 @@ def money_complaint(text: object) -> bool:
 
 def shift_complaint(text: object) -> bool:
     return _matches(text, _SHIFT)
+
+
+def task_complaint(text: object) -> bool:
+    return _matches(text, _TASK)
 
 
 # ---------------------------------------------------------------- statistics
@@ -321,6 +353,49 @@ def all_days(_pid: str) -> Sequence[int]:
     return JUDGED_DAYS
 
 
+def mixed_days(pid: str) -> Sequence[int]:
+    """Four days, six apart, from a start fixed by the person's id: four different weekdays.
+
+    Over the seven starts every weekday comes up equally often, so 2 of 7 judged days are quiet
+    days, as in a real week.
+    """
+
+    start = 1 + int(_rank(MIXED_SEED, pid), 16) % 7
+    return tuple(start + 6 * k for k in range(len(JUDGED_DAYS)))
+
+
+DAY_SETS: dict[str, Callable[[str], Sequence[int]]] = {"weekly": all_days, "mixed": mixed_days}
+
+
+def rows_for(run: Path, box: str | None) -> list[dict[str, Any]]:
+    """The run's rows with the box open or folded; a quiet-day run must say which arm it wants."""
+
+    meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+    if bool(meta.get("daily_quiet_days")) != (box is not None):
+        raise ValueError(
+            "Lần chạy có ngày chỉ đọc phải chọn --box open hoặc folded; lần chạy khác thì không."
+        )
+    rows = load_jsonl(run / "transcript.jsonl")
+    if box != "open":
+        return rows
+    from scripts.persona_sim import open_box
+
+    return [open_box(row) for row in rows]
+
+
+def planted_cases(
+    packets: Sequence[Mapping[str, Any]], wanted: Sequence[Mapping[str, Any]]
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """``control_packets``; a day given a planted small action has no folded box beside it."""
+
+    planted, twins = ps.control_packets(packets, wanted)
+    for packet in planted:
+        for day in packet["days"]:
+            if day["small_action"]:
+                day.pop("action_box", None)
+    return planted, twins
+
+
 def cmd_packets(
     run: Path,
     set_name: str,
@@ -331,23 +406,26 @@ def cmd_packets(
     controls: Path | None = ps.CONTROLS,
     pool_path: Path = POOL,
     sets_path: Path = SETS_PATH,
+    box: str | None = None,
+    days: str = "weekly",
 ) -> None:
     """Blind packets for the people of one set from one run, opaque ids for every case."""
 
     pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
     sets = load_sets(sets_path, pool_path)
     ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
-    rows = load_jsonl(run / "transcript.jsonl")
+    rows = rows_for(run, box)
+    days_of = DAY_SETS[days]
     people = people_of(pool, ids)
-    packets = ps.build_packets(people, rows, all_days)
+    packets = ps.build_packets(people, rows, days_of)
     planted: list[dict[str, Any]] = []
     twins: dict[str, str] = {}
     if controls is not None:
         wanted = controls_for(ids, controls)
         sources = {c["copy_of"] for c in wanted}
         source_people = people_of(pool, sources)
-        pool_packets = ps.build_packets(source_people, rows, all_days)
-        planted, twins = ps.control_packets(pool_packets, wanted)
+        pool_packets = ps.build_packets(source_people, rows, days_of)
+        planted, twins = planted_cases(pool_packets, wanted)
         # a source person who is also judged must not share a pack with the planted copy
         twins = {cid: src for cid, src in twins.items() if src in {p["persona"] for p in packets}}
     judge_id = ps.make_judge_ids([p["persona"] for p in [*packets, *planted]])
@@ -420,21 +498,24 @@ def cmd_scores(
     pool_path: Path = POOL,
     sets_path: Path = SETS_PATH,
     storage_line: str | None = None,
+    box: str | None = None,
+    days: str = "weekly",
 ) -> None:
     pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
     sets = load_sets(sets_path, pool_path)
     ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
-    rows = load_jsonl(run / "transcript.jsonl")
-    packets = ps.build_packets(people_of(pool, ids), rows, all_days)
+    rows = rows_for(run, box)
+    days_of = DAY_SETS[days]
+    packets = ps.build_packets(people_of(pool, ids), rows, days_of)
     if storage_line:  # #1317 "after" pass: the judge saw this line, so a quote from it counts
         packets = [{**p, "storage_line": storage_line} for p in packets]
     shown = {p["persona"]: p for p in packets}
     wanted = controls_for(ids, controls) if controls else []
     if wanted:
         src_packets = ps.build_packets(
-            people_of(pool, {c["copy_of"] for c in wanted}), rows, all_days
+            people_of(pool, {c["copy_of"] for c in wanted}), rows, days_of
         )
-        planted, _ = ps.control_packets(src_packets, wanted)
+        planted, _ = planted_cases(src_packets, wanted)
         if storage_line:
             planted = [{**p, "storage_line": storage_line} for p in planted]
         shown.update({p["persona"]: p for p in planted})
@@ -465,6 +546,7 @@ def cmd_scores(
                 "thresholds": THRESHOLDS_VERSION,
                 "git_head": meta.get("git_head"),
                 "set": set_name,
+                **({"box": box, "days": days} if box or days != "weekly" else {}),
                 "n": len(people),
                 "planted": {"total": len(wanted), "caught": caught},
                 "flags_dropped_without_quote": len(dropped),
@@ -709,6 +791,56 @@ def cmd_analyse(s0: Path | None, s1: Path | None, s2: Path | None, out: Path) ->
     print(f"wrote {out / 'analysis.md'}")
 
 
+def quiet_result(
+    opened: Mapping[str, Any], folded: Mapping[str, Any], pool: Sequence[Mapping[str, Any]]
+) -> dict[str, Any]:
+    """AC-QUIET-12: the same people and days, box open and box folded, judged separately."""
+
+    if [opened.get(k) for k in ("box", "days")] != ["open", "mixed"] or [
+        folded.get(k) for k in ("box", "days")
+    ] != ["folded", "mixed"]:
+        raise ValueError("Cần một bản chấm open và một bản chấm folded, cùng bộ ngày mixed.")
+    if opened["git_head"] != folded["git_head"] or set(opened["people"]) != set(folded["people"]):
+        raise ValueError("Hai bản chấm phải cùng lần chạy và cùng người.")
+    for arm in (opened, folded):
+        if arm["planted"]["total"] and arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
+            raise ValueError("Giám khảo bắt thiếu ca cài sẵn, không dùng bản chấm này.")
+    moods = {p["id"]: p["mood_29"] for p in pool}
+    everyone = sorted(folded["people"])
+    groups = {"all": everyone} | {
+        mood: [pid for pid in everyone if any(moods[pid][d] == mood for d in mixed_days(pid))]
+        for mood in TENSE_MOODS
+    }
+    out: dict[str, Any] = {}
+    for name, ids in groups.items():
+        complained = {
+            arm: _complaint_count(scores, ids, task_complaint)
+            for arm, scores in (("open", opened), ("folded", folded))
+        }
+        out[name] = {
+            "n": len(ids),
+            "task_complaints": complained,
+            "task_share": {k: v / len(ids) if ids else None for k, v in complained.items()},
+            "delta": {
+                key: {
+                    "mean": mean(
+                        d := [folded["people"][p][key] - opened["people"][p][key] for p in ids]
+                    ),
+                    "ci": bootstrap_ci(d) if d else None,
+                }
+                for key in ps.SCORES
+            },
+        }
+    share = out["all"]["task_share"]["folded"]
+    drop = out["all"]["delta"]["understood"]["mean"]
+    return {
+        "people": len(everyone),
+        "groups": out,
+        "complaints_met": share <= QUIET_MAX_SHARE,
+        "understood_met": drop >= -QUIET_MAX_DROP,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -729,6 +861,13 @@ def main() -> None:
     sc.add_argument("--out", required=True)
     sc.add_argument("--no-controls", action="store_true")
     sc.add_argument("--storage-line", default=None, help="JSON from persona_storage extract")
+    for command in (pk, sc):
+        command.add_argument("--box", choices=["open", "folded"], default=None)
+        command.add_argument("--days", choices=sorted(DAY_SETS), default="weekly")
+    qu = sub.add_parser("quiet")
+    qu.add_argument("--open", dest="opened", required=True)
+    qu.add_argument("--folded", required=True)
+    qu.add_argument("--out", required=True)
     an = sub.add_parser("analyse")
     an.add_argument("--s0")
     an.add_argument("--s1")
@@ -746,6 +885,8 @@ def main() -> None:
             args.packs,
             Path(args.idmap) if args.idmap else None,
             None if args.no_controls else ps.CONTROLS,
+            box=args.box,
+            days=args.days,
         )
     elif args.cmd == "scores":
         cmd_scores(
@@ -760,7 +901,19 @@ def main() -> None:
                 if args.storage_line
                 else None
             ),
+            box=args.box,
+            days=args.days,
         )
+    elif args.cmd == "quiet":
+        result = quiet_result(
+            json.loads(Path(args.opened).read_text(encoding="utf-8")),
+            json.loads(Path(args.folded).read_text(encoding="utf-8")),
+            json.loads(POOL.read_text(encoding="utf-8"))["personas"],
+        )
+        Path(args.out).write_text(
+            json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+        )
+        print(json.dumps(result, ensure_ascii=False, indent=1))
     else:
         cmd_analyse(
             Path(args.s0) if args.s0 else None,

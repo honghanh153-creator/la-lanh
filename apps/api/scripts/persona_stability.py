@@ -174,7 +174,12 @@ def build_packets(
             {
                 "persona": persona["id"],
                 "profile": profile,
-                "days": [{out: row.get(key) for out, key in DAY_KEYS} for row in days],
+                "days": [
+                    {out: row.get(key) for out, key in DAY_KEYS}
+                    # US-03 section 26: what stands in the folded box; absent on every other day
+                    | ({"action_box": row["action_box"]} if row.get("action_box") else {})
+                    for row in days
+                ],
             }
         )
     return packets

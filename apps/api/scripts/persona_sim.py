@@ -78,6 +78,28 @@ def _install_pick_observer() -> None:
     daily_psychology._pick = observe  # observe the choice, never change it
 
 
+def quiet_days_on() -> bool:
+    """PERSONA_SIM_QUIET_DAYS=1 measures the quiet day (US-03 section 26) before release.
+
+    Off unless asked for, as in production, and then no row changes.
+    """
+
+    return os.environ.get("PERSONA_SIM_QUIET_DAYS") == "1"
+
+
+def _treat_quiet_copy_as_approved() -> None:
+    """Let the server send ``quiet_day`` in this process although its sentences may be pending.
+
+    AC-QUIET-12 has to be measured before the switch is turned on, and AC-QUIET-10 holds the field
+    back while a sentence is pending. Only the simulation's own worker is changed: the copy store
+    keeps its status, and ``meta.json`` records what that status was.
+    """
+
+    from app.domains.readings import application
+
+    vars(application)["quiet_copy_approved"] = lambda: True
+
+
 def _client(db_url: str) -> Any:
     from fastapi.testclient import TestClient
 
@@ -104,6 +126,7 @@ def _client(db_url: str) -> Any:
                 if os.environ.get("PERSONA_SIM_DATE_ONLY_SKY_FROM")
                 else None
             ),
+            daily_quiet_days=quiet_days_on(),
         )
     )
     client = TestClient(app, base_url=ORIGIN)
@@ -124,6 +147,8 @@ MOOD_ALTERNATIVES: dict[str, str] = {
     "Căng": "slow_action",
     "Lạc trôi": "clear_action",
 }
+# The button of the lighter action, ``SHOW_LIGHTER_ACTION`` in ReadingContent.tsx.
+LIGHTER_BUTTON = "Xem việc nhẹ hơn"
 
 
 def shown_action(active: dict[str, Any], saved_mood: str | None) -> dict[str, Any]:
@@ -249,6 +274,62 @@ def _setup(client: Any, persona: dict[str, Any]) -> dict[str, str]:
     return headers
 
 
+def quiet_kind(quiet_day: object, saved_mood: str | None, lighter_offered: bool) -> str | None:
+    """Why the small-action box starts folded, as ``quietKind`` in useDailyActionView.ts.
+
+    "day" on a quiet day; "tired" when the feature is on, the saved mood is "Đuối" and the lighter
+    action exists; None when the box is open. An absent field means the feature is off.
+    """
+
+    if quiet_day is True:
+        return "day"
+    if quiet_day is False and saved_mood == "Đuối" and lighter_offered:
+        return "tired"
+    return None
+
+
+def fold_quiet(
+    view: dict[str, Any], active: dict[str, Any], saved_mood: str | None
+) -> dict[str, Any]:
+    """``view`` as the reader finds it: on a day that starts folded there is no small action.
+
+    The box reads one line and one button instead, and nothing can be kept from it. The persona is
+    never made to press the button: how many people open the box is not something a simulation can
+    know. An open box, or the feature off, returns ``view`` itself.
+    """
+
+    from app.domains.content.copy_approval import load_registry
+
+    kind = quiet_kind(active.get("quiet_day"), saved_mood, bool(active.get("lighter_action")))
+    if kind is None:
+        return view
+    copy = load_registry()
+    button = copy["web.action.quiet.open"].text if kind == "day" else LIGHTER_BUTTON
+    return {
+        **view,
+        "action": None,
+        "weight": None,
+        "experiment": None,
+        "quiet_kind": kind,
+        "folded_action": view["action"],
+        "action_box": f"{copy['web.action.quiet.line'].text} [{button}]",
+    }
+
+
+def open_box(row: dict[str, Any]) -> dict[str, Any]:
+    """The same day with the box open, as before section 26; an open day is returned as it is.
+
+    Two runs of one person do not read the same: the reader's rotation seed comes from a random
+    owner id. Both arms of the quiet-day comparison are therefore made from one run, so the box
+    is the only difference between them.
+    """
+
+    if not row.get("quiet_kind"):
+        return row
+    hidden = {"quiet_kind", "folded_action", "action_box"}
+    return {k: v for k, v in row.items() if k not in hidden} | {"action": row["folded_action"]}
+
+
 def run_persona(
     persona: dict[str, Any], db_url: str, labels: dict[str, str]
 ) -> list[dict[str, Any]]:
@@ -307,7 +388,7 @@ def run_persona(
                 if row["situation"] is None:
                     row["situation"] = _LAST_ISSUE[0]
             active = ((note.get("reading_projection") or {}).get("active")) or {}
-            view = shown_action(active, saved_mood)
+            view = fold_quiet(shown_action(active, saved_mood), active, saved_mood)
             experiment = view["experiment"]
             row.update(
                 headline=_section(note, "hook"),
@@ -329,6 +410,8 @@ def run_persona(
                 # the row shape of the committed baselines.
                 row["lighter_shown"] = view["lighter_shown"]
                 row["card_action"] = _section(note, "micro_action")
+            if view.get("quiet_kind"):  # only with the feature on, so other runs keep their shape
+                row.update({k: view[k] for k in ("quiet_kind", "folded_action", "action_box")})
             shown = " ".join(
                 str(row.get(k) or "")
                 for k in ("headline", "thesis", "scene", "action", "la_line", "why_today")
@@ -381,6 +464,8 @@ def run_persona(
 
 def _worker(batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
     _install_pick_observer()
+    if quiet_days_on():
+        _treat_quiet_copy_as_approved()
     labels = _labels()
     out: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="la-lanh-personas-") as tmp:
@@ -470,6 +555,11 @@ def main() -> None:
         "generation": "off (Settings default); no provider call",
         "daily_variety_from": PRODUCTION_DAILY_VARIETY_FROM.isoformat(),
     }
+    if quiet_days_on():
+        from app.domains.readings.quiet_copy import quiet_copy_approved
+
+        meta["daily_quiet_days"] = "on, in this simulation only"
+        meta["quiet_copy_approved_in_store"] = quiet_copy_approved()
     (out / "meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
