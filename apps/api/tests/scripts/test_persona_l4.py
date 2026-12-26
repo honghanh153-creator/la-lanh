@@ -262,3 +262,36 @@ def test_the_quiet_day_result_needs_fewer_complaints_and_no_loss() -> None:
     assert (bad["complaints_met"], bad["understood_met"]) == (False, False)
     with pytest.raises(ValueError):
         l4.quiet_result(_arm("folded", 3, 0), _arm("folded", 3, 0), pool)
+
+
+def test_scores_of_two_rubrics_are_never_compared() -> None:
+    v7, v8 = {"rubric": "app-judge-v7-2026-12-15"}, {"rubric": "app-judge-v8-2026-12-26"}
+    assert l4.one_rubric(None, v8, v8) == "app-judge-v8-2026-12-26"
+    assert l4.one_rubric(v7) == "app-judge-v7-2026-12-15"
+    with pytest.raises(ValueError, match="rubric khác nhau"):
+        l4.one_rubric(v7, v8)
+
+
+def test_rubric_v8_is_checked_on_people_nobody_read_while_writing_it() -> None:
+    sets = l4.load_sets()
+    assert len(set(sets["H2"])) == 100 and not set(sets["H2"]) & set(sets["R"])
+    assert l4.H2_SEED == "l4-h2:2026-12-26"
+
+
+def test_a_rejudging_is_held_to_the_marks_of_689() -> None:
+    extra = {"set": "H2", "flags_added_by_closed_list": 0}
+    first, again = (_arm("folded", 3, 0) | extra for _ in range(2))
+    assert "**ĐẠT mốc AC1" in l4.render_stability(first, again)
+
+    one = next(iter(again["people"].values()))
+    one["flags"]["pressure"] = not one["flags"]["pressure"]
+    text = l4.render_stability(first, again)
+    assert "**CHƯA ĐẠT mốc AC1" in text and "1 người có cờ khác nhau" in text
+
+
+@pytest.mark.parametrize(
+    "change", [{"git_head": "other"}, {"set": "H"}, {"planted": {"total": 10, "caught": 8}}]
+)
+def test_two_judgings_of_different_things_are_not_a_stability_check(change: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        l4.stability_result(_arm("folded", 3, 0), _arm("folded", 3, 0) | change)

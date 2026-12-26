@@ -245,3 +245,7 @@ Ghi trước khi chấm (Plan: #689, comment 7729239738). Rubric `app-judge-v7-2
 3. Id mờ che ca cài sẵn khỏi gói, nhưng giám khảo chạy cùng máy nên về lý thuyết đọc được tệp khác; lời dặn cấm đọc, bảng id mờ nằm ngoài thư mục gói, tên tệp gói trung tính.
 
 **Giới hạn và chưa chứng minh.** Luật v7 viết sau khi đọc hai bộ đã chấm; bộ này mới là lần kiểm chưa ai thấy, nhưng chỉ một lần (một lượt cho mỗi loại giám khảo, chưa biết dao động giữa các lần chạy khác). Người giả không phải người dùng thật, cùng nguồn viết với hai bộ trước. Nội dung Daily mỗi lần mô phỏng khác từng chữ (đã ghi ở v6). Mốc cờ đạt khi chỉ có một ca gây tranh cãi; AC2 vẫn chưa ổn ở "Muốn quay lại" (11 người lệch từ 2) và "Bớt thấy một mình" (không đo được). Codex chưa chấm đối chiếu. Chưa chạy `pnpm check`. Điểm v7 không so được với v1 đến v6. Đạt AC1 ở đây không tự mở #692/#702/#708/#713/#1123: điều phối quyết.
+
+## Thước v8, 100 người mới (26.12.2026)
+
+Thước v7 lệch cờ hại ở 2/100 người trong lượt đo 26.12. Thước v8 viết rõ hai cờ đó; chấm lại trên 100 người mới đạt cả bốn mốc, nhưng cờ hại hiếm nên bằng chứng còn mỏng. Xem [report-stability-v8.md](report-stability-v8.md).
