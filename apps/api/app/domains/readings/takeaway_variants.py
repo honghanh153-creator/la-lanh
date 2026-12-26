@@ -45,6 +45,8 @@ TAKEAWAY_ROTATION_RULE = (
 )
 # The takeaway written in code is number 01; the registry holds 02 to 07.
 TAKEAWAY_COUNT = 7
+# Numbers 08 to 12 belong to the second shelf of the no-repeat Daily: never in the walk below.
+LAST_TAKEAWAY = 12
 
 
 def takeaway_id(issue_key: str, number: int) -> str:
@@ -81,24 +83,26 @@ def known_takeaways(issue_key: str, code_takeaway: str) -> tuple[str, ...]:
 
 
 def approved_takeaways() -> dict[str, str]:
-    """Approved takeaway sentences by id, direct and Roast: what can render, for the Daily
-    content fingerprint. Both families count: a Roast reader sees the jab until the Roast
-    sentence of an approved takeaway is approved, so approving it changes the text served."""
+    """Approved takeaway sentences by id, direct and Roast: what the ordinary Daily can render, for
+    its content fingerprint (the second shelf has its own part there). Both families count: a
+    Roast reader sees the jab until the Roast sentence of an approved takeaway is approved, so
+    approving it changes the text served."""
 
     return {
         entry_id: text
         for prefix in (TAKEAWAY_PREFIX, ROAST_TAKEAWAY_PREFIX)
         for entry_id in approved_ids(prefix)
-        if (text := approved_copy(entry_id)) is not None
+        if int(entry_id.rpartition(".")[2]) <= TAKEAWAY_COUNT
+        and (text := approved_copy(entry_id)) is not None
     }
 
 
 def takeaway_number(issue_key: str, code_takeaway: str, text: str) -> int | None:
-    """Which of the four takeaways ``text`` is (1 is the one in code); ``None`` if none of them."""
+    """Which takeaway of the issue ``text`` is (1 is the one in code); ``None`` if none of them."""
 
     if text == code_takeaway:
         return 1
-    for number in range(2, TAKEAWAY_COUNT + 1):
+    for number in range(2, LAST_TAKEAWAY + 1):
         if text in registry_texts(takeaway_id(issue_key, number)):
             return number
     return None

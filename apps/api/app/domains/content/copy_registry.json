@@ -20233,7 +20233,7 @@
   {
    "id": "takeaway.roast.defend-old-choice.07",
    "category": "reading",
-   "text": "Đổi cách khi có lý do là học, không phải đầu hàng, đừng tự nhận tội.",
+   "text": "Đổi cách khi có lý do là học thêm một chiêu, đâu phải đầu hàng.",
    "status": "pending"
   },
   {
@@ -22503,6 +22503,2976 @@
    "id": "web.backpack.item.unnamed.light",
    "category": "reading",
    "text": "Hít vào, thở ra chậm ba lần.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.01",
+   "category": "reading",
+   "text": "Bạn dễ đọc đi đọc lại một tin nhắn ngắn để đoán ý.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.02",
+   "category": "reading",
+   "text": "Bạn dễ tự điền thêm phần người kia chưa nói.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.03",
+   "category": "reading",
+   "text": "Bạn dễ lo khi người kia trả lời ít hơn mọi ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.04",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ ra nhiều cách hiểu cho cùng một câu ngắn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.01",
+   "category": "reading",
+   "text": "Bạn dễ mở việc mới khi việc đang làm bắt đầu chán.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.02",
+   "category": "reading",
+   "text": "Bạn dễ nhảy sang việc khác khi vừa nhớ ra nó.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.03",
+   "category": "reading",
+   "text": "Bạn dễ để vài việc cùng dở rồi phải nhớ từng việc một.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.04",
+   "category": "reading",
+   "text": "Bạn dễ làm nhiều cả ngày mà tối lại thấy chưa xong việc nào.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.01",
+   "category": "reading",
+   "text": "Bạn dễ bực khi giờ hẹn đổi vào phút chót.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.02",
+   "category": "reading",
+   "text": "Bạn dễ phải xếp lại cả ngày khi một buổi hẹn dời đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.03",
+   "category": "reading",
+   "text": "Bạn dễ lỡ việc sau khi việc trước bị đổi giờ.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.04",
+   "category": "reading",
+   "text": "Bạn dễ muốn biết giờ mới thật rõ rồi mới làm việc khác.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.01",
+   "category": "reading",
+   "text": "Bạn dễ nhìn kết quả của người khác rồi thấy việc mình còn ít.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.02",
+   "category": "reading",
+   "text": "Bạn dễ quên việc mình đã xong khi thấy người khác khoe thành quả.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.03",
+   "category": "reading",
+   "text": "Bạn dễ lấy tốc độ của người khác để chấm điểm mình.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.04",
+   "category": "reading",
+   "text": "Bạn dễ xem bài đăng của người khác lâu hơn dự định.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.01",
+   "category": "reading",
+   "text": "Bạn dễ nhận giúp trước rồi mới nhớ mình còn việc.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.02",
+   "category": "reading",
+   "text": "Bạn dễ để việc của mình lại sau khi có người cần giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.03",
+   "category": "reading",
+   "text": "Bạn dễ áy náy khi không giúp được ai đó.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.04",
+   "category": "reading",
+   "text": "Bạn dễ để ý người khác cần gì trước khi để ý mình.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.01",
+   "category": "reading",
+   "text": "Bạn dễ mở thêm lựa chọn khi vẫn chưa chọn được.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.02",
+   "category": "reading",
+   "text": "Bạn dễ chọn chậm hơn khi có nhiều thứ để xem cùng lúc.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.03",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ mãi về một việc nhỏ như ăn gì, mặc gì.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.04",
+   "category": "reading",
+   "text": "Bạn dễ để chuyện cần chọn sang hôm sau vì chưa thấy chắc.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.01",
+   "category": "reading",
+   "text": "Bạn dễ sửa thêm một chút nữa trước khi cho ai xem.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.02",
+   "category": "reading",
+   "text": "Bạn dễ thấy lỗi nhỏ trong bài của mình rõ hơn người đọc.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.03",
+   "category": "reading",
+   "text": "Bạn dễ chờ tới lúc thật ổn rồi mới dám đưa ra.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.04",
+   "category": "reading",
+   "text": "Bạn dễ lo người khác đánh giá khi bài chưa xong.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.01",
+   "category": "reading",
+   "text": "Bạn dễ gật theo khi cả nhóm đã chốt nhanh.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.02",
+   "category": "reading",
+   "text": "Bạn dễ ngại hỏi lại khi thấy ai cũng có vẻ đã hiểu.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.03",
+   "category": "reading",
+   "text": "Bạn dễ giữ ý của mình lại khi chưa ai nói giống vậy.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.04",
+   "category": "reading",
+   "text": "Bạn dễ đợi xem mọi người nói gì rồi mới nói ý mình.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.01",
+   "category": "reading",
+   "text": "Bạn dễ nói \"cũng được\" dù trong lòng chưa muốn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.02",
+   "category": "reading",
+   "text": "Bạn dễ nhận lời cho xong để khỏi phải giải thích.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.03",
+   "category": "reading",
+   "text": "Bạn dễ lo người kia buồn khi mình từ chối.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.04",
+   "category": "reading",
+   "text": "Bạn dễ bỏ qua một chuyện nhỏ rồi vẫn nghĩ về nó.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.01",
+   "category": "reading",
+   "text": "Bạn dễ làm tiếp theo cách cũ vì đã quen tay.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.02",
+   "category": "reading",
+   "text": "Bạn dễ tiếc công đã bỏ ra khi nghĩ tới việc đổi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.03",
+   "category": "reading",
+   "text": "Bạn dễ tìm lý do để giữ điều mình đã chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.04",
+   "category": "reading",
+   "text": "Bạn dễ muốn thử cách cũ thêm một lần nữa trước khi đổi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.01",
+   "category": "reading",
+   "text": "Bạn dễ nhận lời trước khi mở lịch ra xem.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.02",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ mình sẽ làm kịp dù thời gian không còn nhiều.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.03",
+   "category": "reading",
+   "text": "Bạn dễ cố giữ lời đã hứa dù lịch đã kín.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.04",
+   "category": "reading",
+   "text": "Bạn dễ xếp thêm một việc vào ngày vốn đã đầy.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.01",
+   "category": "reading",
+   "text": "Bạn dễ gõ câu trả lời khi mới đọc nửa tin nhắn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.02",
+   "category": "reading",
+   "text": "Bạn dễ sốt ruột khi để một tin nhắn chờ lâu.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.03",
+   "category": "reading",
+   "text": "Bạn dễ gửi đi rồi mới nghĩ ra câu nói rõ hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.04",
+   "category": "reading",
+   "text": "Bạn dễ đáp lại giọng của người kia trước khi hiểu ý họ.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.01",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ lại một câu mình vừa nói hơi gắt.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.02",
+   "category": "reading",
+   "text": "Bạn dễ muốn giải thích thêm khi thấy người kia im lặng.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.03",
+   "category": "reading",
+   "text": "Bạn dễ nói nhanh lúc bực rồi mới thấy câu đó nặng.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.04",
+   "category": "reading",
+   "text": "Bạn dễ chần chừ khi muốn nhắn lại cho rõ ý.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.01",
+   "category": "reading",
+   "text": "Bạn dễ nhận lời khen chung chung mà chưa biết nên sửa gì.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.02",
+   "category": "reading",
+   "text": "Bạn dễ ngại nói ra phần mình đang lo nhất trong bài.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.03",
+   "category": "reading",
+   "text": "Bạn dễ mong người khác chỉ đúng chỗ cần sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.04",
+   "category": "reading",
+   "text": "Bạn dễ hỏi \"thấy sao\" trong khi muốn hỏi một phần cụ thể.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.01",
+   "category": "reading",
+   "text": "Bạn dễ nói mình ổn dù đang cần người giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.02",
+   "category": "reading",
+   "text": "Bạn dễ mong người khác tự nhận ra điều mình cần.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.03",
+   "category": "reading",
+   "text": "Bạn dễ kể chuyện khó mà chưa nói muốn được giúp gì.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.04",
+   "category": "reading",
+   "text": "Bạn dễ ngại nhờ vì sợ làm phiền người khác.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.aries.repair-reply",
+   "category": "reading",
+   "text": "Bạn dễ nói thẳng lúc nóng rồi muốn nói lại cho nhẹ hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.aries.capacity-before-agreement",
+   "category": "reading",
+   "text": "Bạn dễ nhận việc ngay vì hào hứng, chưa kịp xem lịch.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.leo.automatic-caretaking",
+   "category": "reading",
+   "text": "Bạn dễ đứng ra lo cho cả nhóm, kể cả phần không phải của mình.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.leo.defend-old-choice",
+   "category": "reading",
+   "text": "Bạn dễ giữ ý đã nói trước mọi người dù thấy cần đổi.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.sagittarius.capacity-before-agreement",
+   "category": "reading",
+   "text": "Bạn dễ hứa nhiều chỗ vì thấy việc nào cũng vui.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.sagittarius.missing-context",
+   "category": "reading",
+   "text": "Bạn dễ nắm ý chính rồi tự đoán phần người kia chưa nói rõ.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.taurus.changed-plan",
+   "category": "reading",
+   "text": "Bạn dễ khó chịu khi lịch quen bị đổi đột ngột.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.taurus.perfect-before-start",
+   "category": "reading",
+   "text": "Bạn dễ làm thật chắc tay nên lâu mới đưa cho người khác xem.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.virgo.specific-feedback",
+   "category": "reading",
+   "text": "Bạn dễ muốn lời góp ý chỉ rõ từng chỗ cần sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.virgo.automatic-caretaking",
+   "category": "reading",
+   "text": "Bạn dễ thấy việc gì chưa gọn là xắn tay làm giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.capricorn.perfect-before-start",
+   "category": "reading",
+   "text": "Bạn dễ giữ bài lại vì muốn nó đạt chuẩn của mình.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.capricorn.name-the-need",
+   "category": "reading",
+   "text": "Bạn dễ tự gánh cho xong thay vì nói mình cần giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.gemini.decision-fatigue",
+   "category": "reading",
+   "text": "Bạn dễ thấy hướng nào cũng hay nên chọn hoài chưa xong.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.gemini.changed-plan",
+   "category": "reading",
+   "text": "Bạn dễ đổi ý giữa chừng rồi phải hẹn lại giờ.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.libra.missing-context",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ nhiều về giọng điệu trong một tin nhắn ngắn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.libra.name-the-need",
+   "category": "reading",
+   "text": "Bạn dễ hỏi ý mọi người mà quên nói điều mình muốn.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.aquarius.defend-old-choice",
+   "category": "reading",
+   "text": "Bạn dễ giữ cách nghĩ riêng dù đã có kết quả mới.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.aquarius.too-many-open-loops",
+   "category": "reading",
+   "text": "Bạn dễ bắt đầu một ý tưởng mới khi ý tưởng cũ chưa xong.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.cancer.missing-context",
+   "category": "reading",
+   "text": "Bạn dễ để tâm khi một tin nhắn nghe lạnh hơn mọi ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.cancer.defend-old-choice",
+   "category": "reading",
+   "text": "Bạn dễ giữ nếp cũ vì nó từng làm bạn yên tâm.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.scorpio.repair-reply",
+   "category": "reading",
+   "text": "Bạn dễ nhớ lâu một câu mình lỡ nói nặng.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.scorpio.perfect-before-start",
+   "category": "reading",
+   "text": "Bạn dễ giữ bài cho riêng mình tới khi thấy thật chắc.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.pisces.decision-fatigue",
+   "category": "reading",
+   "text": "Bạn dễ chọn theo cảm giác rồi lại phân vân.",
+   "status": "pending"
+  },
+  {
+   "id": "situation.wheel.pisces.group-pressure",
+   "category": "reading",
+   "text": "Bạn dễ bị cuốn theo ý của nhóm trước khi rõ ý mình.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.01",
+   "category": "reading",
+   "text": "Ngồi tựa lưng, thả lỏng hai vai trong hai phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.02",
+   "category": "reading",
+   "text": "Rửa tay bằng nước ấm thật chậm.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.03",
+   "category": "reading",
+   "text": "Nhìn ra xa ngoài cửa sổ một phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.04",
+   "category": "reading",
+   "text": "Chỉnh lại gối rồi ngả lưng năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.05",
+   "category": "reading",
+   "text": "Giảm bớt đèn trong phòng rồi nghỉ mắt ba phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.06",
+   "category": "reading",
+   "text": "Nghe một bài hát quen, không làm gì khác.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.01",
+   "category": "reading",
+   "text": "Đặt điện thoại úp xuống bàn năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.02",
+   "category": "reading",
+   "text": "Thở ra thật dài sáu lần.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.03",
+   "category": "reading",
+   "text": "Đi rót một cốc nước rồi uống từng ngụm nhỏ.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.04",
+   "category": "reading",
+   "text": "Đứng dậy, vươn vai rồi ngồi lại thật chậm.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.05",
+   "category": "reading",
+   "text": "Đi bộ chậm quanh phòng ba phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.06",
+   "category": "reading",
+   "text": "Rửa mặt bằng nước mát rồi lau khô thật nhẹ.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.07",
+   "category": "reading",
+   "text": "Viết ra một dòng: điều gì đang làm bạn căng.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.08",
+   "category": "reading",
+   "text": "Nhắm mắt một phút, để ý vai đang cứng hay mềm.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.09",
+   "category": "reading",
+   "text": "Thả lỏng hàm và hai bàn tay trong một phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.10",
+   "category": "reading",
+   "text": "Đếm chậm từ hai mươi về một.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.11",
+   "category": "reading",
+   "text": "Ra chỗ thoáng đứng yên ba phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.12",
+   "category": "reading",
+   "text": "Tắt tiếng điện thoại trong mười phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.13",
+   "category": "reading",
+   "text": "Gấp gọn một chiếc áo thật chậm.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.14",
+   "category": "reading",
+   "text": "Viết điều đang làm bạn bực ra giấy rồi gấp tờ giấy lại.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.15",
+   "category": "reading",
+   "text": "Nghe một bài nhạc không lời, ngồi yên tới hết bài.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.16",
+   "category": "reading",
+   "text": "Đặt hai bàn chân chạm sàn và thở đều hai phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.17",
+   "category": "reading",
+   "text": "Dọn một góc bàn nhỏ, cất từng món một.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.18",
+   "category": "reading",
+   "text": "Ngắm một cái cây ở gần bạn trong ba phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.19",
+   "category": "reading",
+   "text": "Xoa ấm hai bàn tay rồi áp lên mắt một phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.20",
+   "category": "reading",
+   "text": "Đọc chậm một trang sách giấy.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.21",
+   "category": "reading",
+   "text": "Pha một cốc trà ấm, chờ nguội bớt rồi mới uống.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.22",
+   "category": "reading",
+   "text": "Nghiêng cổ sang hai bên, mỗi bên ba hơi thở.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.23",
+   "category": "reading",
+   "text": "Để việc đang làm sang một bên trong năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.24",
+   "category": "reading",
+   "text": "Cất điện thoại vào ngăn kéo năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.01",
+   "category": "reading",
+   "text": "Viết ra một việc bạn muốn làm xong.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.02",
+   "category": "reading",
+   "text": "Dọn mặt bàn trong năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.03",
+   "category": "reading",
+   "text": "Đóng bớt các trang đang mở, chỉ giữ một trang.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.04",
+   "category": "reading",
+   "text": "Đặt đồng hồ mười phút cho một việc duy nhất.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.05",
+   "category": "reading",
+   "text": "Ghi ba việc hôm nay rồi khoanh tròn việc đầu tiên.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.06",
+   "category": "reading",
+   "text": "Gạch bỏ một việc không cần làm hôm nay.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.07",
+   "category": "reading",
+   "text": "Để sẵn một món đồ bạn cần dùng ngày mai.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.08",
+   "category": "reading",
+   "text": "Xóa năm tấm ảnh mờ trong điện thoại.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.09",
+   "category": "reading",
+   "text": "Mở lịch ngày mai và xem việc đầu tiên.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.10",
+   "category": "reading",
+   "text": "Cất ba món đồ về đúng chỗ của nó.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.11",
+   "category": "reading",
+   "text": "Viết ra bước đầu tiên của việc bạn đang để đó.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.12",
+   "category": "reading",
+   "text": "Chọn một việc dưới năm phút và làm ngay.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.13",
+   "category": "reading",
+   "text": "Dọn ngăn ngoài của túi hoặc ba lô.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.14",
+   "category": "reading",
+   "text": "Rửa vài cái bát đang để đó.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.15",
+   "category": "reading",
+   "text": "Ghi ra một việc bạn đang chờ và ngày cần xem lại.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.16",
+   "category": "reading",
+   "text": "Đổi tên một tệp để lần sau dễ tìm.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.17",
+   "category": "reading",
+   "text": "Đặt một lời nhắc cho việc bạn hay quên.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.18",
+   "category": "reading",
+   "text": "Viết một câu: tuần này điều gì quan trọng nhất với bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.19",
+   "category": "reading",
+   "text": "Mở phần đang làm dở và đọc lại đoạn cuối.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.20",
+   "category": "reading",
+   "text": "Chọn giờ đi ngủ tối nay rồi đặt chuông.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.21",
+   "category": "reading",
+   "text": "Để điện thoại ở phòng khác mười phút và làm một việc.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.22",
+   "category": "reading",
+   "text": "Xem pin điện thoại, chìa khóa và ví đã sẵn sàng chưa.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.23",
+   "category": "reading",
+   "text": "Ghi ra ba món cần mua.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.24",
+   "category": "reading",
+   "text": "Viết ra hai việc có thể để sang tuần sau.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.11",
+   "category": "reading",
+   "text": "Bạn dễ dừng lại rất lâu ở một chữ \"ừ\" hay một dấu chấm.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.12",
+   "category": "reading",
+   "text": "Bạn dễ nhờ bạn bè đọc giúp xem tin nhắn đó có ý gì.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.13",
+   "category": "reading",
+   "text": "Bạn dễ kéo lên đọc lại tin nhắn cũ để tìm lý do.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.14",
+   "category": "reading",
+   "text": "Bạn dễ ngại hỏi lại vì sợ mình làm quá chuyện lên.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.missing-context.15",
+   "category": "reading",
+   "text": "Bạn dễ để một câu chưa rõ theo mình tới tận tối.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.missing-context.08",
+   "category": "reading",
+   "text": "Dấu chấm cuối câu thường chỉ là thói quen gõ chữ của mỗi người.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.missing-context.08",
+   "category": "reading",
+   "text": "Có một dấu chấm cuối câu thôi mà bạn phân tích như đề thi văn vậy.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.missing-context.09",
+   "category": "reading",
+   "text": "Một câu chưa rõ thì vẫn là chưa rõ, nó chưa nói lên điều gì.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.missing-context.09",
+   "category": "reading",
+   "text": "Chưa rõ thì là chưa rõ, đâu cần chốt hồ sơ ngay trong tối nay.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.missing-context.10",
+   "category": "reading",
+   "text": "Người gửi là người trả lời đúng nhất câu hỏi \"ý bạn là sao\".",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.missing-context.10",
+   "category": "reading",
+   "text": "Ý người gửi thì chỉ người gửi biết, hội bạn thân cũng chỉ đoán giùm thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.11.direct",
+   "category": "reading",
+   "text": "Hỏi lại nhẹ thôi: chỗ này mình chưa hiểu, bạn nói thêm nhé?",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.11.roast",
+   "category": "reading",
+   "text": "Nhìn chữ \"ừ\" đó nãy giờ rồi. Hỏi một câu là xong mà.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.12.direct",
+   "category": "reading",
+   "text": "Chưa rõ thì hỏi lại, một câu ngắn là đủ.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.12.roast",
+   "category": "reading",
+   "text": "Cả hội bạn đoán giùm cũng không bằng hỏi người gửi một câu.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.13.direct",
+   "category": "reading",
+   "text": "Gọi một cuộc ngắn để hỏi cho rõ cũng được.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.13.roast",
+   "category": "reading",
+   "text": "Nhắn qua nhắn lại càng rối hả? Gọi hỏi một câu cho nhanh.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.14.direct",
+   "category": "reading",
+   "text": "Hỏi xong chỗ chưa rõ rồi hãy tính tiếp.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.14.roast",
+   "category": "reading",
+   "text": "Chưa hỏi mà đã tính tới bước năm rồi hả? Quay lại hỏi đã.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.15.direct",
+   "category": "reading",
+   "text": "Chọn một chỗ khó hiểu nhất trong tin và hỏi chỗ đó.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.missing-context.15.roast",
+   "category": "reading",
+   "text": "Đọc tin nhắn mà như giải mật mã vậy. Hỏi luôn người gửi đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.11",
+   "category": "reading",
+   "text": "Bạn dễ mở nhiều thứ cùng lúc rồi quên mình định làm gì trước.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.12",
+   "category": "reading",
+   "text": "Bạn dễ bỏ một việc gần xong để chạy sang việc gấp hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.13",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ tới việc kế tiếp khi việc này còn đang làm.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.14",
+   "category": "reading",
+   "text": "Bạn dễ ghi quá nhiều việc vào cùng một ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.too-many-open-loops.15",
+   "category": "reading",
+   "text": "Bạn dễ mệt vì việc chưa làm nhiều hơn vì việc đã làm.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.too-many-open-loops.08",
+   "category": "reading",
+   "text": "Xong một việc nhỏ thường nhẹ đầu hơn bắt đầu thêm ba việc.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.too-many-open-loops.08",
+   "category": "reading",
+   "text": "Bắt đầu thì việc nào cũng vui, tới đoạn làm cho xong mới vắng người.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.too-many-open-loops.09",
+   "category": "reading",
+   "text": "Việc nào có sẵn một ngày để làm thì đỡ nằm trong đầu bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.too-many-open-loops.09",
+   "category": "reading",
+   "text": "Việc chưa có ngày làm thì tối nào cũng ghé qua đầu bạn chơi.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.too-many-open-loops.10",
+   "category": "reading",
+   "text": "Một danh sách ngắn làm xong có ích hơn một danh sách dài bỏ dở.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.too-many-open-loops.11",
+   "category": "reading",
+   "text": "Đầu bạn nhẹ hơn khi biết rõ việc nào làm trước, việc nào để sau.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.too-many-open-loops.10",
+   "category": "reading",
+   "text": "Danh sách dài nhìn oai thật, mà gạch được dòng nào mới tính dòng đó.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.too-many-open-loops.11",
+   "category": "reading",
+   "text": "Việc nào cũng là việc gấp thì chẳng còn việc nào gấp nữa.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.15.direct",
+   "category": "reading",
+   "text": "Gạch việc chưa cần tuần này, rồi làm xong một việc.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.15.roast",
+   "category": "reading",
+   "text": "Danh sách hôm nay mà chứa cả việc tháng sau hả? Dời bớt đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.11.direct",
+   "category": "reading",
+   "text": "Đóng bớt những thứ chưa cần, giữ lại một việc trước mặt.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.11.roast",
+   "category": "reading",
+   "text": "Màn hình mở đầy cửa sổ rồi kìa. Giữ một việc, đóng bớt đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.12.direct",
+   "category": "reading",
+   "text": "Làm tiếp việc nào gần xong nhất trước nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.12.roast",
+   "category": "reading",
+   "text": "Còn năm phút nữa là xong mà để đó cả tuần hả? Làm nốt đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.13.direct",
+   "category": "reading",
+   "text": "Chọn một việc, hẹn giờ hai mươi phút rồi chỉ làm việc đó.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.13.roast",
+   "category": "reading",
+   "text": "Vừa làm vừa nhớ việc khác thì mệt lắm. Hai mươi phút, một việc thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.14.direct",
+   "category": "reading",
+   "text": "Nhớ ra việc mới thì ghi lại, làm xong việc này đã.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.too-many-open-loops.14.roast",
+   "category": "reading",
+   "text": "Nhớ ra việc mới là chạy theo liền hả? Ghi lại rồi ngồi xuống đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.11",
+   "category": "reading",
+   "text": "Bạn dễ mở lịch ra xem nhiều lần sau khi một giờ hẹn bị dời.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.12",
+   "category": "reading",
+   "text": "Bạn dễ thấy hụt khi một buổi đã chờ lại bị hoãn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.13",
+   "category": "reading",
+   "text": "Bạn dễ nói \"không sao\" rồi mới thấy mình đang bực.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.14",
+   "category": "reading",
+   "text": "Bạn dễ không biết làm gì với khoảng trống khi buổi hẹn không còn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.changed-plan.15",
+   "category": "reading",
+   "text": "Bạn dễ nhớ lẫn giờ cũ với giờ mới khi lịch đổi nhiều lần.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.changed-plan.08",
+   "category": "reading",
+   "text": "Lịch đổi một chỗ, những việc còn lại trong ngày vẫn có thể giữ nguyên.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.changed-plan.08",
+   "category": "reading",
+   "text": "Đổi có một buổi thôi, mấy việc còn lại đâu có làm gì nên tội.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.changed-plan.09",
+   "category": "reading",
+   "text": "Thấy hụt một chút khi buổi hẹn bị hoãn là chuyện bình thường.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.changed-plan.09",
+   "category": "reading",
+   "text": "Chờ cả tuần rồi bị hoãn thì hụt thật, không cần giả vờ là không sao.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.changed-plan.10",
+   "category": "reading",
+   "text": "Nói rõ giờ nào bạn rảnh giúp hai bên chốt lại nhanh hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.changed-plan.11",
+   "category": "reading",
+   "text": "Một thay đổi báo sớm dễ xoay xở hơn một thay đổi báo sát giờ.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.changed-plan.12",
+   "category": "reading",
+   "text": "Người đổi hẹn thường cũng đang kẹt một việc của họ.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.changed-plan.10",
+   "category": "reading",
+   "text": "Có sẵn giờ bạn rảnh thì chốt một câu là xong, khỏi hỏi qua hỏi lại tới chiều.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.changed-plan.11",
+   "category": "reading",
+   "text": "Báo đổi giờ trước có mười phút thì ai mà xếp lại cho kịp.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.changed-plan.12",
+   "category": "reading",
+   "text": "Người ta dời hẹn thường vì kẹt việc, có ai rảnh ngồi phá lịch của bạn đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.11.direct",
+   "category": "reading",
+   "text": "Nhắn hai khung giờ bạn rảnh để người kia chốt.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.11.roast",
+   "category": "reading",
+   "text": "Hỏi khi nào rảnh thì hỏi tới mai. Đưa hai giờ ra chốt luôn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.12.direct",
+   "category": "reading",
+   "text": "Chốt giờ mới xong thì xoá giờ cũ trong lịch.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.12.roast",
+   "category": "reading",
+   "text": "Lịch còn nguyên giờ cũ kìa. Chốt giờ mới rồi sửa lại đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.13.direct",
+   "category": "reading",
+   "text": "Xác nhận giờ mới và cả chỗ gặp nữa nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.13.roast",
+   "category": "reading",
+   "text": "Giờ mới có rồi, còn chỗ gặp thì sao? Hỏi luôn một lần đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.14.direct",
+   "category": "reading",
+   "text": "Trong lúc chờ giờ mới, cứ làm tiếp việc đang làm.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.14.roast",
+   "category": "reading",
+   "text": "Ngồi chờ báo giờ mới cả buổi thì phí quá. Làm việc khác đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.15.direct",
+   "category": "reading",
+   "text": "Đặt chuông nhắc theo giờ mới để khỏi nhớ nhầm.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.changed-plan.15.roast",
+   "category": "reading",
+   "text": "Đổi giờ lần thứ hai rồi đó. Đặt chuông nhắc đi, đừng tin trí nhớ.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.11",
+   "category": "reading",
+   "text": "Bạn dễ thấy mình đang chậm sau khi xem tin của bạn bè.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.12",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ ai cũng ổn, chỉ có mình là chưa.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.13",
+   "category": "reading",
+   "text": "Bạn dễ bỏ qua lời khen vì nghĩ người khác làm tốt hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.14",
+   "category": "reading",
+   "text": "Bạn dễ đổi mục tiêu của mình khi thấy người khác làm được.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.comparison-loop.15",
+   "category": "reading",
+   "text": "Bạn dễ mở lại trang của một người để xem họ tới đâu rồi.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.comparison-loop.08",
+   "category": "reading",
+   "text": "Một ngày bình thường của người khác ít khi được đăng lên.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.comparison-loop.08",
+   "category": "reading",
+   "text": "Ngày người ta nằm dài ở nhà có ai đăng đâu, nên bạn đâu có thấy.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.comparison-loop.09",
+   "category": "reading",
+   "text": "Mục tiêu của bạn không cần giống mục tiêu của người bạn vừa xem.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.comparison-loop.09",
+   "category": "reading",
+   "text": "Thấy người ta chạy bộ là bạn đi mua giày, vậy mục tiêu của bạn là gì?",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.comparison-loop.10",
+   "category": "reading",
+   "text": "Tắt màn hình một lúc thường giúp bạn nhớ lại việc mình đang làm.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.comparison-loop.11",
+   "category": "reading",
+   "text": "Người giỏi hơn bạn ở một việc thường đã làm việc đó lâu hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.comparison-loop.10",
+   "category": "reading",
+   "text": "Việc của bạn đâu có nằm trong điện thoại, lướt mãi cũng không gặp nó.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.comparison-loop.11",
+   "category": "reading",
+   "text": "Người ta làm mười năm, bạn mới làm hai tháng, vậy mà cũng đem ra đo.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.11.direct",
+   "category": "reading",
+   "text": "Gọi tên một việc bạn đã làm được từ sáng tới giờ.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.11.roast",
+   "category": "reading",
+   "text": "Chấm điểm người khác xong rồi thì cho mình một điểm cộng đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.12.direct",
+   "category": "reading",
+   "text": "Quay lại việc của mình thêm mười phút nữa nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.12.roast",
+   "category": "reading",
+   "text": "Trang của người ta vẫn ở đó thôi. Về làm việc của mình đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.13.direct",
+   "category": "reading",
+   "text": "Kể với một người bạn thân việc bạn đã làm xong.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.13.roast",
+   "category": "reading",
+   "text": "Khen người ta giỏi rồi, giờ khen mình một câu xem nào.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.14.direct",
+   "category": "reading",
+   "text": "Xem lại ảnh cũ, tìm một việc bạn đã làm từ hồi đó.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.14.roast",
+   "category": "reading",
+   "text": "Hồi đầu năm bạn làm việc này mất bao lâu? Thử so xem.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.15.direct",
+   "category": "reading",
+   "text": "Viết ra bước tiếp theo của mình, một bước nhỏ thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.comparison-loop.15.roast",
+   "category": "reading",
+   "text": "Đường của người ta thì bạn thuộc rồi. Đường của mình đâu, viết ra đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.11",
+   "category": "reading",
+   "text": "Bạn dễ hỏi \"cần mình giúp gì không\" dù đang rất bận.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.12",
+   "category": "reading",
+   "text": "Bạn dễ nhớ giờ hẹn của người khác hơn giờ nghỉ của mình.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.13",
+   "category": "reading",
+   "text": "Bạn dễ làm luôn phần của người khác vì thấy vậy nhanh hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.14",
+   "category": "reading",
+   "text": "Bạn dễ giấu là mình đang mệt khi có người cần bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.automatic-caretaking.15",
+   "category": "reading",
+   "text": "Bạn dễ coi việc chung là việc của riêng mình.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.automatic-caretaking.08",
+   "category": "reading",
+   "text": "Để người khác tự làm một phần cũng là một cách giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.automatic-caretaking.08",
+   "category": "reading",
+   "text": "Để người ta tự làm một phần cũng là giúp đó, đâu cần làm thay hết.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.automatic-caretaking.09",
+   "category": "reading",
+   "text": "Nghỉ một chút trước khi giúp thường làm bạn giúp được lâu hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.automatic-caretaking.09",
+   "category": "reading",
+   "text": "Máy còn năm phần trăm pin thì sạc cho ai được, bạn cũng vậy thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.automatic-caretaking.10",
+   "category": "reading",
+   "text": "Nói trước bạn giúp được tới mấy giờ thì người nhờ dễ tính tiếp hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.automatic-caretaking.11",
+   "category": "reading",
+   "text": "Người kia chưa nhờ thì có thể họ chỉ muốn kể cho bạn nghe.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.automatic-caretaking.10",
+   "category": "reading",
+   "text": "Không nói trước giúp tới mấy giờ thì khuya rồi bạn vẫn còn ngồi đó.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.automatic-caretaking.11",
+   "category": "reading",
+   "text": "Người ta mới kể có nửa câu mà bạn đã xắn tay áo rồi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.11.direct",
+   "category": "reading",
+   "text": "Nói thử: giờ mình hơi mệt, để tối mình trả lời nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.11.roast",
+   "category": "reading",
+   "text": "Câu hẹn lại cũng cần tập đó. Nói thử một lần cho quen miệng đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.12.direct",
+   "category": "reading",
+   "text": "Giúp một việc vừa sức thôi, việc còn lại để người khác.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.12.roast",
+   "category": "reading",
+   "text": "Có mấy người mà một mình bạn làm hết vậy? Chia bớt ra đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.13.direct",
+   "category": "reading",
+   "text": "Nói rõ bạn giúp được tới mấy giờ, rồi dừng đúng giờ.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.13.roast",
+   "category": "reading",
+   "text": "Giúp một chút mà thành cả buổi hả? Lần này hẹn giờ dừng đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.14.direct",
+   "category": "reading",
+   "text": "Xem hôm nay bạn còn sức cho việc của mình không đã.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.automatic-caretaking.14.roast",
+   "category": "reading",
+   "text": "Việc của bạn đang đứng cuối hàng kìa. Cho nó lên trước một lần đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.11",
+   "category": "reading",
+   "text": "Bạn dễ hỏi ý nhiều người rồi lại càng khó chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.12",
+   "category": "reading",
+   "text": "Bạn dễ chọn xong rồi vẫn quay lại xem phương án kia.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.13",
+   "category": "reading",
+   "text": "Bạn dễ thấy chuyện nhỏ cũng khó chọn vào cuối ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.14",
+   "category": "reading",
+   "text": "Bạn dễ mở nhiều trang để so rồi quên mình cần gì.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.decision-fatigue.15",
+   "category": "reading",
+   "text": "Bạn dễ nhờ người khác chọn giúp khi đã quá mệt.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.decision-fatigue.08",
+   "category": "reading",
+   "text": "Nhiều chuyện chọn rồi vẫn đổi lại được, nên không cần chọn thật đúng ngay.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.decision-fatigue.08",
+   "category": "reading",
+   "text": "Chọn món dở thì mai ăn món khác, đâu phải ký hợp đồng trọn đời.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.decision-fatigue.09",
+   "category": "reading",
+   "text": "Ngủ một giấc rồi chọn thường dễ hơn cố chọn lúc nửa đêm.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.decision-fatigue.09",
+   "category": "reading",
+   "text": "Mười hai giờ đêm còn ngồi so giá thì đầu nào chịu nổi.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.decision-fatigue.10",
+   "category": "reading",
+   "text": "Hỏi nhiều người cho bạn thêm ý kiến, chưa chắc làm bạn dễ chọn hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.decision-fatigue.11",
+   "category": "reading",
+   "text": "Vài thứ chọn sẵn từ trước, như bữa sáng, giúp bạn đỡ phải nghĩ mỗi ngày.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.decision-fatigue.12",
+   "category": "reading",
+   "text": "Chưa chọn gì cả cũng làm bạn tốn thời gian.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.decision-fatigue.10",
+   "category": "reading",
+   "text": "Hỏi năm người thì được năm ý, xong bạn vẫn là người phải chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.decision-fatigue.11",
+   "category": "reading",
+   "text": "Bữa sáng ngày nào cũng họp bàn lại từ đầu, riết thành họp cổ đông.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.decision-fatigue.12",
+   "category": "reading",
+   "text": "Để đó chưa chọn nghe như nghỉ ngơi, mà đầu bạn vẫn đang chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.11.direct",
+   "category": "reading",
+   "text": "Viết các lựa chọn ra giấy rồi gạch từng cái một.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.11.roast",
+   "category": "reading",
+   "text": "Để hết trong đầu thì rối là phải. Viết ra rồi gạch đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.12.direct",
+   "category": "reading",
+   "text": "Chuyện nhỏ thì bớt nghĩ lại, chọn trong một phút.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.12.roast",
+   "category": "reading",
+   "text": "Chọn ly nước mà nghĩ như chọn nhà. Một phút thôi nha.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.13.direct",
+   "category": "reading",
+   "text": "Nhờ một người gạch giúp bạn nửa danh sách.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.13.roast",
+   "category": "reading",
+   "text": "Năm người cho năm ý rồi đó. Hỏi một người thôi, gạch bớt đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.14.direct",
+   "category": "reading",
+   "text": "Khi mệt thì gác lựa chọn này tới sáng mai.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.14.roast",
+   "category": "reading",
+   "text": "Mắt díp lại rồi còn ngồi chọn hả? Ngủ đã, mai chọn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.15.direct",
+   "category": "reading",
+   "text": "Gạch cái nào bạn thấy sẽ ít dùng tới.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.decision-fatigue.15.roast",
+   "category": "reading",
+   "text": "Cái nào cũng được nghĩa là chưa gạch cái nào. Gạch một cái đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.11",
+   "category": "reading",
+   "text": "Bạn dễ mở bài ra, sửa một chữ rồi lại đóng vào.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.12",
+   "category": "reading",
+   "text": "Bạn dễ tìm hiểu thêm mãi mà chưa bắt tay vào làm.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.13",
+   "category": "reading",
+   "text": "Bạn dễ nói \"chưa xong đâu\" trước khi đưa bài cho ai xem.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.14",
+   "category": "reading",
+   "text": "Bạn dễ làm lại từ đầu khi thấy một chỗ chưa ưng.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.perfect-before-start.15",
+   "category": "reading",
+   "text": "Bạn dễ đợi có thật nhiều thời gian rồi mới bắt đầu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.perfect-before-start.08",
+   "category": "reading",
+   "text": "Bắt đầu bằng một đoạn ngắn dễ hơn chờ có cả buổi trống.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.perfect-before-start.08",
+   "category": "reading",
+   "text": "Chờ có nguyên buổi trống mới làm thì chắc chờ tới năm sau.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.perfect-before-start.09",
+   "category": "reading",
+   "text": "Làm lại từ đầu thường mất công hơn sửa đúng chỗ chưa ưng.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.perfect-before-start.09",
+   "category": "reading",
+   "text": "Có một chỗ chưa ưng mà xoá cả bài, mấy chỗ hay có tội gì đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.perfect-before-start.10",
+   "category": "reading",
+   "text": "Có người đọc rồi, bạn mới biết nên sửa chỗ nào trước.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.perfect-before-start.11",
+   "category": "reading",
+   "text": "Bản đầu tiên chỉ cần có đủ ý, câu chữ đẹp có thể đến sau.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.perfect-before-start.10",
+   "category": "reading",
+   "text": "Ngồi đọc một mình thì chỗ nào cũng thấy sai, cho người khác đọc mới biết sai chỗ nào.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.perfect-before-start.11",
+   "category": "reading",
+   "text": "Bản đầu tiên mà hoàn hảo thì người ta đâu gọi nó là bản nháp.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.11.direct",
+   "category": "reading",
+   "text": "Gửi trước phần đầu thôi, phần sau làm tiếp.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.11.roast",
+   "category": "reading",
+   "text": "Giấu kỹ vậy thì ai góp ý được. Gửi một phần ra đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.12.direct",
+   "category": "reading",
+   "text": "Gửi kèm một câu: đây là bản nháp, góp ý giúp mình nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.12.roast",
+   "category": "reading",
+   "text": "Tên file cuối cùng, cuối cùng thật, cuối cùng hai. Gửi đi bạn ơi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.13.direct",
+   "category": "reading",
+   "text": "Chọn một người dễ nói chuyện rồi gửi cho họ xem.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.13.roast",
+   "category": "reading",
+   "text": "Chưa ai đọc mà bạn đã tự chê hết rồi. Gửi cho một người đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.14.direct",
+   "category": "reading",
+   "text": "Dừng sửa ở đây, lưu lại và gửi bản này.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.perfect-before-start.14.roast",
+   "category": "reading",
+   "text": "Sửa nữa là quay về bản đầu tiên đó. Dừng tay, bấm gửi đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.11",
+   "category": "reading",
+   "text": "Bạn dễ cười theo khi chưa hiểu mọi người đang nói gì.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.12",
+   "category": "reading",
+   "text": "Bạn dễ về tới nhà rồi mới nhớ ra điều muốn hỏi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.13",
+   "category": "reading",
+   "text": "Bạn dễ chọn theo số đông khi chưa chắc ý mình.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.14",
+   "category": "reading",
+   "text": "Bạn dễ nhường lượt nói khi người khác nói nhanh hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.group-pressure.15",
+   "category": "reading",
+   "text": "Bạn dễ xin lỗi trước khi nói một ý khác với nhóm.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.group-pressure.08",
+   "category": "reading",
+   "text": "Ý của bạn vẫn đáng nói ra dù chưa ai nói giống vậy.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.group-pressure.08",
+   "category": "reading",
+   "text": "Chưa ai nói giống bạn thì bạn là người đầu tiên, có sao đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.group-pressure.09",
+   "category": "reading",
+   "text": "Hỏi sau buổi họp vẫn kịp, miễn là trước khi bắt tay vào làm.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.group-pressure.09",
+   "category": "reading",
+   "text": "Quên hỏi trong buổi họp thì hỏi sau vẫn kịp, làm xong hết mới hỏi thì phí công.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.group-pressure.10",
+   "category": "reading",
+   "text": "Nói \"mình cần thêm chút thời gian\" cũng là một câu trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.group-pressure.11",
+   "category": "reading",
+   "text": "Bạn đồng ý với phần lớn ý của nhóm mà vẫn có thể chưa đồng ý một điểm.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.group-pressure.10",
+   "category": "reading",
+   "text": "Cần thêm thời gian thì có gì lạ đâu, họp nhóm đâu phải thi bấm chuông.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.group-pressure.11",
+   "category": "reading",
+   "text": "Cả nhóm gật đâu có nghĩa là bạn cũng phải gật theo.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.11.direct",
+   "category": "reading",
+   "text": "Viết sẵn một câu hỏi trước buổi họp tới.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.11.roast",
+   "category": "reading",
+   "text": "Về tới nhà mới nhớ ra câu cần hỏi hả? Lần tới viết sẵn đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.12.direct",
+   "category": "reading",
+   "text": "Hỏi lại cho chắc: nhóm mình chốt phương án nào?",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.12.roast",
+   "category": "reading",
+   "text": "Vừa chốt gì mà bạn cũng chưa rõ hả? Hỏi lại ngay đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.13.direct",
+   "category": "reading",
+   "text": "Nói phần bạn đồng ý, rồi hỏi phần còn lại.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.13.roast",
+   "category": "reading",
+   "text": "Đồng ý trọn gói làm gì. Chỗ nào chưa rõ thì hỏi chỗ đó.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.14.direct",
+   "category": "reading",
+   "text": "Xin một phút rồi hỏi điều bạn đang thắc mắc.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.group-pressure.14.roast",
+   "category": "reading",
+   "text": "Mọi người nói nhanh quá hả? Giơ tay xin một phút để hỏi đi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.11",
+   "category": "reading",
+   "text": "Bạn dễ trả lời \"sao cũng được\" khi được hỏi ý mình.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.12",
+   "category": "reading",
+   "text": "Bạn dễ tìm cớ khác thay vì nói mình không muốn.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.13",
+   "category": "reading",
+   "text": "Bạn dễ để tin nhờ vả nằm đó vì khó nói lời từ chối.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.14",
+   "category": "reading",
+   "text": "Bạn dễ nhận phần mình không thích để giữ không khí vui.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.avoid-small-conflict.15",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ ra câu muốn nói khi chuyện đã qua rồi.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.avoid-small-conflict.08",
+   "category": "reading",
+   "text": "Nói một ý khác không có nghĩa là bạn đang gây chuyện.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.avoid-small-conflict.08",
+   "category": "reading",
+   "text": "Nói ý khác thôi mà, có ai thổi còi đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.avoid-small-conflict.09",
+   "category": "reading",
+   "text": "Trả lời \"mình không tiện\" là đủ, bạn không cần kể hết lý do.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.avoid-small-conflict.09",
+   "category": "reading",
+   "text": "Một câu từ chối là đủ rồi, có ai đòi bạn nộp đơn ba trang đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.avoid-small-conflict.10",
+   "category": "reading",
+   "text": "Câu \"sao cũng được\" khiến người kia phải đoán thay bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.avoid-small-conflict.11",
+   "category": "reading",
+   "text": "Một chuyện nhỏ nói ra hôm nay thường dễ hơn để dồn thành chuyện lớn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.avoid-small-conflict.10",
+   "category": "reading",
+   "text": "Bạn nói \"sao cũng được\" rồi lát lại không ưng món nào, khó cho người ta ghê.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.avoid-small-conflict.11",
+   "category": "reading",
+   "text": "Chuyện nhỏ để dành lâu ngày là thành chuyện lớn, có lãi luôn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.11.direct",
+   "category": "reading",
+   "text": "Nói rõ bạn thích cái nào, đừng để người kia phải đoán.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.11.roast",
+   "category": "reading",
+   "text": "Miệng nói sao cũng được mà mặt thì không. Nói ý bạn ra đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.12.direct",
+   "category": "reading",
+   "text": "Từ chối qua tin nhắn cũng được, ngắn và lịch sự.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.12.roast",
+   "category": "reading",
+   "text": "Tin nhờ vả nằm đó ba ngày rồi. Trả lời một câu cho xong đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.13.direct",
+   "category": "reading",
+   "text": "Nói thật là việc này bạn không tiện, rồi cảm ơn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.13.roast",
+   "category": "reading",
+   "text": "Nghĩ cớ còn mệt hơn nói thật đó. Nói bạn không tiện thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.14.direct",
+   "category": "reading",
+   "text": "Nói rõ điều làm bạn không thoải mái, chỉ một câu thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.avoid-small-conflict.14.roast",
+   "category": "reading",
+   "text": "Chuyện nhỏ mà để bụng tới tối hả? Nói ra một câu cho nhẹ.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.11",
+   "category": "reading",
+   "text": "Bạn dễ thấy khó chịu khi ai đó chê cách bạn đang làm.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.12",
+   "category": "reading",
+   "text": "Bạn dễ giải thích vì sao mình chọn vậy trước khi nghe hết góp ý.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.13",
+   "category": "reading",
+   "text": "Bạn dễ giữ món đồ ít dùng vì đã lỡ mua.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.14",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ đổi bây giờ thì phí quá.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.defend-old-choice.15",
+   "category": "reading",
+   "text": "Bạn dễ tin cách mình quen vẫn tốt hơn cách mới.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.defend-old-choice.08",
+   "category": "reading",
+   "text": "Nghe hết một góp ý không có nghĩa là bạn phải làm theo.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.defend-old-choice.08",
+   "category": "reading",
+   "text": "Nghe góp ý thôi mà, chưa ai bắt bạn ký tên đồng ý đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.defend-old-choice.09",
+   "category": "reading",
+   "text": "Điều bạn chọn năm ngoái có thể đúng lúc đó mà giờ không còn hợp.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.defend-old-choice.09",
+   "category": "reading",
+   "text": "Năm ngoái chọn đúng thì năm nay vẫn được phép đổi ý nha.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.defend-old-choice.10",
+   "category": "reading",
+   "text": "Vài ngày thử cách mới cho bạn biết nhiều hơn là ngồi nghĩ.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.defend-old-choice.11",
+   "category": "reading",
+   "text": "Lời góp ý về cách làm không phải là lời chê con người bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.defend-old-choice.12",
+   "category": "reading",
+   "text": "Cách quen tay thường cho bạn cảm giác nó đúng, dù có cách nhanh hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.defend-old-choice.10",
+   "category": "reading",
+   "text": "Vài ngày thử là biết liền, ngồi bênh cách cũ thì tới mai vẫn vậy.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.defend-old-choice.11",
+   "category": "reading",
+   "text": "Người ta góp ý cái bảng tính, đâu có góp ý con người bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.defend-old-choice.12",
+   "category": "reading",
+   "text": "Quen tay thì thấy đúng, chứ chưa chắc là nhanh đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.11.direct",
+   "category": "reading",
+   "text": "Ghi kết quả ba lần gần nhất ra giấy rồi nhìn lại.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.11.roast",
+   "category": "reading",
+   "text": "Nhớ mang máng thì cái gì cũng ổn. Ghi kết quả ra xem nào.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.12.direct",
+   "category": "reading",
+   "text": "Nhờ một người ngoài nhìn kết quả giúp bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.12.roast",
+   "category": "reading",
+   "text": "Tự chấm bài mình thì toàn điểm mười. Nhờ người khác xem thử đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.13.direct",
+   "category": "reading",
+   "text": "Đặt một ngày để kiểm tra, chưa ổn thì đổi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.13.roast",
+   "category": "reading",
+   "text": "Cho cách cũ thêm một tuần thôi nha. Hết tuần thì xem kết quả.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.14.direct",
+   "category": "reading",
+   "text": "Kiểm tra xem bạn giữ nó vì còn tốt hay vì tiếc.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.14.roast",
+   "category": "reading",
+   "text": "Giữ vì còn tốt hay giữ vì lỡ mua rồi? Trả lời thật đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.15.direct",
+   "category": "reading",
+   "text": "Thử hai cách cạnh nhau rồi chọn theo kết quả.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.defend-old-choice.15.roast",
+   "category": "reading",
+   "text": "Bênh cách cũ hoài cũng mệt. Thử cách mới một lần rồi so.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.11",
+   "category": "reading",
+   "text": "Bạn dễ nghĩ tuần sau mình sẽ rảnh hơn tuần này.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.12",
+   "category": "reading",
+   "text": "Bạn dễ tính giờ làm mà quên tính giờ đi lại.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.13",
+   "category": "reading",
+   "text": "Bạn dễ nhận một việc nhỏ rồi thấy nó lớn dần.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.14",
+   "category": "reading",
+   "text": "Bạn dễ lấy giờ ngủ để bù cho việc đã nhận.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.capacity-before-agreement.15",
+   "category": "reading",
+   "text": "Bạn dễ xin lùi hạn vì đã nhận nhiều hơn mình làm kịp.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.capacity-before-agreement.08",
+   "category": "reading",
+   "text": "Việc nào cũng cần thêm chút thời gian ngoài số giờ bạn dự tính.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.capacity-before-agreement.08",
+   "category": "reading",
+   "text": "Bạn tính một tiếng, làm ra ba tiếng, lần nào cũng ngạc nhiên như lần đầu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.capacity-before-agreement.09",
+   "category": "reading",
+   "text": "Tuần sau thường cũng đầy như tuần này.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.capacity-before-agreement.09",
+   "category": "reading",
+   "text": "\"Tuần sau rảnh\" là câu bạn nói từ tuần trước rồi đó.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.capacity-before-agreement.10",
+   "category": "reading",
+   "text": "Trả lời chậm một ngày vẫn tốt hơn nhận ngay rồi xin lùi hạn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.capacity-before-agreement.10",
+   "category": "reading",
+   "text": "Trả lời chậm một ngày không sao, hứa nhanh rồi xin lùi hạn mới ngại.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.14.direct",
+   "category": "reading",
+   "text": "Hỏi hạn chót rồi xem lịch, sau đó mới trả lời.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.14.roast",
+   "category": "reading",
+   "text": "Chưa biết hạn chót mà đã ừ rồi hả? Hỏi ngày trước nha.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.11.direct",
+   "category": "reading",
+   "text": "Chừa giờ ngủ trong lịch trước, rồi mới xếp thêm việc.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.11.roast",
+   "category": "reading",
+   "text": "Lấy giờ ngủ ra bù cho việc hả? Nhìn lịch lại đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.12.direct",
+   "category": "reading",
+   "text": "Cộng cả giờ đi lại vào lịch trước khi nhận lời.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.12.roast",
+   "category": "reading",
+   "text": "Bạn đâu có bay tới đó được. Tính cả giờ đi đường vào lịch đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.13.direct",
+   "category": "reading",
+   "text": "Muốn nhận việc mới thì bỏ bớt một việc trong lịch.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.capacity-before-agreement.13.roast",
+   "category": "reading",
+   "text": "Lịch không nở ra được đâu. Thêm một việc thì bớt một việc nha.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.11",
+   "category": "reading",
+   "text": "Bạn dễ mở điện thoại ngay khi nghe tiếng báo tin.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.12",
+   "category": "reading",
+   "text": "Bạn dễ gửi nhiều tin ngắn liền nhau khi chưa nghĩ xong.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.13",
+   "category": "reading",
+   "text": "Bạn dễ trả lời tin nhắn khi đang làm dở việc khác.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.14",
+   "category": "reading",
+   "text": "Bạn dễ hiểu nhầm một câu vì đọc lướt.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.quick-reply.15",
+   "category": "reading",
+   "text": "Bạn dễ gõ rồi xoá nhiều lần khi đang bực.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.quick-reply.08",
+   "category": "reading",
+   "text": "Một tin đủ ý thường đỡ phải nhắn thêm ba tin giải thích.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.quick-reply.08",
+   "category": "reading",
+   "text": "Gửi năm tin ngắn liền nhau, điện thoại người ta rung như chuông báo thức.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.quick-reply.09",
+   "category": "reading",
+   "text": "Trả lời khi đã xong việc đang làm thì ít sót ý hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.quick-reply.09",
+   "category": "reading",
+   "text": "Vừa nấu ăn vừa nhắn tin thì món nào cũng dễ cháy.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.quick-reply.10",
+   "category": "reading",
+   "text": "Lúc đang bực, để câu trả lời trong nháp một lát rồi sửa sẽ dễ hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.quick-reply.11",
+   "category": "reading",
+   "text": "Người kia nhắn nhanh không có nghĩa là họ cần bạn trả lời ngay.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.quick-reply.10",
+   "category": "reading",
+   "text": "Câu viết lúc bực mà còn trong nháp thì sửa được, gửi rồi thì chịu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.quick-reply.11",
+   "category": "reading",
+   "text": "Người ta gõ nhanh là việc của người ta, đâu phải đồng hồ bấm giờ cho bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.11.direct",
+   "category": "reading",
+   "text": "Đọc lại câu bạn sắp gửi một lượt đã nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.11.roast",
+   "category": "reading",
+   "text": "Sắp gửi rồi hả? Đọc lại một lượt, coi có chữ nào gắt không.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.12.direct",
+   "category": "reading",
+   "text": "Làm xong việc đang dở rồi mở tin ra đọc kỹ.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.12.roast",
+   "category": "reading",
+   "text": "Một tay làm việc, một tay nhắn tin. Xong việc rồi đọc sau đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.13.direct",
+   "category": "reading",
+   "text": "Đang bực thì đọc tin rồi để đó mười phút.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.13.roast",
+   "category": "reading",
+   "text": "Đang bực mà gõ thì chữ nào cũng có gai. Uống nước rồi đọc lại.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.14.direct",
+   "category": "reading",
+   "text": "Gom các ý vào một tin, đọc lại rồi gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.quick-reply.14.roast",
+   "category": "reading",
+   "text": "Ting ting năm tin liền. Gom lại một tin cho người ta đọc kịp.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.11",
+   "category": "reading",
+   "text": "Bạn dễ mở lại đoạn tin nhắn cũ để xem mình đã nói gì.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.12",
+   "category": "reading",
+   "text": "Bạn dễ gõ lời xin lỗi thật dài rồi chưa gửi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.13",
+   "category": "reading",
+   "text": "Bạn dễ ngại là người nhắn lại trước.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.14",
+   "category": "reading",
+   "text": "Bạn dễ nhớ cả buổi một câu chỉ dài vài chữ.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.repair-reply.15",
+   "category": "reading",
+   "text": "Bạn dễ nói đùa cho qua khi thấy mình lỡ lời.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.repair-reply.08",
+   "category": "reading",
+   "text": "Nhắn lại trước không có nghĩa là bạn thua.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.repair-reply.08",
+   "category": "reading",
+   "text": "Nhắn lại trước đâu có mất điểm, có ai ghi tỉ số đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.repair-reply.09",
+   "category": "reading",
+   "text": "Để qua một đêm rồi nói lại vẫn chưa muộn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.repair-reply.09",
+   "category": "reading",
+   "text": "Qua một đêm rồi nói lại vẫn được, lời xin lỗi không ghi hạn dùng.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.repair-reply.10",
+   "category": "reading",
+   "text": "Kể lý do giúp người kia hiểu thêm, còn lời xin lỗi vẫn cần nói ra.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.repair-reply.11",
+   "category": "reading",
+   "text": "Nhận sai một điểm không có nghĩa là bạn sai hết mọi thứ.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.repair-reply.10",
+   "category": "reading",
+   "text": "Lý do dài mấy cũng được, mà thiếu lời xin lỗi thì người kia vẫn ngồi chờ.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.repair-reply.11",
+   "category": "reading",
+   "text": "Nhận sai một điểm thôi mà, đâu phải nhận sai cả đời.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.11.direct",
+   "category": "reading",
+   "text": "Nhắn lại: câu lúc nãy mình nói chưa khéo.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.11.roast",
+   "category": "reading",
+   "text": "Mở câu đó ra đọc mười lần rồi. Nhắn lại một lần là xong.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.12.direct",
+   "category": "reading",
+   "text": "Nói lại điều bạn thật sự muốn hỏi, bỏ phần trách.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.12.roast",
+   "category": "reading",
+   "text": "Bỏ chữ \"lúc nào cũng\" đi là câu nghe dịu hẳn. Thử sửa xem.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.13.direct",
+   "category": "reading",
+   "text": "Bạn nhắn lại trước cũng được, một câu ngắn thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.13.roast",
+   "category": "reading",
+   "text": "Ai nhắn trước cũng được mà. Bạn nhắn đi, khỏi canh nhau.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.14.direct",
+   "category": "reading",
+   "text": "Gọi cho người kia và nói lại bằng giọng nhẹ hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.14.roast",
+   "category": "reading",
+   "text": "Chữ thì khô, giọng thì mềm hơn. Gọi một cuộc ngắn xem.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.15.direct",
+   "category": "reading",
+   "text": "Câu xin lỗi dài quá thì sửa còn hai dòng.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.repair-reply.15.roast",
+   "category": "reading",
+   "text": "Xin lỗi mà dài như bài luận thì ai đọc hết. Hai dòng thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.11",
+   "category": "reading",
+   "text": "Bạn dễ nhận nhiều góp ý một lúc rồi không biết sửa gì trước.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.12",
+   "category": "reading",
+   "text": "Bạn dễ nhớ một câu chê hơn mấy câu khen.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.13",
+   "category": "reading",
+   "text": "Bạn dễ hỏi góp ý khi bài đã sát hạn nộp.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.14",
+   "category": "reading",
+   "text": "Bạn dễ gật đầu với góp ý dù chưa hiểu hết.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.specific-feedback.15",
+   "category": "reading",
+   "text": "Bạn dễ giải thích bài của mình trước khi người ta đọc xong.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.specific-feedback.08",
+   "category": "reading",
+   "text": "Hỏi lúc còn thời gian sửa thì góp ý mới giúp được bạn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.specific-feedback.08",
+   "category": "reading",
+   "text": "Còn mười phút là nộp mới xin góp ý, góp xong cũng đâu kịp sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.specific-feedback.09",
+   "category": "reading",
+   "text": "Một ví dụ cụ thể làm lời góp ý khó hiểu rõ hơn nhiều.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.specific-feedback.09",
+   "category": "reading",
+   "text": "Góp ý mơ hồ mà có thêm một ví dụ thì bạn khỏi phải về nhà ngồi giải mã.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.specific-feedback.10",
+   "category": "reading",
+   "text": "Bạn được chọn góp ý nào dùng, góp ý nào để lại.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.specific-feedback.10",
+   "category": "reading",
+   "text": "Mười người góp mười ý, làm theo hết thì bài thành nồi lẩu.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.11.direct",
+   "category": "reading",
+   "text": "Hỏi thêm: bạn cho mình một ví dụ được không?",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.11.roast",
+   "category": "reading",
+   "text": "Nghe góp ý xong vẫn mù mờ hả? Xin một ví dụ cụ thể đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.12.direct",
+   "category": "reading",
+   "text": "Chọn một chỗ sửa trước, mấy chỗ khác để sau.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.12.roast",
+   "category": "reading",
+   "text": "Góp ý cả trang mà đòi sửa một lượt hả? Sửa một chỗ trước đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.13.direct",
+   "category": "reading",
+   "text": "Gửi kèm một câu hỏi về phần bạn phân vân nhất.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.13.roast",
+   "category": "reading",
+   "text": "Gửi bài mà không hỏi gì thì nhận về một nút thích thôi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.14.direct",
+   "category": "reading",
+   "text": "Hỏi sớm một chút, lúc bạn còn giờ để sửa.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.14.roast",
+   "category": "reading",
+   "text": "Sát giờ nộp mới hỏi thì ai cũng nói ổn rồi. Hỏi sớm đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.15.direct",
+   "category": "reading",
+   "text": "Hỏi người đọc: tới đoạn nào thì bạn thấy khó hiểu?",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.specific-feedback.15.roast",
+   "category": "reading",
+   "text": "Đừng hỏi hay không. Hỏi đọc tới đâu thì muốn bỏ xem.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.11",
+   "category": "reading",
+   "text": "Bạn dễ nói \"không có gì đâu\" khi được hỏi thăm.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.12",
+   "category": "reading",
+   "text": "Bạn dễ chờ tới lúc quá mệt mới nhờ ai đó.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.13",
+   "category": "reading",
+   "text": "Bạn dễ buồn khi người thân không để ý là mình mệt.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.14",
+   "category": "reading",
+   "text": "Bạn dễ nhờ vòng vo nên người nghe không biết bạn đang nhờ.",
+   "status": "pending"
+  },
+  {
+   "id": "meaning.daily.name-the-need.15",
+   "category": "reading",
+   "text": "Bạn dễ tự làm hết vì nghĩ nhờ còn mất công hơn.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.name-the-need.08",
+   "category": "reading",
+   "text": "Nhờ sớm một việc nhỏ thường dễ hơn đợi đến lúc việc dồn lại.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.name-the-need.08",
+   "category": "reading",
+   "text": "Đợi việc ngập đầu rồi mới nhờ thì câu nhờ nghe như báo cháy.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.name-the-need.09",
+   "category": "reading",
+   "text": "Người được nhờ vẫn có quyền từ chối, nên câu hỏi của bạn không ép ai cả.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.name-the-need.09",
+   "category": "reading",
+   "text": "Hỏi mà không được thì người ta nói không thôi, có ai cắn đâu.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.name-the-need.10",
+   "category": "reading",
+   "text": "Nói \"không có gì đâu\" thì người nghe dễ hiểu là bạn ổn thật.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.daily.name-the-need.11",
+   "category": "reading",
+   "text": "Nhiều người phải nghe lần thứ hai mới hiểu, đó là chuyện bình thường.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.name-the-need.10",
+   "category": "reading",
+   "text": "Bạn nói \"không có gì\" ngọt vậy thì người ta tin là phải rồi.",
+   "status": "pending"
+  },
+  {
+   "id": "takeaway.roast.name-the-need.11",
+   "category": "reading",
+   "text": "Nói lần hai đâu có tính phí, người ta chưa hiểu từ lần đầu là chuyện thường.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.11.direct",
+   "category": "reading",
+   "text": "Đổi câu \"mình mệt quá\" thành câu nói rõ việc cần giúp.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.11.roast",
+   "category": "reading",
+   "text": "\"Mình mệt quá\" là lời than. Thêm chữ \"giúp mình\" vào nữa nha.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.12.direct",
+   "category": "reading",
+   "text": "Có người hỏi thăm thì nói luôn bạn cần gì.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.12.roast",
+   "category": "reading",
+   "text": "Người ta hỏi thăm mà bạn bảo không có gì hả? Nói thật đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.13.direct",
+   "category": "reading",
+   "text": "Nói rõ một việc nhỏ trước, như nhờ mua giúp chai nước.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.13.roast",
+   "category": "reading",
+   "text": "Việc nhỏ xíu cũng nhờ được mà. Thử nhờ một việc xem.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.14.direct",
+   "category": "reading",
+   "text": "Nói rõ bạn cần người nghe hay cần lời khuyên.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.14.roast",
+   "category": "reading",
+   "text": "Đang cần người nghe mà nhận về mười lời khuyên hả? Dặn trước đi.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.15.direct",
+   "category": "reading",
+   "text": "Viết ra việc bạn cần giúp, rồi gửi cho một người.",
+   "status": "pending"
+  },
+  {
+   "id": "la.issue.name-the-need.15.roast",
+   "category": "reading",
+   "text": "Tự làm hết rồi tự dỗi một mình hả? Viết một tin nhờ người ta đi.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.07",
+   "category": "reading",
+   "text": "Ngồi xuống, tháo giày và nhúc nhích các ngón chân một phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.08",
+   "category": "reading",
+   "text": "Đắp một chiếc khăn mỏng rồi nằm yên năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.09",
+   "category": "reading",
+   "text": "Nhắm mắt nghe tiếng động quanh bạn trong hai phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.10",
+   "category": "reading",
+   "text": "Xoa hai bàn tay vào nhau rồi để yên trên đùi.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.11",
+   "category": "reading",
+   "text": "Thoa một chút kem dưỡng lên tay thật chậm.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.12",
+   "category": "reading",
+   "text": "Nhìn một tấm ảnh bạn thích trong một phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.13",
+   "category": "reading",
+   "text": "Đứng dưới bóng cây hoặc mái hiên ba phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.14",
+   "category": "reading",
+   "text": "Ngậm một viên kẹo và ngồi nghỉ tới khi kẹo tan.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.15",
+   "category": "reading",
+   "text": "Nới lỏng cổ áo rồi thở chậm năm hơi.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.16",
+   "category": "reading",
+   "text": "Gác chân lên ghế, nghỉ năm phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.17",
+   "category": "reading",
+   "text": "Đắp khăn ấm lên mắt hai phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.light.18",
+   "category": "reading",
+   "text": "Ôm một chiếc gối rồi thở chậm mười hơi.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.25",
+   "category": "reading",
+   "text": "Nắm nhẹ hai bàn tay rồi thả ra, làm năm lần.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.26",
+   "category": "reading",
+   "text": "Nhìn quanh và đếm năm món đồ màu xanh.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.27",
+   "category": "reading",
+   "text": "Lau màn hình điện thoại thật chậm rồi đặt xuống.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.28",
+   "category": "reading",
+   "text": "Tưới một chậu cây, nhìn nước thấm xuống đất.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.29",
+   "category": "reading",
+   "text": "Ăn một món nhỏ thật chậm, chưa nghĩ tới việc kế tiếp.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.slow.30",
+   "category": "reading",
+   "text": "Vẽ vài đường tùy ý ra giấy trong ba phút.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.25",
+   "category": "reading",
+   "text": "Xóa một ứng dụng bạn không còn dùng.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.26",
+   "category": "reading",
+   "text": "Đổ rác rồi thay túi mới.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.27",
+   "category": "reading",
+   "text": "Ghi giờ bắt đầu cho một việc của ngày mai.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.28",
+   "category": "reading",
+   "text": "Xếp lại chồng sách hoặc giấy tờ trên bàn.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.29",
+   "category": "reading",
+   "text": "Chọn sẵn bộ đồ bạn sẽ mặc ngày mai.",
+   "status": "pending"
+  },
+  {
+   "id": "lighter.day.clear.30",
+   "category": "reading",
+   "text": "Sạc điện thoại và cất dây sạc vào túi.",
    "status": "pending"
   }
  ]

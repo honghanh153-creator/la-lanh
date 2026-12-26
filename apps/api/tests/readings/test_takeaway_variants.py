@@ -23,7 +23,9 @@ from app.domains.content.copy_approval import copy_digest, parse_registry
 from app.domains.readings import daily_psychology, takeaway_variants
 from app.domains.readings.daily_psychology import DAILY_ISSUES, lead_scene
 from app.domains.readings.headline_rewrites import asserts_tiredness
+from app.domains.readings.no_repeat_second_catalog import SECOND_TAKEAWAYS
 from app.domains.readings.takeaway_variants import (
+    LAST_TAKEAWAY,
     ROAST_TAKEAWAY_PREFIX,
     TAKEAWAY_COUNT,
     TAKEAWAY_PREFIX,
@@ -76,20 +78,25 @@ def _set_takeaways(
     monkeypatch.setattr(copy_approval, "_runtime_registry", lambda: registry)
 
 
+def _written(issue_key: str) -> list[int]:
+    """02 to 10 for every issue; 11 and 12 only where the second shelf needs them."""
+
+    return sorted({*range(2, 11), *SECOND_TAKEAWAYS[issue_key]})
+
+
 def _approve_takeaways(monkeypatch: pytest.MonkeyPatch, status: str = "approved") -> None:
     _set_takeaways(monkeypatch, status)
 
 
-def test_every_issue_has_six_pending_takeaways_with_no_gap() -> None:
+def test_every_issue_has_at_least_nine_more_takeaways() -> None:
     by_id = {entry["id"]: entry for entry in REGISTRY}
     for issue in DAILY_ISSUES:
-        for number in range(2, TAKEAWAY_COUNT + 1):
+        for number in _written(issue.key):
             entry = by_id.get(takeaway_id(issue.key, number))
             assert entry is not None, f"{issue.key}: takeaway {number:02d} is missing"
             assert entry["category"] == "reading"
-    known = {
-        takeaway_id(issue.key, n) for issue in DAILY_ISSUES for n in range(2, TAKEAWAY_COUNT + 1)
-    }
+    known = {takeaway_id(issue.key, n) for issue in DAILY_ISSUES for n in _written(issue.key)}
+    assert max(n for issue in DAILY_ISSUES for n in _written(issue.key)) == LAST_TAKEAWAY
     stray = [i for i in by_id if i.startswith(TAKEAWAY_PREFIX) and i not in known]
     assert not stray
 
@@ -98,8 +105,8 @@ def test_new_takeaways_are_plain_short_and_differ_from_the_card_text() -> None:
     by_id = {entry["id"]: entry["text"] for entry in REGISTRY}
     for issue in DAILY_ISSUES:
         card_text = " ".join((*issue.headlines, *issue.scenes, *issue.advice)).casefold()
-        new = [by_id[takeaway_id(issue.key, n)] for n in range(2, TAKEAWAY_COUNT + 1)]
-        assert len({issue.takeaway, *new}) == TAKEAWAY_COUNT, issue.key
+        new = [by_id[takeaway_id(issue.key, n)] for n in _written(issue.key)]
+        assert len({issue.takeaway, *new}) == len(new) + 1, issue.key
         for text in new:
             assert 1 <= len(text) <= 100, text
             # The explanation never says the reader is tired, and never sets a deadline.
@@ -164,7 +171,7 @@ def test_a_pending_number_gives_its_turn_to_the_code_takeaway_and_moves_no_other
 def test_every_takeaway_of_an_issue_is_recognised_by_the_voice_matcher() -> None:
     for issue in DAILY_ISSUES:
         texts = known_takeaways(issue.key, issue.takeaway)
-        assert issue.takeaway in texts and len(texts) == TAKEAWAY_COUNT, issue.key
+        assert issue.takeaway in texts and len(texts) == len(_written(issue.key)) + 1, issue.key
         # Longest first, so a takeaway that contains another is cut whole.
         assert list(texts) == sorted(texts, key=len, reverse=True)
 
@@ -233,10 +240,10 @@ def _roast_theses(issue_key: str, steps: range) -> list[str]:
     return out
 
 
-def test_every_issue_has_six_pending_roast_takeaways() -> None:
+def test_every_issue_has_a_roast_line_for_each_takeaway() -> None:
     by_id = {entry["id"]: entry for entry in REGISTRY}
     for issue in DAILY_ISSUES:
-        for number in range(2, TAKEAWAY_COUNT + 1):
+        for number in _written(issue.key):
             entry = by_id.get(f"{ROAST_TAKEAWAY_PREFIX}{issue.key}.{number:02d}")
             assert entry is not None, f"{issue.key}: roast takeaway {number:02d} is missing"
             assert entry["category"] == "reading"

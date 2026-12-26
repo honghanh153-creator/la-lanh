@@ -37,6 +37,14 @@ import { FOLDED_ACTION_LABEL, READ_ONLY_TODAY, SHOW_ACTION_AGAIN } from "../../s
 import { HomePage } from "./HomePage";
 import { LA_MOOD_REACTIONS } from "../../shared/ui/la/laVoice";
 
+// US-04 AC15: the real switch is off (moodReplyFlag.test.ts); one test here turns it on.
+const moodReply = vi.hoisted(() => ({ keepsDayLine: false }));
+vi.mock("./moodReplyFlag", () => ({
+  get MOOD_KEEPS_DAY_LINE() {
+    return moodReply.keepsDayLine;
+  },
+}));
+
 vi.mock("../../shared/api/client", async (original) => {
   const actual = await original<typeof import("../../shared/api/client")>();
   return {
@@ -640,6 +648,24 @@ describe("HomePage rich reading", () => {
     await user.click(screen.getByRole("button", { name: /Chill/ }));
     await waitFor(() => expect(screen.queryByText("Thu hẹp lựa chọn khi đang mệt.")).not.toBeInTheDocument());
     expect(screen.getAllByText(LA_MOOD_REACTIONS.Chill).length).toBeGreaterThan(0);
+  });
+
+  it("keeps today's line of Lá and prints no fixed answer once the switch is on (US-04 AC15)", async () => {
+    moodReply.keepsDayLine = true;
+    onTestFinished(() => { moodReply.keepsDayLine = false; });
+    const user = userEvent.setup();
+    const line = "Hỏi lại một câu thôi, đỡ hơn đoán cả buổi.";
+    const withLine = { ...vibe, sections: { ...vibe.sections, companion: line } };
+    vi.mocked(getDailyNote).mockResolvedValue(noteWith(projection(withLine)));
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Chọn cảm giác hôm nay" }));
+    await user.click(screen.getByRole("button", { name: /Chill/ }));
+    // The button names the saved mood, so the check-in is still confirmed.
+    expect(await screen.findByRole("button", { name: "Cảm giác hôm nay: Chill" })).toBeInTheDocument();
+    await waitFor(() => expect(moodServer.saves).toBe(1));
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(LA_MOOD_REACTIONS.Chill)).not.toBeInTheDocument();
   });
 
   it.each([

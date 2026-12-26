@@ -82,7 +82,12 @@ const unreviewed = (registry, rejected, held = readHeld()) => selectPending(regi
 // 20.11.2026: "Hỏi về tháng này" (US-25, #794) stays hidden until all of its month.* sentences
 // (answers and screen labels) are approved, and the Khám phá planet lines (insight.everyday.* and insight.watch.*, #775) wait the
 // same way; both go first too. Owner-only copy never enters the batch (selectPending).
-export const firstInBatch = [/^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./];
+// 25.12.2026 (owner: no day may repeat): the no-repeat Daily edition is used only when every one of its
+// lines is approved (`no_repeat_edition.py`), so the lines it waits on go first as well.
+export const firstInBatch = [
+  /^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./,
+  /^meaning\.daily\./, /^situation\.wheel\./, /^takeaway\.roast\./, /^la\.issue\./,
+];
 // 21.12.2026 (S2 measure, #1342 section 9b): the Daily explanation repeated on 26 of 29 days for a reader
 // with a birth date only, and the loose scenes and headlines (`daily.scene.*`, `daily.headline.*`) never
 // enter this batch by design (see `codeCoupled` and `bundleOnly`), so the only way new Daily words reach
@@ -95,6 +100,13 @@ export const firstInBatch = [/^lighter\./, /^rewrite\.headline\./, /^month\./, /
 // The gap rule: readers who met the situation in S2 (`readersMet`, qa table l4-s2-theo-tinh-huong) times the
 // bundles still missing against `bundleTarget`. To change the order, change these tables, not the code.
 // `batchSize` and the exclusions are unchanged.
+// 25.12.2026: the second shelf of that edition (`no_repeat_second_catalog.py`) only serves readers of the
+// Daily and of an angle, and the Daily never waits for it: its lines come right after the edition's own.
+export const secondShelf = [
+  /^meaning\.daily\.[a-z-]+\.1[1-5]$/, /^takeaway\.(daily|roast)\.[a-z-]+\.(08|09|1[0-2])$/,
+  /^la\.issue\.(?!missing-context\.05\.)[a-z-]+\.(05|06|1[1-5])\./,
+  /^lighter\.day\.(light\.(0[7-9]|1[0-8])|(slow|clear)\.(2[5-9]|30))$/,
+];
 export const takeawayFirst = [/^takeaway\.daily\./, /^daily\.takeaway\./];
 export const bundleTarget = 30;
 export const lowestScoredSituations = ['decision-fatigue', 'automatic-caretaking'];
@@ -119,6 +131,7 @@ export function approvedBundleCounts(registry) {
 export const bundleGap = (situation, counts) => (readersMet[situation] ?? 0) * Math.max(0, bundleTarget - (counts[situation] ?? 0));
 export function rankOf(e, counts = {}) {
   const id = String(e.id ?? '');
+  if (secondShelf.some(re => re.test(id))) return [1, 1];
   if (takeawayFirst.some(re => re.test(id))) return [0, 0];
   if (firstInBatch.some(re => re.test(id))) return [1, 0];
   const m = bundlePart(id);

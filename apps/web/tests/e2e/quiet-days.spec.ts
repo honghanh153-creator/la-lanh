@@ -187,6 +187,14 @@ for (const scenario of CASES) {
         expect(await page.locator("body").innerText(), "no count of days, no streak, no blame").not.toMatch(/chuỗi|bỏ lỡ|tiếc/i);
         await shot("folded");
 
+        // The browser fetches each font file of the bundle only when a weight is first drawn, which can fall
+        // inside the count below (CI once saw the 900 file). Load them all first: the count stays at zero for everything.
+        await page.evaluate(async () => {
+          const loading: Promise<FontFace>[] = [];
+          document.fonts.forEach((face) => { loading.push(face.load()); });
+          await Promise.all(loading);
+        });
+
         const url = page.url();
         const storedBefore = await stored(page);
         // Kept as text, so a failure names the request (a red CI run once showed only "Received 1").

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { reserveCall, noteCallResult } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
-import { applyDecisions, cli, bundleOnly, heldPath, isHeld, readHeld, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, approvedBundleCounts, bundleGap, bundleTarget, lowestScoredSituations, readersMet, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
+import { applyDecisions, cli, bundleOnly, heldPath, isHeld, readHeld, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, approvedBundleCounts, bundleGap, rankOf, bundleTarget, lowestScoredSituations, readersMet, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
 import { bodyProblems } from './collab-preflight.mjs';
 
 // Synthetic sentences only.
@@ -174,6 +174,26 @@ test('month.* and insight.everyday|watch.* copy that hidden features wait on goe
   assert.deepEqual(batch.slice(0, 4), ['month.theme.work.sun', 'month.ui.entry', 'insight.watch.jupiter.pisces', 'daily.bundle.q.0.headline']);
   assert.ok(!batch.includes('consent.month.typed_question') && !batch.includes('crisis.self_harm.notice.month'));
   assert.ok(batch.indexOf('insight.other.q.01') === -1 || batch.indexOf('insight.other.q.01') > 3, 'other insight.* keeps registry order');
+});
+
+test('copy the no-repeat Daily edition waits on goes ahead of ordinary bundles', () => {
+  const waiting = ['meaning.daily.q.01', 'situation.wheel.leo.q', 'takeaway.roast.q.01', 'la.issue.q.05.direct', 'lighter.day.slow.01'];
+  const big = { version: 'copy-registry/v1', entries: [
+    ...Array.from({ length: batchSize + 5 }, (_, i) => ({ id: `daily.bundle.q.${i}.headline`, category: 'reading', text: `Câu thử ${i}.`, status: 'pending' })),
+    ...waiting.map((id, i) => ({ id, category: 'reading', text: `Câu chống lặp thử ${i}.`, status: 'pending' })),
+  ] };
+  assert.deepEqual(batchFor(big).slice(0, waiting.length).map(e => e.id).sort(), [...waiting].sort());
+});
+
+test('the second shelf of the no-repeat edition waits behind the edition, ahead of bundles', () => {
+  const edition = ['takeaway.daily.quick-reply.07', 'takeaway.roast.quick-reply.07', 'meaning.daily.quick-reply.10',
+    'la.issue.missing-context.05.direct', 'la.issue.quick-reply.04.roast', 'lighter.day.light.06', 'lighter.day.slow.24'];
+  const second = ['takeaway.daily.quick-reply.08', 'takeaway.roast.quick-reply.10', 'meaning.daily.quick-reply.11',
+    'la.issue.quick-reply.05.direct', 'la.issue.missing-context.11.direct', 'lighter.day.light.07', 'lighter.day.clear.30'];
+  const rank = id => rankOf({ id });
+  for (const id of edition) assert.ok(rank(id)[0] < 1 || rank(id)[1] === 0, id);
+  for (const id of second) assert.deepEqual(rank(id), [1, 1], id);
+  assert.ok(rank('daily.bundle.decision-fatigue.99.scene')[0] > 1);
 });
 
 const entry = (id, status = 'pending') => ({ id, category: 'reading', text: 'Câu thử.', status });
