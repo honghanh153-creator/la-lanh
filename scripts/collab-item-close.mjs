@@ -7,10 +7,12 @@
 // merged PR that carries Codex's automatic APPROVE of its merged head (collab-work.mjs itemStatus,
 // the same count the daily progress line uses). Anything unread, ambiguous or short is left open
 // and named in the log. One close per issue: a closed issue the owner reopens is never closed again by
-// the machine. At most `closeCap` closes a round, at most one round an hour. `LA_LANH_ITEM_CLOSE=off`
+// the machine. The mark counts only from a trusted author, and a close that failed after the comment is
+// remembered in the state file (`pending`) and retried, so it is never mistaken for an owner's reopening.
+// At most `closeCap` closes a round, at most one round an hour. `LA_LANH_ITEM_CLOSE=off`
 // switches the step off.
 import { join } from 'node:path';
-import { agentMarker, clean, readJson, repo, stateDir, writeJson } from './collab-trust.mjs';
+import { agentMarker, clean, isTrusted, readJson, repo, stateDir, writeJson } from './collab-trust.mjs';
 import { label7w, serious } from './collab-quota.mjs';
 import { claimedCriteria, ghFetch, itemStatus, workRef } from './collab-work.mjs';
 
@@ -43,12 +45,15 @@ export const closingComment = (item, criteria, by) => [
 // only once the hour gate passes. Returns what each candidate did.
 export function closeFinishedItems({ gh, issues, openPrs = [], now = Date.now(), cap = closeCap, fetch = ghFetch(gh), reviewed, statePath = closeStatePath(), log = () => {}, env = process.env } = {}) {
   if (String(env.LA_LANH_ITEM_CLOSE ?? '').toLowerCase() === 'off') return { status: 'off', closed: [], skipped: [] };
-  const last = Number(readJson(statePath, {}).atMs) || 0;
+  const state = readJson(statePath, {});
+  const last = Number(state.atMs) || 0;
   if (now - last < closeEveryMs) return { status: 'wait', closed: [], skipped: [] };
   const list = typeof issues === 'function' ? issues() : issues;
   const working = new Set(openPrs.map(p => workRef(p.body)).filter(Boolean));
   const closed = [];
   const skipped = [];
+  const pending = { ...(state.pending ?? {}) };
+  const closeIssue = n => gh.raw(['issue', 'close', String(n), '--repo', repo, '--reason', 'completed']);
   const skip = (item, why) => { skipped.push({ item, why }); log(`item close #${item}: ${why}`); };
   for (const i of list ?? []) {
     const n = names(i.labels);
@@ -63,15 +68,27 @@ export function closeFinishedItems({ gh, issues, openPrs = [], now = Date.now(),
       if (!s.criteria.length || s.missing.length || !s.metAt) { skip(i.number, `chưa đủ bằng chứng có biên nhận${s.missing.length ? `: thiếu ${s.missing.join(', ')}` : ''}`); continue; }
       const seen = (gh.json(['issue', 'view', String(i.number), '--repo', repo, '--json', 'comments,state']) ?? {});
       if (seen.state === 'CLOSED') { skip(i.number, 'đã đóng'); continue; }
-      if ((seen.comments ?? []).some(c => String(c.body ?? '').includes(`${agentMarker} item-autoclose item=${i.number} -->`))) { skip(i.number, 'máy đã đóng một lần; owner mở lại thì để mở'); continue; }
+      const marked = (seen.comments ?? []).some(c => isTrusted(c) && String(c.body ?? '').includes(closeMarker(i.number)));
+      if (marked && pending[i.number]) {
+        // The comment is posted and the close failed last time: close now, without a second comment.
+        closeIssue(i.number);
+        delete pending[i.number];
+        closed.push(i.number);
+        log(`item close #${i.number}: đóng nốt lần trước còn dở`);
+        continue;
+      }
+      if (marked) { skip(i.number, 'máy đã đóng một lần; owner mở lại thì để mở'); continue; }
       const by = evidenceOf(s.criteria, prs, reviewed ?? (x => s.prs.includes(x.number)));
       if (s.criteria.some(id => !by.has(id))) { skip(i.number, 'không dựng được bảng bằng chứng'); continue; }
       gh.comment('issue', i.number, closingComment(i.number, s.criteria, by));
-      gh.raw(['issue', 'close', String(i.number), '--repo', repo, '--reason', 'completed']);
+      pending[i.number] = now;
+      writeJson(statePath, { atMs: last, closed, pending });
+      closeIssue(i.number);
+      delete pending[i.number];
       closed.push(i.number);
       log(`item close #${i.number}: đã đóng, ${s.criteria.length} tiêu chí có PR`);
     } catch (error) { skip(i.number, `không đọc hoặc ghi được: ${clean(error.message, 160)}`); }
   }
-  writeJson(statePath, { atMs: now, closed });
+  writeJson(statePath, { atMs: now, closed, pending });
   return { status: 'ran', closed, skipped };
 }

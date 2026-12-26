@@ -57,7 +57,7 @@ test('#1416: not closed when the evidence is short, unreviewed, owned by the own
   assert.equal(none('not a 7-week issue', { issues: [issue(804, ['area:ops'])] }).skipped.length, 0, 'ignored, not even named');
   none('a criterion is left', { issues: [issue(805, [label7w], { pr: 900, missing: ['AC3'], by: {} })] });
   none('already closed', { gh: fakeGh({ state: 'CLOSED' }) });
-  assert.match(none('closed once by the machine and reopened by the owner', { gh: fakeGh({ comments: [{ body: `text\n${closeMarker(801)}` }] }) }).skipped[0].why, /mở lại thì để mở/);
+  assert.match(none('closed once by the machine and reopened by the owner', { gh: fakeGh({ comments: [{ body: `text\n${closeMarker(801)}`, authorAssociation: 'OWNER' }] }) }).skipped[0].why, /mở lại thì để mở/);
   assert.match(none('GitHub unreadable', { fetch: () => { throw new Error('gh: network'); } }).skipped[0].why, /không đọc hoặc ghi được/);
   assert.match(none('duplicated criterion ids', { fetch: () => ({ body: '## Tiêu chí đạt\n- AC1 a\n- AC1 b\n', prs: [merged(900, ['AC1'], '2026-12-20T01:00:00Z')] }) }).skipped[0].why, /trùng mã/);
   assert.equal(none('switched off', { env: { LA_LANH_ITEM_CLOSE: 'off' } }).status, 'off');
@@ -81,4 +81,54 @@ test('#1416: the comment is an agent comment and the table keeps each criterion 
   const text = closingComment(7, ['AC1', 'AC2'], by);
   assert.doesNotThrow(() => assertAgentBody(text));
   assert.ok(text.includes(agentMarker));
+});
+
+test('#1416 (Codex r1 on #1417): the mark counts only from a trusted author', () => {
+  const forged = fakeGh({ comments: [{ body: `x\n${closeMarker(801)}`, authorAssociation: 'NONE' }] });
+  const r = run({ gh: forged });
+  assert.deepEqual(r.result.closed, [801], 'a stranger\'s comment does not stop the close');
+  const own = run({ gh: fakeGh({ comments: [{ body: `x\n${closeMarker(801)}`, authorAssociation: 'OWNER' }] }) });
+  assert.deepEqual(own.result.closed, [], 'the owner-account mark still means closed once');
+});
+
+test('#1416 (Codex r1 on #1417): a close that failed after the comment is retried, not read as an owner reopening', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'item-close-'));
+  const statePath = join(dir, 'item-close.json');
+  const fetch = () => ({ body: body3, prs: [merged(900, ['AC1', 'AC2'], '2026-12-20T01:00:00Z'), merged(901, ['AC3'], '2026-12-21T01:00:00Z')] });
+  const comments = [];
+  let failClose = true;
+  const gh = {
+    calls: [],
+    json() { return { comments, state: 'OPEN' }; },
+    comment(kind, n, text) { this.calls.push(['comment', n]); comments.push({ body: text, authorAssociation: 'OWNER' }); return 'url'; },
+    raw(args) { this.calls.push(['raw', args[1]]); if (failClose) throw new Error('gh: network'); return ''; },
+  };
+  const go = now => closeFinishedItems({ gh, issues: [issue(801)], now, fetch, reviewed: allReviewed, statePath, env: {} });
+  const T = 1_000_000_000_000;
+  const first = go(T);
+  assert.deepEqual(first.closed, []);
+  assert.match(first.skipped[0].why, /không đọc hoặc ghi được/);
+  failClose = false;
+  const second = go(T + closeEveryMs + 1);
+  assert.deepEqual(second.closed, [801], 'the next round closes it');
+  assert.equal(gh.calls.filter(c => c[0] === 'comment').length, 1, 'the evidence comment is not posted twice');
+  assert.deepEqual(JSON.parse(readFileSync(statePath, 'utf8')).pending, {}, 'nothing is left pending');
+  // A later reopening by the owner (mark present, nothing pending) is left open.
+  const third = go(T + 2 * closeEveryMs + 2);
+  assert.deepEqual(third.closed, []);
+  assert.match(third.skipped[0].why, /mở lại thì để mở/);
+});
+
+test('#1416 (Codex r1 on #1417): a range claim "AC1–AC3" meets all three criteria in the planner, the quota and the closer', async () => {
+  const { claimedCriteria, itemStatus } = await import('./collab-work.mjs');
+  const { claimedIds } = await import('./collab-quota.mjs');
+  const body = 'Việc: #801\nTiêu chí đạt: AC1–AC3';
+  assert.deepEqual([...claimedCriteria(body)], ['AC1', 'AC2', 'AC3']);
+  assert.deepEqual([...claimedIds(body)], ['AC1', 'AC2', 'AC3']);
+  assert.deepEqual([...claimedCriteria('Tiêu chí đạt: #714 AC1-AC2, AC5')].sort(), ['AC1', 'AC2', 'AC5']);
+  assert.deepEqual([...claimedCriteria('Tiêu chí đạt: AC5–AC2')], [], 'a backwards range names nothing');
+  const status = itemStatus(body3, [{ number: 900, body, mergedAt: '2026-12-20T01:00:00Z' }], { reviewed: allReviewed });
+  assert.deepEqual(status.missing, []);
+  const done = run({ fetch: () => ({ body: body3, prs: [{ number: 900, body, mergedAt: '2026-12-20T01:00:00Z' }] }) });
+  assert.deepEqual(done.result.closed, [801], 'the closer reads the range like the planner');
 });
