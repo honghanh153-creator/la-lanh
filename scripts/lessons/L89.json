@@ -16,5 +16,8 @@
  "caller": {
   "file": "scripts/collab-ops-wrapper.mjs",
   "contains": "task === recordingTask"
+ },
+ "closedBy": {
+  "pr": 1511
  }
 }
