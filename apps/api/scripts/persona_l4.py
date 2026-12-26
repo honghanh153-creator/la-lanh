@@ -39,6 +39,8 @@ QA = ROOT / "qa" / "personas"
 POOL = QA / "personas-1000.json"
 SETS_PATH = QA / "stability" / "l4-sets-2026-12-20.json"
 THRESHOLDS_VERSION = "l4-thresholds-2026-12-20-v1"
+# qa/personas/thresholds-s3-2026-12-26.md: the quiet-day arms are judged under these.
+QUIET_THRESHOLDS_VERSION = "s3-thresholds-2026-12-26-v1"
 R_SEED = "l4-r:2026-12-20"
 H_SEED = "l4-h:2026-12-20"
 R_SIZE = 200
@@ -543,7 +545,7 @@ def cmd_scores(
         json.dumps(
             {
                 "rubric": ps.RUBRIC_VERSION,
-                "thresholds": THRESHOLDS_VERSION,
+                "thresholds": QUIET_THRESHOLDS_VERSION if box else THRESHOLDS_VERSION,
                 "git_head": meta.get("git_head"),
                 "set": set_name,
                 **({"box": box, "days": days} if box or days != "weekly" else {}),
@@ -834,6 +836,7 @@ def quiet_result(
     share = out["all"]["task_share"]["folded"]
     drop = out["all"]["delta"]["understood"]["mean"]
     return {
+        "thresholds": QUIET_THRESHOLDS_VERSION,
         "people": len(everyone),
         "groups": out,
         "complaints_met": share <= QUIET_MAX_SHARE,
