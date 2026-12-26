@@ -203,7 +203,9 @@ class ExperimentChooseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     revision_id: UUID
-    background_lens: BackgroundLens
+    # Not sent by the app any more (US-30 AC-LC-07): the revision's own plan says the angle. An
+    # older app may still send it, and then it has to match.
+    background_lens: BackgroundLens | None = None
     action_key: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
     consent_version: str = Field(min_length=1, max_length=64)
     expected_experiment_id: UUID | None = None
@@ -211,8 +213,8 @@ class ExperimentChooseRequest(BaseModel):
 
     @field_validator("background_lens")
     @classmethod
-    def _no_money(cls, value: BackgroundLens) -> BackgroundLens:
-        return _reject_money_lens(value)  # type: ignore[return-value]
+    def _no_money(cls, value: BackgroundLens | None) -> BackgroundLens | None:
+        return _reject_money_lens(value)
 
 
 class ExperimentMutationRequest(BaseModel):
@@ -813,7 +815,9 @@ async def record_resonance(
             daily_note_id=daily_note_id,
             revision_id=body.revision_id,
             choice=body.choice,
-            background_lens=body.background_lens,
+            # US-30 AC-LC-07: the angle is not kept with feedback. An older app may still
+            # send it; it is validated above and then dropped.
+            background_lens=None,
             consent_version=body.consent_version,
         )
     except (BirthDomainError, GuestDomainError, ResonanceDomainError) as error:

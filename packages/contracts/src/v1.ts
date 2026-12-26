@@ -2398,7 +2398,7 @@ export interface components {
         ExperimentChooseRequest: {
             /** Action Key */
             action_key: string;
-            background_lens: components["schemas"]["BackgroundLens"];
+            background_lens?: components["schemas"]["BackgroundLens"] | null;
             /** Consent Version */
             consent_version: string;
             /** Expected Experiment Id */
