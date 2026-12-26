@@ -34,6 +34,8 @@ import { isMondayInVietnam, monthReminderOn } from "../month/monthReminder";
 import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, quietKind, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { currentSessionEpoch, sessionGeneration } from "../../shared/session/sessionIdentity";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
 import { chartDataRevision } from "../../shared/storage/clearChartDerivedData";
 import {
@@ -55,6 +57,7 @@ import {
   readCachedDailyNote,
   writeCachedDailyNote,
 } from "../../shared/storage/noteCache";
+import { letGoOfHeldSituation } from "../../shared/storage/situationMemory";
 import "../../shared/styles/signal-note.css";
 import { useOnboardingMotion } from "../../shared/ui/onboardingMotion";
 import { AppNav } from "../../shared/ui/AppNav";
@@ -249,6 +252,18 @@ export function HomePage() {
   const [, refreshUnlock] = useState(0);
   const [recapDismissed, setRecapDismissed] = useState(false);
   const [lineDismissed, setLineDismissed] = useState(false);
+  useQuickHideClearer(() => {
+    dailyAngleHandoff.clear();
+    setContextualNote(undefined);
+    setContextChoice({ value: "auto", revision: chartDataRevision(queryClient), noteIdentity: null });
+    setContextSheetOpen(false);
+    setMoneyNote(undefined);
+    letGoOfHeldSituation();
+    setSituation(null);
+    setMoodSheetOpen(false);
+    setMessage(null);
+    setResonance(null);
+  });
   // W1 (#626): the card's own line, to remember once the bubble shows it. With a mood picked Lá
   // answers the mood instead, so that card's line was not said.
   const shownLaLineOwner = activeReading ? laLineOwners.current.get(activeReading.revision_id) : undefined;
@@ -844,13 +859,16 @@ function formatNoteDate(value: string): string {
 
 function HomeHeader({ motionControl }: { motionControl?: ReactNode }) {
   return (
-    <header className="home-header">
-      <BrandMark />
-      <div className="home-header__actions">
-        {motionControl}
-        <Link aria-label="Trang cá nhân" className="profile-orb" to="/profile"><User aria-hidden="true" size={22} /></Link>
-      </div>
-    </header>
+    <>
+      <header className="home-header">
+        <BrandMark />
+        <div className="home-header__actions">
+          {motionControl}
+          <Link aria-label="Trang cá nhân" className="profile-orb" to="/profile"><User aria-hidden="true" size={22} /></Link>
+        </div>
+      </header>
+      <QuickHideButton />
+    </>
   );
 }
 

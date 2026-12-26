@@ -19,7 +19,7 @@ vi.mock("./reopenHome", () => ({ reopenHome: reopen }));
 const CANARY = "canary-7f3a9c";
 const cleared = vi.fn();
 
-/** A stand-in private screen: no real screen is wired yet. */
+/** A stand-in private screen; the real ones are in privateScreensHide.test.tsx. */
 function StandInScreen() {
   const [typed, setTyped] = useState("");
   useQuickHideClearer(() => {
@@ -50,7 +50,7 @@ function open(start = "/truoc") {
     ],
     { initialEntries: [start] },
   );
-  render(<RouterProvider router={router} />);
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
   return router;
 }
 
@@ -86,10 +86,20 @@ describe("Che nhanh on a stand-in screen (flag forced on)", () => {
 
   it("one press clears once and shows the neutral page within 300 ms, with no dialog (AC-CN03)", async () => {
     await typeCanary();
-    const before = performance.now();
-    await userEvent.click(hideButton());
+    // Timed from the press to the neutral heading entering the page. Finding elements by role is
+    // left out: that is the test tool's own cost, and it alone passes 300 ms on a busy machine.
+    const button = hideButton();
+    const shown = new Promise<number>((resolve) => {
+      new MutationObserver((_, observer) => {
+        if (document.querySelector("h1")?.textContent !== "Đã che màn hình.") return;
+        observer.disconnect();
+        resolve(performance.now());
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    const pressed = performance.now();
+    act(() => button.click());
+    expect((await shown) - pressed).toBeLessThan(300);
     await heading();
-    expect(performance.now() - before).toBeLessThan(300);
     expect(cleared).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();

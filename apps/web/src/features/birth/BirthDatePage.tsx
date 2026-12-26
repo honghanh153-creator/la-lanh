@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { acceptBasicBirthConsent, addBirthSupplement, ApiProblem, createBirthProfile, getBirthProfile, getDailyNote, getSession, updateOnboardingStatus } from "../../shared/api/client";
+import { useQuickHideClearer, useStillShown } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { clearChartDerivedData } from "../../shared/storage/clearChartDerivedData";
 import { SignalStationFrame } from "../../shared/ui/SignalStationFrame";
 import { RADAR_PENDING_REQUEST_KEY } from "../radar/radarOptions";
@@ -34,6 +36,17 @@ function BirthDateOnboarding() {
   const [error, setError] = useState<string | null>(null);
   // Date validation errors sit under the date fields; submit errors stay above the primary action.
   const [errorAtField, setErrorAtField] = useState(false);
+  const stillShown = useStillShown();
+  useQuickHideClearer(() => {
+    setDay("");
+    setMonth("");
+    setYear("");
+    setDetails({ ...emptyBirthDetails });
+    setProfileCreated(false);
+    setSupplementSaved(false);
+    setError(null);
+    setErrorAtField(false);
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,8 +95,11 @@ function BirthDateOnboarding() {
         await acceptBasicBirthConsent();
         const profile = await createBirthProfile(birthDate);
         await clearChartDerivedData(queryClient);
-        queryClient.setQueryData(["birth-profile"], profile);
-        setProfileCreated(true);
+        // After Che nhanh, the save the user asked for still finishes, but nothing comes back.
+        if (stillShown()) {
+          queryClient.setQueryData(["birth-profile"], profile);
+          setProfileCreated(true);
+        }
       }
       if (hasBirthDetails(details) && !supplementSaved) {
         stage = "supplement";
@@ -93,19 +109,22 @@ function BirthDateOnboarding() {
           approx_window: details.mode === "approx_window" ? details.window : null,
           place_id: details.place?.place_id ?? null,
         });
-        setSupplementSaved(true);
+        if (stillShown()) setSupplementSaved(true);
         await clearChartDerivedData(queryClient);
       }
+      if (!stillShown()) return;
       stage = "note";
       // The supplementary calculation may have replaced the date-only snapshot.
       if (hasBirthDetails(details)) {
         await queryClient.fetchQuery({ queryKey: ["birth-profile"], queryFn: ({ signal }) => getBirthProfile(signal), staleTime: 0 });
+        if (!stillShown()) return;
       }
       await queryClient.fetchQuery({
         queryKey: ["daily-note"],
         queryFn: ({ signal }) => getDailyNote(signal),
         staleTime: 0,
       });
+      if (!stillShown()) return;
       const exactComplete = details.mode === "exact" && Boolean(details.place);
       const radarPending = Boolean(sessionStorage.getItem(RADAR_PENDING_REQUEST_KEY));
       const radarOwnerMode = readRadarOwnerReturn();
@@ -113,6 +132,7 @@ function BirthDateOnboarding() {
       if (exactComplete && (radarPending || radarOwner)) {
         await updateOnboardingStatus("completed");
         if (radarOwner) clearRadarOwnerReturn();
+        if (!stillShown()) return;
         void navigate(radarPending ? "/radar/continue" : radarOwnerReturnPath(radarOwnerMode ?? "private"), { replace: true });
         return;
       }
@@ -123,6 +143,7 @@ function BirthDateOnboarding() {
         { replace: true },
       );
     } catch {
+      if (!stillShown()) return;
       const hasProfile = queryClient.getQueryData(["birth-profile"]) !== undefined;
       setErrorAtField(false);
       setError(stage === "supplement"
@@ -148,7 +169,7 @@ function BirthDateOnboarding() {
   );
 
   return (
-    <SignalStationFrame act={1} actions={actions} loading={pending} titleId="birth-title">
+    <SignalStationFrame act={1} actions={actions} loading={pending} titleId="birth-title" underHeader={<QuickHideButton />}>
       <h1 id="birth-title">Bạn sinh ngày nào?</h1>
       <p className="signal-station__lead">Chỉ cần ngày sinh để bắt đầu. Biết giờ và nơi sinh thì thêm luôn, chưa biết cứ để sau.</p>
       <form autoComplete="off" className="signal-date-form" id="birth-date-form" onSubmit={(event) => void submit(event)} noValidate>

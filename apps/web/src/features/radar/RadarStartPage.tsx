@@ -18,6 +18,8 @@ import "../matching/matching.css";
 import "./radar.css";
 import { RadarEraseSheet } from "./RadarEraseSheet";
 import { useRadarEraseTarget } from "./useRadarEraseTarget";
+import { useQuickHideClearer, useStillShown } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { RadarFlowSteps } from "./RadarFlowSteps";
 import { RADAR_CONTEXT_OPTIONS, RADAR_VOICE_OPTIONS } from "./radarOptions";
 import { markRadarOwnerReturn } from "./radarOwnerReturn";
@@ -42,6 +44,16 @@ export function RadarStartPage() {
   const eraseTarget = useRadarEraseTarget(owner);
   const retryKey = useRadarCreateKey(owner.epoch);
   const precision = useRadarOwnerPrecision(owner);
+  const stillShown = useStillShown();
+  useQuickHideClearer(() => {
+    // A link still being fetched must not be shown or copied afterwards.
+    shareRequestSequence.current += 1;
+    setLabel("");
+    setContext("crush");
+    setVoice("straight_warm");
+    setShareUrl(null);
+    setMessage(null);
+  });
 
   useEffect(() => {
     if (!owner.epoch) return;
@@ -80,6 +92,7 @@ export function RadarStartPage() {
     },
     onSuccess: async (invite) => {
       retryKey.reset();
+      if (!stillShown()) return;
       setShareUrl(invite.share_url ? new URL(invite.share_url, window.location.origin).toString() : null);
       setLabel("");
       await queryClient.invalidateQueries({ queryKey: RADAR_HISTORY_QUERY_KEY });
@@ -123,6 +136,7 @@ export function RadarStartPage() {
   const inviteHistory = query.items;
 
   const copy = async (value: string) => {
+    if (!stillShown()) return;
     await navigator.clipboard.writeText(value);
     setMessage("Đã copy link riêng. Gửi đúng cho người bạn muốn check nhé.");
   };
@@ -146,6 +160,7 @@ export function RadarStartPage() {
 
   return <main className="app-page matching-page radar-page radar-start">
     <header className="matching-header"><button aria-label="Quay lại" className="radar-back" onClick={() => void navigate(-1)} type="button"><ArrowLeft /></button><BrandMark /><span className="matching-signal"><HeartStraight weight="fill" /> lời mời riêng</span></header>
+    <QuickHideButton />
     <RadarFlowSteps current={2} />
     <section className="matching-hero matching-hero--compact"><p className="eyebrow">Hợp gu 1:1</p><h1>Bạn muốn mời ai?</h1><p>Chỉ nhập tên gọi để bạn dễ nhớ. Đừng nhập ngày sinh thay họ—link sẽ để chính họ tự quyết định.</p></section>
 

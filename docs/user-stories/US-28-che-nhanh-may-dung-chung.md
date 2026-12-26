@@ -1,6 +1,6 @@
 # US-28 — Che nhanh cho người dùng chung máy
 
-> **Trạng thái: ĐANG LÀM, TẮT SẴN.** Mở đường cho việc "Che nhanh, máy dùng chung" của Tuần 4. Mới có sự kiện chung và hàm đăng ký xóa (AC-CN08); chưa có nút, chưa có trang trung tính, chưa có số đo, chưa bật cho ai. Nguồn: issue "Tuần 4 · Che nhanh" #1278; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4, mốc 8 của "Cả gói"; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Che nhanh", R2-5, T-4, T-13.
+> **Trạng thái: ĐANG LÀM, TẮT SẴN.** Mở đường cho việc "Che nhanh, máy dùng chung" của Tuần 4. Đã có sự kiện chung và hàm đăng ký xóa (AC-CN08), nút, trang trung tính, danh sách màn riêng, và nút đã gắn vào 9 màn: Tarot, nhập ngày sinh, sửa ngày sinh, giờ và nơi sinh, mời Hợp gu, trang người được mời, Hỏi tháng, Khám phá, Trang chủ. Chưa gắn ba lô "Gánh hôm nay" (AC-CN09, chờ #1276), chưa có số đo người giả, chữ chưa duyệt, chưa bật cho ai. Nguồn: issue "Tuần 4 · Che nhanh" #1278; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4, mốc 8 của "Cả gói"; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Che nhanh", R2-5, T-4, T-13.
 >
 > **Chữ trong tài liệu này là chữ giữ chỗ, đang chờ duyệt.** Chữ về quyền riêng tư (nhãn `owner-release-check`) chặn phát hành chứ không chặn merge (R2 loại 3).
 >
@@ -84,6 +84,10 @@ flowchart TD
 
 Che nhanh không xóa lịch sử trình duyệt, không ngăn phần mềm theo dõi, và không phải giải pháp an toàn đầy đủ. Nguồn ngoài đã đọc: trang "Exit this page" của GOV.UK Design System nói rõ nút của họ chỉ che màn hình ngay, không xóa lịch sử và không xóa dữ liệu form nếu dịch vụ không tự làm. Lá Lành làm thêm một bước (xóa state trong lúc mở) và vẫn nêu giới hạn tương tự. Câu giải thích cho người dùng thuộc nhóm quyền riêng tư: dán nhãn `owner-release-check`.
 
+**Dữ liệu đã lưu vẫn còn khi mở lại app.** Che nhanh không ghi và không xóa bộ nhớ máy (AC-CN06, AC-CN12), nên ai mở lại Trang chủ trên cùng máy vẫn thấy: mood đã chọn (kể cả mood chờ gửi khi mất mạng), Note đã lưu, và lựa chọn "Mình đang…" đã nhớ trên máy (US-21, owner chốt 18.11.2026). Lựa chọn chỉ còn giữ trong tab, chưa lưu được, thì bị xóa. Hai cờ (Che nhanh và "Mình đang…") hiện đều tắt; trước khi bật cả hai cần quyết xem Che nhanh có nên quên luôn "Mình đang…" hay không.
+
+Một lần lưu đã bấm gửi trước khi che (ví dụ ngày sinh) vẫn chạy xong ở máy chủ; kết quả không hiện lại và không vào bộ nhớ tạm.
+
 ## Quyền riêng tư và an toàn
 
 Bảng dữ liệu: không có trường cá nhân nào thu, lưu, suy ra, gửi hay ghi nhật ký thêm. Che nhanh chỉ xóa. Mối đe dọa: người cầm máy sau khi người dùng che (đọc lịch sử, thanh tab, ảnh xem trước khi chuyển nền); xử lý trong phạm vi: không đưa chữ riêng vào URL, tiêu đề tab hay `history.state` (đã có ở các màn cũ, AC-CN05 kiểm lại). Ảnh xem trước khi chuyển nền thuộc hệ điều hành, ngoài phạm vi web; ghi vào rủi ro còn lại. Hết hạn hay lỗi giữa chừng: hàm xóa lỗi không chặn hàm khác (AC-CN08).
@@ -100,7 +104,7 @@ Bảng dữ liệu: không có trường cá nhân nào thu, lưu, suy ra, gửi
 
 ## Việc còn lại sau tài liệu này
 
-Code theo thứ tự: cờ, danh sách màn riêng và hook đăng ký; trang trung tính và nút; gắn vào Tarot và Hỏi tháng và Trang chủ; máy kiểm ô gõ; ảnh 360/390. Mỗi bước một PR nhỏ, tắt sẵn.
+Gắn ba lô "Gánh hôm nay" khi #1276 xong (AC-CN09); chấm người giả ở cuối Tuần 4; duyệt chữ và duyệt phát hành trước khi bật.
 
 ## Chuyển hóa sang issue
 

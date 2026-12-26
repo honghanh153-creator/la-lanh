@@ -10,6 +10,7 @@ import {
   chooseSituation,
   clearSituationMemory,
   forgetSituation,
+  letGoOfHeldSituation,
   readSituation,
   rememberSituation,
   subscribeSituation,
@@ -51,6 +52,22 @@ describe("#707 situation memory (device only)", () => {
     expect(stored()).not.toMatch(/Tiền|eo hẹp|bundle|headline|\d{4}-\d{2}-\d{2}/);
     expect(Object.keys(localStorage).sort()).toEqual([SITUATION_MEMORY_KEY]);
     expect(Object.keys(sessionStorage)).toEqual([SESSION_EPOCH_KEY]);
+  });
+
+  it("Che nhanh: a choice held only in this tab is let go", async () => {
+    sessionStorage.clear(); // no session: the choice cannot be remembered on the device
+    await chooseSituation("money_tight");
+    expect(readSituation()).toBe("money_tight");
+    letGoOfHeldSituation();
+    expect(readSituation()).toBeNull();
+  });
+
+  it("Che nhanh: the choice remembered on the device is neither written nor deleted (US-28 AC-CN06, AC-CN12)", async () => {
+    await chooseSituation("money_tight");
+    const before = JSON.stringify({ ...localStorage });
+    letGoOfHeldSituation();
+    expect(JSON.stringify({ ...localStorage })).toBe(before);
+    expect(readSituation()).toBe("money_tight");
   });
 
   it("flag off: nothing is written and nothing is read, whoever calls", async () => {

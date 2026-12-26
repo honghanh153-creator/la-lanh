@@ -12,6 +12,8 @@ type SignalStationFrameProps = {
   actions?: ReactNode;
   className?: string;
   loading?: boolean;
+  /** One row right under the header, e.g. Che nhanh (US-28). */
+  underHeader?: ReactNode;
 };
 
 const actLabels = {
@@ -27,6 +29,7 @@ export function SignalStationFrame({
   actions,
   className = "",
   loading = false,
+  underHeader,
 }: SignalStationFrameProps) {
   const motion = useOnboardingMotion();
   const motionLabel = motion.paused ? "Tiếp tục chuyển động" : "Tạm dừng chuyển động";
@@ -49,6 +52,7 @@ export function SignalStationFrame({
           {motion.paused ? <Play size={20} aria-hidden="true" /> : <Pause size={20} aria-hidden="true" />}
         </button>
       </header>
+      {underHeader}
 
       <div className="signal-progress" aria-label={`${actLabels[act]}, bước ${act + 1} trên 3`}>
         <span className="signal-progress__track" aria-hidden="true">

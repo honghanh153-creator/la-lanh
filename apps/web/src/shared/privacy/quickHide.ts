@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Che nhanh (US-28, #1278): one event for "clear what is on screen now".
@@ -10,7 +10,11 @@ import { useEffect, useRef } from "react";
  */
 export const QUICK_HIDE_EVENT = "la-lanh-quick-hide";
 
+/** How many times Che nhanh was pressed since the page loaded. In memory only: never sent or stored. */
+let presses = 0;
+
 export function requestQuickHide(): void {
+  presses += 1;
   window.dispatchEvent(new CustomEvent(QUICK_HIDE_EVENT));
 }
 
@@ -32,4 +36,17 @@ export function useQuickHideClearer(clear: () => void): void {
     window.addEventListener(QUICK_HIDE_EVENT, onQuickHide);
     return () => window.removeEventListener(QUICK_HIDE_EVENT, onQuickHide);
   }, []);
+}
+
+/**
+ * `stillShown()` is false once Che nhanh was pressed after this component appeared.
+ *
+ * Emptying the screen is not enough while an answer is on its way: when it lands, its handler could
+ * open another private screen, or put private words back in the query cache. Such a handler asks
+ * `stillShown()` first and stops (AC-CN05, AC-CN07). It must not be used to skip saving something
+ * the user already asked to save, or the bookkeeping of a correction in progress (AC-CN12).
+ */
+export function useStillShown(): () => boolean {
+  const [shownAt] = useState(() => presses);
+  return useCallback(() => presses === shownAt, [shownAt]);
 }

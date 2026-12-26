@@ -13,6 +13,8 @@ import {
   type PlaceResult,
   type DailyNote,
 } from "../../shared/api/client";
+import { useQuickHideClearer, useStillShown } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { writeCachedDailyNote } from "../../shared/storage/noteCache";
 import { clearChartDerivedData } from "../../shared/storage/clearChartDerivedData";
 import { NightSky } from "../../shared/ui/NightSky";
@@ -40,6 +42,21 @@ export function BirthSupplementPage() {
   const [consented, setConsented] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [awakenedNote, setAwakenedNote] = useState<DailyNote | null>(null);
+  const stillShown = useStillShown();
+  useQuickHideClearer(() => {
+    setStep("prompt");
+    setLearnMore(false);
+    setMode("exact");
+    setBirthTime("");
+    setApproxWindow("morning");
+    setPlaceQuery("");
+    setDebouncedPlaceQuery("");
+    setShowAllPlaces(false);
+    setSelectedPlace(null);
+    setConsented(false);
+    setError(null);
+    setAwakenedNote(null);
+  });
   const radarPending = Boolean(sessionStorage.getItem(RADAR_PENDING_REQUEST_KEY));
   const radarOwnerMode = readRadarOwnerReturn();
   const radarFlow = radarPending || radarOwnerMode !== null;
@@ -91,6 +108,8 @@ export function BirthSupplementPage() {
         );
       }
       await clearChartDerivedData(queryClient);
+      // Che nhanh: the save is done; nothing is read back, kept or opened.
+      if (!stillShown()) return;
       if (radarFlow && payload.profile_level === 3) {
         if (radarOwnerMode) clearRadarOwnerReturn();
         await navigate(radarPending ? "/radar/continue" : radarOwnerReturnPath(radarOwnerMode ?? "private"), { replace: true });
@@ -102,6 +121,7 @@ export function BirthSupplementPage() {
           queryFn: ({ signal }) => getDailyNote(signal),
           staleTime: 0,
         });
+        if (!stillShown()) return;
         writeCachedDailyNote(refreshed);
         setAwakenedNote(refreshed);
         const auraTransition = refreshed.reading_projection?.aura_transition;
@@ -114,6 +134,7 @@ export function BirthSupplementPage() {
           return;
         }
       } catch {
+        if (!stillShown()) return;
         if (mode === "exact") {
           await navigate("/aura-cutover", { replace: true });
           return;
@@ -165,6 +186,7 @@ export function BirthSupplementPage() {
         <span className="flow-header__step uv-topbar__title">{step === "prompt" ? "Mở thêm lớp" : "02 / 02"}</span>
         <span aria-hidden="true" className="uv-topbar__spacer" />
       </header>
+      <QuickHideButton />
       <section className="birth-intro">
         <span className="birth-intro__planet" aria-hidden="true"><MoonStars weight="duotone" /></span>
         <p className="eyebrow">Mở thêm lớp cá nhân</p>

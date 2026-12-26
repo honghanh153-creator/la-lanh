@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { ApiProblem, correctBirthDate, getBirthProfile, type BirthReveal } from "../../shared/api/client";
+import { useQuickHideClearer, useStillShown } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { currentSessionEpoch, sessionGeneration } from "../../shared/session/sessionIdentity";
 import type { PendingChartQuarantine } from "../../shared/storage/chartQuarantineGate";
 import {
@@ -99,6 +101,13 @@ export function BirthDateEdit() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ text: string; age?: boolean } | null>(null);
   const loaded = profile.data;
+  const stillShown = useStillShown();
+  useQuickHideClearer(() => {
+    setValue(EMPTY);
+    setConfirm(EMPTY);
+    setStage("edit");
+    setError(null);
+  });
 
   useEffect(() => {
     if (loaded) setValue(partsOf(loaded.birth_date));
@@ -165,7 +174,8 @@ export function BirthDateEdit() {
       // is kept even if another tab corrected again meanwhile (Codex r55). It also lifts the record.
       await withdrawCorrectedChart(queryClient);
       if (!sameSession()) return;
-      void navigate("/reveal", { replace: true, state: { corrected: true } });
+      // Che nhanh stops only what would show again; the correction above is always settled.
+      if (stillShown()) void navigate("/reveal", { replace: true, state: { corrected: true } });
     } catch (failure) {
       if (!sameSession()) return settlePendingCorrection(record);
       const message = messageFor(failure);
@@ -191,8 +201,9 @@ export function BirthDateEdit() {
         // keeping queued unsaves. The cleanup refetches the profile.
         await withdrawCorrectedChart(queryClient);
         if (!sameSession()) return;
+        if (!stillShown()) return;
         const current = await profile.refetch();
-        if (!sameSession()) return;
+        if (!sameSession() || !stillShown()) return;
         const latest = queryClient.getQueryData<BirthReveal>(["birth-profile"]) ?? current.data;
         if (latest) setValue(partsOf(latest.birth_date));
       }
@@ -252,7 +263,7 @@ export function BirthDateEdit() {
   );
 
   return (
-    <SignalStationFrame act={1} actions={actions} loading={pending} titleId="birth-edit-title">
+    <SignalStationFrame act={1} actions={actions} loading={pending} titleId="birth-edit-title" underHeader={<QuickHideButton />}>
       <h1 id="birth-edit-title">Sửa ngày sinh</h1>
       <p className="signal-station__lead">Đổi ngày sinh sẽ tạo lại Lá của bạn. Giờ và nơi sinh được xoá; bạn có thể thêm lại sau.</p>
       {profile.isPending ? <p role="status">Đang tải ngày đã lưu…</p> : null}
