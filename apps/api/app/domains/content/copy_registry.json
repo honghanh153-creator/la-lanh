@@ -22504,6 +22504,30 @@
    "category": "reading",
    "text": "Hít vào, thở ra chậm ba lần.",
    "status": "pending"
+  },
+  {
+   "id": "web.quickhide.button",
+   "category": "privacy",
+   "text": "Che nhanh",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.page.confirm",
+   "category": "privacy",
+   "text": "Đã che màn hình.",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.page.reopen",
+   "category": "privacy",
+   "text": "Mở lại",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.announce",
+   "category": "privacy",
+   "text": "Đã che",
+   "status": "pending"
   }
  ]
 }
