@@ -203,3 +203,19 @@ test('PAUSE-1 admission: paused PRs with machine turns take no host review slot;
   assert.equal(held.liveJobs, 1, 'a real live claim still counts as a live job');
   assert.equal(held.lanes.process.inProgress, 1);
 });
+
+// #1498: each lane says how many tasks it may open now, so the autopilot fills the room with sub-sessions
+// without knowing the limits itself.
+test('#1498: every lane reports its free slots, the 7-week lane first, capped by the host room', () => {
+  const idle = admittedQueue([], [], { claimed: [] });
+  assert.equal(idle.lanes.plan7w.slots, laneWip.plan7w.inProgress, 'an empty 7-week lane opens its whole WIP limit');
+  assert.equal(idle.lanes.process.slots, 0, 'the process lane opens nothing');
+  const one = pr(701, { labels: [{ name: 'ke-hoach-7-tuan' }] });
+  const work = admittedQueue([one], [{ number: 701, turn: 'claude-fix' }], { plan7wPrs: [701], claimed: ['701'] });
+  assert.equal(work.lanes.plan7w.slots, laneWip.plan7w.inProgress - 1, 'one task in progress takes one slot');
+  assert.equal(idle.lanes.plan7w.topUp, idle.lanes.plan7w.slots > 0, 'topUp and slots agree');
+  const late = admittedQueue([], [], { claimed: [], late: true });
+  assert.equal(late.lanes.plan7w.slots, 0, 'nothing opens from the last start time on');
+  const sum = Object.values(idle.lanes).reduce((n, lane) => n + lane.slots, 0);
+  assert.ok(sum <= 3, `lanes together never pass the host room (${sum})`);
+});
