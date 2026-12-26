@@ -107,6 +107,9 @@ jobs:
       - name: Money withdrawal deletes and fences the save
         working-directory: apps/api
         run: uv run --frozen pytest -q -p no:cacheprovider -rs tests/readings/test_money_lens_withdraw_postgres.py
+      - name: A withdrawal wins or waits against read, export and the saved list
+        working-directory: apps/api
+        run: uv run --frozen pytest -q -p no:cacheprovider -rs tests/readings/test_money_lens_readers_postgres.py
       # #935 AC2: money consent migration 0047 and its accept/withdraw races on the same database.
       - name: Money consent migration and races
         working-directory: apps/api
