@@ -15,7 +15,7 @@ import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees }
 import { syncStatusLabels } from './collab-labels.mjs';
 import { deletionProblem, sizeProblem, withRepeatNote } from './collab-size.mjs';
 import { withFileLock } from './collab-lock.mjs';
-import { agentStatus, antiHostBlocked, availableAgents, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
+import { agentStatus, antiHostBlocked, availableAgents, claudeReviewItems, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
 import { failFamily, retryRounds, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
@@ -415,7 +415,7 @@ export function tickLate({ time = () => vnNow(), nowMs = Date.now(), order = rea
   const w = nightWindow({ clock: () => time(), nowMs, order });
   return !w.open || (w.byOrder && w.deadlineMs - nowMs < orderStartReserveMs);
 }
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, control = null, anti = null } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, control = null, anti = null, closeItems = null } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -568,6 +568,9 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       try { pruneClaims(prs.map(p => p.number), { closed: n => ['CLOSED', 'MERGED'].includes(gh.pr(n)?.state), ...claimReads(gh, prs), log }); }
       catch (error) { log(`claim prune failed: ${clean(error.message, 200)}`); }
       const drops = dropSet(plan, prs, planPath, planDayState, write);
+      // #1416 (G1): an item whose criteria are all met by reviewed merged PRs is closed with the evidence.
+      // It reads GitHub only once an hour (collab-item-close.mjs) and never breaks a tick.
+      if (closeItems) { try { closeItems({ gh, issues: () => quotaIssues(gh), openPrs: prs, now: nowMs(), log }); } catch (error) { log(`item close failed: ${clean(error.message, 200)}`); } }
       const gone = drops.keys;
       // #978 follow-up: the issues are read before the file gate and serve the incident refresh below.
       const facts = issueFacts(gh, log);
@@ -718,7 +721,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // the PRs wait for an independent review, nobody else approves them.
       const codexWait = independentWait(agents, nowMs());
       if (codexWait) log(`codex review: ${codexWait.reason}`);
-      for (const t of codexWait ? [] : reviewSlots([...checked, ...work.filter(t => t.turn === 'codex-review')], lanePlan.lane)) {
+      // K7 (26.12, #1414): a PR Codex wrote cannot be approved by Codex. It goes to the queue for a Claude
+      // session other than its author (scripts/claude-review.mjs) and takes no Codex run, even while Codex is limited.
+      const reviewable = [...checked, ...work.filter(t => t.turn === 'codex-review')];
+      const claudeReview = claudeReviewItems(reviewable, prs, availableNow());
+      for (const t of codexWait ? [] : reviewSlots(reviewable.filter(t => !claudeReview.some(c => c.number === t.number)), lanePlan.lane)) {
         const fresh = readJson(dayPath, day);
         if (done.filter(d => d.review).length >= 2 || fresh.codexRuns >= dayCap(fresh) - auditReserve || late()) break;
         // #949 r1 (C1): per-PR dispatch. The PR's implementer (body line and branch prefix) decides
@@ -839,6 +846,8 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
         at: new Date().toISOString(), plan: plan.state, area, items: marked.filter(t => mayTouch(t.number, autopilotSession).ok),
+        // K7 (#1414): Codex-written PRs waiting for an independent Claude review.
+        claudeReview,
         takeover: marked.filter(t => t.takeover && mayTouch(t.number, autopilotSession).ok).map(t => t.number),
         // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
         // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
