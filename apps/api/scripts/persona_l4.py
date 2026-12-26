@@ -866,6 +866,49 @@ def quiet_result(
     }
 
 
+def stability_result(first: Mapping[str, Any], again: Mapping[str, Any]) -> dict[str, Any]:
+    """#689 AC1: two judgings of the same people, days and app build, compared mark by mark."""
+
+    one_rubric(first, again)
+    same = ("git_head", "set", "box", "days")
+    if [first.get(k) for k in same] != [again.get(k) for k in same]:
+        raise ValueError("Hai lượt chấm phải cùng lần chạy, cùng nhóm, cùng hộp và bộ ngày.")
+    for arm in (first, again):
+        if not arm["planted"]["total"] or arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
+            raise ValueError("Lượt chấm không có ca cài sẵn hoặc bắt dưới 9/10, không dùng.")
+    a, b = (
+        {pid: {**{k: r[k] for k in ps.SCORES}, **r["flags"]} for pid, r in arm["people"].items()}
+        for arm in (first, again)
+    )
+    return ps.compare(a, b, sorted(set(a) | set(b)))
+
+
+def render_stability(first: Mapping[str, Any], again: Mapping[str, Any]) -> str:
+    cmp = stability_result(first, again)
+    checks = ps.stability_checks(cmp)
+    lines = [
+        "# Chấm lại cùng 100 người giả",
+        "",
+        f"Rubric `{one_rubric(first, again)}`, nhóm {first['set']}, bản app "
+        f"`{str(first['git_head'])[:8]}`.",
+        "",
+        f"**{'ĐẠT' if all(ok for *_, ok in checks) else 'CHƯA ĐẠT'} mốc AC1 của #689.**",
+        "",
+        ps.table("Mốc", "Kết quả", ""),
+        ps.table("---", "---", "---"),
+        *(ps.table(mark, got, "ĐẠT" if ok else "CHƯA ĐẠT") for mark, got, ok in checks),
+        "",
+        *ps.render_pair("Từng điểm và từng cờ", cmp, ("lượt 1", "lượt 2")),
+        "Cờ do máy dò thêm (giám khảo không gắn): "
+        + "; ".join(
+            f"{name} {arm['flags_added_by_closed_list']}"
+            for name, arm in (("lượt 1", first), ("lượt 2", again))
+        )
+        + ".",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -893,6 +936,10 @@ def main() -> None:
     qu.add_argument("--open", dest="opened", required=True)
     qu.add_argument("--folded", required=True)
     qu.add_argument("--out", required=True)
+    st = sub.add_parser("stability")
+    st.add_argument("--first", required=True)
+    st.add_argument("--again", required=True)
+    st.add_argument("--out", required=True)
     an = sub.add_parser("analyse")
     an.add_argument("--s0")
     an.add_argument("--s1")
@@ -929,6 +976,13 @@ def main() -> None:
             box=args.box,
             days=args.days,
         )
+    elif args.cmd == "stability":
+        text = render_stability(
+            json.loads(Path(args.first).read_text(encoding="utf-8")),
+            json.loads(Path(args.again).read_text(encoding="utf-8")),
+        )
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(text)
     elif args.cmd == "quiet":
         result = quiet_result(
             json.loads(Path(args.opened).read_text(encoding="utf-8")),

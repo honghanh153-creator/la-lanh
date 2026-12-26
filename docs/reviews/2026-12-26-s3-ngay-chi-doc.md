@@ -54,6 +54,8 @@ Hai cờ lệch đều nằm ở lượt chính, lượt sau không gắn:
 
 Vậy một cờ lệch vì rubric chưa rõ, một cờ lệch vì giám khảo bỏ sót. Cờ riêng tư còn có câu "tả đúng một tình huống đời thường thì không gắn", dễ đọc ngược với luật trên. Theo AC3, cần nâng phiên bản rubric rồi đo lại; #689 vẫn mở.
 
+**Cập nhật cùng ngày:** thước v8 đã đo lại trên 100 người mới, đạt cả bốn mốc AC1 ([báo cáo](../../qa/personas/report-stability-v8.md)). Số của ngày chỉ đọc ở trên vẫn theo thước v7, không chấm lại.
+
 Lời chê cũng dao động: trong 100 người này lượt chính có 11 người chê, lượt sau 12, trùng 7.
 
 ## Không so điểm trước và sau 23.12
