@@ -7,7 +7,7 @@
  "status": "done",
  "test": {
   "file": "scripts/collab-report-facts.test.mjs",
-  "name": "L128: plan weeks are counted by the machine; \"Chạy nền tuần N\" belongs to week N, and today's total is stated"
+  "name": "L128: a day with nothing closed says 0 for the day; a closing time on the Vietnam day boundary counts on the Vietnam day"
  },
  "caller": {
   "file": "scripts/collab-snapshot.mjs",
