@@ -69,6 +69,7 @@ factors, but only those that hold over the whole uncertain birth interval:
 from __future__ import annotations
 
 import math
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -440,6 +441,52 @@ class DailySkySelection:
 
 NatalDomains = dict[NatalPoint, tuple[float, float]]
 
+# Bounded process-local cache of public sky samples (pure ephemeris, zero PII / user data).
+_PUBLIC_SKY_CACHE_MAX_ENTRIES = 256
+_SkyCacheKey = tuple[int, date, int, str]
+_SkySamples = dict[int, dict[BodyName, BodyPosition]]
+_public_sky_cache: OrderedDict[_SkyCacheKey, _SkySamples] = OrderedDict()
+
+
+def clear_public_sky_cache() -> None:
+    """Clear the process-local public sky ephemeris cache."""
+
+    _public_sky_cache.clear()
+
+
+def public_sky_cache_size() -> int:
+    """Return the number of cached public daily sky entries."""
+
+    return len(_public_sky_cache)
+
+
+def _public_sky_samples(
+    engine: NatalChartEngine,
+    chart: NatalChart,
+    local_date: date,
+    *,
+    sample_minutes: int,
+    start: datetime,
+    step: timedelta,
+    indices: range,
+) -> _SkySamples:
+    key: _SkyCacheKey = (id(engine), local_date, sample_minutes, chart.config_hash)
+    cached = _public_sky_cache.get(key)
+    if cached is not None:
+        _public_sky_cache.move_to_end(key)
+        return cached
+    samples: _SkySamples = {
+        index: {
+            item.body: item
+            for item in engine.transiting_positions(start + index * step, chart.config)
+        }
+        for index in indices
+    }
+    _public_sky_cache[key] = samples
+    while len(_public_sky_cache) > _PUBLIC_SKY_CACHE_MAX_ENTRIES:
+        _public_sky_cache.popitem(last=False)
+    return samples
+
 
 def contact_eligibility(
     chart: NatalChart, *, birth_timezone: str | None = None
@@ -503,11 +550,15 @@ def natal_domains(
     *,
     birth_timezone: str | None = None,
     houses: HouseFrame | None = None,
+    allow_approximate_moon: bool = True,
+    date_only_half_width_days: float | None = None,
 ) -> NatalDomains:
     """Natal points to scan, each as a ``(low, high)`` longitude domain (a point when exact).
 
     With an exact time and a ``houses`` frame the ascendant and midheaven are added as domains
-    over the frame's birth-time and place range (C2b, K-6).
+    over the frame's birth-time and place range (C2b, K-6). Callers requiring fail-closed
+    behaviour (US-21 AC08) may pass ``allow_approximate_moon=False`` and an explicit 50h
+    ``date_only_half_width_days``.
     """
 
     eligibility = contact_eligibility(chart, birth_timezone=birth_timezone)
@@ -525,12 +576,16 @@ def natal_domains(
         return points
     if eligibility is ContactEligibility.APPROXIMATE_TIME:
         domains = engine.longitude_domains(chart, half_width_days=APPROXIMATE_HALF_WIDTH_DAYS)
-        targets: tuple[BodyName, ...] = (*INTERVAL_NATAL_BODIES, BodyName.MOON)
+        targets: tuple[BodyName, ...] = (
+            (*INTERVAL_NATAL_BODIES, BodyName.MOON)
+            if allow_approximate_moon
+            else INTERVAL_NATAL_BODIES
+        )
     elif eligibility is ContactEligibility.APPROXIMATE_NIGHT:
         domains = engine.longitude_domains(chart, half_width_days=NIGHT_HALF_WIDTH_DAYS)
         targets = INTERVAL_NATAL_BODIES
     else:
-        domains = engine.longitude_domains(chart)
+        domains = engine.longitude_domains(chart, half_width_days=date_only_half_width_days)
         targets = INTERVAL_NATAL_BODIES
     return {body: domains[body] for body in targets if body in domains}
 
@@ -613,13 +668,15 @@ def scan_day(
     step = timedelta(minutes=sample_minutes)
     in_day = int((end - start) / step)
     indices = range(-1, in_day + 2)
-    sky = {
-        index: {
-            item.body: item
-            for item in engine.transiting_positions(start + index * step, chart.config)
-        }
-        for index in indices
-    }
+    sky = _public_sky_samples(
+        engine,
+        chart,
+        local_date,
+        sample_minutes=sample_minutes,
+        start=start,
+        step=step,
+        indices=indices,
+    )
     middle = sky[in_day // 2]
     half_span_days = (in_day // 2 + 1) * step / timedelta(days=1)
     raw: list[DayContact] = []
@@ -1230,26 +1287,41 @@ def select_daily_sky(
     birth_timezone: str | None = None,
     birthplace: Birthplace | None = None,
     exact_time_error_minutes: float = EXACT_TIME_ERROR_MINUTES,
+    allow_approximate_moon: bool = True,
+    allow_approximate_houses: bool = True,
+    date_only_half_width_days: float | None = None,
 ) -> DailySkySelection:
     """Select the day's sky for one natal chart and Vietnam-local date.
 
     ``birth_timezone`` is the birthplace IANA zone; it only matters for an approximate birth
     time, to recognise the stored window (see ``contact_eligibility``). ``birthplace`` is the
     chart's birthplace coordinates, held in memory only; without it no house label or angle is
-    read (C2b). ``exact_time_error_minutes`` is the error assumed for a typed time.
+    read (C2b). ``exact_time_error_minutes`` is the error assumed for a typed time. Callers
+    requiring fail-closed behaviour (US-21 AC08) may pass ``allow_approximate_moon=False``,
+    ``allow_approximate_houses=False`` and an explicit ``date_only_half_width_days``.
     """
 
     from app.domains.daily.transit_episodes import trend_episode  # imports this module
 
     eligibility = contact_eligibility(chart, birth_timezone=birth_timezone)
-    houses = daily_house_frame(
+    if not allow_approximate_houses and eligibility is not ContactEligibility.EXACT_TIME:
+        houses = None
+    else:
+        houses = daily_house_frame(
+            engine,
+            chart,
+            birthplace,
+            birth_timezone=birth_timezone,
+            exact_time_error_minutes=exact_time_error_minutes,
+        )
+    domains = natal_domains(
         engine,
         chart,
-        birthplace,
         birth_timezone=birth_timezone,
-        exact_time_error_minutes=exact_time_error_minutes,
+        houses=houses,
+        allow_approximate_moon=allow_approximate_moon,
+        date_only_half_width_days=date_only_half_width_days,
     )
-    domains = natal_domains(engine, chart, birth_timezone=birth_timezone, houses=houses)
     contacts = scan_day(
         engine,
         chart,
