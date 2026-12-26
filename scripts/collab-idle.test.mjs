@@ -67,3 +67,10 @@ test('#1418: an exempt PR frees its seat in the lane and the host counts, and th
   assert.equal(freed.lanes.plan7w.topUp, true, 'two idle PRs leave room for a sixth line');
   assert.equal(freed.lanes.plan7w.inProgress, 5);
 });
+
+test('#1418 (Codex r1 on #1419): a PR with an unknown author is never exempt, not even as idle with an old head record', () => {
+  const unknown = pr(6, { headRefName: 'feature/x', body: 'no author line' });
+  const seen = { 6: { head: A, since: T0 } };
+  assert.deepEqual(exemptPrs({ prs: [unknown], turns: [], seen, claimed: [], available: ['claude', 'codex'], nowMs: T0 + idleAfterMs }), [], 'a missing fact never opens a seat');
+  assert.deepEqual(exemptPrs({ prs: [pr(1)], turns: [], seen: { 1: { head: A, since: T0 } }, claimed: [], available: ['claude', 'codex'], nowMs: T0 + idleAfterMs }), [{ number: 1, why: 'idle' }], 'a known author with the same record is exempt');
+});

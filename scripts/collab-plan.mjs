@@ -2,6 +2,7 @@
 // nothing new after lastStartAt (hours in collab-trust.mjs; owner 14.11.2026: 06:50, 08:00, 23:35, end 23:59).
 import { join } from 'node:path';
 import { agentMarker, autoStartAt, clean, codexDailyCap, cutoffAt, hhmmOf, isTrusted, lastStartAt, makeGh, parseOwnerReply, planOpensAt, readJson, repo, stateDir, vnNow, writeJson } from './collab-trust.mjs';
+import { planCap, planFloor } from './collab-quota.mjs';
 import { isMain } from './is-main.mjs';
 
 export const planTitle = 'Kế hoạch chạy tự động hằng ngày';
@@ -11,8 +12,9 @@ export { autoStartAt, lastStartAt, planOpensAt };
 // Owner 12.11.2026: no PR quota. The plan picks 10–12 work items (3–5 until 26.12.2026), each with its source (US/AC) and
 // what the user sees; progress is items done / items picked. Claude works under WIP 1 + 1
 // (collab-buffer.mjs), so the plan is a short list, not a count to reach.
-export const planMin = 3;
-export const planMax = 5;
+// #1418 (owner 26.12.2026): the day is 10–12 items; the same numbers the picker uses (collab-quota.mjs).
+export const planMin = planFloor;
+export const planMax = planCap;
 
 // Fix C (04.11.2026): the owner approves new user-facing copy and clarity-ratchet rises together
 // with the plan. Detected from the PR's files: content sources, and the clarity baseline or

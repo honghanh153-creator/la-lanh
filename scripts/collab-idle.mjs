@@ -29,11 +29,13 @@ export function exemptPrs({ prs = [], turns = [], seen = {}, claimed = [], avail
   const turnOf = new Map(turns.map(t => [t.number, t.turn]));
   return prs.flatMap(pr => {
     if (held.has(Number(pr.number))) return [];
+    // Codex r1 on #1419: an unknown author is a missing fact; it never opens a seat, whichever kind of exemption.
+    const author = implementerOf(pr);
+    if (!author) return [];
     const s = seen?.[pr.number];
     if (s?.head && s.head === pr.headRefOid && Number.isFinite(s.since) && nowMs - s.since >= idleAfterMs) return [{ number: pr.number, why: 'idle' }];
     if (turnOf.get(pr.number) === 'codex-review') {
-      const author = implementerOf(pr);
-      if (author && reviewPlan({ author, available }).status !== 'review') return [{ number: pr.number, why: 'no-reviewer' }];
+      if (reviewPlan({ author, available }).status !== 'review') return [{ number: pr.number, why: 'no-reviewer' }];
     }
     return [];
   });

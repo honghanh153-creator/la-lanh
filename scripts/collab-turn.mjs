@@ -957,7 +957,12 @@ export function tickGap(last, nowMs = Date.now()) {
 // #1418 (G3): the PRs the ceiling does not count: idle for two hours with no live claim, or with no one who can
 // review them (collab-idle.mjs). Read-only: the tick keeps the heads' times. Any failure counts nothing as exempt.
 export function exemptNow({ prs, turns, seen = readJson(idlePath(), {}), nowMs = Date.now(), available = null }) {
-  try { return exemptPrs({ prs, turns, seen, claimed: Object.keys(claimsByPr()), available: available ?? availableAgents(readAgents(), nowMs), nowMs }); } catch { return []; }
+  try {
+    // Codex r1 on #1419: an unread claim folder is not "no claims"; with no knowledge of who holds what, no PR is exempt.
+    const read = readClaims();
+    if (!read.ok) return [];
+    return exemptPrs({ prs, turns, seen, claimed: Object.keys(read.claims), available: available ?? availableAgents(readAgents(), nowMs), nowMs });
+  } catch { return []; }
 }
 
 // #253: --status and --report count the same plan-aware turns as the tick, so a PR dropped from

@@ -1152,15 +1152,16 @@ test('retro D3: the plan says when the Mac stopped ticking', () => {
   assert.doesNotThrow(() => trust.assertAgentBody(body));
 });
 
-test('owner 12.11: the plan picks 3–5 work items with a source and what the user sees, no PR quota', () => {
+test('owner 12.11 (day size 10–12 since #1418): the plan picks work items with a source and what the user sees, no PR quota', () => {
   const body5 = n => goodBody.replace('G1 Tài liệu: plan §3', `G1 Tài liệu: US-${n} AC2`).replace(/Người dùng thấy gì:[^\n]*/, `Người dùng thấy gì: câu số ${n} dễ đọc hơn`);
-  const many = turnsFor(Array.from({ length: 8 }, (_, i) => pr({ number: 20 + i, body: body5(20 + i), createdAt: `2026-10-${10 + i}T00:00:00Z` })).concat(pr({ number: 99, isDraft: true })));
+  const many = turnsFor(Array.from({ length: 14 }, (_, i) => pr({ number: 20 + i, body: body5(20 + i), createdAt: `2026-10-${10 + i}T00:00:00Z` })).concat(pr({ number: 99, isDraft: true })));
   const committed = committedTurns(many);
-  assert.equal(committed.length, planMax, 'never more than 5 work items');
-  assert.equal(planMin, 3);
+  assert.equal(committed.length, planMax, 'never more than 12 work items');
+  assert.deepEqual([planMin, planMax], [10, 12]);
   assert.ok(!committed.some(t => t.number === 99), 'a held PR is not picked');
   const body = renderPlan({ date: '2026-11-03', hour: 8, minute: 50 }, many, { codexLeft: 12 });
-  assert.match(body, /\*\*Việc chọn hôm nay \(3–5 việc\):\*\*/);
+  assert.match(body, /\*\*Việc chọn hôm nay \(10–12 việc\):\*\*/);
+  assert.doesNotMatch(body, /3–5 việc/, 'the heading follows the day size');
   assert.match(body, /1\. #20 feat\(tarot\): plain summary\n {3}- Nguồn \/ AC: US-20 AC2\n {3}- Người dùng thấy gì: câu số 20 dễ đọc hơn/);
   assert.match(body, /Tiến độ hôm nay = việc xong \/ việc đã chọn/);
   assert.match(body, new RegExp(`Lượt Codex tự động còn hôm nay: 12/${trust.codexDailyCap}\\.`));
@@ -1169,7 +1170,7 @@ test('owner 12.11: the plan picks 3–5 work items with a source and what the us
   assert.match(few, /1\. #7 [^\n]*\n {3}- Nguồn \/ AC: plan §3\n {3}- Người dùng thấy gì: không trực tiếp \(vận hành\)/);
   const bare = renderPlan({ date: '2026-11-03', hour: 8, minute: 50 }, turnsFor([pr({ body: '' })]), { codexLeft: 12 });
   assert.match(bare, /- Nguồn \/ AC: chưa ghi\n {3}- Người dùng thấy gì: chưa ghi/);
-  assert.match(few, /Còn thiếu 2 việc so với mức 3/);
+  assert.match(few, /Còn thiếu 9 việc so với mức 10/);
   assert.match(few, /1 việc đang làm \+ 1 việc đang review/);
   assert.doesNotThrow(() => trust.assertAgentBody(body));
   assert.doesNotThrow(() => trust.assertAgentBody(few));
@@ -3910,4 +3911,29 @@ test('K7: Claude refuses what it must not approve: its own PR, a PR with a claim
   // The same policy as Codex: a blocking finding is REQUEST_CHANGES whatever the reviewer wrote.
   const blocked = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({ findings: [finding('P1', 'correctness')] }), gh: fakeGh(fresh()), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
   assert.equal(blocked.verdict, 'REQUEST_CHANGES');
+});
+
+test('#1418 (Codex r1 on #1419): an unreadable claim folder exempts no PR, and an unknown author is never exempt', () => {
+  const T = Date.parse('2026-12-26T04:00:00Z');
+  const A1 = 'a'.repeat(40);
+  const mk = (number, extra = {}) => ({ number, author: { login: 'honghanh153-creator' }, isCrossRepository: false, baseRefName: 'collab/integration', headRefName: `agent/claude/t${number}`, headRefOid: A1, isDraft: false, labels: [], body: 'Agent thực hiện: Claude', ...extra });
+  const seen = { 5: { head: A1, since: T - 3 * 3600000 }, 6: { head: A1, since: T - 3 * 3600000 } };
+  const args = { prs: [mk(5)], turns: [], seen, nowMs: T, available: ['claude', 'codex'] };
+  assert.deepEqual(claimsTurn.exemptNow(args), [{ number: 5, why: 'idle' }], 'readable folder, no claim: the idle PR is exempt');
+  // The claim folder cannot be read (here: a file stands where the folder should be, so reading it fails): no PR is exempt.
+  rmSync(claims.claimDir(), { recursive: true, force: true });
+  writeFileSync(claims.claimDir(), 'not a folder');
+  try { assert.deepEqual(claimsTurn.exemptNow(args), [], 'unknown who holds what: nobody is exempt'); }
+  finally { rmSync(claims.claimDir(), { force: true }); }
+  assert.deepEqual(claimsTurn.exemptNow({ ...args, prs: [mk(6, { headRefName: 'feature/x', body: 'no author line' })] }), [], 'unknown author: counts as before, not exempt as idle');
+});
+
+test('#1418 (Codex r1 on #1419): the plan list of ten items and an incident prints the 10–12 heading and no overload warning', () => {
+  const unit = n => ({ key: `item:${n}`, item: n, prs: [n], turns: [{ number: n, title: `việc ${n}`, area: 'feature', source: 'AC', userSees: 'x' }], title: `việc ${n}`, lines: [] });
+  const list = (items, incidents) => ({ items: Array.from({ length: items }, (_, i) => unit(100 + i)), incidents: Array.from({ length: incidents }, (_, i) => unit(900 + i)), note: 'n', want: 0, available7w: 0, short7w: 0 });
+  const ten = renderPlan({ date: '2026-12-26', hour: 8, minute: 50 }, [], { codexLeft: 12, list: list(10, 1) });
+  assert.match(ten, /10–12 việc/);
+  assert.doesNotMatch(ten, /3–5|Quá tải/, 'eleven in all fits the day of twelve');
+  const full = renderPlan({ date: '2026-12-26', hour: 8, minute: 50 }, [], { codexLeft: 12, list: list(12, 1) });
+  assert.match(full, /Quá tải: 1 sự cố cộng 12 việc vượt 12/, 'thirteen in all is over');
 });
