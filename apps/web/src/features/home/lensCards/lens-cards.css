@@ -8,13 +8,16 @@
   font-size: 1rem;
 }
 
+/* Three across; with larger text they wrap instead of breaking a word in two (AC-LC-09). The basis
+   is in rem, so it grows with the text. */
 .lens-cards__row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
 .lens-cards__card {
+  flex: 1 1 4.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -34,7 +37,7 @@
   font-weight: 700;
 }
 
-.lens-cards__card:disabled {
+.lens-cards__card[aria-disabled="true"] {
   opacity: 0.6;
 }
 

@@ -149,6 +149,81 @@ const contextReading = {
   },
 };
 
+/** The angle of the "Người" card: the canary of AC-LC-07. */
+const ANGLE = "relationships";
+
+/** Watches, from the first script of the page on, every place the angle could be left or sent. */
+async function watchForAngle(page: Page) {
+  const seen: Array<[string, string]> = [];
+  let shared = 0;
+  await page.exposeFunction("__angleSeen", (place: string, value: string) => {
+    if (place === "shared image") shared += 1;
+    seen.push([place, value]);
+  });
+  await page.addInitScript(() => {
+    const note = (place: string, value: string) => void (window as unknown as { __angleSeen: (p: string, v: string) => void }).__angleSeen(place, value);
+    // Writes are noted as they happen: a value removed again later still counts.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the storage it was taken from
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) { note("storage", `${key}=${value}`); setItem.call(this, key, value); };
+    for (const name of ["pushState", "replaceState"] as const) {
+      const original = history[name].bind(history);
+      history[name] = (state: unknown, unused: string, url?: string | URL | null) => {
+        note("address", `${String(url ?? "")} ${JSON.stringify(state ?? null)}`);
+        original(state, unused, url);
+      };
+    }
+    // The share sheet of a phone, standing in: what it would receive, name and file content.
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data: ShareData) => {
+        const files = await Promise.all((data.files ?? []).map(async (file) => `${file.name} ${await file.text()}`));
+        note("shared image", JSON.stringify({ title: data.title, text: data.text, url: data.url, files }));
+      },
+    });
+  });
+  page.on("console", (message) => seen.push(["console", message.text()]));
+  page.on("pageerror", (error) => seen.push(["error", `${error.message} ${error.stack ?? ""}`]));
+  page.on("download", (download) => seen.push(["download name", download.suggestedFilename()]));
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    seen.push(["request address", `${request.url()} ${JSON.stringify(request.headers())}`]);
+    // The one place the angle belongs: the body of the private POST of that reading.
+    if (!(request.method() === "POST" && pathname === "/v1/daily-note/context")) seen.push(["request body", request.postData() ?? ""]);
+  });
+  return {
+    shares: () => shared,
+    /** The names of the places that hold the angle. */
+    async found(): Promise<string[]> {
+      const left = await page.evaluate(async () => {
+        const out: Array<[string, string]> = [
+          ["address", location.href],
+          ["title", document.title],
+          ["storage", JSON.stringify([{ ...localStorage }, { ...sessionStorage }])],
+          ["cookie", document.cookie],
+          ["window name", window.name],
+          ["link", Array.from(document.querySelectorAll("a[href]")).map((link) => link.getAttribute("href")).join(" ")],
+        ];
+        for (const key of await caches.keys()) {
+          const cache = await caches.open(key);
+          for (const request of await cache.keys()) out.push(["cache storage", `${key} ${request.url} ${await (await cache.match(request))?.text()}`]);
+        }
+        for (const { name } of await indexedDB.databases()) {
+          const db = await new Promise<IDBDatabase>((done) => { const open = indexedDB.open(name!); open.onsuccess = () => done(open.result); });
+          for (const store of Array.from(db.objectStoreNames)) {
+            const values = await new Promise<unknown[]>((done) => { const all = db.transaction(store).objectStore(store).getAll(); all.onsuccess = () => done(all.result); });
+            out.push(["indexedDB", `${name} ${store} ${JSON.stringify(values)}`]);
+          }
+          db.close();
+        }
+        return out;
+      });
+      return Array.from(new Set([...seen, ...left].filter(([, value]) => value.includes(ANGLE)).map(([place]) => place)));
+    },
+  };
+}
+
 test("the real build shows no cards (AC-LC-02)", async ({ page }) => {
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 800 });
@@ -289,5 +364,200 @@ test.describe("with the flag on in a throwaway build", () => {
     await group.getByRole("button", { name: "Việc" }).click();
     await expect(group.getByRole("button", { name: "Việc" })).toHaveAttribute("aria-pressed", "true");
     expect(calls).toBe(2);
+  });
+
+  // AC-LC-07: the chosen angle leaves no trace outside the private POST of that reading. A watcher
+  // notes every place it could leave one; the second test leaks on purpose into each of those places
+  // and expects each to be reported, so a clean result is not a blind one.
+  test("canary: choosing a card leaks the angle nowhere but its own POST (AC-LC-07)", async ({ page }, testInfo) => {
+    await serveFlagOnBuild(page, dist);
+    const watch = await watchForAngle(page);
+    let calls = 0;
+    await page.route(`${FLAG_ON_ORIGIN}/v1/daily-note/context`, async (route) => {
+      calls += 1;
+      // The first try fails, so whatever the app says about an error is watched too.
+      if (calls === 1) await route.fulfill({ status: 503, json: { code: "READING_UNAVAILABLE", message: "x" } });
+      else await route.fulfill({ status: 200, json: contextReading });
+    });
+    await page.goto(`${FLAG_ON_ORIGIN}/home`);
+    const group = cards(page);
+    const people = group.getByRole("button", { name: "Người" });
+    await people.click();
+    await expect(page.getByText(/Chưa đổi được góc/).first()).toBeVisible();
+    await people.click();
+    await expect(people).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: /Đọc đầy đủ/ }).click();
+    await expect(page.getByText(/khoảng lặng trước câu trả lời/).first()).toBeVisible();
+    await page.goBack();
+    await people.click();
+    await expect(people).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("link", { name: "Chia sẻ note" }).click();
+    await expect(page.getByRole("img", { name: /khoảng lặng trước câu trả lời/ }).first()).toBeVisible();
+    const save = page.getByRole("button", { name: "Tải ảnh PNG" });
+    await expect(save).toBeEnabled({ timeout: 20_000 });
+    const download = page.waitForEvent("download");
+    await save.click();
+    await download;
+    await page.getByRole("button", { name: "Chia sẻ thẻ" }).last().click();
+    await expect.poll(() => watch.shares(), { message: "the share sheet got a file" }).toBeGreaterThan(0);
+    // One refused and one answered; the tap after coming back asks again only if the angle was let go.
+    expect(calls, "the reading was refused, then asked for again").toBeGreaterThanOrEqual(2);
+    expect(await watch.found(), `places holding the angle (${testInfo.project.name})`).toEqual([]);
+  });
+
+  test("canary proof: a leak made on purpose is reported in every place watched (AC-LC-07)", async ({ page }) => {
+    await serveFlagOnBuild(page, dist);
+    const watch = await watchForAngle(page);
+    await page.goto(`${FLAG_ON_ORIGIN}/home`);
+    await expect(cards(page)).toBeVisible();
+    expect(await watch.found(), "nothing before the leak").toEqual([]);
+    const download = page.waitForEvent("download");
+    await page.evaluate(async (angle) => {
+      history.replaceState(null, "", `/home?context=${angle}`);
+      document.title = angle;
+      localStorage.setItem("leak", angle);
+      sessionStorage.setItem("leak", angle);
+      document.cookie = `leak=${angle}; path=/; Secure`;
+      window.name = angle;
+      await (await caches.open("leak")).put("/leak", new Response(angle));
+      await new Promise<void>((done, fail) => {
+        const open = indexedDB.open("leak", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("leak").put(angle, "leak");
+        open.onsuccess = () => { open.result.close(); done(); };
+        open.onerror = () => fail(new Error(String(open.error)));
+      });
+      console.log(angle);
+      setTimeout(() => { throw new Error(angle); }, 0);
+      await fetch(`/leak?context=${angle}`);
+      await fetch("/leak-body", { method: "POST", body: angle });
+      document.body.insertAdjacentHTML("beforeend", `<a id="leak-link" href="/note/today?context=${angle}">x</a>`);
+      const anchor = document.createElement("a");
+      anchor.href = URL.createObjectURL(new Blob(["x"]));
+      anchor.download = `${angle}.png`;
+      document.body.append(anchor);
+      anchor.click();
+      await navigator.share({ files: [new File([`tEXt ${angle}`], "card.png", { type: "image/png" })] });
+    }, ANGLE);
+    await download;
+    await expect.poll(async () => (await watch.found()).sort()).toEqual([
+      "address", "cache storage", "console", "cookie", "download name", "error", "indexedDB", "link",
+      "request address", "request body", "shared image", "storage", "title", "window name",
+    ]);
+  });
+
+  // AC-LC-09: 320/360/390 px, text at 100% and 200%. The word of each card stays whole (a word broken
+  // in the middle counts as cut text), nothing runs off the screen and every card keeps its 44 px.
+  // The page text grows from the root size, as in situation-chip-width.spec.ts.
+  for (const width of [320, 360, 390]) {
+    for (const textSize of [100, 200]) {
+      test(`at ${width}px with text at ${textSize}% nothing is cut (AC-LC-09)`, async ({ page }, testInfo) => {
+        await serveFlagOnBuild(page, dist);
+        mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+        await page.setViewportSize({ width, height: 800 });
+        await page.route(`${FLAG_ON_ORIGIN}/v1/daily-note/context`, (route) => route.fulfill({ status: 200, json: contextReading }));
+        await page.goto(`${FLAG_ON_ORIGIN}/home`);
+        const group = cards(page);
+        await expect(group).toBeVisible();
+        if (textSize !== 100) await page.addStyleTag({ content: `html { font-size: ${textSize}% !important; }` });
+        await group.scrollIntoViewIfNeeded();
+        const layout = await page.evaluate(() => {
+          const block = document.querySelector<HTMLElement>(".lens-cards")!;
+          const measure = (el: HTMLElement) => {
+            const r = el.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return {
+              text: el.textContent ?? "", left: r.left, right: r.right, width: r.width, height: r.height,
+              cut: el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1,
+              lines: range.getClientRects().length,
+            };
+          };
+          return {
+            vw: window.innerWidth,
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            cards: Array.from(block.querySelectorAll<HTMLElement>(".lens-cards__card")).map(measure),
+            words: Array.from(block.querySelectorAll<HTMLElement>(".lens-cards__card strong")).map(measure),
+            sentences: Array.from(block.querySelectorAll<HTMLElement>("h2, p")).map(measure),
+          };
+        });
+        await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `a11y-${width}-text-${textSize}.png`), animations: "disabled", scale: "css" });
+        expect(layout.cards).toHaveLength(3);
+        for (const card of layout.cards) {
+          expect(card.width, `${card.text} wide`).toBeGreaterThanOrEqual(44);
+          expect(card.height, `${card.text} tall`).toBeGreaterThanOrEqual(44);
+        }
+        for (const item of [...layout.cards, ...layout.sentences]) {
+          expect.soft(item.cut, `"${item.text}" is cut`).toBe(false);
+          expect.soft(item.left, `"${item.text}" starts on the screen`).toBeGreaterThanOrEqual(0);
+          expect.soft(item.right, `"${item.text}" ends on the screen`).toBeLessThanOrEqual(layout.vw);
+        }
+        for (const word of layout.words) expect.soft(word.lines, `the word "${word.text}" is on one line`).toBe(1);
+        expect(layout.overflow, "no horizontal scroll").toBeLessThanOrEqual(0);
+      });
+    }
+  }
+
+  test("keyboard: cards in reading order, visible focus, aria-pressed, focus stays on the chosen card (AC-LC-09)", async ({ page, browserName }) => {
+    await serveFlagOnBuild(page, dist);
+    await page.setViewportSize({ width: 360, height: 800 });
+    // Made before the request exists: releasing early must not leave the answer hanging.
+    let release: () => void = () => {};
+    const released = new Promise<void>((done) => { release = done; });
+    await page.route(`${FLAG_ON_ORIGIN}/v1/daily-note/context`, async (route) => {
+      await released;
+      await route.fulfill({ status: 200, json: contextReading });
+    });
+    await page.goto(`${FLAG_ON_ORIGIN}/home`);
+    const group = cards(page);
+    await expect(group).toBeVisible();
+    // Safari on a Mac moves between buttons with Option+Tab.
+    const forward = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const back = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+    for (let step = 0; step < 60; step += 1) {
+      await page.keyboard.press(forward);
+      if (await page.evaluate(() => Boolean(document.activeElement?.closest(".lens-cards")))) break;
+    }
+    const rest = group.getByRole("button", { name: "Nghỉ" });
+    const people = group.getByRole("button", { name: /Người/ });
+    const work = group.getByRole("button", { name: "Việc" });
+    await expect(rest, "Tab enters the cards at the first one").toBeFocused();
+    await page.keyboard.press(forward);
+    await expect(people).toBeFocused();
+    await page.keyboard.press(forward);
+    await expect(work).toBeFocused();
+    await page.keyboard.press(back);
+    await expect(people).toBeFocused();
+    const outline = await people.evaluate((el) => { const c = getComputedStyle(el); return { style: c.outlineStyle, width: parseFloat(c.outlineWidth) }; });
+    expect(outline.style, "focus is visible").not.toBe("none");
+    expect(outline.width).toBeGreaterThanOrEqual(2);
+    for (const button of await group.getByRole("button").all()) await expect(button).toHaveAttribute("aria-pressed", "false");
+
+    await page.keyboard.press("Enter");
+    await expect(people).toContainText("Đang đổi góc…");
+    await expect(people, "focus stays on the card while it loads").toBeFocused();
+    release();
+    await expect(people).toHaveAttribute("aria-pressed", "true");
+    await expect(people, "focus stays on the chosen card").toBeFocused();
+    await page.keyboard.press(forward);
+    await expect(work, "the next Tab goes on from there").toBeFocused();
+  });
+
+  test("reduced motion: choosing a card animates nothing (AC-LC-09, US-03 AC30)", async ({ page }) => {
+    await serveFlagOnBuild(page, dist);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.route(`${FLAG_ON_ORIGIN}/v1/daily-note/context`, (route) => route.fulfill({ status: 200, json: contextReading }));
+    await page.goto(`${FLAG_ON_ORIGIN}/home`);
+    const group = cards(page);
+    await group.getByRole("button", { name: "Người" }).click();
+    await expect(group.getByRole("button", { name: "Người" })).toHaveAttribute("aria-pressed", "true");
+    const moving = await page.evaluate(() => {
+      const seconds = (value: string) => Math.max(...value.split(",").map((part) => parseFloat(part) || 0));
+      return Array.from(document.querySelectorAll(".lens-cards, .lens-cards *")).filter((el) => {
+        const c = getComputedStyle(el);
+        return (c.animationName !== "none" && seconds(c.animationDuration) > 0.01) || seconds(c.transitionDuration) > 0.01;
+      }).map((el) => el.className.toString() || el.tagName);
+    });
+    expect(moving).toEqual([]);
   });
 });
