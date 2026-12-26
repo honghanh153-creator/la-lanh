@@ -16,5 +16,8 @@
  "caller": {
   "file": "scripts/collab-agents.mjs",
   "contains": "alive = probePid"
+ },
+ "closedBy": {
+  "pr": 1509
  }
 }
