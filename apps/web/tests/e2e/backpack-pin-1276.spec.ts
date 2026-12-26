@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 import { buildBackpackOn, expectBackpackFits, ON_ORIGIN, serveBackpack, WEB_ROOT, type BuildOptions } from "./backpackBuild";
 
@@ -23,11 +23,12 @@ async function toReply(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lá đáp");
 }
 
-async function shot(page: Page, project: string, width: number, step: string) {
+async function shot(page: Page, testInfo: TestInfo, width: number, step: string) {
   await expectBackpackFits(page, `${step} at ${width}px`);
-  if (project !== "mobile-chromium") return;
+  const path = resolve(OUT_DIR, `${width}`, `${step}.png`);
   mkdirSync(resolve(OUT_DIR, `${width}`), { recursive: true });
-  await page.screenshot({ path: resolve(OUT_DIR, `${width}`, `${step}.png`), fullPage: true, animations: "disabled", scale: "css" });
+  // One project only writes the committed picture, so neither replaces the other's (#969).
+  if (testInfo.project.name === "mobile-chromium") await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" });
 }
 
 function withBuild(name: string, options: BuildOptions, body: () => void) {
@@ -60,7 +61,7 @@ withBuild("pin switch off, as shipped (AC-P01)", {}, () => {
       await toReply(page);
       await expect(page.getByRole("button", { name: PIN })).toHaveCount(0);
       await expect(page.getByText(TRUTH_PINNED)).toHaveCount(0);
-      await shot(page, testInfo.project.name, width, "1-cong-tac-tat");
+      await shot(page, testInfo, width, "1-cong-tac-tat");
     });
   }
 });
@@ -79,12 +80,12 @@ withBuild("pin switch on, with a test-only store", { pins: true, testStore: true
       await page.setViewportSize({ width, height: 800 });
       await toReply(page);
       await expect(page.getByRole("button", { name: PIN })).toHaveCount(2);
-      await shot(page, testInfo.project.name, width, "2-co-nut-ghim");
+      await shot(page, testInfo, width, "2-co-nut-ghim");
 
       await press(page, PIN);
       await expect(page.getByText(CONSENT)).toBeVisible();
       expect(await stored(page), "nothing handed to the store before yes").toBeNull();
-      await shot(page, testInfo.project.name, width, "3-cau-dong-y");
+      await shot(page, testInfo, width, "3-cau-dong-y");
       await press(page, "Thôi");
       await expect(page.getByText(CONSENT)).toHaveCount(0);
       expect(await stored(page)).toBeNull();
@@ -94,7 +95,7 @@ withBuild("pin switch on, with a test-only store", { pins: true, testStore: true
       await expect(page.getByRole("button", { name: "Bỏ ghim", exact: true })).toHaveCount(1);
       await expect(page.getByText(TRUTH_PINNED)).toBeVisible();
       expect(await stored(page), "the item code only").toEqual(["coursework"]);
-      await shot(page, testInfo.project.name, width, "4-da-ghim");
+      await shot(page, testInfo, width, "4-da-ghim");
 
       await press(page, "Bỏ ghim");
       await expect(page.getByRole("button", { name: PIN })).toHaveCount(2);
