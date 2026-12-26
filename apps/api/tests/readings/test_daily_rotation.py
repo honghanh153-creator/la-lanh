@@ -301,8 +301,12 @@ def test_top_k_rotates_by_day_and_never_serves_a_third_day_in_a_row() -> None:
     a, b, c = (issue.key for issue in DAILY_ISSUES[:3])
     pool = [_situation(a, (1, 0, 0)), _situation(b, (1, 0, 0)), _situation(c, (1, 0, 0))]
     base = _date_only_plan(_variety(OWNER_A, START))
-    nominal_day = next(d for d in range(3) if top_k_slot(day_index(START) + d, 3) == 0)
-    on_a = START + timedelta(days=nominal_day)
+    # PR 1.1: per-reader seeded order + phase; find the day this reader's cycle lands on ``a``.
+    days = [START + timedelta(days=d) for d in range(3)]
+    order = [_pick(base.model_copy(update={"daily_variety": _variety(OWNER_A, day)}), pool).issue_key for day in days]  # type: ignore[union-attr]
+    assert set(order) == {a, b, c}
+    on_a = days[order.index(a)]
+    after_a = order[(order.index(a) + 1) % 3]
 
     def plan_for(day: date, recent: tuple[str, ...]) -> ReadingPlan:
         return base.model_copy(update={"daily_variety": _variety(OWNER_A, day, recent)})
@@ -310,7 +314,7 @@ def test_top_k_rotates_by_day_and_never_serves_a_third_day_in_a_row() -> None:
     assert _pick(plan_for(on_a, ()), pool).issue_key == a  # type: ignore[union-attr]
     assert _pick(plan_for(on_a, (a,)), pool).issue_key == a  # type: ignore[union-attr]
     assert _pick(plan_for(on_a, (b, a)), pool).issue_key == a  # type: ignore[union-attr]
-    assert _pick(plan_for(on_a, (a, a)), pool).issue_key == b  # type: ignore[union-attr]
+    assert _pick(plan_for(on_a, (a, a)), pool).issue_key == after_a  # type: ignore[union-attr]
     # A pool of one stays put: the axes still rotate (tested below).
     assert _pick(plan_for(on_a, (a, a)), pool[:1]).issue_key == a  # type: ignore[union-attr]
 
@@ -727,7 +731,7 @@ class _FlakyTransitEngine(NatalChartEngine):
 
 # A day on which this synthetic chart's situation is driven by a transit, so the
 # natal-only fallback and the transit plan differ.
-TRANSIT_DAY = date(2026, 10, 22)
+TRANSIT_DAY = date(2026, 10, 31)
 
 
 def _transit_refs(plan: ReadingPlan) -> set[str]:
