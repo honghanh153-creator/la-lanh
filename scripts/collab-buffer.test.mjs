@@ -54,7 +54,7 @@ test('bufferStatus is the one call collab-turn makes for the tick, --status and 
   // Owner 16.11: one process task in progress fills the process lane only; the 7-week lane may start.
   assert.deepEqual([out.queue.topUp, out.queue.topUpCount, out.queue.topUpLanes, out.queue.inProgress, out.queue.buffer], [true, 2, ['plan7w', 'daily'], 1, 1]);
   assert.equal(out.day.lastActionable, 0);
-  assert.match(out.lines[0], /^Làn kế hoạch 7 tuần: đang làm 0\/1, chờ review 0\/1; có thể mở 1 việc mới\.$/);
+  assert.match(out.lines[0], /^Làn kế hoạch 7 tuần: đang làm 0\/6, chờ review 0\/6; có thể mở 1 việc mới\.$/);
   assert.match(out.lines[1], /^Làn Daily \(thử 18–19\.11\): đang làm 0\/1, chờ review 0\/1; có thể mở 1 việc mới\.$/);
   assert.match(out.lines[2], /^Làn quy trình: đang làm 1\/1, chờ review 0\/1; chưa mở việc mới\.$/);
   const turn = readFileSync(new URL('./collab-turn.mjs', import.meta.url), 'utf8');
@@ -82,9 +82,9 @@ test('drain: with 15 open PRs no lane tops up, whatever room it has; below 15 th
 });
 
 // Owner 16.11.2026 (5-fix package item 5): the lanes run in parallel, each with its own limit.
-// Owner 10.12.2026: the 7-week lane runs three lines (3 + 3); the process lane opens no new task.
-test('lanes: 7-week 3 + 3, Daily 1 + 1, process paused; each tops up on its own, 7-week first', () => {
-  assert.deepEqual(laneWip, { plan7w: { inProgress: 3, inReview: 3 }, daily: { inProgress: 1, inReview: 1 }, process: { inProgress: 0, inReview: 1 } });
+// Owner 10.12.2026: the 7-week lane ran three lines (3 + 3); owner 26.12.2026 (#1418): six (6 + 6). The process lane opens no new task.
+test('lanes: 7-week 6 + 6, Daily 1 + 1, process paused; each tops up on its own, 7-week first', () => {
+  assert.deepEqual(laneWip, { plan7w: { inProgress: 6, inReview: 6 }, daily: { inProgress: 1, inReview: 1 }, process: { inProgress: 0, inReview: 1 } });
   const plan = [{ name: 'ke-hoach-7-tuan' }];
   const prs = [pr(11, { labels: plan }), pr(12), pr(13), pr(14)];
   const turns = [{ number: 11, turn: 'claude-fix' }, { number: 12, turn: 'claude-fix' }, { number: 13, turn: 'codex-review' }, { number: 14, turn: 'claude-check' }];
@@ -100,11 +100,12 @@ test('lanes: 7-week 3 + 3, Daily 1 + 1, process paused; each tops up on its own,
   // All empty: the 7-week lane first, then Daily; the process lane stays paused.
   const both = queueTopUp(wipCount([], [], {}));
   assert.deepEqual([both.topUpCount, both.topUpLanes], [2, ['plan7w', 'daily']]);
-  // Three 7-week lines in progress fill the lane.
-  const three = queueTopUp(wipCount([pr(21, { labels: plan }), pr(22, { labels: plan }), pr(23, { labels: plan })], [], {}));
-  assert.deepEqual([three.lanes.plan7w.inProgress, three.lanes.plan7w.topUp], [3, false]);
-  const two = queueTopUp(wipCount([pr(21, { labels: plan }), pr(22, { labels: plan })], [], {}));
-  assert.equal(two.lanes.plan7w.topUp, true, 'two lines in progress: the third may start');
+  // Six 7-week lines in progress fill the lane (#1418); five leave room for the sixth.
+  const sixPrs = n => Array.from({ length: n }, (_, i) => pr(21 + i, { labels: plan }));
+  const six = queueTopUp(wipCount(sixPrs(6), [], {}));
+  assert.deepEqual([six.lanes.plan7w.inProgress, six.lanes.plan7w.topUp], [6, false]);
+  const five = queueTopUp(wipCount(sixPrs(5), [], {}));
+  assert.equal(five.lanes.plan7w.topUp, true, 'five lines in progress: the sixth may start');
   // A busy process lane never blocks the 7-week lane.
   const busy = queueTopUp(wipCount([pr(12), pr(13)], turns));
   assert.deepEqual(busy.topUpLanes, ['plan7w', 'daily']);
@@ -131,9 +132,13 @@ test('bufferStatus shows the admitted lanes and why the host opens nothing', () 
   assert.deepEqual([late.queue.topUp, late.queue.topUpCount, late.queue.topUpLanes], [false, 0, []]);
   assert.ok(late.lines.slice(0, 3).every(l => /chưa mở việc mới\.$/.test(l)), 'no lane opens after lastStartAt');
   assert.ok(late.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*đã qua giờ mở việc mới/.test(l)));
-  const full = bufferStatus([pr(1), pr(2), pr(3)], [1, 2, 3].map(number => ({ number, turn: 'codex-review' })), { dir, nowMs });
+  // #1418: six PRs may wait in review; three no longer fill the host.
+  const three = bufferStatus([pr(1), pr(2), pr(3)], [1, 2, 3].map(number => ({ number, turn: 'codex-review' })), { dir, nowMs });
+  assert.equal(three.queue.backpressure.length, 0, 'three waiting for review leave the host open');
+  const sixIds = [1, 2, 3, 4, 5, 6];
+  const full = bufferStatus(sixIds.map(n => pr(n)), sixIds.map(number => ({ number, turn: 'codex-review' })), { dir, nowMs });
   assert.equal(full.queue.topUp, false);
-  assert.ok(full.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*chờ review 3\/3/.test(l)));
+  assert.ok(full.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*chờ review 6\/6/.test(l)));
 });
 
 // #949 r2 (C6): host backpressure counts live jobs (a claimed PR not in machine review), not every
