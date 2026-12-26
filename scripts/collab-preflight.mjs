@@ -9,6 +9,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { bodyHash, runGroup } from './collab-heal.mjs';
 import { sizeProblem } from './collab-size.mjs';
+import { workRef } from './collab-work.mjs';
+import { wholeProblems } from './collab-whole.mjs';
 import { clean, integration, makeGh, readJson, stateDir, writeJson } from './collab-trust.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -47,6 +49,13 @@ export function bodyProblems(body) {
   return problems;
 }
 
+// #1497: one PR does a whole task (S/M), or says who does the rest (L). Unreadable issue → no problem.
+function wholeFor(pr, item) {
+  const number = workRef(pr.body);
+  if (!item || !number) return [];
+  try { return wholeProblems(pr.body, item(number)); } catch { return []; }
+}
+
 // Python files ruff and mypy can see: apps/api is the uv project; paths are passed relative to it.
 export function changedPython(files = []) {
   return [...new Set(files.map(f => f.path ?? f).filter(p => /^apps\/api\/.+\.py$/.test(p)).map(p => p.slice('apps/api/'.length)))];
@@ -83,10 +92,12 @@ export function incidentPreflightAlert(pr, result, alert) {
   return true;
 }
 
-export function runPreflight(pr, { cwd = null, spawn = groupSpawn, exists, left } = {}) {
+// `item(n)` → { body, prs } of task issue n (collab-work `ghFetch`); null or a throw means unknown and blocks nothing.
+export function runPreflight(pr, { cwd = null, spawn = groupSpawn, exists, left, item = null } = {}) {
   const problems = bodyProblems(pr.body);
   const size = sizeProblem(pr);
   if (size) problems.push(size);
+  problems.push(...wholeFor(pr, item));
   // Body problems are enough to stop: no need to start uv as well.
   if (!problems.length && cwd) problems.push(...lintProblems(changedPython(pr.files ?? []), { cwd, spawn, exists, left }));
   return problems.length ? { status: 'FAIL', reasons: problems, bodyHash: bodyHash(pr.body) } : { status: 'PASS', reasons: [] };
