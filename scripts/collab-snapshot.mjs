@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { lessonsLine, prFields } from './collab-lessons.mjs';
 import { clean, codexDailyCap, dayCap, dayStatePath, integration, makeGh, repo, stateDir, vnNow } from './collab-trust.mjs';
 import { activityDirs, lmsActivity, planWeeks, readActivity, renderLms, renderPlanWeeks } from './collab-report-facts.mjs';
+import { countDone, renderDone } from './collab-done.mjs';
 import { ghFetch, renderProgress, workProgress } from './collab-work.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -32,7 +33,7 @@ const read = (sources, name, fn) => { try { const v = fn(); sources[name] = 'ok'
 const count = v => { if (v === undefined) return 0; if (!Number.isInteger(v) || v < 0) throw new Error('trạng thái ngày hỏng'); return v; };
 export const snapshotDigest = snap => createHash('sha256').update(JSON.stringify({ ...snap, digest: undefined })).digest('hex').slice(0, 12);
 
-export function collect({ date, slot, gh, clock = () => new Date(), base, merged, openPrs, alerts, day, lessons, work, plan, lms }) {
+export function collect({ date, slot, gh, clock = () => new Date(), base, merged, openPrs, alerts, day, lessons, work, plan, lms, done }) {
   const at = clock();
   const sources = {};
   const snap = { version: 1, date, slot, takenAt: at.toISOString(), takenVn: hhmm(vnNow(at)) };
@@ -62,6 +63,8 @@ export function collect({ date, slot, gh, clock = () => new Date(), base, merged
   });
   // L128: counted by the machine so the writer copies them (optional: a caller that gives no source leaves them out).
   if (plan) snap.plan = read(sources, 'plan', () => planWeeks(plan(), { date }));
+  // #1420 (G6): the finished items of the day, counted the one way the reports and the plan use (collab-done.mjs).
+  if (done) snap.done = read(sources, 'done', () => done(at));
   if (lms) snap.lms = read(sources, 'lms', () => lmsActivity(lms().entries, at.getTime()));
   snap.sources = sources;
   snap.digest = snapshotDigest(snap);
@@ -113,6 +116,14 @@ export function realSources(gh, date, { fetch = ghFetch(gh) } = {}) {
     day: () => readDay(dayStatePath(date)),
     lessons: () => lessonsLine({ view: n => gh.json(['pr', 'view', String(n), '--repo', repo, '--json', prFields]) }),
     work: (planned, at) => workProgress({ date, planned, fetch: upTo(fetch, at) }),
+    // #1420: the PRs merged that Vietnam day with their bodies, then the review evidence of each candidate only.
+    done: at => {
+      const limit = 300;
+      const list = gh.json(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', integration, '--limit', String(limit),
+        '--search', `merged:${date}T00:00:00+07:00..${date}T23:59:59+07:00`, '--json', 'number,title,mergedAt,body,labels']);
+      if (list.length >= limit) throw new Error(`danh sách đủ ${limit} PR, có thể bị cắt`);
+      return countDone({ date, at, merged: list, evidence: n => gh.json(['pr', 'view', String(n), '--repo', repo, '--json', prFields]), itemInfo: upTo(fetch, at) });
+    },
     plan: () => {
       // A list that reached the limit may be cut: counts of closed/total per week would be short, so it is unmeasured (Codex r2 on #1366).
       const limit = 500;
@@ -145,6 +156,7 @@ export function renderSnapshot(s) {
     `- Sự cố đang mở: ${or(s.alerts, a => (a.length ? incidentLines(a).join('; ') : 'không có'), src.alerts)}.`,
     `- Lượt Codex hôm nay: ${or(s.day, d => `${d.codexRuns}/${d.cap ?? codexDailyCap}; lỗi liên tiếp: ${d.failures}`, src.day)}.`,
     `- ${s.lessons ?? `Lời hứa sửa quy trình: ${or(null, null, src.lessons)}.`}`,
+    ...('done' in s ? [`- ${s.done === null ? `Việc xong hôm nay: ${or(null, null, src.done)}.` : renderDone(s.done)}`] : []),
     ...('plan' in s ? [`- ${s.plan === null ? `Kế hoạch 7 tuần: ${or(null, null, src.plan)}.` : renderPlanWeeks(s.plan)}`] : []),
     ...('lms' in s ? [`- ${s.lms === null ? `LMS: ${src.lms === 'ok' ? 'chưa đo được (không có file nào để đọc)' : or(null, null, src.lms)}; không kết luận LMS im.` : renderLms(s.lms, Date.parse(s.takenAt))}`] : []),
     `Nguồn: bản chụp ${s.date} khung ${s.slot}, lấy lúc ${s.takenVn}${s.base ? `, integration ${String(s.base).slice(0, 7)}` : ''} · snapshot ${s.digest}`,
