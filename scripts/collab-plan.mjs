@@ -78,9 +78,9 @@ function copyLines(committed) {
 }
 
 // One unit of the day's list (collab-quota.mjs): its PRs, or the task issue Claude still has to open.
-const unitLines = (u, i) => {
+export const unitLines = (u, i) => {
   const t = u.turns?.find(x => x.turn !== 'hold') ?? u.turns?.[0];
-  const head = u.prs.length ? u.prs.map(n => `#${n}`).join(', ') : `việc #${u.item} (chưa có PR, Claude mở khi còn chỗ)`;
+  const head = u.prs.length ? u.prs.map(n => `#${n}`).join(', ') : u.followUp ? `việc #${u.item} (việc tiếp: PR #${u.followUp.pr} đã gộp phần đầu; Claude mở PR chỉ cho ${u.followUp.missing.join(', ')} khi còn chỗ)` : `việc #${u.item} (chưa có PR, Claude mở khi còn chỗ)`;
   return [
     `${i + 1}. ${head} ${clean(t?.title ?? u.title, 90)}${u.plan7w ? ' **[Kế hoạch 7 tuần]**' : ''}`,
     `   - Nguồn / AC: ${clean(t?.source ?? (u.item ? `issue #${u.item}` : 'chưa ghi'), 160)}`,

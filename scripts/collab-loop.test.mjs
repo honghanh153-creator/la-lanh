@@ -3780,3 +3780,16 @@ test('L129: fail-closed: unread claims, an unreadable claim file and a missing h
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: A, evidence: 50 }], nowMs: 100 }), { 9: { head: A, since: 5 } });
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [], nowMs: 100 }), {}, 'a PR that left claude-fix is forgotten');
 });
+
+test('#1416: the tick offers the closing step the open PRs once the plan is open, and a failing step never breaks the tick', () => {
+  const date = '2026-12-26';
+  const open = [pr({ number: 5, title: 'docs(registry): r33', comments: [check(A)] })];
+  const seen = [];
+  const logs = [];
+  const result = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line), closeItems: options => { seen.push(options.openPrs.map(p => p.number)); assert.equal(typeof options.issues, 'function'); } });
+  assert.notEqual(result.status, 'error');
+  assert.deepEqual(seen, [[5]]);
+  const broken = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line), closeItems: () => { throw new Error('gh: network'); } });
+  assert.notEqual(broken.status, 'error');
+  assert.ok(logs.some(l => /item close failed: gh: network/.test(l)));
+});

@@ -191,6 +191,8 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 
 **Base đã thử (P1-A).** Chế độ local: check chỉ chạy khi `collab/integration` đã nằm trong head (tự đồng bộ cho nhánh `agent/*`; nhánh khác sang Claude merge vào), base ghi là SHA đó. Chế độ CI: job `check` của `pr-check` ghi annotation `pr-check-tested-base` từ parent đầu của merge commit nó thật sự thử; không có annotation hoặc khác SHA hiện tại thì không đăng PASS, chờ lượt CI mới.
 
+**Việc kế hoạch còn tiêu chí, và việc đã đủ tiêu chí (#1416, owner 26.12.2026, S102).** Một việc kế hoạch thường có 3–5 tiêu chí mà mỗi PR chỉ làm 1–2. Trước đây máy ghi "cần mở việc tiếp" hay "cần đóng issue" nhưng không có bước nào làm, nên khoảng 17 việc đứng yên 5 ngày. Từ nay: (1) việc đã có PR gộp mà còn tiêu chí thiếu là **việc tiếp**: đủ điều kiện, xếp trước mọi issue chưa ai làm, và dòng plan ghi đúng các tiêu chí còn thiếu ("Claude mở PR chỉ cho AC3"); PR việc tiếp chỉ ghi các tiêu chí đó ở dòng "Tiêu chí đạt". Luật giữ UI và tính năng mới vẫn áp dụng. (2) Việc đã đủ tiêu chí được máy đóng (`collab-item-close.mjs`, mỗi giờ một lượt, tối đa 5 việc một lượt): chỉ issue có nhãn `ke-hoach-7-tuan`, không `needs-owner`, `incident` hay `safety`, không còn PR mở nêu việc đó, và đếm chặt cho thấy mọi tiêu chí do PR đã gộp vào integration có Codex APPROVE ở đúng head đã gộp nhận. Máy đăng một comment bảng "tiêu chí → PR" có dấu máy rồi đóng với lý do hoàn thành; owner mở lại thì máy không đóng lần thứ hai. Tắt bằng biến môi trường `LA_LANH_ITEM_CLOSE=off`.
+
 ### 4.3 `collab-turn.mjs` — bảng lượt
 
 | Trạng thái PR | Lượt |
