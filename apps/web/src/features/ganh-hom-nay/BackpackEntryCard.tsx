@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { copy } from "./copy";
 import { GANH_HOM_NAY_ON } from "./flag";
+import { usePins } from "./usePins";
 import "./backpack.css";
 
 export const BACKPACK_PATH = "/ganh-hom-nay";
@@ -14,10 +15,15 @@ export const BACKPACK_PATH = "/ganh-hom-nay";
  */
 export const BackpackEntryCard: FC<{ noteDate: string }> = () => {
   const [folded, setFolded] = useState(false);
+  const pins = usePins();
   if (!GANH_HOM_NAY_ON || folded) return null;
   return (
     <section className="backpack-card" aria-label={copy("web.backpack.ui.card.title")}>
       <h2>{copy("web.backpack.ui.card.title")}</h2>
+      {/* AC-P04: only the count, never a name. Nothing shows while pins are off or empty. */}
+      {pins.available && pins.pins.length > 0 ? (
+        <p>{copy(pins.pins.length === 1 ? "web.backpack.pin.home_line.one" : "web.backpack.pin.home_line.two")}</p>
+      ) : null}
       <div className="backpack__actions">
         <Link className="backpack__primary" to={BACKPACK_PATH}>
           {copy("web.backpack.ui.card.open")}
