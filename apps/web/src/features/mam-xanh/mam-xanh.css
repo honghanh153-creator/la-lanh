@@ -1,0 +1,137 @@
+.mx-yen-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #f4f7f2;
+  border: 1px solid #d5e2d0;
+  color: #1f2e24;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.mx-yen-bar[data-quiet="true"] {
+  background: #eef1f4;
+  border-color: #cbd5df;
+}
+
+.mx-yen-bar__line {
+  margin: 0;
+  flex: 1 1 180px;
+}
+
+.mx-yen-bar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #9bb697;
+  background: #ffffff;
+  color: #1f2e24;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mx-yen-bar__btn[aria-pressed="true"] {
+  background: #243b2c;
+  border-color: #243b2c;
+  color: #f4ffd2;
+}
+
+.mx-yen-bar__btn:focus-visible {
+  outline: 3px solid #7b4ce2;
+  outline-offset: 2px;
+}
+
+.mx-sticker-picker {
+  display: grid;
+  gap: 12px;
+}
+
+.mx-sticker-preview {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  background: #f6f8f5;
+  border: 1px solid #dce6d8;
+}
+
+.mx-sticker-preview__svg {
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.mx-sticker-preview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.mx-sticker-export-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #1fc94a;
+  color: #14251a;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mx-sticker-export-btn:focus-visible {
+  outline: 3px solid #7b4ce2;
+  outline-offset: 2px;
+}
+
+.mx-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+
+.mx-sticker-item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: #ffffff;
+  color: #1f2e24;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+
+.mx-sticker-item[aria-pressed="true"] {
+  border-color: #1fc94a;
+  background: #effced;
+}
+
+.mx-sticker-item:focus-visible {
+  outline: 3px solid #7b4ce2;
+  outline-offset: 2px;
+}
+
+.mx-sticker-item__svg {
+  width: 72px;
+  height: auto;
+  display: block;
+}
