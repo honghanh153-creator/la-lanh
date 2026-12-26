@@ -72,7 +72,9 @@ export function queueTopUp(count, { drain = null } = {}) {
   const room = (c, limit) => !held && roomFor(c, limit);
   const extra = drain ? { drain } : {};
   if (!count.lanes) { const topUp = room(count); return { topUp, topUpCount: topUp ? 1 : 0, inProgress, inReview, buffer: inProgress + inReview, ...extra }; }
-  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; return [lane, { ...c, topUp: room(c, laneWip[lane]) }]; }));
+  // #1498: `slots` = how many new tasks the lane may open now (its WIP limit minus what is in progress), so a reader
+  // that fills the room (the autopilot's sub-sessions) needs no limits of its own.
+  const byLane = Object.fromEntries(lanes.map(lane => { const c = count.lanes[lane] ?? { inProgress: 0, inReview: 0 }; const open = room(c, laneWip[lane]); return [lane, { ...c, topUp: open, slots: open ? laneWip[lane].inProgress - c.inProgress : 0 }]; }));
   const topUpLanes = lanes.filter(lane => byLane[lane].topUp);
   return { topUp: topUpLanes.length > 0, topUpCount: topUpLanes.length, topUpLanes, inProgress, inReview, buffer: inProgress + inReview, lanes: byLane, ...extra };
 }
@@ -118,7 +120,14 @@ export function admittedView(queue, { late = false, live = { inProgress: 0, inRe
   const gate = admit(live);
   const room = late ? 0 : gate.room;
   const topUpLanes = (queue.topUpLanes ?? []).slice(0, room);
-  const lanesNow = queue.lanes ? Object.fromEntries(Object.entries(queue.lanes).map(([k, c]) => [k, { ...c, topUp: Boolean(c.topUp) && topUpLanes.includes(k) }])) : null;
+  // The host room is shared by the lanes in order (7-week first): a lane's slots are what is left of it.
+  let hostLeft = room;
+  const lanesNow = queue.lanes ? Object.fromEntries(Object.entries(queue.lanes).map(([k, c]) => {
+    const on = Boolean(c.topUp) && topUpLanes.includes(k);
+    const slots = on ? Math.min(c.slots ?? 1, hostLeft) : 0;
+    hostLeft -= slots;
+    return [k, { ...c, topUp: on, slots }];
+  })) : null;
   const topUp = Boolean(queue.topUp) && room > 0 && (queue.lanes ? topUpLanes.length > 0 : true);
   return { ...queue, topUp, topUpCount: topUp ? Math.min(queue.topUpCount ?? 0, room) : 0, topUpLanes, lanes: lanesNow, liveJobs: live.inProgress, backpressure: late ? [...gate.reasons, 'đã qua giờ mở việc mới'] : gate.reasons };
 }
