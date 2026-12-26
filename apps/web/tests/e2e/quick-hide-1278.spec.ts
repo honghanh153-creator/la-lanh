@@ -13,7 +13,9 @@ import { build, type Plugin } from "vite";
 // nothing sent or stored. Synthetic data only.
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT_DIR = resolve(WEB_ROOT, "test-results/quick-hide");
-const FLAG_ON_ORIGIN = "http://quick-hide-on.e2e.invalid";
+// https, as in production: on plain http the browser has no navigator.locks and private screens stop at an error.
+const FLAG_ON_ORIGIN = "https://quick-hide-on.e2e.invalid";
+const ERROR_STATES = /Chưa nối lại được|không còn mở lời mời|Chưa tải được/;
 const NOTE_ID = "note-test";
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }] as const;
@@ -79,6 +81,12 @@ const ANSWERS: Record<string, unknown> = {
   "GET /v1/radar/weekly": { version: "radar-weekly-v1", items: [] },
   "GET /v1/month/status": { available: true, month: "2026-11", presets: [] },
   "GET /v1/month/saved": { items: [] },
+  "GET /v1/month/overview": { month: "2026-11", items: [
+    { area: "work", label: "Công việc", line: "Dòng giả về công việc.", try_text: "Việc thử giả." },
+    { area: "love", label: "Tình cảm", line: "Dòng giả về tình cảm.", try_text: "Việc thử giả." },
+    { area: "money", label: "Tiền", line: "Dòng giả về tiền.", try_text: "Việc thử giả." },
+    { area: "self", label: "Bản thân", line: "Dòng giả về bản thân.", try_text: "Việc thử giả." },
+  ] },
   "GET /v1/birth-profile": {
     profile_id: "profile-test", snapshot_id: "snapshot-test", birth_date: "1990-01-01", calculation_kind: "date_only_sun",
     calculation: { status: "certain", sign: "capricorn", candidates: [] }, created_at: "2026-09-14T00:00:00Z",
@@ -89,12 +97,20 @@ const ANSWERS: Record<string, unknown> = {
   "GET /v1/insights/overview": { status: "locked", required_fields: ["birth_time"], reading: null, bodies: [], houses_available: false, time_precision: "unknown" },
 };
 
+/** The first birth-date screen is only for someone without a birth profile; with one, /birth goes to Mình. */
+const beforeBirthDate = { ...active, onboarding_status: "birth_pending" };
+const ANSWERS_FOR: Record<string, Record<string, unknown>> = {
+  "birth-date": { "GET /v1/session": beforeBirthDate, "POST /v1/session/renew": beforeBirthDate },
+};
+
 let unmocked: string[] = [];
+let answers = ANSWERS;
 test.beforeEach(async ({ page }) => {
   unmocked = [];
+  answers = ANSWERS;
   await page.context().route("**/v1/**", async (route) => {
     const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
-    if (key in ANSWERS) return route.fulfill({ status: 200, json: ANSWERS[key] });
+    if (key in answers) return route.fulfill({ status: 200, json: answers[key] });
     unmocked.push(key);
     return route.fulfill({ status: 503, json: { code: "E2E_UNMOCKED", path: key } });
   });
@@ -157,6 +173,7 @@ test("the real build has no Che nhanh button (AC-CN16)", async ({ page }) => {
 });
 
 test.describe("with the flag on in a throwaway build", () => {
+  test.use({ serviceWorkers: "block" });
   let dist = "";
 
   // Playwright passes fixtures first; this hook uses none.
@@ -178,6 +195,7 @@ test.describe("with the flag on in a throwaway build", () => {
 
   for (const [id, path] of Object.entries(SCREENS)) {
     test(`${id}: one button, 44px, on the right, in the first screen, not covered; one press hides (AC-CN01, CN03, CN04, CN06, CN15)`, async ({ page }, testInfo) => {
+      answers = { ...ANSWERS, ...ANSWERS_FOR[id] };
       await serveFlagOnBuild(page, dist);
       const shots = resolve(OUT_DIR, testInfo.project.name);
       mkdirSync(shots, { recursive: true });
@@ -194,12 +212,15 @@ test.describe("with the flag on in a throwaway build", () => {
         const button = page.getByRole("button", { name: "Che nhanh" });
         await expect(button).toHaveCount(1);
         await page.waitForLoadState("networkidle");
+        await expect(page.getByText(ERROR_STATES), `the real screen, not an error: ${id}`).toHaveCount(0);
+        if (id === "radar-recipient") await expect(page.getByRole("heading", { name: "Tiêu đề thử." })).toBeVisible();
         await page.screenshot({ path: resolve(shots, `${id}-${width}.png`), animations: "disabled", scale: "css" });
 
         const at = `${id} at ${width}x${height}`;
         const box = await measure(page);
         expect(box.width, `44px wide: ${at}`).toBeGreaterThanOrEqual(44);
         expect(box.height, `44px high: ${at}`).toBeGreaterThanOrEqual(44);
+        expect(box.height, `not stretched by the page's layout: ${at}`).toBeLessThanOrEqual(64);
         expect(box.top, `in the first screen: ${at}`).toBeGreaterThanOrEqual(0);
         expect(box.bottom, `in the first screen, above the bottom bar: ${at}`).toBeLessThanOrEqual(Math.min(box.vh, box.navTop ?? box.vh));
         expect(box.vw - box.right, `against the right edge of the content: ${at}`).toBeLessThanOrEqual(40);
