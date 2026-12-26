@@ -1324,7 +1324,8 @@
 
 @media (max-width: 360px) {
   :root .ultraviolet-app :is(.app-page, .flow-page, .tarot-page, .matching-page, .signal-station) { padding-inline: 1rem; }
-  :root .ultraviolet-app .app-nav__item > span { white-space: nowrap; }
+  /* Text at 200%: labels wrap and stop growing at 5vw, so neighbours never overlap. At 100% each stays on one line. */
+  :root .ultraviolet-app .app-nav__item > span { margin-inline: -4px; font-size: min(0.75rem, 5vw); line-height: 1.2; text-align: center; }
   :root .ultraviolet-app .home-daily-signal__copy { padding-inline: 1.125rem; }
   :root .ultraviolet-app .home-daily-signal__glass { padding-inline: 1.125rem; }
   :root .ultraviolet-app .home-note-footer > a { font-size: 0.875rem; }
