@@ -3780,3 +3780,86 @@ test('L129: fail-closed: unread claims, an unreadable claim file and a missing h
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: A, evidence: 50 }], nowMs: 100 }), { 9: { head: A, since: 5 } });
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [], nowMs: 100 }), {}, 'a PR that left claude-fix is forgotten');
 });
+
+// K7 (owner 26.12.2026, #1414): a PR Codex wrote cannot be approved by Codex, so it waited for ever for a
+// second reviewer and held one review slot (#975). A Claude session other than its author approves it.
+const claudeReviewMod = await import('./claude-review.mjs');
+const codexBody = goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Codex');
+const codexPr = (extra = {}) => pr({ headRefName: 'agent/codex/x', body: codexBody, comments: [check(A)], ...extra });
+const reviewFile = (extra = {}) => JSON.stringify({ read: ['docs/operations/collab-auto-loop-plan.md', 'scripts/collab-agents.mjs'], ran: ['node --test scripts/collab-agents.test.mjs: đạt'], output: output({ summary: 'Đã đọc spec và diff, kiểm từng nhánh từ chối, không có lỗi chặn.', ...extra }) });
+const noClaim = () => null;
+
+test('K7: a Codex-written PR goes to the Claude queue and takes no Codex run, even while Codex is limited', () => {
+  const date = '2026-12-26';
+  const open = [codexPr({ number: 5, title: 'docs(registry): r33' }), pr({ number: 6, title: 'docs(registry): r34', comments: [check(A)] })];
+  const reviewed = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: n => { reviewed.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(reviewed, [6], 'Codex reviews the Claude PR only');
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.claudeReview.map(i => i.number), [5]);
+  assert.match(queue.claudeReview[0].reason, /K7/);
+  const view = queueViewOf(queue, 'claude');
+  assert.deepEqual(view.review.map(i => i.number), [5], 'the queue view lists it for the Claude session');
+  // Codex limited: the Claude review does not wait for Codex's reset.
+  const { markLimited, updateAgents } = agentsMod;
+  updateAgents(state => markLimited(state, 'codex', { reason: 'usage limit', nowMs: Date.now(), untilMs: Date.now() + 3600000 }));
+  const again = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: n => { again.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(again, []);
+  assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).claudeReview.map(i => i.number), [5], 'still listed while Codex is limited');
+});
+const agentsMod = await import('./collab-agents.mjs');
+const { queueView: queueViewOf } = await import('./collab-queue-view.mjs');
+const audit = await import('./collab-audit.mjs');
+
+test('K7: Claude approves only what Codex wrote; Codex still approves the rest', () => {
+  assert.equal(agentsMod.mayApprove('claude', 'codex'), true);
+  for (const author of ['claude', 'anti', null]) assert.equal(agentsMod.mayApprove('claude', author), false, `Claude does not approve ${author}`);
+  assert.equal(agentsMod.mayApprove('codex', 'codex'), false);
+  assert.equal(agentsMod.mayApprove('codex', 'claude'), true);
+  assert.deepEqual(agentsMod.claudeReviewItems([{ number: 1 }, { number: 2 }], [codexPr({ number: 1 }), pr({ number: 2 })], ['claude', 'codex']).map(i => i.number), [1]);
+  assert.deepEqual(agentsMod.claudeReviewItems([{ number: 1 }], [codexPr({ number: 1 })], ['codex', 'anti']), [], 'no Claude available: the PR waits');
+});
+
+test('K7: an independent Claude session posts a signed verdict that the merge gate counts, with the output the audit checks', () => {
+  const state = { pr: codexPr() };
+  const gh = fakeGh(state);
+  const result = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(result.status, 'posted');
+  assert.equal(result.verdict, 'APPROVE');
+  const body = gh.calls.find(c => c[0] === 'comment')[3];
+  assert.equal(trust.parseVerdict(body).sha, A);
+  assert.match(body, /Reviewer: Claude \(phiên l5-reviewer, khác tác giả Codex/);
+  assert.match(body, /Đã đọc: docs\/operations\/collab-auto-loop-plan\.md; scripts\/collab-agents\.mjs/);
+  assert.match(body, /Đã chạy: node --test/);
+  assert.match(body, new RegExp(`base=${BASE} receipt=[0-9a-f]{32} -->$`));
+  assert.equal(prTurn(state.pr).turn, 'merge', 'the sealed verdict counts at the gate');
+  // The night audit finds the output by its hash.
+  const found = audit.readOutputs().filter(o => o.pr === 7 && o.head12 === A.slice(0, 12));
+  assert.equal(found.length, 1);
+  assert.match(body, new RegExp(`Output SHA-256: \`${found[0].digest}\``));
+  assert.equal(audit.receipt({ number: 7, headRefOid: A, comments: state.pr.comments }, found).ok, true);
+});
+
+test('K7: Claude refuses what it must not approve: its own PR, a PR with a claim, no session, no evidence, a stale head', () => {
+  const fresh = (extra = {}) => ({ pr: codexPr(extra) });
+  const run = (state, over = {}) => claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: fakeGh(state), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 }, ...over });
+  assert.match(run({ pr: pr({ comments: [check(A)] }) }).reason, /chỉ duyệt PR do Codex làm/, 'a Claude-written PR is Codex\'s');
+  assert.match(run(fresh(), { claimOf: () => ({ session: 'l3-other' }) }).reason, /claim của phiên l3-other/);
+  assert.match(run(fresh(), { claimOf: () => ({ unreadable: true }) }).reason, /không đọc được claim/);
+  assert.match(run(fresh(), { session: null }).reason, /LA_LANH_SESSION/);
+  assert.equal(run({ pr: codexPr({ comments: [] }) }).status, 'refused', 'no author check yet: not a review turn');
+  const posted = fakeGh(fresh());
+  for (const bad of [JSON.stringify({ read: [], ran: ['x'], output: output() }), JSON.stringify({ read: ['x'], ran: [], output: output() }), JSON.stringify({ read: ['x'], ran: ['y'], output: output({ summary: 'ok' }) }), JSON.stringify({ read: ['x'], ran: ['y'], output: output({ sha: B, summary: 'a'.repeat(60) }) }), 'not json']) {
+    assert.throws(() => claudeReviewMod.claudeReviewOnce(7, { raw: bad, gh: posted, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }));
+  }
+  assert.equal(posted.calls.filter(c => c[0] === 'comment').length, 0, 'nothing was posted by any refusal');
+  const moving = fakeGh(fresh());
+  let reads = 0;
+  moving.pr = () => { reads += 1; return structuredClone(reads > 1 ? { ...codexPr(), headRefOid: B } : codexPr()); };
+  assert.equal(claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: moving, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }).status, 'stale');
+  assert.equal(moving.calls.filter(c => c[0] === 'comment').length, 0);
+  // The same policy as Codex: a blocking finding is REQUEST_CHANGES whatever the reviewer wrote.
+  const blocked = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({ findings: [finding('P1', 'correctness')] }), gh: fakeGh(fresh()), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(blocked.verdict, 'REQUEST_CHANGES');
+});
