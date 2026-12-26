@@ -47,10 +47,10 @@ export function receipt(pr, outputs) {
   return { ok: true };
 }
 
-// Local Codex outputs written by codex-review.mjs: logs/codex-<date>-pr<N>-<head12>-<ms>.json.
+// Local review outputs written by codex-review.mjs and claude-review.mjs: logs/(codex|claude)-<date>-pr<N>-<head12>-<ms>.json.
 export function readOutputs(dir = join(stateDir, 'logs')) {
   if (!existsSync(dir)) return [];
-  const pattern = /^codex-\d{4}-\d{2}-\d{2}-pr(\d+)-([0-9a-f]{12})-\d+\.json$/;
+  const pattern = /^(?:codex|claude)-\d{4}-\d{2}-\d{2}-pr(\d+)-([0-9a-f]{12})-\d+\.json$/;
   return readdirSync(dir).map(name => ({ name, m: pattern.exec(name) })).filter(x => x.m)
     .map(({ name, m }) => {
       const raw = readFileSync(join(dir, name));
