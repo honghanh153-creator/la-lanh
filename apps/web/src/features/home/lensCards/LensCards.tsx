@@ -41,11 +41,12 @@ export function LensCardsView({
           const angle = LENS_CARD_ANGLES[id];
           return (
             <button
+              // Locked, not `disabled`: a disabled button drops the keyboard focus (AC-LC-09).
+              aria-disabled={pending !== null || undefined}
               aria-pressed={selected === angle}
               className="lens-cards__card"
-              disabled={pending !== null}
               key={id}
-              onClick={() => onChoose(angle)}
+              onClick={() => { if (pending === null) onChoose(angle); }}
               style={{ minHeight: "3.5rem", minWidth: "2.75rem" }}
               type="button"
             >
