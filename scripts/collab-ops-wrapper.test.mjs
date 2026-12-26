@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { installWrapper, installedPath, reportConsumers, rulesHookHealth, rulesHookWatch, rulesSheetHealth, skillRuleFindings, skillRuleHealth, verifyReportPrompts, verifySkillRules, verifyWrapper, wrapperHealth } from './collab-ops-wrapper.mjs';
+import { recordingTask, installWrapper, installedPath, reportConsumers, rulesHookHealth, rulesHookWatch, rulesSheetHealth, skillRuleFindings, skillRuleHealth, verifyReportPrompts, verifySkillRules, verifyWrapper, wrapperHealth } from './collab-ops-wrapper.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Scheduled-task prompts as the owner's machine has them since 15.11 (both call their snapshot step).
@@ -394,4 +394,26 @@ test('L128: the snapshot step reads the LMS activity folders from lms-activity-d
   assert.equal(run(w, ['report']).status, 0);
   assert.equal(lmsSeen(w).at(-1), 'UNSET');
   assert.ok(lmsSeen(w).length > n);
+});
+
+test('L89: the ops-watch prompt must keep the command that records each run, or the tick says so', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'skills-l89-')));
+  mkdirSync(join(dir, recordingTask));
+  const prompt = join(dir, recordingTask, 'SKILL.md');
+  const rules = 'Rules: /x/ops/docs/operations/luat-dang-hieu-luc.md\n';
+  writeFileSync(prompt, `${rules}Run the checks, then the summary.\n`);
+  const missing = verifySkillRules({ dir });
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /thiếu lệnh ghi kết quả mỗi lần chạy/);
+  writeFileSync(prompt, `${rules}Command: f=.../collab-check-streak.mjs; node "$f" --record server-inside --ok || true\n`);
+  assert.deepEqual(verifySkillRules({ dir }), []);
+  writeFileSync(prompt, `${rules}Command: node .../collab-check-streak.mjs --status\n`);
+  assert.equal(verifySkillRules({ dir }).length, 1, 'the script name alone is not the record command');
+  // another task is not asked for it
+  mkdirSync(join(dir, 'la-lanh-autopilot'));
+  writeFileSync(join(dir, 'la-lanh-autopilot', 'SKILL.md'), rules);
+  writeFileSync(prompt, `${rules}collab-check-streak.mjs --record server-inside\n`);
+  assert.deepEqual(verifySkillRules({ dir }), []);
+  // the tick's health line carries it
+  assert.match(skillRuleHealth({ prompts: dir }).join(' ') + skillRuleHealth({ prompts: join(dir, 'nowhere') }).join(' '), /prompt|chưa kiểm/);
 });
