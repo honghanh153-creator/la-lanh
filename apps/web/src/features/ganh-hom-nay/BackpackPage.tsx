@@ -5,6 +5,7 @@ import { composeReply, WANTS, WEIGHTS, type Want, type Weight } from "./composeR
 import { copy, type CopyId } from "./copy";
 import { ItemGlyph } from "./ItemGlyph";
 import { COMMON_ITEMS, ITEM_CODES, itemIds, MAX_ITEMS, type ItemCode } from "./items";
+import { REST_PATH } from "./paths";
 import { PinControl } from "./PinControl";
 import { ReceiptSection } from "./ReceiptSection";
 import { SupportLine } from "./SupportLine";
@@ -14,8 +15,6 @@ import "./backpack.css";
 
 type Step = "items" | "weight" | "want" | "reply";
 
-/** Where "Ngồi cùng Lá" goes until the Nghỉ section from the compact home exists (L6). */
-export const REST_PATH = "/home";
 const HOME_PATH = "/home";
 
 const label = (id: CopyId) => copy(id);
@@ -64,8 +63,10 @@ export function BackpackPage() {
   }, [pins.pins]);
 
   // Move focus to the step's heading so a keyboard or screen-reader user lands on the new step.
+  // Each step starts at the top, so its title is never under the sticky support line (AC-B21, B34).
   useEffect(() => {
-    heading.current?.focus();
+    heading.current?.focus({ preventScroll: true });
+    document.documentElement.scrollTop = 0;
   }, [step]);
 
   const reply = useMemo(
