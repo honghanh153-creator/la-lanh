@@ -1,0 +1,429 @@
+.la-dam {
+  --ld-bg: var(--aubergine, #1d0829);
+  --ld-surface: #2a103b;
+  --ld-surface-alt: #35164a;
+  --ld-ink: var(--cream, #fff5df);
+  --ld-muted: var(--muted, #d2c1d8);
+  --ld-lime: var(--lime, #d8fa19);
+  --ld-dark: var(--ink, #180722);
+  --ld-lavender: var(--lavender, #c693ed);
+  --ld-coral: var(--coral, #ff705f);
+  --ld-nhe: #5fd3a4;
+  --ld-nhe-bg: #163329;
+  --ld-that: #c693ed;
+  --ld-that-bg: #2c1842;
+  --ld-hai: #ffb26b;
+  --ld-hai-bg: #3b2213;
+
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1rem;
+  color: var(--ld-ink);
+  font-family: var(--font-app, "Be Vietnam Pro", system-ui, sans-serif);
+  box-sizing: border-box;
+}
+
+.la-dam *,
+.la-dam *::before,
+.la-dam *::after {
+  box-sizing: border-box;
+}
+
+.la-dam__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.la-dam__eyebrow {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ld-lavender);
+}
+
+.la-dam__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--ld-lime);
+}
+
+.la-dam__subtitle {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ld-ink);
+}
+
+.la-dam__panel,
+.la-dam__cover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.1rem;
+  background: var(--ld-surface);
+  border: 2px solid rgb(198 147 237 / 45%);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 rgb(15 5 23 / 65%);
+}
+
+.la-dam__cover {
+  align-items: center;
+  text-align: center;
+  padding: 2rem 1.25rem;
+  background: #14061e;
+  border-color: var(--ld-lime);
+  min-height: 18rem;
+  justify-content: center;
+}
+
+.la-dam__cover-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border: 1.5px solid var(--ld-lime);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ld-lime);
+}
+
+.la-dam__cover-title {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.la-dam__o1 {
+  margin: 0;
+  padding: 0.85rem;
+  background: #180722;
+  border-left: 4px solid var(--ld-lime);
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ld-ink);
+}
+
+.la-dam__notice {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.la-dam__hint {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ld-muted);
+}
+
+.la-dam__btn-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.la-dam__btn-row > :only-child {
+  grid-column: 1 / -1;
+}
+
+.la-dam__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0.65rem 1rem;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.la-dam__btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.la-dam__btn:focus-visible {
+  outline: 3px solid var(--ld-coral);
+  outline-offset: 3px;
+}
+
+.la-dam__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.la-dam__btn--primary {
+  background: var(--ld-lime);
+  color: var(--ld-dark);
+  border-color: var(--ld-lime);
+}
+
+.la-dam__btn--neutral {
+  background: var(--ld-lime);
+  color: var(--ld-dark);
+  border-color: var(--ld-lime);
+}
+
+.la-dam__btn--ghost {
+  background: transparent;
+  color: var(--ld-ink);
+  border-color: rgb(255 245 223 / 38%);
+}
+
+.la-dam__btn--square {
+  width: 46px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.la-dam__btn--link {
+  width: 100%;
+  background: transparent;
+  color: var(--ld-muted);
+  border-color: rgb(210 193 216 / 28%);
+}
+
+.la-dam__stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  background: #180722;
+  border-radius: 10px;
+}
+
+.la-dam__stepper-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.la-dam__stepper-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.la-dam__stepper-value {
+  min-width: 1.75rem;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--ld-lime);
+}
+
+.la-dam__topics {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.la-dam__topic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.65rem 0.85rem;
+  background: var(--ld-surface-alt);
+  color: var(--ld-ink);
+  border: 2px solid rgb(255 245 223 / 24%);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.la-dam__topic:focus-visible {
+  outline: 3px solid var(--ld-coral);
+  outline-offset: 2px;
+}
+
+.la-dam__topic--off {
+  background: #180722;
+  border-color: var(--ld-coral);
+  color: var(--ld-muted);
+}
+
+.la-dam__topic:disabled {
+  cursor: default;
+  opacity: 0.92;
+}
+
+.la-dam__topic-state {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ld-lavender);
+  white-space: nowrap;
+}
+
+.la-dam__topic--off .la-dam__topic-state {
+  color: #ffb26b;
+}
+
+.la-dam__play {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.la-dam__decks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.la-dam__deck-tab {
+  min-height: 44px;
+  padding: 0.5rem 0.35rem;
+  border: 2px solid rgb(255 245 223 / 25%);
+  border-radius: 10px;
+  background: var(--ld-surface);
+  color: var(--ld-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.la-dam__deck-tab.is-active.la-dam__deck-tab--nhe {
+  background: var(--ld-nhe-bg);
+  border-color: var(--ld-nhe);
+  color: var(--ld-nhe);
+}
+
+.la-dam__deck-tab.is-active.la-dam__deck-tab--that-long {
+  background: var(--ld-that-bg);
+  border-color: var(--ld-that);
+  color: var(--ld-that);
+}
+
+.la-dam__deck-tab.is-active.la-dam__deck-tab--hai {
+  background: var(--ld-hai-bg);
+  border-color: var(--ld-hai);
+  color: var(--ld-hai);
+}
+
+.la-dam__card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-height: 14.5rem;
+  padding: 1.2rem;
+  border: 2.5px solid var(--ld-lavender);
+  border-radius: 14px;
+  box-shadow: 5px 5px 0 rgb(15 5 23 / 75%);
+}
+
+.la-dam__card--nhe {
+  background: var(--ld-nhe-bg);
+  border-color: var(--ld-nhe);
+}
+
+.la-dam__card--that-long {
+  background: var(--ld-that-bg);
+  border-color: var(--ld-that);
+}
+
+.la-dam__card--hai {
+  background: var(--ld-hai-bg);
+  border-color: var(--ld-hai);
+}
+
+.la-dam__card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.la-dam__kind-badge {
+  padding: 0.18rem 0.65rem;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+}
+
+.la-dam__card-text {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--ld-ink);
+}
+
+.la-dam__card-foot {
+  margin: 0;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgb(255 245 223 / 18%);
+  font-size: 0.84rem;
+  color: var(--ld-muted);
+}
+
+.la-dam__turn-notice {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  background: #180722;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ld-muted);
+  text-align: center;
+}
+
+.la-dam__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.la-dam__footer-actions {
+  margin-top: 0.15rem;
+}
+
+.la-dam__svg-preview {
+  width: 100%;
+  max-width: 15rem;
+  margin: 0 auto;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid rgb(216 250 25 / 50%);
+}
+
+.la-dam__svg-preview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .la-dam__btn {
+    transition: none;
+  }
+}
