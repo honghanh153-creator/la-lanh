@@ -387,6 +387,31 @@ def test_three_downstream_bodies_reject_money(
         assert "money" not in response.text
 
 
+def test_money_reading_is_not_kept_when_the_angle_is_left_out(approved: None) -> None:
+    # The app no longer sends the angle (US-30 AC-LC-07). A money reading offers no action, and
+    # asking to keep one without naming an angle is still refused.
+    client, headers = _client(
+        money_lens_enabled=True, money_hmac_keys=TEST_KEYS, keep_action_all_profiles=True
+    )
+    state: Any = client.app.state  # type: ignore[attr-defined]
+    state.money_consent = _Consent(True, sessions=state.database.sessions)
+    try:
+        note = client.get("/v1/daily-note").json()
+        money = _post(client, headers, _money("family_remittance")).json()["active"]
+        response = client.put(
+            f"/v1/daily-note/{note['id']}/experiment",
+            json={
+                "revision_id": money["revision_id"],
+                "action_key": "a" * 64,
+                "consent_version": "action-experiment-v1",
+            },
+            headers=headers,
+        )
+        assert response.status_code == 404
+    finally:
+        client.__exit__(None, None, None)
+
+
 def test_money_never_reaches_generation(monkeypatch: pytest.MonkeyPatch, approved: None) -> None:
     client, headers = _client(money_lens_enabled=True, money_hmac_keys=TEST_KEYS)
     state: Any = client.app.state  # type: ignore[attr-defined]
