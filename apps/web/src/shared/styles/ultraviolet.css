@@ -796,6 +796,12 @@
 :root .ultraviolet-app .radar-signature .radar-reading-precision { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgb(255 249 233 / 35%); color: var(--uv-cream); font-size: 0.8125rem; line-height: 1.65; }
 :root .ultraviolet-app .radar-signature .radar-reading-voice { color: var(--uv-cream); border-color: rgb(255 249 233 / 35%); }
 :root .ultraviolet-app .radar-signature__kicker { border: 0; padding: 0; color: var(--uv-lime); background: none; }
+/* First-version Radar results (radar-result-v1) kept the old dark-theme colours: dark text on a dark card (#458). */
+:root .ultraviolet-app .radar-result__hero:not(.radar-signature) > p:not(.eyebrow) { color: var(--uv-muted); }
+:root .ultraviolet-app .radar-dimensions article { border-color: var(--uv-line); color: var(--uv-text); background: var(--uv-surface); }
+:root .ultraviolet-app .radar-dimensions :is(h2, article > div > p) { color: var(--uv-text); }
+:root .ultraviolet-app .radar-dimensions :is(article > span, small, summary) { color: var(--uv-accent); }
+:root .ultraviolet-app .radar-dimensions details p { color: var(--uv-muted); }
 :root .ultraviolet-app .radar-compatibility-map { padding: 1rem 0; border: 0; color: var(--uv-text); background: transparent; box-shadow: none; }
 :root .ultraviolet-app .radar-map-grid article { padding: 0.75rem; border: 0; border-radius: 1rem; color: var(--uv-text); background: var(--uv-tint); }
 :root .ultraviolet-app :is(.radar-map-grid, .radar-section-heading) :is(strong, h2, h3) { color: var(--uv-text); }
