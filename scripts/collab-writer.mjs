@@ -15,7 +15,11 @@ import { heavySlots } from './collab-heavy-slots.mjs';
 export const writerLockPath = () => join(stateDir, 'state', 'writer.lock');
 export const opsKeep = 500;
 // Owner 10.12.2026: three 7-week lines may each wait in review (was 2); heavy jobs stay at 2.
-export const hostLimits = { inProgress: 3, inReview: 3, heavy: heavySlots };
+// Coordinator 26.12.2026 (#1418, owner order "ít nhất 10 việc mỗi ngày", which replaces the 10.12 level): six may wait in
+// review. A PR waiting for review costs the machine no memory or CPU (it crashed once from lack of memory, LL-MAY is
+// still open), so the number in progress (3) and the heavy jobs (2) do NOT change. At about ten hours a PR waits for
+// review, ten items in sixteen hours need about six PRs waiting at once; three seats were the real ceiling.
+export const hostLimits = { inProgress: 3, inReview: 6, heavy: heavySlots };
 
 // Returns { status: 'applied' | 'fenced' | 'busy', value }: one read-modify-write under the host
 // lock. `epoch`: when given, the write happens only while the coordinator lease still has that

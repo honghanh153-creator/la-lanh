@@ -11,7 +11,7 @@
  },
  "caller": {
   "file": "scripts/collab-buffer.mjs",
-  "contains": "export const countedWork = (prs = [], claimed = []) =>"
+  "contains": "export const countedWork = (prs = [], claimed = [], exempt = []) =>"
  },
  "closedBy": {
   "pr": 1066

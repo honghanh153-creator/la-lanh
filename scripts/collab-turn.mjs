@@ -10,6 +10,7 @@ import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
 import { claimReads, claimsByPr, mayTouch, pruneClaims, readClaims } from './collab-pr-claim.mjs';
 import { evidenceAt, takeoverOf, trackStalls } from './collab-fix-stall.mjs';
+import { exemptPrs, idlePath, trackHeads } from './collab-idle.mjs';
 import { plannedWork, workRef } from './collab-work.mjs';
 import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees } from './collab-preflight.mjs';
 import { syncStatusLabels } from './collab-labels.mjs';
@@ -148,13 +149,13 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
 
 // The day's list (collab-quota.mjs). A failed label read leaves the quota unknown and says so; the
 // machine then picks as before, never as if there were no 7-week items.
-export function planList({ gh, turns, prs, comments, date, issues = () => quotaIssues(gh) }) {
+export function planList({ gh, turns, prs, comments, date, issues = () => quotaIssues(gh), size = {} }) {
   try {
     // L29 keeps this exact call; BT1 step 0 adds the open-PR drain state next to the list.
-    return { ...dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date }), drain: drainState(prs) };
+    return { ...dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date, size }), drain: drainState(prs) };
   } catch (error) {
     const units = workUnits({ turns, prs, issues: [] });
-    return { source: 'machine', unknown: true, note: `Chưa xác định được chỗ cho kế hoạch 7 tuần (${clean(error.message, 120)}); máy chọn theo thứ tự cũ.`, ...pickPlan(units, { need: 0 }), drain: drainState(prs) };
+    return { source: 'machine', unknown: true, note: `Chưa xác định được chỗ cho kế hoạch 7 tuần (${clean(error.message, 120)}); máy chọn theo thứ tự cũ.`, ...pickPlan(units, { need: 0, cap: size.cap ?? planCap }), drain: drainState(prs) };
   }
 }
 // Selections are recorded by stable key (item:N or pr:N), so execution follows an item to whatever
@@ -206,7 +207,7 @@ export function droppedKeysOf(plan, turns) {
 // Replacement after `Bỏ #N` (a PR or an item number): dropped selections leave; the rest stay,
 // finished ones included; pickPlan fills the freed seats (7-week first while short). The note is
 // saved before posting and retried until it is delivered.
-export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssues(gh), write = lockedWrite }) {
+export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssues(gh), write = lockedWrite, size = {} }) {
   let d = readJson(dayPath, day);
   if (d.replanNote) {
     gh.comment('issue', planIssue(gh), d.replanNote);
@@ -235,7 +236,7 @@ export function replan({ gh, plan, dayPath, day, date, issues = () => quotaIssue
   const carried7w = carried.filter(c => c.entry.plan7w).length;
   const list = { source: 'replan', note: `Chọn bù sau khi bỏ ${droppedKeys.map(k => `#${k.split(':')[1]}`).join(', ')}.`,
     // Only the dropped seats are refilled: the day keeps its original size (Codex r2 on #544).
-    ...pickPlan(units.filter(u => !keep.includes(u.key)), { cap: Math.min(planCap, d.plannedKeys.length) - carried.length, need: Math.max(0, min7w - carried7w) }) };
+    ...pickPlan(units.filter(u => !keep.includes(u.key)), { cap: Math.min(size.cap ?? planCap, d.plannedKeys.length) - carried.length, need: Math.max(0, min7w - carried7w) }) };
   const added = list.items.filter(u => !d.plannedKeys.includes(u.key));
   const lines = added.map(u => `- ${u.prs.length ? u.prs.map(n => `#${n}`).join(', ') : `việc #${u.item} (chưa có PR)`} ${clean(u.title, 80)}${u.plan7w ? ' [Kế hoạch 7 tuần]' : ''}`);
   const base = recordList(list, carried);
@@ -415,7 +416,7 @@ export function tickLate({ time = () => vnNow(), nowMs = Date.now(), order = rea
   const w = nightWindow({ clock: () => time(), nowMs, order });
   return !w.open || (w.byOrder && w.deadlineMs - nowMs < orderStartReserveMs);
 }
-export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, control = null, anti = null, closeItems = null } = {}) {
+export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], prPreflight: preflight = () => ({ status: 'PASS' }), heavyFree = () => true, nowMs = Date.now, check = () => ({ status: 'skipped' }), review, merge, alert, board = () => {}, log = () => {}, watchdog = () => {}, health = () => [], copyPending = () => 0, copyBatch = null, copySaved = () => false, notify = () => {}, metrics = () => null, audit = null, incidents = null, ciStatus = null, settle = defaultSettle, mergeAudit = null, reservations = defaultReservations, agents = readAgents, lease = tickLease, releaseHeld = releaseOwnLease, fence = {}, overnight = readOvernightOrder, rounds = retryRounds(), taskClock = sweepTaskClock, control = null, anti = null, closeItems = null, planSize = {} } = {}) {
   // The clock is read again before each action, so a long review cannot push the next one past lastStartAt.
   const time = clock ?? (now ? () => now : () => vnNow());
   now = time();
@@ -539,7 +540,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // Progress is items done / items picked (owner 12.11.2026): remember what was picked.
         // L11: the items picked are recorded now, so a PR body edited later cannot change the count.
         // Owner 15.11: one list a day, with at least 2 seats kept for the 7-week plan (collab-quota.mjs).
-        const list = planList({ gh, turns, prs, comments: plan.comments, date: now.date });
+        const list = planList({ gh, turns, prs, comments: plan.comments, date: now.date, size: planSize });
         write(dayPath, cur => ({ ...cur, ...recordList(list) }));
         makePlan(gh, now, turns, { codexLeft: Math.max(0, dayCap(day) - day.codexRuns), cap: dayCap(day), gap: tickGap(readJson(join(stateDir, 'heartbeat.json'), null)), health: readHealth(), list });
         heartbeat('plan-made');
@@ -547,7 +548,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         return { status: 'plan-made' };
       }
       // Owner `Bỏ #N` on a picked item: pick a replacement with the same rules, once per drop set.
-      if (plan.state !== 'closed') { try { replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write }); } catch (error) { if (error instanceof StateWriteError) throw error; log(`replan failed, retry next run: ${clean(error.message, 200)}`); } }
+      if (plan.state !== 'closed') { try { replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write, size: planSize }); } catch (error) { if (error instanceof StateWriteError) throw error; log(`replan failed, retry next run: ${clean(error.message, 200)}`); } }
       if (plan.state !== 'open') {
         heartbeat(plan.state);
         if (plan.state === 'closed') { show({ status: plan.state, turns: [] }); return { status: plan.state }; }
@@ -579,7 +580,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       try { if (gh.raw) syncStatusLabels(gh, prs, turns); } catch (error) { log(`status labels: ${String(error.message ?? error).slice(0, 200)}`); }
       // #253: the scheduled tick samples the flow metric and owns the buffer top-up, so the
       // persisted queue and --status agree and the metric does not depend on report reads.
-      const { queue: startBuffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, planDay), claimed: Object.keys(claimsByPr()) });
+      const { queue: startBuffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, planDay), claimed: Object.keys(claimsByPr()), exempt: exemptNow({ prs, turns, nowMs: nowMs() }).map(e => e.number) });
       measure(prs, turns);
       let area = activeArea(turns);
       // Owner 15.11: the kept 7-week items are worked first, or the seats are empty words. Since 21.11 (R7) the
@@ -809,7 +810,12 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // C5: the saved queue is the same admitted view --status and the lane lines show.
       // C6: live jobs are the claimed PRs; the unclaimed backlog does not take developer slots.
       // BT1 step 0 (#978): admittedQueue carries the drain of the open PRs that are left.
-      const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()) });
+      // #1418 (G3): each PR's head and the time it was first seen; a PR idle for two hours with no live claim, or with
+      // no one who can review it, is not counted against the ceiling. The queue file says which and why.
+      const headsNow = trackHeads({ prev: readJson(idlePath(), {}), prs: left, nowMs: nowMs() });
+      write(idlePath(), () => headsNow, {});
+      const exempt = exemptNow({ prs: left, turns: leftTurns, seen: headsNow, nowMs: nowMs(), available: availableNow() });
+      const buffer = admittedQueue(left, leftTurns, { plan7wPrs: plan7wPrNumbers(leftTurns, planDay), late: late(), claimed: Object.keys(claimsByPr()), exempt: exempt.map(e => e.number) });
       const stoppedNow = leftTurns.flatMap(t => { let f = null; try { f = rounds.stopped(t.number); } catch {} return f ? [{ pr: t.number, family: f, head: t.head ?? null, tip: t.tip ?? null }] : []; });
       // 7-day plan step 2 (owner 05.12): the machine calls Codex once, short and read-only, only when
       // this round has new facts that need a judgment (collab-codex-control.mjs). No facts, the same
@@ -861,6 +867,7 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // only when nothing is in progress and review has room, and never from lastStartAt on.
         // C: host backpressure on top of the lanes: 3 in progress, 2 waiting for review at most.
         topUp: buffer.topUp, topUpCount: buffer.topUpCount, buffer: buffer.buffer, inProgress: buffer.inProgress, inReview: buffer.inReview,
+        exempt,
         backpressure: buffer.backpressure, liveJobs: buffer.liveJobs, independentReview: independentWait(agents, nowMs()),
         // Two lanes (owner 16.11): where a new task may open, 7-week first, and each lane's counts.
         topUpLanes: buffer.topUpLanes, lanes: buffer.lanes,
@@ -947,6 +954,17 @@ export function tickGap(last, nowMs = Date.now()) {
   return { from: hhmm(at), to: hhmm(nowMs) };
 }
 
+// #1418 (G3): the PRs the ceiling does not count: idle for two hours with no live claim, or with no one who can
+// review them (collab-idle.mjs). Read-only: the tick keeps the heads' times. Any failure counts nothing as exempt.
+export function exemptNow({ prs, turns, seen = readJson(idlePath(), {}), nowMs = Date.now(), available = null }) {
+  try {
+    // Codex r1 on #1419: an unread claim folder is not "no claims"; with no knowledge of who holds what, no PR is exempt.
+    const read = readClaims();
+    if (!read.ok) return [];
+    return exemptPrs({ prs, turns, seen, claimed: Object.keys(read.claims), available: available ?? availableAgents(readAgents(), nowMs), nowMs });
+  } catch { return []; }
+}
+
 // #253: --status and --report count the same plan-aware turns as the tick, so a PR dropped from
 // today's plan is never sampled as actionable.
 export function planTurns(gh, now, { order = readOvernightOrder(), nowMs = Date.now() } = {}) {
@@ -1008,12 +1026,12 @@ if (isMain(import.meta.url)) {
       // C5: the live admitted view wins over the saved queue's counts; the saved file adds only its items.
       const t = vnNow();
       // #1054: after midnight under the order the seven-week picks are the continued plan's.
-      const { queue: buffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()) });
+      const { queue: buffer } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()), exempt: exemptNow({ prs, turns }).map(e => e.number) });
       process.stdout.write(`${JSON.stringify({ plan: plan.state, reason: plan.reason, dropped: plan.dropped, queue: { ...readJson(join(stateDir, 'claude-queue.json'), null), ...buffer } })}\n`);
     } else {
       const { plan, prs, turns } = planTurns(gh);
       const t = vnNow();
-      const { lines } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()) });
+      const { lines } = bufferStatus(prs, turns, { plan7wPrs: plan7wPrNumbers(turns, plan.planDate ?? t.date), late: tickLate({ time: () => t }), claimed: Object.keys(claimsByPr()), exempt: exemptNow({ prs, turns }).map(e => e.number) });
       process.stdout.write(`${args.includes('--json') ? JSON.stringify(turns, null, 2) : [renderReport(turns), ...lines].join('\n')}\n`);
     }
   } catch (error) { process.stderr.write(`collab-turn failed: ${clean(error.message, 500)}\n`); process.exitCode = 1; }
