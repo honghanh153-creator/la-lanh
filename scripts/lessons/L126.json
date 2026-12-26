@@ -16,5 +16,8 @@
  "progress": {
   "done": "persona_sim, persona_weeknote và persona_reach gọi persona_preflight.require (thư viện lá số, tập người, dòng kết quả); persona_l4 và persona_content (công cụ chấm, đọc lượt chạy đã xong) gọi require(..., check_library=False): tập người rỗng hoặc lượt chạy toàn dòng lỗi thì thoát mã 2. Test chạy trọn persona_sim trên máy thiếu thư viện lá số: thoát mã 2, chưa chạy ai.",
   "remaining": "Không còn phần dở."
+ },
+ "closedBy": {
+  "pr": 1517
  }
 }
