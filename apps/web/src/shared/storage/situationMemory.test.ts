@@ -7,10 +7,12 @@ import {
   SITUATION_MEMORY_CLEARS_KEY,
   SITUATION_MEMORY_KEY,
   beginSituationWrite,
+  chooseSituation,
   clearSituationMemory,
   forgetSituation,
   readSituation,
   rememberSituation,
+  subscribeSituation,
 } from "./situationMemory";
 
 // #707: the real flag is off (situations.test.ts keeps it false). Only here it is turned on, to test
@@ -29,6 +31,8 @@ const record = (over: Record<string, unknown> = {}) =>
 describe("#707 situation memory (device only)", () => {
   beforeEach(() => {
     flag.on = true;
+    // A choice held in this tab outlives a test; another tab's change lets it go.
+    window.dispatchEvent(new StorageEvent("storage"));
     localStorage.clear();
     sessionStorage.clear();
     sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
@@ -168,5 +172,203 @@ describe("#707 situation memory (device only)", () => {
       setItem(key, value);
     });
     await expect(clearPersonalDataOnDevice()).rejects.toThrow("The chosen situation could not be cleared");
+  });
+
+  // US-21 AC15: what the person just chose is what every screen reads, whatever the write does.
+  describe("the choice held in this tab", () => {
+    const slowLock = () => {
+      const waiting: Array<() => void> = [];
+      vi.stubGlobal("navigator", Object.create(navigator, {
+        locks: {
+          value: { request: (_name: string, work: () => unknown) => new Promise((resolve) => { waiting.push(() => resolve(work())); }) },
+          configurable: true,
+        },
+      }));
+      return waiting;
+    };
+
+    it("is read at once, before the write has run, and stays the same after it", async () => {
+      const waiting = slowLock();
+      const write = chooseSituation("job_search");
+      expect(stored()).toBeNull();
+      expect(readSituation()).toBe("job_search");
+      waiting.splice(0).forEach((run) => run());
+      expect(await write).toBe(true);
+      expect(stored()).toContain("job_search");
+      expect(readSituation()).toBe("job_search");
+    });
+
+    it("is still read when the browser refuses to store it", async () => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("refused"); });
+      expect(await chooseSituation("job_search")).toBe(false);
+      expect(stored()).toBeNull();
+      expect(readSituation()).toBe("job_search");
+    });
+
+    it("is still read when session storage is blocked (no epoch, nothing stored)", async () => {
+      sessionStorage.clear();
+      expect(await chooseSituation("job_search")).toBe(false);
+      expect(stored()).toBeNull();
+      expect(readSituation()).toBe("job_search");
+    });
+
+    it("the latest choice wins over an older one still waiting to be written", async () => {
+      const waiting = slowLock();
+      const first = chooseSituation("job_search");
+      const second = chooseSituation("money_tight");
+      expect(readSituation()).toBe("money_tight");
+      waiting.splice(0).forEach((run) => run());
+      await Promise.all([first, second]);
+      expect(readSituation()).toBe("money_tight");
+    });
+
+    it("is let go when the chip is off, and is never held with the chip off", async () => {
+      flag.on = false;
+      expect(await chooseSituation("job_search")).toBe(false);
+      flag.on = true;
+      expect(readSituation()).toBeNull();
+      expect(await chooseSituation("job_search")).toBe(true);
+      flag.on = false;
+      expect(readSituation()).toBeNull();
+    });
+
+    it("an unknown value is not held", async () => {
+      expect(await chooseSituation("in_school" as never)).toBe(false);
+      expect(readSituation()).toBeNull();
+    });
+
+    it("a session change lets it go, even when it was never stored", async () => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("refused"); });
+      await chooseSituation("job_search");
+      invalidateSessionRequests();
+      expect(readSituation()).toBeNull();
+    });
+
+    it("another session on this tab (new epoch) never reads it", async () => {
+      await chooseSituation("job_search");
+      sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-b");
+      expect(readSituation()).toBeNull();
+    });
+
+    it("an erase lets it go at once, even while the erase itself waits for the lock", async () => {
+      const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("refused"); });
+      await chooseSituation("job_search");
+      refuse.mockRestore();
+      expect(readSituation()).toBe("job_search");
+      const waiting = slowLock();
+      const erase = clearSituationMemory();
+      expect(readSituation()).toBeNull();
+      waiting.splice(0).forEach((run) => run());
+      expect(await erase).toBe(true);
+      expect(readSituation()).toBeNull();
+    });
+
+    it("Bỏ chọn lets it go once the device has forgotten, and not while forgetting is refused", async () => {
+      await chooseSituation("job_search");
+      const spy = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("refused"); });
+      expect(await forgetSituation()).toBe(false);
+      expect(readSituation()).toBe("job_search");
+      spy.mockRestore();
+      expect(await forgetSituation()).toBe(true);
+      expect(readSituation()).toBeNull();
+    });
+
+    it("a choice made while Bỏ chọn is still waiting is kept", async () => {
+      await chooseSituation("job_search");
+      const waiting = slowLock();
+      const forget = forgetSituation();
+      void chooseSituation("money_tight");
+      waiting.splice(0).forEach((run) => run());
+      await forget;
+      expect(readSituation()).toBe("money_tight");
+    });
+
+    it("another tab writing, forgetting or erasing makes this tab follow the device again", async () => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("refused"); });
+      await chooseSituation("job_search");
+      vi.restoreAllMocks();
+      localStorage.setItem(SITUATION_MEMORY_KEY, record({ situation: "money_tight" }));
+      window.dispatchEvent(new StorageEvent("storage", { key: SITUATION_MEMORY_KEY }));
+      expect(readSituation()).toBe("money_tight");
+    });
+
+    it("a storage event for an unrelated key leaves it alone", async () => {
+      await chooseSituation("job_search");
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
+      expect(readSituation()).toBe("job_search");
+    });
+  });
+});
+
+describe("same-tab notices (Codex #1347 auto-4: a reader opened while an operation is still waiting)", () => {
+  beforeEach(() => {
+    flag.on = true;
+    window.dispatchEvent(new StorageEvent("storage"));
+    localStorage.clear();
+    sessionStorage.clear();
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-a");
+    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: testLocks(), configurable: true } }));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("tells a reader when a choice, a write, Bỏ chọn and an erase each finish, with the value it should read", async () => {
+    const seen: Array<string | null> = [];
+    const stop = subscribeSituation(() => seen.push(readSituation()));
+    await chooseSituation("job_search");
+    expect(seen.at(0)).toBe("job_search");
+    expect(seen.at(-1)).toBe("job_search");
+    seen.length = 0;
+    await forgetSituation();
+    expect(seen.at(-1)).toBeNull();
+    seen.length = 0;
+    await chooseSituation("money_tight");
+    await clearSituationMemory();
+    expect(seen.at(-1)).toBeNull();
+    stop();
+  });
+
+  it("a removal that is still waiting for the lock tells the reader only once it has finished", async () => {
+    await chooseSituation("job_search");
+    let release = () => {};
+    let held = () => {};
+    const taken = new Promise<void>((done) => { held = done; });
+    void navigator.locks.request("la-lanh-situation-chip-v1", () => new Promise<void>((done) => { release = done; held(); }));
+    await taken;
+    const seen: Array<string | null> = [];
+    const stop = subscribeSituation(() => seen.push(readSituation()));
+    const forgotten = forgetSituation();
+    await Promise.resolve();
+    expect(seen).toEqual([]);
+    release();
+    expect(await forgotten).toBe(true);
+    expect(seen).toEqual([null]);
+    stop();
+  });
+
+  it("a refused removal still tells the reader, and it still reads the choice that is kept", async () => {
+    await chooseSituation("job_search");
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("refused"); });
+    const seen: Array<string | null> = [];
+    const stop = subscribeSituation(() => seen.push(readSituation()));
+    expect(await forgetSituation()).toBe(false);
+    expect(seen).toEqual(["job_search"]);
+    stop();
+  });
+
+  it("stops after unsubscribing, and a reader that throws never breaks the operation or the other readers", async () => {
+    const seen: Array<string | null> = [];
+    const stopThrowing = subscribeSituation(() => { throw new Error("broken reader"); });
+    const stopSeeing = subscribeSituation(() => seen.push(readSituation()));
+    await expect(chooseSituation("job_search")).resolves.toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    stopThrowing();
+    stopSeeing();
+    seen.length = 0;
+    await forgetSituation();
+    expect(seen).toEqual([]);
   });
 });

@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import { CRISIS_CHECK_DISCLOSURE } from "../../shared/config/crisisCheckDisclosure";
+import { LA_LINE_MEMORY_NOTE } from "../../shared/config/laLineMemoryNote";
 import { MOOD_LIGHTER_TASK_NOTE } from "../../shared/config/moodLighterTaskNote";
 import { OPENAI_ABUSE_RETENTION_NOTICE, OPENAI_REWRITE_SCOPE_NOTICE } from "../../shared/config/externalRewriteDisclosure";
 import { ConsentPage } from "./ConsentPage";
@@ -55,6 +56,20 @@ describe("ConsentPage privacy details", () => {
     const entry = registry.entries.find((item) => item.id === "privacy.mood-lighter-task");
     expect(entry).toMatchObject({ category: "privacy", status: "approved", approver: "owner", date: "2026-11-17", text: MOOD_LIGHTER_TASK_NOTE });
     expect(MOOD_LIGHTER_TASK_NOTE).toBe("Mood bạn chọn cũng dùng để gợi ý việc nhỏ nhẹ hơn trong ngày, dành cho bạn.");
+  });
+
+  it("shows the owner-approved sentence that Lá remembers its last line, word for word (W1, 19.11, #626)", () => {
+    renderPrivacyPage();
+
+    const note = screen.getByText(LA_LINE_MEMORY_NOTE);
+    expect(note.tagName).toBe("P");
+    expect(note.closest("article")).toHaveTextContent("Lịch sử có thời hạn riêng");
+
+    const registry = JSON.parse(readFileSync(join(process.cwd(), "../api/app/domains/content/copy_registry.json"), "utf8")) as {
+      entries: { id: string; category: string; text: string; status: string; approver?: string; date?: string }[];
+    };
+    const entry = registry.entries.find((item) => item.id === "privacy.la-line-device-memory");
+    expect(entry).toMatchObject({ category: "privacy", status: "approved", approver: "owner", date: "2026-11-19", text: LA_LINE_MEMORY_NOTE });
   });
 
   // Owner AP2/AQ1 (21.11.2026): the self-attested check is retired, so its "enter someone else's

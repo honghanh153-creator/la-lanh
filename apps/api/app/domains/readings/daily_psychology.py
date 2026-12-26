@@ -6,6 +6,7 @@ from hashlib import sha256
 
 from app.domains.astro.models import TimePrecision, Tradition
 from app.domains.content.copy_approval import approved_bundle_ordinals, approved_texts
+from app.domains.readings import takeaway_variants
 from app.domains.readings.daily_personalization import (
     BODY_DOMAINS,
     CAPACITY_AT_WORK_MEANING,
@@ -29,6 +30,7 @@ from app.domains.readings.daily_rotation import (
     DAILY_TOP_K,
     LEGACY_BUNDLE_WINDOW_DAYS,
     bundle_ordinal_on_day,
+    calendar_slots,
     staircase_slots,
     top_k_slot,
 )
@@ -55,11 +57,16 @@ from app.domains.readings.models import (
     ReadingPurpose,
     SemanticArena,
 )
+from app.domains.readings.takeaway_variants import (
+    approved_takeaways,
+    roast_takeaway,
+    served_takeaway,
+)
 
 DAILY_PSYCHOLOGY_MATRIX_VERSION = "daily-direct-meaning-v7"
 # What the date-only rotation index means (``_occurrence_index``); part of the content
 # fingerprint, so a stored note keeps its revision when the rule changes.
-DAILY_ROTATION_RULE = "staircase-by-appearance-or-calendar-day-v3"
+DAILY_ROTATION_RULE = "staircase-by-appearance-or-stepped-calendar-day-v4"
 # How approved bundles share the days with that rotation (``bundle_ordinal_on_day``). In the
 # fingerprint only while a bundle is approved, so a catalog without bundles keeps its revision.
 DAILY_BUNDLE_SCHEDULE_RULE = (
@@ -1129,6 +1136,7 @@ def daily_content_fingerprint() -> str:
     }
     registry_pairs = approved_registry_pairs()
     sun_extras = approved_sun_extras()
+    takeaways = approved_takeaways()
     return sha256(
         json.dumps(
             {
@@ -1157,6 +1165,15 @@ def daily_content_fingerprint() -> str:
                 **({"registry_pairs": registry_pairs} if registry_pairs else {}),
                 # And for approved extra Sun angles of a date-only reader (#859).
                 **({"sun_extras": sun_extras} if sun_extras else {}),
+                # And for approved takeaways (#1299): the explanation ends with the served one.
+                **(
+                    {
+                        "takeaways": takeaways,
+                        "takeaway_rotation": takeaway_variants.TAKEAWAY_ROTATION_RULE,
+                    }
+                    if takeaways
+                    else {}
+                ),
             },
             ensure_ascii=False,
             sort_keys=True,
@@ -1456,14 +1473,16 @@ def apply_daily_psychology(
         # One fixed order per axis, walked as a staircase so the whole card repeats only after
         # every combination (Codex auto-1 on #778, US-21 AC03). Without an appearance count (a
         # frozen natal selection, whose pool changes with the day's transits, or a one-situation
-        # pool) the step is the calendar day: a situation's card is then a function of the day
-        # alone, so it cannot come back before the product of the axis sizes (at least 384 days
-        # with today's catalog) whatever days the situation is served on (#1253). Independent
-        # per-axis cycles (``axis_slot``) repeated a whole card after 4 to 12 days.
-        headline_slot, scene_slot, advice_slot = staircase_slots(
-            variety.seed,
-            tuple((f"{axis}:{issue.key}", size) for axis, size in axes),
-            variety.day_index if occurrence is None else occurrence,
+        # pool) the walk is by calendar day (``calendar_slots``): a situation's card is then a
+        # function of the day alone, so it cannot come back within 90 days whatever days the
+        # situation is served on (#1253). Independent per-axis cycles (``axis_slot``) repeated a
+        # whole card after 4 to 12 days. A plain day as the step made the headline come back
+        # exactly every 6 days, so it repeated within a week (#1394).
+        keyed = tuple((f"{axis}:{issue.key}", size) for axis, size in axes)
+        headline_slot, scene_slot, advice_slot = (
+            calendar_slots(variety.seed, keyed, variety.day_index)
+            if occurrence is None
+            else staircase_slots(variety.seed, keyed, occurrence)
         )
     headline = served_headline(issue.headlines[headline_slot])
     scene, action = issue.scenes[scene_slot], ""
@@ -1517,7 +1536,26 @@ def apply_daily_psychology(
     # Limits (example scene, date-only reading) live in the evidence and the one
     # page disclaimer, never inside the main text.
     core_meaning = f"{personal_meaning} {issue.meaning}"
-    takeaway = issue.takeaway
+    # US-21 AC03 (extension): the takeaway takes turns per appearance, like headline and scene,
+    # so a date-only reader does not read the same explanation every third day.
+    takeaway = (
+        issue.takeaway
+        if variety is None
+        else served_takeaway(
+            variety.seed,
+            issue.key,
+            issue.takeaway,
+            variety.day_index if occurrence is None else occurrence,
+        )
+    )
+    # A takeaway from the registry carries its Roast sentence with it (stored with the card, so
+    # a replay never reads today's registry); "" says the Roast sentence was not approved yet.
+    takeaway_roast = (
+        None
+        if takeaway == issue.takeaway
+        else roast_takeaway(issue.key, issue.takeaway, takeaway) or ""
+    )
+    takeaway_direct = None if takeaway == issue.takeaway else takeaway
     allowed_refs = {
         factor.id
         for factor in plan.factors
@@ -1568,6 +1606,8 @@ def apply_daily_psychology(
         mechanism_key=f"psychology:{issue.key}",
         scene_key=scene_key,
         action_key=action_key,
+        takeaway_roast=takeaway_roast,
+        takeaway_direct=takeaway_direct,
         daily_meaning=DailyMeaningBrief(
             core_meaning=core_meaning,
             reader_takeaway=takeaway,

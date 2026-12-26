@@ -8,13 +8,14 @@ import { dayList, drainReason, drainState, label7w, min7w, pickPlan, planCap, pl
 import { auditReserve } from './collab-audit.mjs';
 import { ownerNotes } from './collab-status.mjs';
 import { bodyHash } from './collab-heal.mjs';
-import { claimReads, claimsByPr, mayTouch, pruneClaims } from './collab-pr-claim.mjs';
+import { claimReads, claimsByPr, mayTouch, pruneClaims, readClaims } from './collab-pr-claim.mjs';
+import { evidenceAt, takeoverOf, trackStalls } from './collab-fix-stall.mjs';
 import { plannedWork, workRef } from './collab-work.mjs';
 import { gateValue, preflightFailure, readPreflight, recordPreflight, userSees } from './collab-preflight.mjs';
 import { syncStatusLabels } from './collab-labels.mjs';
 import { deletionProblem, sizeProblem, withRepeatNote } from './collab-size.mjs';
 import { withFileLock } from './collab-lock.mjs';
-import { agentStatus, antiHostBlocked, availableAgents, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
+import { agentStatus, antiHostBlocked, availableAgents, claudeReviewItems, implementerOf, partitionFixes, readAgents, releaseLease, reviewPlan, tickLease, waitIndependent } from './collab-agents.mjs';
 import { admit, applyOnce, fencedWrite, mustWrite, StateWriteError } from './collab-writer.mjs';
 import { admittedQueue, bufferStatus, dailyLaneLabel } from './collab-buffer.mjs';
 import { failFamily, retryRounds, sweepTaskClock, taskClockPath } from './collab-task-clock.mjs';
@@ -65,7 +66,9 @@ const has = (p, name) => (p.labels ?? []).some(l => (l.name ?? l) === name);
 // incident issue ranks like a PR marked incident doing a P2 issue. An unread issue leaves the PR's own.
 export const fileRank = (p, items = new Map()) => {
   const joined = withItem(p.labels, items, workRef(p.body));
-  return urgent(joined) ? 4 : joined.includes('incident') ? 3 : has(p, label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0;
+  // L125 (20.12.2026): a 7-week PR is also one whose item issue carries the plan label (`Việc: #N`); the
+  // lines pick their own items and never label their PRs. Same joined labels as `incident` above.
+  return urgent(joined) ? 4 : joined.includes('incident') ? 3 : joined.includes(label7w) || has(p, personaFixLabel) ? 2 : has(p, dailyLaneLabel) ? 1 : 0;
 };
 const fileOrder = (prs, items) => sortByPriority(prs).sort((a, b) => fileRank(b, items) - fileRank(a, items) || areaOrder.indexOf(classifyArea(a)) - areaOrder.indexOf(classifyArea(b)));
 
@@ -122,6 +125,11 @@ export function prTurn(pr, { dropped = [], open = [], preflight = {}, baseFiles,
   const last = state.last?.verdict;
   const pre = check ? null : preflightFailure(preflight, pr);
   if (pre) return out('claude-fix', `preflight: ${clean(pre.join('; '), 200)}`);
+  // L127 (#1287, 21.12.2026): a REQUEST_CHANGES at this head is a fix owed to the line even when no author check
+  // counts any more. The check only counts for the live base, so every merge into integration after the check
+  // made it stale, and the PR went to claude-check ("st: đang kiểm tra") for 80 minutes while the fix was owed.
+  // Checking the head again is pointless until the fix is pushed: a new head has no such verdict.
+  if (!check && last?.verdict === 'REQUEST_CHANGES' && last.sha === head) return out('claude-fix', 'REQUEST_CHANGES @ head (Author check cũ, base đã đổi)');
   if (!check) return out('claude-check', 'chưa có Author check có biên nhận @ head trên base hiện tại');
   // #254: preflight runs only before a check, so a PR checked before the size cap would reach
   // review or merge without it. The cap is applied here too, before review and merge routing.
@@ -288,10 +296,14 @@ export function laneWork({ live, prs = [], incidentKeys = new Set(), kept = new 
   // the labels of the item issue it does (`issues`, from issueFacts), as the plan does in workUnits.
   const items = itemLabels(issues);
   const urgentPr = t => { const p = byNumber.get(t.number); return urgentWith(p?.labels, items, t.item ?? workRef(p?.body)); };
+  // L125 (20.12.2026, R7): the 7-week lane is the PR's own label, the day's kept keys, or the plan label
+  // on its item issue (`Việc: #N`), the way workUnits reads it. Lines pick their own items, so their
+  // PRs are never in `kept`; before, they fell into the process lane behind every ops PR by area.
+  const planPr = t => { const p = byNumber.get(t.number); return withItem(p?.labels, items, t.item ?? workRef(p?.body)).includes(label7w); };
   const laneOf = new Map();
   for (const t of live) {
     const key = unitKey(t);
-    laneOf.set(t, incidentKeys.has(key) || urgentPr(t) ? 'incident' : kept.has(key) || labelled(t, label7w) || labelled(t, personaFixLabel) ? 'plan7w'
+    laneOf.set(t, incidentKeys.has(key) || urgentPr(t) ? 'incident' : kept.has(key) || planPr(t) || labelled(t, personaFixLabel) ? 'plan7w'
       : labelled(t, dailyLaneLabel) ? 'daily' : 'process');
   }
   const rank = t => areaOrder.indexOf(t.area);
@@ -706,7 +718,11 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
       // the PRs wait for an independent review, nobody else approves them.
       const codexWait = independentWait(agents, nowMs());
       if (codexWait) log(`codex review: ${codexWait.reason}`);
-      for (const t of codexWait ? [] : reviewSlots([...checked, ...work.filter(t => t.turn === 'codex-review')], lanePlan.lane)) {
+      // K7 (26.12, #1414): a PR Codex wrote cannot be approved by Codex. It goes to the queue for a Claude
+      // session other than its author (scripts/claude-review.mjs) and takes no Codex run, even while Codex is limited.
+      const reviewable = [...checked, ...work.filter(t => t.turn === 'codex-review')];
+      const claudeReview = claudeReviewItems(reviewable, prs, availableNow());
+      for (const t of codexWait ? [] : reviewSlots(reviewable.filter(t => !claudeReview.some(c => c.number === t.number)), lanePlan.lane)) {
         const fresh = readJson(dayPath, day);
         if (done.filter(d => d.review).length >= 2 || fresh.codexRuns >= dayCap(fresh) - auditReserve || late()) break;
         // #949 r1 (C1): per-PR dispatch. The PR's implementer (body line and branch prefix) decides
@@ -816,10 +832,20 @@ export function tick({ gh = makeGh(), now, clock, preflight: tools = () => [], p
         // coordinator epoch is checked at every boundary, so a tick that lost its lease changes nothing.
         try { antiResult = anti(fixes.anti, left, { headOf: n => gh.pr(n)?.headRefOid ?? null, late: late(), epoch, ...(fence.lease ? { lease: fence.lease } : {}) }); } catch (error) { antiResult = { status: 'error', reason: clean(error.message, 200) }; log(`anti dispatch: ${antiResult.reason}`); }
       }
+      // L129 (23.12.2026): a claude-fix item that waited over an hour with no new commit and no live claim is marked
+      // `takeover: true` for whoever reads the queue (collab-fix-stall.mjs). The tracker keeps when each head started waiting.
+      const stallsNow = trackStalls({ prev: readJson(join(stateDir, 'fix-stall.json'), {}), nowMs: nowMs(),
+        items: fixes.claude.map(t => ({ number: t.number, head: t.head, evidence: evidenceAt(left.find(p => p.number === t.number), t) })) });
+      write(join(stateDir, 'fix-stall.json'), () => stallsNow, {});
+      const claimsRead = readClaims();
+      const marked = fixes.claude.map(t => ({ ...t, ...takeoverOf({ head: t.head, since: stallsNow[t.number]?.since, claim: claimsRead.ok ? claimsRead.claims[t.number] ?? null : null, claimsRead: claimsRead.ok, nowMs: nowMs() }) }));
       write(join(stateDir, 'claude-queue.json'), () => ({
         // One session per PR (owner 16.11): the hourly autopilot (session id `autopilot`) gets only
         // fix items no other session holds; the held ones are listed apart.
-        at: new Date().toISOString(), plan: plan.state, area, items: fixes.claude.filter(t => mayTouch(t.number, autopilotSession).ok),
+        at: new Date().toISOString(), plan: plan.state, area, items: marked.filter(t => mayTouch(t.number, autopilotSession).ok),
+        // K7 (#1414): Codex-written PRs waiting for an independent Claude review.
+        claudeReview,
+        takeover: marked.filter(t => t.takeover && mayTouch(t.number, autopilotSession).ok).map(t => t.number),
         // The other writers' fix items, never in Claude's `items`: Anti's own view (blocked while no
         // host may publish Anti fixes in general), Codex's, and the held ones whose writer is unknown.
         writers: {

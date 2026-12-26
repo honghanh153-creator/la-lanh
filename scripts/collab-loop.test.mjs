@@ -1481,6 +1481,16 @@ test('L116 (coordinator 20.12): a hand-run check for a PR the tick is not holdin
   assert.equal(typeof runCheckInClone, 'function');
 });
 
+test('L116 (Codex #1307): both rollback notes say LA_LANH_CHECK_SOURCE=local, never "delete the ci line"', () => {
+  // The default is CI now (checkSource({}) === 'ci'), so removing the line keeps CI mode; only `local` goes back.
+  assert.equal(checkSource({}), 'ci');
+  for (const file of ['../docs/operations/collab-auto-loop-plan.md', '../docs/operations/2026-11-12-spec-cong-nghiem-thu-va-cach-ly.md']) {
+    const text = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.match(text, /LA_LANH_CHECK_SOURCE=local/, `${file} names the local rollback`);
+    assert.doesNotMatch(text, /Bỏ dòng env đó thì quay về cách cũ|\*\*Quay lui\*\*: xoá dòng đó\./, `${file} no longer says deleting the ci line rolls back`);
+  }
+});
+
 test('Codex #443 r1: a check job of another workflow never passes a head whose pr-check failed', () => {
   const calls = [];
   const gh = { json: args => {
@@ -3645,4 +3655,224 @@ test('ANTI-C caller P1-B: the tick hands the dispatch step its closing window an
   run(23, 40);
   assert.ok(seen.length === calls || seen.at(-1).late === true, JSON.stringify(seen.at(-1)));
   assert.deepEqual([opened.length, readClaim(403)], [1, null], 'no claim and no job after 23:35');
+});
+
+// L125 (20.12.2026, R7 + R17): the lanes ranked a 7-week PR by its own label or the day's plan only.
+// The lines pick their own items (`Việc: #N`, the item issue labelled `ke-hoach-7-tuan`), so their PRs
+// never got the label, fell into the process lane and queued behind every ops PR by area; PRs of the
+// 7-week plan were not synced or checked for two hours. Read through the real callers turnsFor and
+// laneWork. An incident still goes first, the order inside a lane is unchanged, and a PR that names
+// no item and has no label stays in the process lane (the machine does not guess from "Related:").
+test('L125: a PR whose item issue is labelled ke-hoach-7-tuan is in the 7-week lane before an ops PR; an incident still goes first; the order inside a lane is unchanged', () => {
+  const head = n => String(n).padStart(40, '0');
+  const lab = names => names.map(name => ({ name }));
+  const issue = (number, names) => ({ number, title: `việc ${number}`, labels: lab(names), body: '## Tiêu chí đạt\n- AC1 làm được\n' });
+  const mk = (number, title, names, { item, created }) => pr({ number, title, createdAt: created, headRefOid: head(number), labels: lab(names), comments: [],
+    files: [{ path: `scripts/only-${number}.mjs` }], body: item ? `${goodBody}\nViệc: #${item}` : goodBody });
+  const run = (open, issues) => {
+    const turns = turnsFor(open, { disputes: {}, preflight: {}, probes: new Map(), issues });
+    const lanes = laneWork({ live: turns.filter(t => t.turn !== 'hold'), prs: open, issues });
+    return { work: lanes.work.map(t => t.number), lane: lanes.work.map(lanes.lane) };
+  };
+  const issues = [issue(77, ['ke-hoach-7-tuan']), issue(88, [])];
+  const ops = mk(5, 'ops(collab): sửa nhỏ', ['area:ops'], { created: '2026-12-19T10:00:00Z' });
+  const plan = mk(6, 'feat(web): việc của kế hoạch', ['area:feature'], { item: 77, created: '2026-12-19T18:00:00Z' });
+  const first = run([ops, plan], issues);
+  assert.deepEqual(first.work, [6, 5], 'the 7-week PR is the front, the older ops PR waits');
+  assert.deepEqual(first.lane, ['plan7w', 'process']);
+  // The item issue was not read: only the PR's own labels count, as before.
+  assert.deepEqual(run([ops, plan], []).work, [5, 6]);
+  // An item issue without the plan label, and a PR with no item and no label, stay in the process lane by area.
+  assert.deepEqual(run([ops, mk(7, 'feat(web): x', ['area:feature'], { item: 88, created: '2026-12-19T18:00:00Z' })], issues).lane, ['process', 'process']);
+  assert.deepEqual(run([ops, mk(8, 'feat(web): y', ['area:feature'], { created: '2026-12-19T18:00:00Z' })], issues).work, [5, 8]);
+  // An incident goes before everything, a Daily PR after the plan, the process lane last.
+  const incident = mk(9, 'fix(ops): sự cố', ['area:ops', 'incident'], { created: '2026-12-20T09:00:00Z' });
+  const daily = mk(10, 'feat(daily): x', ['area:content', 'daily-lane'], { created: '2026-12-19T09:00:00Z' });
+  const all = run([ops, daily, plan, incident], issues);
+  assert.deepEqual(all.work, [9, 6, 10, 5]);
+  assert.deepEqual(all.lane, ['incident', 'plan7w', 'daily', 'process']);
+  // Inside the 7-week lane the old order stays: area, then oldest first.
+  const other = mk(11, 'ops(collab): việc kế hoạch', ['area:ops', 'ke-hoach-7-tuan'], { created: '2026-12-19T20:00:00Z' });
+  assert.deepEqual(run([plan, other], issues).work, [11, 6]);
+  // The file gate ranks the same way: the plan PR through its item issue is above a plain PR.
+  const items = new Map(issues.map(i => [i.number, i.labels.map(l => l.name)]));
+  assert.ok(fileRank(plan, items) > fileRank(ops, items), 'rank: plan item above a plain PR');
+  assert.ok(fileRank(incident, items) > fileRank(plan, items), 'rank: incident above plan');
+});
+
+test('L127: a REQUEST_CHANGES at the head is a fix owed to the line even after the base moved and the author check went stale', () => {
+  // #1287: Author check PASS for base X, then REQUEST_CHANGES for the same head, then other PRs merged (base is Y).
+  const stale = pr({ headRefOid: B, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE), requestChanges(B, BASE)] });
+  assert.equal(prTurn(stale).turn, 'claude-fix', 'the label must say "cần sửa", not "đang kiểm tra"');
+  assert.match(prTurn(stale).reason, /REQUEST_CHANGES/);
+  // The same PR with the base unchanged was already claude-fix.
+  assert.equal(prTurn(pr({ headRefOid: B, comments: [check(B), requestChanges(B)] })).turn, 'claude-fix');
+  // A fix (new head) has no verdict yet: it needs its own author check, as before.
+  assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE), requestChanges(B, BASE)] })).turn, 'claude-check');
+  // A stale check with no verdict at all still goes to claude-check; an APPROVE is not a fix.
+  assert.equal(prTurn(pr({ headRefOid: B, baseTipOid: 'f'.repeat(40), comments: [check(B, 'PASS', BASE)] })).turn, 'claude-check');
+  // A REQUEST_CHANGES for an older head does not hold the new head in claude-fix.
+  assert.equal(prTurn(pr({ headRefOid: C, baseTipOid: 'f'.repeat(40), comments: [requestChanges(B, BASE)] })).turn, 'claude-check');
+});
+
+// ---- L129 (23.12.2026): a claude-fix item that waited over an hour with no commit and no live claim is marked for takeover ----
+const stall = await import('./collab-fix-stall.mjs');
+const stallDate = '2026-12-23';
+const stallNow = Date.parse(`${stallDate}T08:05:00Z`);
+const minutesBefore = m => new Date(stallNow - m * 60000).toISOString();
+const stallQueue = (open, ms = stallNow) => {
+  tick({ gh: plannedGh(open, stallDate), now: { date: stallDate, hour: 15, minute: 5 }, nowMs: () => ms, merge: () => ({}), check: () => ({ status: 'skipped' }), review: () => ({}) });
+  return trust.readJson(join(trust.stateDir, 'claude-queue.json'), {});
+};
+const stalledReview = (number, minutes, extra = {}) => pr({ number, headRefName: `agent/claude/stall-${number}`, comments: [check(A), { ...requestChanges(A), createdAt: minutesBefore(minutes) }], ...extra });
+
+test('L129: a claude-fix PR whose REQUEST_CHANGES is 61 minutes old, with no claim and no new commit, is marked takeover', () => {
+  const queue = stallQueue([stalledReview(4101, 61)]);
+  const item = queue.items.find(t => t.number === 4101);
+  assert.equal(item.turn ?? 'claude-fix', 'claude-fix');
+  assert.equal(item.takeover, true);
+  assert.equal(item.stalledSince, minutesBefore(61), 'the clock starts at the verdict on GitHub, not when the tick first saw it');
+  assert.match(item.takeoverReason, /^claude-fix quá 61 phút không commit\/claim: điều phối hoặc autopilot được giao line khác$/);
+  assert.deepEqual(queue.takeover, [4101]);
+});
+
+test('L129: 59 minutes is not a takeover; a live claim is not a takeover; a failed check counts like a verdict', () => {
+  const young = stallQueue([stalledReview(4102, 59)]).items.find(t => t.number === 4102);
+  assert.equal(young.takeover, false);
+  assert.equal(young.stalledSince, minutesBefore(59));
+  // A session holds the PR: the item is not offered at all, and nothing is marked for takeover.
+  assert.deepEqual(claims.claimPr(4103, { session: 'line-alive' }), { ok: true, created: true });
+  try {
+    const held = stallQueue([stalledReview(4103, 240)]);
+    assert.ok(!held.items.some(t => t.number === 4103), 'a claimed PR stays with its session');
+    assert.deepEqual(held.takeover, []);
+  } finally { claims.releasePr(4103, { session: 'line-alive' }); }
+  // Author check FAIL @ head, posted 90 minutes ago.
+  const failed = stallQueue([pr({ number: 4104, headRefName: 'agent/claude/stall-4104', comments: [{ ...check(A, 'FAIL'), createdAt: minutesBefore(90) }] })]).items.find(t => t.number === 4104);
+  assert.equal(failed.takeover, true);
+  assert.equal(failed.stalledSince, minutesBefore(90));
+});
+
+test('L129: a conflict has no time on GitHub, so the tick times it from the first round it saw; a new commit starts the hour over', () => {
+  const conflict = head => pr({ number: 4105, headRefName: 'agent/claude/stall-4105', headRefOid: head, mergeable: 'CONFLICTING' });
+  const find = q => q.items.find(t => t.number === 4105);
+  assert.equal(find(stallQueue([conflict(A)], stallNow)).takeover, false, 'first sight: the hour has just started');
+  assert.equal(find(stallQueue([conflict(A)], stallNow + 59 * 60000)).takeover, false, '59 minutes later');
+  const later = find(stallQueue([conflict(A)], stallNow + 61 * 60000));
+  assert.equal(later.takeover, true, '61 minutes after the first sight');
+  assert.equal(later.stalledSince, new Date(stallNow).toISOString());
+  const pushed = find(stallQueue([conflict(B)], stallNow + 62 * 60000));
+  assert.equal(pushed.takeover, false, 'a new head is a new commit: the hour starts over');
+  assert.equal(pushed.stalledSince, new Date(stallNow + 62 * 60000).toISOString());
+});
+
+test('L129: fail-closed: unread claims, an unreadable claim file and a missing head never mark a takeover; a stale claim does not block it', () => {
+  const since = stallNow - 120 * 60000;
+  assert.equal(stall.takeoverOf({ head: A, since, nowMs: stallNow }).takeover, true, 'baseline: two hours, no claim');
+  assert.equal(stall.takeoverOf({ head: A, since, claimsRead: false, nowMs: stallNow }).takeover, false, 'claims folder unread');
+  assert.equal(stall.takeoverOf({ head: A, since, claim: { unreadable: true }, nowMs: stallNow }).takeover, false, 'claim file unreadable');
+  assert.equal(stall.takeoverOf({ head: A, since, claim: { session: 'x', at: new Date(stallNow - 30 * 60000).toISOString() }, nowMs: stallNow }).takeover, false, 'claim signalled 30 minutes ago');
+  assert.equal(stall.takeoverOf({ head: A, since, claim: { session: 'x', at: new Date(stallNow - 4 * 3600000).toISOString() }, nowMs: stallNow }).takeover, true, 'a claim silent for over 3 hours (L91) is not a live claim');
+  assert.equal(stall.takeoverOf({ head: 'nope', since, nowMs: stallNow }).takeover, false, 'no head');
+  assert.equal(stall.takeoverOf({ head: A, since: null, nowMs: stallNow }).takeover, false, 'no start time');
+  // The tracker never invents an older start than the evidence and resets on a new head.
+  assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: B, evidence: null }], nowMs: 100 }), { 9: { head: B, since: 100 } });
+  assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: A, evidence: 50 }], nowMs: 100 }), { 9: { head: A, since: 5 } });
+  assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [], nowMs: 100 }), {}, 'a PR that left claude-fix is forgotten');
+});
+
+// K7 (owner 26.12.2026, #1414): a PR Codex wrote cannot be approved by Codex, so it waited for ever for a
+// second reviewer and held one review slot (#975). A Claude session other than its author approves it.
+const claudeReviewMod = await import('./claude-review.mjs');
+const codexBody = goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Codex');
+const codexPr = (extra = {}) => pr({ headRefName: 'agent/codex/x', body: codexBody, comments: [check(A)], ...extra });
+const reviewFile = (extra = {}, base = BASE) => JSON.stringify({ base, read: ['docs/operations/collab-auto-loop-plan.md', 'scripts/collab-agents.mjs'], ran: ['node --test scripts/collab-agents.test.mjs: đạt'], output: output({ summary: 'Đã đọc spec và diff, kiểm từng nhánh từ chối, không có lỗi chặn.', ...extra }) });
+const noClaim = () => null;
+
+test('K7: a Codex-written PR goes to the Claude queue and takes no Codex run, even while Codex is limited', () => {
+  const date = '2026-12-26';
+  const open = [codexPr({ number: 5, title: 'docs(registry): r33' }), pr({ number: 6, title: 'docs(registry): r34', comments: [check(A)] })];
+  const reviewed = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: n => { reviewed.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(reviewed, [6], 'Codex reviews the Claude PR only');
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.claudeReview.map(i => i.number), [5]);
+  assert.match(queue.claudeReview[0].reason, /K7/);
+  const view = queueViewOf(queue, 'claude');
+  assert.deepEqual(view.review.map(i => i.number), [5], 'the queue view lists it for the Claude session');
+  // Codex limited: the Claude review does not wait for Codex's reset.
+  const { markLimited, updateAgents } = agentsMod;
+  updateAgents(state => markLimited(state, 'codex', { reason: 'usage limit', nowMs: Date.now(), untilMs: Date.now() + 3600000 }));
+  const again = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: n => { again.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(again, []);
+  assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).claudeReview.map(i => i.number), [5], 'still listed while Codex is limited');
+});
+const agentsMod = await import('./collab-agents.mjs');
+const { queueView: queueViewOf } = await import('./collab-queue-view.mjs');
+const audit = await import('./collab-audit.mjs');
+
+test('K7: Claude approves only what Codex wrote; Codex still approves the rest', () => {
+  assert.equal(agentsMod.mayApprove('claude', 'codex'), true);
+  for (const author of ['claude', 'anti', null]) assert.equal(agentsMod.mayApprove('claude', author), false, `Claude does not approve ${author}`);
+  assert.equal(agentsMod.mayApprove('codex', 'codex'), false);
+  assert.equal(agentsMod.mayApprove('codex', 'claude'), true);
+  assert.deepEqual(agentsMod.claudeReviewItems([{ number: 1 }, { number: 2 }], [codexPr({ number: 1 }), pr({ number: 2 })], ['claude', 'codex']).map(i => i.number), [1]);
+  assert.deepEqual(agentsMod.claudeReviewItems([{ number: 1 }], [codexPr({ number: 1 })], ['codex', 'anti']), [], 'no Claude available: the PR waits');
+});
+
+test('K7: an independent Claude session posts a signed verdict that the merge gate counts, with the output the audit checks', () => {
+  const state = { pr: codexPr() };
+  const gh = fakeGh(state);
+  const result = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(result.status, 'posted');
+  assert.equal(result.verdict, 'APPROVE');
+  const body = gh.calls.find(c => c[0] === 'comment')[3];
+  assert.equal(trust.parseVerdict(body).sha, A);
+  assert.match(body, /Reviewer: Claude \(phiên l5-reviewer, khác tác giả Codex/);
+  assert.match(body, /Đã đọc: docs\/operations\/collab-auto-loop-plan\.md; scripts\/collab-agents\.mjs/);
+  assert.match(body, /Đã chạy: node --test/);
+  assert.match(body, new RegExp(`base=${BASE} receipt=[0-9a-f]{32} -->$`));
+  assert.equal(prTurn(state.pr).turn, 'merge', 'the sealed verdict counts at the gate');
+  // The night audit finds the output by its hash.
+  const found = audit.readOutputs().filter(o => o.pr === 7 && o.head12 === A.slice(0, 12));
+  assert.equal(found.length, 1);
+  assert.match(body, new RegExp(`Output SHA-256: \`${found[0].digest}\``));
+  assert.equal(audit.receipt({ number: 7, headRefOid: A, comments: state.pr.comments }, found).ok, true);
+});
+
+test('K7: Claude refuses what it must not approve: its own PR, a PR with a claim, no session, no evidence, a stale head', () => {
+  const fresh = (extra = {}) => ({ pr: codexPr(extra) });
+  const run = (state, over = {}) => claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: fakeGh(state), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 }, ...over });
+  assert.match(run({ pr: pr({ comments: [check(A)] }) }).reason, /chỉ duyệt PR do Codex làm/, 'a Claude-written PR is Codex\'s');
+  assert.match(run(fresh(), { claimOf: () => ({ session: 'l3-other' }) }).reason, /claim của phiên l3-other/);
+  assert.match(run(fresh(), { claimOf: () => ({ unreadable: true }) }).reason, /không đọc được claim/);
+  assert.match(run(fresh(), { session: null }).reason, /LA_LANH_SESSION/);
+  assert.equal(run({ pr: codexPr({ comments: [] }) }).status, 'refused', 'no author check yet: not a review turn');
+  const posted = fakeGh(fresh());
+  for (const bad of [JSON.stringify({ base: BASE, read: [], ran: ['x'], output: output() }), JSON.stringify({ base: BASE, read: ['x'], ran: [], output: output() }), JSON.stringify({ base: BASE, read: ['x'], ran: ['y'], output: output({ summary: 'ok' }) }), JSON.stringify({ base: BASE, read: ['x'], ran: ['y'], output: output({ sha: B, summary: 'a'.repeat(60) }) }), JSON.stringify({ read: ['x'], ran: ['y'], output: output({ summary: 'a'.repeat(60) }) }), JSON.stringify({ base: 'main', read: ['x'], ran: ['y'], output: output({ summary: 'a'.repeat(60) }) }), 'not json']) {
+    assert.throws(() => claudeReviewMod.claudeReviewOnce(7, { raw: bad, gh: posted, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }));
+  }
+  assert.equal(posted.calls.filter(c => c[0] === 'comment').length, 0, 'nothing was posted by any refusal');
+  const moving = fakeGh(fresh());
+  let reads = 0;
+  moving.pr = () => { reads += 1; return structuredClone(reads > 1 ? { ...codexPr(), headRefOid: B } : codexPr()); };
+  assert.equal(claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: moving, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }).status, 'stale');
+  assert.equal(moving.calls.filter(c => c[0] === 'comment').length, 0);
+  // Codex r1 on #1415 (P1): a review made on base B1 is never signed with B2, the tip when it is posted.
+  const OLD = 'd'.repeat(40);
+  const older = fakeGh(fresh());
+  const staleBase = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({}, OLD), gh: older, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(staleBase.status, 'stale');
+  assert.match(staleBase.reason, /file review làm trên base ddddddd/);
+  assert.equal(older.calls.filter(c => c[0] === 'comment').length, 0, 'nothing is posted or signed for an older base');
+  // The base moves while the review is being published: refused as well, no receipt for the new tip.
+  const drifting = fakeGh(fresh());
+  let seen = 0;
+  drifting.pr = () => { seen += 1; return structuredClone({ ...codexPr(), baseTipOid: seen > 1 ? OLD : BASE }); };
+  assert.equal(claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: drifting, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }).status, 'stale');
+  assert.equal(drifting.calls.filter(c => c[0] === 'comment').length, 0);
+  // The same policy as Codex: a blocking finding is REQUEST_CHANGES whatever the reviewer wrote.
+  const blocked = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({ findings: [finding('P1', 'correctness')] }), gh: fakeGh(fresh()), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(blocked.verdict, 'REQUEST_CHANGES');
 });

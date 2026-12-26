@@ -3986,6 +3986,30 @@
         "title": "InviteResponse",
         "type": "object"
       },
+      "LaLineProjection": {
+        "additionalProperties": false,
+        "description": "Which catalog line of Lá this reading shows (W1, #626): ids only, for the device memory.",
+        "properties": {
+          "issue": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Issue",
+            "type": "string"
+          },
+          "pair": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Pair",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue",
+          "pair"
+        ],
+        "title": "LaLineProjection",
+        "type": "object"
+      },
       "LighterActionProjection": {
         "additionalProperties": false,
         "description": "A lighter thing to do, offered next to the card's own action (#627).\n\nThe card and its action never change; the reader's device decides which one to show.",
@@ -6454,6 +6478,16 @@
               }
             ]
           },
+          "la_line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaLineProjection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lighter_action": {
             "anyOf": [
               {
@@ -6473,6 +6507,17 @@
           "purpose": {
             "$ref": "#/components/schemas/ReadingPurpose"
           },
+          "quiet_day": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Day"
+          },
           "revision_id": {
             "format": "uuid",
             "title": "Revision Id",
@@ -6480,6 +6525,28 @@
           },
           "sections": {
             "$ref": "#/components/schemas/ReadingSectionsProjection"
+          },
+          "situation_variants": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/SituationVariantProjection"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "job_search",
+                    "study_and_work",
+                    "money_tight",
+                    "family_pressure"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation Variants"
           },
           "slow_action": {
             "anyOf": [
@@ -7210,6 +7277,37 @@
         ],
         "title": "ShareLinkStatus",
         "type": "string"
+      },
+      "SituationVariantProjection": {
+        "additionalProperties": false,
+        "description": "A student bundle of the card's own Daily issue (#706, US-21 AC15): words only.\n\nSent to every reader alike; the reader's device decides which one, if any, to show. The\nserver never learns the choice.",
+        "properties": {
+          "hook": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Hook",
+            "type": "string"
+          },
+          "manifestation": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Manifestation",
+            "type": "string"
+          },
+          "micro_action": {
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Micro Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hook",
+          "manifestation",
+          "micro_action"
+        ],
+        "title": "SituationVariantProjection",
+        "type": "object"
       },
       "SkyChapterResponse": {
         "properties": {
@@ -11452,6 +11550,22 @@
             }
           },
           {
+            "in": "header",
+            "name": "X-La-Line-Memory",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-La-Line-Memory"
+            }
+          },
+          {
             "in": "cookie",
             "name": "la_lanh_guest",
             "required": false,
@@ -11523,6 +11637,22 @@
                 }
               ],
               "title": "X-Csrf-Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-La-Line-Memory",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-La-Line-Memory"
             }
           }
         ],

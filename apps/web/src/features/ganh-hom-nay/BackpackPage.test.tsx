@@ -10,7 +10,7 @@ import { BackpackPage } from "./BackpackPage";
 import { BACKPACK_COPY } from "./copy";
 import { glyphCells } from "./glyphCells";
 import { ITEM_CODES } from "./items";
-import { QUICK_HIDE_EVENT } from "./useBackpackLifetime";
+import { QUICK_HIDE_EVENT } from "../../shared/privacy/quickHide";
 
 const text = (id: keyof typeof BACKPACK_COPY) => BACKPACK_COPY[id];
 

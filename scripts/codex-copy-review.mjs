@@ -66,7 +66,14 @@ export const batchSize = 200;
 // Without this, 200 rejected entries would fill every later batch and nothing after them is read.
 export const rejectedPath = join(stateDir, 'copy-rejected.json');
 export const readRejected = (path = rejectedPath) => { try { return JSON.parse(readFileSync(path, 'utf8')) ?? {}; } catch { return {}; } };
-const unreviewed = (registry, rejected) => selectPending(registry).filter(e => rejected[e.id] !== digest(e.text));
+// 25.12.2026 (#1395): an entry that was approved, broke the clarity ratchet or a content test, and went back
+// to pending is "held": the batch neither sends nor approves it until its text changes (the hold is bound to
+// the digest of the text it was written for). #1392 set 7 takeaways back to pending and the next batch
+// approved the same 7 again, because nothing told it why they were pending. `held` is a committed file.
+export const heldPath = join(root, 'scripts', 'copy-batch-held.json');
+export const readHeld = (path = heldPath) => { try { return JSON.parse(readFileSync(path, 'utf8'))?.held ?? {}; } catch { return {}; } };
+export const isHeld = (entry, held = readHeld()) => held[entry.id]?.digest === digest(entry.text);
+const unreviewed = (registry, rejected, held = readHeld()) => selectPending(registry).filter(e => rejected[e.id] !== digest(e.text) && !isHeld(e, held));
 // 20.11.2026 (returning-user persona run, #777): the batch read pending copy in registry order, so
 // the lighter Daily actions for a "Đuối" day (lighter.*, #627/#699: built, served as soon as they are
 // approved) sat behind about 500 bundle lines and no persona ever saw one. Copy that a finished
@@ -76,9 +83,57 @@ const unreviewed = (registry, rejected) => selectPending(registry).filter(e => r
 // (answers and screen labels) are approved, and the Khám phá planet lines (insight.everyday.* and insight.watch.*, #775) wait the
 // same way; both go first too. Owner-only copy never enters the batch (selectPending).
 export const firstInBatch = [/^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./];
-const rank = e => (firstInBatch.some(re => re.test(String(e.id ?? ''))) ? 0 : 1);
-export const batchFor = (registry, rejected = {}) =>
-  unreviewed(registry, rejected).map((e, i) => [rank(e), i, e]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, , e]) => e).slice(0, batchSize);
+// 21.12.2026 (S2 measure, #1342 section 9b): the Daily explanation repeated on 26 of 29 days for a reader
+// with a birth date only, and the loose scenes and headlines (`daily.scene.*`, `daily.headline.*`) never
+// enter this batch by design (see `codeCoupled` and `bundleOnly`), so the only way new Daily words reach
+// readers is a whole bundle `daily.bundle.<situation>.<nn>.*`. The order of one batch is therefore:
+//   0  the explanation variants (#1299: `takeaway.daily.*` / `daily.takeaway.*`): copy the repeat waits on;
+//   1  `firstInBatch` above: copy a finished feature waits on;
+//   2  bundles of the situations the S2 judge scored lowest (`lowestScoredSituations`, in that order);
+//   3  every other bundle, the situation with the largest gap first (see `bundleGap`);
+//   4  the rest, in registry order.
+// The gap rule: readers who met the situation in S2 (`readersMet`, qa table l4-s2-theo-tinh-huong) times the
+// bundles still missing against `bundleTarget`. To change the order, change these tables, not the code.
+// `batchSize` and the exclusions are unchanged.
+export const takeawayFirst = [/^takeaway\.daily\./, /^daily\.takeaway\./];
+export const bundleTarget = 30;
+export const lowestScoredSituations = ['decision-fatigue', 'automatic-caretaking'];
+export const readersMet = {
+  'quick-reply': 322, 'missing-context': 285, 'avoid-small-conflict': 276, 'too-many-open-loops': 271,
+  'automatic-caretaking': 273, 'name-the-need': 261, 'defend-old-choice': 241, 'group-pressure': 210,
+  'specific-feedback': 209, 'perfect-before-start': 217, 'changed-plan': 202, 'capacity-before-agreement': 131,
+  'decision-fatigue': 68, 'comparison-loop': 22, 'repair-reply': 21,
+};
+const bundlePart = id => /^daily\.bundle\.([a-z-]+)\.(\d+)\.(headline|scene|action)$/.exec(String(id ?? ''));
+// Whole bundles already approved (all three parts), per situation: the registry is the only source.
+export function approvedBundleCounts(registry) {
+  const parts = new Map();
+  for (const e of registry.entries ?? []) {
+    const m = bundlePart(e.id);
+    if (m && e.status === 'approved') parts.set(`${m[1]}.${m[2]}`, (parts.get(`${m[1]}.${m[2]}`) ?? 0) + 1);
+  }
+  const counts = {};
+  for (const [key, n] of parts) if (n === 3) counts[key.split('.')[0]] = (counts[key.split('.')[0]] ?? 0) + 1;
+  return counts;
+}
+export const bundleGap = (situation, counts) => (readersMet[situation] ?? 0) * Math.max(0, bundleTarget - (counts[situation] ?? 0));
+export function rankOf(e, counts = {}) {
+  const id = String(e.id ?? '');
+  if (takeawayFirst.some(re => re.test(id))) return [0, 0];
+  if (firstInBatch.some(re => re.test(id))) return [1, 0];
+  const m = bundlePart(id);
+  if (m && lowestScoredSituations.includes(m[1])) return [2, lowestScoredSituations.indexOf(m[1])];
+  if (m && bundleGap(m[1], counts) > 0) return [3, -bundleGap(m[1], counts)];
+  return [4, 0];
+}
+export const batchFor = (registry, rejected = {}, held = readHeld()) => {
+  const counts = approvedBundleCounts(registry);
+  return unreviewed(registry, rejected, held)
+    .map((e, i) => [rankOf(e, counts), i, e])
+    .sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[1] - b[1])
+    .map(([, , e]) => e)
+    .slice(0, batchSize);
+};
 export function recordRejected(decisions, reviewed, path = rejectedPath) {
   const rejected = readRejected(path);
   for (const d of decisions) if (d.decision === 'reject' && reviewed.has(d.id)) rejected[d.id] = reviewed.get(d.id);
@@ -151,10 +206,10 @@ export function failReason(error) {
   return clean(cause && cause !== head ? `${head} — ${cause}` : head, 300);
 }
 
-export function applyDecisions(registry, decisions, date, reviewed = null) {
+export function applyDecisions(registry, decisions, date, reviewed = null, held = readHeld()) {
   const approve = new Set(decisions.filter(d => d.decision === 'approve').map(d => d.id));
   const entries = registry.entries.map(e =>
-    e.status === 'pending' && !ownerOnly.has(e.category) && !bundleOnly(e.id) && !codeCoupled(e.id) && approve.has(e.id)
+    e.status === 'pending' && !ownerOnly.has(e.category) && !bundleOnly(e.id) && !isHeld(e, held) && !codeCoupled(e.id) && approve.has(e.id)
       && (!reviewed || reviewed.get(e.id) === digest(e.text))
       ? { ...e, status: 'approved', approver: 'codex', date, digest: digest(e.text) }
       : e);
@@ -245,7 +300,7 @@ function writeBatch(registry, body, date, branch, work, dir, run) {
 }
 
 export function main(argv, { run = execFileSync, out = process.stdout, registryPath = null, rejectedFile = registryPath ? null : rejectedPath,
-  savedFile = registryPath ? null : savedPath, judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {}, agentsFile = agentsPath(),
+  savedFile = registryPath ? null : savedPath, held = readHeld(), judgeLog = registryPath ? null : judgeLogPath(), progress = {}, at = vnNow(), gate = {}, agentsFile = agentsPath(),
   epoch = null, writer = {}, count = applyOnce, countPath = dayStatePath(at.date) } = {}) {
   const dryRun = argv.includes('--dry-run');
   const fakeAt = argv.indexOf('--fake-codex');
@@ -268,7 +323,7 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     ({ date, decisions } = saved);
     reviewed = new Map(saved.reviewed);
   } else {
-    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {});
+    const pending = batchFor(registry, rejectedFile ? readRejected(rejectedFile) : {}, held);
     if (!pending.length) { out.write('no pending copy\n'); return { status: 'empty' }; }
     date = at.date;
     // #949 r1 (C4): the slot is reserved under the agents lock; a kept limit calls nothing.
@@ -336,7 +391,7 @@ export function main(argv, { run = execFileSync, out = process.stdout, registryP
     // Item 7: the judge log for the agreement measure; local only, never in git.
     if (!dryRun && judgeLog) recordJudgements(decisions, reviewed, date, judgeLog);
   }
-  const next = applyDecisions(registry, decisions, date, reviewed);
+  const next = applyDecisions(registry, decisions, date, reviewed, held);
   const changed = next.entries.some((e, i) => e !== registry.entries[i]);
   const body = renderBody(decisions, date);
   if (!dryRun && rejectedFile) recordRejected(decisions, reviewed, rejectedFile);

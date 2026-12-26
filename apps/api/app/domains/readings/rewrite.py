@@ -371,6 +371,13 @@ class DailyRewriteProjector(RewriteProjector):
                 "manifestation": str(output["scene"]),
                 "micro_action": str(output["action"]),
                 "companion": str(output["companion"]),
+                # A generated card is never voiced in Roast, so it keeps no Roast takeaway; a v2
+                # candidate must not carry the v4 field (rollback floor in the runbook).
+                "takeaway_roast": None,
+                "takeaway_direct": None,
+                # The line is Luna's own, so no catalog pair id either (W1, #626).
+                "companion_roast": None,
+                "companion_pair": None,
                 # Carrying Lá's line makes this a v2 candidate (rollback floor in the runbook).
                 "schema_version": GENERATED_COMPANION_SCHEMA_VERSION,
             }

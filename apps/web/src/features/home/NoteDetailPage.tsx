@@ -1,25 +1,21 @@
 import { ArrowLeft, BookmarkSimple, Check, ShareNetwork } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   isReadingContentRejected,
   listSavedNotes,
   saveDailyNote,
 } from "../../shared/api/client";
-import {
-  dailyContextPath,
-  dailyContextQueryKey,
-  getDailyNoteForContext,
-  parseDailyContext,
-} from "../../shared/astro/dailyContext";
+import { dailyAngleHandoff } from "../../shared/astro/dailyAngleHandoff";
+import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro/dailyContext";
 import {
   readCachedDailyNote,
   writeCachedDailyNote,
 } from "../../shared/storage/noteCache";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
-import { dailyMoodKey, offersMoodAlternative, readDailyMood, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { dailyMoodKey, offersMoodAlternative, quietKind, readDailyMood, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { saveNoteLocally } from "../../shared/storage/savedNoteCache";
 import "../../shared/styles/signal-note.css";
@@ -31,11 +27,12 @@ import { LaLoading } from "../../shared/ui/la/LaLoading";
 import { useVibe } from "../../shared/vibe/useVibe";
 import { WeekNoteEntry } from "../week/WeekNoteEntry";
 import { noWindowReasonText } from "./noWindowReasonCopy";
+import { SITUATION_CHIP_ON } from "./situation/flag";
+import { useRememberedSituation } from "./situation/useRememberedSituation";
+import { withSituationVariant } from "./situation/situations";
 
 export function NoteDetailPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const context = parseDailyContext(searchParams.get("context"));
   const queryClient = useQueryClient();
   const cachedAtStart = useMemo(() => readCachedDailyNote(), []);
   const [saved, setSaved] = useState(false);
@@ -43,17 +40,30 @@ export function NoteDetailPage() {
   const { vibe } = useVibe();
   const direct = vibe === "direct";
   const query = useQuery({
-    queryKey: dailyContextQueryKey(context, vibe),
+    queryKey: dailyContextQueryKey("auto", vibe),
     queryFn: async ({ signal }) => {
-      const freshNote = await getDailyNoteForContext(context, signal, vibe);
-      if (context === "auto" && direct) writeCachedDailyNote(freshNote);
+      const freshNote = await getDailyNoteForContext("auto", signal, vibe);
+      if (direct) writeCachedDailyNote(freshNote);
       return freshNote;
     },
-    initialData: context === "auto" && direct ? cachedAtStart?.note : undefined,
-    initialDataUpdatedAt: context === "auto" && direct && cachedAtStart ? 0 : undefined,
+    initialData: direct ? cachedAtStart?.note : undefined,
+    initialDataUpdatedAt: direct && cachedAtStart ? 0 : undefined,
   });
-  const note = query.data;
+  // The angle chosen on Trang chủ comes from memory, never from the address (US-03 AC23, #1367).
+  // An old `?context=` in the address is ignored; the plain note opens.
+  // Old data that is still being checked, or whose check failed (yesterday's note from the cache), is not a reason to forget it.
+  // While that cannot be told (old data being checked, or the check failed) the page waits, or says so
+  // and offers a retry; it never shows or saves the automatic reading in the place of the chosen one.
+  const unverified = dailyAngleHandoff.unverified(query);
+  const handoff = dailyAngleHandoff.read(queryClient, dailyAngleHandoff.noteIdentityOf(query), vibe);
+  const context = handoff?.context ?? "auto";
+  const waiting = unverified && query.isFetching;
+  const note = unverified ? undefined : handoff?.note ?? query.data;
   const activeReading = note?.reading_projection?.active;
+  // US-21 AC15: the choice kept on this device picks the words of the card here too, as on Home.
+  // Only what is shown changes: the save, the share card and every request keep the plain reading (AC18).
+  const situation = useRememberedSituation();
+  const shownReading = activeReading && SITUATION_CHIP_ON ? withSituationVariant(activeReading, situation) : activeReading;
   const availableUpdate = note?.reading_projection?.available_update;
   const savedQuery = useQuery({
     queryKey: ["saved-notes"],
@@ -89,7 +99,8 @@ export function NoteDetailPage() {
     onReflected: () => setMessage("Đã lưu phần nhìn lại riêng cho thử nghiệm này."),
   });
 
-  // The mood is read here only when this reading has a mood alternative to offer (#627, #701).
+  // The mood is read here only when this reading has a mood alternative to offer (#627, #701). The
+  // quiet-days fold for "Đuối" (US-03 section 26) needs a lighter action, so it adds no read of its own.
   const moodQuery = useQuery({
     queryKey: dailyMoodKey(note?.id),
     queryFn: ({ signal }) => readDailyMood(queryClient, note!.id, signal),
@@ -101,12 +112,12 @@ export function NoteDetailPage() {
   const waitingPick = usePendingMoodPick(note?.id);
   const actionView = useDailyActionView(note?.id, activeReading, waitingPick?.mood ?? moodQuery.data?.mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with Home, in memory only.
-  const readOnlyToday = useReadOnlyToday(note?.id);
+  const readOnlyToday = useReadOnlyToday(note?.id, quietKind(activeReading?.quiet_day, waitingPick?.mood ?? moodQuery.data?.mood, Boolean(activeReading?.lighter_action)));
   const shownExperiment = actionView.aloneShown
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
       ? actionView.alternative?.experiment
-      : activeReading?.experiment;
+      : shownReading?.experiment;
 
   const chooseExperiment = () => {
     if (!note || !activeReading || !shownExperiment) return;
@@ -128,10 +139,10 @@ export function NoteDetailPage() {
       <header className="flow-header uv-topbar">
         <button aria-label="Quay lại" className="icon-button uv-topbar__icon" onClick={() => void navigate(-1)} type="button"><ArrowLeft aria-hidden="true" /></button>
         <span className="flow-header__step uv-topbar__title">Note hôm nay</span>
-        {note ? <Link aria-label="Chia sẻ" className="icon-button uv-topbar__icon uv-topbar__icon--action" to={dailyContextPath("/card", context)}><ShareNetwork aria-hidden="true" /></Link> : <span aria-hidden="true" className="uv-topbar__spacer" />}
+        {note ? <Link aria-label="Chia sẻ" className="icon-button uv-topbar__icon uv-topbar__icon--action" to="/card"><ShareNetwork aria-hidden="true" /></Link> : <span aria-hidden="true" className="uv-topbar__spacer" />}
       </header>
 
-      {query.isLoading ? <LaLoading delayMs={0} text="Lá đang mở bản đọc…" variant="reading" /> : null}
+      {query.isLoading || waiting ? <LaLoading delayMs={0} text="Lá đang mở bản đọc…" variant="reading" /> : null}
       {note ? (
         <>
           {query.isError ? <p className="cache-status" role="status">Đang xem đúng bản đã mở gần nhất trên máy</p> : null}
@@ -152,12 +163,12 @@ export function NoteDetailPage() {
           ) : null}
           {noWindowReasonText(note.fallback_reason) ? <p className="note-fallback-reason" data-testid="no-window-reason">{noWindowReasonText(note.fallback_reason)}</p> : null}
           {activeReading ? <ReadingContent
-            content={activeReading}
+            content={shownReading ?? activeReading}
             currentExperiment={dailyExperiment.experiment}
             experimentError={dailyExperiment.errorMessage}
             experimentStatus={dailyExperiment.status}
             lighter={actionView.canSwitch ? { shown: actionView.lighterShown, onSwitch: actionView.switchAction, action: actionView.alternative, label: actionView.alternativeLabel } : null}
-            readOnly={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle }}
+            readOnly={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle, quiet: readOnlyToday.quiet, quietFolded: readOnlyToday.quietFolded }}
             alone={actionView.aloneAction ? { shown: actionView.aloneShown, onSwitch: actionView.switchAlone, action: actionView.aloneAction } : null}
             onChoose={chooseExperiment}
             onReflect={(outcome) => {
@@ -209,14 +220,14 @@ export function NoteDetailPage() {
           <Link className="text-link note-detail-back" to="/home">Cập nhật cảm xúc hôm nay</Link>
         </>
       ) : null}
-      {!query.isLoading && !note && isReadingContentRejected(query.error) ? (
+      {!query.isLoading && !waiting && !note && isReadingContentRejected(query.error) ? (
         // #143 E2: a content error, not a dropped connection; reuses approved Insights sentences.
         <section className="empty-state uv-empty" role="alert">
           <div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/moon.webp" /></div>
           <h1>Chưa mở được bản đọc.</h1>
           <p>Không cần điền lại khi thông tin đã đủ.</p>
         </section>
-      ) : !query.isLoading && !note ? (
+      ) : !query.isLoading && !waiting && !note ? (
         <section className="empty-state uv-empty" role="alert">
           <div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/moon.webp" /></div>
           <h1>Chưa mở được note.</h1>

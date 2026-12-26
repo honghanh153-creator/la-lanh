@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { reserveCall, noteCallResult } from './collab-agents.mjs';
 import { applyOnce } from './collab-writer.mjs';
-import { applyDecisions, cli, bundleOnly, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
+import { applyDecisions, cli, bundleOnly, heldPath, isHeld, readHeld, codeCoupled, failReason, batchBranch, commitArgs, batchFor, batchSize, approvedBundleCounts, bundleGap, bundleTarget, lowestScoredSituations, readersMet, codexBin, readSaved, buildPrompt, digest, hasLearnLine, learnRedLinesDoc, main, pendingCount, readRejected, recordRejected, renderBody, runCopyBatch, selectPending, validateDecisions } from './codex-copy-review.mjs';
 import { bodyProblems } from './collab-preflight.mjs';
 
 // Synthetic sentences only.
@@ -174,6 +174,55 @@ test('month.* and insight.everyday|watch.* copy that hidden features wait on goe
   assert.deepEqual(batch.slice(0, 4), ['month.theme.work.sun', 'month.ui.entry', 'insight.watch.jupiter.pisces', 'daily.bundle.q.0.headline']);
   assert.ok(!batch.includes('consent.month.typed_question') && !batch.includes('crisis.self_harm.notice.month'));
   assert.ok(batch.indexOf('insight.other.q.01') === -1 || batch.indexOf('insight.other.q.01') > 3, 'other insight.* keeps registry order');
+});
+
+const entry = (id, status = 'pending') => ({ id, category: 'reading', text: 'Câu thử.', status });
+const bundle = (situation, n, status = 'pending') => ['headline', 'scene', 'action'].map(part => entry(`daily.bundle.${situation}.${String(n).padStart(2, '0')}.${part}`, status));
+
+test('batch order (21.12.2026): takeaway variants, finished-feature copy, lowest-scored situations, biggest bundle gap, then the rest', () => {
+  const reg = { version: 'copy-registry/v1', entries: [
+    entry('radar.rest.01'),
+    ...bundle('comparison-loop', 1),
+    ...bundle('quick-reply', 1),
+    ...bundle('missing-context', 1),
+    ...bundle('automatic-caretaking', 1),
+    ...bundle('decision-fatigue', 1),
+    entry('lighter.action.01'),
+    entry('takeaway.daily.quick-reply.01'),
+  ] };
+  const ids = batchFor(reg).map(e => e.id);
+  const at = id => ids.indexOf(id);
+  assert.equal(ids[0], 'takeaway.daily.quick-reply.01', 'the explanation variants go first');
+  assert.equal(ids[1], 'lighter.action.01', 'copy a finished feature waits on stays ahead of bundles');
+  assert.ok(at('daily.bundle.decision-fatigue.01.headline') < at('daily.bundle.automatic-caretaking.01.headline'), 'lowest scored first, in the listed order');
+  assert.ok(at('daily.bundle.automatic-caretaking.01.action') < at('daily.bundle.quick-reply.01.headline'), 'lowest-scored situations before the gap rule');
+  assert.ok(at('daily.bundle.quick-reply.01.headline') < at('daily.bundle.missing-context.01.headline'), 'more readers x same gap goes first');
+  assert.ok(at('daily.bundle.missing-context.01.headline') < at('daily.bundle.comparison-loop.01.headline'), 'few readers goes late');
+  assert.ok(at('daily.bundle.comparison-loop.01.action') < at('radar.rest.01'), 'any bundle with a gap is ahead of the rest');
+});
+
+test('the gap of a situation is readers met x bundles missing against the target, from whole approved bundles only', () => {
+  const reg = { entries: [
+    ...bundle('quick-reply', 1, 'approved'), ...bundle('quick-reply', 2, 'approved'),
+    entry('daily.bundle.quick-reply.03.headline', 'approved'), entry('daily.bundle.quick-reply.03.scene', 'approved'), entry('daily.bundle.quick-reply.03.action'),
+  ] };
+  const counts = approvedBundleCounts(reg);
+  assert.deepEqual(counts, { 'quick-reply': 2 }, 'a bundle counts only when all three parts are approved');
+  assert.equal(bundleGap('quick-reply', counts), readersMet['quick-reply'] * (bundleTarget - 2));
+  assert.equal(bundleGap('quick-reply', { 'quick-reply': bundleTarget }), 0, 'a situation at the target has no gap');
+  assert.equal(bundleGap('unknown-situation', {}), 0, 'a situation outside the table keeps registry order');
+  assert.deepEqual(lowestScoredSituations, ['decision-fatigue', 'automatic-caretaking']);
+});
+
+test('the order changes neither the batch size nor the exclusions (loose scenes, headlines, owner-only copy)', () => {
+  const reg = { entries: [
+    entry('daily.scene.quick-reply.01'), entry('daily.headline.quick-reply.01'),
+    { id: 'consent.x', category: 'consent', text: 'Câu đồng ý thử.', status: 'pending' },
+    ...Array.from({ length: batchSize + 20 }, (_, i) => entry(`takeaway.daily.q.${i}`)),
+  ] };
+  const ids = batchFor(reg).map(e => e.id);
+  assert.equal(ids.length, batchSize);
+  assert.ok(!ids.includes('daily.scene.quick-reply.01') && !ids.includes('daily.headline.quick-reply.01') && !ids.includes('consent.x'));
 });
 
 test('one daily batch holds at most batchSize entries, so the PR body stays readable', () => {
@@ -589,4 +638,84 @@ test('#693: the prompt names the Học red lines only when the batch holds a lea
   assert.ok(withLearn.includes('lằn ranh đỏ'));
   // The file the prompt points at exists, so Codex can read it.
   assert.ok(existsSync(new URL(`../${learnRedLinesDoc}`, import.meta.url)));
+});
+
+// #1395: sentences that were approved, broke the ratchet or a content test and went back to pending are
+// held. #1392 set 7 takeaways back to pending and the next batch approved the same 7 again.
+test('#1395: a held sentence is neither sent nor approved until its text changes', () => {
+  const reg = { version: 'copy-registry/v1', entries: [
+    { id: 'tarot.a', category: 'reading', text: 'Câu thử A.', status: 'pending' },
+    { id: 'tarot.b', category: 'reading', text: 'Câu thử B.', status: 'pending' },
+  ] };
+  const held = { 'tarot.a': { digest: digest('Câu thử A.'), reason: 'thử' } };
+  assert.equal(isHeld(reg.entries[0], held), true);
+  assert.equal(isHeld(reg.entries[1], held), false);
+  assert.equal(isHeld({ ...reg.entries[0], text: 'Câu thử A, viết lại.' }, held), false, 'an edited text is no longer held');
+  // Held through the committed file the batch really reads: write one for these ids.
+  const dir = mkdtempSync(join(tmpdir(), 'held-'));
+  try {
+    const file = join(dir, 'held.json');
+    writeFileSync(file, JSON.stringify({ held }));
+    assert.deepEqual(readHeld(file), held);
+    assert.deepEqual(readHeld(join(dir, 'missing.json')), {}, 'no file means nothing held');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const decisionsAll = [{ id: 'tarot.a', decision: 'approve', reason: 'rõ' }, { id: 'tarot.b', decision: 'approve', reason: 'rõ' }];
+  const next = applyDecisions(reg, decisionsAll, '2026-12-25', new Map([['tarot.a', digest('Câu thử A.')], ['tarot.b', digest('Câu thử B.')]]), held);
+  assert.deepEqual(next.entries.map(e => e.status), ['pending', 'approved'], 'Codex saying yes does not release a hold');
+});
+
+// #1395 auto-1 (Codex P2): the test above never went through batchFor or main, so removing the filter
+// from `unreviewed` left it green. These two drive the batch the way the loop does.
+test('#1395: batchFor leaves a held sentence out, and takes it back once its text changes', () => {
+  const reg = { version: 'copy-registry/v1', entries: [
+    { id: 'tarot.a', category: 'reading', text: 'Câu thử A.', status: 'pending' },
+    { id: 'tarot.b', category: 'reading', text: 'Câu thử B.', status: 'pending' },
+  ] };
+  const held = { 'tarot.a': { digest: digest('Câu thử A.'), reason: 'thử' } };
+  assert.deepEqual(batchFor(reg, {}, held).map(e => e.id), ['tarot.b']);
+  const edited = { ...reg, entries: reg.entries.map(e => e.id === 'tarot.a' ? { ...e, text: 'Câu thử A, viết lại.' } : e) };
+  assert.deepEqual(batchFor(edited, {}, held).map(e => e.id).sort(), ['tarot.a', 'tarot.b'], 'changed text is no longer held');
+  assert.deepEqual(batchFor(reg, {}, {}).map(e => e.id).sort(), ['tarot.a', 'tarot.b'], 'no hold, both go');
+});
+
+test('#1395: main never sends or approves a held sentence, and a rewritten one is approved again', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'copy-review-held-'));
+  try {
+    const reg = { version: 'copy-registry/v1', entries: [
+      { id: 'tarot.a', category: 'reading', text: 'Câu thử A.', status: 'pending' },
+      { id: 'tarot.b', category: 'reading', text: 'Câu thử B.', status: 'pending' },
+    ] };
+    const held = { 'tarot.a': { digest: digest('Câu thử A.'), reason: 'thử' } };
+    const approveBoth = join(dir, 'both.json');
+    writeFileSync(approveBoth, JSON.stringify({ decisions: [
+      { id: 'tarot.a', decision: 'approve', reason: 'rõ' }, { id: 'tarot.b', decision: 'approve', reason: 'rõ' }] }));
+    const approveB = join(dir, 'b.json');
+    writeFileSync(approveB, JSON.stringify({ decisions: [{ id: 'tarot.b', decision: 'approve', reason: 'rõ' }] }));
+    const go = (file, entries, extra = {}) => {
+      writeFileSync(join(dir, 'reg.json'), JSON.stringify({ ...reg, entries }));
+      return main(['--dry-run', '--fake-codex', file], { run: () => {}, out: { write() {} }, registryPath: join(dir, 'reg.json'), held, ...extra });
+    };
+    // The batch main builds has no tarot.a, so a decision on it is an unexpected id.
+    assert.throws(() => go(approveBoth, reg.entries), /unexpected decision id: tarot\.a/);
+    const result = go(approveB, reg.entries);
+    assert.deepEqual(result.registry.entries.map(e => e.status), ['pending', 'approved']);
+    // Rewritten text: the hold no longer fits, so it is sent and Codex can approve it.
+    const rewritten = reg.entries.map(e => e.id === 'tarot.a' ? { ...e, text: 'Câu thử A, viết lại.' } : e);
+    const again = go(approveBoth, rewritten);
+    assert.deepEqual(again.registry.entries.map(e => e.status), ['approved', 'approved']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('#1395: the committed hold file lists only pending sentences whose text it was written for', () => {
+  const file = JSON.parse(readFileSync(heldPath, 'utf8'));
+  const registryFile = JSON.parse(readFileSync(new URL('../apps/api/app/domains/content/copy_registry.json', import.meta.url), 'utf8'));
+  const byId = new Map(registryFile.entries.map(e => [e.id, e]));
+  assert.ok(Object.keys(file.held).length > 0);
+  for (const [id, hold] of Object.entries(file.held)) {
+    const entry = byId.get(id);
+    assert.ok(entry, `${id} is in the registry`);
+    assert.equal(entry.status, 'pending', `${id} is held, so it must not be approved`);
+    assert.equal(hold.digest, digest(entry.text), `${id}: the text changed, remove its hold`);
+    assert.ok(String(hold.reason ?? '').length > 10, `${id} says why`);
+  }
 });

@@ -23,7 +23,9 @@ from app.domains.readings.daily_psychology import (
 from app.domains.readings.daily_rotation import (
     DAILY_TOP_K,
     VARIETY_KEY_VERSION,
+    _calendar_action_shift,
     axis_slot,
+    calendar_slots,
     cycle_order,
     daily_variety_seed,
     day_index,
@@ -117,6 +119,106 @@ def test_staircase_repeats_a_whole_combination_only_after_every_combination(
     ]
     with pytest.raises(ValueError):
         staircase_slots(seed, axes, -1)
+
+
+def _real_axis_sizes() -> set[tuple[int, int, int]]:
+    """(headlines, scenes, actions) of every Daily situation, in both advice lists."""
+
+    sizes = set()
+    for issue in DAILY_ISSUES:
+        for actions in (issue.advice, issue.relationship_advice):
+            if actions:
+                sizes.add((len(issue.headlines), len(issue.scenes), len(actions)))
+    return sizes
+
+
+def _keyed(sizes: tuple[int, int, int]) -> tuple[tuple[str, int], ...]:
+    return tuple(
+        (f"{axis}:x", size)
+        for axis, size in zip(("headline", "scene", "action"), sizes, strict=True)
+    )
+
+
+def _repeats_within_a_week(slots: list[int], days: list[int]) -> int:
+    """Served days whose value was already served less than 7 days before (the gate's rule)."""
+
+    return sum(
+        1
+        for i, slot in enumerate(slots)
+        if any(slots[j] == slot and days[i] - days[j] < 7 for j in range(i))
+    )
+
+
+@pytest.mark.parametrize("period", [2, 3, 4, 6])
+@pytest.mark.parametrize("sizes", sorted(_real_axis_sizes()))
+def test_calendar_slots_keep_a_regularly_served_headline_out_of_the_week(
+    period: int, sizes: tuple[int, int, int]
+) -> None:
+    """#1394: a situation served every ``period`` days (2, 3, 4 or 6) never shows a headline it
+    showed in the 6 days before. The plain calendar day made the headline come back exactly every
+    6 days, so it did so on every appearance for period 6 and on every third or second one for
+    periods 2 and 3 (the gate: 6004 days against 2726)."""
+
+    axes = _keyed(sizes)
+    for owner in (OWNER_A, OWNER_B):
+        seed = daily_variety_seed(KEY, owner, "catalog-x")
+        for start in range(period):
+            days = list(range(start, 400, period))
+            stepped = [calendar_slots(seed, axes, d)[0] for d in days]
+            plain = [staircase_slots(seed, axes, d)[0] for d in days]
+            assert _repeats_within_a_week(stepped, days) == 0, (period, start)
+            if period != 4:  # 4 days apart never meets the exact 6 of the plain day
+                assert _repeats_within_a_week(plain, days) > 0, (period, start)
+
+
+@pytest.mark.parametrize("period", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("sizes", sorted(_real_axis_sizes()))
+def test_calendar_slots_never_show_the_same_scene_twice_in_a_week(
+    period: int, sizes: tuple[int, int, int]
+) -> None:
+    """The gate's "main content" is the explanation plus the scene: 0 repeats in 7 days, whatever
+    days the situation is served on."""
+
+    axes = _keyed(sizes)
+    seed = daily_variety_seed(KEY, OWNER_A, "catalog-x")
+    for start in range(period):
+        days = list(range(start, 400, period))
+        scenes = [calendar_slots(seed, axes, d)[1] for d in days]
+        assert _repeats_within_a_week(scenes, days) == 0, (period, start)
+
+
+@pytest.mark.parametrize("sizes", sorted(_real_axis_sizes()))
+def test_calendar_slots_change_every_axis_every_day_and_keep_the_card_apart(
+    sizes: tuple[int, int, int],
+) -> None:
+    axes = _keyed(sizes)
+    seed = daily_variety_seed(KEY, OWNER_A, "catalog-x")
+    cards = [calendar_slots(seed, axes, day) for day in range(5000)]
+    assert all(all(x != y for x, y in zip(a, b, strict=True)) for a, b in pairwise(cards))  # AC02
+    last: dict[tuple[int, ...], int] = {}
+    for day, card in enumerate(cards):
+        if card in last:
+            assert day - last[card] >= 90, (day, last[card])  # AC03
+        last[card] = day
+
+
+def test_calendar_slots_are_built_for_every_axis_size_of_the_catalog() -> None:
+    """A catalog change that leaves the walk without a verified shift would silently serve the plain
+    day again (and the gate's headline repeat would come back); this fails first."""
+
+    for sizes in _real_axis_sizes():
+        assert _calendar_action_shift(*sizes) is not None, sizes
+
+
+def test_calendar_slots_fall_back_to_the_plain_day_for_sizes_the_walk_is_not_built_for() -> None:
+    seed = daily_variety_seed(KEY, OWNER_A, "catalog-x")
+    for sizes in ((6, 5, 24), (2, 8, 24), (6, 8, 4)):
+        axes = _keyed(sizes)
+        assert [calendar_slots(seed, axes, d) for d in range(50)] == [
+            staircase_slots(seed, axes, d) for d in range(50)
+        ]
+    with pytest.raises(ValueError):
+        calendar_slots(seed, _keyed((6, 8, 24)), -1)
 
 
 def test_cycles_are_reshuffled_and_a_single_value_axis_stays_put() -> None:

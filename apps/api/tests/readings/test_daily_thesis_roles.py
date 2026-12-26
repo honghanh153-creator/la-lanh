@@ -19,6 +19,7 @@ from itertools import pairwise
 
 import pytest
 
+from app.domains.content.copy_approval import approved_copy, approved_ids
 from app.domains.readings.daily_personalization import (
     CAPACITY_AT_WORK_MEANING,
     PAIR_RULES,
@@ -30,6 +31,7 @@ from app.domains.readings.daily_psychology import (
     NO_PERSONAL_MEANING,
     DailyIssuePattern,
 )
+from app.domains.readings.takeaway_variants import ROAST_TAKEAWAY_PREFIX, TAKEAWAY_PREFIX
 
 _ISSUES = {issue.key: issue for issue in DAILY_ISSUES}
 
@@ -118,6 +120,46 @@ _ADVICE = re.compile(
     r"\b(?:có thể|hãy|đừng|cứ việc)\b|(?:^|\bbạn\s+)(?:nên|thử)\b",
     re.IGNORECASE,
 )
+# The same rule for a sentence the copy registry serves in the explanation. "có thể" is advice
+# only when the reader is told what they may do ("Bạn có thể nói ..."); said of a thing ("Giờ hẹn
+# đổi một chút cũng có thể làm ...") it states a consequence, which is what a takeaway is for.
+_ADVICE_REGISTRY = re.compile(
+    r"\b(?:hãy|đừng|cứ việc)\b"
+    r"|(?:^|[.!?]\s+)bạn\s+(?:có thể|nên|thử)\b"
+    r"|(?:^|\bbạn\s+)(?:nên|thử)\b",
+    re.IGNORECASE,
+)
+# A bare command has no "hãy", "đừng" or "bạn nên", so the pattern above cannot see it. Codex #1395
+# (auto-1) found four Roast takeaways that still tell the reader what to do. Three shapes cover
+# them, and each is tied to what the shape means:
+#   - the sentence ends on the particle "đi" ("... rồi đi tiếp đi.");
+#   - the sentence opens with a bare action verb and goes on to a clause "đâu cần ..." or
+#     "không cần ..." (an order with permission attached: "Giữ phần dùng được, ..., đâu cần ...");
+#   - a "phần X thì <verb>, phần Y thì <verb>" split, which hands out one order per part.
+# A sentence that opens with a verb used as a subject ("Hỏi lại một câu thường nhanh hơn ...")
+# has none of these and stays allowed. This is a net with holes, not a proof: the hold list in
+# scripts/copy-batch-held.json is what stops a reviewed sentence from coming back.
+_ACTION_VERBS = (
+    "giữ|sửa|chọn|hỏi|nói|gửi|làm|tìm|đổi|bỏ|xem|nhắn|mở|ghi|đọc|chốt|đợi|nghỉ|bấm|"
+    "từ chối|đồng ý|thử"
+)
+_BARE_COMMAND = re.compile(
+    r"\bđi\s*[.!?]*$"
+    rf"|^(?:{_ACTION_VERBS})\b[^.!?]*,\s*(?:đâu|không)\s+cần\b"
+    rf"|\bthì\s+(?:{_ACTION_VERBS})\s*,[^.!?]*\bthì\s+(?:{_ACTION_VERBS})\b",
+    re.IGNORECASE,
+)
+
+
+def _gives_command(text: str) -> bool:
+    """True when a sentence of ``text`` has an advice word or one of the bare-command shapes."""
+
+    return any(
+        _ADVICE_REGISTRY.search(sentence) or _BARE_COMMAND.search(sentence)
+        for sentence in re.split(r"(?<=[.!?])\s+", text.strip())
+    )
+
+
 # Grammar and referents; sharing these is not repeating an idea.
 _FUNCTION = frozenset(
     "bạn mình của và là không có nghĩa người kia khi thì đã đang một những các cho với "
@@ -227,3 +269,68 @@ def test_every_takeaway_has_a_reviewed_information_role() -> None:
         assert _ISSUES[key].takeaway == text, (key, "re-review TAKEAWAY_ROLES")
         assert role in {"consequence", "reframe"}, key
         assert adds, key
+
+
+def approved_registry_takeaways() -> list[tuple[str, str]]:
+    """Every takeaway sentence the registry can serve in the explanation today, direct and Roast
+    (``takeaway_variants.served_takeaway`` puts it into ``thesis``)."""
+
+    return [
+        (entry_id, text)
+        for prefix in (TAKEAWAY_PREFIX, ROAST_TAKEAWAY_PREFIX)
+        for entry_id in approved_ids(prefix)
+        if (text := approved_copy(entry_id)) is not None
+    ]
+
+
+@pytest.mark.parametrize(("entry_id", "text"), approved_registry_takeaways())
+def test_approved_registry_takeaway_gives_no_advice(entry_id: str, text: str) -> None:
+    """Codex review of #1392: the contract (v7) puts instructions in ``micro_action`` only. A
+    registry takeaway reaches the reader inside the explanation, next to a separate action, so
+    an approved one that tells the reader what to do gives them two instructions."""
+
+    assert not _gives_command(text), (entry_id, text)
+
+
+def test_registry_advice_detector_catches_the_reviewed_sentences_and_spares_consequences() -> None:
+    """Guard the guard: the sentences Codex rejected in #1392 fail; a consequence with "có thể" in
+    it, which Codex approved, does not."""
+
+    for advice in (
+        "Chốt giờ mới xong rồi hãy xếp lại các việc khác trong ngày.",
+        'Bạn có thể nói "để mình xem lại" trước khi nhận giúp.',
+        "Bạn có thể sửa sau khi nghe góp ý, không cần sửa hết trước khi gửi.",
+        "Bạn có thể đồng ý phần mình hiểu và hỏi thêm về phần chưa hiểu.",
+        'Bạn có thể nói "để mình nghĩ đã" thay vì đồng ý ngay.',
+        "Bạn có thể giữ phần còn dùng được của cách cũ và đổi phần chưa ổn.",
+        "Bạn có thể sửa một câu nói mà không cần giải thích hết mọi chuyện.",
+    ):
+        assert _gives_command(advice), advice
+    for consequence in (
+        "Giờ hẹn đổi một chút cũng có thể làm các việc khác trong ngày phải dời theo.",
+        "Một câu hỏi từ bạn có thể giúp cả nhóm hiểu cùng một điều.",
+        "Hỏi lại một câu thường nhanh hơn đoán nhiều lần.",
+    ):
+        assert not _gives_command(consequence), consequence
+
+
+def test_bare_command_detector_catches_the_four_sentences_codex_found_in_1395() -> None:
+    """Codex #1395 auto-1: these four were approved, told the reader what to do, and passed the
+    word-based check. They fail here; consequence sentences with the same openings pass."""
+
+    for command in (
+        "Tìm lựa chọn hoàn hảo thì hơi lâu, chọn cái đủ ổn rồi đi tiếp đi.",
+        "Sửa sau khi nghe góp ý cũng được, đâu cần sửa hết rồi mới dám gửi.",
+        "Phần hiểu thì đồng ý, phần chưa hiểu thì hỏi, không cần gật hết cho trọn gói.",
+        "Giữ phần dùng được, đổi phần chưa ổn, đâu cần bỏ hết hay giữ hết.",
+    ):
+        assert _gives_command(command), command
+    for consequence in (
+        "Hỏi lại một câu thường nhanh hơn đoán nhiều lần.",
+        "Hỏi đúng chỗ bạn lo thì người đọc mới góp ý đúng chỗ đó.",
+        "Bản nháp đầu chỉ cần cho người ta biết bạn định làm gì, không cần lên bìa tạp chí.",
+        'Câu "để mình nghĩ đã" có sẵn đó, đâu bắt buộc phải gật ngay.',
+        "Đổi cách làm đâu có làm công sức trước đó biến mất.",
+        "Cuộc trò chuyện đi tiếp được khi bạn nói lại cho rõ.",
+    ):
+        assert not _gives_command(consequence), consequence

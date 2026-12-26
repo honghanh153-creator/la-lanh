@@ -155,6 +155,19 @@ test('owner 14.11: a lesson the owner declined is neither done nor open, and kee
   assert.match(renderLessons(s), /1 owner quyết không làm, rủi ro vẫn còn \(L05\)/);
 });
 
+// L128 (22:10 on 21.12): the 22:00 report said 11 overdue; L112 was due that same day and still open, so it is the 12th.
+// The last report of a day is the 22:00 one, so a lesson due today and still open counts; one due tomorrow does not.
+test('L128: an open lesson due today counts as overdue in the report line, one due tomorrow does not', () => {
+  const reg = { lessons: [
+    { id: 'L110', title: 'a', who: 'claude', due: '2026-12-20', status: 'open' },
+    { id: 'L112', title: 'b', who: 'claude', due: '2026-12-21', status: 'open' },
+    { id: 'L130', title: 'c', who: 'claude', due: '2026-12-22', status: 'open' },
+  ] };
+  const s = summarize(reg, { today: '2026-12-21', verified: {} });
+  assert.deepEqual(s.overdue, ['L110', 'L112']);
+  assert.match(renderLessons(s), /\*\*2 quá hạn\*\* \(L110, L112\)/);
+});
+
 test('the lessons test itself runs in CI', () => {
   assert.ok(ciTestFiles().has('scripts/collab-lessons.test.mjs'));
 });
@@ -253,4 +266,23 @@ test('an e2e spec is accepted as a lesson test only when CI runs it, and rejecte
   assert.match(lessons.problems(done, { base, ciFiles: lessons.ciTestFiles(noE2e, { base }) })[0], /CI never runs it/, 'a spec CI does not run is rejected');
   writeFileSync(join(base, 'apps/web/tests/e2e/a.spec.ts'), 'test.skip("works at 360px", async () => {});\ntest("works at 360px", async () => {});\n');
   assert.match(lessons.problems(done, { base, ciFiles: lessons.ciTestFiles(pkg, { base }) })[0], /skips, marks fixme or focuses a test/);
+});
+
+// L114 (#1270, 18.12.2026): after the weekly release the canonical runbook still named the previous
+// build, schema and rollback target. Its "Current production" section must match the newest entry of
+// the release history, so an operator following it in a recovery picks the right rollback anchor.
+test('L114 (#1270): the runbook current-production section names the release, schema and rollback of the newest history entry', () => {
+  const runbook = readFileSync(join(lessons.root, 'docs/operations/hetzner-supabase-release-runbook.md'), 'utf8');
+  const history = readFileSync(join(lessons.root, 'docs/operations/lich-su-phat-hanh.md'), 'utf8');
+  const section = /^## Current production — [\d-]+\n([\s\S]*?)(?=\n## )/m.exec(runbook)?.[1] ?? '';
+  const entry = /^### [\d.]+ — [^\n]*`([0-9a-f]{12})`\n([\s\S]*?)(?=\n### |\n## |(?![\s\S]))/m.exec(history.slice(history.indexOf('## Đã phát hành')));
+  assert.ok(section && entry, 'both documents have the section');
+  const [, id, body] = entry;
+  assert.match(section, new RegExp(`Release \`${id}\` is live`), 'the runbook names the newest released build');
+  const schema = /→ `(\d{8}_\d{4})`/.exec(body)?.[1];
+  assert.ok(schema, 'the history entry has a schema head');
+  assert.ok(section.includes(`\`${schema}\``), `the runbook names schema head ${schema}`);
+  const rollback = /Quay lại \| `la-lanh:([0-9a-f]{12})`/.exec(body)?.[1];
+  assert.ok(rollback, 'the history entry has a rollback target');
+  assert.ok(section.includes(`la-lanh:${rollback}`), `the runbook names rollback target ${rollback}`);
 });
