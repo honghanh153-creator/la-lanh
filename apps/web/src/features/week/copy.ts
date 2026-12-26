@@ -1,11 +1,11 @@
 import type { WeekNote } from "../../shared/api/client";
 
 /**
- * PENDING copy (#1115, US-26): every sentence below is a draft that no one has approved.
- * Each is filed in copy_registry.json as `web.week.*` with status `pending` (ids in WEEK_COPY_IDS), and
- * must not be marked approved here, except two generic labels reused
- * verbatim from approved registry entries: `retry` "Thử lại" (month.ui.retry) and `backIcon` "Quay lại"
- * (web.money.back). Those two are not new copy; the list for review is
+ * PENDING copy (#1115, US-26): not every sentence below is approved; some are still drafts.
+ * Each is filed in copy_registry.json as `web.week.*` (ids in WEEK_COPY_IDS), and only that entry says
+ * whether it is `pending` or `approved` (with approver, date and digest of the exact sentence). Two generic
+ * labels are reused verbatim from approved registry entries: `retry` "Thử lại" (month.ui.retry) and
+ * `backIcon` "Quay lại" (web.money.back). Those two are not new copy; the list for review is
  * docs/reviews/2026-12-12-week-note-1115/copy-pending.md. Plain everyday speech (R15), no technical cause.
  */
 export const WEEK_COPY = {
