@@ -44,7 +44,8 @@ function parseCriteria(body) {
   const ids = [];
   for (const line of lines.slice(start + 1)) {
     if (/^##\s/.test(line.trim())) break;
-    const m = /^\s*[-*]\s*(\[[ xX]\]\s*)?(.*)$/.exec(line);
+    // A list marker is followed by a space: a bold line (`**DoD:** …`) is not a criterion (#1422).
+    const m = /^\s*[-*]\s+(\[[ xX]\]\s*)?(.*)$/.exec(line);
     if (!m || !m[2].trim()) continue;
     const named = /\b(AC[\w-]*\d+|TC\d+)\b/.exec(m[2]);
     ids.push(named ? named[1].toUpperCase() : `TC${ids.length + 1}`);
