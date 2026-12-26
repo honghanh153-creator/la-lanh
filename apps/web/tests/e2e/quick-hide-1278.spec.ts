@@ -197,8 +197,7 @@ test.describe("with the flag on in a throwaway build", () => {
     test(`${id}: one button, 44px, on the right, in the first screen, not covered; one press hides (AC-CN01, CN03, CN04, CN06, CN15)`, async ({ page }, testInfo) => {
       answers = { ...ANSWERS, ...ANSWERS_FOR[id] };
       await serveFlagOnBuild(page, dist);
-      const shots = resolve(OUT_DIR, testInfo.project.name);
-      mkdirSync(shots, { recursive: true });
+      mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
       if (id === "radar-invite") {
         await page.addInitScript(() => {
           sessionStorage.setItem("la-lanh-session-epoch", "epoch-test");
@@ -214,7 +213,7 @@ test.describe("with the flag on in a throwaway build", () => {
         await page.waitForLoadState("networkidle");
         await expect(page.getByText(ERROR_STATES), `the real screen, not an error: ${id}`).toHaveCount(0);
         if (id === "radar-recipient") await expect(page.getByRole("heading", { name: "Tiêu đề thử." })).toBeVisible();
-        await page.screenshot({ path: resolve(shots, `${id}-${width}.png`), animations: "disabled", scale: "css" });
+        await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${id}-${width}.png`), animations: "disabled", scale: "css" });
 
         const at = `${id} at ${width}x${height}`;
         const box = await measure(page);
@@ -238,7 +237,7 @@ test.describe("with the flag on in a throwaway build", () => {
         expect(requests.filter((item) => item.startsWith("/v1/")), `requests: ${at}`).toEqual([]);
         expect(await kept(page), `storage: ${at}`).toBe(before);
         page.removeAllListeners("request");
-        if (id === "home") await page.screenshot({ path: resolve(shots, `neutral-${width}.png`), animations: "disabled", scale: "css" });
+        if (id === "home") await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `neutral-${width}.png`), animations: "disabled", scale: "css" });
       }
     });
   }
