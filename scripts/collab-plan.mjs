@@ -2,6 +2,7 @@
 // nothing new after lastStartAt (hours in collab-trust.mjs; owner 14.11.2026: 06:50, 08:00, 23:35, end 23:59).
 import { join } from 'node:path';
 import { agentMarker, autoStartAt, clean, codexDailyCap, cutoffAt, hhmmOf, isTrusted, lastStartAt, makeGh, parseOwnerReply, planOpensAt, readJson, repo, stateDir, vnNow, writeJson } from './collab-trust.mjs';
+import { dailyGoal } from './collab-done.mjs';
 import { isMain } from './is-main.mjs';
 
 export const planTitle = 'Kế hoạch chạy tự động hằng ngày';
@@ -125,6 +126,7 @@ export function renderPlan(now, turns, { codexLeft, cap = codexDailyCap, gap = n
     ...(items.length ? items : ['Chưa có việc nào sẵn sàng.']),
     ...(short > 0 && !drain ? [`Còn thiếu ${short} việc so với mức ${planMin}: Claude chọn tiếp từ backlog \`auto: yes\` khi có chỗ (mỗi lúc 1 việc đang làm + 1 việc đang review), và ghi nguồn / AC cùng dòng "Người dùng thấy gì" vào issue này.`] : []),
     ...copyLines(committed),
+    `Mục tiêu hôm nay: xong ${dailyGoal} việc (mỗi việc: PR có "Việc: #N" và ít nhất một tiêu chí, đã gộp vào integration kèm Codex APPROVE; không tính báo cáo hay retro). Số đã xong x/${dailyGoal} nằm trong báo cáo buổi sáng, 14h và 22h.`,
     'Tiến độ hôm nay = việc xong / việc đã chọn (xong là đã merge vào integration). PR khác trong bảng làm nếu kịp.',
     '',
     '| PR | Nhóm | Lượt kế tiếp | Lý do | Tiêu đề |',

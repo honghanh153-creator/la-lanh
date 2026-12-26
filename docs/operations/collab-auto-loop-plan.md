@@ -191,6 +191,8 @@ Session mà owner đang trực tiếp trò chuyện không bị lịch này ch�
 
 **Base đã thử (P1-A).** Chế độ local: check chỉ chạy khi `collab/integration` đã nằm trong head (tự đồng bộ cho nhánh `agent/*`; nhánh khác sang Claude merge vào), base ghi là SHA đó. Chế độ CI: job `check` của `pr-check` ghi annotation `pr-check-tested-base` từ parent đầu của merge commit nó thật sự thử; không có annotation hoặc khác SHA hiện tại thì không đăng PASS, chờ lượt CI mới.
 
+**Việc xong trên mục tiêu 10 mỗi ngày (owner 26.12.2026, #1420).** Bản chụp 08/14/22 và plan ngày cùng nói một số: "Việc xong hôm nay: x/10" (`collab-done.mjs`, `dailyGoal` 10). Một việc tính là xong khi có PR đã gộp vào integration trong ngày (giờ Việt Nam, tới giờ chụp) ghi `Việc: #N`, ghi ít nhất một tiêu chí, và có Codex APPROVE ở đúng head đã gộp; nhiều PR cho một việc tính một lần. Báo cáo, retro, registry (tiêu đề `docs(review|report|retro|registry|status)` hoặc nhãn `retro`, `report`) không tính; PR thiếu việc, tiêu chí hay APPROVE được nêu riêng trong dòng báo cáo kèm số PR. Việc kế hoạch 7 tuần có mọi tiêu chí đạt trong ngày đếm riêng ("đóng đủ"), không cộng vào số việc xong. Không đọc được danh sách hay bằng chứng thì ghi "chưa đo được", không ghi 0. Không đổi dòng "Việc đạt tiêu chí" của các việc đã chọn buổi sáng.
+
 ### 4.3 `collab-turn.mjs` — bảng lượt
 
 | Trạng thái PR | Lượt |

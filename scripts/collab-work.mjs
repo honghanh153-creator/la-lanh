@@ -123,10 +123,10 @@ export function renderProgress(p) {
 export const workHistoryLimit = 50;
 export function ghFetch(gh, { limit = workHistoryLimit } = {}) {
   return item => {
-    const issue = gh.json(['issue', 'view', String(item), '--repo', repo, '--json', 'body']);
+    const issue = gh.json(['issue', 'view', String(item), '--repo', repo, '--json', 'body,labels']);
     const found = gh.json(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', integration, '--limit', String(limit),
       '--search', `"Việc: #${item}" in:body`, '--json', 'number,body,state,baseRefName,headRefOid,comments,mergedAt']);
     if (found.length >= limit) throw new Error(`việc #${item} có từ ${limit} PR trở lên, chưa đọc hết`);
-    return { body: issue.body, prs: found.filter(pr => workRef(pr.body) === item) };
+    return { body: issue.body, labels: issue.labels ?? [], prs: found.filter(pr => workRef(pr.body) === item) };
   };
 }
