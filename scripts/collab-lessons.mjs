@@ -220,6 +220,19 @@ export function summarize(register, { today = vnNow().date, verified = null, inv
   return { total: lessons.length, done: done.length, open: open.length, owner: owner.length, declined: declined.map(l => l.id), overdue: overdue.map(l => l.id), unconfirmed: unconfirmed.map(l => l.id), invalid: invalid.length, offline: verified === null };
 }
 
+// #1512: the lessons still owed, oldest due date first, for the "Đã hứa — đã làm chưa" part of the reports.
+// Throws when the register is invalid (the caller records "chưa đo được", never an empty list).
+export function lessonPromises({ register = () => readRegister(), today = vnNow().date, view, online = true } = {}) {
+  const reg = register();
+  const invalid = problems(reg);
+  if (invalid.length) throw new Error(`sổ bài học sai ${invalid.length} chỗ`);
+  const verified = online ? verify(reg, view ? { view } : {}) : null;
+  const s = summarize(reg, { today, verified, invalid });
+  const owed = new Set(s.overdue);
+  const list = (reg.lessons ?? []).filter(l => owed.has(l.id)).sort((a, b) => String(a.due).localeCompare(String(b.due)) || String(a.id).localeCompare(String(b.id), 'en', { numeric: true }));
+  return { open: s.open, overdue: s.overdue.length, owner: s.owner, oldest: list.slice(0, 5).map(l => ({ id: l.id, due: l.due, title: String(l.title ?? '').length > 70 ? `${String(l.title).slice(0, 69).trimEnd()}…` : String(l.title ?? '') })) };
+}
+
 export function renderLessons(s) {
   if (s.invalid) return `Lời hứa sửa quy trình: sổ đang sai ${s.invalid} chỗ, cần sửa trước khi tính.`;
   const parts = [s.offline ? `chưa xác minh trên GitHub (${s.unconfirmed.length} mục ghi xong)` : `${s.done}/${s.total} đã chạy thật (đã merge, Codex duyệt)`, `${s.open} đang làm`];

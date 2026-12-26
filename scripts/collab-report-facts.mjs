@@ -40,6 +40,24 @@ export function renderPlanWeeks(p) {
   return `Kế hoạch 7 tuần (máy đếm theo nhãn): hôm nay đóng ${p.closedToday} việc${today.length ? ` (${today.join(', ')})` : ''}; đã đóng/tổng: ${totals.join(', ') || 'chưa có việc nào'}${p.unsorted.length ? `; ${p.unsorted.length} việc chưa gắn tuần (${p.unsorted.map(n => `#${n}`).join(', ')})` : ''}.`;
 }
 
+// #1512 (owner 26.12.2026): every report says what was promised and is still not done, from the lessons register
+// (open and overdue) and the 7-week plan issues that are still open, so a promise cannot go quiet.
+const ddmm = date => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
+export function renderPromises(p) {
+  const lines = ['Đã hứa — đã làm chưa:'];
+  const l = p?.lessons;
+  if (l) {
+    lines.push(`- Bài học trong sổ: ${l.open} chưa xong${l.overdue ? `, **${l.overdue} quá hạn**` : ', không có mục quá hạn'}${l.owner ? `, ${l.owner} chờ owner` : ''}.`);
+    for (const x of l.oldest ?? []) lines.push(`  - ${x.id} (hạn ${ddmm(x.due)}): ${x.title}`);
+    if (l.overdue > (l.oldest ?? []).length) lines.push(`  - và ${l.overdue - l.oldest.length} bài quá hạn khác (cũ nhất ở trên)`);
+  } else lines.push('- Bài học trong sổ: chưa đo được.');
+  if (Array.isArray(p?.planOpen)) {
+    const head = p.planOpen.slice(0, 8).map(n => `#${n}`).join(', ');
+    lines.push(`- Việc kế hoạch 7 tuần còn mở: ${p.planOpen.length}${p.planOpen.length ? ` (${head}${p.planOpen.length > 8 ? ', …' : ''})` : ''}.`);
+  } else lines.push('- Việc kế hoạch 7 tuần còn mở: chưa đo được.');
+  return lines;
+}
+
 export const lmsQuietMinutes = 120;
 const junk = new Set(['node_modules', '.git', '.next', '.cache']);
 
