@@ -7,6 +7,7 @@ import { runControl } from './collab-codex-control.mjs';
 import { dailyReceiptAudit, runMerge } from './collab-merge.mjs';
 import { ciCheck, heavyJobFree, runCheckInClone } from './collab-check.mjs';
 import { incidentPreflightAlert, incidentPreflightSubject, runPreflight } from './collab-preflight.mjs';
+import { ghFetch } from './collab-work.mjs';
 import { clean, makeGh, readJson, vnNow } from './collab-trust.mjs';
 import { opsAlert, planTurns, resolveOpsAlert, tick } from './collab-turn.mjs';
 import { postOwnerNotes, renderBoard, upsertBoard } from './collab-status.mjs';
@@ -71,7 +72,7 @@ export function runTick(gh = makeGh(), preflight = () => missingTools(), { run =
   try { areaNote({ gh, log, alert: text => opsAlert(gh, text, areaWatchSubject), resolve: text => resolveOpsAlert(gh, text, areaWatchSubject) }); } catch (error) { log(`area watch failed: ${clean(error.message, 200)}`); }
   const result = run({ gh, preflight, log, prPreflight: n => {
       const pr = gh.pr(n);
-      const result = runPreflight(pr);
+      const result = runPreflight(pr, { item: ghFetch(gh) });
       try { incidentAlert(pr, result, text => opsAlert(gh, text, incidentPreflightSubject)); } catch {}
       return result;
     }, heavyFree: () => heavyJobFree(), board, check: (n, o) => runCheckInClone(n, { ...o, gh }), ciStatus: head => ciCheck(gh, head), review: (n, o) => runReview(n, { ...o, gh }), control: (facts, o) => runControl(facts, o), merge: n => runMerge(n, { gh }), alert: text => opsAlert(gh, text),

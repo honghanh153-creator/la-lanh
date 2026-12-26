@@ -24,6 +24,8 @@ Nhận việc → 1. Research (GitHub + nguồn chính thức) → 2. Quyết đ
 
 Mức quyết định cổng nào bắt buộc (bảng mục 4). Khi phân vân, chọn mức cao hơn.
 
+**Một PR làm trọn một việc (26.12.2026, #1497).** Việc cỡ S/M làm đủ mọi tiêu chí của issue trong một PR. Chỉ cỡ L được chia, và PR đầu ghi dòng `PR sau: AC3, AC4 (Codex)` (tiêu chí còn lại, ai làm). Việc S/M chỉ được chia khi tiêu chí còn lại phải chờ ai hoặc chờ gì, ghi trong dòng đó (`PR sau: AC3 (chờ chủ duyệt câu chữ)`). PR việc tiếp chỉ ghi tiêu chí còn thiếu. Kiểm đầu vào của vòng tự động (`collab-whole.mjs`) chặn PR không theo.
+
 | Mức | Khi nào | Ví dụ |
 |---|---|---|
 | **S** nhỏ | Sửa lỗi cục bộ, không đổi hành vi người dùng thấy, không đổi dữ liệu/API | lỗi định dạng, test flaky, tooling của vòng tự động |
