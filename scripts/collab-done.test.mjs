@@ -16,6 +16,7 @@ const approved = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 const reviewed = view => approved.has(view.number);
 const evidence = number => ({ number });
 const issue = { body: '## Tiêu chí đạt\n\n- AC1 một\n- AC2 hai\n', labels: [{ name: 'ke-hoach-7-tuan' }] };
+const daily = { labels: [{ name: 'daily-lane' }] }; // a PR of the Daily lane, not the process lane
 const count = (merged, extra = {}) => countDone({ date, at, merged, evidence, reviewed, itemInfo: () => ({ ...issue, prs: [] }), ...extra });
 
 test('#1420: an item is done by a merged PR that names it, claims a criterion and has the review proof', () => {
@@ -36,8 +37,8 @@ test('#1420: two PRs for one item count once; the day is the Vietnam day up to t
 
 test('#1420: no item, no criterion, no review proof, or a report is not counted, and the line says why', () => {
   const merged = [
-    pr(1, 'không ghi việc'),
-    pr(2, 'Việc: #12\nTiêu chí đạt: (chưa)'),
+    pr(1, 'không ghi việc', daily),
+    pr(2, 'Việc: #12\nTiêu chí đạt: (chưa)', daily),
     pr(3, body(13), { title: 'docs(review): 25.12 retro of the auto loop' }),
     pr(4, body(14), { labels: [{ name: 'report' }] }),
     pr(5, body(15), { title: 'docs(registry): r40' }),
@@ -57,7 +58,7 @@ test('#1420: plan items closed in full that day are counted on their own line, n
   const info = n => (n === 11
     ? { ...issue, prs: [{ number: 1, mergedAt: T, body: body(11, 'AC1, AC2') }] }
     : { ...issue, labels: [], prs: [{ number: 2, mergedAt: T, body: body(12, 'AC1, AC2') }] });
-  const d = count([pr(1, body(11, 'AC1, AC2')), pr(2, body(12, 'AC1, AC2')), pr(3, body(13))], { itemInfo: n => (n === 13 ? { ...issue, prs: [{ number: 3, mergedAt: T, body: body(13) }] } : info(n)) });
+  const d = count([pr(1, body(11, 'AC1, AC2')), pr(2, body(12, 'AC1, AC2'), daily), pr(3, body(13))], { itemInfo: n => (n === 13 ? { ...issue, prs: [{ number: 3, mergedAt: T, body: body(13) }] } : info(n)) });
   assert.equal(d.count, 3, 'every item with a finished PR is done');
   assert.deepEqual(d.closed, [11], '#11 is a plan item with every criterion met; #12 is not a plan item; #13 has AC2 left');
   const text = renderDone(d);
@@ -90,12 +91,33 @@ test('#1420: the real source reads the day\'s merged PRs with their bodies, asks
   const { realSources } = await import('./collab-snapshot.mjs');
   const calls = [];
   const full = Array.from({ length: 300 }, (_, i) => pr(1000 + i, 'x'));
-  const gh = list => ({ json(args) { calls.push(args); return args[0] === 'pr' && args[1] === 'list' ? list : { number: 1, state: 'OPEN', comments: [] }; } });
+  const gh = list => ({ json(args) { calls.push(args); if (args[0] === 'issue') return { ...issue }; return args[0] === 'pr' && args[1] === 'list' ? list : { number: 1, state: 'OPEN', comments: [] }; } });
   assert.throws(() => realSources(gh(full), date).done(at), /danh sách đủ 300 PR/);
   calls.length = 0;
-  const d = realSources(gh([pr(1, body(11)), pr(2, 'không ghi việc'), pr(3, body(13), { title: 'docs(review): retro' })]), date).done(at);
+  const d = realSources(gh([pr(1, body(11)), pr(2, 'không ghi việc', daily), pr(3, body(13), { title: 'docs(review): retro' })]), date).done(at);
   const listing = calls.find(a => a[1] === 'list');
   assert.match(listing[listing.indexOf('--json') + 1], /body,labels/);
-  assert.deepEqual(calls.filter(a => a[1] === 'view').map(a => a[2]), ['1'], 'only #1 is a candidate: #2 has no item, #3 is a retro');
+  assert.deepEqual(calls.filter(a => a[0] === 'pr' && a[1] === 'view').map(a => a[2]), ['1'], 'only #1 is a candidate: #2 has no item, #3 is a retro');
   assert.deepEqual([d.count, d.skipped.noEvidence], [0, [1]], 'a PR that is not merged with Codex APPROVE is not counted');
+});
+
+test('#1420: a PR of the process lane is not an item; it is counted on its own line, a plan item or a Daily PR still counts', () => {
+  const procInfo = n => (n === 11 ? { ...issue, prs: [] } : { body: issue.body, labels: [], prs: [] });
+  const merged = [
+    pr(1, body(11)), // no lane label, but its task issue is a 7-week plan item: counts
+    pr(2, body(12)), // no lane label, task issue is not a plan item: process lane
+    pr(3, 'không ghi việc'), // no item and no lane label: process lane
+    pr(4, body(14), { labels: [{ name: 'area:ops' }] }), // area:ops, task issue not a plan item: process lane
+    pr(5, body(15), daily), // the Daily lane counts
+    pr(6, body(16), { labels: [{ name: 'ke-hoach-7-tuan' }] }), // the plan lane counts by its own label
+  ];
+  const d = count(merged, { itemInfo: n => ({ ...procInfo(n), prs: [] }) });
+  assert.deepEqual(d.items.map(i => i.item), [11, 15, 16]);
+  assert.deepEqual(d.process, [2, 3, 4]);
+  assert.equal(d.count, 3);
+  const text = renderDone(d);
+  assert.match(text, /^Việc xong hôm nay: 3\/10 /);
+  assert.match(text, /PR quy trình gộp hôm nay: 3 \(#2, #3, #4\), không tính vào số việc xong\./);
+  assert.match(renderDone(count([])), /PR quy trình gộp hôm nay: 0, không tính/);
+  assert.deepEqual(d.skipped.noItem, [], 'a process PR with no item is not reported twice');
 });

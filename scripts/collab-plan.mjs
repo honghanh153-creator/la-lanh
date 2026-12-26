@@ -126,7 +126,7 @@ export function renderPlan(now, turns, { codexLeft, cap = codexDailyCap, gap = n
     ...(items.length ? items : ['Chưa có việc nào sẵn sàng.']),
     ...(short > 0 && !drain ? [`Còn thiếu ${short} việc so với mức ${planMin}: Claude chọn tiếp từ backlog \`auto: yes\` khi có chỗ (mỗi lúc 1 việc đang làm + 1 việc đang review), và ghi nguồn / AC cùng dòng "Người dùng thấy gì" vào issue này.`] : []),
     ...copyLines(committed),
-    `Mục tiêu hôm nay: xong ${dailyGoal} việc (mỗi việc: PR có "Việc: #N" và ít nhất một tiêu chí, đã gộp vào integration kèm Codex APPROVE; không tính báo cáo hay retro). Số đã xong x/${dailyGoal} nằm trong báo cáo buổi sáng, 14h và 22h.`,
+    `Mục tiêu hôm nay: xong ${dailyGoal} việc (mỗi việc: PR có "Việc: #N" và ít nhất một tiêu chí, đã gộp vào integration kèm Codex APPROVE; không tính báo cáo, retro hay PR chỉ sửa quy trình). Số đã xong x/${dailyGoal} nằm trong báo cáo buổi sáng, 14h và 22h.`,
     'Tiến độ hôm nay = việc xong / việc đã chọn (xong là đã merge vào integration). PR khác trong bảng làm nếu kịp.',
     '',
     '| PR | Nhóm | Lượt kế tiếp | Lý do | Tiêu đề |',
