@@ -194,6 +194,8 @@ export function skillRuleFindings(text, { cap = codexDailyCap, stop = hhmmOf(las
   });
   return [...new Set(out)];
 }
+// L89: the scheduled task whose prompt must keep the command that records each run's server-check result.
+export const recordingTask = 'la-lanh-ops-watch';
 export function verifySkillRules({ dir = join(homedir(), '.claude', 'scheduled-tasks'), ...limits } = {}) {
   let tasks = [];
   try { tasks = readdirSync(dir).filter(t => t.startsWith('la-lanh-')); } catch { return ['không đọc được thư mục tác vụ hẹn giờ']; }
@@ -205,6 +207,9 @@ export function verifySkillRules({ dir = join(homedir(), '.claude', 'scheduled-t
     for (const f of skillRuleFindings(text, limits)) bad.push(`${task}: ${f}`);
     // One source (R1…): every prompt points to the rules sheet instead of restating rules.
     if (!text.includes('luat-dang-hieu-luc.md')) bad.push(`${task}: thiếu dòng trỏ tới bảng luật (docs/operations/luat-dang-hieu-luc.md)`);
+    // L89: the server check must record its result on every run (collab-check-streak.mjs), or a check that keeps failing
+    // opens no incident (6 blocks in a row on 26.11.2026). The prompt lives outside the repo, so the loop checks it here.
+    if (task === recordingTask && !(text.includes('collab-check-streak.mjs') && /--record\s+server-inside\b/.test(text))) bad.push(`${task}: thiếu lệnh ghi kết quả mỗi lần chạy (collab-check-streak.mjs --record server-inside), nên kiểm tra hỏng lặp lại không mở sự cố`);
   }
   return bad;
 }
