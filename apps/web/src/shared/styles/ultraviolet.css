@@ -146,6 +146,7 @@
 :root .ultraviolet-app :is(small, .privacy-plain, .radar-field-help) { font-size: 0.8125rem; line-height: 1.5; }
 :root .ultraviolet-app .eyebrow { color: var(--uv-accent); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 :root .ultraviolet-app a { color: var(--uv-accent); }
+:root .ultraviolet-app a.primary-link { color: var(--signal-text); }
 
 /* Inputs: 52px, 14px radius; focus = 2px accent + soft tint ring. */
 :root .ultraviolet-app :is(input, select, textarea) {
@@ -360,11 +361,12 @@
 :root .ultraviolet-app .home-la-row__sprout { width: 118px; height: 98px; flex: none; margin-left: -6px; object-fit: contain; transform-origin: 50% 92%; }
 :root .ultraviolet-app .home-la-row__sprout { filter: drop-shadow(0 10px 8px rgba(31, 24, 56, 0.16)); }
 :root[data-theme="dark"] .ultraviolet-app .home-la-row__sprout { filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.45)); }
-:root .ultraviolet-app .home-la-row__bubble { position: relative; min-width: 0; flex: 1; padding: 0.75rem 2.5rem 0.75rem 1rem; border: 1px solid var(--uv-line); border-radius: 20px; color: var(--uv-text); background: var(--uv-surface); box-shadow: var(--uv-shadow-1); }
-:root .ultraviolet-app .home-la-row__bubble--notice { padding: 0.75rem 2.5rem 0.375rem 1rem; }
+:root .ultraviolet-app .home-la-row__bubble { position: relative; min-width: 0; flex: 1; padding: 0.75rem 3rem 0.75rem 1rem; border: 1px solid var(--uv-line); border-radius: 20px; color: var(--uv-text); background: var(--uv-surface); box-shadow: var(--uv-shadow-1); }
+:root .ultraviolet-app .home-la-row__bubble--notice { padding: 0.75rem 3rem 0.375rem 1rem; }
 :root .ultraviolet-app .home-la-row__line { margin: 0; color: var(--uv-text); font-size: 0.875rem; line-height: 1.45; }
 :root .ultraviolet-app .home-la-row__bubble:not(:has(.home-la-notice__close)) { padding-right: 1rem; }
-:root .ultraviolet-app .home-la-notice { display: block; padding: 0; border: 0; margin: 0; color: var(--uv-text); background: none; box-shadow: none; }
+/* backdrop-filter (from the legacy .unlock-note rule) would make the notice the containing block of its close button. */
+:root .ultraviolet-app .home-la-notice { display: block; padding: 0; border: 0; margin: 0; color: var(--uv-text); background: none; box-shadow: none; backdrop-filter: none; }
 :root .ultraviolet-app :is(.home-la-notice__eyebrow, .home-la-row .reading-gift .eyebrow) { display: block; margin: 0; color: var(--uv-accent); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; line-height: 1.4; text-transform: uppercase; }
 :root .ultraviolet-app :is(.home-la-notice__title, .home-la-row .reading-gift h2) { margin: 0.25rem 0 0; color: var(--uv-text); font-size: 0.9375rem; font-weight: 700; line-height: 1.35; letter-spacing: 0; }
 :root .ultraviolet-app :is(.home-la-notice__body, .home-la-row .reading-gift h2 + p) { margin: 0.125rem 0 0; color: var(--uv-muted); font-size: 0.8125rem; line-height: 1.45; }

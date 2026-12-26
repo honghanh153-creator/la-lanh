@@ -62,6 +62,12 @@ describe("ResultPage (P03 RC-07)", () => {
     vi.mocked(deleteLaChungResult).mockResolvedValue(undefined);
   });
 
+  it("names the icon-only back link for screen readers (#458)", async () => {
+    renderPage(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+    await screen.findByRole("button", { name: "Xóa vĩnh viễn" });
+    expect(screen.getByRole("link", { name: "Quay lại" })).toHaveAttribute("href", "/la-chung/history");
+  });
+
   it.each([["Xóa vĩnh viễn"], ["Ẩn kết quả"]])("%s removes the result from the cache", async (label) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderPage(client);
