@@ -537,7 +537,7 @@
    },
    "caller": {
     "file": "scripts/collab-turn.mjs",
-    "contains": "dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date })"
+    "contains": "dayList({ units: workUnits({ turns, prs, issues: issues() }), comments, date"
    },
    "closedBy": {
     "pr": 544

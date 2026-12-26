@@ -8,7 +8,7 @@ export const planTitle = 'Kế hoạch chạy tự động hằng ngày';
 const planMarker = date => `${agentMarker} daily-plan date=${date} -->`;
 const minutes = now => now.hour * 60 + now.minute;
 export { autoStartAt, lastStartAt, planOpensAt };
-// Owner 12.11.2026: no PR quota. The plan picks 3–5 work items, each with its source (US/AC) and
+// Owner 12.11.2026: no PR quota. The plan picks 10–12 work items (3–5 until 26.12.2026), each with its source (US/AC) and
 // what the user sees; progress is items done / items picked. Claude works under WIP 1 + 1
 // (collab-buffer.mjs), so the plan is a short list, not a count to reach.
 export const planMin = 3;
@@ -104,7 +104,7 @@ export function renderPlan(now, turns, { codexLeft, cap = codexDailyCap, gap = n
     list.note,
     list.unknown ? '**Kế hoạch 7 tuần:** chưa xác định được (không đọc được nhãn), cần xem lại.'
       : `**Kế hoạch 7 tuần:** ${have7w} việc trong plan (giữ tối thiểu ${list.want}; đang sẵn sàng ${list.available7w}).${list.short7w ? ` Thiếu ${list.short7w} chỗ vì không đủ việc sẵn sàng.` : ''}`,
-    ...(list.incidents?.length ? ['', '**Sự cố nghiêm trọng chen trước** (ngoài 3–5 việc, không chiếm chỗ của kế hoạch 7 tuần):', ...list.incidents.map((u, i) => unitLines(u, i))] : []),
+    ...(list.incidents?.length ? ['', '**Sự cố nghiêm trọng chen trước** (ngoài 10–12 việc, không chiếm chỗ của kế hoạch 7 tuần):', ...list.incidents.map((u, i) => unitLines(u, i))] : []),
     ...(list.incidents?.length && list.incidents.length + list.items.length > planMax ? [`Quá tải: ${list.incidents.length} sự cố cộng ${list.items.length} việc vượt ${planMax}. Owner xem có cần bỏ bớt việc không.`] : []),
     '',
   ];

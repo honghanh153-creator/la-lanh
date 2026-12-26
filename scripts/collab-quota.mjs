@@ -1,5 +1,5 @@
 // The day's work list with seats kept for the 7-week plan (owner 15.11.2026, "Bắt đầu": at least 2
-// of the 3–5 daily items come from docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md; a serious
+// of the 10–12 daily items come from docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md; a serious
 // incident may still go first). One list per day: the morning list is used when it passes the same
 // rules, otherwise the machine picks with the same function and says why.
 // Plan critiqued by Codex on 15.11 (SỬA), points taken:
@@ -10,7 +10,7 @@
 //   not candidates;
 // - a label read that fails leaves the quota unknown (said so), never "no 7-week items";
 // - serious incidents (issue labelled `incident` without `severity:P2` or lower, or a PR doing such an issue)
-//   go first and are listed apart, outside the 3–5 count, so they never take a kept seat; overload
+//   go first and are listed apart, outside the 10–12 count, so they never take a kept seat; overload
 //   is reported, not silently resolved.
 import { join } from 'node:path';
 import { agentMarker, isTrusted, readJson, repo, stateDir } from './collab-trust.mjs';
@@ -19,8 +19,10 @@ import { isMain } from './is-main.mjs';
 
 export const label7w = 'ke-hoach-7-tuan';
 export const min7w = 2;
-export const planCap = 5;
-export const planFloor = 3;
+// #1418 (G3, owner 26.12.2026, "mỗi ngày làm ít nhất 10 việc"): the day's list is 10–12 items, not 3–5. With 3–5
+// items and WIP 3 + 3 the loop could not reach ten finished items however well it ran.
+export const planCap = 12;
+export const planFloor = 10;
 const names = labels => (labels ?? []).map(l => l?.name ?? l);
 // L60 (21.11.2026): hotfix #863 had `incident` without a severity, so the loop did not take it first
 // while collab/integration was red. An incident is serious unless it is explicitly marked lower
@@ -244,15 +246,17 @@ export const skipNote = units => {
   const shown = skipped.slice(0, 5).map(u => `#${u.item} (${u.skip})`).join(', ');
   return ` Không mở việc mới: ${shown}${skipped.length > 5 ? ` và ${skipped.length - 5} việc khác` : ''}.`;
 };
-export function dayList({ units, comments, date }) {
+// `size`: { cap, floor } of the day's list; the default is the 10–12 of #1418.
+export function dayList({ units, comments, date, size = {} }) {
+  const cap = size.cap ?? planCap;
   const prep = prepRefs(comments, date);
   const skipped = skipNote(units);
   if (prep) {
-    const c = checkPrep(prep.refs, units);
+    const c = checkPrep(prep.refs, units, { cap, min: size.floor ?? planFloor });
     if (c.ok) return { source: 'prep', note: `Theo danh sách chuẩn bị buổi sáng.${skipped}`, ...c };
-    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.${skipped}`, ...pickPlan(units) };
+    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.${skipped}`, ...pickPlan(units, { cap }) };
   }
-  return { source: 'machine', note: `Chưa có danh sách buổi sáng; máy chọn theo cùng luật.${skipped}`, ...pickPlan(units) };
+  return { source: 'machine', note: `Chưa có danh sách buổi sáng; máy chọn theo cùng luật.${skipped}`, ...pickPlan(units, { cap }) };
 }
 
 // What is recorded in the day state (L11: fixed at plan time).
