@@ -76,6 +76,15 @@ def _install_pick_observer() -> None:
         return chosen
 
     daily_psychology._pick = observe  # observe the choice, never change it
+    # The no-repeat edition does not pick from a pool: its topic is seen where its card is chosen.
+    module: Any = daily_psychology
+    wheel_card = module.wheel_card
+
+    def observe_wheel(day: Any, issue_key: str, *rest: Any, **named: Any) -> Any:
+        _LAST_ISSUE[0] = issue_key
+        return wheel_card(day, issue_key, *rest, **named)
+
+    module.wheel_card = observe_wheel
 
 
 def _client(db_url: str) -> Any:
@@ -102,6 +111,12 @@ def _client(db_url: str) -> Any:
             daily_date_only_sky_from=(
                 date.fromisoformat(os.environ["PERSONA_SIM_DATE_ONLY_SKY_FROM"])
                 if os.environ.get("PERSONA_SIM_DATE_ONLY_SKY_FROM")
+                else None
+            ),
+            # The no-repeat edition; it needs every one of its lines approved to change anything.
+            daily_no_repeat_from=(
+                date.fromisoformat(os.environ["PERSONA_SIM_NO_REPEAT_FROM"])
+                if os.environ.get("PERSONA_SIM_NO_REPEAT_FROM")
                 else None
             ),
         )

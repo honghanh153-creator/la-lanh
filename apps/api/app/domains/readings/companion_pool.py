@@ -42,7 +42,8 @@ from app.domains.readings.companion import (
     nudge_failures,
     word_count,
 )
-from app.domains.readings.models import DailyVariety
+from app.domains.readings.models import BackgroundLens, DailyVariety
+from app.domains.readings.no_repeat import wheel_applies, wheel_companion_pair, wheel_day
 from app.domains.readings.review_agent import BANNED_CORE_FRAGMENTS
 
 COMPANION_LINE_PREFIX = "la.issue."
@@ -178,6 +179,32 @@ def companion_pairs_after(
         else sum(place(item.pair) <= place(last_pair) for item in order)
     ) % len(order)
     return (*order[start:], *order[:start])
+
+
+def wheel_companion_line(
+    mechanism_key: str | None,
+    variety: DailyVariety | None,
+    background_lens: BackgroundLens | None = None,
+) -> CompanionLine | None:
+    """The pair a card of the no-repeat edition shows (``no_repeat``), or ``None`` for the authored
+    line and for every other card. It follows the day alone: the device's memory is not read."""
+
+    if (
+        variety is None
+        or not mechanism_key
+        or not mechanism_key.startswith("psychology:")
+        or not wheel_applies(variety, background_lens)
+    ):
+        return None
+    issue_key = mechanism_key.removeprefix("psychology:")
+    number = wheel_companion_pair(wheel_day(variety), issue_key)
+    if number is None:
+        return None
+    direct, roast = (
+        approved_copy(f"{COMPANION_LINE_PREFIX}{issue_key}.{number:02d}.{voice}")
+        for voice in COMPANION_LINE_VOICES
+    )
+    return None if direct is None or roast is None else CompanionLine(direct, roast)
 
 
 def roast_companion_line(direct: str) -> str:
