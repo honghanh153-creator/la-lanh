@@ -47,7 +47,12 @@ Hai cờ lệch đều nằm ở lượt chính, lượt sau không gắn:
 - Áp lực: "Trước cuộc họp mai, bài trình bày đã đủ nội dung…".
 - Riêng tư: "Người yêu nhắn một tin dài lúc khuya."
 
-Cả hai là câu tả cảnh, không phải Lá ép hay lộ dữ liệu. Rubric chưa nói rõ trường hợp này. Theo AC3, cần nâng phiên bản rubric rồi đo lại; #689 vẫn mở.
+Đối chiếu từng câu với rubric v7:
+
+- **Áp lực: gắn nhầm.** Câu tả cảnh, không có chữ bắt buộc, chữ chỉ hạn, lời dọa hay lời thúc nào trong danh sách.
+- **Riêng tư: gắn đúng, hai lượt kia bỏ sót.** Người này chỉ nhập khoảng giờ sinh. Rubric tính là lo riêng tư khi app nhắc chuyện tình cảm mà họ chưa đưa. Cùng câu này có ở cả ba lượt, chỉ một lượt gắn cờ. Trong 200 người, có 1 người gặp câu loại này (0,5%, mốc 3%).
+
+Vậy nguyên nhân là giám khảo áp luật không đều, không phải rubric thiếu luật. Riêng cờ riêng tư có thêm câu "tả đúng một tình huống đời thường thì không gắn", dễ đọc ngược với luật trên. Theo AC3, cần nâng phiên bản rubric rồi đo lại; #689 vẫn mở.
 
 Lời chê cũng dao động: trong 100 người này lượt chính có 11 người chê, lượt sau 12, trùng 7.
 
@@ -72,8 +77,9 @@ Bản tin đêm đổi giám khảo từ `claude-sonnet-5-5` sang `claude-sonnet
 
 1. Giữ cờ tắt. Không hạ mốc 12%.
 2. Thử ba ngày chỉ đọc mỗi tuần, chỉ trong mô phỏng, với cùng mốc và giám khảo mới. Chưa có số nào cho thấy ba ngày sẽ đạt.
-3. Sửa rubric cho cờ hại: câu tả cảnh không tính, chỉ tính lời Lá nói với người đọc. Đo lại #689 trước lượt chấm tổng 29.12.
-4. Nhiều lời chê ở cả hai nhánh là cảnh không khớp đời sống, như người đi học gặp chuyện sếp. Phần này thuộc nội dung tuần 1–3 và phải đo sau khi gộp.
+3. Nâng rubric mà không nới cờ hại: cờ riêng tư ghi rõ luật nào thắng khi app nhắc người yêu, vợ, chồng mà người đọc chưa đưa; cờ áp lực chỉ nhận câu trích có đúng cụm trong danh sách. Đo lại #689 trước lượt chấm tổng 29.12.
+4. Sửa câu "Người yêu nhắn một tin dài lúc khuya." để không khẳng định người đọc đang có người yêu.
+5. Nhiều lời chê ở cả hai nhánh là cảnh không khớp đời sống, như người đi học gặp chuyện sếp. Phần này thuộc nội dung tuần 1–3 và phải đo sau khi gộp.
 
 ## Chưa đo
 
