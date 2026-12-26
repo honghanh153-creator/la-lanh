@@ -114,6 +114,27 @@ test.describe("widths and large text, switch on in a throwaway build", () => {
     expect(unmocked, "API calls without a mock").toEqual([]);
   });
 
+  // The support line needs the shared shell to clip instead of hide. That must stay on this screen: the
+  // backpack's stylesheet remains loaded after leaving, and other screens keep their own shell.
+  test("the shell of the next screen is as it was, with the backpack styles still loaded", async ({ page }) => {
+    const shell = () => page.locator(".app-shell").evaluate((el) => {
+      const { overflowX, overflowY } = getComputedStyle(el);
+      return `${overflowX} ${overflowY}`;
+    });
+    await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+    await expect(page.locator("main.backpack")).toBeVisible();
+    expect(await shell()).toBe("clip clip");
+    await press(page, "Để sau");
+    await expect(page).toHaveURL(`${ON_ORIGIN}/home`);
+    await expect(page.locator("main.backpack")).toHaveCount(0);
+    const afterBackpack = await shell();
+    await page.goto(`${ON_ORIGIN}/home`);
+    await expect(page.locator(".app-shell")).toBeAttached();
+    expect(afterBackpack).toBe(await shell());
+    expect(afterBackpack).not.toBe("clip clip");
+    unmocked = [];
+  });
+
   for (const size of SIZES) {
     for (const textSize of [100, 200]) {
       test(`${size.width}px, text ${textSize}%: every step reads and presses (AC-B34, AC-B21)`, async ({ page }, testInfo) => {
