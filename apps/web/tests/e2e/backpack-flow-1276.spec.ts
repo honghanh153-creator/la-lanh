@@ -1,0 +1,162 @@
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import { buildBackpackOn, expectBackpackFits, ON_ORIGIN, serveBackpack, WEB_ROOT } from "./backpackBuild";
+
+// #1276 / US-29, AC2: the three steps run on the device only. No request, storage key, link, history
+// entry, title or console line holds the pick, and the pick is dropped when the page is left or hidden.
+const OUT_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-26-ba-lo-luong");
+
+const PICKED = ["Đồ án, bài tập lớn", "Cuối tháng cạn"];
+const TRACES = /coursework|month_end|too_heavy|first_step|đồ án|cuối tháng|nặng quá|bước đầu/i;
+
+const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+
+async function toReply(page: Page, shot?: (step: string) => Promise<void>) {
+  await expect(heading(page)).toHaveText("Chọn điều đang nặng, tối đa 3");
+  for (const name of PICKED) await press(page, name);
+  await shot?.("1-mon");
+  await press(page, "Tiếp");
+  await expect(heading(page)).toHaveText("Nặng cỡ nào?");
+  await expect(heading(page)).toBeFocused();
+  await shot?.("2-muc");
+  await press(page, "Nặng quá");
+  await expect(heading(page)).toHaveText("Lúc này bạn muốn gì?");
+  await shot?.("3-muon");
+  await press(page, "Một bước đầu");
+  await expect(heading(page)).toHaveText("Lá đáp");
+  await expect(page.getByText("Hôm nay bạn đang gánh: đồ án, tiền cuối tháng.")).toBeVisible();
+  await shot?.("4-dap");
+}
+
+/** Everything the page could keep or show outside its own memory. */
+async function kept(page: Page) {
+  return page.evaluate(async () => JSON.stringify({
+    url: location.href,
+    title: document.title,
+    history: [window.history.length, window.history.state as unknown],
+    local: { ...localStorage },
+    session: { ...sessionStorage },
+    cookie: document.cookie,
+    databases: (await indexedDB.databases()).map((db) => db.name),
+    caches: "caches" in window ? await caches.keys() : [],
+  }));
+}
+
+async function expectFirstStepEmpty(page: Page, why: string) {
+  await expect(heading(page), why).toHaveText("Chọn điều đang nặng, tối đa 3");
+  await expect(page.locator("main.backpack [aria-pressed='true']"), why).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tiếp", exact: true }), why).toBeDisabled();
+}
+
+test("the real build has no backpack screen while the switch is off (AC-B01)", async ({ page }) => {
+  await page.route("**/v1/**", (route) => route.fulfill({ status: 503, json: { code: "E2E_UNMOCKED" } }));
+  await page.goto("/ganh-hom-nay");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("main.backpack")).toHaveCount(0);
+  await expect(page.getByText("Chọn điều đang nặng, tối đa 3")).toHaveCount(0);
+});
+
+test.describe("with the switch on in a throwaway build", () => {
+  let dist = "";
+  let unmocked: string[] = [];
+
+  // Playwright passes fixtures first; this hook uses none.
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(240_000);
+    dist = await buildBackpackOn(`flow-${testInfo.project.name}-w${testInfo.workerIndex}`);
+  });
+
+  test.beforeEach(async ({ page }) => {
+    unmocked = [];
+    await serveBackpack(page, dist, unmocked);
+  });
+  test.afterEach(() => {
+    expect(unmocked, "API calls without a mock").toEqual([]);
+  });
+
+  for (const width of [360, 390]) {
+    test(`three steps to the answer at ${width}px; nothing leaves the page or stays behind (AC2)`, async ({ page }, testInfo) => {
+      const logs: string[] = [];
+      page.on("console", (message) => logs.push(message.text()));
+      page.on("pageerror", (error) => logs.push(String(error)));
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+      await expect(heading(page)).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const before = await kept(page);
+      const requests: string[] = [];
+      page.on("request", (request) => requests.push(`${request.method()} ${request.url()} ${request.postData() ?? ""}`));
+
+      const shots = resolve(OUT_DIR, `${width}`);
+      mkdirSync(shots, { recursive: true });
+      await toReply(page, async (step) => {
+        await expectBackpackFits(page, `${step} at ${width}px`);
+        await expect(page.locator("main.backpack input, main.backpack textarea, main.backpack [contenteditable]")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "xem thông tin hỗ trợ" })).toBeVisible();
+        if (testInfo.project.name === "mobile-chromium") await page.screenshot({ path: resolve(shots, `${step}.png`), fullPage: true, animations: "disabled", scale: "css" });
+      });
+
+      // The only traffic allowed once the screen is up: static files of the app itself (a font for a new glyph).
+      const staticFile = new RegExp(`^GET ${ON_ORIGIN}/assets/[^?]+ $`);
+      expect(requests.filter((line) => !staticFile.test(line)), "requests during the flow").toEqual([]);
+      const after = await kept(page);
+      expect(after).toBe(before);
+      expect(after).not.toMatch(TRACES);
+      for (const line of logs) expect(line).not.toMatch(TRACES);
+    });
+  }
+
+  test("[Không đúng chuyện của mình] goes back to the items and keeps the pick (AC-B18)", async ({ page }) => {
+    await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+    await toReply(page);
+    await press(page, "Không đúng chuyện của mình");
+    await expect(heading(page)).toHaveText("Chọn điều đang nặng, tối đa 3");
+    for (const name of PICKED) await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  // Che nhanh has no button on this screen yet (#1411), so the shared event is dispatched as that button would.
+  // On some of these the app also covers the page (SessionBoundary); `back` is what brings it up again,
+  // and the screen it brings up must hold nothing from before.
+  const emit = (type: string) => (page: Page) => page.evaluate((name) => { window.dispatchEvent(new Event(name)); }, type);
+  const transition = (type: string) => (page: Page) => page.evaluate((name) => {
+    window.dispatchEvent(new PageTransitionEvent(name, { persisted: true }));
+  }, type);
+  const visibility = (state: string) => (page: Page) => page.evaluate((value) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+  const clearers: Array<{ why: string; leave: (page: Page) => Promise<void>; back?: (page: Page) => Promise<void> }> = [
+    { why: "the tab is hidden", leave: visibility("hidden"), back: visibility("visible") },
+    { why: "pagehide", leave: transition("pagehide"), back: transition("pageshow") },
+    { why: "a restore from the back/forward cache", leave: transition("pageshow") },
+    { why: "personal data is cleared", leave: emit("la-lanh-personal-data-cleared"), back: emit("focus") },
+    { why: "Che nhanh fires", leave: emit("la-lanh-quick-hide") },
+  ];
+  for (const { why, leave, back } of clearers) {
+    test(`the pick is dropped when ${why} (AC2)`, async ({ page }) => {
+      await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+      await toReply(page);
+      await leave(page);
+      await back?.(page);
+      await expectFirstStepEmpty(page, why);
+      await expect(page.getByText("Hôm nay bạn đang gánh")).toHaveCount(0);
+    });
+  }
+
+  test("leaving the screen and coming back starts empty (AC2)", async ({ page }) => {
+    await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+    await toReply(page);
+    await press(page, "Để sau");
+    await expect(page).toHaveURL(`${ON_ORIGIN}/home`);
+    await page.goBack();
+    await expectFirstStepEmpty(page, "after leaving");
+    // Trang chủ asked for its own data while it was open; none of it belongs to the backpack.
+    expect(unmocked.filter((key) => /backpack|ganh/i.test(key))).toEqual([]);
+    unmocked = [];
+  });
+});
