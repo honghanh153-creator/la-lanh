@@ -11,6 +11,7 @@ from app.domains.readings.daily_personalization import (
     BODY_DOMAINS,
     CAPACITY_AT_WORK_MEANING,
     HOUSE_ARENAS,
+    NO_PERSONAL_MEANING,
     PAIR_RULES,
     PERSONALIZATION_VERSION,
     PLACEMENT_ISSUES,
@@ -1183,9 +1184,6 @@ def daily_content_fingerprint() -> str:
 
 DAILY_PSYCHOLOGY_CONTENT_FINGERPRINT = daily_content_fingerprint()
 
-
-NO_PERSONAL_MEANING = "Lá chưa đủ dữ kiện để nói riêng về bạn ở góc này."
-
 # A lead opens the scene sentence ("Với người kia, khi …") so the context reads
 # as one sentence, not a fragment. Only a "Khi …" scene is spliced after the comma;
 # any other opening keeps its own capital after a colon ("Với người kia: Bạn …").
@@ -1316,9 +1314,12 @@ def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituati
         return pool[issue_slot]
     if variety.topic_history is not None:
         keys = [situation.issue_key for situation in pool]
-        if plan.precision is TimePrecision.UNKNOWN and variety.sky_contacts is None:
-            # Date-only: the pool is the same every day, so a fixed per-reader order walked by
-            # day spaces every topic ``len(pool)`` days apart without any history.
+        if (
+            plan.precision in {TimePrecision.UNKNOWN, TimePrecision.APPROXIMATE}
+            and variety.sky_contacts is None
+        ):
+            # Static pool (date-only without sky or approximate-time): a fixed per-reader order
+            # with per-reader phase spaces every topic ``len(pool)`` days apart with no block edge.
             order = rotation_order(variety.seed, keys)
             phase = _issue_phase(variety.seed, len(order))
             return pool[keys.index(order[(variety.day_index + phase) % len(order)])]
@@ -1373,8 +1374,12 @@ def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int 
         return (start + SCHEDULE_BLOCK_DAYS) // 2 + (variety.day_index - start) // 2
     if variety.topic_history is not None:
         # ``rotation_order`` walks the whole pool: a topic comes back every ``len(pool)`` days.
-        return variety.day_index // len(pool)
-    return variety.day_index // min(len(pool), DAILY_TOP_K)
+        order = rotation_order(variety.seed, [situation.issue_key for situation in pool])
+        phase = _issue_phase(variety.seed, len(order))
+        return (variety.day_index + phase) // len(order)
+    order = rotation_order(variety.seed, [situation.issue_key for situation in pool])
+    phase = _issue_phase(variety.seed, len(order))
+    return (variety.day_index + phase) // len(order)
 
 
 def select_daily_situation(

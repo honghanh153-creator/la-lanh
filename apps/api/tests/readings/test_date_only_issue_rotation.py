@@ -30,6 +30,8 @@ from app.domains.content.copy_approval import (
 )
 from app.domains.readings import daily_psychology
 from app.domains.readings.daily_personalization import (
+    NEUTRAL_CUSP_ISSUES,
+    NO_PERSONAL_MEANING,
     PLACEMENT_ISSUES,
     SIGN_ELEMENTS,
     SIGN_MODALITIES,
@@ -223,7 +225,26 @@ def test_no_lens_brings_the_element_situation_in_without_rotation(
 
 
 def test_a_sun_on_a_sign_border_still_gets_no_sign_element_or_modality_situation() -> None:
-    assert set(_month_of_issues("pisces", status="candidates")) == {FALLBACK_ISSUE_KEY}
+    # Legacy unrotated cusp keeps its single fallback.
+    assert set(_month_of_issues("pisces", rotated=False, status="candidates")) == {
+        FALLBACK_ISSUE_KEY
+    }
+    # With daily_variety, PR 1.2 serves only the 6 neutral cusp issues with NO_PERSONAL_MEANING
+    # (never a sign, element or modality rule).
+    plan = ReadingPlanner().plan(
+        _source("pisces", status="candidates"),
+        purpose=ReadingPurpose.DAILY_NOTE,
+        editorial_seed=START.isoformat(),
+        daily_variety=_variety(START),
+    )
+    situations = eligible_daily_situations(plan)
+    assert len(situations) == 6
+    assert all(s.rule_key.startswith("neutral-cusp-") for s in situations)
+    assert all(s.meaning == NO_PERSONAL_MEANING for s in situations)
+    assert {s.issue_key for s in situations} == set(NEUTRAL_CUSP_ISSUES)
+    served = set(_month_of_issues("pisces", status="candidates"))
+    assert served <= set(NEUTRAL_CUSP_ISSUES)
+    assert len(served) >= 3
 
 
 @pytest.mark.parametrize("sign", SIGNS)
