@@ -4,7 +4,7 @@
  "from": "Anti 22:10 ngày 21.12 qua phiên điều phối: báo cáo 22:00 ghi LMS im từ 09:49 trong khi Codex LMS còn ghi readback tới 21:50, đếm tuần kế hoạch bằng tay từ tựa, bỏ bài học L112 hạn hôm nay; #1350 báo nhánh còn commit chưa gộp dù file đã gộp qua nhánh khác",
  "who": "claude",
  "due": "2026-12-24",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-report-facts.test.mjs",
   "name": "L128: plan weeks are counted by the machine; \"Chạy nền tuần N\" belongs to week N, and today's total is stated"
@@ -15,6 +15,9 @@
  },
  "progress": {
   "done": "Hàm đếm và test ở scripts/collab-report-facts.mjs, nối vào bản chụp, summarize lấy hạn ≤ hôm nay, line-watch so nội dung file với integration",
-  "remaining": "Tác vụ báo cáo đọc dòng kế hoạch và LMS từ bản chụp và ops-run.sh đặt LA_LANH_LMS_ACTIVITY_DIRS (ngoài repo, phiên điều phối)."
+  "remaining": "Báo cáo 14:00 và 22:00 chép bản chụp nguyên văn (lời nhắc owner-report bước 0), ops-run.sh snapshot đọc thư mục LMS từ file cấu hình (#1373) và file đó có trên máy; kiểm ngày 26.12."
+ },
+ "closedBy": {
+  "pr": 1366
  }
 }
