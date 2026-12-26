@@ -1,0 +1,87 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { expect, type Page } from "@playwright/test";
+import { build, type Plugin } from "vite";
+
+// #1276 / US-29. The backpack ships OFF (features/ganh-hom-nay/flag.ts). Nothing here turns it on in
+// the app: a throwaway build in test-results reads the switch as true and is served on a made-up
+// origin through page.route. Nothing here ships. All session data is synthetic.
+export const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+export const ON_ORIGIN = "http://localhost:4598";
+
+const active = { state: "active", onboarding_status: "completed", expires_at: "2027-06-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+
+/** Vite plugin for the throwaway build only: reads the backpack switch as true. */
+function backpackOn(hits: { flag: number }): Plugin {
+  return {
+    name: "e2e-backpack-on",
+    enforce: "pre",
+    load(id) {
+      if (!id.replace(/\\/g, "/").endsWith("/src/features/ganh-hom-nay/flag.ts")) return null;
+      hits.flag += 1;
+      return readFileSync(id, "utf8").replace("GANH_HOM_NAY_ON = false", "GANH_HOM_NAY_ON = true");
+    },
+  };
+}
+
+export async function buildBackpackOn(name: string): Promise<string> {
+  const dist = resolve(WEB_ROOT, "test-results/backpack-build", name);
+  const hits = { flag: 0 };
+  await build({
+    root: WEB_ROOT,
+    configFile: resolve(WEB_ROOT, "vite.config.ts"),
+    mode: "production",
+    logLevel: "error",
+    plugins: [backpackOn(hits)],
+    build: { outDir: dist, emptyOutDir: true },
+  });
+  expect(hits.flag, "the throwaway build read the flag module").toBeGreaterThan(0);
+  return dist;
+}
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
+  ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json",
+  ".woff2": "font/woff2", ".woff": "font/woff",
+};
+
+/**
+ * Serves the build and answers the API: only the session calls have a mock. Every other API call is
+ * answered 503 and listed, so a test can assert none was made.
+ */
+export async function serveBackpack(page: Page, dist: string, unmocked: string[]) {
+  await page.route(`${ON_ORIGIN}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.startsWith("/v1/")) {
+      const key = `${route.request().method()} ${pathname}`;
+      if (key === "GET /v1/session" || key === "POST /v1/session/renew") return route.fulfill({ status: 200, json: active });
+      unmocked.push(key);
+      return route.fulfill({ status: 503, json: { code: "E2E_UNMOCKED" } });
+    }
+    const file = join(dist, decodeURIComponent(pathname));
+    const found = file.startsWith(dist) && existsSync(file) && statSync(file).isFile() ? file : join(dist, "index.html");
+    await route.fulfill({ status: 200, contentType: TYPES[extname(found)] ?? "application/octet-stream", body: readFileSync(found) });
+  });
+}
+
+/** Inside the backpack screen: no sideways scroll, nothing clipped or past the edge, 44px buttons. */
+export async function expectBackpackFits(page: Page, step: string) {
+  const layout = await page.evaluate(() => {
+    const vw = window.innerWidth;
+    const all = Array.from(document.querySelectorAll<HTMLElement>("main.backpack *")).filter((el) => el.getBoundingClientRect().width > 0);
+    const words = (el: Element) => el.textContent?.trim().slice(0, 40) ?? "";
+    return {
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      beyond: all.filter((el) => el.getBoundingClientRect().left < -0.5 || el.getBoundingClientRect().right > vw + 0.5).map(words),
+      clipped: all.filter((el) => el.matches("h1, p, button, a") && el.scrollWidth > el.clientWidth + 1).map(words),
+      // The support link sits inside a sentence (AC-B21); every other button is a 44px target.
+      small: Array.from(document.querySelectorAll("main.backpack button")).filter((el) => el.getBoundingClientRect().height < 43.5).map(words),
+    };
+  });
+  expect(layout.overflow, `no horizontal scroll, ${step}`).toBeLessThanOrEqual(0);
+  expect(layout.beyond, `nothing past the edge, ${step}`).toEqual([]);
+  expect(layout.clipped, `no clipped text, ${step}`).toEqual([]);
+  expect(layout.small, `44px targets, ${step}`).toEqual([]);
+}
