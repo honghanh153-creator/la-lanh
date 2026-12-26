@@ -4,14 +4,17 @@
  "from": "Chạy khô S2a 20.12: persona_sim ghi personas 0 và thoát mã 0 khi --only không khớp bộ mặc định 100 người; worktree mới thiếu libswe làm mọi người giả lỗi 503 CHART_ENGINE_UNAVAILABLE",
  "who": "claude",
  "due": "2026-12-22",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "apps/api/tests/scripts/test_persona_preflight.py",
-  "name": "test_run_with_zero_people_exits_non_zero"
+  "name": "test_a_whole_collection_on_a_machine_without_the_chart_library_exits_2"
  },
  "caller": {
   "file": "apps/api/scripts/persona_sim.py",
   "contains": "persona_preflight.require(personas)"
  },
- "gaps": "Còn hở: kiểm tra mới gắn vào persona_sim và persona_weeknote; persona_l4, persona_reach, persona_content chưa gọi; chưa có test chạy trọn một lượt thu thập trên máy thiếu libswe. Đóng khi có người gọi và test cho các chỗ đó."
+ "progress": {
+  "done": "persona_sim, persona_weeknote và persona_reach gọi persona_preflight.require (thư viện lá số, tập người, dòng kết quả); persona_l4 và persona_content (công cụ chấm, đọc lượt chạy đã xong) gọi require(..., check_library=False): tập người rỗng hoặc lượt chạy toàn dòng lỗi thì thoát mã 2. Test chạy trọn persona_sim trên máy thiếu thư viện lá số: thoát mã 2, chưa chạy ai.",
+  "remaining": "Không còn phần dở."
+ }
 }

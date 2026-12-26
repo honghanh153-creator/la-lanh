@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts import persona_l4 as l4
+from scripts import persona_preflight
 from scripts import persona_stability as ps
 from scripts import persona_weeknote as wn
 from scripts.persona_report import JUDGE_PROFILE_KEYS, PRECISION_VI
@@ -140,7 +141,11 @@ def cmd_packets(
     idmap_out: Path | None,
     shown_out: Path | None,
 ) -> None:
-    packets, shown = build_packets(kind, _people(set_name, kind), load_source(kind, source))
+    people = _people(set_name, kind)
+    packets, shown = build_packets(kind, people, load_source(kind, source))
+    persona_preflight.require(
+        people, packets, check_library=False
+    )  # L126: nobody chosen, or nothing built
     judge_id = ps.make_judge_ids([p["persona"] for p in packets])
     ps.check_judge_ids(judge_id)
     idmap_path = idmap_out or ps.default_idmap_path(out)
@@ -181,7 +186,9 @@ def cmd_scores(
     judged: Sequence[str],
     out: Path,
 ) -> None:
-    packets, shown_ids = build_packets(kind, _people(set_name, kind), load_source(kind, source))
+    people = _people(set_name, kind)
+    packets, shown_ids = build_packets(kind, people, load_source(kind, source))
+    persona_preflight.require(people, packets, check_library=False)  # L126
     ids = [p["persona"] for p in packets]
     shown = {p["persona"]: {**p, "days": wn.flat_days(p)} for p in packets}
     idmap = ps.load_idmap(idmap_path)
