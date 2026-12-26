@@ -11,6 +11,7 @@ import { checkPrep, dayList, drainAt, drainState, mergedLimit, label7w, mergedIt
 import { writeJson } from './collab-trust.mjs';
 import { renderProgress, workProgress } from './collab-work.mjs';
 import { planList, recordList } from './collab-turn.mjs';
+import { unitLines } from './collab-plan.mjs';
 // These tests are about the seat rules, written for a short day (3–5 items). #1418 made the real day 10–12:
 // the same rules run here on the old size, and the new size has its own test at the end.
 const small = { cap: 5, floor: 3 };
@@ -157,14 +158,18 @@ test('planner: an item with a merged PR does not start again; the note says why 
   const by = n => units.find(u => u.item === n);
   assert.equal(by(714).ready, false);
   assert.equal(by(714).skip, 'đã có PR #875 merge, đủ tiêu chí; cần đóng issue');
-  assert.equal(by(715).skip, 'đã có PR #876 merge, còn AC1 chưa có PR nhận; cần mở việc tiếp');
-  assert.equal(by(715).ready, false);
+  // #1416: what a merged PR left is a follow-up, not a lock.
+  assert.equal(by(715).skip, undefined);
+  assert.equal(by(715).ready, true);
+  assert.deepEqual([by(715).followUp.pr, by(715).followUp.missing], [876, ['AC1']]);
   for (const n of [713, 935, 711]) assert.equal(by(n).ready, true, `#${n} starts`);
   assert.equal(by(960).ready, true, 'an incident is never blocked');
   const picked = pickSmall(units).items.map(u => u.item);
-  assert.ok(!picked.includes(714) && !picked.includes(715));
+  assert.ok(!picked.includes(714), 'a met item is closed, never started again');
+  assert.ok(picked.includes(715), 'the item with a criterion left is picked');
   const list = daySmall({ units, comments: [], date: '2026-11-28' });
-  assert.match(list.note, /Không mở việc mới: #714 \(đã có PR #875 merge, đủ tiêu chí; cần đóng issue\), #715/);
+  assert.match(list.note, /Không mở việc mới: #714 \(đã có PR #875 merge, đủ tiêu chí; cần đóng issue\)\./);
+  assert.doesNotMatch(list.note, /#715/, 'an item with a criterion left is no longer held');
   assert.match(checkPrepSmall(['item:714', 'item:713', 'item:711'], units).reasons.join(';'), /item:714 đang giữ \(đã có PR #875/);
 });
 
@@ -297,4 +302,36 @@ test('R7 follow-up: a standalone safety issue and a safety PR go first and apart
   const record = recordList(list);
   assert.deepEqual(record.incidentKeys, ['pr:16', 'item:1001'], 'the day state keeps them as first-in-line work');
   assert.deepEqual(checkPrepSmall(['pr:1', 'pr:2', 'pr:3'], units).incidents.map(u => u.key), ['pr:16', 'item:1001'], 'a morning list also carries them');
+});
+
+// #1416 (G1, owner 26.12.2026): a criterion a merged PR left is a follow-up that goes before new issues and
+// takes only what is missing. Before, it was "cần mở việc tiếp" with no step that opened it, and 17 plan
+// items stood still for five days. Synthetic numbers.
+const task3 = (number, labels = [label7w]) => ({ number, title: `task ${number}`, labels: labels.map(name => ({ name })), body: '## Tiêu chí đạt\n- AC1 một\n- AC2 hai\n- AC3 ba\n' });
+test('#1416: an item with criteria left is ready, ahead of new issues, and carries exactly the missing criteria', () => {
+  const merged = [{ number: 900, body: 'Việc: #801\nTiêu chí đạt: AC1' }, { number: 901, body: 'Việc: #801\nTiêu chí đạt: AC2' }];
+  const issues = quotaIssues(fakeGh({ issues: [task3(800), task3(802), task3(801)], merged }), { hold: false });
+  const units = workUnits({ turns: [], prs: [], issues });
+  assert.deepEqual(units.map(u => u.item), [801, 800, 802], 'the follow-up goes before the issues nobody started');
+  const follow = units[0];
+  assert.equal(follow.ready, true);
+  assert.deepEqual(follow.followUp.missing, ['AC3'], 'only the criterion no merged PR took');
+  assert.deepEqual(follow.followUp.by, { AC1: 900, AC2: 901 }, 'the evidence of the criteria already met');
+  assert.deepEqual(plannedEntry(follow), { item: 801, plan7w: true, start: true, remaining: ['AC3'] });
+  assert.equal(pickPlan(units).items[0].item, 801, 'the day list takes the follow-up first');
+  // The plan line names the missing criteria and not the met ones.
+  const line = unitLines(follow, 0);
+  assert.match(line, /việc tiếp: PR #900 đã gộp phần đầu; Claude mở PR chỉ cho AC3/);
+  assert.doesNotMatch(line, /AC1|AC2/);
+  // A met item stays out of the plan: the tick closes it. An unread merged list blocks every start.
+  const met = quotaIssues(fakeGh({ issues: [task3(803)], merged: [{ number: 910, body: 'Việc: #803\nTiêu chí đạt: AC1–AC3' }] }), { hold: false });
+  assert.equal(met[0].startBlock, 'đã có PR #910 merge, đủ tiêu chí; cần đóng issue');
+  assert.deepEqual(met[0].progress.missing, []);
+  assert.equal(workUnits({ turns: [], prs: [], issues: met })[0].ready, false);
+  const unread = quotaIssues(fakeGh({ issues: [task3(801)], merged, mergedFails: true }), { hold: false });
+  assert.equal(unread[0].startBlock, 'chưa đọc được PR đã merge');
+  assert.equal(unread[0].progress, undefined, 'no follow-up is guessed from an unread list');
+  // The UI hold still holds a follow-up that is a new feature; an ops one goes.
+  const held = quotaIssues(fakeGh({ issues: [task3(804, [label7w, 'area:feature']), task3(805, [label7w, 'area:ops'])], merged: [{ number: 920, body: 'Việc: #804' }, { number: 921, body: 'Việc: #805' }] }), { hold: true });
+  assert.deepEqual(workUnits({ turns: [], prs: [], issues: held }).map(u => [u.item, u.ready]), [[804, false], [805, true]]);
 });

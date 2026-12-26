@@ -3803,6 +3803,19 @@ test('#1418: the tick keeps each head\'s first-seen time, and the queue file lis
   assert.deepEqual(trust.readJson(idlePath(), {})[5], { head: B, since: T + 600000 });
 });
 
+test('#1416: the tick offers the closing step the open PRs once the plan is open, and a failing step never breaks the tick', () => {
+  const date = '2026-12-26';
+  const open = [pr({ number: 5, title: 'docs(registry): r33', comments: [check(A)] })];
+  const seen = [];
+  const logs = [];
+  const result = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line), closeItems: options => { seen.push(options.openPrs.map(p => p.number)); assert.equal(typeof options.issues, 'function'); } });
+  assert.notEqual(result.status, 'error');
+  assert.deepEqual(seen, [[5]]);
+  const broken = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line), closeItems: () => { throw new Error('gh: network'); } });
+  assert.notEqual(broken.status, 'error');
+  assert.ok(logs.some(l => /item close failed: gh: network/.test(l)));
+});
+
 // K7 (owner 26.12.2026, #1414): a PR Codex wrote cannot be approved by Codex, so it waited for ever for a
 // second reviewer and held one review slot (#975). A Claude session other than its author approves it.
 const claudeReviewMod = await import('./claude-review.mjs');
