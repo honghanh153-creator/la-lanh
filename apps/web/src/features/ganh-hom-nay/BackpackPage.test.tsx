@@ -186,6 +186,7 @@ describe("US-29 BackpackPage (AC-B03 to AC-B29)", () => {
     }],
     ["page hide", () => window.dispatchEvent(new Event("pagehide"))],
     ["restored from the back/forward cache", () => window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))],
+    ["a history step (the steps add none, so it always leaves)", () => window.dispatchEvent(new PopStateEvent("popstate"))],
   ])("drops the whole pick on %s (AC-B27 to B29)", async (_name, fire) => {
     const user = userEvent.setup();
     open();

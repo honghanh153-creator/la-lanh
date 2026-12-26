@@ -159,4 +159,39 @@ test.describe("with the switch on in a throwaway build", () => {
     expect(unmocked.filter((key) => /backpack|ganh/i.test(key))).toEqual([]);
     unmocked = [];
   });
+
+  // On a busy machine the address changes before React has drawn Trang chủ. Going back in that gap
+  // never takes the backpack off the screen, so leaving must drop the pick by itself. The gap is held
+  // open by parking React's scheduler, which posts its work through a MessageChannel.
+  test("going back before the next screen is drawn still starts empty (AC2)", async ({ page }) => {
+    await page.addInitScript(() => {
+      // Only ever called through .call(port, …).
+      // eslint-disable-next-line @typescript-eslint/unbound-method
+      const send = MessagePort.prototype.postMessage as (this: MessagePort, message: unknown) => void;
+      const parked: MessagePort[] = [];
+      let hold = false;
+      MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown) {
+        if (hold) parked.push(this);
+        else send.call(this, message);
+      };
+      Object.assign(window, {
+        parkScheduler: (on: boolean) => {
+          hold = on;
+          if (!on) for (const port of parked.splice(0)) send.call(port, null);
+        },
+      });
+    });
+    const park = (on: boolean) => page.evaluate((value) => {
+      (window as unknown as { parkScheduler: (on: boolean) => void }).parkScheduler(value);
+    }, on);
+    await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+    await toReply(page);
+    await park(true);
+    await press(page, "Để sau");
+    await expect(page).toHaveURL(`${ON_ORIGIN}/home`);
+    await page.goBack();
+    await park(false);
+    await expectFirstStepEmpty(page, "back before Trang chủ was drawn");
+    unmocked = [];
+  });
 });
