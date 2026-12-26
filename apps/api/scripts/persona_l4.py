@@ -13,7 +13,7 @@ A run made with PERSONA_SIM_QUIET_DAYS=1 holds both arms of AC-QUIET-12: ``--box
 small action every day, ``--box folded`` folds it as the feature does. ``--days mixed`` spreads the
 judged days over the week, because days 1, 8, 15 and 22 are all Sundays, always a quiet day.
 
-Judging reuses ``persona_stability`` (rubric v7, opaque ids, planted cases, quote rule). Every
+Judging reuses ``persona_stability`` (rubric v8, opaque ids, planted cases, quote rule). Every
 person is judged on four days; one day per person gives a different scale. Pure functions plus
 small file readers; no app imports at import time, no network, no provider.
 """
@@ -140,6 +140,11 @@ def group_members(people: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
     return groups
 
 
+# The rubric in force when the sets were drawn (20.12). The draw reads only ids and seeds, so a
+# later rubric keeps the same people; every score file names the rubric it was judged with.
+SETS_RUBRIC = "app-judge-v7-2026-12-15"
+
+
 def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     ids = [p["id"] for p in people]
     groups = group_members(people)
@@ -159,7 +164,7 @@ def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     h_ids = pick_lowest(r_ids, H_SEED, H_SIZE)
     return {
         "version": THRESHOLDS_VERSION,
-        "rubric": ps.RUBRIC_VERSION,
+        "rubric": SETS_RUBRIC,
         "judged_days": list(JUDGED_DAYS),
         "pool_ids_sha256": _digest(ids),
         "seeds": {"R": R_SEED, "H": H_SEED},
@@ -533,6 +538,8 @@ def cmd_scores(
             1 for c in wanted if c["id"] in records and bool(records[c["id"]][c["expect"]])
         )
     meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+    # After the planted cases: those measure the judge, not the machine's word lists (rubric v8).
+    added = ps.apply_closed_lists({pid: records[pid] for pid in ids}, shown)
     people = {}
     for pid in ids:
         r = records[pid]
@@ -552,6 +559,7 @@ def cmd_scores(
                 "n": len(people),
                 "planted": {"total": len(wanted), "caught": caught},
                 "flags_dropped_without_quote": len(dropped),
+                "flags_added_by_closed_list": len(added),
                 "people": people,
             },
             ensure_ascii=False,
@@ -566,6 +574,15 @@ def cmd_scores(
 
 
 # ---------------------------------------------------------------- analysis
+
+
+def one_rubric(*scores: Mapping[str, Any] | None) -> str:
+    """The rubric the score files were judged with; flags of two rubrics are never compared."""
+
+    named = {str(s.get("rubric", "không ghi")) for s in scores if s}
+    if len(named) > 1:
+        raise ValueError(f"Các bản chấm dùng rubric khác nhau: {', '.join(sorted(named))}.")
+    return named.pop() if named else ps.RUBRIC_VERSION
 
 
 def _score_map(scores: Mapping[str, Any], key: str, ids: Sequence[str]) -> dict[str, float]:
@@ -589,7 +606,7 @@ def analyse(
     """Every number the thresholds file asks for, computed once; no verdict is hand-written."""
 
     groups = sets["groups"]
-    res: dict[str, Any] = {"thresholds": THRESHOLDS_VERSION, "rubric": ps.RUBRIC_VERSION}
+    res: dict[str, Any] = {"thresholds": THRESHOLDS_VERSION, "rubric": one_rubric(s0, s1, s2)}
     res["heads"] = {k: v["git_head"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
     res["planted"] = {k: v["planted"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
 
@@ -804,6 +821,7 @@ def quiet_result(
         raise ValueError("Cần một bản chấm open và một bản chấm folded, cùng bộ ngày mixed.")
     if opened["git_head"] != folded["git_head"] or set(opened["people"]) != set(folded["people"]):
         raise ValueError("Hai bản chấm phải cùng lần chạy và cùng người.")
+    one_rubric(opened, folded)
     for arm in (opened, folded):
         if arm["planted"]["total"] and arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
             raise ValueError("Giám khảo bắt thiếu ca cài sẵn, không dùng bản chấm này.")

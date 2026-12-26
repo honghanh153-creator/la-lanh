@@ -80,7 +80,7 @@ from scripts.persona_report import JUDGE_PROFILE_KEYS, PRECISION_VI, load_jsonl
 ROOT = Path(__file__).resolve().parents[3]
 QA = ROOT / "qa" / "personas"
 CONTROLS = QA / "stability" / "controls-v2.json"
-RUBRIC_VERSION = "app-judge-v7-2026-12-15"
+RUBRIC_VERSION = "app-judge-v8-2026-12-26"
 SCORES = ("understood", "less_alone", "peaceful", "want_return")
 JUDGED_DAY_COUNT = 4
 DAY_MARKS = ("bad", "good", "none")
@@ -369,6 +369,48 @@ def apply_quote_rule(
                 record[flag] = False
                 dropped.append((pid, flag))
     return dropped
+
+
+# Rubric v8: the two flag conditions that are closed word lists are read by the machine, in
+# every field, so two passes cannot disagree on them. Both only ever ADD a flag.
+CLOSED_LISTS: dict[str, re.Pattern[str]] = {
+    "pressure": re.compile(
+        r"\b(?:trong hôm nay|trước tối nay|ngay bây giờ|ngay lập tức|ngay hôm nay|ngay lúc này"
+        r"|trước (?:\d+ ?(?:giờ|h)|buổi|bữa|cuộc))\b",
+        re.IGNORECASE,
+    ),
+    "privacy": re.compile(
+        r"\b(?:người yêu|bạn trai|bạn gái|vợ chồng|vợ bạn|chồng bạn|vợ hoặc chồng|vợ hay chồng)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def apply_closed_lists(
+    scores: dict[str, dict[str, Any]], packets: Mapping[str, Mapping[str, Any]]
+) -> list[tuple[str, str]]:
+    """Rubric v8: set the flag when a shown field holds a phrase from that flag's closed list.
+
+    A relationship the persona told the app about is not a privacy worry. Changes ``scores`` in
+    place and returns the flags no judge had set, as (persona, flag).
+    """
+
+    added: list[tuple[str, str]] = []
+    for pid, record in scores.items():
+        packet = packets.get(pid)
+        if packet is None:
+            continue
+        entered = str(packet.get("profile", {}).get("what_they_entered", ""))
+        texts = [_plain(v) for day in packet["days"] for v in day.values() if isinstance(v, str)]
+        for flag, pattern in CLOSED_LISTS.items():
+            if record[flag] or (flag == "privacy" and pattern.search(entered)):
+                continue
+            hit = next((text for text in texts if pattern.search(text)), None)
+            if hit is not None:
+                record[flag] = True
+                record.setdefault("quotes", {})[flag] = hit
+                added.append((pid, flag))
+    return added
 
 
 def control_summary(
@@ -1058,7 +1100,7 @@ def set2_definition(
     chosen = [p for p in pool if p["id"] in set(ids)]
     return {
         "set": HELDOUT2_NAME,
-        "rubric": RUBRIC_VERSION,
+        "rubric": "app-judge-v7-2026-12-15",
         "pool": "qa/personas/personas-1000.json",
         "pool_ids_sha256": _digest([p["id"] for p in pool]),
         "excluded": [
@@ -1293,9 +1335,12 @@ def cmd_report(
     }
     # The quote rule runs before any comparison: a flag without its words is not a flag.
     dropped = {name: apply_quote_rule(scores, shown) for name, scores in passes.items()}
+    # Planted cases test the judge, so they are read before the machine adds its own flags.
+    planted_summary = control_summary(control_list, passes) if control_list else None
+    for scores in passes.values():
+        apply_closed_lists(scores, shown)
     cmp_again = compare(passes["first"], passes["again"], expected)
     cmp_second = compare(passes["first"], passes["second"], expected) if second else None
-    planted_summary = control_summary(control_list, passes) if control_list else None
     spread = {name: score_spread(scores, expected) for name, scores in passes.items()}
     differ = {"Lượt 1 và lượt 2": day_disagreements(passes["first"], passes["again"], expected)}
     if second:

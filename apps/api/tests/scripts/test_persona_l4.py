@@ -262,3 +262,11 @@ def test_the_quiet_day_result_needs_fewer_complaints_and_no_loss() -> None:
     assert (bad["complaints_met"], bad["understood_met"]) == (False, False)
     with pytest.raises(ValueError):
         l4.quiet_result(_arm("folded", 3, 0), _arm("folded", 3, 0), pool)
+
+
+def test_scores_of_two_rubrics_are_never_compared() -> None:
+    v7, v8 = {"rubric": "app-judge-v7-2026-12-15"}, {"rubric": "app-judge-v8-2026-12-26"}
+    assert l4.one_rubric(None, v8, v8) == "app-judge-v8-2026-12-26"
+    assert l4.one_rubric(v7) == "app-judge-v7-2026-12-15"
+    with pytest.raises(ValueError, match="rubric khác nhau"):
+        l4.one_rubric(v7, v8)
