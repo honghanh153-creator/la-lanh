@@ -45,7 +45,7 @@ export function ResultPage() {
 
   return <main className="flow-page la-chung-page">
     <header className="cosmic-header">
-      <Link className="icon-button" to="/la-chung/history"><ArrowLeft /></Link>
+      <Link aria-label="Quay lại" className="icon-button" to="/la-chung/history"><ArrowLeft aria-hidden="true" /></Link>
       <span className="eyebrow">Một Lá Chứng</span><span />
     </header>
     {!closed && query.data && !query.isError ? <>
