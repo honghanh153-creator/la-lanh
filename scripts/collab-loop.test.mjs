@@ -3786,7 +3786,7 @@ test('L129: fail-closed: unread claims, an unreadable claim file and a missing h
 const claudeReviewMod = await import('./claude-review.mjs');
 const codexBody = goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Codex');
 const codexPr = (extra = {}) => pr({ headRefName: 'agent/codex/x', body: codexBody, comments: [check(A)], ...extra });
-const reviewFile = (extra = {}) => JSON.stringify({ read: ['docs/operations/collab-auto-loop-plan.md', 'scripts/collab-agents.mjs'], ran: ['node --test scripts/collab-agents.test.mjs: đạt'], output: output({ summary: 'Đã đọc spec và diff, kiểm từng nhánh từ chối, không có lỗi chặn.', ...extra }) });
+const reviewFile = (extra = {}, base = BASE) => JSON.stringify({ base, read: ['docs/operations/collab-auto-loop-plan.md', 'scripts/collab-agents.mjs'], ran: ['node --test scripts/collab-agents.test.mjs: đạt'], output: output({ summary: 'Đã đọc spec và diff, kiểm từng nhánh từ chối, không có lỗi chặn.', ...extra }) });
 const noClaim = () => null;
 
 test('K7: a Codex-written PR goes to the Claude queue and takes no Codex run, even while Codex is limited', () => {
@@ -3850,7 +3850,7 @@ test('K7: Claude refuses what it must not approve: its own PR, a PR with a claim
   assert.match(run(fresh(), { session: null }).reason, /LA_LANH_SESSION/);
   assert.equal(run({ pr: codexPr({ comments: [] }) }).status, 'refused', 'no author check yet: not a review turn');
   const posted = fakeGh(fresh());
-  for (const bad of [JSON.stringify({ read: [], ran: ['x'], output: output() }), JSON.stringify({ read: ['x'], ran: [], output: output() }), JSON.stringify({ read: ['x'], ran: ['y'], output: output({ summary: 'ok' }) }), JSON.stringify({ read: ['x'], ran: ['y'], output: output({ sha: B, summary: 'a'.repeat(60) }) }), 'not json']) {
+  for (const bad of [JSON.stringify({ base: BASE, read: [], ran: ['x'], output: output() }), JSON.stringify({ base: BASE, read: ['x'], ran: [], output: output() }), JSON.stringify({ base: BASE, read: ['x'], ran: ['y'], output: output({ summary: 'ok' }) }), JSON.stringify({ base: BASE, read: ['x'], ran: ['y'], output: output({ sha: B, summary: 'a'.repeat(60) }) }), JSON.stringify({ read: ['x'], ran: ['y'], output: output({ summary: 'a'.repeat(60) }) }), JSON.stringify({ base: 'main', read: ['x'], ran: ['y'], output: output({ summary: 'a'.repeat(60) }) }), 'not json']) {
     assert.throws(() => claudeReviewMod.claudeReviewOnce(7, { raw: bad, gh: posted, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }));
   }
   assert.equal(posted.calls.filter(c => c[0] === 'comment').length, 0, 'nothing was posted by any refusal');
@@ -3859,6 +3859,19 @@ test('K7: Claude refuses what it must not approve: its own PR, a PR with a claim
   moving.pr = () => { reads += 1; return structuredClone(reads > 1 ? { ...codexPr(), headRefOid: B } : codexPr()); };
   assert.equal(claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: moving, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }).status, 'stale');
   assert.equal(moving.calls.filter(c => c[0] === 'comment').length, 0);
+  // Codex r1 on #1415 (P1): a review made on base B1 is never signed with B2, the tip when it is posted.
+  const OLD = 'd'.repeat(40);
+  const older = fakeGh(fresh());
+  const staleBase = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({}, OLD), gh: older, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(staleBase.status, 'stale');
+  assert.match(staleBase.reason, /file review làm trên base ddddddd/);
+  assert.equal(older.calls.filter(c => c[0] === 'comment').length, 0, 'nothing is posted or signed for an older base');
+  // The base moves while the review is being published: refused as well, no receipt for the new tip.
+  const drifting = fakeGh(fresh());
+  let seen = 0;
+  drifting.pr = () => { seen += 1; return structuredClone({ ...codexPr(), baseTipOid: seen > 1 ? OLD : BASE }); };
+  assert.equal(claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: drifting, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }).status, 'stale');
+  assert.equal(drifting.calls.filter(c => c[0] === 'comment').length, 0);
   // The same policy as Codex: a blocking finding is REQUEST_CHANGES whatever the reviewer wrote.
   const blocked = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({ findings: [finding('P1', 'correctness')] }), gh: fakeGh(fresh()), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
   assert.equal(blocked.verdict, 'REQUEST_CHANGES');
