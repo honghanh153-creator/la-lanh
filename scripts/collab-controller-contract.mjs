@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from './is-main.mjs';
+import { maxPid, probePid } from './collab-lock.mjs';
 import { clean, cutoffMs, dayCap, dayStatePath, hhmmOf, lastStartAt, planOpensAt, readJson, stateDir, vnNow } from './collab-trust.mjs';
 import { auditReserve } from './collab-audit.mjs';
 import { applyOnce, fencedWrite, opsKeep } from './collab-writer.mjs';
@@ -81,16 +82,8 @@ export function refundCodexRun({ key, date = vnNow().date, path = dayStatePath(d
 // Proof must be positive (Codex auto-1 on #1015): a generation is a non-negative integer on both the
 // task and the record (two missing generations are not a match), and a PID counts as gone only when
 // the probe confirms it (ESRCH). An out-of-range PID or any other probe error is "unknown": no move.
-export const maxPid = 2147483647;
+export { maxPid, probePid };
 const isGeneration = g => Number.isSafeInteger(g) && g >= 0;
-// true: running; false: confirmed gone; null: cannot tell.
-export function probePid(pid) {
-  if (!Number.isInteger(pid) || pid <= 0 || pid > maxPid) return null;
-  try { process.kill(pid, 0); return true; } catch (error) {
-    if (error?.code === 'ESRCH') return false;
-    return error?.code === 'EPERM' ? true : null;
-  }
-}
 
 export function handOverDecision({ task, stopRecords = [], pidAlive = probePid } = {}) {
   if (!task?.id || !task?.holder) return { move: false, proof: null, reason: 'việc thiếu mã hoặc người giữ' };

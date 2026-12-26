@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { acquireLease, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, processHost, readAgents, readMachineId, recordStop, releaseLease, reserveCall, reviewPlan, partitionFixes, antiHostBlocked, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
+import { acquireLease, stopProof, agentOrder, agentStatus, availableAgents, callOutput, cancelCall, coordinatorFor, decideLease, leaseMs, limitOf, markAvailable, markLimited, mayApprove, mayCall, nextAgentState, noteCallResult, noteProbe, parseResetAt, probeEveryMs, processHost, readAgents, readMachineId, recordStop, releaseLease, reserveCall, reviewPlan, partitionFixes, antiHostBlocked, tickJobId, tickLease, updateAgents, waitIndependent } from './collab-agents.mjs';
 import { readJson, writeJson } from './collab-trust.mjs';
 import { applyOnce } from './collab-writer.mjs';
 
@@ -436,4 +436,19 @@ test('ANTI-B: mayWork follows the admitted tasks when given; approval stays inde
   assert.deepEqual(reviewPlan({ author: 'claude', available: ['claude', 'anti'], admitted: ['claude'] }).mayWork, ['claude']);
   assert.equal(reviewPlan({ author: 'anti', available: ['anti', 'claude'], admitted: ['anti'] }).status, 'wait', 'neither Anti nor Claude approves: still waits for Codex');
   assert.deepEqual(reviewPlan({ author: 'claude', available: ['anti'] }).mayWork, [], 'without admitted the legacy rule stands');
+});
+
+// L105 (LEASE-1): the lease takeover reads the three-answer probe. Only a confirmed gone PID (ESRCH) is proof;
+// an out-of-range PID or a probe error is not, and the old two-answer probe called both "gone".
+test('L105: stopProof takes a PID as gone only when the probe confirms it', () => {
+  const lease = pid => ({ holder: 'claude', jobId: 'j', host: 'h', pid, epoch: 1, released: false, stops: [] });
+  const proof = (pid, alive) => stopProof(lease(pid), { host: 'h', ...(alive ? { alive } : {}) });
+  assert.equal(proof(2147483648), null, 'a PID above the valid range is unknown, not gone');
+  assert.equal(proof(0), null);
+  assert.equal(proof(process.pid), null, 'this process is running');
+  const dead = spawnSync(process.execPath, ['-e', '0']);
+  assert.equal(proof(dead.pid), 'pid-gone', 'a PID that exited is confirmed gone (ESRCH)');
+  assert.equal(proof(5, () => null), null, 'a probe that cannot tell moves nothing');
+  assert.equal(proof(5, () => { throw new Error('probe broke'); }), null, 'a probe that throws moves nothing');
+  assert.equal(proof(5, () => false), 'pid-gone');
 });

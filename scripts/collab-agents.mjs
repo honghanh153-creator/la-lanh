@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { hostname } from 'node:os';
 import { clean, readJson, stateDir, writeJson } from './collab-trust.mjs';
-import { pidAlive, withFileLock } from './collab-lock.mjs';
+import { probePid, withFileLock } from './collab-lock.mjs';
 
 export const agentOrder = ['claude', 'codex', 'anti'];
 // R1: the approver. Anti is review-only (part F); Claude is the implementer.
@@ -110,12 +110,16 @@ export const processMachine = readMachineId();
 
 // Proof that the holder's job stopped. `alive` checks a PID on this machine only (same host name, or
 // the same machine id under another name); a lease from another machine needs a release or a stop record.
-export function stopProof(lease, { alive = pidAlive, host = processHost, machine = processMachine } = {}) {
+// L105 (LEASE-1): the probe has three answers (probePid): running, confirmed gone (ESRCH) and unknown.
+// Only `false` is proof; an out-of-range PID or a probe error is `null` and moves nothing.
+export function stopProof(lease, { alive = probePid, host = processHost, machine = processMachine } = {}) {
   if (!lease) return 'no-lease';
   if (lease.released) return 'released';
   if ((lease.stops ?? []).includes(lease.jobId)) return 'stop-record';
   const thisMachine = lease.host === host || (Boolean(machine) && lease.machine === machine);
-  if (thisMachine && Number.isInteger(lease.pid) && !alive(lease.pid)) return 'pid-gone';
+  let state = null;
+  if (thisMachine && Number.isInteger(lease.pid)) { try { state = alive(lease.pid); } catch { state = null; } }
+  if (state === false) return 'pid-gone';
   return null;
 }
 
@@ -134,7 +138,7 @@ export const sameProcess = (lease, { me, jobId, pid, host, token }) => Boolean(l
 // released and acquires at once. A round that did not release (killed, still running) is waited for
 // while its process lives and taken over with a new epoch once it is proven stopped; from then on
 // the old process's fenced writes and its release are refused.
-export function decideLease({ lease, me, jobId, pid = process.pid, host = processHost, machine = processMachine, token = processToken, available, nowMs = Date.now(), alive = pidAlive }) {
+export function decideLease({ lease, me, jobId, pid = process.pid, host = processHost, machine = processMachine, token = processToken, available, nowMs = Date.now(), alive = probePid }) {
   const top = coordinatorFor(available);
   const fresh = epoch => ({ holder: me, epoch, jobId, pid, host, machine: machine ?? null, token, acquiredAtMs: nowMs, renewedAtMs: nowMs, expiresAtMs: nowMs + leaseMs, released: false, stops: [] });
   if (!available.includes(me)) return { action: 'wait', lease: null, reason: `${me} không sẵn sàng` };
@@ -162,7 +166,7 @@ export function decideLease({ lease, me, jobId, pid = process.pid, host = proces
   return { action: 'wait', lease: null, reason: expired ? 'hết hạn nhưng chưa có bằng chứng việc cũ đã dừng' : held, alert };
 }
 
-export function acquireLease({ me, jobId, available, path = leasePath(), nowMs = Date.now(), alive = pidAlive, host = processHost, machine = processMachine, pid = process.pid, token = processToken, lockWaitMs }) {
+export function acquireLease({ me, jobId, available, path = leasePath(), nowMs = Date.now(), alive = probePid, host = processHost, machine = processMachine, pid = process.pid, token = processToken, lockWaitMs }) {
   // A fresh host has no state folder yet; the tick asks for the lease before anything else writes there.
   mkdirSync(dirname(path), { recursive: true });
   return withFileLock(`${path}.lock`, { ...stateLock(lockWaitMs), busy: { action: 'wait', reason: 'lease đang được ghi' } }, () => {
@@ -178,7 +182,7 @@ export function acquireLease({ me, jobId, available, path = leasePath(), nowMs =
 // A round that ended without releasing is taken over once its process is gone, and waited for while
 // it still runs (a tick lock reclaimed after 90 minutes does not make two coordinators).
 export const tickJobId = (host = processHost) => `collab-tick@${host}`;
-export function tickLease({ available, nowMs = Date.now(), path = leasePath(), alive = pidAlive, host = processHost, machine = processMachine, pid = process.pid, token = processToken } = {}) {
+export function tickLease({ available, nowMs = Date.now(), path = leasePath(), alive = probePid, host = processHost, machine = processMachine, pid = process.pid, token = processToken } = {}) {
   const me = coordinatorFor(available);
   if (!me) return { action: 'wait', lease: null, reason: 'không agent nào sẵn sàng' };
   return acquireLease({ me, jobId: tickJobId(host), available, path, nowMs, alive, host, machine, pid, token });
