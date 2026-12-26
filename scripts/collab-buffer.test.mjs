@@ -132,9 +132,13 @@ test('bufferStatus shows the admitted lanes and why the host opens nothing', () 
   assert.deepEqual([late.queue.topUp, late.queue.topUpCount, late.queue.topUpLanes], [false, 0, []]);
   assert.ok(late.lines.slice(0, 3).every(l => /chưa mở việc mới\.$/.test(l)), 'no lane opens after lastStartAt');
   assert.ok(late.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*đã qua giờ mở việc mới/.test(l)));
-  const full = bufferStatus([pr(1), pr(2), pr(3)], [1, 2, 3].map(number => ({ number, turn: 'codex-review' })), { dir, nowMs });
+  // #1418: six PRs may wait in review; three no longer fill the host.
+  const three = bufferStatus([pr(1), pr(2), pr(3)], [1, 2, 3].map(number => ({ number, turn: 'codex-review' })), { dir, nowMs });
+  assert.equal(three.queue.backpressure.length, 0, 'three waiting for review leave the host open');
+  const sixIds = [1, 2, 3, 4, 5, 6];
+  const full = bufferStatus(sixIds.map(n => pr(n)), sixIds.map(number => ({ number, turn: 'codex-review' })), { dir, nowMs });
   assert.equal(full.queue.topUp, false);
-  assert.ok(full.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*chờ review 3\/3/.test(l)));
+  assert.ok(full.lines.some(l => /^Máy đang đầy, chưa mở việc mới: .*chờ review 6\/6/.test(l)));
 });
 
 // #949 r2 (C6): host backpressure counts live jobs (a claimed PR not in machine review), not every
