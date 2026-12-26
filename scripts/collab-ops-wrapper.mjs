@@ -209,7 +209,7 @@ export function verifySkillRules({ dir = join(homedir(), '.claude', 'scheduled-t
     if (!text.includes('luat-dang-hieu-luc.md')) bad.push(`${task}: thiếu dòng trỏ tới bảng luật (docs/operations/luat-dang-hieu-luc.md)`);
     // L89: the server check must record its result on every run (collab-check-streak.mjs), or a check that keeps failing
     // opens no incident (6 blocks in a row on 26.11.2026). The prompt lives outside the repo, so the loop checks it here.
-    if (false && !(text.includes('collab-check-streak.mjs') && /--record\s+server-inside\b/.test(text))) bad.push(`${task}: thiếu lệnh ghi kết quả mỗi lần chạy (collab-check-streak.mjs --record server-inside), nên kiểm tra hỏng lặp lại không mở sự cố`);
+    if (task === recordingTask && !(text.includes('collab-check-streak.mjs') && /--record\s+server-inside\b/.test(text))) bad.push(`${task}: thiếu lệnh ghi kết quả mỗi lần chạy (collab-check-streak.mjs --record server-inside), nên kiểm tra hỏng lặp lại không mở sự cố`);
   }
   return bad;
 }
