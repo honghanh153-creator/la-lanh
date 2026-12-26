@@ -7,6 +7,8 @@ import test from 'node:test';
 test.beforeEach(async () => (await import('./collab-reservation.mjs'))._resetReservation());
 // #949 r1: a Codex limit noted by one test must not leave Codex limited for the next one.
 test.beforeEach(async () => rmSync((await import('./collab-agents.mjs')).agentsPath(), { force: true }));
+// #1418: the head times the tick keeps are per PR number; a test's PR 2 must not inherit another test's.
+test.beforeEach(async () => rmSync((await import('./collab-idle.mjs')).idlePath(), { force: true }));
 import { execFileSync, spawnSync } from 'node:child_process';
 // L116: the default source is CI now. These tests drive the local flow (pnpm check on this machine) on purpose.
 process.env.LA_LANH_CHECK_SOURCE = 'local';
@@ -1150,15 +1152,16 @@ test('retro D3: the plan says when the Mac stopped ticking', () => {
   assert.doesNotThrow(() => trust.assertAgentBody(body));
 });
 
-test('owner 12.11: the plan picks 3–5 work items with a source and what the user sees, no PR quota', () => {
+test('owner 12.11 (day size 10–12 since #1418): the plan picks work items with a source and what the user sees, no PR quota', () => {
   const body5 = n => goodBody.replace('G1 Tài liệu: plan §3', `G1 Tài liệu: US-${n} AC2`).replace(/Người dùng thấy gì:[^\n]*/, `Người dùng thấy gì: câu số ${n} dễ đọc hơn`);
-  const many = turnsFor(Array.from({ length: 8 }, (_, i) => pr({ number: 20 + i, body: body5(20 + i), createdAt: `2026-10-${10 + i}T00:00:00Z` })).concat(pr({ number: 99, isDraft: true })));
+  const many = turnsFor(Array.from({ length: 14 }, (_, i) => pr({ number: 20 + i, body: body5(20 + i), createdAt: `2026-10-${10 + i}T00:00:00Z` })).concat(pr({ number: 99, isDraft: true })));
   const committed = committedTurns(many);
-  assert.equal(committed.length, planMax, 'never more than 5 work items');
-  assert.equal(planMin, 3);
+  assert.equal(committed.length, planMax, 'never more than 12 work items');
+  assert.deepEqual([planMin, planMax], [10, 12]);
   assert.ok(!committed.some(t => t.number === 99), 'a held PR is not picked');
   const body = renderPlan({ date: '2026-11-03', hour: 8, minute: 50 }, many, { codexLeft: 12 });
-  assert.match(body, /\*\*Việc chọn hôm nay \(3–5 việc\):\*\*/);
+  assert.match(body, /\*\*Việc chọn hôm nay \(10–12 việc\):\*\*/);
+  assert.doesNotMatch(body, /3–5 việc/, 'the heading follows the day size');
   assert.match(body, /1\. #20 feat\(tarot\): plain summary\n {3}- Nguồn \/ AC: US-20 AC2\n {3}- Người dùng thấy gì: câu số 20 dễ đọc hơn/);
   assert.match(body, /Tiến độ hôm nay = việc xong \/ việc đã chọn/);
   assert.match(body, new RegExp(`Lượt Codex tự động còn hôm nay: 12/${trust.codexDailyCap}\\.`));
@@ -1167,7 +1170,7 @@ test('owner 12.11: the plan picks 3–5 work items with a source and what the us
   assert.match(few, /1\. #7 [^\n]*\n {3}- Nguồn \/ AC: plan §3\n {3}- Người dùng thấy gì: không trực tiếp \(vận hành\)/);
   const bare = renderPlan({ date: '2026-11-03', hour: 8, minute: 50 }, turnsFor([pr({ body: '' })]), { codexLeft: 12 });
   assert.match(bare, /- Nguồn \/ AC: chưa ghi\n {3}- Người dùng thấy gì: chưa ghi/);
-  assert.match(few, /Còn thiếu 2 việc so với mức 3/);
+  assert.match(few, /Còn thiếu 9 việc so với mức 10/);
   assert.match(few, /1 việc đang làm \+ 1 việc đang review/);
   assert.doesNotThrow(() => trust.assertAgentBody(body));
   assert.doesNotThrow(() => trust.assertAgentBody(few));
@@ -2841,15 +2844,17 @@ test('7-week: the production tick keeps 2 seats, records the class and tags the 
   assert.match(plan, /Chưa có danh sách buổi sáng/);
 });
 
+// #1418: the real day is 10–12 items; these seat-rule tests keep the old 3–5 day (collab-quota.test.mjs does too).
+const tickSmall = options => tick({ planSize: { cap: 5, floor: 3 }, ...options });
 test('7-week: the tick uses the morning list when it passes and re-picks when it is short', () => {
   const prep = (date, items) => ({ authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `Kế hoạch: ...\n\n${trust.agentMarker} morning-prep date=${date} items=${items} -->` });
   const ok = Object.assign([prep('2026-12-21', 'pr:21,pr:31,pr:32')], { date: '2026-12-21' });
-  tick({ gh: w7Gh({ comments: ok, open: w7Open() }), now: { date: '2026-12-21', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments: ok, open: w7Open() }), now: { date: '2026-12-21', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const d1 = trust.readJson(trust.dayStatePath('2026-12-21'), {});
   assert.equal(d1.planSource, 'prep');
   assert.deepEqual(d1.planned, [21, 31, 32]);
   const short = Object.assign([prep('2026-12-22', 'pr:21,pr:22,pr:23,pr:32')], { date: '2026-12-22' });
-  tick({ gh: w7Gh({ comments: short, open: w7Open() }), now: { date: '2026-12-22', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments: short, open: w7Open() }), now: { date: '2026-12-22', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const d2 = trust.readJson(trust.dayStatePath('2026-12-22'), {});
   assert.equal(d2.planSource, 'machine');
   assert.equal(d2.plannedItems.filter(p => p.plan7w).length, 2);
@@ -2918,13 +2923,13 @@ test('7-week: a serious incident is planned first on both paths and worked first
   const prep = { authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `x\n\n${trust.agentMarker} morning-prep date=${date} items=pr:21,pr:22,pr:31,pr:32 -->` };
   const comments = Object.assign([prep], { date });
   const gh = { ...w7Gh({ comments, open, issues: [w7Issue] }), json: args => (args[0] === 'issue' && args[1] === 'list' ? (args.includes('incident') ? [incident] : args.includes('ke-hoach-7-tuan') ? [w7Issue] : [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }]) : { comments }) };
-  tick({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const d = trust.readJson(trust.dayStatePath(date), {});
   assert.equal(d.planSource, 'prep');
   assert.deepEqual(d.incidentKeys, ['item:900'], 'the morning list did not name it, it is still first');
   comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:59:30Z`, body: 'Duyệt' });
   const checked = [];
-  tick({ gh, now: { date, hour: 8, minute: 10 }, prPreflight: () => ({ status: 'PASS' }), heavyFree: () => true, check: n => { checked.push(n); return { status: 'FAIL' }; }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh, now: { date, hour: 8, minute: 10 }, prPreflight: () => ({ status: 'PASS' }), heavyFree: () => true, check: n => { checked.push(n); return { status: 'FAIL' }; }, merge: () => ({}), review: () => ({}) });
   assert.equal(checked[0], 51, `checked ${checked.join(',')}`);
 });
 
@@ -2932,7 +2937,7 @@ test('7-week: a re-pick keeps a finished item, replaces only the dropped one, an
   const date = '2026-12-28';
   const comments = Object.assign([], { date });
   const gh = w7Gh({ comments, open: w7Open() });
-  tick({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const before = trust.readJson(trust.dayStatePath(date), {});
   assert.equal(before.plannedKeys.length, 5);
   // pr:21 merged (gone from the open list); pr:22 dropped by the owner.
@@ -2940,14 +2945,14 @@ test('7-week: a re-pick keeps a finished item, replaces only the dropped one, an
   comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:59:30Z`, body: 'Bỏ #22' });
   let fail = true;
   const flaky = { ...w7Gh({ comments, open }), comment: (kind, number, body) => { if (fail) { fail = false; throw new Error('gh down'); } trust.assertAgentBody(body); comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T02:0${comments.length % 10}:00Z`, body }); } };
-  tick({ gh: flaky, now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: flaky, now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
   const d = trust.readJson(trust.dayStatePath(date), {});
   assert.ok(d.plannedKeys.includes('pr:21'), 'the finished item stays in the day');
   assert.ok(!d.plannedKeys.includes('pr:22'));
   assert.equal(d.plannedKeys.length, 5);
   assert.ok(d.replanNote, 'the undelivered note is kept');
   const posted = comments.length;
-  tick({ gh: flaky, now: { date, hour: 7, minute: 20 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: flaky, now: { date, hour: 7, minute: 20 }, merge: () => ({}), review: () => ({}) });
   assert.equal(comments.length, posted + 1);
   assert.match(comments.at(-1).body, /Chọn bù sau khi bỏ #22/);
   assert.equal(trust.readJson(trust.dayStatePath(date), {}).replanNote, null);
@@ -2978,12 +2983,12 @@ test('7-week: a re-pick keeps a held selection and refills only the dropped seat
   const date = '2026-12-30';
   const prep = { authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `x\n\n${trust.agentMarker} morning-prep date=${date} items=pr:21,pr:31,pr:32 -->` };
   const comments = Object.assign([prep], { date });
-  tick({ gh: w7Gh({ comments, open: w7Open() }), now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments, open: w7Open() }), now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   assert.deepEqual(trust.readJson(trust.dayStatePath(date), {}).plannedKeys.length, 3);
   // #31 (item 300) is held by needs-owner now; the owner drops #21.
   const open = w7Open().map(p => (p.number === 31 ? { ...p, labels: [{ name: 'needs-owner' }] } : p));
   comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:59:30Z`, body: 'Bỏ #21' });
-  tick({ gh: w7Gh({ comments, open }), now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments, open }), now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
   const d = trust.readJson(trust.dayStatePath(date), {});
   assert.equal(d.plannedKeys.length, 3, `keys ${d.plannedKeys.join(',')}`);
   assert.ok(d.plannedKeys.includes('item:300'), 'the held selection stays');
@@ -3190,7 +3195,7 @@ test('#949 r6 (F6): status and report read drops without writing state', () => {
   assert.deepEqual(drops.prs, [81]);
   const source = readFileSync(new URL('./collab-turn.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes('const drops = dropSet(plan, prs, null, readJson(dayStatePath('), 'planTurns passes no day path');
-  assert.ok(source.includes('replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write })'), 'the tick replans with its fenced writer');
+  assert.ok(source.includes('replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write, size: planSize })'), 'the tick replans with its fenced writer');
   assert.ok(source.includes('if (error instanceof StateWriteError) throw error; log(`replan failed'), 'a write that did not land is not swallowed');
 });
 
@@ -3781,6 +3786,24 @@ test('L129: fail-closed: unread claims, an unreadable claim file and a missing h
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [], nowMs: 100 }), {}, 'a PR that left claude-fix is forgotten');
 });
 
+test('#1418: the tick keeps each head\'s first-seen time, and the queue file lists the PRs the ceiling does not count', async () => {
+  const { idlePath } = await import('./collab-idle.mjs');
+  const date = '2026-12-26';
+  const T = Date.parse('2026-12-26T04:00:00Z');
+  const open = [pr({ number: 5, title: 'docs(registry): r33', comments: [check(A), requestChanges(A)] })];
+  trust.writeJson(idlePath(), { 5: { head: A, since: T - 3 * 3600000 }, 99: { head: B, since: T - 9 * 3600000 } });
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, nowMs: () => T, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.exempt, [{ number: 5, why: 'idle' }], 'three hours with the same head and no claim');
+  assert.deepEqual(trust.readJson(idlePath(), {}), { 5: { head: A, since: T - 3 * 3600000 } }, 'the time is kept; a PR that left the list is forgotten');
+  // A new commit starts the two hours over: the PR counts again.
+  const pushed = [pr({ number: 5, title: 'docs(registry): r33', headRefOid: B, comments: [check(B), requestChanges(B)] })];
+  tick({ gh: plannedGh(pushed, date), now: { date, hour: 11, minute: 25 }, nowMs: () => T + 600000, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const after = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(after.exempt, []);
+  assert.deepEqual(trust.readJson(idlePath(), {})[5], { head: B, since: T + 600000 });
+});
+
 test('#1416: the tick offers the closing step the open PRs once the plan is open, and a failing step never breaks the tick', () => {
   const date = '2026-12-26';
   const open = [pr({ number: 5, title: 'docs(registry): r33', comments: [check(A)] })];
@@ -3888,4 +3911,29 @@ test('K7: Claude refuses what it must not approve: its own PR, a PR with a claim
   // The same policy as Codex: a blocking finding is REQUEST_CHANGES whatever the reviewer wrote.
   const blocked = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({ findings: [finding('P1', 'correctness')] }), gh: fakeGh(fresh()), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
   assert.equal(blocked.verdict, 'REQUEST_CHANGES');
+});
+
+test('#1418 (Codex r1 on #1419): an unreadable claim folder exempts no PR, and an unknown author is never exempt', () => {
+  const T = Date.parse('2026-12-26T04:00:00Z');
+  const A1 = 'a'.repeat(40);
+  const mk = (number, extra = {}) => ({ number, author: { login: 'honghanh153-creator' }, isCrossRepository: false, baseRefName: 'collab/integration', headRefName: `agent/claude/t${number}`, headRefOid: A1, isDraft: false, labels: [], body: 'Agent thực hiện: Claude', ...extra });
+  const seen = { 5: { head: A1, since: T - 3 * 3600000 }, 6: { head: A1, since: T - 3 * 3600000 } };
+  const args = { prs: [mk(5)], turns: [], seen, nowMs: T, available: ['claude', 'codex'] };
+  assert.deepEqual(claimsTurn.exemptNow(args), [{ number: 5, why: 'idle' }], 'readable folder, no claim: the idle PR is exempt');
+  // The claim folder cannot be read (here: a file stands where the folder should be, so reading it fails): no PR is exempt.
+  rmSync(claims.claimDir(), { recursive: true, force: true });
+  writeFileSync(claims.claimDir(), 'not a folder');
+  try { assert.deepEqual(claimsTurn.exemptNow(args), [], 'unknown who holds what: nobody is exempt'); }
+  finally { rmSync(claims.claimDir(), { force: true }); }
+  assert.deepEqual(claimsTurn.exemptNow({ ...args, prs: [mk(6, { headRefName: 'feature/x', body: 'no author line' })] }), [], 'unknown author: counts as before, not exempt as idle');
+});
+
+test('#1418 (Codex r1 on #1419): the plan list of ten items and an incident prints the 10–12 heading and no overload warning', () => {
+  const unit = n => ({ key: `item:${n}`, item: n, prs: [n], turns: [{ number: n, title: `việc ${n}`, area: 'feature', source: 'AC', userSees: 'x' }], title: `việc ${n}`, lines: [] });
+  const list = (items, incidents) => ({ items: Array.from({ length: items }, (_, i) => unit(100 + i)), incidents: Array.from({ length: incidents }, (_, i) => unit(900 + i)), note: 'n', want: 0, available7w: 0, short7w: 0 });
+  const ten = renderPlan({ date: '2026-12-26', hour: 8, minute: 50 }, [], { codexLeft: 12, list: list(10, 1) });
+  assert.match(ten, /10–12 việc/);
+  assert.doesNotMatch(ten, /3–5|Quá tải/, 'eleven in all fits the day of twelve');
+  const full = renderPlan({ date: '2026-12-26', hour: 8, minute: 50 }, [], { codexLeft: 12, list: list(12, 1) });
+  assert.match(full, /Quá tải: 1 sự cố cộng 12 việc vượt 12/, 'thirteen in all is over');
 });
