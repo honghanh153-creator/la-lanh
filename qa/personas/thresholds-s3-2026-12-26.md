@@ -1,6 +1,6 @@
 # Ngưỡng đăng ký trước cho lượt đo S3 (26–29.12.2026)
 
-Phiên bản: `s3-thresholds-2026-12-26-v1`. Viết và push **trước** khi có bất kỳ điểm nào của lượt này. Sửa gì thì tăng phiên bản và ghi lý do ở cuối file. Không sửa sau khi đã thấy điểm.
+Phiên bản: `s3-thresholds-2026-12-26-v2`. Viết và push **trước** khi có bất kỳ điểm nào của lượt này. Sửa gì thì tăng phiên bản và ghi lý do ở cuối file. Không sửa sau khi đã thấy điểm.
 
 Đo trên **người giả**, giám khảo là mô hình AI. Không phải số người dùng thật.
 
@@ -50,6 +50,16 @@ Dùng nguyên văn lời dặn trong `judge-rubric-app.md`, thêm **đúng một
 
 Giám khảo: Claude Sonnet. Đời mô hình thật ghi trong báo cáo.
 
-## 5. Điều không làm
+## 5. Giám khảo đời mới có ổn định không (#689)
+
+- Tập **H** (100 người trong R), nhánh thu, một giám khảo mới chấm thêm một lượt "again". Lượt này chỉ để đo độ ổn định, **không** thay và không trộn vào số chính.
+- Mốc giữ nguyên của #689 AC1: trung bình mỗi điểm lệch ≤ 0,15; không quá 10% số người có ít nhất một điểm lệch từ 2; cờ hại trùng nhau.
+- Trượt thì #689 vẫn mở, và mọi kết luận của mục 2 ghi thêm "giám khảo chưa ổn định".
+
+## 6. Điều không làm
 
 Không hạ mốc. Không chấm lại để lấy số đẹp hơn. Không thêm người sau khi thấy điểm. Không mô hình hóa việc mở tab. Không dùng API trả phí.
+
+## 7. Lịch sử phiên bản
+
+- v2 (26.12, trước khi mô phỏng xong và trước khi có điểm): thêm mục 5. Lý do: AC1 của #689 đạt bằng đời giám khảo cũ, chưa ai đo lại với đời đang dùng.

@@ -40,7 +40,7 @@ POOL = QA / "personas-1000.json"
 SETS_PATH = QA / "stability" / "l4-sets-2026-12-20.json"
 THRESHOLDS_VERSION = "l4-thresholds-2026-12-20-v1"
 # qa/personas/thresholds-s3-2026-12-26.md: the quiet-day arms are judged under these.
-QUIET_THRESHOLDS_VERSION = "s3-thresholds-2026-12-26-v1"
+QUIET_THRESHOLDS_VERSION = "s3-thresholds-2026-12-26-v2"
 R_SEED = "l4-r:2026-12-20"
 H_SEED = "l4-h:2026-12-20"
 R_SIZE = 200
