@@ -1,6 +1,6 @@
 # US-26 — Đọc Note Tuần (chế độ tuần)
 
-> **Trạng thái: ĐỀ XUẤT HỢP ĐỒNG, CHƯA TRIỂN KHAI.** Tài liệu này chỉ mở đường cho #1114 (API) và #1115 (web). Chưa có code, chưa có số đo, chưa bật cho ai. Nguồn: issue #1113; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 3 và §Cách đo; hợp đồng kỹ thuật [`la-lanh-week-note-contract.md`](../foundation/la-lanh-week-note-contract.md); ma trận kiểm [`la-lanh-week-day-consistency-matrix.md`](../foundation/la-lanh-week-day-consistency-matrix.md).
+> **Trạng thái (cập nhật 26.12.2026): ĐÃ DỰNG, SAU CỜ TẮT, CHƯA ĐO NGƯỜI THẬT.** Hợp đồng này mở đường cho #1114 (API, đã gộp: #1135, #1154, #1160, #1289, #1334) và #1115 (web, đã gộp: #1153, #1338). Cờ `week_note_enabled` mặc định tắt; chưa bật cho ai. Chữ thật của tuần còn `pending` nên bản tuần vẫn trả khung chung; chưa có số đo người thật (tỉ lệ mở tab chưa đo). Nguồn: issue #1113; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 3 và §Cách đo; hợp đồng kỹ thuật [`la-lanh-week-note-contract.md`](../foundation/la-lanh-week-note-contract.md); ma trận kiểm [`la-lanh-week-day-consistency-matrix.md`](../foundation/la-lanh-week-day-consistency-matrix.md).
 >
 > **Copy trong tài liệu này là chữ giữ chỗ, đang chờ duyệt** (luật copy mới phải pending trước review). Không có chữ nào ở đây đã được duyệt để hiện cho người dùng.
 
@@ -15,7 +15,7 @@ US-18 là **Recap Chủ nhật của Vòng Lá** (Radar, nhìn lại tuần đã
 | Liên quan người khác | Không | Có (pool, mutual) |
 | Chia sẻ | Không có thẻ chia sẻ trong phạm vi này | Từng thẻ |
 | Quan hệ với Note ngày | Phải không mâu thuẫn Note ngày trong tuần | CTA dẫn về US-03 |
-| Trạng thái | Đề xuất (tài liệu này) | Deferred |
+| Trạng thái | Đã dựng sau cờ tắt (26.12.2026); chữ thật chờ duyệt, chưa đo người thật | Deferred |
 
 ## User story
 
