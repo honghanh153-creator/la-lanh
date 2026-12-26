@@ -5,9 +5,11 @@ import { composeReply, WANTS, WEIGHTS, type Want, type Weight } from "./composeR
 import { copy, type CopyId } from "./copy";
 import { ItemGlyph } from "./ItemGlyph";
 import { COMMON_ITEMS, ITEM_CODES, itemIds, MAX_ITEMS, type ItemCode } from "./items";
+import { PinControl } from "./PinControl";
 import { ReceiptSection } from "./ReceiptSection";
 import { SupportLine } from "./SupportLine";
 import { useBackpackLifetime } from "./useBackpackLifetime";
+import { usePins } from "./usePins";
 import "./backpack.css";
 
 type Step = "items" | "weight" | "want" | "reply";
@@ -37,6 +39,8 @@ export function BackpackPage() {
   const [offerPicked, setOfferPicked] = useState<"step" | "light" | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const pins = usePins();
+  const preselected = useRef(false);
 
   const reset = () => {
     setStep("items");
@@ -51,6 +55,13 @@ export function BackpackPage() {
     setCopied(null);
   };
   useBackpackLifetime(reset);
+
+  // AC-P07: pinned items come pre-selected, once, if the reader has not picked anything yet.
+  useEffect(() => {
+    if (preselected.current || pins.pins.length === 0) return;
+    preselected.current = true;
+    setItems((current) => (current.length === 0 ? pins.pins : current));
+  }, [pins.pins]);
 
   // Move focus to the step's heading so a keyboard or screen-reader user lands on the new step.
   useEffect(() => {
@@ -260,7 +271,10 @@ export function BackpackPage() {
             </button>
           </div>
           <ReceiptSection key={items.join("+") + weight} items={items} weight={weight!} />
-          <p className="backpack__hint">{reply.truth}</p>
+          <PinControl items={items} pins={pins} />
+          <p className="backpack__hint">
+            {pins.available && pins.pins.length > 0 ? label("web.backpack.reply.truth_pinned") : reply.truth}
+          </p>
         </section>
       ) : null}
     </main>
