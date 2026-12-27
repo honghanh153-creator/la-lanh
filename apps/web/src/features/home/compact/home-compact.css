@@ -60,6 +60,9 @@
   .rest-page__breath { animation: rest-breath 8s ease-in-out infinite; }
 }
 
+/* AC-HG19: the app's own motion button (the shell sets data-motion) stops the breathing too, not only the system setting. */
+.app-shell[data-motion="paused"] .rest-page__breath { animation: none; }
+
 @keyframes rest-breath {
   0%, 100% { transform: scale(0.8); }
   50% { transform: scale(1.1); }
