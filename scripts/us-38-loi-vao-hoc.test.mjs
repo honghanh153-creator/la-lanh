@@ -52,4 +52,7 @@ test("#1436 (rà cùng loại với Codex r1 trên #1521): tắt đồng ý ở 
   assert.match(row, /không đợi lần chọn bài sau/);
   assert.match(row, /AC-HH-23/);
   assert.match(row, /AC-HH-24/);
+  assert.match(row, /không có `BroadcastChannel`/);
+  assert.match(row, /không dựa vào sự kiện hiện lại hay focus/);
+  assert.match(row, /AC-HH-25/);
 });

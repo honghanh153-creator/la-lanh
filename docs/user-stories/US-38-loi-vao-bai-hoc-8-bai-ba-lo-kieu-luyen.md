@@ -170,7 +170,7 @@ Luật này không thay mốc "nói quá không quá 3%", mốc đó vẫn đo b
 | Đổi sang "Đuối" hoặc "Căng" khi đang mở bài | Giấu ngay kiểu luyện, việc thử, câu tự xem |
 | Đổi món trong ba lô sau khi đã thấy nút | Nút tính lại theo món mới |
 | Ba lô tắt (`GANH_HOM_NAY_ON=false`) mà Học bật | Chỉ còn hai lối |
-| Tắt đồng ý trong Mình khi đang xem bài gợi ý, ở cửa sổ này hoặc cửa sổ khác | Xóa dấu gợi ý và lời mời ngay, về bài chung; không đợi lần chọn bài sau; bỏ cả phản hồi kiểu luyện đang chờ. Theo US-33 D9, AC-HH-23, AC-HH-24, AC-HH-25 (không viết lại ở đây) |
+| Tắt đồng ý trong Mình khi đang xem bài gợi ý, ở cửa sổ này hoặc cửa sổ khác | Xóa dấu gợi ý và lời mời ngay, về bài chung; không đợi lần chọn bài sau; bỏ cả phản hồi kiểu luyện đang chờ. Trình duyệt không có `BroadcastChannel` thì không có dấu gợi ý hay lời mời cá nhân hóa nào ngay từ đầu, nên không có gì để rút, và không dựa vào sự kiện hiện lại hay focus. Theo US-33 D9, AC-HH-23, AC-HH-24, AC-HH-25 (không viết lại ở đây) |
 | Sang ngày mới khi app vẫn mở | Không mời lại trong cùng lần mở app |
 | Tải lại trang | Câu mời có thể hiện lại (không lưu gì để nhớ) |
 | Bài bị rút duyệt | Lối vào tới bài đó biến mất; không báo lỗi có mã bài |
