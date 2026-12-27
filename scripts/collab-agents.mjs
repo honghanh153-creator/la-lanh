@@ -12,7 +12,8 @@
 //   the epoch; state writers check it (collab-writer.mjs), so a holder that lost the lease cannot write.
 // - Hand back: when a higher agent comes back, it asks; the holder releases at its next renew.
 // - A sole agent (B) may do, test and push work, never approve it. R1: Codex approves; Anti reviews
-//   only (part F) and never approves. With no independent approver available the PR waits.
+//   only (part F) and never approves. K7 (26.12): a Codex-written PR is approved by a Claude session
+//   other than its author. With no independent approver available the PR waits.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -22,8 +23,10 @@ import { clean, readJson, stateDir, writeJson } from './collab-trust.mjs';
 import { pidAlive, withFileLock } from './collab-lock.mjs';
 
 export const agentOrder = ['claude', 'codex', 'anti'];
-// R1: the approver. Anti is review-only (part F); Claude is the implementer.
-export const approvers = ['codex'];
+// R1: Codex approves. Anti is review-only (part F). K7 (owner 26.12.2026): a PR Codex wrote has no
+// independent Codex approver (#975 held one review slot for good), so a Claude session other than its
+// author approves it, through scripts/claude-review.mjs. Claude approves nothing else.
+export const approvers = ['codex', 'claude'];
 export const probeEveryMs = 60 * 60000;
 export const leaseMs = 20 * 60000;
 export const waitIndependent = 'chờ review độc lập';
@@ -204,7 +207,7 @@ export function recordStop({ jobId, epoch, path = leasePath(), lockWaitMs }) {
 }
 
 // B: who may approve a PR. The approver must be available and not the author.
-export const mayApprove = (agent, author) => approvers.includes(agent) && agent !== author;
+export const mayApprove = (agent, author) => approvers.includes(agent) && agent !== author && (agent === 'codex' || author === 'codex');
 // Anti review B (05.12): `mayWork` follows the admitted tasks (the queue's writer partition), not a
 // static rule on Anti's name. With `admitted` given, an available agent may work exactly when it
 // holds an admitted task; without it the legacy rule stands (Anti alone writes nothing). Approval
@@ -312,4 +315,21 @@ export function partitionFixes(turns = [], prs = []) {
     (parts[writer] ?? parts.unknown).push({ ...t, writer: writer ?? null });
   }
   return parts;
+}
+
+// K7 (26.12.2026, #1414): the PRs a Claude session other than the author must review: Codex wrote them
+// (so Codex may not approve) and Claude is available. They go to `claudeReview` in claude-queue.json and
+// never take a Codex run; the review is posted by scripts/claude-review.mjs.
+export const claudeReviewReason = 'tác giả Codex: một phiên Claude khác tác giả duyệt (K7), bằng scripts/claude-review.mjs';
+export function claudeReviewItems(turns = [], prs = [], available = []) {
+  const seen = new Set();
+  return turns.flatMap(t => {
+    if (seen.has(t.number)) return [];
+    seen.add(t.number);
+    const pr = prs.find(p => p.number === t.number) ?? t;
+    const plan = reviewPlan({ author: implementerOf(pr), available });
+    return plan.status === 'review' && plan.approver === 'claude'
+      ? [{ number: t.number, head: t.head ?? pr.headRefOid ?? null, title: clean(pr.title ?? t.title ?? '', 120), reason: claudeReviewReason }]
+      : [];
+  });
 }
