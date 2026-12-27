@@ -1531,7 +1531,14 @@
             "type": "string"
           },
           "background_lens": {
-            "$ref": "#/components/schemas/BackgroundLens"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundLens"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "consent_version": {
             "maxLength": 64,
@@ -1571,7 +1578,6 @@
         },
         "required": [
           "revision_id",
-          "background_lens",
           "action_key",
           "consent_version"
         ],
