@@ -49,15 +49,16 @@ const cell = (text, limit = 900) => clean(text, limit).replace(/\\/g, '\\\\').re
 const detailCell = text => cell(text, 6000);
 
 // `base`: the collab/integration tip when the review started (P1-A); `receipt`: the local receipt id (P1-B).
-export function renderVerdict({ pr, out, policy, round, range, digest, fixIssue, base = null, receipt = null, answeredBy = new Map() }) {
+export function renderVerdict({ pr, out, policy, round, range, digest, fixIssue, base = null, receipt = null, answeredBy = new Map(), reviewer = 'Codex (auto, scripts/codex-review.mjs)', extra = [] }) {
   const rows = out.findings.map(f => `| ${f.severity} | ${f.category} | \`${cell(f.file)}${f.line ? `:${f.line}` : ''}\` | ${cell(f.title)}: ${detailCell(f.detail)} | ${isBlocking(f) ? 'có' : 'không'} |`);
   return [
     `Review verdict: ${policy.verdict} @ ${pr.headRefOid}`,
-    'Reviewer: Codex (auto, scripts/codex-review.mjs)',
+    `Reviewer: ${reviewer}`,
     `Round: auto-${round} · range \`${cell(range)}\`${out.complete ? '' : ' · **review chưa đủ, Claude tách PR cho đủ review**'}${policy.escalated ? ' · verdict được script nâng theo chính sách P2' : ''}`,
     '',
     clean(out.summary, 3000),
     '',
+    ...(extra.length ? [...extra, ''] : []),
     ...(rows.length ? ['| Mức | Loại | Vị trí | Vấn đề | Chặn merge |', '|---|---|---|---|---|', ...rows, ''] : ['Không có phát hiện.', '']),
     ...ownerRows(out, answeredBy),
     ...(fixIssue ? [`Fix-forward: #${fixIssue}`, ''] : []),
@@ -304,6 +305,15 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   const after = gh.pr(number);
   if (after.headRefOid !== head) return { status: 'stale', reason: 'head đổi trong lúc review; lượt sau review lại' };
 
+  return publishVerdict({ gh, pr, after, out, policy, digest, author, reviewedBase, trusted, dir, run, left, stamp, range: deltaFrom ? `${deltaFrom.slice(0, 7)}..${head.slice(0, 7)}` : `${mergeBase.slice(0, 7)}..${head.slice(0, 7)}` });
+}
+
+// The tail of a review, shared by Codex (reviewOnce) and an independent Claude session (claude-review.mjs,
+// K7): fix-forward issue, owner holds and labels, the signed receipt, the verdict comment and the local log.
+// `reviewer` is the line under the verdict, `extra` any lines kept above the seal (what was read and run).
+export function publishVerdict({ gh, pr, after, out, policy, digest, author, reviewedBase, trusted, dir, run, left, stamp, range, reviewer = 'Codex (auto, scripts/codex-review.mjs)', extra = [], kind = 'codex' }) {
+  const number = pr.number;
+  const head = pr.headRefOid;
   let fixIssue = null;
   if (policy.fixForward.length) {
     ensureLabel(gh, 'fix-forward', 'FBCA04', 'P2 không chặn, sửa tiếp sau merge');
@@ -348,11 +358,11 @@ function reviewOnce(number, { auto = false, overCap = null, gh: ghIn = makeGh(),
   const round = trusted.filter(c => c.auto && c.verdict).length + 1;
   // P1-B: the receipt is written before the comment, so every posted verdict has one.
   const receipt = signReceipt({ kind: 'verdict', pr: pr.number, head, base: reviewedBase, result: policy.verdict, p2: policy.fixForward.length });
-  const body = renderVerdict({ pr, out, policy, round, answeredBy, range: deltaFrom ? `${deltaFrom.slice(0, 7)}..${head.slice(0, 7)}` : `${mergeBase.slice(0, 7)}..${head.slice(0, 7)}`, digest, fixIssue, base: reviewedBase, receipt });
+  const body = renderVerdict({ pr, out, policy, round, answeredBy, range, digest, fixIssue, base: reviewedBase, receipt, reviewer, extra });
   const posted = gh.comment('pr', pr.number, body);
   // Bound to the new comment's id: a later copy of this verdict never counts (replay, #456 auto-1).
   if (!bindReceipt({ kind: 'verdict', pr: pr.number, id: receipt, url: posted })) process.stderr.write(`codex-review: receipt ${receipt} not bound to a comment id; the verdict will not count\n`);
-  writeJson(join(stateDir, 'logs', `review-${stamp}.json`), { pr: pr.number, head, base: reviewedBase, verdict: policy.verdict, complete: out.complete, ownerActions: holdsNow.actions, answered, receipt, digest, fixIssue, needsOwner, at: new Date().toISOString() });
+  writeJson(join(stateDir, 'logs', `review-${stamp}.json`), { pr: pr.number, head, base: reviewedBase, reviewer: kind, verdict: policy.verdict, complete: out.complete, ownerActions: holdsNow.actions, answered, receipt, digest, fixIssue, needsOwner, at: new Date().toISOString() });
   return { status: 'posted', verdict: policy.verdict, blocking: policy.blocking.length, fixIssue, needsOwner, ownerRelease: holdsNow.release.length > 0, answered: answered.map(a => a.kind) };
 }
 

@@ -1,0 +1,20 @@
+{
+ "id": "L135",
+ "title": "PR do Codex viết không chờ mãi một người duyệt không tồn tại: tick đưa nó vào hàng Claude duyệt, một phiên Claude khác tác giả duyệt, và biên nhận chỉ ký đúng base mà phiên đó đã đọc",
+ "from": "Sự cố 25–26.12.2026: #975 do Codex viết nên Codex không được duyệt (K7), và không agent nào khác được giao, nên PR đứng \"chờ review độc lập\" cả ngày và giữ một chỗ review. Codex r1 trên #1415 thêm: file review không ghi base nên có thể được ký bằng base mới hơn mà người duyệt chưa đọc",
+ "who": "claude",
+ "due": "2026-12-28",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "K7: a Codex-written PR goes to the Claude queue and takes no Codex run, even while Codex is limited"
+ },
+ "caller": {
+  "file": "scripts/collab-turn.mjs",
+  "contains": "claudeReviewItems("
+ },
+ "progress": {
+  "done": "claudeReviewItems đưa PR của Codex vào mục claudeReview của claude-queue.json; claude-review.mjs đăng verdict cùng đường với Codex, từ chối khi có claim, khi không phải PR của Codex, khi head hoặc base đổi; test định tuyến, từ chối và base cũ",
+  "remaining": "Một phiên Claude thật nhận mục claudeReview và duyệt #975 (phiên khác phiên đã sửa #975); đóng bài học sau khi #1415 gộp và Codex APPROVE ở head đã gộp."
+ }
+}
