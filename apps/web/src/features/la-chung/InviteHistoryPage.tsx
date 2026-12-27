@@ -33,7 +33,7 @@ export function InviteHistoryPage() {
   const revoke = useMutation({ mutationFn: revokeLaChungInvite, onSuccess: () => cache.invalidateQueries({ queryKey: ["la-chung-invites"] }) });
 
   return <main className="flow-page la-chung-page">
-    <header className="cosmic-header"><Link className="icon-button" to="/la-chung"><ArrowLeft /></Link><span className="eyebrow">Dữ liệu Lá Chứng cũ</span><span /></header>
+    <header className="cosmic-header"><Link aria-label="Quay lại" className="icon-button" to="/la-chung"><ArrowLeft aria-hidden="true" /></Link><span className="eyebrow">Dữ liệu Lá Chứng cũ</span><span /></header>
     <section className="insight-hero"><h1>Quản lý những gì đã có.</h1><p>Không thể tạo hoặc gửi lại link mới. Bạn vẫn có thể thu hồi lời mời đang chờ, ẩn hoặc xóa kết quả cũ.</p></section>
     {query.isError ? <section className="cosmic-state"><h2>Chưa mở được danh sách.</h2><p>Thiết bị này có thể chưa được xác nhận.</p><Link to="/la-chung">Quay lại Lá Chứng</Link></section> : null}
     {query.data?.length === 0 ? <section className="cosmic-state"><LinkSimple size={34} /><h2>Không có dữ liệu Lá Chứng cũ.</h2><Link to="/home">Về Lá Lành</Link></section> : null}
