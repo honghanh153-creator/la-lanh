@@ -186,7 +186,10 @@ export type OnboardingStatus = components["schemas"]["OnboardingStatus"];
 export type InsightOverview = components["schemas"]["InsightOverviewResponse"];
 export type ReadingContent = components["schemas"]["ReadingContentProjection"];
 export type ReadingProjection = components["schemas"]["ReadingProjection"];
-export type DailyExperiment = components["schemas"]["ExperimentResponse"];
+// The server still says which angle a kept action came from. No screen needs it, and it is taken off
+// before the answer reaches the query cache (US-30 AC-LC-07).
+export type DailyExperiment = Omit<components["schemas"]["ExperimentResponse"], "background_lens">
+  & { background_lens?: components["schemas"]["ExperimentResponse"]["background_lens"] };
 export type ExperimentOutcome = components["schemas"]["ExperimentOutcome"];
 export type ExperimentLens = components["schemas"]["BackgroundLens"];
 export type ChooseDailyExperimentInput = components["schemas"]["ExperimentChooseRequest"];
@@ -1071,12 +1074,14 @@ export function getResonanceStatus(signal?: AbortSignal): Promise<ResonanceStatu
   return request<ResonanceStatus>("/daily-note/resonance", { signal });
 }
 
+// Only the listed fields go out. A caller may still hand in the angle being read; it is not sent
+// (US-30 AC-LC-07).
 export function recordResonance(
   dailyNoteId: string,
   input: {
     choice: ResonanceChoice;
     revision_id: string | null;
-    background_lens: BackgroundLens | null;
+    background_lens?: BackgroundLens | null;
   },
 ): Promise<ResonanceResponse> {
   return request<ResonanceResponse>(`/daily-note/${encodeURIComponent(dailyNoteId)}/resonance`, {
@@ -1085,7 +1090,7 @@ export function recordResonance(
       "Content-Type": "application/json",
       ...csrfHeader(),
     },
-    body: JSON.stringify({ ...input, consent_version: "reading-resonance-v1" }),
+    body: JSON.stringify({ choice: input.choice, revision_id: input.revision_id, consent_version: "reading-resonance-v1" }),
   });
 }
 
@@ -1100,14 +1105,22 @@ export function clearResonance(revokeConsent: boolean): Promise<void> {
   });
 }
 
+function withoutAngle(kept: DailyExperiment): DailyExperiment {
+  const rest = { ...kept };
+  delete rest.background_lens;
+  return rest;
+}
+
 export function getCurrentDailyExperiment(signal?: AbortSignal): Promise<DailyExperiment | null> {
-  return request<DailyExperiment | null>("/daily-note/experiment", { signal });
+  return request<DailyExperiment | null>("/daily-note/experiment", { signal })
+    .then((kept) => kept && withoutAngle(kept));
 }
 
 export function chooseDailyExperiment(
   dailyNoteId: string,
   input: ChooseDailyExperimentInput,
 ): Promise<DailyExperiment> {
+  const { revision_id, action_key, consent_version, expected_experiment_id, expected_version } = input;
   return request<DailyExperiment>(
     `/daily-note/${encodeURIComponent(dailyNoteId)}/experiment`,
     {
@@ -1116,9 +1129,9 @@ export function chooseDailyExperiment(
         "Content-Type": "application/json",
         ...csrfHeader(),
       },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ revision_id, action_key, consent_version, expected_experiment_id, expected_version }),
     },
-  );
+  ).then(withoutAngle);
 }
 
 export function undoDailyExperiment(input: {
@@ -1147,7 +1160,7 @@ export function reflectDailyExperiment(input: {
       ...csrfHeader(),
     },
     body: JSON.stringify(input),
-  });
+  }).then(withoutAngle);
 }
 
 export async function listSavedNotes(signal?: AbortSignal): Promise<SavedNote[]> {
