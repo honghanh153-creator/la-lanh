@@ -48,12 +48,13 @@ Mọi chỗ đọc hay ghi câu trả lời đồng ý của Học đi qua một
 - Tắt trong Mình phát một tín hiệu "đã rút" tới mọi tab cùng trình duyệt qua `BroadcastChannel`. Tín hiệu **không mang nội dung**: không bài, món, mood hay kiểu luyện.
 - Tab nhận được xóa gợi ý, kiểu luyện, lựa chọn và câu trả lời đồng ý của chính nó trong tối đa 1 giây, không chờ lần chọn bài sau.
 - Mỗi lần dùng dữ liệu cá nhân chụp một số thứ tự rút đồng ý lúc bắt đầu và so lại trước khi vẽ hay ghi bộ nhớ; khác thì bỏ. Request đang chờ bị hủy. Phản hồi về sau khi rút bị bỏ.
-- Trình duyệt không có `BroadcastChannel`: tab bỏ câu trả lời đồng ý và hỏi lại khi hiện lại hoặc lấy lại focus. Lỗi thì mất đồng ý, không giữ nhầm.
+- Trình duyệt không có `BroadcastChannel`, tạo kênh bị lỗi hoặc kênh báo `messageerror`: **tắt hẳn cá nhân hóa** ở trình duyệt đó, không hỏi đồng ý, Học chỉ có bài chung. Đây là mặc định an toàn: không có gì cá nhân hóa nên không có gì phải rút. Không dùng sự kiện hiện lại hay focus làm đường dự phòng, vì hai cửa sổ đặt cạnh nhau, cả hai đang hiện, thì cửa sổ không focus không nhận sự kiện nào (Codex r2 trên #1521).
+- Giới hạn: `BroadcastChannel` chỉ nối các tab cùng origin trong cùng một hồ sơ trình duyệt. Hồ sơ hay vùng chứa khác là một bản app riêng với câu trả lời riêng; tắt ở bản này không với tới bản kia. Chỉ cách B (bản ghi đồng ý ở máy chủ) phủ được trường hợp đó, qua việc máy chủ từ chối ở request kế tiếp.
 - Nếu chọn cách B: máy chủ còn từ chối ở request kế tiếp dựa trên giờ rút, là lớp phụ; lưu thất bại thì coi như chưa đồng ý (AC-HH-06).
 
 Phương án khác cho việc lan tín hiệu, đã loại: (i) chỉ để máy chủ từ chối ở lần chọn bài sau, trái "từ lúc đó Lá chỉ gợi ý bài chung" trong câu đã duyệt và không chạy khi đồng ý chỉ ở bộ nhớ trang (máy chủ không biết); (ii) ghi một khóa vào localStorage để tab khác nghe sự kiện `storage`: thêm một khóa lưu trên máy dùng chung, trái hướng "không để lại gì" (AC-HH-09).
 
-**Hệ quả.** Đổi nơi lưu sau này chỉ sửa trong một lớp, không sửa màn hình. Tín hiệu "đã rút" không phải dữ liệu cá nhân, nhưng vẫn phải có trong bảng dữ liệu của US-33 và qua kiểm trước khi bật (AC-HH-22). Hai cửa sổ cần test Playwright cùng một context; tab bị đóng băng được che bằng ẩn-tab-thì-xóa (AC-HH-14).
+**Hệ quả.** Đổi nơi lưu sau này chỉ sửa trong một lớp, không sửa màn hình. Tín hiệu "đã rút" không phải dữ liệu cá nhân, nhưng vẫn phải có trong bảng dữ liệu của US-33 và qua kiểm trước khi bật (AC-HH-22). Trình duyệt cũ không có `BroadcastChannel` mất tính năng gợi ý theo bạn, vẫn học được bài chung. Hai cửa sổ cần test Playwright cùng một context, gồm ca hai cửa sổ cùng hiện cạnh nhau không focus; tab bị đóng băng được che bằng ẩn-tab-thì-xóa (AC-HH-14).
 
 **Cách lùi.** Tắt cờ web: không có câu hỏi đồng ý và không có tính năng dùng nó. Bỏ tín hiệu giữa các tab thì quay về bản chỉ xóa ở tab hiện tại, trái AC-HH-23 nên không được bỏ khi còn bật tính năng. Nếu đã chọn cách B, bản ghi đồng ý đi theo đường xóa hồ sơ và xuất dữ liệu sẵn có.
 

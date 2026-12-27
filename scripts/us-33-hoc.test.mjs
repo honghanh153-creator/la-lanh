@@ -56,6 +56,14 @@ test("#1435 (Codex r1 trên #1521): rút đồng ý lan sang mọi cửa sổ v�
   const kenh = ac("AC-HH-25");
   assert.ok(kenh, "thiếu AC-HH-25 (không có kênh tín hiệu)");
   assert.match(kenh, /BroadcastChannel/);
+  // Vòng 2: không dựa vào sự kiện hiện lại hay focus; cửa sổ hiện mà không focus không nhận gì.
+  assert.match(kenh, /không có câu hỏi|không hiện câu hỏi đồng ý/);
+  assert.match(kenh, /không bao giờ phụ thuộc vào sự kiện hiện lại hay focus/);
+  assert.match(lan, /đang hiện cạnh A mà không được focus/);
+  assert.doesNotMatch(doc, /hỏi lại khi hiện lại/);
+  assert.doesNotMatch(doc, /hỏi lại \(AC-HH-25\)|hỏi lại khi lấy lại focus/);
+  assert.match(doc, /\| D9 \|[^\n]*tắt hẳn cá nhân hóa/);
+  assert.match(doc, /\| T10 \|[^\n]*không dựa vào sự kiện hiện lại hay focus/);
   // Không còn chỗ nào hứa tab kia chỉ ngừng ở lần chọn bài sau.
   assert.doesNotMatch(doc, /ngừng dùng ở lần chọn bài tiếp theo/);
   assert.doesNotMatch(doc, /\| Hai tab[^\n]*lần chọn bài tiếp theo/);
@@ -79,5 +87,7 @@ test("#1435: bản ghi quyết định kiến trúc cấp L, được link từ 
   assert.equal((adr.match(/\*\*Hệ quả\.\*\*/g) ?? []).length, 3, "mỗi quyết định có Hệ quả");
   assert.match(adr, /Phương án khác|\| Cách \|/);
   assert.match(adr, /BroadcastChannel/);
+  assert.match(adr, /tắt hẳn cá nhân hóa/);
+  assert.doesNotMatch(adr, /hỏi lại khi hiện lại hoặc lấy lại focus/);
   assert.doesNotMatch(adr, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
 });
