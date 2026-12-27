@@ -44,3 +44,12 @@ test("không có email hay số điện thoại", () => {
   assert.doesNotMatch(doc, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
   assert.doesNotMatch(doc, /(?<![\d./-])(\+84|0)(?:[ .-]?\d){9}(?![\d./-])/);
 });
+
+test("#1436 (rà cùng loại với Codex r1 trên #1521): tắt đồng ý ở cửa sổ khác cũng xóa ngay, theo US-33", () => {
+  const row = doc.split("\n").find((line) => line.startsWith("| Tắt đồng ý trong Mình khi đang xem bài gợi ý"));
+  assert.ok(row, "thiếu dòng edge case tắt đồng ý");
+  assert.match(row, /cửa sổ khác/);
+  assert.match(row, /không đợi lần chọn bài sau/);
+  assert.match(row, /AC-HH-23/);
+  assert.match(row, /AC-HH-24/);
+});
