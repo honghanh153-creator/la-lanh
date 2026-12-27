@@ -6,7 +6,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { getCurrentMood, type MoodCheckIn, type MoodValue, type ReadingContent } from "../api/client";
 import { clearChartDerivedData } from "../storage/clearChartDerivedData";
 import { acknowledgePendingMood, captureMoodIntent, clearPendingMood, keepPendingMood, PENDING_MOOD_KEY, PENDING_MOOD_TTL_MS } from "../storage/pendingMood";
-import { applySavedMood, DAILY_ACTION_VIEW_KEY, dailyActionViewKey, dailyMoodKey, dailyPendingMoodKey, dailyReadOnlyKey, newerMoodRow, readDailyMood, readPendingMoodPick, resetDailyActionChoice, restorePendingMoodPick, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "./useDailyActionView";
+import { applySavedMood, DAILY_ACTION_VIEW_KEY, dailyActionViewKey, dailyMoodKey, dailyPendingMoodKey, dailyQuietOpenKey, dailyReadOnlyKey, newerMoodRow, quietKind, readDailyMood, readPendingMoodPick, resetDailyActionChoice, restorePendingMoodPick, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "./useDailyActionView";
 
 vi.mock("../api/client", async (original) => ({
   ...(await original<typeof import("../api/client")>()),
@@ -569,6 +569,78 @@ describe("useReadOnlyToday (#700)", () => {
     await act(async () => { await clearChartDerivedData(client); });
     await waitFor(() => expect(result.current.readOnly).toBe(false));
     fetchSpy.mockRestore();
+  });
+});
+
+describe("quiet days: the small-action box starts folded (US-03 section 26)", () => {
+  const MOODS: MoodValue[] = ["Rực", "Chill", "Đuối", "Căng", "Lạc trôi"];
+
+  it("AC-QUIET-04, 05: a quiet day folds for every mood; Đuối folds only when the server has the feature on and a lighter action exists", () => {
+    for (const lighter of [true, false]) {
+      for (const mood of [...MOODS, null, undefined]) {
+        expect(quietKind(true, mood, lighter), String(mood)).toBe("day");
+        expect(quietKind(false, mood, lighter), `${String(mood)} ${lighter}`).toBe(mood === "Đuối" && lighter ? "tired" : null);
+        // AC-QUIET-11: no field from the server means the feature is off, whatever the mood.
+        expect(quietKind(null, mood, lighter), String(mood)).toBeNull();
+        expect(quietKind(undefined, mood, lighter), String(mood)).toBeNull();
+      }
+    }
+  });
+
+  function setupQuiet(initial: { id: string | undefined; quiet: "day" | "tired" | null }) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const hook = renderHook(({ id, quiet }: { id: string | undefined; quiet: "day" | "tired" | null }) => useReadOnlyToday(id, quiet), { wrapper, initialProps: initial });
+    return { client, ...hook };
+  }
+
+  it("starts folded, opens on one press and folds again on the next", async () => {
+    const { result } = setupQuiet({ id: NOTE_ID, quiet: "day" });
+    expect(result.current).toMatchObject({ readOnly: true, quiet: "day", quietFolded: true });
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current).toMatchObject({ readOnly: false, quietFolded: false }));
+    act(() => result.current.toggle());
+    // The reader folded it themself: the ordinary fold (#700), not the day's default.
+    await waitFor(() => expect(result.current).toMatchObject({ readOnly: true, quietFolded: false }));
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current).toMatchObject({ readOnly: false, quietFolded: false }));
+  });
+
+  it("an ordinary day is unchanged: open, and no quiet state", () => {
+    const { result } = setupQuiet({ id: NOTE_ID, quiet: null });
+    expect(result.current).toMatchObject({ readOnly: false, quiet: null, quietFolded: false });
+  });
+
+  it("a mood that stops being Đuối opens the box again, unless the reader asked for it already", async () => {
+    const { result, rerender } = setupQuiet({ id: NOTE_ID, quiet: "tired" });
+    expect(result.current.readOnly).toBe(true);
+    rerender({ id: NOTE_ID, quiet: null });
+    expect(result.current.readOnly).toBe(false);
+    rerender({ id: NOTE_ID, quiet: "tired" });
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current.readOnly).toBe(false));
+    rerender({ id: NOTE_ID, quiet: null });
+    expect(result.current.readOnly).toBe(false);
+  });
+
+  it("belongs to one note: the next day starts folded again, and nothing is stored or sent", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const stored = () => JSON.stringify({ ...localStorage, ...sessionStorage });
+    const before = stored();
+    const { client, result, rerender } = setupQuiet({ id: NOTE_ID, quiet: "day" });
+    act(() => result.current.toggle());
+    await waitFor(() => expect(result.current.readOnly).toBe(false));
+    expect(client.getQueryData(dailyQuietOpenKey(NOTE_ID))).toBe(true);
+    rerender({ id: "00000000-0000-4000-8000-000000000002", quiet: "day" });
+    expect(result.current.readOnly).toBe(true);
+    expect(stored()).toBe(before);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it("does nothing without a note", () => {
+    const { result } = setupQuiet({ id: undefined, quiet: "day" });
+    expect(result.current).toMatchObject({ readOnly: false, quietFolded: false });
   });
 });
 

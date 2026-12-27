@@ -346,16 +346,19 @@ def _repeats_within_a_week(cards: list[tuple[int, str, str, str]]) -> int:
 
 
 @pytest.mark.parametrize("sign", ["virgo", "libra", "aries", "scorpio"])
-def test_headlines_come_back_less_often_than_with_calendar_day_rotation(
+def test_headlines_do_not_come_back_within_a_week_by_appearance_or_by_calendar_day(
     sign: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     by_appearance = _repeats_within_a_week(_days_of_cards(sign, 58))
     monkeypatch.setattr(daily_psychology, "_occurrence_index", lambda plan, pool: None)
     by_calendar_day = _repeats_within_a_week(_days_of_cards(sign, 58))
 
-    # A headline now comes back only after the situation's other five: 12 or 18 days later.
+    # A headline now comes back only after the situation's other five: 12 or 18 days later. The
+    # calendar-day walk used for readers whose appearances are not counted shows no headline
+    # again within a week for a situation served every 2 or 3 days either (#1394); the plain
+    # calendar day made it come back exactly 6 days later.
     assert by_appearance == 0
-    assert by_calendar_day > 0
+    assert by_calendar_day == 0
 
 
 # Live registry (#701): the pool a birth-date-only reader gets today is the base situations plus

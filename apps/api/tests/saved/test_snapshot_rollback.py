@@ -10,6 +10,7 @@ import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import pytest
 from pydantic import BaseModel, ConfigDict
 
 from app.domains.astro.models import TimePrecision, Tradition
@@ -112,3 +113,13 @@ def test_snapshot_with_an_approved_lighter_action_still_reads_after_rollback() -
     ReleasedReadingSnapshot.model_validate(stored)
     # This release reads it back as a saved copy without the live offer.
     assert ReadingContentProjection.model_validate(stored).lighter_action is None
+
+
+@pytest.mark.parametrize("quiet_day", [True, False])
+def test_snapshot_never_carries_the_quiet_day_flag_so_it_reads_after_rollback(
+    quiet_day: bool,
+) -> None:
+    """US-03 section 26: `quiet_day` is a live Daily flag, never part of a saved copy."""
+    stored = _stored_reading(_reading(lighter=False).model_copy(update={"quiet_day": quiet_day}))
+    assert "quiet_day" not in stored
+    ReleasedReadingSnapshot.model_validate(stored)

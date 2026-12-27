@@ -69,8 +69,9 @@ def test_a_served_renderer_with_another_base_version_is_still_c4() -> None:
     assert "C4" in contradictions(week, view, frozenset({REF}))
 
 
-def test_comparing_the_whole_string_would_flag_the_fingerprint_and_the_report_counts_it() -> None:
-    """The alternative is visible, not hidden: verbatim keeps the suffix, so it would be C4."""
+def test_comparing_the_whole_string_would_flag_the_fingerprint() -> None:
+    """The alternative is visible, not hidden: verbatim keeps the suffix, so it would be C4.
+    The report field that counts these pairs is asserted in ``test_week_served_daily``."""
 
     base = current_versions().renderer
     plan, view = _served_day(base + SUFFIXED, verbatim=True)
@@ -91,7 +92,10 @@ def test_negative_control_if_the_suffix_were_not_stripped_the_first_test_would_f
     assert "C4" in contradictions(_week_for(plan), view, frozenset({REF}))
 
 
-def test_the_report_records_which_renderer_comparison_the_c4_count_used() -> None:
+def test_the_renderer_comparison_constant_and_the_exit_gates() -> None:
+    """The constant and the gate function only; the report fields built from them are asserted in
+    ``test_week_served_daily`` against the report ``run`` produces."""
+
     assert served.RENDERER_COMPARISON == "base_version"
     gates = served.exit_gates(contradicting_pairs=0, passing_ready_pairs=200, reference_ok=True)
     assert all(gates.values())

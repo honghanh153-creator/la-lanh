@@ -1,0 +1,22 @@
+{
+ "id": "L116",
+ "title": "Chạy tay collab-check mặc định theo nguồn CI như vòng tự động; chạy pnpm check trên máy cần --local; chạy tay cho PR mà tick không giữ lượt bị từ chối nếu không có --manual-override",
+ "from": "Sự cố #1294 (20.12.2026): chạy tay collab-check đồng bộ nhánh, đổi head và bắt CI chạy lại khoảng 35 phút; chạy cục bộ làm nóng máy",
+ "who": "claude",
+ "due": "2026-12-22",
+ "status": "done",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "L116 (#1294): a hand-run collab-check needs --clone or an explicit --local before it can use the Mac"
+ },
+ "caller": {
+  "file": "scripts/collab-check.mjs",
+  "contains": "if (!args.includes('--manual-override') && reservation?.pr !== number)"
+ },
+ "closedBy": {
+  "pr": 1304
+ },
+ "progress": {
+  "done": "cliMode: không cờ thì từ chối, không chạy cục bộ âm thầm; --local là đường rõ ràng ra máy; chạy tay cho PR mà tick không giữ integration bị từ chối trừ khi có --manual-override. Test thứ hai (L116 coordinator 20.12) ghim cả ba cờ. Hướng dẫn quay lui trong tài liệu đã sửa: đặt LA_LANH_CHECK_SOURCE=local (không phải xoá dòng ci)."
+ }
+}

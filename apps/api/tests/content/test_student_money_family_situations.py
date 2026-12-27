@@ -40,7 +40,7 @@ from app.domains.content.copy_approval import (
     registry_problems,
 )
 from app.domains.content_rewrite.gates import evaluate_daily_rewrite
-from app.domains.readings import action_tags, companion_pool, daily_psychology, lighter_action
+from app.domains.readings import action_tags, daily_psychology, lighter_action
 from app.domains.readings.action_tags import ActionTag
 from app.domains.readings.application import _companion_line
 from app.domains.readings.companion import COMPANION_ISSUE_LINES
@@ -640,7 +640,6 @@ def test_card_renders_whole_in_each_arena_voice_and_light_slot(
     assert blueprint.daily_meaning.reader_takeaway == ISSUES[issue].takeaway
     assert blueprint.daily_meaning.core_meaning.endswith(ISSUES[issue].meaning)
     assert candidate.companion is candidate.companion_roast is None
-    assert companion_pool.EXTRA_LINE_SELECTION_ENABLED is False
     companion = _companion_line(candidate, ReadingPurpose.DAILY_NOTE)
     assert companion == COMPANION_ISSUE_LINES[issue].line.direct
     content = _content(

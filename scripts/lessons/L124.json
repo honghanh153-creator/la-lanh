@@ -4,7 +4,7 @@
  "from": "CI đỏ của PR #1321 (20.12.2026, run 50615763011): test_turning_a_pair_off_records_one_digest_and_refusals_record_nothing đỏ vì digest hex ngẫu nhiên chứa \"1990\", PR chỉ sửa tài liệu",
  "who": "claude",
  "due": "2026-12-23",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "apps/api/tests/erasure_journal/test_radar_weekly_pair_erasures.py",
   "name": "test_a_digest_that_happens_to_contain_the_year_is_not_a_leak"
@@ -15,6 +15,9 @@
  },
  "progress": {
   "done": "Test chính dùng _leaks: tên cặp là chuỗi con (uuid đủ dài, không trùng ngẫu nhiên), năm sinh so theo token nguyên. Test mới ghim cả hai chiều: digest chứa 1990 không phải lộ; 1990, 1990-01-01 hay uuid của cặp vẫn đỏ. Đỏ-xanh: trả về so chuỗi con thì test mới đỏ.",
-  "remaining": "Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận. Các test pytest khác có so chuỗi con ngắn với digest: chưa rà hết."
+  "remaining": "Các test pytest khác có so chuỗi con ngắn với digest: chưa rà hết."
+ },
+ "closedBy": {
+  "pr": 1324
  }
 }

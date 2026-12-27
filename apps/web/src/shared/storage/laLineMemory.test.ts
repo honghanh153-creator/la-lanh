@@ -6,7 +6,9 @@ import {
   beginLaLineMemoryWrite,
   clearLaLineMemory,
   LA_LINE_MEMORY_KEY,
+  laLineMemoryHeader,
   lastLaLine,
+  MAX_HEADER_LENGTH,
   MAX_LA_LINE_ISSUES,
   rememberLaLine,
   type LaLineEntry,
@@ -39,6 +41,33 @@ describe("which line Lá said last, kept on the device (W1 phase 3, #626)", () =
     expect(lastLaLine("changed-plan")).toEqual(entry("la.issue.changed-plan.02", "2026-11-18"));
     expect(lastLaLine("missing-context")).toEqual(entry(AUTHORED_PAIR, "2026-11-18", B));
     expect(lastLaLine("comparison-loop")).toBeNull();
+  });
+
+  it("sends issue and pair ids only, the newest issue first, and no header when nothing is remembered", async () => {
+    expect(laLineMemoryHeader()).toEqual({});
+    const owner = beginLaLineMemoryWrite();
+    await rememberLaLine(owner, "changed-plan", entry("la.issue.changed-plan.02", "2026-11-18"));
+    await rememberLaLine(owner, "missing-context", entry(AUTHORED_PAIR, "2026-11-19", B));
+    expect(laLineMemoryHeader()).toEqual({
+      "X-La-Line-Memory": "missing-context=authored,changed-plan=la.issue.changed-plan.02",
+    });
+    sessionStorage.setItem(SESSION_EPOCH_KEY, "epoch-b");
+    expect(laLineMemoryHeader()).toEqual({});
+  });
+
+  it("leaves out the oldest issues instead of sending a header the API would ignore whole", async () => {
+    const owner = beginLaLineMemoryWrite();
+    const issue = (index: number) => `issue-${"x".repeat(30)}-${String(index).padStart(2, "0")}`;
+    for (let index = 0; index < MAX_LA_LINE_ISSUES; index += 1) {
+      await rememberLaLine(owner, issue(index), entry(`la.issue.${issue(index)}.01`, "2026-11-18"));
+    }
+    const value = laLineMemoryHeader()["X-La-Line-Memory"] ?? "";
+    const sent = value.split(",");
+    expect(value.length).toBeLessThanOrEqual(MAX_HEADER_LENGTH);
+    expect(sent.length).toBeGreaterThan(10);
+    expect(sent.length).toBeLessThan(MAX_LA_LINE_ISSUES);
+    expect(sent[0]).toBe(`${issue(MAX_LA_LINE_ISSUES - 1)}=la.issue.${issue(MAX_LA_LINE_ISSUES - 1)}.01`);
+    expect(sent.every((item) => /^[a-z0-9-]+=la\.issue\.[a-z0-9-]+\.01$/.test(item))).toBe(true);
   });
 
   it("stores only the scope and, per issue, a catalog pair id, a date and a revision id", async () => {

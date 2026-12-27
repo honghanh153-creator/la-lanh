@@ -77,5 +77,9 @@ Không thêm trường dữ liệu cá nhân nào. Góc được chọn vốn đ
 
 ## Còn thiếu hôm nay
 
-Chưa có code, chưa có số đo thật, chưa duyệt chữ, chưa kiểm hai nhóm 360/390 px thật. AC-LC-01…12 đều chưa đạt.
+Cập nhật 23.12.2026 (Claude, L6, theo lệnh điều phối): ba lá đã gắn vào Trang chủ sau cờ tắt, chữ vẫn pending (PR #1336). Đã có test cho AC-LC-01…08, 10, 12 và e2e 360/390 px bằng bản dựng tạm bật cờ.
+
 - **Góc không đi qua địa chỉ (#1367, 22.12.2026):** từ bản này, góc chọn trên Trang chủ (ba lá và "Đổi góc đọc" cũ) đến trang đọc đầy đủ và trang thẻ chia sẻ qua bộ nhớ trong ứng dụng (`dailyAngleHandoff`), không qua `?context=` và không nằm trong query cache. `/note/today?context=…` cũ vẫn mở, hiện note thường. Hết hạn khi đổi note, đổi lá số, đổi phiên hoặc đổi giọng chữ. Liên kết "Vì sao hôm nay?" vì vậy dùng đường thường `/note/today#…` cho mọi góc (US-03 AC23).
+- **AC-LC-05:** khi cờ bật và chữ đã duyệt, ở góc Nghỉ (`self_care`) Trang chủ không vẽ khung "Thử một việc nhỏ" (cũng không còn nút giữ việc và nút "chỉ muốn đọc" nằm trong khung đó); không thêm chữ nào. Cờ tắt thì không đổi gì. Chỉ áp dụng trên Trang chủ; trang đọc đầy đủ và thẻ chia sẻ của góc này chưa đổi.
+- **AC-LC-06 (đạt):** liên kết "Vì sao hôm nay?" vẫn hiện khi góc đang hiện đến từ một lá và có dữ kiện lý do; liên kết là đường thường `/note/today#…`, không mang góc. Trang đọc đầy đủ lấy góc từ bộ nhớ nên dòng lý do ở đó là của đúng góc đang hiện; không có dữ kiện thì không hiện liên kết. Dùng lại dữ kiện lý do đã có, không tính góc chiếu mới. Chưa có dòng lý do riêng cho từng góc: muốn có thì cần chữ mới chờ duyệt, chưa làm. Câu "Bạn chọn góc, Lá không đoán tương lai." chỉ hiện một chỗ (dưới ba lá), có test.
+- **Còn lại:** AC-LC-09 (chữ phóng 200%, trình đọc màn hình thật) và AC-LC-11 (đo người giả, L4) chưa đạt.

@@ -6,7 +6,7 @@ import { SessionBoundary } from "./SessionBoundary";
 
 const PUBLIC_PATHS = new Set([
   "/", "/welcome", "/consent", "/privacy", "/demo", "/companion-lab", "/radar", "/vong-la",
-  "/tarot", "/existing-user", "/auth/callback",
+  "/tarot", "/existing-user", "/auth/callback", "/nghi",
 ]);
 
 export function AppShell() {

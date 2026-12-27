@@ -106,6 +106,22 @@ def test_every_ready_pair_passes_against_the_served_daily(report: dict[str, obje
     assert report["ready_unit_pairs_passing_against_served_daily"] == 200
 
 
+def test_the_report_states_the_renderer_comparison_and_counts_the_verbatim_c4_pairs(
+    report: dict[str, object],
+) -> None:
+    """The two fields behind the C4 renderer decision (matrix 6.4, #1337), read from the report
+    ``run`` really produces, so deleting either field from the report turns this red."""
+
+    assert report["renderer_comparison"] == "base_version"
+    # Comparing the whole renderer string would flag the pool fingerprint on served days: the
+    # report keeps that number as information, so the choice stays visible. It is not a gate.
+    verbatim = report["c4_pairs_if_renderer_compared_verbatim"]
+    assert isinstance(verbatim, int) and verbatim > 0
+    gates = report["exit_gates"]
+    assert isinstance(gates, dict) and gates and all(gates.values())
+    assert report["contradicting_pairs"] == 0
+
+
 # ---------------------------------------------------------------- negative controls
 
 

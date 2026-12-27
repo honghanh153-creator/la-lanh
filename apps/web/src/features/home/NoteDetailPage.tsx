@@ -15,7 +15,7 @@ import {
   writeCachedDailyNote,
 } from "../../shared/storage/noteCache";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
-import { dailyMoodKey, offersMoodAlternative, readDailyMood, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
+import { dailyMoodKey, offersMoodAlternative, quietKind, readDailyMood, useDailyActionView, usePendingMoodPick, useReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { saveNoteLocally } from "../../shared/storage/savedNoteCache";
 import "../../shared/styles/signal-note.css";
@@ -27,6 +27,9 @@ import { LaLoading } from "../../shared/ui/la/LaLoading";
 import { useVibe } from "../../shared/vibe/useVibe";
 import { WeekNoteEntry } from "../week/WeekNoteEntry";
 import { noWindowReasonText } from "./noWindowReasonCopy";
+import { SITUATION_CHIP_ON } from "./situation/flag";
+import { useRememberedSituation } from "./situation/useRememberedSituation";
+import { withSituationVariant } from "./situation/situations";
 
 export function NoteDetailPage() {
   const navigate = useNavigate();
@@ -53,10 +56,13 @@ export function NoteDetailPage() {
   // and offers a retry; it never shows or saves the automatic reading in the place of the chosen one.
   const unverified = dailyAngleHandoff.unverified(query);
   const handoff = dailyAngleHandoff.read(queryClient, dailyAngleHandoff.noteIdentityOf(query), vibe);
-  const context = handoff?.context ?? "auto";
   const waiting = unverified && query.isFetching;
   const note = unverified ? undefined : handoff?.note ?? query.data;
   const activeReading = note?.reading_projection?.active;
+  // US-21 AC15: the choice kept on this device picks the words of the card here too, as on Home.
+  // Only what is shown changes: the save, the share card and every request keep the plain reading (AC18).
+  const situation = useRememberedSituation();
+  const shownReading = activeReading && SITUATION_CHIP_ON ? withSituationVariant(activeReading, situation) : activeReading;
   const availableUpdate = note?.reading_projection?.available_update;
   const savedQuery = useQuery({
     queryKey: ["saved-notes"],
@@ -92,7 +98,8 @@ export function NoteDetailPage() {
     onReflected: () => setMessage("Đã lưu phần nhìn lại riêng cho thử nghiệm này."),
   });
 
-  // The mood is read here only when this reading has a mood alternative to offer (#627, #701).
+  // The mood is read here only when this reading has a mood alternative to offer (#627, #701). The
+  // quiet-days fold for "Đuối" (US-03 section 26) needs a lighter action, so it adds no read of its own.
   const moodQuery = useQuery({
     queryKey: dailyMoodKey(note?.id),
     queryFn: ({ signal }) => readDailyMood(queryClient, note!.id, signal),
@@ -104,12 +111,12 @@ export function NoteDetailPage() {
   const waitingPick = usePendingMoodPick(note?.id);
   const actionView = useDailyActionView(note?.id, activeReading, waitingPick?.mood ?? moodQuery.data?.mood);
   // "Hôm nay chỉ muốn đọc" (#700): shared with Home, in memory only.
-  const readOnlyToday = useReadOnlyToday(note?.id);
+  const readOnlyToday = useReadOnlyToday(note?.id, quietKind(activeReading?.quiet_day, waitingPick?.mood ?? moodQuery.data?.mood, Boolean(activeReading?.lighter_action)));
   const shownExperiment = actionView.aloneShown
     ? actionView.aloneAction?.experiment
     : actionView.lighterShown
       ? actionView.alternative?.experiment
-      : activeReading?.experiment;
+      : shownReading?.experiment;
 
   const chooseExperiment = () => {
     if (!note || !activeReading || !shownExperiment) return;
@@ -118,7 +125,6 @@ export function NoteDetailPage() {
     dailyExperiment.choose({
       daily_note_id: note.id,
       revision_id: activeReading.revision_id,
-      background_lens: context,
       action_key: shownExperiment.action_key,
       consent_version: "action-experiment-v1",
       expected_experiment_id: expectedHeld?.id ?? null,
@@ -155,12 +161,12 @@ export function NoteDetailPage() {
           ) : null}
           {noWindowReasonText(note.fallback_reason) ? <p className="note-fallback-reason" data-testid="no-window-reason">{noWindowReasonText(note.fallback_reason)}</p> : null}
           {activeReading ? <ReadingContent
-            content={activeReading}
+            content={shownReading ?? activeReading}
             currentExperiment={dailyExperiment.experiment}
             experimentError={dailyExperiment.errorMessage}
             experimentStatus={dailyExperiment.status}
             lighter={actionView.canSwitch ? { shown: actionView.lighterShown, onSwitch: actionView.switchAction, action: actionView.alternative, label: actionView.alternativeLabel } : null}
-            readOnly={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle }}
+            readOnly={{ readOnly: readOnlyToday.readOnly, onToggle: readOnlyToday.toggle, quiet: readOnlyToday.quiet, quietFolded: readOnlyToday.quietFolded }}
             alone={actionView.aloneAction ? { shown: actionView.aloneShown, onSwitch: actionView.switchAlone, action: actionView.aloneAction } : null}
             onChoose={chooseExperiment}
             onReflect={(outcome) => {

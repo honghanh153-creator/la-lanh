@@ -5,22 +5,29 @@
 A pair is served only when both sentences are approved and pass the same rules as the authored
 lines; anything else is left out and Lá keeps the authored line (fail closed).
 
-Each person has a fixed order of their own over an issue's lines, and the line follows the
-calendar day: day ``d`` shows slot ``d mod n`` of that order (``n`` lines). Nothing here reads
-history or stores anything, the same as the rest of Daily selection (owner decision 2026-10-21).
+Which line comes next (W1, owner decision 17.11.2026; plan on #626). Every person has a fixed
+order of their own over an issue's lines, taken from each line's stable pair id. The application
+service picks the first line after the one the reader's device says Lá showed last for that issue.
+The id is the cursor, never a position in the list: approving or withdrawing a pair never makes the
+next step land on the line just shown, and a withdrawn id still marks its place in the order.
 
-What that guarantees, and no more (Codex r1 on #657): two days fewer than ``n`` days apart never
-show the same line of an issue, so an issue served on consecutive or near days changes line as
-long as the pool is deep enough. It does not count how often the issue came up, so it does not
-promise every other line before a repeat; the persona metric (repeat share over 29 days) is the
-measure, and it needs a deep pool (24 lines for a person who meets one issue a day).
+What that guarantees, and no more: while the device keeps its memory and the issue has at least two
+lines, the next card of an issue never shows the line of that issue's last card, however far apart
+the two cards are. With ``n`` lines it walks all ``n`` before one comes back, as long as the pool
+stays the same. A new device, cleared history or a client that sends no memory starts at a line
+drawn for that person, issue and day: it may repeat, but it never locks onto one line. The repeat
+share over a month still depends on how many approved lines an issue has.
 
-The authored first line stays out of storage, as before. An extra line is stored with the card
-together with its roast wording (``ReadingCandidate.companion`` and ``companion_roast``), so a
-card that was opened keeps both voices when pairs are approved, edited or withdrawn later.
+A card picked this way stores the pair id and both wordings (``ReadingCandidate.companion_pair``,
+``companion`` and ``companion_roast``), the authored line included, so a card that was opened keeps
+its line and both voices when pairs are approved, edited or withdrawn later. The switch is the
+server setting ``daily_la_line_memory`` (off by default); while it is off no card stores a line.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
+from hashlib import sha256
 
 from app.domains.content.copy_approval import approved_copy, approved_ids
 from app.domains.readings import companion
@@ -35,20 +42,29 @@ from app.domains.readings.companion import (
     nudge_failures,
     word_count,
 )
-from app.domains.readings.daily_rotation import cycle_order
 from app.domains.readings.models import DailyVariety
 from app.domains.readings.review_agent import BANNED_CORE_FRAGMENTS
 
 COMPANION_LINE_PREFIX = "la.issue."
-# Selection deferred (decision D, coordinator 17.11.2026, Codex r2 on #657): a calendar-day pick
-# can lock onto an issue's rhythm (served every 2 days with 2 lines: always the same line), which
-# breaks the content standard. A correct pick needs the line shown at the issue's last appearance,
-# and that is an owner decision (it reverses "Daily selection reads no stored history", 21.10).
-# Until then no extra line is served: Lá keeps the authored line, and the pool and the stored pair
-# are ready for when selection is decided. Tests switch this on to cover them.
-EXTRA_LINE_SELECTION_ENABLED = False
+# The pair id of an issue's own first line (``companion.py``), the same word the device memory uses.
+AUTHORED_PAIR = "authored"
+# The owner's sentence that tells the reader about the memory. No card is picked by memory while
+# it is not approved, whatever the setting says (fail closed).
+LINE_MEMORY_PRIVACY_COPY_ID = "privacy.la-line-device-memory"
 COMPANION_LINE_VOICES = ("direct", "roast")
 _SENTENCE_ENDS = (".", "?", "!", "…")
+
+
+@dataclass(frozen=True)
+class CompanionPair:
+    """One line of an issue in both voices, with the stable id it is remembered by."""
+
+    pair: str
+    line: CompanionLine
+
+
+def line_memory_approved() -> bool:
+    return approved_copy(LINE_MEMORY_PRIVACY_COPY_ID) is not None
 
 
 def _authored_texts() -> frozenset[str]:
@@ -82,7 +98,7 @@ def extra_line_problems(line: CompanionLine, entry: CompanionIssueLine) -> list[
     return problems
 
 
-def extra_lines_by_issue() -> dict[str, tuple[CompanionLine, ...]]:
+def extra_pairs_by_issue() -> dict[str, tuple[CompanionPair, ...]]:
     """Approved extra pairs per issue, in id order. Fails closed: a broken pair is left out."""
 
     numbers: dict[str, list[str]] = {}
@@ -93,10 +109,10 @@ def extra_lines_by_issue() -> dict[str, tuple[CompanionLine, ...]]:
         if parts[1] not in numbers.setdefault(parts[0], []):
             numbers[parts[0]].append(parts[1])
     seen: set[str] = set()
-    found: dict[str, tuple[CompanionLine, ...]] = {}
+    found: dict[str, tuple[CompanionPair, ...]] = {}
     for issue_key, issue_numbers in numbers.items():
         entry = COMPANION_ISSUE_LINES[issue_key]
-        lines: list[CompanionLine] = []
+        lines: list[CompanionPair] = []
         for number in issue_numbers:
             prefix = f"{COMPANION_LINE_PREFIX}{issue_key}.{number}."
             direct, roast = (approved_copy(f"{prefix}{voice}") for voice in COMPANION_LINE_VOICES)
@@ -106,44 +122,62 @@ def extra_lines_by_issue() -> dict[str, tuple[CompanionLine, ...]]:
             if extra_line_problems(line, entry) or seen & {direct, roast}:
                 continue
             seen |= {direct, roast}
-            lines.append(line)
+            lines.append(CompanionPair(f"{COMPANION_LINE_PREFIX}{issue_key}.{number}", line))
         if lines:
             found[issue_key] = tuple(lines)
     return found
 
 
-def companion_pool_slot(seed: str, issue_key: str, size: int, occurrence: int) -> int:
-    """Which line of a ``size``-line pool a person sees at step ``occurrence`` (the day index).
+def extra_lines_by_issue() -> dict[str, tuple[CompanionLine, ...]]:
+    """The sentences of ``extra_pairs_by_issue`` without their ids."""
 
-    A fixed order per person and issue, walked round-robin: any ``size`` steps in a row are all
-    different.
+    return {
+        issue: tuple(pair.line for pair in pairs) for issue, pairs in extra_pairs_by_issue().items()
+    }
+
+
+def _place(seed: str, issue_key: str, pair: str) -> tuple[str, str]:
+    """Where a pair id stands in this person's order. It depends on no other pair, so a pool
+    change never moves the lines that stay."""
+
+    return sha256(f"{seed}\x1fcompanion:{issue_key}\x1f{pair}".encode()).hexdigest(), pair
+
+
+def _draw(variety: DailyVariety, issue_key: str) -> int:
+    drawn = sha256(f"{variety.seed}\x1fstart:{issue_key}\x1f{variety.day_index}".encode())
+    return int.from_bytes(drawn.digest()[:8], "big")
+
+
+def companion_pairs_after(
+    issue_key: str, variety: DailyVariety, last_pair: str | None
+) -> tuple[CompanionPair, ...]:
+    """The issue's lines in the order they should be tried on a new card, the best first.
+
+    ``last_pair`` is the pair id shown the last time this issue came up: the walk goes on right
+    after it and the line itself comes back last. ``None`` when the device remembers nothing: a
+    fixed draw per person, issue and day says where to start. A plain ``day mod n`` would lock an
+    issue that comes back every ``n`` days onto one line (Codex r2 on #657). Empty when the issue
+    has no approved extra pair (or is unknown): there is nothing to choose then, and Lá keeps the
+    authored line.
     """
 
-    if occurrence < 0:
-        raise ValueError("occurrence must not be negative")
-    return cycle_order(seed, f"companion:{issue_key}", 0, size)[occurrence % size]
+    entry = COMPANION_ISSUE_LINES.get(issue_key)
+    extras = extra_pairs_by_issue().get(issue_key, ())
+    if entry is None or not extras:
+        return ()
 
+    def place(pair: str) -> tuple[str, str]:
+        return _place(variety.seed, issue_key, pair)
 
-def daily_companion_line(
-    mechanism_key: str | None, variety: DailyVariety | None
-) -> CompanionLine | None:
-    """The extra pair Lá says for this Daily card, or ``None`` for the authored first line.
-
-    The slot follows the calendar day (see the module docstring for what that guarantees).
-    Without the per-person rotation, or while an issue has no approved extra pair, nothing
-    changes.
-    """
-
-    if not EXTRA_LINE_SELECTION_ENABLED:
-        return None
-    if variety is None or not mechanism_key or not mechanism_key.startswith("psychology:"):
-        return None
-    issue_key = mechanism_key.removeprefix("psychology:")
-    extras = extra_lines_by_issue().get(issue_key, ())
-    if not extras:
-        return None
-    slot = companion_pool_slot(variety.seed, issue_key, len(extras) + 1, variety.day_index)
-    return None if slot == 0 else extras[slot - 1]
+    order = sorted(
+        (CompanionPair(AUTHORED_PAIR, entry.line), *extras), key=lambda item: place(item.pair)
+    )
+    start = (
+        _draw(variety, issue_key)
+        if last_pair is None
+        else sum(place(item.pair) <= place(last_pair) for item in order)
+    ) % len(order)
+    return (*order[start:], *order[:start])
 
 
 def roast_companion_line(direct: str) -> str:

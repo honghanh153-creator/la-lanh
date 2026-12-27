@@ -438,6 +438,11 @@ def overlay_money(projection: ReadingProjection, copy: MoneyCopy) -> ReadingProj
             "clear_action": None,
             "alone_action": None,
             "common_line": None,
+            "situation_variants": None,
+            # A plain note of its own: the quiet-day fold does not apply (US-03 §25, §26).
+            "quiet_day": None,
+            # The money note shows no line of Lá, so there is none to remember (#626).
+            "la_line": None,
         }
     )
     return projection.model_copy(update={"active": content, "available_update": None})

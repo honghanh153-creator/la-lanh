@@ -11,7 +11,7 @@ export type LensCardsCopyEntry = { id: string; text: string; approved: boolean }
 export type LensCardId = "rest" | "people" | "work";
 
 export const LENS_CARDS_COPY = {
-  heading: { id: "web.lens-cards.heading", text: "Hôm nay bạn muốn đọc về gì?", approved: false },
+  heading: { id: "web.lens-cards.heading", text: "Hôm nay bạn muốn đọc về gì?", approved: true },
   rest: { id: "web.lens-cards.rest", text: "Nghỉ", approved: false },
   people: { id: "web.lens-cards.people", text: "Người", approved: false },
   work: { id: "web.lens-cards.work", text: "Việc", approved: false },

@@ -63,8 +63,9 @@ function renderHome() {
 
 /** Every call the page made to the API, in one comparable value. */
 function apiCalls() {
+  // Pure helpers (is…, crisis…, current…) run on every render; only the rest can reach a server.
   return Object.entries(api)
-    .filter(([, value]) => vi.isMockFunction(value))
+    .filter(([name, value]) => vi.isMockFunction(value) && !/^(is|crisis|current)/.test(name))
     .map(([name, value]) => `${name}:${vi.mocked(value as () => unknown).mock.calls.length}`)
     .join(",");
 }
@@ -189,5 +190,102 @@ describe("#706 chip on Home", () => {
     await screen.findByRole("heading", { name: reading.sections.hook });
     expect(screen.queryByRole("region", { name: SITUATION_LEGEND })).not.toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem(SITUATION_MEMORY_KEY) ?? "null")).toEqual({ v: 1, scope: "epoch-a", situation: "money_tight" });
+  });
+});
+
+// US-21 AC15: the server sends the same pack to every reader; this device picks by its own choice.
+describe("US-21 AC15 variants of the note, chosen on the device", () => {
+  const pack = {
+    job_search: {
+      hook: "Khi hồ sơ gửi đi chưa có hồi âm.",
+      manifestation: "Bạn đã gửi vài nơi và chưa ai trả lời.",
+      micro_action: "Chọn một chỗ sửa lại hồ sơ.",
+    },
+  };
+  const noteWithPack: api.DailyNote = {
+    ...note,
+    reading_projection: {
+      ...note.reading_projection!,
+      active: { ...reading, experiment: null, situation_variants: pack },
+    },
+  };
+
+  beforeEach(() => {
+    flag.on = true;
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    clearCachedDailyNote();
+    vi.mocked(api.getDailyNote).mockResolvedValue(noteWithPack);
+    vi.mocked(api.getCurrentMood).mockResolvedValue(null);
+    vi.mocked(api.getCurrentDailyExperiment).mockResolvedValue(null);
+    vi.mocked(api.listSavedNotes).mockResolvedValue([]);
+    vi.mocked(api.getBirthSupplement).mockRejectedValue(new Error("not found"));
+    vi.mocked(api.getMonthStatus).mockResolvedValue({ available: false, month: "2026-09", presets: [] });
+    vi.mocked(api.getResonanceStatus).mockResolvedValue({ consented: false, feedback_count: 0, last_choice: null });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows the plain card until a choice with a variant is made, and the plain card again after Bỏ chọn", async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    const chip = await screen.findByRole("region", { name: SITUATION_LEGEND });
+
+    await user.click(within(chip).getByRole("button", { name: SITUATIONS[0].label }));
+    expect(await screen.findByRole("heading", { name: pack.job_search.hook })).toBeInTheDocument();
+    expect(screen.getByText(pack.job_search.manifestation)).toBeInTheDocument();
+    expect(screen.getByText(pack.job_search.micro_action)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: reading.sections.hook })).not.toBeInTheDocument();
+    // The words are in the note itself: the chip's own story card repeats nothing, but Bỏ chọn stays.
+    expect(within(chip).queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
+
+    await user.click(within(chip).getByRole("button", { name: SITUATION_CLEAR }));
+    expect(await screen.findByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+    expect(screen.queryByText(pack.job_search.manifestation)).not.toBeInTheDocument();
+  });
+
+  it("keeps the plain card and the chip's own story for a choice the pack does not cover", async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    const chip = await screen.findByRole("region", { name: SITUATION_LEGEND });
+
+    await user.click(within(chip).getByRole("button", { name: SITUATIONS[2].label }));
+    expect(screen.getByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+    expect(within(chip).getByRole("heading", { level: 3 })).toBeInTheDocument();
+  });
+
+  it("with the flag off, the pack is ignored and the card is exactly the plain one", async () => {
+    flag.on = false;
+    renderHome();
+    expect(await screen.findByRole("heading", { name: reading.sections.hook })).toBeInTheDocument();
+    expect(screen.queryByText(pack.job_search.manifestation)).not.toBeInTheDocument();
+  });
+
+  it("the choice never leaves the device: no request, storage, cache or log carries it (AC15 canary)", async () => {
+    const user = userEvent.setup();
+    const { client } = renderHome();
+    await screen.findByRole("heading", { name: reading.sections.hook });
+    const chip = await screen.findByRole("region", { name: SITUATION_LEGEND });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const callsBefore = apiCalls();
+    const traceBefore = trace();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) => vi.spyOn(console, level));
+
+    await user.click(within(chip).getByRole("button", { name: SITUATIONS[0].label }));
+    await screen.findByRole("heading", { name: pack.job_search.hook });
+
+    expect(apiCalls()).toBe(callsBefore);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(trace()).toBe(traceBefore);
+    const sent = JSON.stringify(Object.values(api).filter((value) => vi.isMockFunction(value)).map((value) => vi.mocked(value as () => unknown).mock.calls));
+    for (const option of SITUATIONS) expect(sent).not.toContain(option.value);
+    expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data))).not.toContain(SITUATIONS[0].label);
+    for (const spy of logs) expect(spy).not.toHaveBeenCalled();
   });
 });

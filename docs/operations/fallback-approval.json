@@ -1,7 +1,7 @@
 {
  "approved": {
   "copy_registry": {
-   "approved": "86eda8202acf3806fac8bfd637384dc52934a780a7bad6ef5b77183f6de6fc1d",
+   "approved": "ff5f23e9e63ce0d104a34e7f558ef5e9fe7635e1028de60394bc10e667bf9041",
    "version": "copy-registry/v1"
   },
   "daily": {
@@ -19,7 +19,7 @@
     "app.domains.readings.companion.COMPANION_LOADING": "15d04d5f28d51f9b14f26e0fbf7c136d5ce2530b3ae6a303fc374b57818bfff5",
     "app.domains.readings.companion.COMPANION_MOOD_NUDGE": "9163dcaa1eced8f979c70bcebe57c971ff71ce5a871125545a6b3804e74d59c2",
     "app.domains.readings.companion.COMPANION_MOOD_REACTIONS": "bd73f573466723daaaccf2e4f2397da27e9582d8d84adee82f81938a72cb8bfd",
-    "app.domains.readings.companion.DAILY_ISSUES": "4dab2351328862d78a1536892b7c0053e0c73cd33a12cfb8904943fb8de61646",
+    "app.domains.readings.companion.DAILY_ISSUES": "41284d2a890d0aa3188fa9cb594925915a20701f48a74ed8ef7bc4eff9fa54a1",
     "app.domains.readings.companion.DAY_PARTS": "578d229ffc72ee43d2cd159ac824ba73820fa354385642cd7523adffa3e9cc6d",
     "app.domains.readings.companion._ACTION_ADVERBS": "6bc53095dd59d5227e5ee41cd53f099be73e1cda2b0a8b84d4ce5f7c0a0672c2",
     "app.domains.readings.companion._CONTRARY_DISMISSALS": "dea9cab4b8a1a008d2b2385e78f158c91ecb7b5ea27b136770d73082a2044b9d",
@@ -34,9 +34,9 @@
     "app.domains.readings.daily_psychology.BODY_DOMAINS": "720c749c24e511f8c1b9a56ca7202900b5464d68cc63ef84c54c67a8dd2b598d",
     "app.domains.readings.daily_psychology.CAPACITY_AT_WORK_MEANING": "a73c7a630f0adbde452aa2a31180d452bc6f873bdc40a5c4b981bb97c4ada228",
     "app.domains.readings.daily_psychology.DAILY_BUNDLE_SCHEDULE_RULE": "638a14b83f05de43481376fd0cd507fac980c5db496ef3e1ebaa9590c73a3949",
-    "app.domains.readings.daily_psychology.DAILY_ISSUES": "4dab2351328862d78a1536892b7c0053e0c73cd33a12cfb8904943fb8de61646",
-    "app.domains.readings.daily_psychology.DAILY_PSYCHOLOGY_CONTENT_FINGERPRINT": "511ad32491304844bfb5dd69adf1d595a3e689b94ce4c2edee346e726972f676",
-    "app.domains.readings.daily_psychology.DAILY_ROTATION_RULE": "fb41f3186c0f8a21e21b6a4a49c17bd41d4e0acbdb6214fa4bafbad945b2cd2a",
+    "app.domains.readings.daily_psychology.DAILY_ISSUES": "41284d2a890d0aa3188fa9cb594925915a20701f48a74ed8ef7bc4eff9fa54a1",
+    "app.domains.readings.daily_psychology.DAILY_PSYCHOLOGY_CONTENT_FINGERPRINT": "cb0cddb83a64b760106e433856ba3d37dc99e858b1ea9ae5a1285014508f8674",
+    "app.domains.readings.daily_psychology.DAILY_ROTATION_RULE": "271a92534c46a3a71eeba89b668a4950592a54b672252ab6575728d54e4eb89b",
     "app.domains.readings.daily_psychology.FALLBACK_ISSUE_KEY": "275d3363598b1b243540ebb6a9616f650dc3ad740279da44a9af3da9f1442a58",
     "app.domains.readings.daily_psychology.HOUSE_ARENAS": "bf39f41134bbb536b1f4b99eb91087cde11a221426561047869e57ae9f8b24b7",
     "app.domains.readings.daily_psychology.INSUFFICIENT_CONTEXT_RULE": "9a5a781e6c0c9d26f7873afcafccf668dbafb3dcdc428ee3e94a5532bff10827",
@@ -59,17 +59,17 @@
     "app.domains.readings.daily_psychology._WHY_TODAY_VERBS": "c0848a6a923e2955153f1793de7618a96ddb63feb4a45521d5619bee1c12a383",
     "app.domains.readings.renderers#function_literals": "786fec9b8ef9bb859302db96eb9710ede39486875a63749c218e40fd26d1d8ce",
     "app.domains.readings.voice#function_literals": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-    "app.domains.readings.voice.DAILY_ISSUES": "4dab2351328862d78a1536892b7c0053e0c73cd33a12cfb8904943fb8de61646",
+    "app.domains.readings.voice.DAILY_ISSUES": "41284d2a890d0aa3188fa9cb594925915a20701f48a74ed8ef7bc4eff9fa54a1",
     "app.domains.readings.voice.PLACEMENT_MEANINGS": "0cf8829ca42bbfc76eea418905e7a30041714848309c0431fcee1e534ee2cd3e",
-    "app.domains.readings.voice.ROAST_ISSUES": "db342d9822c1bdda743624de9cd2e5b72df09c3e6302b27937d5b98800d60794",
+    "app.domains.readings.voice.ROAST_ISSUES": "3aec7a65e040968b74dcebd2911efbfb587cc9702326030946ed4e8d10c05d60",
     "app.domains.readings.voice.ROAST_PLACEMENT_MEANINGS": "3f232cfd0e8caa436d64f3b17e251da21132ced10e450fd6a22e113e59bf06af",
-    "app.domains.readings.voice._ACTION_ISSUE": "288cc85e942255b0553d6a605b494585cb84cf6477fc0e6fe630a0f1a4035369",
+    "app.domains.readings.voice._ACTION_ISSUE": "371eb148c2c51cff7dc7e0fff4f8dcba4be53fe1bb96889151711bf2ed4ebcef",
     "app.domains.readings.voice._GENTLE_ARENAS": "ae7317c63095b471d1bda63c548eac8a2883ed5895ccecb179d35f5079ee1307",
-    "app.domains.readings.voice._HEADLINE_ISSUE": "cbda06b176e85ecab5f0f4ba7e936cb9595903067f4c508975e2a58839240325",
-    "app.domains.readings.voice._HEADLINE_ROAST": "f07cfbc9e577cee4bae2e61bd1f1bd41eca7a183602c78a909e644616e1b5ccd",
-    "app.domains.readings.voice._ISSUES": "3beb36ec902bf8298dd0afa4a4a5ab14ac3641b65aff71dc801fde417038c08e",
+    "app.domains.readings.voice._HEADLINE_ISSUE": "fea42afe72a27127084b1d21c02b57b7cfbe66eed9be14db5b62f30115d5e554",
+    "app.domains.readings.voice._HEADLINE_ROAST": "7307c813b8a7a7003033b75d2eafee45a26aa35170f92d5989cc8d112c4722bd",
+    "app.domains.readings.voice._ISSUES": "5f5ee72faa4b60ea361684b6ac9357a0fd2d818ea8e71c3e624097ccd27af5c0",
     "app.domains.readings.voice._PLACEMENT_ROAST": "5c4367e01006034928eca891f0ce753e8dacc1f0b2a253a6cdda912e45b1edba",
-    "app.domains.readings.voice._REPLACED_HEADLINES": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    "app.domains.readings.voice._REPLACED_HEADLINES": "2df8b5961da3d0f01d0e731521f1329772141ddd929a504144490846068023d4"
    }
   },
   "gate_versions": {

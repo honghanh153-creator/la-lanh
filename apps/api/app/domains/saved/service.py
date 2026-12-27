@@ -31,7 +31,8 @@ class SavedNoteService:
             raise ValueError("saved daily notes require a daily reading revision")
         if reading is not None:
             # The lighter (#627), slow and clear (#701) and alone (#703) actions and the
-            # "others meet this too" line (#703) are live Daily offers, not part of the saved copy.
+            # "others meet this too" line (#703), the quiet-day flag (US-03 section 26) and the id
+            # of Lá's line (#626) are live Daily data, not part of the saved copy.
             reading = reading.model_copy(
                 update={
                     "lighter_action": None,
@@ -39,6 +40,9 @@ class SavedNoteService:
                     "clear_action": None,
                     "alone_action": None,
                     "common_line": None,
+                    "situation_variants": None,
+                    "quiet_day": None,
+                    "la_line": None,
                 }
             )
         note = await self._daily_notes.find_owned(guest_id, daily_note_id)

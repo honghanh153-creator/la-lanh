@@ -4,7 +4,7 @@
  "from": "Điều phối 20.12.2026: #1280 (và #1283, #1289) của kế hoạch 7 tuần không được đồng bộ từ 10:49 vì máy xếp chúng vào làn quy trình, sau ba PR ops; S2 cần chúng trước 11:00 ngày 21.12. Trái R7 (sự cố/an toàn → kế hoạch 7 tuần → Daily → quy trình)",
  "who": "claude",
  "due": "2026-12-23",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-loop.test.mjs",
   "name": "L125: a PR whose item issue is labelled ke-hoach-7-tuan is in the 7-week lane before an ops PR; an incident still goes first; the order inside a lane is unchanged"
@@ -15,6 +15,9 @@
  },
  "progress": {
   "done": "laneWork và fileRank đọc nhãn kế hoạch trên PR và trên issue việc. Test đỏ-xanh qua turnsFor và laneWork: PR feature có Việc: #77 (issue có nhãn) đứng trước PR ops; sự cố vẫn đứng đầu, Daily sau kế hoạch, quy trình cuối; thứ tự trong một làn giữ nguyên.",
-  "remaining": "PR không ghi Việc: #N và không gắn nhãn (như #1283, #1289 ghi Related:) vẫn nằm làn quy trình: gắn nhãn ke-hoach-7-tuan hoặc ghi Việc: #N. Cảnh báo preflight/watchdog khi PR có Việc: #N trỏ tới issue kế hoạch mà thiếu nhãn: chưa làm, vì sau bản sửa này xếp làn đã đọc nhãn trên issue việc nên thiếu nhãn không còn làm PR bị xếp sau; chỉ còn đếm WIP (collab-buffer.mjs) vẫn đọc nhãn PR và danh sách ngày, nên sửa đếm WIP ở đó thay cho cảnh báo. Đóng bài học sau khi PR merge và Codex xác nhận."
+  "remaining": "PR không ghi Việc: #N và không gắn nhãn (như #1283, #1289 ghi Related:) vẫn nằm làn quy trình: gắn nhãn ke-hoach-7-tuan hoặc ghi Việc: #N. Cảnh báo preflight/watchdog khi PR có Việc: #N trỏ tới issue kế hoạch mà thiếu nhãn: chưa làm, vì sau bản sửa này xếp làn đã đọc nhãn trên issue việc nên thiếu nhãn không còn làm PR bị xếp sau; chỉ còn đếm WIP (collab-buffer.mjs) vẫn đọc nhãn PR và danh sách ngày, nên sửa đếm WIP ở đó thay cho cảnh báo."
+ },
+ "closedBy": {
+  "pr": 1327
  }
 }

@@ -3,10 +3,10 @@ import { useSyncExternalStore } from "react";
 
 import type { BackgroundLens } from "../../../shared/api/client";
 import "./lens-cards.css";
-import { LENS_CARDS_ON } from "./flag";
 import { LENS_CARD_ANGLES } from "./lensCardAngles";
 import { lensBridge } from "./lensBridge";
-import { LENS_CARDS_COPY, lensCardsCopyReady, type LensCardId, type LensCardsCopy } from "./lensCardsCopy";
+import { LENS_CARDS_COPY, type LensCardId, type LensCardsCopy } from "./lensCardsCopy";
+import { lensCardsOffered } from "./offered";
 
 const CARDS: ReadonlyArray<{ id: LensCardId; Icon: typeof Moon }> = [
   { id: "rest", Icon: Moon },
@@ -66,7 +66,7 @@ export function LensCardsView({
 /** The block that goes into the `angles` slot (a component of `{ noteDate }`; it needs only the bridge).  Renders nothing unless the flag, the approved copy and Trang chủ all agree. */
 export function LensCards() {
   const bridge = useSyncExternalStore(lensBridge.subscribe, lensBridge.getState);
-  if (!LENS_CARDS_ON || !lensCardsCopyReady(LENS_CARDS_COPY) || !bridge.ready) return null;
+  if (!lensCardsOffered() || !bridge.ready) return null;
   return (
     <LensCardsView
       failed={bridge.failed}

@@ -96,6 +96,20 @@ class MemoryReadingRepository:
             None,
         )
 
+    async def first_deterministic_revision(
+        self, guest_id: UUID, profile_id: UUID, plan_id: UUID
+    ) -> ReadingRevisionRecord | None:
+        return next(
+            (
+                record
+                for record in self.revisions.values()  # insertion order
+                if (record.guest_id, record.profile_id, record.plan_id)
+                == (guest_id, profile_id, plan_id)
+                and record.source is ReadingRevisionSource.DETERMINISTIC
+            ),
+            None,
+        )
+
     async def get_or_create_projection(
         self, record: ReadingProjectionRecord
     ) -> tuple[ReadingProjectionRecord, bool]:

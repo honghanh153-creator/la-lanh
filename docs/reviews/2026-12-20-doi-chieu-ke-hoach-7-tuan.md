@@ -11,7 +11,7 @@ Line L10 "Đối chiếu kế hoạch". Đọc từng issue mở có nhãn `ke-h
 - **Vì sao số "xong" chậm**: phần lớn AC còn thiếu không phải thiếu code mà là bốn thứ khác, đếm theo cách này:
   1. Câu chữ còn `pending` chưa Codex duyệt, nên người dùng chưa thấy (#701, #703, #706, #707, #1117, #1118, #1119, #1275, #1278…).
   2. Phép đo người giả "sau" chưa chạy hoặc mỗi nhóm dưới 30 người (#702, #708, #713, #1120, #1123, #689, #692).
-  3. Việc chờ chị theo R2 (chữ đồng ý/privacy, lệnh bật cờ, quyết định kiến trúc) (#706, #707, #935, #712, #1121).
+  3. Việc chờ chị, mỗi việc theo đúng loại R2: #706 (chữ thông báo/privacy: loại 3; lệnh bật chip: loại 4), #707 (chữ `/privacy`: loại 3), #935 (chữ đồng ý và rút đồng ý: loại 3; khóa hoặc dịch vụ mới cho journal độc lập: loại 1), #712 (chữ chọn góc Tiền bạc: loại 3; lệnh bật cờ web: loại 4), #1121 (lệnh bật Tiền bạc: loại 4). Lựa chọn kỹ thuật trong kế hoạch không phải loại nào của R2: do agent và Codex quyết, không chờ chị.
   4. Tuần 4 chưa có dòng code giao diện nào trên integration, chỉ mới có hai PR tài liệu #1279 và #1282 và 6 câu chữ pending của thẻ chọn góc (#1292) (#1275, #1276, #1277, #1278, #1286).
 
 ## Cách đếm
@@ -39,7 +39,7 @@ Cột "Đề xuất": **đóng** = đủ để đóng, chờ Codex xác nhận; 
 | 694 | Bài đầu "khớp ba lô" và ranh giới Tán crush (nháp) | 5/5 | không (lưu ý: đây là bản nháp, chưa vào kho câu chữ, chưa tới người dùng; nhập kho và duyệt chữ là việc sau) | xong (L3) | **đóng** |
 | 695 | Bài đầu "Tự tin hơn" và "Kết bạn ở chỗ mới" (nháp) | 2/3 | AC2: phép đo tuần 7 cho hai nhóm; chưa có phép đo, chưa có issue chứa việc này | không ai | tách: mở issue cho phép đo tuần 7; phần nháp bài coi như xong |
 | 698 | Tuần 1: tổng kết mốc | 3/4 | AC4: Codex xác nhận rồi đóng 5 việc con; #512 chưa đóng được; comment tổng kết #512 đã soạn nhưng chưa đăng | không ai (L9 có thể nhận) | giữ |
-| 701 | Mood Căng và Lạc trôi đổi việc | 3/5 | AC4: 6 câu `pending` chưa duyệt; AC5: còn 58/102 khung dưới 5 chuyện với nhóm chỉ ngày sinh, 3/37 người chưa đạt, cần quyết định kiến trúc | L8 (AC4), L2 (AC5), Codex duyệt chữ | giữ; tách AC5 |
+| 701 | Mood Căng và Lạc trôi đổi việc | 3/5 | AC4: 6 câu `pending` chưa duyệt; AC5: còn 58/102 khung dưới 5 chuyện với nhóm chỉ ngày sinh, 3/37 người chưa đạt, cần quyết định kiến trúc (không cần owner: agent và Codex quyết) | L8 (AC4), L2 (AC5), Codex duyệt chữ | giữ; tách AC5 |
 | 702 | Chấm người mood thấp | 0/3 | AC1 "bình yên" mới 3,32 (cần 3,5); chưa có số sau; AC2 và AC3 chưa có báo cáo sau | L4 | giữ |
 | 703 | "Nhiều bạn cũng vậy" và việc "nhắn một người" | 1/3 | AC1: 5 trong 15 câu "làm một mình" còn `pending`; AC3: cùng lý do | không ai | giữ |
 | 704 | Nội dung sinh viên: tìm việc, vừa học vừa làm | 4/4 | không (phần đo ở #1123 và #708) | không ai | **đóng** |

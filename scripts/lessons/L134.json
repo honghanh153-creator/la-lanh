@@ -1,0 +1,19 @@
+{
+ "id": "L134",
+ "title": "Một câu takeaway mà ra lệnh trần cho người đọc (kết bằng \"đi\", mở bằng động từ rồi \"đâu cần\", hoặc \"phần X thì <động từ>, phần Y thì <động từ>\") không được ở trạng thái đã duyệt trong registry; kiểm tra không chỉ dựa vào từ \"hãy/đừng/bạn nên\"",
+ "from": "Codex auto-1 trên #1395 (25.12.2026): 4 takeaway Roast mới duyệt (decision-fatigue.05, perfect-before-start.07, group-pressure.07, defend-old-choice.05) vẫn bảo người đọc làm gì, trái Daily v7, và qua được kiểm tra từ khóa",
+ "who": "claude",
+ "due": "2026-12-27",
+ "status": "done",
+ "test": {
+  "file": "apps/api/tests/readings/test_daily_thesis_roles.py",
+  "name": "test_bare_command_detector_catches_the_four_sentences_codex_found_in_1395"
+ },
+ "caller": {
+  "file": "apps/api/tests/readings/test_daily_thesis_roles.py",
+  "contains": "assert not _gives_command(text), (entry_id, text)"
+ },
+ "closedBy": {
+  "pr": 1395
+ }
+}

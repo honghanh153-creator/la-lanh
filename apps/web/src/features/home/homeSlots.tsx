@@ -19,7 +19,7 @@ function HomeSlot({ name, noteDate }: { name: HomeSlotName; noteDate: string }) 
   if (!Block) return null;
   return (
     <SlotBoundary>
-      <div data-home-block={name}>
+      <div {...(name === "pack" ? { "data-home-block": "pack" } : { "data-home-slot": name })}>
         <Block noteDate={noteDate} />
       </div>
     </SlotBoundary>

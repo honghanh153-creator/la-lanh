@@ -590,6 +590,13 @@ class SemanticBlueprint(BaseModel):
 # cards) has no ``companion_roast`` and forbids extra fields. Rollback floor:
 # luna-rewrite-release-runbook.md.
 COMPANION_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v3"
+# A card that stores the Roast sentence of its takeaway (``takeaway_roast``). v4, not v3: a v3
+# reader forbids the extra field. Rollback floor: luna-rewrite-release-runbook.md.
+TAKEAWAY_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v4"
+# A Daily card that stores the pair id of Lá's line (``companion_pair``, W1 of #626). v5 for every
+# such card, with or without a stored takeaway: older readers forbid the extra field. Written only
+# while ``daily_la_line_memory`` is on. Rollback floor: luna-rewrite-release-runbook.md.
+LINE_PAIR_CANDIDATE_SCHEMA_VERSION = "reading-candidate/v5"
 
 
 class ReadingCandidate(BaseModel):
@@ -615,9 +622,22 @@ class ReadingCandidate(BaseModel):
     # The roast wording of an approved extra pair, stored with its direct line so an opened card
     # keeps both voices when the pair is edited or withdrawn later (#657). Empty otherwise.
     companion_roast: str | None = Field(default=None, max_length=200)
+    # The stable id of the pair the two sentences above come from: ``la.issue.<issue>.<nn>`` or
+    # ``authored`` (W1, #626). Set only on a deterministic card whose line was picked with the
+    # reader's device memory; Luna's own line has no pair id. It names a catalog entry, and what
+    # the device remembered is never stored.
+    companion_pair: str | None = Field(default=None, min_length=1, max_length=96)
     # Money lens (#711): the approved light action stored with the reading the user saw, so a
     # replay never depends on today's registry. Empty on every other candidate.
     money_light: str | None = Field(default=None, max_length=200)
+    # The Roast sentence of the takeaway the card shows, stored with the card so a replay never
+    # depends on today's registry (Codex on #1299). "" means the card was opened while that Roast
+    # sentence was not approved, and says the issue's jab. Empty (None) on every other candidate.
+    takeaway_roast: str | None = Field(default=None, max_length=200)
+    # The direct sentence of that takeaway, stored beside the Roast sentence: the Roast voice finds
+    # the card's own takeaway in its thesis by this text, so revising or withdrawing the direct
+    # registry entry later changes nothing (Codex r5 on #1299). Set exactly when takeaway_roast is.
+    takeaway_direct: str | None = Field(default=None, max_length=200)
 
     @model_serializer(mode="wrap")
     def _omit_empty_companion(self, handler: SerializerFunctionWrapHandler) -> Any:
@@ -627,7 +647,14 @@ class ReadingCandidate(BaseModel):
         # use reading-candidate/v2; see docs/operations/luna-rewrite-release-runbook.md.
         data = handler(self)
         if isinstance(data, dict):
-            for key in ("companion", "companion_roast", "money_light"):
+            for key in (
+                "companion",
+                "companion_roast",
+                "companion_pair",
+                "money_light",
+                "takeaway_roast",
+                "takeaway_direct",
+            ):
                 if data.get(key) is None:
                     data.pop(key, None)
         return data
@@ -803,6 +830,7 @@ class ExperimentProjection(BaseModel):
 
 
 LIGHTER_ACTION_MAX_CHARS = 120
+SITUATION_VARIANT_MAX_CHARS = 240
 
 
 class LighterActionProjection(BaseModel):
@@ -862,6 +890,13 @@ class ReadingSectionsProjection(BaseModel):
     # The stored roast wording of that line, when the card stored one (#657). Used only to
     # voice the card; never sent over the API.
     companion_roast: str | None = Field(default=None, exclude=True)
+    # The stored Roast sentence of the takeaway ("" = the jab); same use, never sent over the API.
+    takeaway_roast: str | None = Field(default=None, exclude=True)
+    # The direct sentence stored with it; same use, never sent over the API.
+    takeaway_direct: str | None = Field(default=None, exclude=True)
+    # The issue that stored sentence belongs to (from the stored blueprint); the stored sentence
+    # is only looked for in that issue's card, never matched against every issue.
+    takeaway_issue: str | None = Field(default=None, exclude=True)
 
 
 class ReadingEvidenceProjection(BaseModel):
@@ -870,6 +905,32 @@ class ReadingEvidenceProjection(BaseModel):
     title: str
     claims: tuple[str, ...]
     framework_disclosure: str
+
+
+SituationChoice = Literal["job_search", "study_and_work", "money_tight", "family_pressure"]
+
+
+class SituationVariantProjection(BaseModel):
+    """A student bundle of the card's own Daily issue (#706, US-21 AC15): words only.
+
+    Sent to every reader alike; the reader's device decides which one, if any, to show. The
+    server never learns the choice.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    hook: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+    manifestation: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+    micro_action: str = Field(min_length=1, max_length=SITUATION_VARIANT_MAX_CHARS)
+
+
+class LaLineProjection(BaseModel):
+    """Which catalog line of Lá this reading shows (W1, #626): ids only, for the device memory."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    issue: str = Field(min_length=1, max_length=64)
+    pair: str = Field(min_length=1, max_length=96)
 
 
 class ReadingContentProjection(BaseModel):
@@ -898,6 +959,23 @@ class ReadingContentProjection(BaseModel):
     alone_action: AloneActionProjection | None = None
     # Daily only (#703): one short "others meet this too" line, for a few everyday issues.
     common_line: str | None = Field(default=None, min_length=1, max_length=LIGHTER_ACTION_MAX_CHARS)
+    # Daily only (US-21 AC15): the same words for every reader, keyed by the chip values of #706.
+    # The device picks; the server reads no choice. While the server flag is off, or the card has
+    # no pack, the key is not sent at all: a reading serializes byte for byte as it did before.
+    situation_variants: dict[SituationChoice, SituationVariantProjection] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    # Daily only (US-03 section 26): present only while `daily_quiet_days` is on. True on a quiet
+    # day (the small-action box starts folded). False means "feature on, not a quiet day"; the
+    # reader's device then folds the box when the mood of the day is "Đuối". Absent: feature off.
+    # Computed from the editorial seed and the date only; never from user data.
+    # `exclude_if`: with the setting off the key is absent, not null, so the reading is byte for
+    # byte what it was before section 26 (AC-QUIET-11). It also keeps the OpenAPI schema as is.
+    quiet_day: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    # Daily only (W1, #626): the catalog line in ``sections.companion``, for the reader's device to
+    # remember. Present only while `daily_la_line_memory` is on and the line is a catalog line (not
+    # Luna's own). It always describes the line in this reading, in the voice that was asked for.
+    la_line: LaLineProjection | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AvailableReadingUpdate(BaseModel):

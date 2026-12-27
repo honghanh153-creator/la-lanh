@@ -64,6 +64,10 @@ class ReadingRepository(Protocol):
         self, guest_id: UUID, profile_id: UUID, plan_id: UUID
     ) -> ReadingPlanRecord | None: ...
 
+    async def first_deterministic_revision(
+        self, guest_id: UUID, profile_id: UUID, plan_id: UUID
+    ) -> ReadingRevisionRecord | None: ...
+
     async def get_or_create_projection(
         self, record: ReadingProjectionRecord
     ) -> tuple[ReadingProjectionRecord, bool]: ...
@@ -175,6 +179,12 @@ class ReadingProjectionRepository(Protocol):
     async def get_plan(
         self, guest_id: UUID, profile_id: UUID, plan_id: UUID
     ) -> ReadingPlanRecord | None: ...
+
+    async def first_deterministic_revision(
+        self, guest_id: UUID, profile_id: UUID, plan_id: UUID
+    ) -> ReadingRevisionRecord | None:
+        """The oldest deterministic revision of a plan: the card that plan was first served as."""
+        ...
 
     async def get_or_create_projection(
         self, record: ReadingProjectionRecord

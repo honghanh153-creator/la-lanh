@@ -105,3 +105,40 @@ export function dayNumberOf(isoDate: string): number {
   if (!match) return 0;
   return Math.floor(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000);
 }
+
+/** The words the server sends for one chip value of today's card (US-21 AC15). */
+export type SituationVariant = { hook: string; manifestation: string; micro_action: string };
+
+/** The part of a Daily reading the variants read and replace; the server's reading satisfies it. */
+export type VariantReading = {
+  sections: SituationVariant & Record<string, unknown>;
+  experiment?: unknown;
+  situation_variants?: { [key: string]: SituationVariant } | null;
+};
+
+/**
+ * Pure: the variant of today's card for a chip value, or null (no choice, no pack, nothing for
+ * this value, or an incomplete one). The pack is the same for every reader; the choice is read
+ * here, on the device, and never sent.
+ */
+export function variantFor(reading: Pick<VariantReading, "situation_variants"> | null | undefined, situation: Situation | null): SituationVariant | null {
+  if (!reading || !situation) return null;
+  const found = reading.situation_variants?.[situation];
+  if (!found?.hook || !found.manifestation || !found.micro_action) return null;
+  return { hook: found.hook, manifestation: found.manifestation, micro_action: found.micro_action };
+}
+
+/**
+ * Pure: today's card with the variant's headline, scene and action in place of its own. The card's
+ * own keepable action no longer matches the words on screen, so it is not offered (`experiment`
+ * null); the card is otherwise unchanged. Without a variant, the very same card comes back.
+ */
+export function withSituationVariant<T extends VariantReading>(reading: T, situation: Situation | null): T {
+  const variant = variantFor(reading, situation);
+  if (!variant) return reading;
+  return {
+    ...reading,
+    experiment: null,
+    sections: { ...reading.sections, hook: variant.hook, manifestation: variant.manifestation, micro_action: variant.micro_action },
+  };
+}

@@ -2398,7 +2398,7 @@ export interface components {
         ExperimentChooseRequest: {
             /** Action Key */
             action_key: string;
-            background_lens: components["schemas"]["BackgroundLens"];
+            background_lens?: components["schemas"]["BackgroundLens"] | null;
             /** Consent Version */
             consent_version: string;
             /** Expected Experiment Id */
@@ -3379,6 +3379,16 @@ export interface components {
             /** Share Url */
             share_url?: string | null;
             status: components["schemas"]["RequestStatus"];
+        };
+        /**
+         * LaLineProjection
+         * @description Which catalog line of Lá this reading shows (W1, #626): ids only, for the device memory.
+         */
+        LaLineProjection: {
+            /** Issue */
+            issue: string;
+            /** Pair */
+            pair: string;
         };
         /**
          * LighterActionProjection
@@ -4369,16 +4379,23 @@ export interface components {
             disclaimer: string;
             evidence: components["schemas"]["ReadingEvidenceProjection"];
             experiment?: components["schemas"]["ExperimentProjection"] | null;
+            la_line?: components["schemas"]["LaLineProjection"] | null;
             lighter_action?: components["schemas"]["LighterActionProjection"] | null;
             mode: components["schemas"]["PlanMode"];
             precision: components["schemas"]["TimePrecision"];
             purpose: components["schemas"]["ReadingPurpose"];
+            /** Quiet Day */
+            quiet_day?: boolean | null;
             /**
              * Revision Id
              * Format: uuid
              */
             revision_id: string;
             sections: components["schemas"]["ReadingSectionsProjection"];
+            /** Situation Variants */
+            situation_variants?: {
+                [key: string]: components["schemas"]["SituationVariantProjection"];
+            } | null;
             slow_action?: components["schemas"]["LighterActionProjection"] | null;
             source: components["schemas"]["ReadingRevisionSource"];
             tradition: components["schemas"]["Tradition"];
@@ -4662,6 +4679,21 @@ export interface components {
          * @enum {string}
          */
         ShareLinkStatus: "active" | "revoked" | "expired";
+        /**
+         * SituationVariantProjection
+         * @description A student bundle of the card's own Daily issue (#706, US-21 AC15): words only.
+         *
+         *     Sent to every reader alike; the reader's device decides which one, if any, to show. The
+         *     server never learns the choice.
+         */
+        SituationVariantProjection: {
+            /** Hook */
+            hook: string;
+            /** Manifestation */
+            manifestation: string;
+            /** Micro Action */
+            micro_action: string;
+        };
         /** SkyChapterResponse */
         SkyChapterResponse: {
             /** Disclaimer */
@@ -7196,7 +7228,9 @@ export interface operations {
             query?: {
                 voice?: components["schemas"]["ReadingVoice"];
             };
-            header?: never;
+            header?: {
+                "X-La-Line-Memory"?: string | null;
+            };
             path?: never;
             cookie?: {
                 la_lanh_guest?: string | null;
@@ -7250,6 +7284,7 @@ export interface operations {
             query?: never;
             header?: {
                 "X-CSRF-Token"?: string | null;
+                "X-La-Line-Memory"?: string | null;
             };
             path?: never;
             cookie?: never;
