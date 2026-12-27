@@ -1,6 +1,6 @@
 # US-27 — Trang chủ gọn và nghỉ sau 1 chạm
 
-> **Trạng thái (21.12): ĐÃ LÀM, TẮT SẴN.** Code Trang chủ gọn (ba khối), nút Nghỉ một chạm, trang Nghỉ và thanh dưới gọn nằm sau cờ `HOME_COMPACT_ON = false` (#1277), có test đơn vị và e2e ở 360 và 390 px. Chưa bật cho ai. Dòng hỗ trợ trang Nghỉ chưa có câu đã duyệt, nên cờ chưa được bật (AC-HG11). Nguồn: issue "Tuần 4 · Trang chủ gọn" #1277; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4 và §Cách đo; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Trang chủ gọn" và S5.
+> **Trạng thái (21.12): ĐÃ LÀM, TẮT SẴN.** Code Trang chủ gọn (ba khối), nút Nghỉ một chạm, trang Nghỉ và thanh dưới gọn nằm sau cờ `HOME_COMPACT_ON = false` (#1277), có test đơn vị và e2e ở 360 và 390 px. Chưa bật cho ai. Từ 26.12 (#1277) có thêm test cho AC-HG04 (bảng đường đi ≤ 2 chạm, một bảng đi hết), AC-HG16 (slot chỉ nhận `noteDate`), AC-HG17 (không request và không khóa lưu mới so với Trang chủ cũ) và AC-HG19 (nút tạm dừng chuyển động của app cũng dừng vòng thở trang Nghỉ). Dòng hỗ trợ trang Nghỉ chưa có câu đã duyệt, nên cờ chưa được bật (AC-HG11). Nguồn: issue "Tuần 4 · Trang chủ gọn" #1277; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4 và §Cách đo; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Trang chủ gọn" và S5.
 >
 > **Chữ trong tài liệu này là chữ giữ chỗ, đang chờ duyệt.** Chữ mới đi qua cờ chờ duyệt (Q2 trong `decision-checklist.md`); chữ về hỗ trợ khi khủng hoảng không viết ở phía code (xem AC-HG11).
 >
