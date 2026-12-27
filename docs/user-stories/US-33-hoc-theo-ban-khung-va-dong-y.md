@@ -44,6 +44,8 @@ Dòng thêm vào trang `/privacy`:
 
 ## Quyết định thiết kế (theo `decision-checklist.md`, Q1–Q5)
 
+Bản ghi quyết định kiến trúc cấp L cho ba thứ (chọn bài phía app, endpoint kiểu luyện, ranh giới kho đồng ý), kèm phương án khác, hệ quả và cách lùi: [docs/decisions/2026-12-27-hoc-theo-ban-chon-bai-endpoint-kho-dong-y.md](../decisions/2026-12-27-hoc-theo-ban-chon-bai-endpoint-kho-dong-y.md).
+
 | # | Quyết định | Lý do ngắn |
 |---|---|---|
 | D1 | Chọn bài **trên máy**. Máy chủ trả cả bộ bài như nhau cho mọi người; không request nào mang món ba lô, mood hay mã bài đang mở | Kế hoạch: chuyện ba lô "không gửi đi". Xin riêng một bài theo món là gửi món đi qua đường vòng |
@@ -54,6 +56,7 @@ Dòng thêm vào trang `/privacy`:
 | D6 | Không ô gõ chữ trên màn Học | Kế hoạch mục 7 |
 | D7 | Chỗ nhớ câu trả lời đồng ý đi qua một lớp `learnConsentStore`; **tới khi chị quyết, chỉ giữ trong bộ nhớ của trang** (mở lại app thì hỏi lại) | Lưu thêm bản ghi đồng ý là lưu thêm dữ liệu (xem "Còn thiếu") |
 | D8 | Không thêm analytics hay dịch vụ ngoài, không gọi AI | Q5: không chi phí mới |
+| D9 | Rút đồng ý có hiệu lực **ngay ở mọi tab và cửa sổ đang mở cùng trình duyệt**, không đợi lần chọn bài sau. `learnConsentStore` phát một tín hiệu "đã rút" **không mang nội dung** (không bài, món, mood, kiểu luyện) qua `BroadcastChannel`; tab nhận được xóa gợi ý, kiểu luyện, lựa chọn và câu trả lời đồng ý của chính nó, rồi hủy mọi request và bỏ mọi phản hồi cá nhân hóa đang chờ (so một số thứ tự rút đồng ý chụp lúc bắt đầu với số hiện tại, trước khi vẽ hay ghi bộ nhớ). Trình duyệt không có kênh này: tab coi như đã rút và hỏi lại khi hiện lại hoặc lấy lại focus. Đúng cả ở thiết kế mặc định chỉ giữ trong bộ nhớ trang | Câu đã duyệt hứa "Tắt trong Mình thì từ lúc đó Lá chỉ gợi ý bài chung"; "từ lúc đó" gồm cả tab đang mở. Chỉ báo "đã rút" không phải dữ liệu cá nhân |
 
 ## Trạng thái
 
@@ -63,7 +66,7 @@ Dòng thêm vào trang `/privacy`:
 | Chưa hỏi | Lần đầu mở Học: câu hỏi đồng ý với hai nút ngang nhau, không nút nào chọn sẵn. Đóng mà không chọn: xem bài chung, lần mở sau hỏi lại | Không gì |
 | Đồng ý | Bài gợi ý theo chuyện ba lô (nếu vừa chọn), kiểu luyện theo lá số (đổi được), việc thử theo mood. Có dòng nói đã dùng gì (chữ giữ chỗ) | Ba thứ trong câu đã duyệt |
 | Học bài chung | Danh sách bài chung, mở được mọi bài; không hỏi dồn; muốn đổi thì vào Mình | Không gì |
-| Tắt lại | Từ lúc đó chỉ bài chung; gợi ý đang hiện biến mất ngay | Không gì |
+| Tắt lại | Từ lúc đó chỉ bài chung ở **mọi cửa sổ đang mở**; gợi ý đang hiện biến mất ngay, phản hồi cá nhân hóa đang chờ bị bỏ | Không gì |
 | Chưa có lá số | Bài vẫn chọn theo ba lô; không nhắc lá số; người dùng tự chọn kiểu luyện | Ba lô, mood |
 | Mood thấp | Bài **chỉ có phần đọc**, không việc thử, không nút [Muốn thử] | Mood (chỉ để giấu việc thử) |
 | Đang tải | Khung giữ chỗ; nút không bấm nhầm được | — |
@@ -112,7 +115,10 @@ Mã món lấy từ `apps/web/src/features/ganh-hom-nay/items.ts`. Tên bài là
 - **AC-HH-02 — Đúng nguyên văn (Issue AC2):** Given câu hỏi, hai nút và dòng `/privacy` trong app, Then giống từng ký tự với mục "Câu đã duyệt"; có test so với kế hoạch. Dòng `/privacy` chỉ hiện khi cờ bật.
 - **AC-HH-03 — Hai đường ngang nhau (Issue AC1):** Given câu hỏi đang hiện, Then hai nút cùng cỡ, cùng độ nổi, không chọn sẵn; đóng bằng Esc hoặc Quay lại không tính là đồng ý.
 - **AC-HH-04 — Học bài chung (Issue AC1):** Given bấm [Học bài chung], Then mở được mọi bài chung, không bài nào bị khóa, không hỏi lại trong cùng lần mở app, và không dùng lá số, mood, ba lô.
-- **AC-HH-05 — Tắt lại (Issue AC1, AC3):** Given đã đồng ý, When tắt trong Mình, Then ngay lập tức chỉ còn bài chung, kết quả kiểu luyện trong bộ nhớ bị xóa, không request lá số nào nữa. Tắt **không** bị chặn bởi công tắc máy chủ đang tắt; đã có câu trả lời được lưu thì vẫn rút được kể cả khi cờ web tắt. Bật lại thì hiện lại đúng câu đã duyệt.
+- **AC-HH-05 — Tắt lại (Issue AC1, AC3):** Given đã đồng ý, When tắt trong Mình, Then ngay lập tức chỉ còn bài chung, kết quả kiểu luyện trong bộ nhớ bị xóa, không request lá số nào nữa. Tắt **không** bị chặn bởi công tắc máy chủ đang tắt; đã có câu trả lời được lưu thì vẫn rút được kể cả khi cờ web tắt. Bật lại thì hiện lại đúng câu đã duyệt. Có hiệu lực ở mọi cửa sổ (AC-HH-23) và với phản hồi đang chờ (AC-HH-24).
+- **AC-HH-23 — Rút đồng ý lan sang mọi cửa sổ (Issue AC1, AC3):** Given hai cửa sổ cùng trình duyệt (cùng origin) đều đã đồng ý và đang hiện bài gợi ý hoặc kiểu luyện, When tắt trong Mình ở cửa sổ A, Then cửa sổ B, **không cần bấm hay chọn bài nào**, trong tối đa 1 giây: không còn bài gợi ý, kiểu luyện, lựa chọn ba lô hay dòng [Xem bài] theo món trên màn và trong bộ nhớ; chỉ còn bài chung; không request lá số nào từ B nữa. Bật lại ở A thì B hỏi lại đúng câu đã duyệt, không tự đồng ý. Tín hiệu giữa các cửa sổ không chứa bài, món, mood hay kiểu luyện (test đọc nội dung tín hiệu). Test: hai trang Playwright cùng một context, cộng test đơn vị cho `learnConsentStore`. Đúng ở thiết kế mặc định (chỉ bộ nhớ trang) lẫn khi chị chọn lưu ở máy chủ (khi đó máy chủ còn từ chối ở request kế tiếp, là lớp phụ).
+- **AC-HH-24 — Hủy phản hồi đang chờ (Issue AC1, AC3):** Given một request kiểu luyện hay một lần tính gợi ý đang chờ ở A hoặc B (test giữ chậm 5 giây), When rút đồng ý ở bất kỳ cửa sổ nào, Then request bị hủy, và nếu phản hồi vẫn về sau đó thì bị bỏ: không vẽ, không ghi vào bộ nhớ, không hiện lại. Phản hồi về đúng lúc trước và sau tín hiệu đều phải có test.
+- **AC-HH-25 — Không có kênh tín hiệu (Issue AC1):** Given trình duyệt không có `BroadcastChannel` (test chặn nó), When tab đã đồng ý bị ẩn rồi hiện lại hoặc lấy lại focus, Then tab bỏ câu trả lời đồng ý và hỏi lại câu đã duyệt, không tiếp tục dùng lá số, mood hay ba lô. Mặc định an toàn là mất đồng ý chứ không giữ nhầm.
 - **AC-HH-06 — Lỗi khi trả lời (Issue AC1):** Given lưu câu trả lời thất bại (nếu chọn nơi lưu ở máy chủ), Then coi như **chưa** đồng ý; với tắt lại thì app ngừng dùng ngay và báo chưa lưu được kèm [Thử lại] (chữ giữ chỗ).
 
 ### Chọn bài (Issue AC1, AC3)
@@ -148,7 +154,7 @@ Mã món lấy từ `apps/web/src/features/ganh-hom-nay/items.ts`. Tên bài là
 | Tình huống | Cách xử lý |
 |---|---|
 | Đổi mood giữa lúc đọc | Lần chọn bài đang mở giữ nguyên; lần sau theo mood mới. Riêng đổi sang "Đuối" hoặc "Căng" thì giấu việc thử ngay |
-| Hai tab, tắt ở một tab | Tab kia ngừng dùng ở lần chọn bài tiếp theo (máy chủ từ chối, hoặc nhận tín hiệu đổi phiên); test cả hai |
+| Hai tab, tắt ở một tab | Tab kia xóa ngay, không đợi lần chọn bài sau, và bỏ cả phản hồi đang chờ (AC-HH-23, 24). Máy chủ từ chối ở request kế tiếp chỉ là lớp phụ khi đồng ý lưu ở máy chủ. Không có kênh tín hiệu thì tab hỏi lại khi hiện lại (AC-HH-25) |
 | Mở Học từ Khám phá, chưa mở ba lô | Gợi ý chỉ theo lá số (kiểu luyện) và mood |
 | Ba lô tắt (`GANH_HOM_NAY_ON=false`) mà Học bật | Không có lối từ ba lô; câu hỏi vẫn giữ nguyên văn |
 | Người dùng chung máy | Không lưu bài đã mở; Che nhanh xóa; Trang chủ không nhắc tên bài |
@@ -163,7 +169,7 @@ Mã món lấy từ `apps/web/src/features/ganh-hom-nay/items.ts`. Tên bài là
 | Món và mức nặng ba lô | Bộ nhớ trang, một lần mở | Khớp bài trên máy | Không | Không | Hết lần mở là xóa |
 | Kiểu luyện, nút tự chấm | Bộ nhớ trang | Hiển thị | Không | Không | Hết lần mở là xóa |
 | Bài đã mở, tiến độ | Không có | Không | Không | Không | — |
-| Câu trả lời đồng ý | Bộ nhớ trang (mặc định D7) | Cho phép hay không | **Chờ chị quyết** | Không, nếu chỉ ở trang | Tắt trong Mình; đóng app là mất |
+| Câu trả lời đồng ý | Bộ nhớ trang (mặc định D7) | Cho phép hay không | **Chờ chị quyết** | Không, nếu chỉ ở trang. Giữa các cửa sổ chỉ có tín hiệu "đã rút" không mang nội dung (D9) | Tắt trong Mình, có hiệu lực ngay ở mọi cửa sổ; đóng app là mất |
 
 ## Mô hình đe dọa
 
@@ -173,7 +179,8 @@ Mã món lấy từ `apps/web/src/features/ganh-hom-nay/items.ts`. Tên bài là
 | T2 | Lộ qua đường dẫn, lịch sử trình duyệt, tiêu đề tab | D4 | AC-HH-09 |
 | T3 | Người cạnh bên thấy tên bài ("Nói điều khó với nhà") | Che nhanh; không nhắc tên bài ở Trang chủ. Không bảo vệ được người đang nhìn màn | AC-HH-14 |
 | T4 | Đọc lá số khi chưa đồng ý (lỗi phía app) | Test không request trước [Đồng ý]; nếu lưu ở máy chủ thì máy chủ cũng từ chối | AC-HH-01, 21 |
-| T5 | Rút đồng ý rồi mà gợi ý cũ còn hiện | Xóa bộ nhớ đệm khi tắt | AC-HH-05 |
+| T5 | Rút đồng ý rồi mà gợi ý cũ còn hiện, ở chính tab đó hoặc ở tab khác, hoặc phản hồi đang chờ về sau khi rút | Xóa ngay ở mọi tab bằng tín hiệu không nội dung, hủy request, bỏ phản hồi theo số thứ tự rút đồng ý (D9) | AC-HH-05, 23, 24 |
+| T10 | Tab khác không nhận được tín hiệu (trình duyệt không có kênh, tab bị đóng băng) | Coi như đã rút; hỏi lại khi hiện lại; ẩn tab đã xóa gợi ý (AC-HH-14) | AC-HH-25 |
 | T6 | Endpoint trả lộ dữ liệu sinh, hoặc bị đọc hộ | Chỉ theo phiên, trả tối thiểu, no-store | AC-HH-21 |
 | T7 | Trang khác bấm đồng ý hộ | Nếu lưu ở máy chủ: CSRF và giới hạn tần suất như các đồng ý khác | Test khi dựng |
 | T8 | Báo lỗi hay console mang tên bài, món | Không đưa các giá trị này vào lỗi hay log | AC-HH-09, 22 |
@@ -191,5 +198,5 @@ Mã món lấy từ `apps/web/src/features/ganh-hom-nay/items.ts`. Tên bài là
 2. Chữ chờ duyệt (owner-release-check): dòng nói đã dùng gì, tên và mô tả nút tắt trong Mình, câu lỗi khi lưu đồng ý, mọi câu đồng ý hoặc an toàn mới phát sinh.
 3. Chữ 8 bài chưa có trong kho; bảng khớp và kiểu luyện theo lá số (vị trí nào ra kiểu nào) cần Codex duyệt trước khi dựng phần đó.
 4. Mốc "thấy được hiểu", "bình yên", tỉ lệ mở và "nói quá" chưa đo trên bản chạy. Đo tỉ lệ mở trên người thật chưa có cách (không thêm analytics).
-5. Chưa có code, test chạy, ảnh 360/390 px hay kiểm native. AC-HH-01 tới AC-HH-22 đều chưa đạt; file này chỉ là tài liệu.
+5. Chưa có code, test chạy, ảnh 360/390 px hay kiểm native. AC-HH-01 tới AC-HH-25 đều chưa đạt; file này chỉ là tài liệu.
 6. Dòng README cho US-33 sẽ thêm sau.

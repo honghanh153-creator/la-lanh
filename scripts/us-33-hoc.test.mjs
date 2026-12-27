@@ -41,3 +41,43 @@ test("không có email hay số điện thoại", () => {
   assert.doesNotMatch(doc, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
   assert.doesNotMatch(doc, /(?<![\d./-])(\+84|0)(?:[ .-]?\d){9}(?![\d./-])/);
 });
+
+test("#1435 (Codex r1 trên #1521): rút đồng ý lan sang mọi cửa sổ và hủy phản hồi đang chờ", () => {
+  const ac = (id) => doc.split("\n").find((line) => line.startsWith(`- **${id} `));
+  const lan = ac("AC-HH-23");
+  assert.ok(lan, "thiếu AC-HH-23 (hai cửa sổ)");
+  assert.match(lan, /hai cửa sổ/i);
+  assert.match(lan, /không cần bấm hay chọn bài nào/);
+  assert.match(lan, /không chứa bài, món, mood hay kiểu luyện/);
+  const cho = ac("AC-HH-24");
+  assert.ok(cho, "thiếu AC-HH-24 (phản hồi đang chờ)");
+  assert.match(cho, /request bị hủy/);
+  assert.match(cho, /phản hồi vẫn về[^.]*bị bỏ/);
+  const kenh = ac("AC-HH-25");
+  assert.ok(kenh, "thiếu AC-HH-25 (không có kênh tín hiệu)");
+  assert.match(kenh, /BroadcastChannel/);
+  // Không còn chỗ nào hứa tab kia chỉ ngừng ở lần chọn bài sau.
+  assert.doesNotMatch(doc, /ngừng dùng ở lần chọn bài tiếp theo/);
+  assert.doesNotMatch(doc, /\| Hai tab[^\n]*lần chọn bài tiếp theo/);
+  // AC-HH-05, trạng thái "Tắt lại", T5 và bảng dữ liệu trỏ tới cùng một hợp đồng.
+  assert.match(ac("AC-HH-05"), /AC-HH-23/);
+  assert.match(doc, /\| Tắt lại \|[^\n]*mọi cửa sổ đang mở/);
+  assert.match(doc, /\| T5 \|[^\n]*AC-HH-05, 23, 24/);
+  assert.match(doc, /\| D9 \|[^\n]*không mang nội dung/);
+});
+
+test("#1435: bản ghi quyết định kiến trúc cấp L, được link từ mục Quyết định thiết kế", () => {
+  const adrPath = "docs/decisions/2026-12-27-hoc-theo-ban-chon-bai-endpoint-kho-dong-y.md";
+  const adr = read(adrPath);
+  const link = "../decisions/2026-12-27-hoc-theo-ban-chon-bai-endpoint-kho-dong-y.md";
+  const section = doc.split("## Quyết định thiết kế")[1]?.split("\n## ")[0] ?? "";
+  assert.ok(section.includes(link), "mục Quyết định thiết kế phải link bản ghi");
+  for (const heading of ["Quyết định 1", "Quyết định 2", "Quyết định 3"]) {
+    assert.match(adr, new RegExp(`^## [0-9]\\. ${heading}`, "m"), `thiếu ${heading}`);
+  }
+  assert.equal((adr.match(/\*\*Cách lùi\.\*\*/g) ?? []).length, 3, "mỗi quyết định có Cách lùi");
+  assert.equal((adr.match(/\*\*Hệ quả\.\*\*/g) ?? []).length, 3, "mỗi quyết định có Hệ quả");
+  assert.match(adr, /Phương án khác|\| Cách \|/);
+  assert.match(adr, /BroadcastChannel/);
+  assert.doesNotMatch(adr, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+});
