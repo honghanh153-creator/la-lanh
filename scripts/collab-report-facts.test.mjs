@@ -101,3 +101,19 @@ test('L128 (#1366 P2): a stat failure other than "gone" makes the activity scan 
   assert.equal(readActivity([root], { stat: failing('ENOENT') }).entries.length, 1, 'ENOENT: the entry vanished, nothing is hidden by it');
   assert.equal(readActivity([root]).entries.length, 2, 'no failure: both files are seen');
 });
+
+// #1512: the reports carry "Đã hứa — đã làm chưa" from the lessons register and the open plan issues.
+test('#1512: the promises block names overdue lessons oldest first and the open plan issues', async () => {
+  const { renderPromises } = await import('./collab-report-facts.mjs');
+  const text = renderPromises({
+    lessons: { open: 109, overdue: 107, owner: 2, oldest: [{ id: 'L01', due: '2026-11-14', title: 'Việc cũ nhất' }, { id: 'L02', due: '2026-11-15', title: 'Việc tiếp' }] },
+    planOpen: [1119, 1120, 1121, 1122, 1123, 1275, 1276, 1277, 1278],
+  }).join('\n');
+  assert.match(text, /^Đã hứa — đã làm chưa:/);
+  assert.match(text, /109 chưa xong, \*\*107 quá hạn\*\*, 2 chờ owner/);
+  assert.ok(text.indexOf('L01 (hạn 14.11)') < text.indexOf('L02 (hạn 15.11)'));
+  assert.match(text, /và 105 bài quá hạn khác/);
+  assert.match(text, /còn mở: 9 \(#1119, #1120, #1121, #1122, #1123, #1275, #1276, #1277, …\)/);
+  assert.match(renderPromises({ lessons: null, planOpen: null }).join('\n'), /Bài học trong sổ: chưa đo được[\s\S]*kế hoạch 7 tuần còn mở: chưa đo được/);
+  assert.match(renderPromises({ lessons: { open: 0, overdue: 0, owner: 0, oldest: [] }, planOpen: [] }).join('\n'), /không có mục quá hạn[\s\S]*còn mở: 0\./);
+});

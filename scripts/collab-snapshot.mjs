@@ -15,9 +15,9 @@
 import { createHash } from 'node:crypto';
 import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lessonsLine, prFields } from './collab-lessons.mjs';
+import { lessonPromises, lessonsLine, prFields } from './collab-lessons.mjs';
 import { clean, codexDailyCap, dayCap, dayStatePath, integration, makeGh, repo, stateDir, vnNow } from './collab-trust.mjs';
-import { activityDirs, lmsActivity, planWeeks, readActivity, renderLms, renderPlanWeeks } from './collab-report-facts.mjs';
+import { activityDirs, lmsActivity, planWeeks, readActivity, renderLms, renderPlanWeeks, renderPromises } from './collab-report-facts.mjs';
 import { ghFetch, renderProgress, workProgress } from './collab-work.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -32,7 +32,7 @@ const read = (sources, name, fn) => { try { const v = fn(); sources[name] = 'ok'
 const count = v => { if (v === undefined) return 0; if (!Number.isInteger(v) || v < 0) throw new Error('trạng thái ngày hỏng'); return v; };
 export const snapshotDigest = snap => createHash('sha256').update(JSON.stringify({ ...snap, digest: undefined })).digest('hex').slice(0, 12);
 
-export function collect({ date, slot, gh, clock = () => new Date(), base, merged, openPrs, alerts, day, lessons, work, plan, lms }) {
+export function collect({ date, slot, gh, clock = () => new Date(), base, merged, openPrs, alerts, day, lessons, work, plan, lms, promises }) {
   const at = clock();
   const sources = {};
   const snap = { version: 1, date, slot, takenAt: at.toISOString(), takenVn: hhmm(vnNow(at)) };
@@ -62,6 +62,8 @@ export function collect({ date, slot, gh, clock = () => new Date(), base, merged
   });
   // L128: counted by the machine so the writer copies them (optional: a caller that gives no source leaves them out).
   if (plan) snap.plan = read(sources, 'plan', () => planWeeks(plan(), { date }));
+  // #1512: what was promised and is not done yet; a failed read is "chưa đo được", never an empty list.
+  if (promises) snap.promises = read(sources, 'promises', promises);
   if (lms) snap.lms = read(sources, 'lms', () => lmsActivity(lms().entries, at.getTime()));
   snap.sources = sources;
   snap.digest = snapshotDigest(snap);
@@ -99,6 +101,16 @@ export const upTo = (fetch, at) => item => {
 };
 
 export function realSources(gh, date, { fetch = ghFetch(gh) } = {}) {
+  let planCache = null;
+  const planList = () => {
+    if (planCache) return planCache;
+    // A list that reached the limit may be cut: counts of closed/total per week would be short, so it is unmeasured (Codex r2 on #1366).
+    const limit = 500;
+    const list = gh.json(['issue', 'list', '--repo', repo, '--label', 'ke-hoach-7-tuan', '--state', 'all', '--limit', String(limit), '--json', 'number,title,state,stateReason,closedAt']);
+    if (list.length >= limit) throw new Error(`danh sách đủ ${limit} việc, có thể bị cắt`);
+    planCache = list;
+    return list;
+  };
   return {
     base: () => gh.json(['api', `repos/${repo}/git/ref/heads/${integration}`]).object.sha,
     merged: () => {
@@ -113,13 +125,11 @@ export function realSources(gh, date, { fetch = ghFetch(gh) } = {}) {
     day: () => readDay(dayStatePath(date)),
     lessons: () => lessonsLine({ view: n => gh.json(['pr', 'view', String(n), '--repo', repo, '--json', prFields]) }),
     work: (planned, at) => workProgress({ date, planned, fetch: upTo(fetch, at) }),
-    plan: () => {
-      // A list that reached the limit may be cut: counts of closed/total per week would be short, so it is unmeasured (Codex r2 on #1366).
-      const limit = 500;
-      const list = gh.json(['issue', 'list', '--repo', repo, '--label', 'ke-hoach-7-tuan', '--state', 'all', '--limit', String(limit), '--json', 'number,title,state,stateReason,closedAt']);
-      if (list.length >= limit) throw new Error(`danh sách đủ ${limit} việc, có thể bị cắt`);
-      return list;
-    },
+    plan: planList,
+    promises: () => ({
+      lessons: lessonPromises({ view: n => gh.json(['pr', 'view', String(n), '--repo', repo, '--json', prFields]) }),
+      planOpen: planList().filter(i => i.state === 'OPEN').map(i => i.number).sort((a, b) => a - b),
+    }),
     lms: () => readActivity(activityDirs()),
   };
 }
@@ -145,6 +155,7 @@ export function renderSnapshot(s) {
     `- Sự cố đang mở: ${or(s.alerts, a => (a.length ? incidentLines(a).join('; ') : 'không có'), src.alerts)}.`,
     `- Lượt Codex hôm nay: ${or(s.day, d => `${d.codexRuns}/${d.cap ?? codexDailyCap}; lỗi liên tiếp: ${d.failures}`, src.day)}.`,
     `- ${s.lessons ?? `Lời hứa sửa quy trình: ${or(null, null, src.lessons)}.`}`,
+    ...('promises' in s ? (s.promises === null ? ['Đã hứa — đã làm chưa: ' + or(null, null, src.promises) + '.'] : renderPromises(s.promises)) : []),
     ...('plan' in s ? [`- ${s.plan === null ? `Kế hoạch 7 tuần: ${or(null, null, src.plan)}.` : renderPlanWeeks(s.plan)}`] : []),
     ...('lms' in s ? [`- ${s.lms === null ? `LMS: ${src.lms === 'ok' ? 'chưa đo được (không có file nào để đọc)' : or(null, null, src.lms)}; không kết luận LMS im.` : renderLms(s.lms, Date.parse(s.takenAt))}`] : []),
     `Nguồn: bản chụp ${s.date} khung ${s.slot}, lấy lúc ${s.takenVn}${s.base ? `, integration ${String(s.base).slice(0, 7)}` : ''} · snapshot ${s.digest}`,

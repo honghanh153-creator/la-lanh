@@ -153,3 +153,18 @@ test('L128 (#1366 r2): a plan-issue list that reaches the limit is unmeasured, n
   assert.equal(realSources(gh(499), '2026-12-21').plan().length, 499, 'under the limit: complete');
   assert.throws(() => realSources(gh(500), '2026-12-21').plan(), /có thể bị cắt/);
 });
+
+test('#1512: the snapshot prints the promises block, and a source that fails is "chưa đo được", not an empty list', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'snap-promises-'));
+  const ok = takeSnapshot({ slot: '14', date, dir, sources: sources([], { promises: () => ({ lessons: { open: 2, overdue: 1, owner: 0, oldest: [{ id: 'L9', due: '2026-11-01', title: 'Một lời hứa' }] }, planOpen: [7] }) }), clock: at('2026-11-20T07:00:00Z') });
+  const lines = renderSnapshot(ok).join('\n');
+  assert.match(lines, /Đã hứa — đã làm chưa:/);
+  assert.match(lines, /L9 \(hạn 01\.11\): Một lời hứa/);
+  assert.match(lines, /còn mở: 1 \(#7\)/);
+  const dir2 = mkdtempSync(join(tmpdir(), 'snap-promises-'));
+  const bad = takeSnapshot({ slot: '14', date, dir: dir2, sources: sources([], { promises: () => { throw new Error('sổ bài học sai 2 chỗ'); } }), clock: at('2026-11-20T07:00:00Z') });
+  assert.equal(bad.promises, null);
+  assert.match(renderSnapshot(bad).join('\n'), /Đã hứa — đã làm chưa: chưa đo được \(sổ bài học sai 2 chỗ\)/);
+  const old = takeSnapshot({ slot: '22', date, dir: mkdtempSync(join(tmpdir(), 'snap-promises-')), sources: sources([]), clock: at('2026-11-20T07:00:00Z') });
+  assert.doesNotMatch(renderSnapshot(old).join('\n'), /Đã hứa/, 'a caller that gives no source leaves the block out');
+});
