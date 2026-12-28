@@ -20,7 +20,7 @@ from app.domains.readings.daily_rotation import (
     day_index,
     derive_variety_key,
 )
-from app.domains.readings.models import DailyVariety, ReadingPurpose
+from app.domains.readings.models import DailyVariety, ReadingPlan, ReadingPurpose
 from app.domains.readings.planner import ReadingPlanner
 
 KEY = derive_variety_key(b"test-only-pr11-secret")
@@ -48,7 +48,9 @@ def _situation(issue_key: str) -> SupportedSituation:
     )
 
 
-def _date_only_plan(variety: DailyVariety | None, sign: ZodiacSign = ZodiacSign.ARIES):
+def _date_only_plan(
+    variety: DailyVariety | None, sign: ZodiacSign = ZodiacSign.ARIES
+) -> ReadingPlan:
     return ReadingPlanner().plan(
         DateOnlySunResult(
             status="certain",
