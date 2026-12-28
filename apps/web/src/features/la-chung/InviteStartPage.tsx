@@ -21,7 +21,7 @@ export function InviteStartPage() {
   const valid = label.trim().length > 0 && label.trim().length <= 40;
 
   return <main className="flow-page la-chung-page">
-    <header className="cosmic-header"><Link className="icon-button" to="/home"><ArrowLeft /></Link><BrandMark /><Link className="text-link" to="/la-chung/history">Đã gửi</Link></header>
+    <header className="cosmic-header"><Link aria-label="Quay lại" className="icon-button" to="/home"><ArrowLeft aria-hidden="true" /></Link><BrandMark /><Link className="text-link" to="/la-chung/history">Đã gửi</Link></header>
     {!started ? <>
       <section className="witness-hero">
         <span className="witness-orbit"><Sparkle weight="fill" /></span>
