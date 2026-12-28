@@ -14,15 +14,18 @@ from app.domains.astro.models import (
     ChartInput,
     DateOnlySunResult,
     EngineProvenance,
+    NatalChart,
     TimePrecision,
     ZodiacSign,
 )
 from app.domains.content_rewrite.models import RewriteSurface
 from app.domains.readings import daily_personalization, daily_psychology, daily_topics
-from app.domains.readings.daily_personalization import eligible_daily_situations
+from app.domains.readings.daily_personalization import (
+    NO_PERSONAL_MEANING,
+    eligible_daily_situations,
+)
 from app.domains.readings.daily_psychology import (
     DAILY_PSYCHOLOGY_MATRIX_VERSION,
-    NO_PERSONAL_MEANING,
     StaleDailySelection,
     _pick,
     _situation_pool,
@@ -77,7 +80,7 @@ def _cusp_chart(status: str = "ambiguous") -> DateOnlySunResult:
     )
 
 
-def _approx_chart():
+def _approx_chart() -> NatalChart:
     engine = NatalChartEngine()
     chart = engine.calculate_chart(
         ChartInput(
