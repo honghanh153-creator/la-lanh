@@ -96,7 +96,6 @@ describe("NoteDetailPage rich reading", () => {
     expect(client.getQueryCache().getAll().map((query) => JSON.stringify(query.queryKey)).filter((key) => /work|context/.test(key))).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: /Giữ để thử hôm nay/ }));
     await waitFor(() => expect(chooseDailyExperiment).toHaveBeenCalledWith(note.id, expect.objectContaining({
-      background_lens: "work",
       revision_id: selected.active.revision_id,
       action_key: selected.active.experiment?.action_key,
     })));

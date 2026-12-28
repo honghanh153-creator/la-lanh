@@ -32,7 +32,7 @@ cho phép.
   biến thể lịch. Mở lại nhiều lần trong cùng một ngày, hay hai request HTTP, **không** phải hai ngày liên
   tiếp.
 - **Replay:** mở lại cùng `(owner_scope, note_date, catalog_version, manifest)` trả **đúng** bản đã tạo,
-  kể cả sau cache miss, restart hay đổi giọng. Đổi giọng chỉ tra ánh xạ Cà khịa theo mã tổ hợp.
+  kể cả sau cache miss, restart hay đổi giọng. (Đã bỏ 26.12.2026, #1431: không còn đổi giọng và không còn ánh xạ Cà khịa; xem [bỏ Cà khịa](US-20-22-bo-ca-khia-va-nut-giong-2026-12-26.md).)
 - **Ngoại lệ:** bản đọc có `variety_exception` (gate an toàn từ chối hoặc manifest hỏng/thiếu) phục vụ kho nền
   ở đúng phiên bản đã duyệt trong `fallback-approval.json`.
   Cặp ngày có ngoại lệ bị **loại khỏi** cam kết (a)/(b) và **báo riêng**, không bao giờ tính là đạt.
@@ -178,6 +178,6 @@ cho phép.
 
 - AC01–AC14 có test và audit; AC15–AC18 có test, canary và số đo người giả, dựng sau cờ tắt. Manifest, allowlist và lịch qua CI.
 - Owner đọc 14 ngày mẫu cho 2 tình huống thí điểm trước khi mở rộng.
-- Owner duyệt giá trị ô và mẫu ghép (gồm Cà khịa).
+- Owner duyệt giá trị ô và mẫu ghép (không còn mục Cà khịa từ 26.12.2026, #1431).
 - Cập nhật content standard, baseline, data map (với F), runbook.
 - Codex APPROVE @ SHA; release theo runbook.
