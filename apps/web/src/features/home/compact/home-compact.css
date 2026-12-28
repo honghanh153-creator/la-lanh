@@ -69,3 +69,24 @@
 }
 
 .rest-page__back { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* AC-HG13: running text on the first screen and on the Nghỉ page is 16px or more. The theme sets these
+   lines to 12-15px with the same ancestors, so these rules name them too. */
+:root .ultraviolet-app .home-compact .home-la-row .home-la-row__line,
+:root .ultraviolet-app .home-compact .home-daily-signal__paper .home-daily-signal__eyebrow,
+:root .ultraviolet-app .home-compact .home-daily-signal__paper .home-daily-signal__body,
+:root .ultraviolet-app .rest-page p { font-size: 1rem; }
+
+/* AC-HG13 at 200% text: the header and the note's action row wrap, and the note card stays as wide as
+   the screen. Without this the card grew to its action row and the right side was cut off. */
+:root .ultraviolet-app .home-compact .home-header { flex-wrap: wrap; height: auto; min-height: 3.25rem; }
+.home-compact .home-header__actions { margin-left: auto; }
+:root .ultraviolet-app .home-compact .home-daily-signal { grid-template-columns: minmax(0, 1fr); }
+:root .ultraviolet-app .home-compact .home-daily-signal__paper { min-width: 0; }
+:root .ultraviolet-app .home-compact .home-note-footer,
+:root .ultraviolet-app .home-compact .home-note-footer .note-quick-actions { flex-wrap: wrap; min-width: 0; }
+
+/* At 200% text the headline and the companion line were squeezed into strips that broke words. */
+:root .ultraviolet-app .home-compact .home-daily-signal__paper :is(h1, h2) { max-width: min(15.625rem, 100%); }
+:root .ultraviolet-app .home-compact .home-la-row { flex-wrap: wrap; }
+:root .ultraviolet-app .home-compact .home-la-row__bubble { min-width: min(12rem, 100%); }

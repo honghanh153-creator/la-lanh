@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { build, type Plugin } from "vite";
 
@@ -12,12 +13,16 @@ import { build, type Plugin } from "vite";
 // scrolling and 44px, ONE tap to the Nghỉ page (also while the note is still loading), and that the
 // tap sends and stores nothing. The two sizes are the ones US-27 AC-HG18 names: 360x640 and 390x844.
 // AC-HG08 runs in all five states of a very tired person (mood Đuối, no mood yet, offline, note
-// loading, note failed), at both sizes. Synthetic data only.
+// loading, note failed), at both sizes, and in each of them the tap makes no request and writes no storage
+// (AC-HG09, HG12). AC-HG13 is measured on the same build: axe, 200% text, 16px body text, 44px
+// targets, buttons with words, reading order and a heading per block. Synthetic data only.
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT_DIR = resolve(WEB_ROOT, "test-results/home-compact");
 const FLAG_ON_ORIGIN = "http://home-compact-on.e2e.invalid";
 const NOTE_ID = "note-test";
 const savedMood = "Đuối";
+// Icon buttons on the first screen that have an accessible name but no visible words yet.
+const ICON_ONLY_OPEN = ["Tạm dừng chuyển động", "Trang cá nhân", "Ẩn câu của Lá", "Trúng", "Chưa trúng", "Chia sẻ note"];
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }] as const;
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 
@@ -208,6 +213,43 @@ test.describe("with the flag on in a throwaway build", () => {
     }
   });
 
+  for (const state of ["tired", "no-mood"] as const) {
+    test(`Trang chủ gọn and the Nghỉ page stay readable and touchable, also at 200% text, in the state "${state}" (AC-HG13)`, async ({ page }, testInfo) => {
+      scenario = state;
+      await serveFlagOnBuild(page, dist);
+      mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+      for (const { width, height } of SIZES) {
+        await page.setViewportSize({ width, height });
+        for (const path of ["/home", "/nghi"]) {
+          await page.goto(`${FLAG_ON_ORIGIN}${path}`);
+          await expect(page.getByRole("heading", { name: path === "/home" ? "Đừng biến mình thành deadline." : "Nghỉ một chút" })).toBeVisible();
+          await page.waitForLoadState("networkidle");
+          const axe = await new AxeBuilder({ page }).analyze();
+          expect.soft(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `axe ${path} ${width}`).toEqual([]);
+          for (const zoom of ["100%", "200%"]) {
+            await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, zoom);
+            const at = `${path} at ${width}x${height}, text ${zoom}`;
+            const layout = await accessLayout(page);
+            expect.soft(layout.overflow, `horizontal scroll ${at}`).toBeLessThanOrEqual(0);
+            expect.soft(layout.outside, `cut off at the side ${at}`).toEqual([]);
+            expect.soft(layout.moonSeen.filter((seen) => seen < 44), `moon button under 44px in view ${at}`).toEqual([]);
+            expect.soft(layout.small, `targets under 44px ${at}`).toEqual([]);
+            expect.soft(layout.smallText, `body text under 16px ${at}`).toEqual([]);
+            // "Nút luôn có chữ" is NOT met for these shared icon buttons (open, see US-27). The list is
+            // exact, so a new icon-only control fails here; each still has a name for a screen reader.
+            expect.soft(layout.wordless.filter((label) => !ICON_ONLY_OPEN.includes(label)), `new buttons or links without words ${at}`).toEqual([]);
+            if (path === "/home") {
+              expect.soft(layout.blocks.map((b) => b.block), `reading order ${at}`).toEqual(["lead", "note"]);
+              expect.soft(layout.blocks.map((b) => b.top), `screen order follows reading order ${at}`).toEqual([...layout.blocks.map((b) => b.top)].sort((a, b) => a - b));
+              expect.soft(layout.blocks.filter((b) => !b.heading), `blocks without a heading ${at}`).toEqual([]);
+            }
+            if (zoom === "200%") await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `zoom200-${path.slice(1)}-${state}-${width}.png`), animations: "disabled", scale: "css", fullPage: true });
+          }
+        }
+      }
+    });
+  }
+
   for (const state of ["tired", "no-mood", "offline", "loading", "error"] as const) {
     test(`Nghỉ is one tap away, in view, above the bottom bar, in the state "${state}" at both sizes (AC-HG08, HG18)`, async ({ page }, testInfo) => {
       scenario = state;
@@ -245,15 +287,91 @@ test.describe("with the flag on in a throwaway build", () => {
             if ((event.target as Element | null)?.closest(".home-rest-link")) (window as unknown as { __restTaps: number }).__restTaps += 1;
           }, true);
         });
+        const before = await kept(page);
+        await countStorageWrites(page);
+        const requests: string[] = [];
+        page.on("request", (request) => requests.push(`${request.method()} ${new URL(request.url()).pathname}`));
         await rest.click();
         await expect(page.getByRole("heading", { name: "Nghỉ một chút" })).toBeVisible();
         expect(await page.evaluate(() => (window as unknown as { __restTaps: number }).__restTaps), "taps").toBe(1);
+        expect(requests, `requests from the tap in the state "${state}" at ${width}x${height}`).toEqual([]);
+        expect(await storageWrites(page), `storage writes from the tap in the state "${state}"`).toEqual([]);
+        expect(withoutTitle(await kept(page))).toBe(withoutTitle(before));
+        page.removeAllListeners("request");
         expect(new URL(page.url()).pathname).toBe("/nghi");
         if (state === "offline") await page.context().setOffline(false);
       }
     });
   }
 });
+
+const withoutTitle = (snapshot: string) => snapshot.replace(/,"title":"[^"]*"/, "");
+
+/** Records every write call, so a write that is undone or repeats the old value still counts. */
+async function countStorageWrites(page: Page) {
+  await page.evaluate(() => {
+    const writes: string[] = [];
+    (window as unknown as { __writes: string[] }).__writes = writes;
+    const watch = (target: object, name: string, label: string) => {
+      const table = target as Record<string, (...args: unknown[]) => unknown>;
+      const original = table[name];
+      table[name] = function (this: unknown, ...args: unknown[]) {
+        writes.push(label);
+        return original.apply(this, args);
+      };
+    };
+    for (const name of ["setItem", "removeItem", "clear"]) watch(Storage.prototype, name, `storage.${name}`);
+    for (const name of ["add", "put", "delete", "clear"]) watch(IDBObjectStore.prototype, name, `indexedDB.${name}`);
+    watch(IDBFactory.prototype, "open", "indexedDB.open");
+    const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => String(cookie.get!.call(document)),
+      set: (value: string) => { writes.push("cookie"); cookie.set!.call(document, value); },
+    });
+  });
+}
+
+const storageWrites = (page: Page) => page.evaluate(() => (window as unknown as { __writes: string[] }).__writes);
+
+/** What AC-HG13 measures on the first screen (and on the Nghỉ page): sizes, words, width. */
+async function accessLayout(page: Page) {
+  return page.evaluate(() => {
+    const shown = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return r.width > 1 && r.height > 1 && style.visibility !== "hidden" && style.display !== "none";
+    };
+    const main = document.querySelector("main")!;
+    const name = (el: Element) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
+    const targets = Array.from(document.querySelectorAll("main a[href], main button, .app-nav a")).filter(shown);
+    const width = document.documentElement.clientWidth;
+    return {
+      overflow: document.documentElement.scrollWidth - width,
+      outside: [...targets, ...Array.from(main.querySelectorAll("p, h1, h2, h3, li")).filter(shown)]
+        // The moon is drawn to hang over the card's corner; its visible part is checked below.
+        .filter((el) => !el.classList.contains("home-note-moon"))
+        .filter((el) => { const r = el.getBoundingClientRect(); return r.left < -0.5 || r.right > width + 0.5; }).map(name),
+      moonSeen: Array.from(document.querySelectorAll(".home-note-moon")).filter(shown).map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.round(Math.min(r.right, width) - Math.max(r.left, 0));
+      }),
+      small: targets.map((el) => ({ el, r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width < 43.5 || r.height < 43.5)
+        .map(({ el, r }) => `${name(el)} ${Math.round(r.width)}x${Math.round(r.height)}`),
+      smallText: Array.from(main.querySelectorAll("p, li, dd, blockquote")).filter((el) => shown(el) && el.textContent?.trim())
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => `${name(el)} ${getComputedStyle(el).fontSize}`),
+      wordless: Array.from(document.querySelectorAll("main button, main a[href]")).filter(shown)
+        .filter((el) => !new RegExp("\\p{L}{2}", "u").test((el as HTMLElement).innerText ?? ""))
+        .map((el) => el.getAttribute("aria-label") || `no accessible name: ${name(el)}`),
+      blocks: Array.from(main.querySelectorAll("[data-home-block]")).map((el) => ({
+        block: el.getAttribute("data-home-block"),
+        top: el.getBoundingClientRect().top,
+        heading: el.querySelector("h1, h2, h3")?.textContent?.trim() ?? "",
+      })),
+    };
+  });
+}
 
 async function restLayout(page: Page) {
   return page.evaluate(() => {

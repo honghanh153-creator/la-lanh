@@ -683,6 +683,7 @@ export function HomePage() {
     return (
       <main className="app-page home-page signal-note-home home-compact" data-home-motion={motionPaused ? "paused" : "running"} data-ritual={ritual ? "today" : undefined}>
         <HomeHeader motionControl={motionControl} />
+        <h1 className="sr-only">Hôm nay có gì đáng để ý?</h1>
         {noteQuery.isError ? (
           <p className="cache-status" role="status">
             {missingSession
