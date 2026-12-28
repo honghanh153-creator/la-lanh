@@ -737,7 +737,7 @@ class _FlakyTransitEngine(NatalChartEngine):
 
 # A day on which this synthetic chart's situation is driven by a transit, so the
 # natal-only fallback and the transit plan differ.
-TRANSIT_DAY = date(2026, 10, 31)
+TRANSIT_DAY = date(2026, 10, 21)
 
 
 def _transit_refs(plan: ReadingPlan) -> set[str]:
