@@ -47,16 +47,31 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2", ".woff": "font/woff",
 };
 
+/** What the session calls answer: a valid session, none at all, or a dead network. */
+export type SessionMode = "active" | "missing" | "offline";
+
 /**
  * Serves the build and answers the API: only the session calls have a mock. Every other API call is
- * answered 503 and listed, so a test can assert none was made.
+ * answered 503 and listed, so a test can assert none was made. Session calls are listed in
+ * `sessionCalls`, so a test can assert the screen never asked.
  */
-export async function serveBackpack(page: Page, dist: string, unmocked: string[]) {
+export async function serveBackpack(
+  page: Page, dist: string, unmocked: string[], mode: SessionMode = "active", sessionCalls: string[] = [],
+) {
   await page.route(`${ON_ORIGIN}/**`, async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname.startsWith("/v1/")) {
       const key = `${route.request().method()} ${pathname}`;
-      if (key === "GET /v1/session" || key === "POST /v1/session/renew") return route.fulfill({ status: 200, json: active });
+      const session = key === "GET /v1/session" || key === "POST /v1/session/renew";
+      if (session) sessionCalls.push(key);
+      if (mode === "offline") {
+        if (!session) unmocked.push(key);
+        return route.abort("internetdisconnected");
+      }
+      if (session) {
+        if (mode === "missing") return route.fulfill({ status: 401, json: { code: "GUEST_SESSION_MISSING" } });
+        return route.fulfill({ status: 200, json: active });
+      }
       unmocked.push(key);
       return route.fulfill({ status: 503, json: { code: "E2E_UNMOCKED" } });
     }
