@@ -1,0 +1,17 @@
+{
+ "id": "L136",
+ "title": "Việc kế hoạch 7 tuần đã đủ tiêu chí phải được máy đóng kèm bằng chứng, và dấu \"đã đóng một lần\" chỉ tin khi do chủ tài khoản đăng, đóng dở thì thử lại, và dải \"AC1–AC3\" được đọc giống nhau ở bộ lập kế hoạch và bộ đóng (S102, #1416)",
+ "from": "Retro 17–19.12 mục S102: 17 việc kế hoạch đứng yên 5 ngày vì không bước nào đóng việc đã đủ tiêu chí; Codex r1 trên #1417 tìm ra ba chỗ hở của bước đóng",
+ "who": "claude",
+ "due": "2026-12-29",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-item-close.test.mjs",
+  "name": "#1416 (Codex r1 on #1417): a close that failed after the comment is retried, not read as an owner reopening"
+ },
+ "caller": {
+  "file": "scripts/collab-tick.mjs",
+  "contains": "closeFinishedItems"
+ },
+ "gaps": "Đóng khi #1417 gộp vào collab/integration (closedBy ghi số PR)."
+}
