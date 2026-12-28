@@ -25,6 +25,19 @@ from app.domains.readings.models import (
 
 PERSONALIZATION_VERSION = "daily-semantic-eligibility-v7"
 
+NO_PERSONAL_MEANING = "Lá chưa đủ dữ kiện để nói riêng về bạn ở góc này."
+
+# Six universal issues spanning all five ``ISSUE_THEMES`` for ambiguous date-only (cusp) charts,
+# paired with ``NO_PERSONAL_MEANING`` so no Sun sign or birth time is implied.
+NEUTRAL_CUSP_ISSUES: tuple[str, ...] = (
+    "capacity-before-agreement",
+    "missing-context",
+    "changed-plan",
+    "comparison-loop",
+    "name-the-need",
+    "too-many-open-loops",
+)
+
 # Sun-only angles follow the existing sign catalog's distinct stresses, not a
 # numeric offset into unrelated situations. They remain general editorial lenses.
 SUN_ISSUES = {
@@ -551,6 +564,17 @@ def eligible_daily_situations(plan: ReadingPlan) -> tuple[SupportedSituation, ..
         parts = factor.id.split(":")
         if factor.kind is FactorKind.DATE_ONLY_VIBE:
             if parts[3] != "certain" or parts[4] not in SIGN_ELEMENTS:
+                if plan.daily_variety is not None:
+                    for issue_key in NEUTRAL_CUSP_ISSUES:
+                        situations.append(
+                            SupportedSituation(
+                                issue_key,
+                                NO_PERSONAL_MEANING,
+                                (factor.id,),
+                                f"neutral-cusp-{issue_key}",
+                                (0, 0, 0),
+                            )
+                        )
                 continue
             body, sign = "sun", parts[4]
         elif factor.kind is FactorKind.PLANET_PLACEMENT:

@@ -26,8 +26,9 @@ phase and each block starts with an empty history; the caller recomputes the blo
 day (``schedule``). A carried-over estimate of the previous block cannot match what that block
 served (it was served against its own previous block, and so on back to the switch date; Codex P2
 on #841), so there is none: the history a day is chosen with is exactly the earlier days of its
-block as served. Twelve days is a multiple of the common pool sizes 2, 3, 4 and 6, so a pool that
-stays the same keeps its rotation across a block boundary (ABCABC|ABCABC).
+block as served. Twenty-four days is a multiple of the common pool sizes 2, 3, 4 and 6, so a pool
+that stays the same keeps its rotation across a block boundary (ABCABC|ABCABC) while halving
+boundary resets for dynamic pools.
 
 Pure functions only: no I/O, no clock, no ``random``, nothing stored.
 """
@@ -40,7 +41,7 @@ from hashlib import sha256
 TOPIC_POOL_SIZE = 6
 TOPIC_WINDOW_DAYS = 7
 THEME_WINDOW_DAYS = 3
-SCHEDULE_BLOCK_DAYS = 12
+SCHEDULE_BLOCK_DAYS = 24
 
 # One theme per Daily issue: situations of one theme read alike on consecutive days. A code, not
 # copy; tests require every issue in the catalog to have exactly one.
