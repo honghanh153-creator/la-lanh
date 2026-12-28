@@ -16,7 +16,10 @@ export const wipLimit = { inProgress: 1, inReview: 1 };
 // one slot and hand assignment. It now runs three lines, each in its own worktree: 3 in progress
 // and 3 in review. New non-urgent process tasks pause (incidents and safety items still reach the
 // day through `workUnits`, not through a backlog top-up). Daily keeps 1 + 1.
-export const laneWip = { plan7w: { inProgress: 3, inReview: 3 }, daily: wipLimit, process: { inProgress: 0, inReview: 1 } };
+// Owner 26.12.2026 ("mỗi ngày làm ít nhất 10 việc", #1418): six in progress and six in review. Three of each
+// could not finish ten items a day however the loop ran. The host gate (collab-writer.mjs hostLimits) and the heavy
+// slots (2) stay the safety limits; a PR that stands still or that nobody can review is not counted (collab-idle.mjs).
+export const laneWip = { plan7w: { inProgress: 6, inReview: 6 }, daily: wipLimit, process: { inProgress: 0, inReview: 1 } };
 // Owner 17.11.2026, trial 18–19.11 ("tôi đã update lên ultra, tôi nghĩ bạn nên thêm agent/phiên vào ngày
 // mai thử để giải quyết công việc nhanh hơn"): a third lane for Daily repetition work (issue rotation,
 // W1 line memory, its follow-ups), labelled `daily-lane`. Reviewed on 20.11.
@@ -52,11 +55,12 @@ export const pausedLabel = statusLabels.paused[0];
 export const isPaused = (pr, claimed = new Set()) => (pr.isDraft || labelled(pr, pausedLabel)) && !claimed.has(String(pr.number));
 // The one set of PRs both counts read: the lane WIP (wipCount) and the host admission (liveJobs).
 // Codex auto-1 on #1066: admission once counted paused PRs the lanes skipped (review 2/2, no top-up).
-export const countedWork = (prs = [], claimed = []) => { const held = new Set(claimed.map(String)); return prs.filter(pr => agentWork(pr) && !isPaused(pr, held)); };
-export function wipCount(prs = [], turns = [], { plan7wPrs = [], claimed = [] } = {}) {
+// #1418: `exempt` lists PR numbers the ceiling does not count (idle, or with no reviewer: collab-idle.mjs).
+export const countedWork = (prs = [], claimed = [], exempt = []) => { const held = new Set(claimed.map(String)); const skip = new Set(exempt.map(Number)); return prs.filter(pr => agentWork(pr) && !isPaused(pr, held) && !skip.has(Number(pr.number))); };
+export function wipCount(prs = [], turns = [], { plan7wPrs = [], claimed = [], exempt = [] } = {}) {
   const next = new Map(turns.map(t => [t.number, t.turn]));
   const count = list => { const inReview = list.filter(pr => !pr.isDraft && machine.has(next.get(pr.number))).length; return { inProgress: list.length - inReview, inReview }; };
-  const work = countedWork(prs, claimed);
+  const work = countedWork(prs, claimed, exempt);
   return { ...count(work), lanes: Object.fromEntries(lanes.map(lane => [lane, count(work.filter(pr => laneOf(pr, plan7wPrs) === lane))])) };
 }
 
@@ -102,10 +106,10 @@ const laneName = { plan7w: 'Làn kế hoạch 7 tuần', daily: 'Làn Daily (th�
 // job while a session holds its claim (collab-pr-claim.mjs: one session per PR, taken under the PR's
 // lock) and the machine does not have its next move. Twenty unclaimed fix PRs are a backlog that the
 // lanes' WIP 1 + 1 already sees; they do not fill the three developer slots.
-export function liveJobs(prs = [], turns = [], claimed = []) {
+export function liveJobs(prs = [], turns = [], claimed = [], exempt = []) {
   const next = new Map(turns.map(t => [t.number, t.turn]));
   const held = new Set(claimed.map(Number));
-  const work = countedWork(prs, claimed);
+  const work = countedWork(prs, claimed, exempt);
   const reviewing = pr => !pr.isDraft && machine.has(next.get(pr.number));
   return { inProgress: work.filter(pr => held.has(pr.number) && !reviewing(pr)).length, inReview: work.filter(reviewing).length };
 }
@@ -124,12 +128,14 @@ export function admittedView(queue, { late = false, live = { inProgress: 0, inRe
 }
 // BT1 step 0 (#978): the drain of the open queue is part of the same admitted view. While it is on
 // queueTopUp opens no lane, so the host gate has nothing left to admit; `drain` says why.
-export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs, claimed }), { drain: drainState(prs) }), { late, live: liveJobs(prs, turns, claimed) });
+export const admittedQueue = (prs, turns, { plan7wPrs = [], late = false, claimed = [], exempt = [] } = {}) => admittedView(queueTopUp(wipCount(prs, turns, { plan7wPrs, claimed, exempt }), { drain: drainState(prs) }), { late, live: liveJobs(prs, turns, claimed, exempt) });
 
+// The limit each lane line shows: the 7-week lane's own six; the paused process lane keeps its old 1 + 1 text.
+const shown = lane => (lane === 'process' ? wipLimit : laneWip[lane]);
 export function bufferStatus(prs, turns = [], options = {}) {
-  const queue = admittedQueue(prs, turns, { plan7wPrs: options.plan7wPrs ?? [], late: options.late ?? false, claimed: options.claimed ?? [] });
+  const queue = admittedQueue(prs, turns, { plan7wPrs: options.plan7wPrs ?? [], late: options.late ?? false, claimed: options.claimed ?? [], exempt: options.exempt ?? [] });
   const day = recordFlow(turns.filter(t => machine.has(t.turn)).length, options);
-  const laneLines = lanes.map(lane => { const c = queue.lanes?.[lane] ?? { inProgress: 0, inReview: 0, topUp: false }; return `${laneName[lane]}: đang làm ${c.inProgress}/${wipLimit.inProgress}, chờ review ${c.inReview}/${wipLimit.inReview}; ${c.topUp ? 'có thể mở 1 việc mới' : 'chưa mở việc mới'}.`; });
+  const laneLines = lanes.map(lane => { const c = queue.lanes?.[lane] ?? { inProgress: 0, inReview: 0, topUp: false }; return `${laneName[lane]}: đang làm ${c.inProgress}/${shown(lane).inProgress}, chờ review ${c.inReview}/${shown(lane).inReview}; ${c.topUp ? 'có thể mở 1 việc mới' : 'chưa mở việc mới'}.`; });
   const drainLines = queue.drain?.on ? [`Không làn nào mở việc mới: ${drainReason(queue.drain)}; chỉ làm việc đang dở, sự cố và an toàn.`] : [];
   const gate = queue.backpressure?.length ? [`Máy đang đầy, chưa mở việc mới: ${queue.backpressure.join(', ')}.`] : [];
   return { queue, day, lines: [...laneLines, ...drainLines, ...gate, renderFlow(day)] };
