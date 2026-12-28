@@ -22,6 +22,8 @@ Daily Home không ghép quan sát và reflection độc lập. Mọi headline, s
 
 ## Giọng Roast đã chốt ngày 2026-10-11
 
+> **Đã bỏ 26.12.2026 (#1431).** Kế hoạch 7 tuần: "bỏ hẳn nội dung Cà khịa". Chỉ còn giọng thẳng; không viết câu Cà khịa mới, không duyệt câu Cà khịa, không còn nút chọn giọng. Các đoạn dưới đây giữ lại làm lịch sử và không còn là yêu cầu. Điều kiện đạt và cách xử lý lựa chọn đã lưu: [bỏ Cà khịa](../user-stories/US-20-22-bo-ca-khia-va-nut-giong-2026-12-26.md). Luật "trêu tình huống, không trêu người" vẫn dùng cho Lá nhây (US-32).
+
 Chủ sản phẩm duyệt một giọng tùy chọn thứ hai: **Roast** — cà khịa thân thiện, chọc đúng chỗ nhưng
 vẫn có lối ra. Direct vẫn là mặc định; thiếu lựa chọn thì luôn dùng direct. Quyết định này thay cho
 ghi chú "chưa chọn giọng A/B/C" trong plan U6, chỉ cho riêng giọng này.

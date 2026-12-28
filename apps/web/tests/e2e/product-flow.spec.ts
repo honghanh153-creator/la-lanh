@@ -410,7 +410,6 @@ test("guest can add exact birth time and place only after explicit deep-data con
       daily_note_id: "note-aura",
       revision_id: auraRevisionId,
       state: "chosen",
-      background_lens: "auto",
       action_key: actionKey,
       action: auraReading.experiment.action,
       observation: auraReading.experiment.observation,
@@ -462,10 +461,11 @@ test("guest can add exact birth time and place only after explicit deep-data con
   await expect(page.getByRole("button", { name: "Bỏ giữ việc này" })).toBeVisible();
   expect(chosenExperimentBody).toMatchObject({
     revision_id: auraRevisionId,
-    background_lens: "auto",
     action_key: actionKey,
     consent_version: "action-experiment-v1",
   });
+  // US-30 AC-LC-07: the angle being read does not travel with keeping a small task.
+  expect(chosenExperimentBody).not.toHaveProperty("background_lens");
 
   await page.getByRole("button", { name: "Bỏ giữ việc này" }).click();
   await expect(page.getByRole("button", { name: "Giữ để thử hôm nay" })).toBeVisible();

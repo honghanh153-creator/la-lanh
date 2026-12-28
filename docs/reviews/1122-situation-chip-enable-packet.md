@@ -251,3 +251,9 @@ Trong một worktree sạch ở head cần kiểm: sửa tạm `SITUATION_CHIP_O
 | #1122 AC4 (ghim, data map, quay lại) | **Xong** ở head `9318d083` (mục 8.1, 8.5; data map đã có mục delta từ #1205) |
 | #707 AC3 (máy kiểm không lộ xanh) | **Xong** (mục 8.3), gồm máy kiểm đầy đủ chạy với chip bật và đối chứng âm |
 | DoD #1122 | Chứng cứ hiện hành và phần chờ owner đã tách (8.3, 8.4); không đóng bằng đổi cờ |
+
+### 8.8 Kiểm lại 26.12.2026 (#706 AC1, AC4)
+
+- **Máy kiểm #690 với chip bật**, head `b1d2295f08cc` (đã có #1231 đổi máy kiểm và #1347 thêm chỗ đọc chip ở trang ghi chú), build cục bộ bật cờ rồi hoàn tác, không commit: mã thoát 0, "Kết quả: đạt", 12 chỗ tìm đạt (bộ nhớ trình duyệt 338 mục, URL 490), dòng chip đạt. Giới hạn: như mục 8.3; lượt chạy không chứng minh ghi chú của hồ sơ thử đã nhận gói biến thể theo hoàn cảnh của #1347.
+- **Luật Việt Nam và chính sách cửa hàng** đã đọc lại, thay dòng "không đọc lại" ở mục 6 và 8.4: xem đoạn "Re-check for #706 AC4" trong `docs/legal/store-privacy-data-map.md`. Điểm mới: Nghị định 330/2026/NĐ-CP (xử phạt, hiệu lực 19.08.2026). Câu thông báo đang chờ chủ dự án cần cân cả việc có phải nói đây là dữ liệu nhạy cảm (Nghị định 356 Điều 6 khoản 4).
+- Cờ vẫn `false`.

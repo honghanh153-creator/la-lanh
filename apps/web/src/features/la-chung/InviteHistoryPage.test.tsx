@@ -52,6 +52,7 @@ describe("InviteHistoryPage", () => {
     renderPage();
 
     await screen.findByRole("heading", { name: "Bạn A" });
+    expect(screen.getByRole("link", { name: "Quay lại" })).toHaveAttribute("href", "/la-chung");
     expect(screen.getByRole("button", { name: /Thu hồi lời mời/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Xem Lá Chứng" })).toHaveAttribute(
       "href",
