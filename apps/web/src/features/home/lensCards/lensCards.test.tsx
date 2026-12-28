@@ -75,8 +75,15 @@ describe("LensCardsView (AC-LC-01, 04, 09)", () => {
   });
 
   it("locks the cards while a request is on its way and keeps the pressed card unchanged", () => {
-    render(<LensCardsView copy={ready} failed={false} onChoose={vi.fn()} pending="relationships" selected="work" />);
-    for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
+    const onChoose = vi.fn();
+    render(<LensCardsView copy={ready} failed={false} onChoose={onChoose} pending="relationships" selected="work" />);
+    // Locked but still focusable (AC-LC-09): said to be unavailable, and a tap asks for nothing.
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).toBeEnabled();
+      fireEvent.click(button);
+    }
+    expect(onChoose).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /Người/ })).toHaveTextContent("Đang đổi góc…");
     expect(screen.getByRole("button", { name: /Việc/ })).toHaveAttribute("aria-pressed", "true");
   });

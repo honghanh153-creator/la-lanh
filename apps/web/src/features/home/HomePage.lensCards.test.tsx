@@ -76,7 +76,7 @@ const note: api.DailyNote = {
 
 function renderHome() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><HomePage /></MemoryRouter></QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}><MemoryRouter><HomePage /></MemoryRouter></QueryClientProvider>) };
 }
 
 const cards = () => screen.getByRole("group", { name: "Hôm nay bạn muốn đọc về gì?" });
@@ -215,6 +215,26 @@ describe("US-30 cards on Trang chủ (AC-LC-05, 06)", () => {
       else expect(screen.queryByRole("link", { name: "Vì sao hôm nay?" })).not.toBeInTheDocument();
       expect(document.querySelectorAll('a[href*="context="]')).toHaveLength(0);
     }
+  });
+
+  // AC-LC-07, the part a browser test cannot see: what the query cache holds. The angle, and the
+  // reading that came with it, stay out of its keys and its data. The second half writes both into
+  // the cache on purpose, so the empty result above it is not a blind one.
+  it("choosing a card puts neither the angle nor its reading in the query cache (AC-LC-07)", async () => {
+    const user = userEvent.setup();
+    const { client } = renderHome();
+    const held = () => {
+      const text = JSON.stringify(client.getQueryCache().getAll().map((query) => [query.queryKey, query.state.data ?? null]));
+      return ["relationships", PEOPLE_ACTION].filter((canary) => text.includes(canary));
+    };
+    await screen.findByRole("heading", { name: base.sections.hook });
+    await user.click(within(cards()).getByRole("button", { name: "Người" }));
+    await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." });
+    expect(client.getQueryCache().getAll().length).toBeGreaterThan(0);
+    expect(held()).toEqual([]);
+
+    client.setQueryData(["leak", "relationships"], PEOPLE_ACTION);
+    expect(held()).toEqual(["relationships", PEOPLE_ACTION]);
   });
 
   it("the sentence 'Lá không đoán tương lai' shows in one place only (AC-LC-06)", async () => {
