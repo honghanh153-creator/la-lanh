@@ -34,7 +34,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]
 PERSONAS = ROOT / "qa" / "personas" / "personas-1000.json"
 LENS_DIR = ROOT / "apps" / "web" / "src" / "features" / "home" / "lensCards"
-THRESHOLDS = "lens-cards-thresholds-2026-12-28-v1"
+THRESHOLDS = "lens-cards-thresholds-2026-12-28-v2"
 DAY_OFFSETS = (0, 7, 14, 21)  # days 1, 8, 15, 22; a guest session lives 30 days
 MIN_PEOPLE = 30
 NOT_MEASURED = "chưa đo"
@@ -104,14 +104,21 @@ def count_group(
         "complete": None if completed is None else len(completed),
     }
     readable: dict[str, int] = {}
+    changed: dict[str, int] = {}
     for row in met:
         for angle, ok in (row.get("angles") or {}).items():
             readable[angle] = readable.get(angle, 0) + int(bool(ok))
+        for angle, differs in (row.get("changed") or {}).items():
+            changed[angle] = changed.get(angle, 0) + int(bool(differs))
     return {
         "personas": len(rows),
         "steps": steps,
         "verdicts": {name: verdict(value) for name, value in steps.items()},
         "angle_readable": dict(sorted(readable.items())),
+        "angle_text_differs_from_default": dict(sorted(changed.items())),
+        "no_angle_changes_the_text": sum(
+            1 for r in met if r.get("changed") and not any(r["changed"].values())
+        ),
     }
 
 
@@ -130,9 +137,13 @@ def summarise(
 # ------------------------------------------------------------------ real API walk
 
 
-def _has_headline(projection: Any) -> bool:
+def visible_text(projection: Any) -> tuple[str, ...] | None:
+    """The sentences of a reading a person reads, or ``None`` when it has no opening line."""
+
     sections = ((projection or {}).get("active") or {}).get("sections") or {}
-    return bool(str(sections.get("headline") or "").strip())
+    parts = ("hook", "thesis", "manifestation", "micro_action")
+    text = tuple(str(sections.get(part) or "").strip() for part in parts)
+    return text if text[0] else None
 
 
 def run_persona(persona: dict[str, Any], db_url: str, angles: dict[str, str]) -> dict[str, Any]:
@@ -145,6 +156,7 @@ def run_persona(persona: dict[str, Any], db_url: str, angles: dict[str, str]) ->
         "precision": persona["birth"]["precision"],
         "note_days": [],
         "angles": {},
+        "changed": {},
         "opened": None,
         "completed": None,
     }
@@ -156,7 +168,8 @@ def run_persona(persona: dict[str, Any], db_url: str, angles: dict[str, str]) ->
             headers = persona_sim._setup(client, persona)
         for offset in DAY_OFFSETS:
             with time_machine.travel(persona_sim._instant(offset), tick=False):
-                if client.get("/v1/daily-note").status_code != 200:
+                note = client.get("/v1/daily-note")
+                if note.status_code != 200:
                     continue
                 row["note_days"].append(offset + 1)
                 if row["angles"]:
@@ -167,9 +180,10 @@ def run_persona(persona: dict[str, Any], db_url: str, angles: dict[str, str]) ->
                         json={"background_lens": angle},
                         headers=headers,
                     )
-                    row["angles"][angle] = answer.status_code == 200 and _has_headline(
-                        answer.json()
-                    )
+                    text = visible_text(answer.json()) if answer.status_code == 200 else None
+                    default = visible_text(note.json().get("reading_projection"))
+                    row["angles"][angle] = text is not None
+                    row["changed"][angle] = text is not None and text != default
     except Exception as error:
         row["error"] = type(error).__name__
     finally:

@@ -80,8 +80,27 @@ def test_real_api_walk_for_one_date_only_and_one_exact_persona(tmp_path: Path) -
     ]
     assert [r.get("error") for r in rows] == [None, None]
     assert all(r["note_days"] == [1, 8, 15, 22] for r in rows)
-    assert all(set(r["angles"]) == set(lens.card_angles().values()) for r in rows)
+    assert all(r["angles"] == dict.fromkeys(lens.card_angles().values(), True) for r in rows)
+    assert all(set(r["changed"]) == set(r["angles"]) for r in rows)
     assert all(r["opened"] is None and r["completed"] is None for r in rows)
     counted = lens.count_group(rows, **ON)
     assert counted["steps"] == {"meet": 2, "open": None, "complete": None}
     assert lens.count_group(rows, flag_on=False, copy_ready=True)["steps"]["meet"] == 0
+
+
+def test_a_reading_without_an_opening_line_is_not_readable() -> None:
+    assert lens.visible_text({"active": {"sections": {"thesis": "x"}}}) is None
+    assert lens.visible_text(None) is None
+    assert lens.visible_text({"active": {"sections": {"hook": "a"}}}) == ("a", "", "", "")
+
+
+def test_side_numbers_count_only_people_who_met() -> None:
+    rows = [
+        _row("P1", angles={"work": True}, changed={"work": True}),
+        _row("P2", angles={"work": True}, changed={"work": False}),
+        _row("P3", note_days=[], angles={"work": True}, changed={"work": True}),
+    ]
+    counted = lens.count_group(rows, **ON)
+    assert counted["angle_readable"] == {"work": 2}
+    assert counted["angle_text_differs_from_default"] == {"work": 1}
+    assert counted["no_angle_changes_the_text"] == 1
