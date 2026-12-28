@@ -410,7 +410,6 @@ test("guest can add exact birth time and place only after explicit deep-data con
       daily_note_id: "note-aura",
       revision_id: auraRevisionId,
       state: "chosen",
-      background_lens: "auto",
       action_key: actionKey,
       action: auraReading.experiment.action,
       observation: auraReading.experiment.observation,

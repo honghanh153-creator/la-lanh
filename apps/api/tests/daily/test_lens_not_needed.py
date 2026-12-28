@@ -78,8 +78,11 @@ def test_keeping_an_angle_action_needs_no_angle_from_the_client() -> None:
         kept = client.put(url, json=body, headers=headers)
 
         assert kept.status_code == 200
-        # The server reads the angle from the revision, so what it holds is unchanged.
-        assert kept.json()["background_lens"] == "work"
+        # The server reads the angle from the revision, so what it holds is unchanged (seen in the
+        # person's own data file), while the answer no longer names it (AC-LC-07).
+        assert "background_lens" not in kept.json()
+        own_data = client.post("/v1/session/data-export", headers=headers).json()
+        assert [row["background_lens"] for row in own_data["daily_experiments"]] == ["work"]
         assert kept.json()["action"] == work["experiment"]["action"]
         assert client.get("/v1/daily-note/experiment").json() == kept.json()
         # A repeat, with or without the field an older app still sends, is the same kept action.
