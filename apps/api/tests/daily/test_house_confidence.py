@@ -471,7 +471,7 @@ def test_no_new_stored_data() -> None:
     ), imported
     # No persistence layer or log line knows the frame or the selection yet.
     for path in root.rglob("*.py"):
-        if path.name in {"house_confidence.py", "sky_selection.py"}:
+        if path.name in {"house_confidence.py", "sky_selection.py", "story_arcs.py"}:
             source = path.read_text()
             assert "import logging" not in source and "getLogger" not in source
             assert "print(" not in source

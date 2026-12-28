@@ -1,4 +1,5 @@
 import asyncio
+import math
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time
 from time import monotonic
@@ -6,8 +7,15 @@ from typing import TypeVar
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from app.domains.astro.engine import NatalChartEngine
-from app.domains.astro.models import CalculationConfig, ChartInput, NatalChart, TimePrecision
+from app.domains.astro.engine import NatalChartEngine, sign_for_longitude
+from app.domains.astro.models import (
+    BodyName,
+    CalculationConfig,
+    ChartInput,
+    NatalChart,
+    TimePrecision,
+    ZodiacSign,
+)
 from app.domains.birth.errors import (
     BirthChartBusy,
     BirthCorrectionExpired,
@@ -25,6 +33,8 @@ from app.domains.birth.models import (
     DATE_CHANGE_COMMIT_DEADLINE_SECONDS,
     DATE_CHANGE_LIMIT,
     DATE_CHANGE_WINDOW,
+    DATE_ONLY_SAFE_BODIES,
+    DATE_ONLY_UNKNOWN_PLACE_HALF_WIDTH_DAYS,
     ApproxWindow,
     BirthReveal,
     BirthSnapshotRecord,
@@ -33,6 +43,7 @@ from app.domains.birth.models import (
     BirthSupplementResult,
     BirthSupplementState,
     BirthTimeMode,
+    DateOnlyPlanetDomains,
 )
 from app.domains.birth.repository import BirthRepository
 from app.domains.geo.historical_offset import ResolvedBirthInstant, resolve_birth_instant
@@ -562,6 +573,24 @@ class BirthChartService:
             birth_date=self._stored_date(stored), config=config, require_adult=False
         )
 
+    async def date_only_planet_domains_for(
+        self, guest_id: UUID, config: CalculationConfig
+    ) -> DateOnlyPlanetDomains:
+        """Safe 50h planet domains and certain signs without exposing raw birth date."""
+
+        stored = await self._repository.find_current(guest_id)
+        if stored is None:
+            raise BirthProfileNotFound
+        chart = await self.calculate_date_only_chart(
+            birth_date=self._stored_date(stored), config=config, require_adult=False
+        )
+        return compute_date_only_planet_domains(
+            self._engine,
+            chart,
+            profile_id=stored.profile_id,
+            half_width_days=DATE_ONLY_UNKNOWN_PLACE_HALF_WIDTH_DAYS,
+        )
+
     async def remove_supplement(
         self, guest_id: UUID, *, remove_time: bool, remove_place: bool
     ) -> BirthSupplementState:
@@ -623,6 +652,34 @@ def _resolve_time(
 # fixes a geocentric chart input; houses and angles are removed, so it never reaches the reading.
 DATE_ONLY_TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 DATE_ONLY_REFERENCE_POINT = (21.0285, 105.8542)
+
+
+def compute_date_only_planet_domains(
+    engine: NatalChartEngine,
+    chart: NatalChart,
+    *,
+    profile_id: UUID,
+    half_width_days: float = DATE_ONLY_UNKNOWN_PLACE_HALF_WIDTH_DAYS,
+) -> DateOnlyPlanetDomains:
+    """Compute safe longitude domains and strictly certain signs for ``DATE_ONLY_SAFE_BODIES``."""
+
+    raw_domains = engine.longitude_domains(chart, half_width_days=half_width_days)
+    safe_domains: dict[BodyName, tuple[float, float]] = {}
+    certain_signs: dict[BodyName, ZodiacSign] = {}
+    for body in DATE_ONLY_SAFE_BODIES:
+        domain = raw_domains.get(body)
+        if domain is None:
+            continue
+        low, high = domain
+        safe_domains[body] = domain
+        if math.floor(low / 30.0) == math.floor(high / 30.0) and (high - low) < 30.0:
+            certain_signs[body] = sign_for_longitude(low)
+    return DateOnlyPlanetDomains(
+        profile_id=profile_id,
+        half_width_days=half_width_days,
+        domains=safe_domains,
+        certain_signs=certain_signs,
+    )
 
 
 def date_only_reduction(chart: NatalChart) -> NatalChart:

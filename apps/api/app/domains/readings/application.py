@@ -1157,7 +1157,11 @@ class ReadingApplicationService:
         candidate = available.evaluation.publishable_candidate
         if candidate is None:  # ReadingRevisionRecord already protects this invariant.
             raise ReadingApplicationError("accepted Aura evidence is unavailable")
-        mode, _ = _public_mode_and_precision(candidate.evidence.claims)
+        available_plan = await self._revision_plan(guest_id, profile_id, available)
+        mode, _ = _public_mode_and_precision(
+            candidate.evidence.claims,
+            available_plan.plan.precision if available_plan else None,
+        )
         current_transition_id = _aura_transition_id(scope_key, available.id)
         if mode is not PlanMode.FULL_SYNTHESIS or transition_id != current_transition_id:
             raise ReadingActivationConflict
@@ -1283,7 +1287,11 @@ class ReadingApplicationService:
         aura_candidate = aura_record.evaluation.publishable_candidate
         if aura_candidate is None:  # ReadingRevisionRecord already protects this invariant.
             raise ReadingApplicationError("accepted Aura evidence is unavailable")
-        aura_mode, _ = _public_mode_and_precision(aura_candidate.evidence.claims)
+        aura_plan = available_plan if available_record is not None else active_plan
+        aura_mode, _ = _public_mode_and_precision(
+            aura_candidate.evidence.claims,
+            aura_plan.plan.precision if aura_plan else None,
+        )
         if aura_mode is PlanMode.FULL_SYNTHESIS:
             transition_id = _aura_transition_id(projection.scope_key, aura_record.id)
             unlock_layers = _aura_unlock_layers(aura_candidate.evidence.claims)
@@ -1687,6 +1695,8 @@ def _public_mode_and_precision(
         return PlanMode.VIBE_FALLBACK, TimePrecision.UNKNOWN
     if not claims:
         return PlanMode.LIMITED, TimePrecision.APPROXIMATE
+    if plan_precision is TimePrecision.UNKNOWN:
+        return PlanMode.LIMITED, TimePrecision.UNKNOWN
     # An approximate-time synthesis reads only time-stable factors (#143 E1); it is never
     # labelled exact, so exact-only features stay closed for it; keeping the Daily action opens
     # to it only through `keep_action_all_profiles` (#716).

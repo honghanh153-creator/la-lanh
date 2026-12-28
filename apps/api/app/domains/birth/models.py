@@ -3,10 +3,20 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
-from app.domains.astro.models import DateOnlySunResult, NatalChart
+from app.domains.astro.models import BodyName, DateOnlySunResult, NatalChart, ZodiacSign
 from app.domains.geo.models import PlaceResult
 
 ChartResult = DateOnlySunResult | NatalChart
+# 50h window covers UTC-12..UTC+14 offsets around local noon when birthplace is unknown.
+DATE_ONLY_UNKNOWN_PLACE_HALF_WIDTH_DAYS = 25.0 / 24.0
+DATE_ONLY_SAFE_BODIES: tuple[BodyName, ...] = (
+    BodyName.SUN,
+    BodyName.MERCURY,
+    BodyName.VENUS,
+    BodyName.MARS,
+    BodyName.JUPITER,
+    BodyName.SATURN,
+)
 # A correction that has not committed this long after it started rolls back instead (Codex r59).
 # The web client keeps its quarantine until well past this, so a late commit cannot slip by.
 DATE_CHANGE_COMMIT_DEADLINE_SECONDS = 60.0
@@ -103,3 +113,17 @@ class BirthSupplementEdit:
     birth_time_local: str | None
     approx_window: ApproxWindow | None
     place: PlaceResult | None
+
+
+@dataclass(frozen=True, slots=True)
+class DateOnlyPlanetDomains:
+    """Safe 50h planet longitude domains & certain signs for date-only profiles.
+
+    Computed inside ``birth/`` in memory so raw birth dates and cipher keys never cross into
+    ``readings/``. Cusp/border planets are omitted from ``certain_signs`` rather than guessed.
+    """
+
+    profile_id: UUID
+    half_width_days: float
+    domains: dict[BodyName, tuple[float, float]]
+    certain_signs: dict[BodyName, ZodiacSign]
