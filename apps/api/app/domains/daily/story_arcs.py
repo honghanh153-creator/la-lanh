@@ -97,9 +97,7 @@ class DailyStoryArc:
     sky_selection: DailySkySelection
 
 
-def _safe_domain_half_width(
-    domains: NatalDomains, contact: DayContact
-) -> float | None:
+def _safe_domain_half_width(domains: NatalDomains, contact: DayContact) -> float | None:
     point = contact.natal_body
     if point is BodyName.SOUTH_NODE and point not in domains:
         for node in (BodyName.TRUE_NODE, BodyName.MEAN_NODE):
@@ -142,9 +140,7 @@ def _tier1_phase(
         return ArcPhase.PEAK
     if day_index == 1:
         return ArcPhase.OPENING
-    has_upcoming_pass = any(
-        local_date < item.date <= segment.end_date for item in episode.passes
-    )
+    has_upcoming_pass = any(local_date < item.date <= segment.end_date for item in episode.passes)
     if has_upcoming_pass or day_index <= total_days // 2:
         return ArcPhase.BUILDING
     return ArcPhase.INTEGRATING

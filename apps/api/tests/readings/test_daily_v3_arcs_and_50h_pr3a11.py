@@ -90,9 +90,7 @@ def test_public_mode_and_precision_never_labels_unknown_as_exact() -> None:
     assert approx_mode is PlanMode.FULL_SYNTHESIS
     assert approx_precision is TimePrecision.APPROXIMATE
 
-    exact_mode, exact_precision = _public_mode_and_precision(
-        (non_vibe_claim,), TimePrecision.EXACT
-    )
+    exact_mode, exact_precision = _public_mode_and_precision((non_vibe_claim,), TimePrecision.EXACT)
     assert exact_mode is PlanMode.FULL_SYNTHESIS
     assert exact_precision is TimePrecision.EXACT
 
