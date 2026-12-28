@@ -64,7 +64,7 @@ tôi chọn (crush, bạn, người yêu, …), với giọng tôi chọn. Bài 
     chưa có câu riêng theo contact (nội dung hiện tại chưa khai nguồn), AC02 ngữ cảnh 0,0 và giọng 0,0,
     AC03 trùng 0,9127. `tests/scripts/test_radar_us22_gate.py` giữ gate ở dạng strict xfail: khi nội
     dung R03 đạt, test này đỏ cho tới khi gỡ marker và đưa gate vào `pnpm check`.
-- **AC10:** Cà khịa cho câu mới; owner duyệt qua file Excel.
+- **AC10 (đã bỏ 26.12.2026, #1431):** trước đây đòi Cà khịa cho câu mới, owner duyệt qua file Excel. Nay không còn giọng Cà khịa; câu mới chỉ viết giọng thẳng, duyệt như câu thẳng khác. Xem [bỏ Cà khịa](US-20-22-bo-ca-khia-va-nut-giong-2026-12-26.md).
 - **AC11 (thêm 29/10/2026, phản hồi owner + báo cáo "Phương án sửa Tarot và Hợp gu", Phần B):** bài
   đọc dễ đọc, đo bằng `pnpm experience:audit` trên 50 cặp `radar-pairs-v1` × 4 ngữ cảnh:
   - màn mặc định (chưa mở gì) ≤ 400 chữ; chi tiết nằm sau **một** lớp "Xem thêm";

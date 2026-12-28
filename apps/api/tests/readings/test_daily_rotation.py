@@ -304,7 +304,10 @@ def test_top_k_rotates_by_day_and_never_serves_a_third_day_in_a_row() -> None:
     # PR 1.1: per-reader seeded order + phase; find the day this reader's cycle lands on ``a``.
     days = [START + timedelta(days=d) for d in range(3)]
     order = [
-        _pick(base.model_copy(update={"daily_variety": _variety(OWNER_A, day)}), pool).issue_key  # type: ignore[union-attr]
+        _pick(
+            base.model_copy(update={"daily_variety": _variety(OWNER_A, day)}),
+            pool,
+        ).issue_key  # type: ignore[union-attr]
         for day in days
     ]
     assert set(order) == {a, b, c}
@@ -734,7 +737,7 @@ class _FlakyTransitEngine(NatalChartEngine):
 
 # A day on which this synthetic chart's situation is driven by a transit, so the
 # natal-only fallback and the transit plan differ.
-TRANSIT_DAY = date(2026, 10, 31)
+TRANSIT_DAY = date(2026, 10, 21)
 
 
 def _transit_refs(plan: ReadingPlan) -> set[str]:

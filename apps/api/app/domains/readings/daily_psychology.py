@@ -33,6 +33,7 @@ from app.domains.readings.daily_rotation import (
     bundle_ordinal_on_day,
     calendar_slots,
     staircase_slots,
+    top_k_slot,
 )
 from app.domains.readings.daily_topics import (
     SCHEDULE_BLOCK_DAYS,
@@ -1325,17 +1326,14 @@ def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituati
             return pool[keys.index(order[(variety.day_index + phase) % len(order)])]
         history = [key or None for key in variety.topic_history]
         return pool[pick_topic(keys, history, seed=variety.seed, index=variety.day_index)]
-    keys = [situation.issue_key for situation in pool]
-    order = rotation_order(variety.seed, keys)
-    phase = _issue_phase(variety.seed, len(order))
-    pos = (variety.day_index + phase) % len(order)
-    chosen_key = order[pos]
+    phase = _issue_phase(variety.seed, min(len(pool), DAILY_TOP_K))
+    slot = top_k_slot(variety.day_index + phase, len(pool))
     recent = variety.recent_issue_keys
-    if len(order) >= 2 and len(recent) == 2 and recent[0] == recent[1] == chosen_key:
+    if len(pool) >= 2 and len(recent) == 2 and recent[0] == recent[1] == pool[slot].issue_key:
         # AC05: the guard pair. Plans since PR #39 pass (D-1, D-1) only on odd days, so an odd
         # day never repeats the even day before it; older frozen plans replay their stored pair.
-        chosen_key = order[(pos + 1) % len(order)]
-    return pool[keys.index(chosen_key)]
+        slot = (slot + 1) % len(pool)
+    return pool[slot]
 
 
 def _occurrence_index(plan: ReadingPlan, pool: list[SupportedSituation]) -> int | None:
