@@ -21,7 +21,7 @@ nghiêng rõ kèm lý do từ các lá, mỗi lá được đọc theo vị trí
 - Kiểm câu mơ hồ.
 - Dọn chữ thừa và tên tiếng Anh.
 - Khung câu theo ngữ pháp nội dung (`docs/foundation/la-lanh-content-grammar-spec.md`).
-- Cà khịa; phiên bản; tương thích với Luna (vẫn tắt).
+- ~~Cà khịa~~ (đã bỏ 26.12.2026, xem [bỏ Cà khịa](US-20-22-bo-ca-khia-va-nut-giong-2026-12-26.md)); phiên bản; tương thích với Luna (vẫn tắt).
 
 **Không bao gồm:**
 
@@ -142,8 +142,7 @@ hỏi vào bài đọc.**
 
 ### Giọng và kiểm tra
 
-- **AC19:** Cà khịa có bản cho tiêu đề, hướng nghiêng, liên từ và khung vai. Ánh xạ theo mã tổ hợp. Câu
-  hỏi nhạy cảm vẫn bị ép khỏi giọng Cà khịa. Owner duyệt câu mới qua file Excel.
+- **AC19 (đã bỏ 26.12.2026, #1431):** trước đây đòi Cà khịa có bản cho tiêu đề, hướng nghiêng, liên từ và khung vai. Nay **không còn giọng Cà khịa**: Tarot chỉ có giọng thẳng; máy chủ nhận `voice=roast` từ bản app cũ nhưng trả chữ thẳng. Tarot đã lưu giọng cũ vẫn mở được đúng chữ đã lưu. Điều kiện đạt: AC-CK-04, AC-CK-05, AC-CK-07 của [bỏ Cà khịa](US-20-22-bo-ca-khia-va-nut-giong-2026-12-26.md).
 - **AC20:** `pnpm tarot:audit` chạy toàn bộ ngân hàng câu hỏi × mọi map × 4 giọng. Báo cáo gồm phân bố
   hướng nghiêng, tỷ lệ trùng tiêu đề và số câu chung chung còn sót (phải bằng 0). `pnpm check` đạt.
 

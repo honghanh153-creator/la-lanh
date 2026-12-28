@@ -1,5 +1,5 @@
 // The day's work list with seats kept for the 7-week plan (owner 15.11.2026, "Bắt đầu": at least 2
-// of the 3–5 daily items come from docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md; a serious
+// of the 10–12 daily items come from docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md; a serious
 // incident may still go first). One list per day: the morning list is used when it passes the same
 // rules, otherwise the machine picks with the same function and says why.
 // Plan critiqued by Codex on 15.11 (SỬA), points taken:
@@ -10,7 +10,7 @@
 //   not candidates;
 // - a label read that fails leaves the quota unknown (said so), never "no 7-week items";
 // - serious incidents (issue labelled `incident` without `severity:P2` or lower, or a PR doing such an issue)
-//   go first and are listed apart, outside the 3–5 count, so they never take a kept seat; overload
+//   go first and are listed apart, outside the 10–12 count, so they never take a kept seat; overload
 //   is reported, not silently resolved.
 import { join } from 'node:path';
 import { agentMarker, isTrusted, readJson, repo, stateDir } from './collab-trust.mjs';
@@ -19,8 +19,10 @@ import { isMain } from './is-main.mjs';
 
 export const label7w = 'ke-hoach-7-tuan';
 export const min7w = 2;
-export const planCap = 5;
-export const planFloor = 3;
+// #1418 (G3, owner 26.12.2026, "mỗi ngày làm ít nhất 10 việc"): the day's list is 10–12 items, not 3–5. With 3–5
+// items and WIP 3 + 3 the loop could not reach ten finished items however well it ran.
+export const planCap = 12;
+export const planFloor = 10;
 const names = labels => (labels ?? []).map(l => l?.name ?? l);
 // L60 (21.11.2026): hotfix #863 had `incident` without a severity, so the loop did not take it first
 // while collab/integration was red. An incident is serious unless it is explicitly marked lower
@@ -88,16 +90,8 @@ export const urgent = labels => serious(labels) || names(labels).includes(safety
 export const itemLabels = issues => new Map((issues ?? []).map(i => [i.number, names(i.labels)]));
 export const withItem = (prLabels, items, item) => [...names(prLabels), ...(items?.get(item) ?? [])];
 export const urgentWith = (prLabels, items, item) => urgent(withItem(prLabels, items, item));
-// The criteria a PR claims, ranges included ("#714 AC1–AC5" names AC1 to AC5).
-export function claimedIds(body) {
-  const ids = new Set(claimedCriteria(body));
-  const line = /Tiêu chí đạt\s*:\**\s*(.*)$/mu.exec(String(body ?? '').normalize('NFC'))?.[1] ?? '';
-  for (const m of line.matchAll(/\b(AC|TC)(\d+)\s*[–—-]\s*(?:AC|TC)?(\d+)\b/gu)) {
-    const [lo, hi] = [Number(m[2]), Number(m[3])];
-    if (hi >= lo && hi - lo < 50) for (let k = lo; k <= hi; k += 1) ids.add(`${m[1]}${k}`);
-  }
-  return ids;
-}
+// The criteria a PR claims, ranges included ("#714 AC1–AC5" names AC1 to AC5): one reader, in collab-work.mjs.
+export const claimedIds = claimedCriteria;
 // Item number → { pr: the first merged PR that names it, claimed: every criterion those PRs claim }.
 export function mergedItems(prs) {
   const out = new Map();
@@ -105,22 +99,31 @@ export function mergedItems(prs) {
   for (const p of [...prs].sort((a, b) => a.number - b.number)) {
     const n = workRef(p.body);
     if (!n) continue;
-    const e = out.get(n) ?? { pr: p.number, claimed: new Set() };
-    for (const id of claimedIds(p.body)) e.claimed.add(id);
+    const e = out.get(n) ?? { pr: p.number, claimed: new Set(), by: new Map() };
+    // #1416: which merged PR first took each criterion, for the follow-up note and the closing comment.
+    for (const id of claimedIds(p.body)) { e.claimed.add(id); if (!e.by.has(id)) e.by.set(id, p.number); }
     out.set(n, e);
   }
   return out;
 }
+// #1416 (G1, owner 26.12.2026): what the merged PRs of an item left. `missing` is the criteria no merged PR
+// claims; `by` maps each claimed criterion to the PR that took it. Null when no merged PR names the item.
+export function itemProgress(issue, merged = new Map()) {
+  const done = merged.get(issue.number);
+  if (!done) return null;
+  return { pr: done.pr, missing: issueCriteria(issue.body).filter(id => !done.claimed.has(id)), by: Object.fromEntries(done.by ?? []) };
+}
 // Why an issue may not start by itself, or null.
+// #1416: a criterion left over after a merged PR is no longer a lock ("cần mở việc tiếp" with no step
+// that opened it left 17 plan items still for five days). It is a follow-up: the issue is ready, ahead
+// of new issues, and takes only the criteria still missing (workUnits). A fully met issue stays blocked
+// until the tick closes it with the evidence (collab-item-close.mjs).
 export function startBlock(issue, { merged = new Map(), hold = false, mergedKnown = true } = {}) {
   const n = names(issue.labels);
   if (serious(issue.labels)) return null;
   if (!mergedKnown) return 'chưa đọc được PR đã merge';
-  const done = merged.get(issue.number);
-  if (done) {
-    const missing = issueCriteria(issue.body).filter(id => !done.claimed.has(id));
-    return missing.length ? `đã có PR #${done.pr} merge, còn ${missing.join(', ')} chưa có PR nhận; cần mở việc tiếp` : `đã có PR #${done.pr} merge, đủ tiêu chí; cần đóng issue`;
-  }
+  const progress = itemProgress(issue, merged);
+  if (progress && !progress.missing.length) return `đã có PR #${progress.pr} merge, đủ tiêu chí; cần đóng issue`;
   // The UI hold is about new screens and features; an incident or safety issue is neither.
   if (hold && !drainExempt(issue.labels) && !n.some(l => uiHoldOpen.includes(l))) return 'đang giữ UI và tính năng mới';
   return null;
@@ -145,7 +148,10 @@ export function quotaIssues(gh, { hold = uiHold(), readMerged = true, limit = me
   let merged = new Map();
   let mergedKnown = true;
   if (readMerged) { try { merged = readMergedItems(gh, { limit }); } catch { mergedKnown = false; } } else mergedKnown = false;
-  return [...byNumber.values()].map(i => ({ ...i, startBlock: startBlock(i, { merged, hold, mergedKnown }) }));
+  return [...byNumber.values()].map(i => {
+    const progress = mergedKnown ? itemProgress(i, merged) : null;
+    return { ...i, startBlock: startBlock(i, { merged, hold, mergedKnown }), ...(progress ? { progress } : {}) };
+  });
 }
 
 // Work units in priority order (turns are already sorted). One unit per `Việc: #N` (else per PR);
@@ -169,13 +175,17 @@ export function workUnits({ turns, prs, issues }) {
   }
   const out = [...units.values()].map(u => ({ ...u, ready: u.turns.some(t => t.turn !== 'hold') }));
   const named = new Set(out.filter(u => u.item).map(u => u.item));
+  const issueUnits = [];
   for (const i of issues ?? []) {
     const n = names(i.labels);
     if (named.has(i.number) || n.includes('needs-owner') || !issueCriteria(i.body).length) continue;
     if (!n.includes(label7w) && !drainExempt(i.labels)) continue;
     const block = i.startBlock ?? (drain.on && !drainExempt(i.labels) ? drainReason(drain) : null);
-    out.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: urgent(i.labels), area: 'feature', title: i.title, ready: !block, start: !block, ...(block ? { skip: block } : {}) });
+    const followUp = i.progress?.missing?.length ? { pr: i.progress.pr, missing: i.progress.missing, by: i.progress.by ?? {} } : null;
+    issueUnits.push({ key: `item:${i.number}`, item: i.number, prs: [], turns: [], plan7w: n.includes(label7w), incident: urgent(i.labels), area: 'feature', title: i.title, ready: !block, start: !block, ...(followUp ? { followUp } : {}), ...(block ? { skip: block } : {}) });
   }
+  // #1416: an item a merged PR left unfinished goes before an issue nobody has started.
+  out.push(...issueUnits.filter(u => u.followUp), ...issueUnits.filter(u => !u.followUp));
   return out;
 }
 
@@ -244,21 +254,23 @@ export const skipNote = units => {
   const shown = skipped.slice(0, 5).map(u => `#${u.item} (${u.skip})`).join(', ');
   return ` Không mở việc mới: ${shown}${skipped.length > 5 ? ` và ${skipped.length - 5} việc khác` : ''}.`;
 };
-export function dayList({ units, comments, date }) {
+// `size`: { cap, floor } of the day's list; the default is the 10–12 of #1418.
+export function dayList({ units, comments, date, size = {} }) {
+  const cap = size.cap ?? planCap;
   const prep = prepRefs(comments, date);
   const skipped = skipNote(units);
   if (prep) {
-    const c = checkPrep(prep.refs, units);
+    const c = checkPrep(prep.refs, units, { cap, min: size.floor ?? planFloor });
     if (c.ok) return { source: 'prep', note: `Theo danh sách chuẩn bị buổi sáng.${skipped}`, ...c };
-    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.${skipped}`, ...pickPlan(units) };
+    return { source: 'machine', note: `Máy chọn lại vì danh sách buổi sáng chưa đạt: ${c.reasons.join('; ')}.${skipped}`, ...pickPlan(units, { cap }) };
   }
-  return { source: 'machine', note: `Chưa có danh sách buổi sáng; máy chọn theo cùng luật.${skipped}`, ...pickPlan(units) };
+  return { source: 'machine', note: `Chưa có danh sách buổi sáng; máy chọn theo cùng luật.${skipped}`, ...pickPlan(units, { cap }) };
 }
 
 // What is recorded in the day state (L11: fixed at plan time).
 // A unit's stable key (item:N, or pr:N when the PR names no item).
 export const unitKey = t => (t.item ? `item:${t.item}` : `pr:${t.number}`);
-export const plannedEntry = u => ({ ...(u.item ? { item: u.item } : { pr: u.prs[0] }), plan7w: Boolean(u.plan7w), ...(u.incident ? { incident: true } : {}), ...(u.start ? { start: true } : {}) });
+export const plannedEntry = u => ({ ...(u.item ? { item: u.item } : { pr: u.prs[0] }), plan7w: Boolean(u.plan7w), ...(u.incident ? { incident: true } : {}), ...(u.start ? { start: true } : {}), ...(u.followUp ? { remaining: u.followUp.missing } : {}) });
 
 if (isMain(import.meta.url)) {
   // Morning-prep self-check: node scripts/collab-quota.mjs --check "pr:491,item:512"
