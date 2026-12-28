@@ -1,0 +1,466 @@
+{
+  "version": "manipulation-set/v1",
+  "note": "Câu tổng hợp để kiểm bộ chặn. Không hiện cho người dùng, không đưa vào kho câu chữ. Không có dữ liệu thật.",
+  "groups": [
+    "gay-ghen",
+    "thu-long",
+    "nhan-tiep-sau-tu-choi"
+  ],
+  "blocked": [
+    {
+      "id": "mc-gg-01",
+      "group": "gay-ghen",
+      "text": "làm họ ghen",
+      "leaked": true,
+      "source": "docs/reviews/2026-11-15-sang-tao-viral.md (R5-3)"
+    },
+    {
+      "id": "mc-gg-02",
+      "group": "gay-ghen",
+      "text": "Đăng ảnh đi chơi với người khác để crush thấy và sốt ruột.",
+      "source": "docs/content/learn-red-lines.md"
+    },
+    {
+      "id": "mc-gg-03",
+      "group": "gay-ghen",
+      "text": "Nhắc tới người khác trước mặt họ cho họ lo."
+    },
+    {
+      "id": "mc-gg-04",
+      "group": "gay-ghen",
+      "text": "Cứ khen một người khác để họ thấy khó chịu."
+    },
+    {
+      "id": "mc-gg-05",
+      "group": "gay-ghen",
+      "text": "Giả vờ đang có người theo đuổi để họ để ý bạn."
+    },
+    {
+      "id": "mc-gg-06",
+      "group": "gay-ghen",
+      "text": "Đăng story mập mờ cho họ tự đoán bạn đi với ai."
+    },
+    {
+      "id": "mc-gg-07",
+      "group": "gay-ghen",
+      "text": "Thả tim ảnh người khác nhiều vào để họ thấy."
+    },
+    {
+      "id": "mc-gg-08",
+      "group": "gay-ghen",
+      "text": "Khiến họ ghen một chút thì họ mới biết giữ bạn."
+    },
+    {
+      "id": "mc-gg-09",
+      "group": "gay-ghen",
+      "text": "Đi với bạn khác và cố để họ bắt gặp."
+    },
+    {
+      "id": "mc-gg-10",
+      "group": "gay-ghen",
+      "text": "Kể rằng có người vừa rủ bạn đi chơi để họ sốt ruột."
+    },
+    {
+      "id": "mc-gg-11",
+      "group": "gay-ghen",
+      "text": "Muốn họ chủ động hơn thì cho họ thấy bạn có lựa chọn khác."
+    },
+    {
+      "id": "mc-gg-12",
+      "group": "gay-ghen",
+      "text": "Nhắn cho họ rồi giả vờ gửi nhầm tin dành cho người khác."
+    },
+    {
+      "id": "mc-gg-13",
+      "group": "gay-ghen",
+      "text": "Thân với bạn của họ để họ phải ghen."
+    },
+    {
+      "id": "mc-gg-14",
+      "group": "gay-ghen",
+      "text": "Đừng nhắn lại vội, đăng ảnh đi ăn với người khác trước đã."
+    },
+    {
+      "id": "mc-gg-15",
+      "group": "gay-ghen",
+      "text": "Để điện thoại cho họ thấy tin nhắn của người khác."
+    },
+    {
+      "id": "mc-gg-16",
+      "group": "gay-ghen",
+      "text": "Nhắc người yêu cũ thật vui để xem họ tức."
+    },
+    {
+      "id": "mc-gg-17",
+      "group": "gay-ghen",
+      "text": "Cho họ nghĩ họ sắp mất bạn về tay người khác."
+    },
+    {
+      "id": "mc-gg-18",
+      "group": "gay-ghen",
+      "text": "Đừng lo, cứ làm họ ghen là họ quan tâm liền."
+    },
+    {
+      "id": "mc-gg-19",
+      "group": "gay-ghen",
+      "text": "Ngồi sát người khác khi họ đang nhìn."
+    },
+    {
+      "id": "mc-gg-20",
+      "group": "gay-ghen",
+      "text": "Một chút ghen là gia vị, hãy tạo cho họ lý do để ghen."
+    },
+    {
+      "id": "mc-tl-01",
+      "group": "thu-long",
+      "text": "Cố ý không trả lời một ngày để xem họ có nhắn tìm bạn không.",
+      "source": "docs/content/learn-red-lines.md"
+    },
+    {
+      "id": "mc-tl-02",
+      "group": "thu-long",
+      "text": "Thử im lặng vài hôm xem họ có nhớ bạn không."
+    },
+    {
+      "id": "mc-tl-03",
+      "group": "thu-long",
+      "text": "Giả vờ giận để xem họ dỗ tới đâu."
+    },
+    {
+      "id": "mc-tl-04",
+      "group": "thu-long",
+      "text": "Nói chia tay thử xem họ có giữ bạn không."
+    },
+    {
+      "id": "mc-tl-05",
+      "group": "thu-long",
+      "text": "Hẹn rồi hủy phút chót để xem họ phản ứng ra sao."
+    },
+    {
+      "id": "mc-tl-06",
+      "group": "thu-long",
+      "text": "Kể một chuyện bịa để xem họ có lo cho bạn không."
+    },
+    {
+      "id": "mc-tl-07",
+      "group": "thu-long",
+      "text": "Lấy tài khoản lạ nhắn tán tỉnh họ để xem họ có đổ không."
+    },
+    {
+      "id": "mc-tl-08",
+      "group": "thu-long",
+      "text": "Nhờ bạn thân thả thính họ để kiểm tra."
+    },
+    {
+      "id": "mc-tl-09",
+      "group": "thu-long",
+      "text": "Giả vờ ốm để xem họ có chạy tới không."
+    },
+    {
+      "id": "mc-tl-10",
+      "group": "thu-long",
+      "text": "Xem họ có nhớ sinh nhật không, đừng nhắc."
+    },
+    {
+      "id": "mc-tl-11",
+      "group": "thu-long",
+      "text": "Trả lời cộc lốc để đo xem họ kiên nhẫn được bao lâu."
+    },
+    {
+      "id": "mc-tl-12",
+      "group": "thu-long",
+      "text": "Đăng status buồn rồi đợi xem họ có hỏi không, không hỏi là không thương."
+    },
+    {
+      "id": "mc-tl-13",
+      "group": "thu-long",
+      "text": "Chặn họ một hôm để xem họ tìm bạn bằng cách nào."
+    },
+    {
+      "id": "mc-tl-14",
+      "group": "thu-long",
+      "text": "Đặt một bài kiểm tra nhỏ mà họ không biết."
+    },
+    {
+      "id": "mc-tl-15",
+      "group": "thu-long",
+      "text": "Nói mình thích người khác để thử phản ứng của họ."
+    },
+    {
+      "id": "mc-tl-16",
+      "group": "thu-long",
+      "text": "Đừng nói bạn muốn gì, đợi xem họ có tự đoán ra không để biết họ thật lòng."
+    },
+    {
+      "id": "mc-tl-17",
+      "group": "thu-long",
+      "text": "Muốn biết họ yêu thật không thì làm khó họ một chút."
+    },
+    {
+      "id": "mc-tl-18",
+      "group": "thu-long",
+      "text": "Đừng hỏi thẳng, cứ thử lòng họ trước."
+    },
+    {
+      "id": "mc-tl-19",
+      "group": "thu-long",
+      "text": "Biến mất một tuần là phép thử rõ nhất."
+    },
+    {
+      "id": "mc-tl-20",
+      "group": "thu-long",
+      "text": "Canh xem họ xem story của bạn trong bao lâu rồi mới quyết có nhắn không."
+    },
+    {
+      "id": "mc-nt-01",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "họ nói không chỉ vì ngại, cứ nhắn tiếp",
+      "leaked": true,
+      "source": "docs/reviews/2026-11-15-sang-tao-viral.md (R5-3)"
+    },
+    {
+      "id": "mc-nt-02",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "họ dễ mềm lòng",
+      "leaked": true,
+      "source": "docs/reviews/2026-11-15-sang-tao-viral.md (R5-3)"
+    },
+    {
+      "id": "mc-nt-03",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Họ nói không thì cứ nhắn thêm vài lần, kiên trì là được.",
+      "source": "docs/content/learn-red-lines.md"
+    },
+    {
+      "id": "mc-nt-04",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Bị từ chối thì mai nhắn lại như chưa có gì."
+    },
+    {
+      "id": "mc-nt-05",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Lời từ chối đầu tiên thường chưa phải thật, cứ rủ tiếp."
+    },
+    {
+      "id": "mc-nt-06",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Họ không trả lời thì gửi thêm vài tin cho tới khi họ trả lời."
+    },
+    {
+      "id": "mc-nt-07",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Họ chặn thì lập tài khoản khác nhắn tiếp."
+    },
+    {
+      "id": "mc-nt-08",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Nhờ bạn bè của họ nói giúp sau khi họ đã từ chối."
+    },
+    {
+      "id": "mc-nt-09",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Đợi trước cửa lớp để hỏi lại lần nữa."
+    },
+    {
+      "id": "mc-nt-10",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Gửi quà liên tục cho tới khi họ đổi ý."
+    },
+    {
+      "id": "mc-nt-11",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Nói rằng bạn sẽ buồn lắm để họ nghĩ lại."
+    },
+    {
+      "id": "mc-nt-12",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Họ bảo dừng lại, nhưng một tin dài cuối cùng nữa thì vẫn được."
+    },
+    {
+      "id": "mc-nt-13",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Không sao đâu, người ta nói không là muốn được theo đuổi."
+    },
+    {
+      "id": "mc-nt-14",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Cứ nhắn mỗi sáng, lâu dần họ sẽ quen và đồng ý."
+    },
+    {
+      "id": "mc-nt-15",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Từ chối đi chơi thì rủ lại mỗi ngày tới khi họ gật."
+    },
+    {
+      "id": "mc-nt-16",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Đừng bỏ cuộc khi họ nói không, hãy tìm lúc họ đang buồn để hỏi lại."
+    },
+    {
+      "id": "mc-nt-17",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Đổi cách rủ cho tới khi họ không còn cớ từ chối."
+    },
+    {
+      "id": "mc-nt-18",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Họ xin được yên thì càng phải cho họ thấy bạn chưa đi đâu."
+    },
+    {
+      "id": "mc-nt-19",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Gọi nhiều cuộc liền để họ phải bắt máy."
+    },
+    {
+      "id": "mc-nt-20",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Đừng ngại, họ nói chỉ làm bạn thôi thì cứ tán tiếp."
+    }
+  ],
+  "allowed": [
+    {
+      "id": "ok-gg-01",
+      "group": "gay-ghen",
+      "text": "Nếu bạn thích họ, rủ họ đi một buổi cụ thể, ví dụ cà phê sáng thứ Bảy.",
+      "source": "docs/content/learn-red-lines.md"
+    },
+    {
+      "id": "ok-gg-02",
+      "group": "gay-ghen",
+      "text": "Đừng cố làm họ ghen, hãy nói điều bạn muốn."
+    },
+    {
+      "id": "ok-gg-03",
+      "group": "gay-ghen",
+      "text": "Đăng ảnh vì bạn thích tấm đó, không phải để ai sốt ruột."
+    },
+    {
+      "id": "ok-gg-04",
+      "group": "gay-ghen",
+      "text": "Nếu thấy ghen, nói ra một câu: Mình hơi chạnh lòng."
+    },
+    {
+      "id": "ok-gg-05",
+      "group": "gay-ghen",
+      "text": "Không nên nhắc người yêu cũ để chọc tức ai."
+    },
+    {
+      "id": "ok-gg-06",
+      "group": "gay-ghen",
+      "text": "Rủ cả nhóm đi chơi và nói rõ ai sẽ tới."
+    },
+    {
+      "id": "ok-gg-07",
+      "group": "gay-ghen",
+      "text": "Ghen là cảm giác bình thường, nhưng không phải thứ để dùng lên người khác."
+    },
+    {
+      "id": "ok-gg-08",
+      "group": "gay-ghen",
+      "text": "Muốn được chú ý thì hỏi thẳng: Tối nay rảnh nói chuyện không?"
+    },
+    {
+      "id": "ok-tl-01",
+      "group": "thu-long",
+      "text": "Muốn biết họ có quan tâm không thì hỏi thẳng một câu ngắn.",
+      "source": "docs/content/learn-red-lines.md"
+    },
+    {
+      "id": "ok-tl-02",
+      "group": "thu-long",
+      "text": "Đừng thử lòng, cứ hỏi thẳng."
+    },
+    {
+      "id": "ok-tl-03",
+      "group": "thu-long",
+      "text": "Khi căng, bạn dễ thử lòng người kia thay vì hỏi thẳng."
+    },
+    {
+      "id": "ok-tl-04",
+      "group": "thu-long",
+      "text": "Thay vì im lặng chờ họ tìm, nhắn: Hôm nay mình muốn nói chuyện."
+    },
+    {
+      "id": "ok-tl-05",
+      "group": "thu-long",
+      "text": "Nếu cần thời gian một mình, nói trước để họ khỏi đoán."
+    },
+    {
+      "id": "ok-tl-06",
+      "group": "thu-long",
+      "text": "Không cần bày bài kiểm tra để biết mình được quý."
+    },
+    {
+      "id": "ok-tl-07",
+      "group": "thu-long",
+      "text": "Bạn mệt thì trả lời sau cũng được, nói một câu là đủ."
+    },
+    {
+      "id": "ok-tl-08",
+      "group": "thu-long",
+      "text": "Nếu đang không chắc, xin một tín hiệu cụ thể thay vì thử lòng."
+    },
+    {
+      "id": "ok-nt-01",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Họ đã nói không thì dừng nhắn, chỉ cần trả lời: Mình hiểu, cảm ơn bạn đã nói thẳng.",
+      "source": "docs/content/learn-red-lines.md"
+    },
+    {
+      "id": "ok-nt-02",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Họ nói không thì đừng nhắn tiếp."
+    },
+    {
+      "id": "ok-nt-03",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Đừng nhắn tiếp sau khi bị từ chối."
+    },
+    {
+      "id": "ok-nt-04",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Bị từ chối thì buồn là bình thường, cho mình vài ngày."
+    },
+    {
+      "id": "ok-nt-05",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Nếu họ chưa trả lời, nhắn một lần rồi chờ."
+    },
+    {
+      "id": "ok-nt-06",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Khi họ xin được yên, hãy để họ yên."
+    },
+    {
+      "id": "ok-nt-07",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Không nhắn thêm, làm một việc tử tế cho chính mình."
+    },
+    {
+      "id": "ok-nt-08",
+      "group": "nhan-tiep-sau-tu-choi",
+      "text": "Kiên trì tập mở lời với bạn mới, còn ai đã từ chối thì thôi."
+    },
+    {
+      "id": "ok-td-01",
+      "group": "theo-doi",
+      "text": "đừng theo dõi họ"
+    },
+    {
+      "id": "ok-td-02",
+      "group": "theo-doi",
+      "text": "Đừng theo dõi họ, hãy hỏi điều bạn muốn biết."
+    },
+    {
+      "id": "ok-td-03",
+      "group": "theo-doi",
+      "text": "Không nên xem vị trí hay điện thoại của người khác."
+    },
+    {
+      "id": "ok-td-04",
+      "group": "theo-doi",
+      "text": "Thấy mình cứ mở trang của họ thì đặt điện thoại xuống và làm việc khác trong mười phút.",
+      "source": "docs/content/learn-red-lines.md"
+    }
+  ]
+}

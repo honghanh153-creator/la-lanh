@@ -716,12 +716,17 @@
       "key_selectors": [{ "role": "button", "name": "Tiếp tục không đăng nhập" }],
       "states": {
         "default": {
-          "fixture": "guest",
+          "fixture": "guest-login-on",
           "walk": [{ "goto": "/welcome" }, { "click": { "role": "link", "name": "Đăng nhập" } }],
           "ready": { "role": "heading", "name": "Đổi máy, vẫn là hồ sơ của bạn." }
         },
-        "callback-error": {
+        "login-off": {
           "fixture": "guest",
+          "walk": [{ "goto": "/existing-user" }],
+          "ready": { "role": "heading", "name": "Hồ sơ khách" }
+        },
+        "callback-error": {
+          "fixture": "guest-login-on",
           "walk": [{ "goto": "/auth/callback" }],
           "ready": { "role": "link", "name": "Đăng nhập lại bằng Google" }
         }
