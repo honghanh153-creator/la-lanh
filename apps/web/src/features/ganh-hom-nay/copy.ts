@@ -151,18 +151,51 @@ export const BACKPACK_COPY = {
   "web.backpack.item.unnamed.label": "Không gọi tên được",
   "web.backpack.item.unnamed.short": "điều chưa gọi tên được",
   "web.backpack.item.unnamed.light": "Hít vào, thở ra chậm ba lần.",
+
+  // Screens (US-29 flow). Plain, short. "support" is the fixed line on every step (AC-B21): crisis
+  // group, owner approves, blocks release not merge. The body keeps the owner-approved 14.11 wording
+  // of the existing notice, without its mention of Tarot.
+  "web.backpack.ui.card.title": "Hôm nay bạn đang gánh gì?",
+  "web.backpack.ui.card.open": "Mở ba lô",
+  "web.backpack.ui.card.later": "Để sau",
+  "web.backpack.ui.page.title": "Ba lô hôm nay",
+  "web.backpack.ui.items.title": "Chọn điều đang nặng, tối đa 3",
+  "web.backpack.ui.items.more": "Thêm món",
+  "web.backpack.ui.items.limit": "Chọn tối đa 3 món. Bỏ một món để chọn món khác.",
+  "web.backpack.ui.next": "Tiếp",
+  "web.backpack.ui.back": "Quay lại",
+  "web.backpack.ui.weight.title": "Nặng cỡ nào?",
+  "web.backpack.ui.want.title": "Lúc này bạn muốn gì?",
+  "web.backpack.ui.reply.title": "Lá đáp",
+  "web.backpack.ui.reply.sit": "Ngồi cùng Lá",
+  "web.backpack.ui.reply.change": "Đổi việc khác",
+  "web.backpack.ui.reply.not_mine": "Không đúng chuyện của mình",
+  "web.backpack.ui.reply.later": "Để sau",
+  "web.backpack.ui.copy": "Chép",
+  "web.backpack.ui.copied": "Đã chép",
+  "web.backpack.ui.copy_failed": "Chưa chép được. Bạn bấm giữ vào câu để chép.",
+  "web.backpack.ui.sentence_label": "Câu bạn có thể dùng",
+  "web.backpack.ui.support.line": "Nếu bạn đang nghĩ tới việc làm hại mình:",
+  "web.backpack.ui.support.link": "xem thông tin hỗ trợ",
+  "web.backpack.ui.support.body":
+    "Nếu bạn có thể làm hại bản thân lúc này, hãy tìm một người bạn tin cậy ở cạnh và nhờ hỗ trợ khẩn cấp.",
+  "web.backpack.ui.error": "Chưa mở được ba lô. Bạn thử lại nhé.",
+  "web.backpack.ui.retry": "Thử lại",
 } as const;
 
 export type CopyId = keyof typeof BACKPACK_COPY;
 
 /**
- * Registry category of the sentences that are not plain `reading`. `safety` and `privacy` are owner
- * only: the owner approves, and that blocks release, not merge (R2 kind 3). The "Lá không giữ lại"
+ * Registry category of the sentences that are not plain `reading`. `safety`, `crisis` and `privacy` are
+ * owner only: the owner approves, and that blocks release, not merge (R2 kind 3). The "Lá không giữ lại"
  * line is a promise about what is kept, so it is `privacy`: the automated copy review may not approve it.
  */
-export const CATEGORY_OVERRIDE: Partial<Record<CopyId, "safety" | "privacy">> = {
+export const CATEGORY_OVERRIDE: Partial<Record<CopyId, "safety" | "crisis" | "privacy">> = {
   "web.backpack.exit.parents": "safety",
   "web.backpack.reply.truth": "privacy",
+  "web.backpack.ui.support.line": "crisis",
+  "web.backpack.ui.support.link": "crisis",
+  "web.backpack.ui.support.body": "crisis",
 };
 
 export const copy = (id: CopyId): string => BACKPACK_COPY[id];
