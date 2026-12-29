@@ -171,6 +171,120 @@ describe("pin UI (flags mocked on; the real ones stay false)", () => {
     expect(result.current.pins).toEqual([]);
   });
 
+  // Codex P1 round 2 on #1543: a first read that is still on its way must not undo a reset of the
+  // page (AC-B27) or a pin that was saved after it began. Each case holds the first read open.
+  describe("a first read held open (AC-B27, AC-P07)", () => {
+    let release!: () => void;
+    let held: Promise<void>;
+    let firstSnapshot: string[];
+    let calls: number;
+    const holdFirstLoad = async (snapshot: string[]) => {
+      const { setPinBackend } = await import("./pin");
+      held = new Promise<void>((resolve) => { release = resolve; });
+      firstSnapshot = snapshot;
+      calls = 0;
+      setPinBackend({
+        ...backend,
+        load: async () => {
+          calls += 1;
+          if (calls > 1) return [...stored];
+          await held;
+          return [...firstSnapshot];
+        },
+      });
+    };
+    afterEach(() => {
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    });
+
+    const leave: Record<string, () => void> = {
+      "the tab is hidden": () => {
+        Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      },
+      "the page is left (pagehide)": () => { window.dispatchEvent(new Event("pagehide")); },
+      "Che nhanh fires": () => { window.dispatchEvent(new Event(QUICK_HIDE_EVENT)); },
+    };
+    it.each(Object.keys(leave))("does not pick the pinned item again when %s before the read ends", async (when) => {
+      stored = ["exam"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { BackpackPage } = await import("./BackpackPage");
+      render(<MemoryRouter><BackpackPage /></MemoryRouter>);
+      act(() => leave[when]());
+      await act(async () => {
+        release();
+        await held;
+      });
+      await screen.findByRole("button", { name: "Thi", pressed: false });
+      expect(screen.queryByRole("button", { name: "Thi", pressed: true })).toBeNull();
+    });
+
+    it("still picks the pinned item for a page that was not left (AC-P07)", async () => {
+      stored = ["exam"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { BackpackPage } = await import("./BackpackPage");
+      render(<MemoryRouter><BackpackPage /></MemoryRouter>);
+      await act(async () => {
+        release();
+        await held;
+      });
+      await screen.findByRole("button", { name: "Thi", pressed: true });
+    });
+
+    it("a late empty read does not hide a pin that was saved after it began", async () => {
+      stored = [];
+      await setup();
+      await holdFirstLoad([]);
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      await act(async () => {
+        await result.current.pin("exam");
+      });
+      expect(result.current.pins).toEqual(["exam"]);
+      await act(async () => {
+        release();
+        await held;
+      });
+      expect(result.current.pins).toEqual(["exam"]);
+    });
+
+    it("a late read that still lists a pin does not bring back one that was removed after it began", async () => {
+      stored = ["exam"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      await act(async () => {
+        await result.current.unpin("exam");
+      });
+      expect(result.current.pins).toEqual([]);
+      await act(async () => {
+        release();
+        await held;
+      });
+      expect(result.current.pins).toEqual([]);
+    });
+
+    it("fence drops the read that began before it and reads again", async () => {
+      stored = ["job_search"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      act(() => {
+        result.current.fence();
+      });
+      await waitFor(() => expect(result.current.pins).toEqual(["job_search"]));
+      await act(async () => {
+        release();
+        await held;
+      });
+      expect(result.current.pins).toEqual(["job_search"]);
+    });
+  });
+
   it("home shows only the count, never a name (AC-P04)", async () => {
     stored = ["exam", "job_search"];
     const { BackpackEntryCard } = await setup();

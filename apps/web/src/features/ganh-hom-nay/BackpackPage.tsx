@@ -53,6 +53,10 @@ export function BackpackPage() {
     setListenerOpen(false);
     setOfferPicked(null);
     setCopied(null);
+    // The pick was just dropped (AC-B27). Pinned items are pre-selected only when the page opens, so
+    // from here on never again, and a read that began before this reset is dropped and redone.
+    preselected.current = true;
+    pins.fence();
   };
   useBackpackLifetime(reset);
 
