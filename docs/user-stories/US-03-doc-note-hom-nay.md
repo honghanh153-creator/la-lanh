@@ -413,7 +413,7 @@ Cream paper chỉ dành cho interpretation; glass dành cho context/disclosure/f
 
 - `Trúng`/`Chưa trúng` lần đầu mở just-in-time disclosure cho purpose/version `reading-resonance-v1`: thu gì, dùng để cải thiện cách diễn đạt/personalization, không phải vote về astrology, retention ≤30 ngày, không tracking, quyền reset/tắt/xóa.
 - Chỉ explicit confirm mới ghi. Cancel/decline vẫn dùng trọn Note, không tạo feedback row và không dark pattern. Consent ledger phía server là authority; không dùng local consent flag làm proof.
-- Payload allowlist chỉ gồm feedback enum `hit|miss`, current lens, note/revision identity và protocol metadata cần thiết. Không free text, raw DOB/chart, note prose, inferred trait hay analytics identifier.
+- Payload allowlist chỉ gồm feedback enum `hit|miss`, note/revision identity và protocol metadata cần thiết (góc đang đọc không gửi và không lưu, US-30 AC-LC-07, #1275). Không free text, raw DOB/chart, note prose, inferred trait hay analytics identifier.
 - Write phải owner-bind, CSRF/trusted-Origin protected, enum/extra-field validated và idempotent theo note/revision. Record được mã hóa at rest và có `expires_at` không muộn hơn 30 ngày sau tạo.
 - `Reset feedback`: xóa toàn bộ resonance rows của owner nhưng giữ `reading-resonance-v1` consent để lần tap sau không cần xin lại nếu version còn current.
 - `Tắt phản hồi`: xóa resonance rows và revoke `reading-resonance-v1`; lần `hit/miss` sau phải xin consent mới. Whole-guest delete cascade feedback, consent và mọi owner-scoped data; client chỉ báo thành công sau server success rồi clear in-memory/device caches.

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { useQuickHideClearer } from "../../shared/privacy/quickHide";
+import { SESSION_CHANGE_NOTICE_KEY } from "../../shared/session/sessionIdentity";
 import { PERSONAL_DATA_CLEARED_EVENT } from "../../shared/storage/clearPersonalData";
 
 /**
@@ -12,6 +13,9 @@ import { PERSONAL_DATA_CLEARED_EVENT } from "../../shared/storage/clearPersonalD
  * Unmounting is not enough for "leaves the route": the address changes before React draws the next
  * screen, and going back in that gap keeps this page mounted. The steps add no history entry, so any
  * `popstate` while the page is up is a departure or a return, and drops the pick too.
+ *
+ * The route has no SessionBoundary (AC-B04), so a session change made in another window is heard here:
+ * only the shared notice key is watched, nothing is read from storage and no session is checked.
  */
 export function useBackpackLifetime(reset: () => void): void {
   const latest = useRef(reset);
@@ -28,6 +32,10 @@ export function useBackpackLifetime(reset: () => void): void {
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) run();
     };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SESSION_CHANGE_NOTICE_KEY) run();
+    };
+    window.addEventListener("storage", onStorage);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", run);
     window.addEventListener("pageshow", onPageShow);
@@ -35,6 +43,7 @@ export function useBackpackLifetime(reset: () => void): void {
     window.addEventListener(PERSONAL_DATA_CLEARED_EVENT, run);
     return () => {
       window.removeEventListener("popstate", run);
+      window.removeEventListener("storage", onStorage);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", run);
       window.removeEventListener("pageshow", onPageShow);

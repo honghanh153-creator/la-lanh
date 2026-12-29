@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -101,16 +101,74 @@ describe("pin UI (flags mocked on; the real ones stay false)", () => {
     expect(user).toBeTruthy();
   });
 
-  it("clearing personal data on the device clears the pins (AC-P08)", async () => {
+  it("clearing personal data on the device clears the pins, with the card on screen (AC-P08)", async () => {
     stored = ["exam"];
     const { BackpackEntryCard } = await setup();
+    const { clearPersonalDataOnDevice } = await import("../../shared/storage/clearPersonalData");
     render(<MemoryRouter><BackpackEntryCard noteDate="2026-12-20" /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText(text("web.backpack.pin.home_line.one"))).toBeTruthy());
-    act(() => {
+    await act(async () => {
+      await clearPersonalDataOnDevice();
+    });
+    expect(stored).toEqual([]);
+    await waitFor(() => expect(screen.queryByText(/món đang ghim/)).toBeNull());
+  });
+
+  it("the event alone does not clear the store: the shared erase does, and the screen follows the store", async () => {
+    stored = ["exam"];
+    failClear = true;
+    const { BackpackEntryCard } = await setup();
+    const { clearPersonalDataOnDevice } = await import("../../shared/storage/clearPersonalData");
+    render(<MemoryRouter><BackpackEntryCard noteDate="2026-12-20" /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByText(text("web.backpack.pin.home_line.one"))).toBeTruthy());
+    // The erase is refused: the store still holds the pin, so the screen must still show it.
+    await act(async () => {
+      await expect(clearPersonalDataOnDevice()).rejects.toThrow();
+    });
+    expect(stored).toEqual(["exam"]);
+    expect(screen.getByText(text("web.backpack.pin.home_line.one"))).toBeTruthy();
+  });
+
+  it("a read that was still on its way when the pins were erased does not bring them back (AC-P08)", async () => {
+    stored = ["exam"];
+    const { setPinBackend, clearPins } = await import("./pin");
+    const { usePins } = await import("./usePins");
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    setPinBackend({ ...backend, load: async () => { const snapshot = [...stored]; await held; return snapshot; } });
+    const { result } = renderHook(() => usePins());
+    await act(async () => {
+      await clearPins();
       window.dispatchEvent(new Event(PERSONAL_DATA_CLEARED_EVENT));
     });
-    await waitFor(() => expect(stored).toEqual([]));
-    await waitFor(() => expect(screen.queryByText(/món đang ghim/)).toBeNull());
+    await act(async () => {
+      release();
+      await held;
+    });
+    expect(stored).toEqual([]);
+    expect(result.current.pins).toEqual([]);
+  });
+
+  it("a pin that was still being saved when the pins were erased does not show up afterwards (AC-P08)", async () => {
+    const { setPinBackend, clearPins } = await import("./pin");
+    const { usePins } = await import("./usePins");
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let saving = false;
+    setPinBackend({ ...backend, save: async (codes) => { saving = true; await held; return backend.save(codes); } });
+    const { result } = renderHook(() => usePins());
+    let adding!: Promise<unknown>;
+    await act(async () => {
+      adding = result.current.pin("exam");
+      await waitFor(() => expect(saving).toBe(true));
+    });
+    await act(async () => {
+      const erasing = clearPins();
+      release();
+      await Promise.all([adding, erasing]);
+    });
+    expect(stored).toEqual([]);
+    expect(result.current.pins).toEqual([]);
   });
 
   it("home shows only the count, never a name (AC-P04)", async () => {
