@@ -123,3 +123,125 @@ describe("pinStore: rules when on (AC-P02, P03, P05)", () => {
     expect(await pin.readPins()).toEqual([]);
   });
 });
+
+// Codex P1 on #1543: a pin operation that was already running must not bring pins back after they
+// were erased (AC-P08). Each case holds one backend call open on purpose, erases, then lets it go.
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { opened, open };
+}
+
+describe("pinStore: erasure wins over a pending pin operation (AC-P08)", () => {
+  it("addPin held at load, then erased: the late add saves nothing", async () => {
+    const pin = await load(true);
+    const f = fake();
+    const hold = gate();
+    const slow: PinBackend = { ...f.backend, load: async () => { await hold.opened; return f.backend.load(); } };
+    pin.setPinBackend(slow);
+    const adding = pin.addPin("exam");
+    const erasing = pin.clearPins();
+    hold.open();
+    expect(await adding).toEqual({ ok: false, reason: "erased" });
+    expect(await erasing).toBe(true);
+    expect(f.calls.save).toBe(0);
+    expect(f.get()).toEqual([]);
+  });
+
+  it("removePin held at load, then erased: it does not write back an older snapshot", async () => {
+    const pin = await load(true);
+    const f = fake(["exam", "job_search"]);
+    const hold = gate();
+    pin.setPinBackend({ ...f.backend, load: async () => { await hold.opened; return f.backend.load(); } });
+    const removing = pin.removePin("exam");
+    const erasing = pin.clearPins();
+    hold.open();
+    expect(await removing).toEqual({ ok: false, reason: "erased" });
+    expect(await erasing).toBe(true);
+    expect(f.calls.save).toBe(0);
+    expect(f.get()).toEqual([]);
+  });
+
+  it("an add started after the erase began, but queued behind it, is also dropped", async () => {
+    const pin = await load(true);
+    const f = fake();
+    const hold = gate();
+    pin.setPinBackend({ ...f.backend, load: async () => { await hold.opened; return f.backend.load(); } });
+    const first = pin.addPin("exam");
+    const erasing = pin.clearPins();
+    const later = pin.addPin("job_search");
+    hold.open();
+    await Promise.all([first, erasing, later]);
+    // `later` began after the erase, so it is a new choice: it may save, but only after the erase.
+    expect(f.get()).toEqual(["job_search"]);
+    expect(await first).toEqual({ ok: false, reason: "erased" });
+  });
+
+  it("a save already running when the erase begins finishes first, then the erase empties the store", async () => {
+    const pin = await load(true);
+    const f = fake();
+    const hold = gate();
+    let saving = false;
+    pin.setPinBackend({
+      ...f.backend,
+      save: async (codes) => { saving = true; await hold.opened; return f.backend.save(codes); },
+    });
+    const adding = pin.addPin("exam");
+    await vi.waitFor(() => expect(saving).toBe(true));
+    const erasing = pin.clearPins();
+    hold.open();
+    await Promise.all([adding, erasing]);
+    expect(f.get()).toEqual([]);
+  });
+
+  it("the erase generation moves when pins are erased, so a screen can drop late answers", async () => {
+    const pin = await load(true);
+    pin.setPinBackend(fake().backend);
+    const before = pin.pinsEraseGeneration();
+    await pin.clearPins();
+    expect(pin.pinsEraseGeneration()).toBeGreaterThan(before);
+  });
+
+  it("two pins added at the same moment both stay (writes are one after another)", async () => {
+    const pin = await load(true);
+    const f = fake();
+    pin.setPinBackend(f.backend);
+    const [a, b] = await Promise.all([pin.addPin("exam"), pin.addPin("job_search")]);
+    expect(a.ok && b.ok).toBe(true);
+    expect(f.get().sort()).toEqual(["exam", "job_search"]);
+  });
+
+  it("clearPins reports false when the store refuses, and true when nothing is plugged in", async () => {
+    const pin = await load(true);
+    expect(await pin.clearPins()).toBe(true);
+    pin.setPinBackend(fake(["exam"], { failClear: true }).backend);
+    expect(await pin.clearPins()).toBe(false);
+  });
+});
+
+describe("pinStore: a failed read is not an empty store (Codex P2 on #1543)", () => {
+  const broken = (stored: string[]) => {
+    const f = fake(stored);
+    return { f, backend: { ...f.backend, load: () => Promise.reject(new Error("offline")) } };
+  };
+
+  it("addPin refuses and never overwrites the two pins it could not read", async () => {
+    const pin = await load(true);
+    const { f, backend } = broken(["exam", "job_search"]);
+    pin.setPinBackend(backend);
+    expect(await pin.addPin("coursework")).toEqual({ ok: false, reason: "failed" });
+    expect(f.calls.save).toBe(0);
+    expect(f.get()).toEqual(["exam", "job_search"]);
+  });
+
+  it("removePin refuses and never clears what it could not read", async () => {
+    const pin = await load(true);
+    const { f, backend } = broken(["exam", "job_search"]);
+    pin.setPinBackend(backend);
+    expect(await pin.removePin("exam")).toEqual({ ok: false, reason: "failed" });
+    expect(f.calls.clear + f.calls.save).toBe(0);
+    expect(f.get()).toEqual(["exam", "job_search"]);
+  });
+});

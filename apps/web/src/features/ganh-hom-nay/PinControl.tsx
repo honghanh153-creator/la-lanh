@@ -24,12 +24,14 @@ export const PinControl: FC<{ items: readonly ItemCode[]; pins: PinsState }> = (
   const confirm = async (code: ItemCode) => {
     const result = await pins.pin(code);
     setAsking(null);
-    if (!result.ok) setNote(result.reason === "full" ? copy("web.backpack.pin.full") : copy("web.backpack.pin.failed"));
+    // `erased`: the pins were erased while this was waiting. Nothing was saved, and no sentence is
+    // owed for something the person chose to erase.
+    if (!result.ok && result.reason !== "erased") setNote(result.reason === "full" ? copy("web.backpack.pin.full") : copy("web.backpack.pin.failed"));
     else setNote(null);
   };
   const remove = async (code: ItemCode) => {
     const result = await pins.unpin(code);
-    setNote(result.ok ? null : localEraseFailedText());
+    setNote(result.ok || result.reason === "erased" ? null : localEraseFailedText());
   };
 
   return (

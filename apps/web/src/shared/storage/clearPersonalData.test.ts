@@ -7,6 +7,7 @@ import {
   SESSION_EPOCH_KEY,
   type DailyNote,
 } from "../api/client";
+import { setPinBackend, type PinBackend } from "../../features/ganh-hom-nay/pin";
 import { clearPersonalDataOnDevice } from "./clearPersonalData";
 import {
   MATCHING_INTRO_SESSION_KEY,
@@ -139,5 +140,39 @@ describe("personal-data cleanup lifecycle", () => {
 
     expect(removedKeys).toContain(MATCHING_INTRO_STORAGE_KEY);
     expect(removedKeys).toContain(MATCHING_INTRO_SESSION_KEY);
+  });
+
+  // US-29 AC-P08, Codex P1 on #1543: no screen has to be open for the pins to go.
+  describe("pinned backpack items", () => {
+    let stored: string[];
+    let refuse: boolean;
+    const store: PinBackend = {
+      load: () => Promise.resolve([...stored]),
+      save: (codes) => { stored = [...codes]; return Promise.resolve(); },
+      clear: () => {
+        if (refuse) return Promise.reject(new Error("refused"));
+        stored = [];
+        return Promise.resolve();
+      },
+    };
+    beforeEach(() => { stored = ["exam", "job_search"]; refuse = false; setPinBackend(store); });
+    afterEach(() => setPinBackend(null));
+
+    it("erases the pins with every other personal item, with nothing mounted", async () => {
+      await clearPersonalDataOnDevice();
+      expect(stored).toEqual([]);
+    });
+
+    it("reports a failed pin erase, after the other steps and the event still ran", async () => {
+      refuse = true;
+      const seen = vi.fn();
+      window.addEventListener("la-lanh-personal-data-cleared", seen);
+      localStorage.setItem("la-lanh-daily-ritual-v1", "x");
+      await expect(clearPersonalDataOnDevice()).rejects.toThrow();
+      window.removeEventListener("la-lanh-personal-data-cleared", seen);
+      expect(localStorage.getItem("la-lanh-daily-ritual-v1")).toBeNull();
+      expect(seen).toHaveBeenCalledOnce();
+      expect(stored).toEqual(["exam", "job_search"]);
+    });
   });
 });
