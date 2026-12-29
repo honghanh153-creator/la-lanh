@@ -46,8 +46,27 @@ test.describe("the flow code does not load, switch on in a throwaway build", () 
     if (testInfo.project.name === "mobile-chromium") await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" });
     expect(unmocked, "API calls without a mock").toEqual([]);
     await page.getByRole("link", { name: "Ngồi cùng Lá" }).click();
-    await expect(page).toHaveURL(`${ON_ORIGIN}/home`);
+    await expect(page).toHaveURL(`${ON_ORIGIN}/nghi`);
+    await expect(page.getByRole("heading", { level: 1, name: "Nghỉ một chút" })).toBeVisible();
   });
+
+  // Codex on #1550: the way to rest has to work with no session, not only with one (AC-B35).
+  for (const mode of ["missing", "offline"] as const) {
+    test(`the way to rest shows the rest page when the session is ${mode} (AC-B35)`, async ({ page }) => {
+      const sessionCalls: string[] = [];
+      await serveBackpack(page, dist, unmocked, mode, sessionCalls);
+      await page.route(FLOW_CODE, (route) => route.abort());
+      await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+      await expect(page.getByRole("alert")).toHaveText(FAILED);
+      await page.getByRole("link", { name: "Ngồi cùng Lá" }).click();
+      await expect(page).toHaveURL(`${ON_ORIGIN}/nghi`);
+      await expect(page.getByRole("heading", { level: 1, name: "Nghỉ một chút" })).toBeVisible();
+      await expect(page.getByText("Hít vào chậm. Thở ra chậm.")).toBeVisible();
+      await expect(page).not.toHaveURL(/\/(welcome|home)/);
+      expect(sessionCalls, "the rest page asked for no session").toEqual([]);
+      expect(unmocked, "API calls without a mock").toEqual([]);
+    });
+  }
 
   test("Thử lại opens the flow once the network is back (AC-B35)", async ({ page }) => {
     await page.route(FLOW_CODE, (route) => route.abort(), { times: 1 });

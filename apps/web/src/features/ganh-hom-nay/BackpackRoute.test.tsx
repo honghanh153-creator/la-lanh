@@ -29,7 +29,7 @@ describe("US-29 AC-B35 BackpackRoute", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(FAILED);
     expect(screen.getByRole("note")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ngồi cùng Lá" })).toHaveAttribute("href", "/home");
+    expect(screen.getByRole("link", { name: "Ngồi cùng Lá" })).toHaveAttribute("href", "/nghi");
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 
