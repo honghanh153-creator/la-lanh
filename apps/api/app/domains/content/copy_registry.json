@@ -22064,7 +22064,7 @@
   {
    "id": "web.backpack.item.coursework.ack",
    "category": "reading",
-   "text": "Bài còn dở thì đang nghỉ cũng khó yên.",
+   "text": "Đồ án là việc dài hơi, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22076,7 +22076,7 @@
   {
    "id": "web.backpack.item.coursework.light",
    "category": "reading",
-   "text": "Viết ra một chỗ đang bí nhất, chỉ một chỗ.",
+   "text": "Chọn một phần của đồ án để nhìn lại, chỉ một phần.",
    "status": "pending"
   },
   {
@@ -22100,7 +22100,7 @@
   {
    "id": "web.backpack.item.exam.ack",
    "category": "reading",
-   "text": "Còn nhiều phần chưa ôn thì nhìn vào đã ngợp.",
+   "text": "Thi cử nhiều người thấy nặng, không riêng bạn.",
    "status": "pending"
   },
   {
@@ -22130,7 +22130,7 @@
   {
    "id": "web.backpack.item.job_search.ack",
    "category": "reading",
-   "text": "Tìm việc mất công, chờ trả lời lại càng nản.",
+   "text": "Tìm việc là chuyện lớn, bạn chọn nó là có lý do.",
    "status": "pending"
   },
   {
@@ -22160,7 +22160,7 @@
   {
    "id": "web.backpack.item.shift_work.ack",
    "category": "reading",
-   "text": "Giờ giấc xáo trộn thì ăn ngủ khó đều.",
+   "text": "Ca làm và giờ giấc ảnh hưởng nhiều thứ, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22196,7 +22196,7 @@
   {
    "id": "web.backpack.item.boss_pressure.ack",
    "category": "reading",
-   "text": "Bị giục hay giao dồn thì về nhà vẫn căng.",
+   "text": "Áp lực ở chỗ làm là chuyện thật, đáng được ghi nhận.",
    "status": "pending"
   },
   {
@@ -22232,7 +22232,7 @@
   {
    "id": "web.backpack.item.side_job.ack",
    "category": "reading",
-   "text": "Vừa học vừa làm thì giờ cho mình còn rất ít.",
+   "text": "Làm thêm chen giờ học nhiều người thấy nặng, không riêng bạn.",
    "status": "pending"
   },
   {
@@ -22268,7 +22268,7 @@
   {
    "id": "web.backpack.item.tuition.ack",
    "category": "reading",
-   "text": "Khoản có hạn đóng thì làm gì cũng nhớ tới.",
+   "text": "Học phí hoặc tiền nhà là chuyện lớn, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22304,7 +22304,7 @@
   {
    "id": "web.backpack.item.month_end.ack",
    "category": "reading",
-   "text": "Tính từng khoản chờ ngày có tiền thì mệt đầu.",
+   "text": "Chuyện tiền cuối tháng nhiều người thấy nặng, không riêng bạn.",
    "status": "pending"
   },
   {
@@ -22334,7 +22334,7 @@
   {
    "id": "web.backpack.item.family_money.ack",
    "category": "reading",
-   "text": "Còn một khoản chờ thì tiêu gì cũng đắn đo.",
+   "text": "Tiền gửi về nhà hoặc nợ là chuyện lớn, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22364,7 +22364,7 @@
   {
    "id": "web.backpack.item.parents_expect.ack",
    "category": "reading",
-   "text": "Được mong nhiều thì làm được rồi vẫn thấy chưa đủ.",
+   "text": "Kỳ vọng của bố mẹ nhiều người thấy nặng, không riêng bạn.",
    "status": "pending"
   },
   {
@@ -22400,7 +22400,7 @@
   {
    "id": "web.backpack.item.stay_or_leave.ack",
    "category": "reading",
-   "text": "Bên nào cũng có cái tiếc, chọn không dễ.",
+   "text": "Về quê hay ở lại là chuyện lớn, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22430,7 +22430,7 @@
   {
    "id": "web.backpack.item.tense_home.ack",
    "category": "reading",
-   "text": "Nhà căng thì ở trong nhà cũng khó thả lỏng.",
+   "text": "Chuyện trong nhà đang căng là chuyện thật, đáng được ghi nhận.",
    "status": "pending"
   },
   {
@@ -22454,7 +22454,7 @@
   {
    "id": "web.backpack.item.unsaid.ack",
    "category": "reading",
-   "text": "Giữ một chuyện trong lòng lâu cũng tốn sức.",
+   "text": "Có chuyện chưa dám nói là chuyện thật, không cần nói ra lúc này.",
    "status": "pending"
   },
   {
@@ -22478,7 +22478,7 @@
   {
    "id": "web.backpack.item.someone.ack",
    "category": "reading",
-   "text": "Nghĩ hoài về một người thì làm gì cũng lơ đãng.",
+   "text": "Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp.",
    "status": "pending"
   },
   {
@@ -22514,7 +22514,7 @@
   {
    "id": "web.backpack.item.roommates.ack",
    "category": "reading",
-   "text": "Chỗ về để nghỉ mà không thoải mái thì càng mệt.",
+   "text": "Chuyện phòng trọ là chuyện sát bên mình, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22544,7 +22544,7 @@
   {
    "id": "web.backpack.item.compare.ack",
    "category": "reading",
-   "text": "Nhìn người ta đi nhanh, mình dễ thấy mình chậm.",
+   "text": "So mình với người khác là chuyện nhiều người từng làm.",
    "status": "pending"
   },
   {
@@ -22574,7 +22574,7 @@
   {
    "id": "web.backpack.item.tired_body.ack",
    "category": "reading",
-   "text": "Người mỏi thì việc nhỏ cũng thành nặng.",
+   "text": "Cơ thể mệt là chuyện thật, đáng được ghi nhận.",
    "status": "pending"
   },
   {

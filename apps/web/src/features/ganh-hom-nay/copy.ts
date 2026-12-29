@@ -49,27 +49,27 @@ export const BACKPACK_COPY = {
   // light = "Bản nhẹ"; template = a sentence to copy.
   "web.backpack.item.coursework.label": "Đồ án, bài tập lớn",
   "web.backpack.item.coursework.short": "đồ án",
-  "web.backpack.item.coursework.ack": "Bài còn dở thì đang nghỉ cũng khó yên.",
+  "web.backpack.item.coursework.ack": "Đồ án là việc dài hơi, nặng cũng dễ hiểu.",
   "web.backpack.item.coursework.step": "Mở file đồ án, chỉ đặt tên các mục lớn (10 phút).",
-  "web.backpack.item.coursework.light": "Viết ra một chỗ đang bí nhất, chỉ một chỗ.",
+  "web.backpack.item.coursework.light": "Chọn một phần của đồ án để nhìn lại, chỉ một phần.",
   "web.backpack.item.coursework.template":
     "Mình đang kẹt ở phần đồ án và muốn hỏi một câu. Lúc nào bạn rảnh cho mình hỏi nhé?",
 
   "web.backpack.item.exam.label": "Thi",
   "web.backpack.item.exam.short": "kỳ thi",
-  "web.backpack.item.exam.ack": "Còn nhiều phần chưa ôn thì nhìn vào đã ngợp.",
+  "web.backpack.item.exam.ack": "Thi cử nhiều người thấy nặng, không riêng bạn.",
   "web.backpack.item.exam.step": "Mở tài liệu ôn, gạch ra ba chỗ mình ít chắc nhất (10 phút).",
   "web.backpack.item.exam.light": "Chọn một trang để đọc lại, chỉ một trang.",
 
   "web.backpack.item.job_search.label": "Tìm việc, phỏng vấn",
   "web.backpack.item.job_search.short": "chuyện tìm việc",
-  "web.backpack.item.job_search.ack": "Tìm việc mất công, chờ trả lời lại càng nản.",
+  "web.backpack.item.job_search.ack": "Tìm việc là chuyện lớn, bạn chọn nó là có lý do.",
   "web.backpack.item.job_search.step": "Mở hồ sơ xin việc, sửa đúng một dòng (10 phút).",
   "web.backpack.item.job_search.light": "Mở hồ sơ xin việc, chỉ đọc lại, chưa cần gửi.",
 
   "web.backpack.item.shift_work.label": "Ca làm, giờ giấc",
   "web.backpack.item.shift_work.short": "ca làm và giờ giấc",
-  "web.backpack.item.shift_work.ack": "Giờ giấc xáo trộn thì ăn ngủ khó đều.",
+  "web.backpack.item.shift_work.ack": "Ca làm và giờ giấc ảnh hưởng nhiều thứ, nặng cũng dễ hiểu.",
   "web.backpack.item.shift_work.step": "Viết ra các ca tuần này, đánh dấu ca nặng nhất (10 phút).",
   "web.backpack.item.shift_work.light": "Chọn một khoảng trong ngày chỉ để nghỉ, không làm gì.",
   "web.backpack.item.shift_work.template":
@@ -77,7 +77,7 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.boss_pressure.label": "Áp lực từ sếp, chỗ làm",
   "web.backpack.item.boss_pressure.short": "áp lực ở chỗ làm",
-  "web.backpack.item.boss_pressure.ack": "Bị giục hay giao dồn thì về nhà vẫn căng.",
+  "web.backpack.item.boss_pressure.ack": "Áp lực ở chỗ làm là chuyện thật, đáng được ghi nhận.",
   "web.backpack.item.boss_pressure.step":
     "Viết một câu về việc đang bị giao dồn, chỉ để mình đọc (10 phút).",
   "web.backpack.item.boss_pressure.light": "Chọn một việc làm xong trước, các việc khác để sau.",
@@ -86,7 +86,7 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.side_job.label": "Việc làm thêm chen giờ học",
   "web.backpack.item.side_job.short": "làm thêm chen giờ học",
-  "web.backpack.item.side_job.ack": "Vừa học vừa làm thì giờ cho mình còn rất ít.",
+  "web.backpack.item.side_job.ack": "Làm thêm chen giờ học nhiều người thấy nặng, không riêng bạn.",
   "web.backpack.item.side_job.step": "Viết giờ học và giờ làm tuần này lên một tờ giấy (10 phút).",
   "web.backpack.item.side_job.light": "Chọn một buổi muốn xin bớt, chưa cần gửi.",
   "web.backpack.item.side_job.template":
@@ -94,7 +94,7 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.tuition.label": "Thiếu học phí hoặc tiền nhà",
   "web.backpack.item.tuition.short": "học phí hoặc tiền nhà",
-  "web.backpack.item.tuition.ack": "Khoản có hạn đóng thì làm gì cũng nhớ tới.",
+  "web.backpack.item.tuition.ack": "Học phí hoặc tiền nhà là chuyện lớn, nặng cũng dễ hiểu.",
   "web.backpack.item.tuition.step": "Tìm xem có cách gia hạn hoặc trả góp không (10 phút).",
   "web.backpack.item.tuition.light": "Ghi ra số tiền và hạn, chỉ để mình nhìn thấy.",
   "web.backpack.item.tuition.template":
@@ -102,19 +102,19 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.month_end.label": "Cuối tháng cạn",
   "web.backpack.item.month_end.short": "tiền cuối tháng",
-  "web.backpack.item.month_end.ack": "Tính từng khoản chờ ngày có tiền thì mệt đầu.",
+  "web.backpack.item.month_end.ack": "Chuyện tiền cuối tháng nhiều người thấy nặng, không riêng bạn.",
   "web.backpack.item.month_end.step": "Ghi ba khoản phải trả trước, theo ngày (10 phút).",
   "web.backpack.item.month_end.light": "Chỉ nhìn số dư hôm nay, chưa tính gì thêm.",
 
   "web.backpack.item.family_money.label": "Phải gửi về nhà hoặc đang nợ",
   "web.backpack.item.family_money.short": "tiền gửi về nhà hoặc nợ",
-  "web.backpack.item.family_money.ack": "Còn một khoản chờ thì tiêu gì cũng đắn đo.",
+  "web.backpack.item.family_money.ack": "Tiền gửi về nhà hoặc nợ là chuyện lớn, nặng cũng dễ hiểu.",
   "web.backpack.item.family_money.step": "Ghi một dòng: khoản nào có hạn gần nhất (10 phút).",
   "web.backpack.item.family_money.light": "Chưa tính toán, chỉ ghi lại một khoản vào ghi chú.",
 
   "web.backpack.item.parents_expect.label": "Bố mẹ kỳ vọng",
   "web.backpack.item.parents_expect.short": "kỳ vọng của bố mẹ",
-  "web.backpack.item.parents_expect.ack": "Được mong nhiều thì làm được rồi vẫn thấy chưa đủ.",
+  "web.backpack.item.parents_expect.ack": "Kỳ vọng của bố mẹ nhiều người thấy nặng, không riêng bạn.",
   "web.backpack.item.parents_expect.step":
     "Viết một điều bạn muốn bố mẹ hiểu, chỉ để mình đọc (10 phút).",
   "web.backpack.item.parents_expect.light": "Chọn một câu ngắn để nói khi cần, chưa cần nói bây giờ.",
@@ -123,24 +123,24 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.stay_or_leave.label": "Về quê hay ở lại",
   "web.backpack.item.stay_or_leave.short": "về quê hay ở lại",
-  "web.backpack.item.stay_or_leave.ack": "Bên nào cũng có cái tiếc, chọn không dễ.",
+  "web.backpack.item.stay_or_leave.ack": "Về quê hay ở lại là chuyện lớn, nặng cũng dễ hiểu.",
   "web.backpack.item.stay_or_leave.step":
     "Viết hai cột: lý do về, lý do ở. Chỉ liệt kê, chưa chọn (10 phút).",
   "web.backpack.item.stay_or_leave.light": "Viết một lý do cho mỗi bên.",
 
   "web.backpack.item.tense_home.label": "Trong nhà đang căng",
   "web.backpack.item.tense_home.short": "chuyện trong nhà đang căng",
-  "web.backpack.item.tense_home.ack": "Nhà căng thì ở trong nhà cũng khó thả lỏng.",
+  "web.backpack.item.tense_home.ack": "Chuyện trong nhà đang căng là chuyện thật, đáng được ghi nhận.",
   "web.backpack.item.tense_home.light": "Tìm một chỗ yên trong ngày, ngồi năm phút, không cần nói gì.",
 
   "web.backpack.item.unsaid.label": "Có chuyện chưa dám nói",
   "web.backpack.item.unsaid.short": "chuyện chưa dám nói",
-  "web.backpack.item.unsaid.ack": "Giữ một chuyện trong lòng lâu cũng tốn sức.",
+  "web.backpack.item.unsaid.ack": "Có chuyện chưa dám nói là chuyện thật, không cần nói ra lúc này.",
   "web.backpack.item.unsaid.light": "Uống một ly nước, ngồi yên năm phút.",
 
   "web.backpack.item.someone.label": "Một người làm mình nghĩ nhiều",
   "web.backpack.item.someone.short": "một người làm bạn nghĩ nhiều",
-  "web.backpack.item.someone.ack": "Nghĩ hoài về một người thì làm gì cũng lơ đãng.",
+  "web.backpack.item.someone.ack": "Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp.",
   "web.backpack.item.someone.step":
     "Viết điều mình muốn nói với người đó, chỉ để mình đọc (10 phút).",
   "web.backpack.item.someone.light": "Chưa trả lời gì, đặt điện thoại xuống mười phút.",
@@ -149,19 +149,19 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.roommates.label": "Phòng trọ, bạn cùng phòng",
   "web.backpack.item.roommates.short": "chuyện phòng trọ",
-  "web.backpack.item.roommates.ack": "Chỗ về để nghỉ mà không thoải mái thì càng mệt.",
+  "web.backpack.item.roommates.ack": "Chuyện phòng trọ là chuyện sát bên mình, nặng cũng dễ hiểu.",
   "web.backpack.item.roommates.step": "Ghi một điều muốn thay đổi trong phòng, chỉ một điều (10 phút).",
   "web.backpack.item.roommates.light": "Dọn một góc nhỏ của riêng mình.",
 
   "web.backpack.item.compare.label": "So mình với người khác",
   "web.backpack.item.compare.short": "so mình với người khác",
-  "web.backpack.item.compare.ack": "Nhìn người ta đi nhanh, mình dễ thấy mình chậm.",
+  "web.backpack.item.compare.ack": "So mình với người khác là chuyện nhiều người từng làm.",
   "web.backpack.item.compare.step": "Viết một điều mình đã làm được tuần này (10 phút).",
   "web.backpack.item.compare.light": "Tắt một ứng dụng hay làm mình so sánh trong mười phút.",
 
   "web.backpack.item.tired_body.label": "Cơ thể mệt",
   "web.backpack.item.tired_body.short": "cơ thể đang mệt",
-  "web.backpack.item.tired_body.ack": "Người mỏi thì việc nhỏ cũng thành nặng.",
+  "web.backpack.item.tired_body.ack": "Cơ thể mệt là chuyện thật, đáng được ghi nhận.",
   "web.backpack.item.tired_body.light": "Ngồi hoặc nằm năm phút, uống một ly nước.",
 
   "web.backpack.item.unnamed.label": "Không gọi tên được",

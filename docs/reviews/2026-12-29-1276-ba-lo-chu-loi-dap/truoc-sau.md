@@ -15,7 +15,7 @@ Mọi câu dưới đây ở trạng thái `pending`. Bảng này không cho bi�
 | Mã | Trước | Sau |
 |---|---|---|
 | `web.backpack.weight.too_heavy.ack` | Bạn chọn mức Nặng quá. Nặng vậy thì mệt là đúng, hôm nay không cần làm hết. | Bạn chọn mức Nặng quá. Hôm nay không cần làm hết. |
-| `web.backpack.item.coursework.light` | Viết một câu hỏi để hỏi nhóm hoặc thầy cô. | Viết ra một chỗ đang bí nhất, chỉ một chỗ. |
+| `web.backpack.item.coursework.light` | Viết một câu hỏi để hỏi nhóm hoặc thầy cô. | Chọn một phần của đồ án để nhìn lại, chỉ một phần. |
 | `web.backpack.item.exam.step` | Mở đề cương, gạch ra ba mục mình ít chắc nhất (10 phút). | Mở tài liệu ôn, gạch ra ba chỗ mình ít chắc nhất (10 phút). |
 | `web.backpack.item.job_search.step` | Mở CV, sửa đúng một dòng (10 phút). | Mở hồ sơ xin việc, sửa đúng một dòng (10 phút). |
 | `web.backpack.item.job_search.light` | Mở CV và chỉ đọc lại dòng đầu. | Mở hồ sơ xin việc, chỉ đọc lại, chưa cần gửi. |
@@ -25,34 +25,34 @@ Mọi câu dưới đây ở trạng thái `pending`. Bảng này không cho bi�
 
 | Mã (`web.backpack.item.<món>.ack`) | Câu |
 |---|---|
-| `coursework` | Bài còn dở thì đang nghỉ cũng khó yên. |
-| `exam` | Còn nhiều phần chưa ôn thì nhìn vào đã ngợp. |
-| `job_search` | Tìm việc mất công, chờ trả lời lại càng nản. |
-| `shift_work` | Giờ giấc xáo trộn thì ăn ngủ khó đều. |
-| `boss_pressure` | Bị giục hay giao dồn thì về nhà vẫn căng. |
-| `side_job` | Vừa học vừa làm thì giờ cho mình còn rất ít. |
-| `tuition` | Khoản có hạn đóng thì làm gì cũng nhớ tới. |
-| `month_end` | Tính từng khoản chờ ngày có tiền thì mệt đầu. |
-| `family_money` | Còn một khoản chờ thì tiêu gì cũng đắn đo. |
-| `parents_expect` | Được mong nhiều thì làm được rồi vẫn thấy chưa đủ. |
-| `stay_or_leave` | Bên nào cũng có cái tiếc, chọn không dễ. |
-| `tense_home` | Nhà căng thì ở trong nhà cũng khó thả lỏng. |
-| `unsaid` | Giữ một chuyện trong lòng lâu cũng tốn sức. |
-| `someone` | Nghĩ hoài về một người thì làm gì cũng lơ đãng. |
-| `roommates` | Chỗ về để nghỉ mà không thoải mái thì càng mệt. |
-| `compare` | Nhìn người ta đi nhanh, mình dễ thấy mình chậm. |
-| `tired_body` | Người mỏi thì việc nhỏ cũng thành nặng. |
+| `coursework` | Đồ án là việc dài hơi, nặng cũng dễ hiểu. |
+| `exam` | Thi cử nhiều người thấy nặng, không riêng bạn. |
+| `job_search` | Tìm việc là chuyện lớn, bạn chọn nó là có lý do. |
+| `shift_work` | Ca làm và giờ giấc ảnh hưởng nhiều thứ, nặng cũng dễ hiểu. |
+| `boss_pressure` | Áp lực ở chỗ làm là chuyện thật, đáng được ghi nhận. |
+| `side_job` | Làm thêm chen giờ học nhiều người thấy nặng, không riêng bạn. |
+| `tuition` | Học phí hoặc tiền nhà là chuyện lớn, nặng cũng dễ hiểu. |
+| `month_end` | Chuyện tiền cuối tháng nhiều người thấy nặng, không riêng bạn. |
+| `family_money` | Tiền gửi về nhà hoặc nợ là chuyện lớn, nặng cũng dễ hiểu. |
+| `parents_expect` | Kỳ vọng của bố mẹ nhiều người thấy nặng, không riêng bạn. |
+| `stay_or_leave` | Về quê hay ở lại là chuyện lớn, nặng cũng dễ hiểu. |
+| `tense_home` | Chuyện trong nhà đang căng là chuyện thật, đáng được ghi nhận. |
+| `unsaid` | Có chuyện chưa dám nói là chuyện thật, không cần nói ra lúc này. |
+| `someone` | Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp. |
+| `roommates` | Chuyện phòng trọ là chuyện sát bên mình, nặng cũng dễ hiểu. |
+| `compare` | So mình với người khác là chuyện nhiều người từng làm. |
+| `tired_body` | Cơ thể mệt là chuyện thật, đáng được ghi nhận. |
 
 "Không gọi tên được" giữ câu cũ, không thêm câu.
 
 ## Điểm cần người duyệt xem
 
-- Các câu mới nói điều thường gặp ở món đó, không nói nguyên nhân của riêng người đọc. Người duyệt cần xem câu nào còn đoán quá (AC-B10).
-- `side_job` nói "vừa học vừa làm" vì tên món là "Việc làm thêm chen giờ học".
+- Vòng 2 (29.12, theo Codex): vòng 1 có câu nói hoàn cảnh người đọc chưa cho (ôn dở, chờ trả lời, ăn ngủ, chờ tiền, giấu lâu, so tiến độ), trái AC-B10. Các câu hiện nay chỉ nói về món đã bấm: nhắc tên món, không điều kiện, không nguyên nhân, không nói người đọc đã làm hay chưa làm gì. Test `ackNoGuess.test.ts` giữ hình thức này; nội dung vẫn cần người duyệt đọc.
+- Việc nhỏ của món đồ án đổi thành "Chọn một phần của đồ án để nhìn lại, chỉ một phần" vì câu cũ cho là đang có một chỗ bí.
 
 ## Ví dụ một lời đáp
 
 Chọn đồ án và cuối tháng cạn, mức Nặng, muốn một bước đầu:
 
 - Trước: "Hôm nay bạn đang gánh: đồ án, tiền cuối tháng." / "Nhiều thứ đến cùng một lúc." / "Bạn chọn mức Nặng. Mệt là đúng, không phải do bạn yếu."
-- Sau: "Hôm nay bạn đang gánh: đồ án, tiền cuối tháng." / "Bài còn dở thì đang nghỉ cũng khó yên." / "Bạn chọn mức Nặng. Mệt là đúng, không phải do bạn yếu."
+- Sau: "Hôm nay bạn đang gánh: đồ án, tiền cuối tháng." / "Đồ án là việc dài hơi, nặng cũng dễ hiểu." / "Bạn chọn mức Nặng. Mệt là đúng, không phải do bạn yếu."

@@ -61,8 +61,13 @@ describe("US-29 composeReply (AC-B10 to AC-B20)", () => {
       const own = BACKPACK_COPY[itemIds(c.items[c.variant % c.items.length]).ack!];
       expect(reply.lines.filter((line) => lines.includes(line)), c.items.join("+")).toEqual([own]);
     }
-    // No line may carry another item's name inside it (AC-B10).
-    for (const line of lines) for (const code of ITEM_CODES) expect(line).not.toContain(shortOf(code));
+    // No line may carry another item's name inside it (AC-B10). Its own name is the point of the line
+    // (ackNoGuess.test.ts requires it), so only the other items' names are refused, in any letter case.
+    codes.forEach((own, i) => {
+      for (const other of ITEM_CODES.filter((code) => code !== own)) {
+        expect(lines[i].toLowerCase(), `${own} line names ${other}`).not.toContain(shortOf(other).toLowerCase());
+      }
+    });
   });
 
   it("same selection, same words (pure)", () => {
