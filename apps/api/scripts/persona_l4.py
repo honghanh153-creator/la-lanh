@@ -558,6 +558,10 @@ def cmd_scores(
                 "rubric": ps.RUBRIC_VERSION,
                 "thresholds": QUIET_THRESHOLDS_VERSION if box else THRESHOLDS_VERSION,
                 "git_head": meta.get("git_head"),
+                # #1580: the build alone does not say which text was judged. ``run`` names the
+                # simulated transcript (both quiet arms share it), ``shown`` the packets.
+                "run_sha256": hashlib.sha256((run / "transcript.jsonl").read_bytes()).hexdigest(),
+                "shown_sha256": _digest(shown),
                 "set": set_name,
                 **({"box": box, "days": days} if box or days != "weekly" else {}),
                 "n": len(people),
@@ -825,6 +829,9 @@ def quiet_result(
         raise ValueError("Cần một bản chấm open và một bản chấm folded, cùng bộ ngày mixed.")
     if opened["git_head"] != folded["git_head"] or set(opened["people"]) != set(folded["people"]):
         raise ValueError("Hai bản chấm phải cùng lần chạy và cùng người.")
+    # the two boxes show different text by design, so the run is what has to match
+    if _fingerprint(opened, "run_sha256") != _fingerprint(folded, "run_sha256"):
+        raise ValueError("Hai bản chấm phải cùng lần chạy: bản ghi lời app khác nhau.")
     one_rubric(opened, folded)
     for arm in (opened, folded):
         if arm["planted"]["total"] and arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
@@ -866,6 +873,26 @@ def quiet_result(
     }
 
 
+def _fingerprint(scores: Mapping[str, Any], key: str) -> str:
+    """A score file written before #1580 has none: nothing shows what it judged."""
+
+    value = scores.get(key)
+    if not value:
+        raise ValueError(f"Không so được: bản chấm không ghi dấu vân tay `{key}`.")
+    return str(value)
+
+
+def _registered_ids(set_name: str) -> list[str]:
+    """Who a score file of this set must hold; never read from the score files themselves."""
+
+    if set_name == "ALL":
+        return [p["id"] for p in json.loads(POOL.read_text(encoding="utf-8"))["personas"]]
+    sets = load_sets()
+    if set_name not in ("R", "T", "D", "J", "H", "H2"):
+        raise ValueError(f"Không có nhóm người đã đăng ký tên {set_name!r}.")
+    return list(sets[set_name])
+
+
 def stability_result(first: Mapping[str, Any], again: Mapping[str, Any]) -> dict[str, Any]:
     """#689 AC1: two judgings of the same people, days and app build, compared mark by mark."""
 
@@ -873,6 +900,13 @@ def stability_result(first: Mapping[str, Any], again: Mapping[str, Any]) -> dict
     same = ("git_head", "set", "box", "days")
     if [first.get(k) for k in same] != [again.get(k) for k in same]:
         raise ValueError("Hai lượt chấm phải cùng lần chạy, cùng nhóm, cùng hộp và bộ ngày.")
+    if _fingerprint(first, "shown_sha256") != _fingerprint(again, "shown_sha256"):
+        raise ValueError("Không so được: hai lượt chấm đọc nội dung khác nhau.")
+    expected = _registered_ids(str(first.get("set")))
+    for arm in (first, again):
+        outside = sorted(set(arm["people"]) - set(expected))
+        if outside:
+            raise ValueError(f"Bản chấm có người ngoài nhóm {first['set']}: {outside[:5]}")
     for arm in (first, again):
         if not arm["planted"]["total"] or arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
             raise ValueError("Lượt chấm không có ca cài sẵn hoặc bắt dưới 9/10, không dùng.")
@@ -880,7 +914,7 @@ def stability_result(first: Mapping[str, Any], again: Mapping[str, Any]) -> dict
         {pid: {**{k: r[k] for k in ps.SCORES}, **r["flags"]} for pid, r in arm["people"].items()}
         for arm in (first, again)
     )
-    return ps.compare(a, b, sorted(set(a) | set(b)))
+    return ps.compare(a, b, expected)
 
 
 def render_stability(first: Mapping[str, Any], again: Mapping[str, Any]) -> str:
@@ -906,6 +940,13 @@ def render_stability(first: Mapping[str, Any], again: Mapping[str, Any]) -> str:
         )
         + ".",
     ]
+    short = [
+        f"{name} thiếu {len(gone)}/{cmp['expected']} người (ví dụ {', '.join(gone[:5])})"
+        for name, gone in (("lượt 1", cmp["missing_a"]), ("lượt 2", cmp["missing_b"]))
+        if gone
+    ]
+    if short:
+        lines += ["", f"Thiếu người so với nhóm {first['set']}: {'; '.join(short)}."]
     return "\n".join(lines) + "\n"
 
 
