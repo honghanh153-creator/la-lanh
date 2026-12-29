@@ -20,6 +20,7 @@ import { pendingCount, readSaved, runCopyBatch, savedPath } from './codex-copy-r
 import { hookHealth } from './collab-hooks.mjs';
 import { agentGateWatch, gateAlertSubject, rulesHookAlertSubject, rulesHookHealth, rulesHookWatch, rulesSheetHealth, skillRuleHealth, wrapperHealth } from './collab-ops-wrapper.mjs';
 import { runMergeAudit } from './collab-merge-audit.mjs';
+import { closeFinishedItems } from './collab-item-close.mjs';
 import { isMain } from './is-main.mjs';
 import { loadAuditDeps } from './collab-audit.mjs';
 import { runNightAudit } from './collab-audit-night.mjs';
@@ -102,7 +103,8 @@ export function runTick(gh = makeGh(), preflight = () => missingTools(), { run =
       return r;
     },
     incidents: () => realSources(gh, vnNow().date).alerts(),
-    mergeAudit: options => runMergeAudit(options) });
+    mergeAudit: options => runMergeAudit(options),
+    closeItems: options => closeFinishedItems(options) });
   // Research item 2 (owner 21.11): once an hour, a trial merge of every pair held only for a shared
   // file, recorded next to the hold. Observe only; it never changes a turn.
   try { probe({ list: () => planTurns(gh, vnNow()), log }); } catch (error) { log(`merge probe failed: ${clean(error.message, 200)}`); }
