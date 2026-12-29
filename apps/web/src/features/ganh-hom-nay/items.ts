@@ -84,14 +84,16 @@ export const lightSpeaks = (code: ItemCode): boolean => SPEC[code].lightSpeaks =
 export const hasStep = (code: ItemCode): boolean => SPEC[code].step;
 export const templateOf = (code: ItemCode): ItemSpec["template"] => SPEC[code].template;
 
-const id = (code: ItemCode, field: "label" | "short" | "step" | "light" | "template"): CopyId =>
+const id = (code: ItemCode, field: "label" | "short" | "ack" | "step" | "light" | "template"): CopyId =>
   `web.backpack.item.${code}.${field}` as CopyId;
 
 export const itemIds = (
   code: ItemCode,
-): { label: CopyId; short: CopyId; step: CopyId | null; light: CopyId; template: CopyId | null } => ({
+): { label: CopyId; short: CopyId; ack: CopyId | null; step: CopyId | null; light: CopyId; template: CopyId | null } => ({
   label: id(code, "label"),
   short: id(code, "short"),
+  // "unnamed" has its own line in the reply frame ("Chưa gọi tên được cũng không sao.").
+  ack: code === "unnamed" ? null : id(code, "ack"),
   step: hasStep(code) ? id(code, "step") : null,
   light: id(code, "light"),
   template: SPEC[code].template ? id(code, "template") : null,
