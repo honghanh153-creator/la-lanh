@@ -11,6 +11,7 @@ import { clearCachedDailyNote } from "./noteCache";
 import { clearLocalSavedNotes } from "./savedNoteCache";
 import { PENDING_MOOD_ACK_KEY, PENDING_MOOD_KEY } from "./pendingMood";
 import { clearSavedNoteMutationQueue, fenceSavedNoteCallbacks } from "./savedNoteMutationQueue";
+import { clearPins } from "../../features/ganh-hom-nay/pin";
 import { removeOrphanedNativeExport } from "../../features/profile/downloadMyData";
 import { RADAR_PENDING_REQUEST_KEY } from "../../features/radar/radarOptions";
 import { invalidateSessionRequests, SESSION_RESTART_REQUIRED_KEY } from "../session/sessionIdentity";
@@ -95,6 +96,14 @@ export async function clearPersonalDataOnDevice(options: { keepSituationScope?: 
   // The "Mình đang…" choice (#707) goes the same way, even when the chip is off.
   try {
     if (!(await clearSituationMemory({ keepScope: options.keepSituationScope }))) failures.push(new Error("The chosen situation could not be cleared"));
+  } catch (error) {
+    failures.push(error);
+  }
+
+  // Pinned backpack items (US-29 AC-P08): erased here, so they go with delete profile, sign-out and
+  // any session change even when the backpack was never opened. A refusal is reported like the rest.
+  try {
+    if (!(await clearPins())) failures.push(new Error("The pinned backpack items could not be cleared"));
   } catch (error) {
     failures.push(error);
   }

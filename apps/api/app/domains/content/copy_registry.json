@@ -22726,6 +22726,66 @@
    "category": "reading",
    "text": "Ảnh hóa đơn hôm nay",
    "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.button",
+   "category": "reading",
+   "text": "Ghim món này tới khi mình bỏ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.consent.device",
+   "category": "consent",
+   "text": "Món ghim nằm trên máy này tới khi bạn bỏ. Người cầm máy này có thể thấy nếu mở ba lô.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.confirm",
+   "category": "reading",
+   "text": "Ghim",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.cancel",
+   "category": "reading",
+   "text": "Thôi",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.unpin",
+   "category": "reading",
+   "text": "Bỏ ghim",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.full",
+   "category": "reading",
+   "text": "Ghim được tối đa 2 món. Bỏ một món để ghim món khác.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.failed",
+   "category": "reading",
+   "text": "Chưa ghim được. Bạn thử lại nhé.",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.home_line.one",
+   "category": "reading",
+   "text": "Ba lô có 1 món đang ghim",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.pin.home_line.two",
+   "category": "reading",
+   "text": "Ba lô có 2 món đang ghim",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.reply.truth_pinned",
+   "category": "privacy",
+   "text": "Lá đáp theo những nút bạn vừa chọn. Lá không đoán thêm. Món bạn ghim thì còn cho tới khi bạn bỏ.",
+   "status": "pending"
   }
  ]
 }

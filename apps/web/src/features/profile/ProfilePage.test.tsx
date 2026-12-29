@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   clearResonance,
@@ -27,6 +27,7 @@ import { dailyActionViewKey, dailyMoodKey } from "../../shared/hooks/useDailyAct
 import { beginLaLineMemoryWrite, lastLaLine, rememberLaLine } from "../../shared/storage/laLineMemory";
 import { SESSION_EPOCH_KEY } from "../../shared/session/sessionIdentity";
 import { readCachedDailyNote, writeCachedDailyNote } from "../../shared/storage/noteCache";
+import { setPinBackend, type PinBackend } from "../ganh-hom-nay/pin";
 import { saveDataExport } from "./downloadMyData";
 import { ProfilePage } from "./ProfilePage";
 import { LOCAL_ERASE_FAILED } from "./historyClearCopy";
@@ -198,6 +199,65 @@ describe("ProfilePage resonance privacy controls", () => {
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa vĩnh viễn" }));
     await waitFor(() => expect(deleteGuest).toHaveBeenCalledOnce());
     await waitFor(() => expect(localStorage.getItem("la-lanh-situation-chip-v1")).toBeNull());
+  });
+
+  // US-29 AC-P08, Codex P1 on #1543: the pins go through the same erase paths as the other
+  // remembered choices, with no backpack screen open. The store is plugged in here the way a
+  // later PR will plug the owner's choice.
+  describe("pinned backpack items (US-29 AC-P08)", () => {
+    let stored: string[];
+    let refuseClear: boolean;
+    const pinStore: PinBackend = {
+      load: () => Promise.resolve([...stored]),
+      save: (codes) => { stored = [...codes]; return Promise.resolve(); },
+      clear: () => {
+        if (refuseClear) return Promise.reject(new Error("refused"));
+        stored = [];
+        return Promise.resolve();
+      },
+    };
+    beforeEach(() => { stored = ["exam"]; refuseClear = false; setPinBackend(pinStore); });
+    afterEach(() => setPinBackend(null));
+
+    it("forgets the pins after a history clear, and keeps them when the clear is cancelled", async () => {
+      const user = userEvent.setup(); renderPage();
+      await user.click(await screen.findByRole("button", { name: /Xoá lịch sử đã xem/ }));
+      await user.click(screen.getByRole("button", { name: "Giữ lịch sử" }));
+      expect(stored).toEqual(["exam"]);
+      await user.click(screen.getByRole("button", { name: /Xoá lịch sử đã xem/ }));
+      await user.click(screen.getByRole("button", { name: "Xoá lịch sử" }));
+      expect(await screen.findByRole("status")).toHaveTextContent("Đã xoá lịch sử");
+      expect(stored).toEqual([]);
+    });
+
+    it("does not report the history clear as done when the pins cannot be erased, and works on retry", async () => {
+      refuseClear = true;
+      const user = userEvent.setup(); renderPage();
+      await user.click(await screen.findByRole("button", { name: /Xoá lịch sử đã xem/ }));
+      await user.click(screen.getByRole("button", { name: "Xoá lịch sử" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(LOCAL_ERASE_FAILED.text);
+      expect(screen.queryByText(/Đã xoá lịch sử/)).not.toBeInTheDocument();
+      expect(stored).toEqual(["exam"]);
+      refuseClear = false;
+      await user.click(screen.getByRole("button", { name: "Xoá lịch sử" }));
+      expect(await screen.findByRole("status")).toHaveTextContent("Đã xoá lịch sử");
+      expect(stored).toEqual([]);
+    });
+
+    it("forgets the pins after the profile is deleted", async () => {
+      vi.mocked(deleteGuest).mockResolvedValue(undefined);
+      const user = userEvent.setup();
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={[{ pathname: "/profile", state: { confirmDelete: true } }]}>
+            <ProfilePage />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Xóa vĩnh viễn" }));
+      await waitFor(() => expect(deleteGuest).toHaveBeenCalledOnce());
+      await waitFor(() => expect(stored).toEqual([]));
+    });
   });
 
   it("does not report the history clear as done when this device refuses to erase Lá's line memory (Codex P1 on #734)", async () => {
