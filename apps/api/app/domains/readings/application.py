@@ -1096,6 +1096,17 @@ class ReadingApplicationService:
                 extra={"purpose": plan_record.plan.purpose.value},
             )
 
+    async def background_lens_of(
+        self, *, guest_id: UUID, profile_id: UUID, revision_id: UUID
+    ) -> BackgroundLens | None:
+        """The angle one of the owner's revisions was written from; read only (US-30 AC-LC-07)."""
+
+        revision = await self._repository.get_revision(guest_id, profile_id, revision_id)
+        if revision is None:
+            return None
+        plan = await self._repository.get_plan(guest_id, profile_id, revision.plan_id)
+        return None if plan is None else plan.plan.background_lens
+
     async def activate(
         self,
         *,
