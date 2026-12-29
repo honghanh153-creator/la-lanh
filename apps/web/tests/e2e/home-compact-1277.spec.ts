@@ -15,14 +15,16 @@ import { build, type Plugin } from "vite";
 // AC-HG08 runs in all five states of a very tired person (mood Đuối, no mood yet, offline, note
 // loading, note failed), at both sizes, and in each of them the tap makes no request and writes no storage
 // (AC-HG09, HG12). AC-HG13 is measured on the same build: axe, 200% text, 16px body text, 44px
-// targets, buttons with words, reading order and a heading per block. Synthetic data only.
+// targets, visible words on every button and link, reading order and a heading per block. Synthetic data only.
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT_DIR = resolve(WEB_ROOT, "test-results/home-compact");
 const FLAG_ON_ORIGIN = "http://home-compact-on.e2e.invalid";
 const NOTE_ID = "note-test";
 const savedMood = "Đuối";
-// Icon buttons on the first screen that have an accessible name but no visible words yet.
-const ICON_ONLY_OPEN = ["Tạm dừng chuyển động", "Trang cá nhân", "Ẩn câu của Lá", "Trúng", "Chưa trúng", "Chia sẻ note"];
+// The controls of the first screen that are drawn with an icon: each shows its own accessible name as
+// words (AC-HG13 "nút luôn có chữ"). With a newer reading offered, the gift replaces Lá's line.
+const ICON_BUTTONS = ["Tạm dừng chuyển động", "Trang cá nhân", "Ẩn câu của Lá", "Trúng", "Chưa trúng", "Chia sẻ note"];
+const GIFT_BUTTONS = ["Tạm dừng chuyển động", "Trang cá nhân", "Để bản mới lại sau", "Trúng", "Chưa trúng", "Chia sẻ note"];
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }] as const;
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 
@@ -51,13 +53,25 @@ const dailyNote = {
   },
 };
 
+// A newer reading is waiting, so Lá's row shows the reading gift instead of her line.
+const noteWithGift = {
+  ...dailyNote,
+  reading_projection: {
+    ...dailyNote.reading_projection,
+    available_update: {
+      revision_id: "00000000-0000-4000-8000-000000000011", message: "Có một bản đọc mới đang chờ bạn",
+      content: { ...dailyNote.reading_projection.active, revision_id: "00000000-0000-4000-8000-000000000011" },
+    },
+  },
+};
+
 function answer(key: string): { status: number; json: unknown } | null {
   switch (key) {
     case "GET /v1/session":
     case "POST /v1/session/renew":
       return { status: 200, json: active };
     case "GET /v1/daily-note":
-      return { status: 200, json: dailyNote };
+      return { status: 200, json: scenario === "gift" ? noteWithGift : dailyNote };
     case `GET /v1/daily-note/${NOTE_ID}/mood`:
       return { status: 200, json: scenario === "no-mood" ? null : { id: "mood-test", daily_note_id: NOTE_ID, mood: savedMood, checked_in_at: "2026-09-02T01:00:00Z" } };
     case "GET /v1/daily-note/resonance":
@@ -83,7 +97,7 @@ function answer(key: string): { status: number; json: unknown } | null {
 
 
 // The five states of AC-HG08. "tired" is the default: mood Đuối, note loaded.
-type Scenario = "tired" | "no-mood" | "offline" | "loading" | "error";
+type Scenario = "tired" | "no-mood" | "offline" | "loading" | "error" | "gift";
 let scenario: Scenario = "tired";
 let unmocked: string[] = [];
 test.beforeEach(async ({ page }) => {
@@ -213,7 +227,7 @@ test.describe("with the flag on in a throwaway build", () => {
     }
   });
 
-  for (const state of ["tired", "no-mood"] as const) {
+  for (const state of ["tired", "no-mood", "gift"] as const) {
     test(`Trang chủ gọn and the Nghỉ page stay readable and touchable, also at 200% text, in the state "${state}" (AC-HG13)`, async ({ page }, testInfo) => {
       scenario = state;
       await serveFlagOnBuild(page, dist);
@@ -235,9 +249,11 @@ test.describe("with the flag on in a throwaway build", () => {
             expect.soft(layout.moonSeen.filter((seen) => seen < 44), `moon button under 44px in view ${at}`).toEqual([]);
             expect.soft(layout.small, `targets under 44px ${at}`).toEqual([]);
             expect.soft(layout.smallText, `body text under 16px ${at}`).toEqual([]);
-            // "Nút luôn có chữ" is NOT met for these shared icon buttons (open, see US-27). The list is
-            // exact, so a new icon-only control fails here; each still has a name for a screen reader.
-            expect.soft(layout.wordless.filter((label) => !ICON_ONLY_OPEN.includes(label)), `new buttons or links without words ${at}`).toEqual([]);
+            expect.soft(layout.wordless, `buttons or links without visible words ${at}`).toEqual([]);
+            expect.soft(layout.spilled, `words that spill out of their button ${at}`).toEqual([]);
+            expect.soft(layout.overlapping, `targets drawn over each other ${at}`).toEqual([]);
+            // Guards the checks above against an empty page: the icon controls are there, words and all.
+            if (path === "/home") expect.soft(layout.named, `icon controls showing their name ${at}`).toEqual(expect.arrayContaining(state === "gift" ? GIFT_BUTTONS : ICON_BUTTONS));
             if (path === "/home") {
               expect.soft(layout.blocks.map((b) => b.block), `reading order ${at}`).toEqual(["lead", "note"]);
               expect.soft(layout.blocks.map((b) => b.top), `screen order follows reading order ${at}`).toEqual([...layout.blocks.map((b) => b.top)].sort((a, b) => a - b));
@@ -278,6 +294,7 @@ test.describe("with the flag on in a throwaway build", () => {
         expect(layout.bottom, `Nghỉ is in the first screen and not under the bottom bar (${state}, ${width}x${height})`).toBeLessThanOrEqual(Math.min(layout.vh, layout.navTop ?? layout.vh));
         expect(layout.height).toBeGreaterThanOrEqual(44);
         expect(layout.width).toBeGreaterThanOrEqual(44);
+        expect((await accessLayout(page)).wordless, `buttons or links without visible words (${state}, ${width}x${height})`).toEqual([]);
         if (width === 390) await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `state-${state}-${width}.png`), animations: "disabled", scale: "css" });
 
         // Count the taps: exactly one reaches the page, and one is enough.
@@ -346,7 +363,35 @@ async function accessLayout(page: Page) {
     const name = (el: Element) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""} "${(el.textContent ?? "").trim().slice(0, 40)}"`;
     const targets = Array.from(document.querySelectorAll("main a[href], main button, .app-nav a")).filter(shown);
     const width = document.documentElement.clientWidth;
+    // Every button and link on screen, the bottom bar and anything outside main included.
+    const controls = Array.from(document.querySelectorAll<HTMLElement>("button, a[href]")).filter(shown);
+    // Words drawn by CSS count as visible only at 14px or more; a browser may report attr() unresolved.
+    const drawn = (el: HTMLElement) => ["::before", "::after"].map((pseudo) => {
+      const style = getComputedStyle(el, pseudo);
+      if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.fontSize) < 14) return "";
+      const attr = /^attr\((.+)\)$/.exec(style.content);
+      return attr ? el.getAttribute(attr[1]) ?? "" : /^"(.*)"$/.exec(style.content)?.[1] ?? "";
+    }).join("");
+    const hasWords = (text: string) => new RegExp("\\p{L}{2}", "u").test(text);
+    // innerText also returns screen-reader-only text (a 1px clipped box), so walk the text nodes instead.
+    const written = (el: HTMLElement) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let words = "";
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const holder = node.parentElement!;
+        if (shown(holder) || (holder !== el && getComputedStyle(holder).display === "contents")) words += node.textContent ?? "";
+      }
+      return words;
+    };
+    const boxes = targets.filter((el) => !el.closest(".app-nav")).map((el) => ({ el, r: el.getBoundingClientRect() }));
     return {
+      named: controls.filter((el) => hasWords(drawn(el)) && drawn(el) === el.getAttribute("aria-label")).map((el) => el.getAttribute("aria-label")),
+      spilled: controls.filter((el) => hasWords(drawn(el)) && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).map(name),
+      overlapping: boxes.flatMap((a, i) => boxes.slice(i + 1)
+        .filter((b) => !a.el.contains(b.el) && !b.el.contains(a.el)
+          && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1
+          && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1)
+        .map((b) => `${name(a.el)} / ${name(b.el)}`)),
       overflow: document.documentElement.scrollWidth - width,
       outside: [...targets, ...Array.from(main.querySelectorAll("p, h1, h2, h3, li")).filter(shown)]
         // The moon is drawn to hang over the card's corner; its visible part is checked below.
@@ -361,8 +406,7 @@ async function accessLayout(page: Page) {
         .map(({ el, r }) => `${name(el)} ${Math.round(r.width)}x${Math.round(r.height)}`),
       smallText: Array.from(main.querySelectorAll("p, li, dd, blockquote")).filter((el) => shown(el) && el.textContent?.trim())
         .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => `${name(el)} ${getComputedStyle(el).fontSize}`),
-      wordless: Array.from(document.querySelectorAll("main button, main a[href]")).filter(shown)
-        .filter((el) => !new RegExp("\\p{L}{2}", "u").test((el as HTMLElement).innerText ?? ""))
+      wordless: controls.filter((el) => !hasWords(written(el)) && !hasWords(drawn(el)))
         .map((el) => el.getAttribute("aria-label") || `no accessible name: ${name(el)}`),
       blocks: Array.from(main.querySelectorAll("[data-home-block]")).map((el) => ({
         block: el.getAttribute("data-home-block"),

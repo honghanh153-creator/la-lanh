@@ -496,7 +496,7 @@ export function HomePage() {
   if (!note) {
     const heading = missingSession ? "Phiên riêng đã khép lại." : noteQuery.isError ? "Note chưa về kịp." : "Chưa có Lá để nhắc bạn.";
     return (
-      <main className="app-page home-page signal-note-home" data-home-motion="running">
+      <main className={`app-page home-page signal-note-home${homeCompactOn() ? " home-compact" : ""}`} data-home-motion="running">
         <HomeHeader />
         {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
         <HomeValueHero moon={moonLabel} />
@@ -1065,7 +1065,7 @@ function HomeLoading() {
   const { vibe } = useVibe();
   const state: HomeCompanionState = "loading";
   return (
-    <main className="app-page home-page signal-note-home" data-home-motion="running">
+    <main className={`app-page home-page signal-note-home${homeCompactOn() ? " home-compact" : ""}`} data-home-motion="running">
       <HomeHeader />
       {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
       <HomeValueHero moon={moonPhase().label} />
