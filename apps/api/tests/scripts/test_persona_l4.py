@@ -1,12 +1,15 @@
 """The L4 measurement round (thresholds: qa/personas/thresholds-l4-2026-12-20.md)."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from app.domains.readings.quiet_day import QUIET_WEEKDAYS
 from scripts import persona_l4 as l4
+from scripts import persona_sim as sim
 from scripts import persona_stability as ps
 
 POOL = Path(__file__).resolve().parents[4] / "qa" / "personas" / "personas-1000.json"
@@ -184,3 +187,111 @@ def test_planted_cases_are_renamed_and_drawn_from_the_judged_people() -> None:
     assert not {c["id"] for c in controls} & pool_ids
     assert {c["copy_of"] for c in controls} <= set(ids)
     assert controls == l4.controls_for(list(reversed(ids)), ps.CONTROLS)
+
+
+@pytest.mark.parametrize(
+    ("text", "task"),
+    [
+        ("Ngày nào cũng bị giao việc.", True),
+        ("Nhiều bước nhỏ mỗi ngày.", True),
+        ("ngay nao cung bat minh lam viec nay viec kia", True),
+        ("Không nói gì về công việc của mình", False),
+        ("", False),
+    ],
+)
+def test_task_complaints_are_counted_by_a_fixed_list(text: str, task: bool) -> None:
+    assert l4.task_complaint(text) is task
+
+
+def test_mixed_days_are_spread_over_the_week_and_hold_two_quiet_days_in_seven() -> None:
+    pool = json.loads(l4.POOL.read_text(encoding="utf-8"))["personas"]
+    weekdays: list[int] = []
+    for person in pool:
+        days = l4.mixed_days(person["id"])
+        assert days == l4.mixed_days(person["id"]) and 0 < min(days) and max(days) < sim.DAYS
+        mine = [(sim.START + timedelta(days=d)).weekday() for d in days]
+        assert len(set(mine)) == 4
+        weekdays += mine
+    assert sum(d in QUIET_WEEKDAYS for d in weekdays) / len(weekdays) == pytest.approx(
+        2 / 7, abs=0.02
+    )
+    # why the weekly set cannot answer AC-QUIET-12: it holds nothing but quiet days
+    assert {(sim.START + timedelta(days=d)).weekday() for d in l4.all_days("P1")} <= QUIET_WEEKDAYS
+
+
+def _run(folder: Path, meta: dict[str, Any], row: dict[str, Any]) -> Path:
+    folder.mkdir()
+    (folder / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    (folder / "transcript.jsonl").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    return folder
+
+
+def test_both_arms_come_from_one_quiet_day_run(tmp_path: Path) -> None:
+    folded = {
+        "persona": "P1",
+        "headline": "h",
+        "action": None,
+        "quiet_kind": "day",
+        "folded_action": "Uống nước",
+        "action_box": "Hôm nay chỉ đọc",
+    }
+    quiet = _run(tmp_path / "quiet", {"daily_quiet_days": "on"}, folded)
+    assert l4.rows_for(quiet, "folded") == [folded]
+    assert l4.rows_for(quiet, "open") == [{"persona": "P1", "headline": "h", "action": "Uống nước"}]
+    plain = _run(tmp_path / "plain", {}, {"persona": "P1", "action": "Uống nước"})
+    assert l4.rows_for(plain, None) == [{"persona": "P1", "action": "Uống nước"}]
+    for run, box in ((quiet, None), (plain, "open")):
+        with pytest.raises(ValueError):
+            l4.rows_for(run, box)
+
+
+def _arm(box: str, understood: int, complaints: int) -> dict[str, Any]:
+    ids = [p["id"] for p in json.loads(l4.POOL.read_text(encoding="utf-8"))["personas"][:100]]
+    scores = _scores({pid: (understood, 3) for pid in ids}) | {"box": box, "days": "mixed"}
+    for pid in ids[:complaints]:
+        scores["people"][pid]["complaint"] = "Ngày nào cũng bị giao việc"
+    return scores
+
+
+def test_the_quiet_day_result_needs_fewer_complaints_and_no_loss() -> None:
+    pool = json.loads(l4.POOL.read_text(encoding="utf-8"))["personas"]
+    good = l4.quiet_result(_arm("open", 3, 24), _arm("folded", 3, 12), pool)
+    assert (good["complaints_met"], good["understood_met"]) == (True, True)
+    assert set(good["groups"]) == {"all", "Căng", "Lạc trôi"}
+    bad = l4.quiet_result(_arm("open", 3, 24), _arm("folded", 2, 13), pool)
+    assert (bad["complaints_met"], bad["understood_met"]) == (False, False)
+    with pytest.raises(ValueError):
+        l4.quiet_result(_arm("folded", 3, 0), _arm("folded", 3, 0), pool)
+
+
+def test_scores_of_two_rubrics_are_never_compared() -> None:
+    v7, v8 = {"rubric": "app-judge-v7-2026-12-15"}, {"rubric": "app-judge-v8-2026-12-26"}
+    assert l4.one_rubric(None, v8, v8) == "app-judge-v8-2026-12-26"
+    assert l4.one_rubric(v7) == "app-judge-v7-2026-12-15"
+    with pytest.raises(ValueError, match="rubric khác nhau"):
+        l4.one_rubric(v7, v8)
+
+
+def test_rubric_v8_is_checked_on_people_nobody_read_while_writing_it() -> None:
+    sets = l4.load_sets()
+    assert len(set(sets["H2"])) == 100 and not set(sets["H2"]) & set(sets["R"])
+    assert l4.H2_SEED == "l4-h2:2026-12-26"
+
+
+def test_a_rejudging_is_held_to_the_marks_of_689() -> None:
+    extra = {"set": "H2", "flags_added_by_closed_list": 0}
+    first, again = (_arm("folded", 3, 0) | extra for _ in range(2))
+    assert "**ĐẠT mốc AC1" in l4.render_stability(first, again)
+
+    one = next(iter(again["people"].values()))
+    one["flags"]["pressure"] = not one["flags"]["pressure"]
+    text = l4.render_stability(first, again)
+    assert "**CHƯA ĐẠT mốc AC1" in text and "1 người có cờ khác nhau" in text
+
+
+@pytest.mark.parametrize(
+    "change", [{"git_head": "other"}, {"set": "H"}, {"planted": {"total": 10, "caught": 8}}]
+)
+def test_two_judgings_of_different_things_are_not_a_stability_check(change: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        l4.stability_result(_arm("folded", 3, 0), _arm("folded", 3, 0) | change)

@@ -195,3 +195,58 @@ test.describe("with the switch on in a throwaway build", () => {
     unmocked = [];
   });
 });
+
+// US-29 AC-B04, AC-B35: no sign-in, no birth date and no network are needed once the code is here.
+// The session mock answers "no session" or drops the call, so a session check on this route shows up
+// as a move to onboarding or as the covering screen.
+test.describe("with the switch on and no usable session", () => {
+  let dist = "";
+
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeAll(async ({}, testInfo) => {
+    testInfo.setTimeout(240_000);
+    dist = await buildBackpackOn(`nosession-${testInfo.project.name}-w${testInfo.workerIndex}`);
+  });
+
+  async function expectOpen(page: Page, why: string) {
+    await expect(heading(page), why).toHaveText("Chọn điều đang nặng, tối đa 3");
+    await expect(page.getByRole("button", { name: "xem thông tin hỗ trợ" }), why).toBeVisible();
+    await expect(page.locator(".session-check"), why).toHaveCount(0);
+    await expect(page, why).toHaveURL(`${ON_ORIGIN}/ganh-hom-nay`);
+  }
+
+  for (const mode of ["missing", "offline"] as const) {
+    test(`the flow and its support line work and survive a tab restore, session ${mode} (AC-B04, AC-B35)`, async ({ page }) => {
+      const unmocked: string[] = [];
+      const sessionCalls: string[] = [];
+      await serveBackpack(page, dist, unmocked, mode, sessionCalls);
+      await page.goto(`${ON_ORIGIN}/ganh-hom-nay`);
+      await expectOpen(page, "first open");
+      await toReply(page);
+      await page.evaluate(() => {
+        const show = (value: string) => {
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
+          document.dispatchEvent(new Event("visibilitychange"));
+        };
+        show("hidden");
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        show("visible");
+        window.dispatchEvent(new Event("focus"));
+      });
+      await expectOpen(page, "after a restore");
+      await expectFirstStepEmpty(page, "after a restore");
+      await toReply(page);
+      expect(sessionCalls, "session checks from the backpack").toEqual([]);
+      expect(unmocked, "API calls without a mock").toEqual([]);
+    });
+  }
+
+  test("a private screen still goes to onboarding without a session", async ({ page }) => {
+    const sessionCalls: string[] = [];
+    await serveBackpack(page, dist, [], "missing", sessionCalls);
+    await page.goto(`${ON_ORIGIN}/saved`);
+    await expect(page).toHaveURL(/\/welcome\?restart=1$/);
+    expect(sessionCalls.length).toBeGreaterThan(0);
+  });
+});
