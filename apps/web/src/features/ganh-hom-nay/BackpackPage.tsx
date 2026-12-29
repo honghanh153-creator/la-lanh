@@ -5,6 +5,7 @@ import { composeReply, WANTS, WEIGHTS, type Want, type Weight } from "./composeR
 import { copy, type CopyId } from "./copy";
 import { ItemGlyph } from "./ItemGlyph";
 import { COMMON_ITEMS, ITEM_CODES, itemIds, MAX_ITEMS, type ItemCode } from "./items";
+import { ReceiptSection } from "./ReceiptSection";
 import { SupportLine } from "./SupportLine";
 import { useBackpackLifetime } from "./useBackpackLifetime";
 import "./backpack.css";
@@ -258,6 +259,7 @@ export function BackpackPage() {
               {label("web.backpack.ui.reply.later")}
             </button>
           </div>
+          <ReceiptSection key={items.join("+") + weight} items={items} weight={weight!} />
           <p className="backpack__hint">{reply.truth}</p>
         </section>
       ) : null}
