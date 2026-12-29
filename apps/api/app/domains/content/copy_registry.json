@@ -20366,6 +20366,12 @@
    "status": "pending"
   },
   {
+   "id": "web.lens-cards.same",
+   "category": "reading",
+   "text": "Note hôm nay vốn đã theo góc này, nên lời vẫn vậy.",
+   "status": "pending"
+  },
+  {
    "id": "week.transit.sun.easy",
    "category": "reading",
    "text": "Tuần này hợp để xem lại việc nào đang mang tên mình. Thử nhận một việc có tên mình trên đó.",
