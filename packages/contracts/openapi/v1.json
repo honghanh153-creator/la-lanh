@@ -1688,9 +1688,6 @@
             "title": "Action Key",
             "type": "string"
           },
-          "background_lens": {
-            "$ref": "#/components/schemas/BackgroundLens"
-          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1765,7 +1762,6 @@
           "daily_note_id",
           "revision_id",
           "state",
-          "background_lens",
           "action_key",
           "action",
           "observation",
