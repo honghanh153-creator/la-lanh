@@ -26,6 +26,9 @@ const savedMood = "Đuối";
 const ICON_BUTTONS = ["Tạm dừng chuyển động", "Trang cá nhân", "Ẩn câu của Lá", "Trúng", "Chưa trúng", "Chia sẻ note"];
 const GIFT_BUTTONS = ["Tạm dừng chuyển động", "Trang cá nhân", "Để bản mới lại sau", "Trúng", "Chưa trúng", "Chia sẻ note"];
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }] as const;
+// Where the Nghỉ button must be in view at both text sizes: the two sizes of AC-HG18 and the narrowest
+// and widest phones around them.
+const REST_SIZES = [{ width: 320, height: 568 }, { width: 320, height: 640 }, ...SIZES, { width: 430, height: 932 }];
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 
 const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
@@ -229,10 +232,11 @@ test.describe("with the flag on in a throwaway build", () => {
 
   for (const state of ["tired", "no-mood", "gift"] as const) {
     test(`Trang chủ gọn and the Nghỉ page stay readable and touchable, also at 200% text, in the state "${state}" (AC-HG13)`, async ({ page }, testInfo) => {
+      test.slow(); // five screen sizes, with axe on each
       scenario = state;
       await serveFlagOnBuild(page, dist);
       mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
-      for (const { width, height } of SIZES) {
+      for (const { width, height } of REST_SIZES) {
         await page.setViewportSize({ width, height });
         for (const path of ["/home", "/nghi"]) {
           await page.goto(`${FLAG_ON_ORIGIN}${path}`);
@@ -255,13 +259,55 @@ test.describe("with the flag on in a throwaway build", () => {
             // Guards the checks above against an empty page: the icon controls are there, words and all.
             if (path === "/home") expect.soft(layout.named, `icon controls showing their name ${at}`).toEqual(expect.arrayContaining(state === "gift" ? GIFT_BUTTONS : ICON_BUTTONS));
             if (path === "/home") {
+              expect.soft(await restHidden(page), `Nghỉ outside the first screen ${at}`).toEqual([]);
               expect.soft(layout.blocks.map((b) => b.block), `reading order ${at}`).toEqual(["lead", "note"]);
               expect.soft(layout.blocks.map((b) => b.top), `screen order follows reading order ${at}`).toEqual([...layout.blocks.map((b) => b.top)].sort((a, b) => a - b));
               expect.soft(layout.blocks.filter((b) => !b.heading), `blocks without a heading ${at}`).toEqual([]);
             }
-            if (zoom === "200%") await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `zoom200-${path.slice(1)}-${state}-${width}.png`), animations: "disabled", scale: "css", fullPage: true });
+            if (zoom === "200%" && path === "/home") await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `fold200-home-${state}-${width}x${height}.png`), animations: "disabled", scale: "css" });
+            if (zoom === "200%") await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `zoom200-${path.slice(1)}-${state}-${width}x${height}.png`), animations: "disabled", scale: "css", fullPage: true });
           }
         }
+      }
+    });
+  }
+
+  // Codex auto-1 on #1566: the position was checked at normal text only, and at 200% the button fell below the fold.
+  for (const state of ["tired", "no-mood", "gift", "cached", "offline", "loading", "error"] as const) {
+    test(`Nghỉ is in view without scrolling at 100% and 200% text, 320 to 430px wide, in the state "${state}" (AC-HG07, HG08)`, async ({ page }) => {
+      test.slow(); // five screen sizes
+      await serveFlagOnBuild(page, dist);
+      for (const { width, height } of REST_SIZES) {
+        await page.setViewportSize({ width, height });
+        scenario = state === "offline" || state === "cached" ? "tired" : state;
+        await page.goto(`${FLAG_ON_ORIGIN}/home`);
+        await expect(page.getByRole("link", { name: "Nghỉ", exact: true })).toBeVisible();
+        if (state === "error") await expect(page.getByRole("heading", { name: "Note chưa về kịp." })).toBeVisible();
+        else if (state !== "loading") await expect(page.getByRole("region", { name: "Note hôm nay" })).toBeVisible();
+        if (state === "cached") {
+          // The note stays on screen while asking for a newer one fails: a status line joins the screen.
+          // A minute later (the app asks again after 30 seconds) the person comes back from the Nghỉ page.
+          await page.getByRole("link", { name: "Nghỉ", exact: true }).click();
+          await expect(page.getByRole("heading", { name: "Nghỉ một chút" })).toBeVisible();
+          scenario = "error";
+          await page.clock.setFixedTime((await page.evaluate(() => Date.now())) + 60_000);
+          await page.goBack();
+          await expect(page.getByText("Đang xem đúng bản đã mở gần nhất trên máy")).toBeVisible({ timeout: 15_000 }); // the app tries once more first
+        }
+        if (state === "offline") {
+          await page.waitForLoadState("networkidle");
+          scenario = "offline";
+          await page.context().setOffline(true);
+        }
+        for (const zoom of ["100%", "200%"]) {
+          await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, zoom);
+          expect.soft(await restHidden(page), `Nghỉ (${state}) at ${width}x${height}, text ${zoom}`).toEqual([]);
+        }
+        // The one tap, on the spot where the button is drawn at 200% text: no scrolling helps it.
+        const spot = await restLayout(page);
+        await page.mouse.click((spot.left + spot.right) / 2, (spot.top + spot.bottom) / 2);
+        await expect.soft(page.getByRole("heading", { name: "Nghỉ một chút" }), `the tap at ${width}x${height}, text 200%`).toBeVisible({ timeout: 2000 });
+        if (state === "offline") await page.context().setOffline(false);
       }
     });
   }
@@ -321,6 +367,18 @@ test.describe("with the flag on in a throwaway build", () => {
     });
   }
 });
+
+/** Why the Nghỉ button could not be tapped right now without scrolling (AC-HG07, AC-HG08); empty when it can. */
+async function restHidden(page: Page): Promise<string[]> {
+  const { top, bottom, vh, navTop, scrolled, hit } = await restLayout(page);
+  const floor = Math.min(vh, navTop ?? vh);
+  return [
+    ...(scrolled > 0 ? [`the page is scrolled by ${scrolled}`] : []),
+    ...(top < 0 ? [`top ${Math.round(top)} is above the screen`] : []),
+    ...(bottom > floor ? [`bottom ${Math.round(bottom)} is below ${Math.round(floor)}`] : []),
+    ...(hit ? [] : ["something lies over it"]),
+  ];
+}
 
 const withoutTitle = (snapshot: string) => snapshot.replace(/,"title":"[^"]*"/, "");
 
@@ -424,7 +482,9 @@ async function restLayout(page: Page) {
     const nav = document.querySelector<HTMLElement>(".app-nav");
     return {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      top: r.top, bottom: r.bottom, width: r.width, height: r.height, vh: window.innerHeight,
+      top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height, vh: window.innerHeight,
+      scrolled: window.scrollY,
+      hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === link,
       navTop: nav ? nav.getBoundingClientRect().top : null,
       navLabels: Array.from(document.querySelectorAll(".app-nav a")).map((a) => a.textContent?.trim()),
     };
