@@ -83,7 +83,8 @@ def test_resonance_api_is_owner_bound_atomic_bounded_and_no_store() -> None:
         )
         assert recorded.status_code == 200
         assert recorded.json()["choice"] == "hit"
-        assert recorded.json()["background_lens"] == "relationships"
+        # US-30 AC-LC-07: an older app may send the angle; it is accepted and not kept.
+        assert recorded.json()["background_lens"] is None
         assert recorded.headers["cache-control"] == "no-store, max-age=0"
 
         duplicate = client.put(
