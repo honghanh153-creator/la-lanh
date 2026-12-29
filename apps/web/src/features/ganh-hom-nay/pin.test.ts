@@ -117,9 +117,15 @@ describe("pinStore: rules when on (AC-P02, P03, P05)", () => {
     expect(f.get()).toEqual(["exam"]);
   });
 
-  it("a backend that throws on load reads as empty", async () => {
+  it("a backend that throws on load reads as unknown (null), never as empty (Codex P1 round 3 on #1543)", async () => {
     const pin = await load(true);
     pin.setPinBackend({ load: () => Promise.reject(new Error("x")), save: () => Promise.resolve(), clear: () => Promise.resolve() });
+    expect(await pin.readPins()).toBeNull();
+  });
+
+  it("an empty store that was read fine is an empty list, not unknown", async () => {
+    const pin = await load(true);
+    pin.setPinBackend(fake().backend);
     expect(await pin.readPins()).toEqual([]);
   });
 });

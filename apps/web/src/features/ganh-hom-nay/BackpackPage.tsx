@@ -52,6 +52,10 @@ export function BackpackPage() {
     setListenerOpen(false);
     setOfferPicked(null);
     setCopied(null);
+    // The pick was just dropped (AC-B27). Pinned items are pre-selected only when the page opens, so
+    // from here on never again, and a read that began before this reset is dropped and redone.
+    preselected.current = true;
+    pins.fence();
   };
   useBackpackLifetime(reset);
 
@@ -273,9 +277,12 @@ export function BackpackPage() {
           </div>
           <ReceiptSection key={items.join("+") + weight} items={items} weight={weight!} />
           <PinControl items={items} pins={pins} />
-          <p className="backpack__hint">
-            {pins.available && pins.pins.length > 0 ? label("web.backpack.reply.truth_pinned") : reply.truth}
-          </p>
+          {/* Neither sentence is true until the pins were read: not while loading, not after a failed read. */}
+          {!pins.available || pins.status === "ready" ? (
+            <p className="backpack__hint">
+              {pins.available && pins.pins.length > 0 ? label("web.backpack.reply.truth_pinned") : reply.truth}
+            </p>
+          ) : null}
         </section>
       ) : null}
     </main>

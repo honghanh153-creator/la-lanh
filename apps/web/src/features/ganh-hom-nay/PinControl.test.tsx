@@ -15,8 +15,10 @@ const text = (id: keyof typeof BACKPACK_COPY) => BACKPACK_COPY[id];
 
 let stored: string[] = [];
 let failClear = false;
+let failLoad = false;
+let loads = 0;
 const backend: PinBackend = {
-  load: () => Promise.resolve([...stored]),
+  load: () => (loads++, failLoad ? Promise.reject(new Error("offline")) : Promise.resolve([...stored])),
   save: (codes) => {
     stored = [...codes];
     return Promise.resolve();
@@ -51,6 +53,8 @@ async function reach(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   stored = [];
   failClear = false;
+  failLoad = false;
+  loads = 0;
 });
 afterEach(async () => {
   const { setPinBackend } = await import("./pin");
@@ -169,6 +173,248 @@ describe("pin UI (flags mocked on; the real ones stay false)", () => {
     });
     expect(stored).toEqual([]);
     expect(result.current.pins).toEqual([]);
+  });
+
+  // Codex P1 round 2 on #1543: a first read that is still on its way must not undo a reset of the
+  // page (AC-B27) or a pin that was saved after it began. Each case holds the first read open.
+  describe("a first read held open (AC-B27, AC-P07)", () => {
+    let release!: () => void;
+    let held: Promise<void>;
+    let firstSnapshot: string[];
+    let calls: number;
+    const holdFirstLoad = async (snapshot: string[]) => {
+      const { setPinBackend } = await import("./pin");
+      held = new Promise<void>((resolve) => { release = resolve; });
+      firstSnapshot = snapshot;
+      calls = 0;
+      setPinBackend({
+        ...backend,
+        load: async () => {
+          calls += 1;
+          if (calls > 1) return [...stored];
+          await held;
+          return [...firstSnapshot];
+        },
+      });
+    };
+    afterEach(() => {
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    });
+
+    const leave: Record<string, () => void> = {
+      "the tab is hidden": () => {
+        Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      },
+      "the page is left (pagehide)": () => { window.dispatchEvent(new Event("pagehide")); },
+      "Che nhanh fires": () => { window.dispatchEvent(new Event(QUICK_HIDE_EVENT)); },
+    };
+    it.each(Object.keys(leave))("does not pick the pinned item again when %s before the read ends", async (when) => {
+      stored = ["exam"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { BackpackPage } = await import("./BackpackPage");
+      render(<MemoryRouter><BackpackPage /></MemoryRouter>);
+      act(() => leave[when]());
+      await act(async () => {
+        release();
+        await held;
+      });
+      await screen.findByRole("button", { name: "Thi", pressed: false });
+      expect(screen.queryByRole("button", { name: "Thi", pressed: true })).toBeNull();
+    });
+
+    it("still picks the pinned item for a page that was not left (AC-P07)", async () => {
+      stored = ["exam"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { BackpackPage } = await import("./BackpackPage");
+      render(<MemoryRouter><BackpackPage /></MemoryRouter>);
+      await act(async () => {
+        release();
+        await held;
+      });
+      await screen.findByRole("button", { name: "Thi", pressed: true });
+    });
+
+    it("a late empty read does not hide a pin that was saved after it began", async () => {
+      stored = [];
+      await setup();
+      await holdFirstLoad([]);
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      await act(async () => {
+        await result.current.pin("exam");
+      });
+      expect(result.current.pins).toEqual(["exam"]);
+      await act(async () => {
+        release();
+        await held;
+      });
+      expect(result.current.pins).toEqual(["exam"]);
+    });
+
+    it("a late read that still lists a pin does not bring back one that was removed after it began", async () => {
+      stored = ["exam"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      await act(async () => {
+        await result.current.unpin("exam");
+      });
+      expect(result.current.pins).toEqual([]);
+      await act(async () => {
+        release();
+        await held;
+      });
+      expect(result.current.pins).toEqual([]);
+    });
+
+    it("fence drops the read that began before it and reads again", async () => {
+      stored = ["job_search"];
+      await setup();
+      await holdFirstLoad(["exam"]);
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      act(() => {
+        result.current.fence();
+      });
+      await waitFor(() => expect(result.current.pins).toEqual(["job_search"]));
+      await act(async () => {
+        release();
+        await held;
+      });
+      expect(result.current.pins).toEqual(["job_search"]);
+    });
+  });
+
+  // Codex P1 round 3 on #1543: a read that failed is "unknown", never "no pins". Nothing on screen may
+  // claim that nothing is kept, hide a stored pin or its count because the store could not be read.
+  describe("a read that fails is not an empty store (AC-B19, AC-P05)", () => {
+    const pickJobSearchAndReply = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole("button", { name: /Tìm việc/ }));
+      await user.click(screen.getByRole("button", { name: "Tiếp" }));
+      await user.click(screen.getByRole("button", { name: "Nặng" }));
+      await user.click(screen.getByRole("button", { name: "Một bước đầu" }));
+    };
+
+    it("does not say that nothing is kept when the pins could not be read", async () => {
+      stored = ["exam"];
+      failLoad = true;
+      const { BackpackPage } = await setup();
+      const user = userEvent.setup();
+      render(<MemoryRouter><BackpackPage /></MemoryRouter>);
+      await pickJobSearchAndReply(user);
+      await screen.findByRole("heading", { name: text("web.backpack.ui.reply.title") });
+      expect(screen.queryByText(text("web.backpack.reply.truth"))).toBeNull();
+      expect(screen.queryByText(text("web.backpack.reply.truth_pinned"))).toBeNull();
+    });
+
+    it("does not say it while the first read is still on its way", async () => {
+      stored = [];
+      const { setPinBackend } = await import("./pin");
+      const { BackpackPage } = await setup();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      setPinBackend({ ...backend, load: async () => { await held; return [...stored]; } });
+      const user = userEvent.setup();
+      render(<MemoryRouter><BackpackPage /></MemoryRouter>);
+      await pickJobSearchAndReply(user);
+      await screen.findByRole("heading", { name: text("web.backpack.ui.reply.title") });
+      expect(screen.queryByText(text("web.backpack.reply.truth"))).toBeNull();
+      await act(async () => {
+        release();
+        await held;
+      });
+      expect(await screen.findByText(text("web.backpack.reply.truth"))).toBeTruthy();
+    });
+
+    it("says it after a read that worked and found nothing", async () => {
+      stored = [];
+      const { BackpackPage } = await setup();
+      const user = userEvent.setup();
+      render(<MemoryRouter><BackpackPage /></MemoryRouter>);
+      await pickJobSearchAndReply(user);
+      expect(await screen.findByText(text("web.backpack.reply.truth"))).toBeTruthy();
+    });
+
+    it("keeps the pins it already knew when reading again fails (hook)", async () => {
+      stored = ["exam"];
+      await setup();
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      expect(result.current.pins).toEqual(["exam"]);
+      failLoad = true;
+      act(() => {
+        window.dispatchEvent(new Event(PERSONAL_DATA_CLEARED_EVENT));
+      });
+      await waitFor(() => expect(result.current.status).toBe("error"));
+      expect(result.current.pins).toEqual(["exam"]);
+      failLoad = false;
+      act(() => result.current.fence());
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+    });
+
+    it("reports loading, then error when the first read fails, with no pins invented (hook)", async () => {
+      stored = ["exam"];
+      failLoad = true;
+      await setup();
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      expect(result.current.status).toBe("loading");
+      await waitFor(() => expect(result.current.status).toBe("error"));
+      expect(result.current.pins).toEqual([]);
+    });
+
+    it("a failed pin because the store cannot be read reads the store again", async () => {
+      stored = ["exam"];
+      failLoad = true;
+      await setup();
+      const { usePins } = await import("./usePins");
+      const { result } = renderHook(() => usePins());
+      await waitFor(() => expect(result.current.status).toBe("error"));
+      failLoad = false;
+      await act(async () => {
+        await result.current.pin("job_search");
+      });
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      expect(result.current.pins).toEqual(["exam", "job_search"]);
+    });
+
+    it("keeps the count on the home card when reading again fails", async () => {
+      stored = ["exam"];
+      const { BackpackEntryCard } = await setup();
+      render(<MemoryRouter><BackpackEntryCard noteDate="2026-12-20" /></MemoryRouter>);
+      await waitFor(() => expect(screen.getByText(text("web.backpack.pin.home_line.one"))).toBeTruthy());
+      failLoad = true;
+      const before = loads;
+      act(() => {
+        window.dispatchEvent(new Event(PERSONAL_DATA_CLEARED_EVENT));
+      });
+      await waitFor(() => expect(loads).toBeGreaterThan(before));
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByText(text("web.backpack.pin.home_line.one"))).toBeTruthy();
+    });
+
+    it("keeps the unpin button of a stored pin when reading again fails", async () => {
+      stored = ["exam"];
+      const { PinControl } = await import("./PinControl");
+      const { usePins } = await import("./usePins");
+      await setup();
+      const Probe = () => <PinControl items={["exam"]} pins={usePins()} />;
+      render(<Probe />);
+      await screen.findByRole("button", { name: text("web.backpack.pin.unpin") });
+      failLoad = true;
+      const before = loads;
+      act(() => {
+        window.dispatchEvent(new Event(PERSONAL_DATA_CLEARED_EVENT));
+      });
+      await waitFor(() => expect(loads).toBeGreaterThan(before));
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByRole("button", { name: text("web.backpack.pin.unpin") })).toBeTruthy();
+    });
   });
 
   it("home shows only the count, never a name (AC-P04)", async () => {
