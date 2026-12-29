@@ -1,6 +1,6 @@
 # Ngưỡng tuần 5–7 và số của bản cũ (T5-01, #1424)
 
-Phiên bản: `t5-t7-thresholds-2026-12-26-v1`. Ghi **trước** lần chấm đầu của tuần 5. Sửa gì thì tăng phiên bản và ghi lý do ở cuối file; không sửa sau khi đã thấy điểm.
+Phiên bản: `t5-t7-thresholds-2026-12-28-v2` (v2 chỉ thêm số "gửi hoặc rủ" của bản cũ; không đổi ngưỡng nào). Ghi **trước** lần chấm đầu của tuần 5. Sửa gì thì tăng phiên bản và ghi lý do ở cuối file; không sửa sau khi đã thấy điểm.
 
 **Đây là đo trên người giả, giám khảo là mô hình AI. Không phải người dùng thật.** Việc: #1424. Nguồn ngưỡng: `docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md` (mục "Cách đo", "Luật chung", "Mốc riêng theo tuần"). Cách chấm và luật đạt: `qa/personas/thresholds-l4-2026-12-20.md` (nhóm dưới 30 người ghi "chưa đủ bằng chứng"; khoảng tin cậy bootstrap theo người).
 
@@ -28,10 +28,14 @@ Bản cũ = `605e44d66a65` (S2 của lượt L4, đầu `collab/integration` lú
 | Thấy bình yên | 3,34 | 3,34 | 3,38 [3,23; 3,52] |
 | Bớt thấy một mình | 3,00 | 3,07 | chưa ghi trong repo |
 | Muốn quay lại | 1,67 | 1,66 | chưa ghi trong repo |
-| Gửi hoặc rủ | **chưa đo** | — | **chưa đo** |
+| Gửi hoặc rủ | **7/100** (v2) | — | **chưa đo** |
 
 - Thang 1–5, điểm tính bằng máy từ các dấu tốt/xấu theo rubric v7.
-- **Gửi hoặc rủ: chưa có số của bản cũ.** Bộ đo hiện tại (`persona_sim`, rubric v7) không có bước người giả gửi hoặc rủ ai, nên không có phép đo để lấy số. Số trong kế hoạch (10,5% cả app, 16,7%) là của bản mô tả bằng chữ, chỉ để hình dung, không dùng làm nền so. Việc đo số này cần thêm bước "gửi/rủ" cho người giả; ghi ở mục 5. Trước đó mọi mốc gửi/rủ của tuần 5–7 chỉ ghi "chưa đo", không ghi "đạt".
+- **Gửi hoặc rủ của bản cũ: 7/100** (7%), đo ngày 28.12.2026 bằng bước `judge-share-v1-2026-12-28` (không phải rubric v7). Gửi 3, rủ 4; nêu cụ thể 7/100; chỗ dùng: thẻ Note 2, thẻ Lá Khai Sinh 1, link mời Hợp gu 4. Chấm lại lần hai trên cùng chữ: lượt đối chiếu 5/100. Lượt 1 là số nền (đăng ký trước khi chấm), không lấy trung bình. Số trong kế hoạch (10,5% cả app, 16,7%) là của bản mô tả bằng chữ, không dùng làm nền so.
+  - Cách đo: `apps/api/scripts/persona_share.py`; câu hỏi và chỗ gửi/rủ ở `qa/personas/share/judge-share-v1-2026-12-28.md`; kết quả ở `qa/personas/share/result-ban-cu-605e44d-2026-12-28.json`. Tử số: gửi hoặc rủ; mẫu số: cả 100 người; đọc 4 ngày (1, 8, 15, 22).
+  - Bản chạy: dựng lại 29 ngày trên bản cũ ngày 28.12, sha256 của file chữ `600cdd425974f92b7b93e4929074e0842e0e809f3042570015f62229775a8f96`. Đây không phải file thô của lượt L4 (không còn tìm thấy), nên chưa đối chiếu được từng chữ với lượt đó.
+  - Đối chứng cài sẵn đúng 10/10 ở cả hai lượt. Đối chứng viết rất rõ ý, nên chỉ chứng tỏ giám khảo đọc hồ sơ, không chứng tỏ tỉ lệ đúng với người thật.
+  - **Cách dùng khi so tuần 5–7:** chấm bản mới bằng cùng bước đo, cùng model giám khảo, cùng 100 người. Bản mới có chỗ gửi/rủ khác thì chỉ sửa phần "App có những chỗ gửi hoặc rủ nào" và đặt phiên bản hướng dẫn mới. Hai lượt của cùng bản cũ đã lệch 2 điểm, nên một mức tăng khoảng 5 điểm là sát độ nhiễu; khi kết luận phải ghi khoảng tin cậy theo người.
 - Mốc ngưỡng "hơn bản cũ" của tuần 5–7 tính trên số của bộ cố định ở bảng này, ghép cặp theo người.
 
 ## 4. Ngưỡng tuần 5–7, đúng nguyên văn kế hoạch (AC3)
@@ -96,9 +100,10 @@ Các câu dưới đây chép nguyên văn từ kế hoạch ngày 15.11.2026; m
 
 ## 5. Còn thiếu
 
-- Số "gửi hoặc rủ" của bản cũ (mục 3): cần một bước đo cho người giả; việc này nằm ở T5-xx thẻ và sticker (#1447, #1449). Khi có, ghi vào đây bằng phiên bản v2, kèm lý do, **trước** lần chấm thẻ.
+- Số "gửi hoặc rủ" trên mẫu R (200 người) của bản cũ chưa đo; bộ cố định H đã đủ để so. Thẻ "Bạn đáp câu nào?" và sticker (#1447, #1449) chưa có lượt chấm gửi/rủ.
 - Số "bớt một mình" và "muốn quay lại" trên mẫu R chưa nằm trong repo (số thô ngoài git); bộ cố định H đã đủ để so.
 
 ## 6. Ghi chú sửa
 
 - v1, 26.12.2026: bản đầu, trước lần chấm đầu của tuần 5.
+- v2, 28.12.2026: thêm số "gửi hoặc rủ" của bản cũ (trước đó ghi "chưa đo" vì chưa có bước đo), trước lần chấm thẻ và sticker. Không đổi ngưỡng, bộ người giả hay cách chọn ca.
