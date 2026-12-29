@@ -257,3 +257,13 @@ Trong một worktree sạch ở head cần kiểm: sửa tạm `SITUATION_CHIP_O
 - **Máy kiểm #690 với chip bật**, head `b1d2295f08cc` (đã có #1231 đổi máy kiểm và #1347 thêm chỗ đọc chip ở trang ghi chú), build cục bộ bật cờ rồi hoàn tác, không commit: mã thoát 0, "Kết quả: đạt", 12 chỗ tìm đạt (bộ nhớ trình duyệt 338 mục, URL 490), dòng chip đạt. Giới hạn: như mục 8.3; lượt chạy không chứng minh ghi chú của hồ sơ thử đã nhận gói biến thể theo hoàn cảnh của #1347.
 - **Luật Việt Nam và chính sách cửa hàng** đã đọc lại, thay dòng "không đọc lại" ở mục 6 và 8.4: xem đoạn "Re-check for #706 AC4" trong `docs/legal/store-privacy-data-map.md`. Điểm mới: Nghị định 330/2026/NĐ-CP (xử phạt, hiệu lực 19.08.2026). Câu thông báo đang chờ chủ dự án cần cân cả việc có phải nói đây là dữ liệu nhạy cảm (Nghị định 356 Điều 6 khoản 4).
 - Cờ vẫn `false`.
+
+### 8.9 Nối hai câu privacy vào app (29.12.2026, #707 AC2)
+
+Thay các dòng ở mục 4, 5 và 8.1 nói registry không có mục `privacy.*` cho chip hay app chưa có dòng thông báo.
+
+- Registry có `privacy.situation-chip-notice` và `privacy.situation-chip-device-memory`, cùng `pending` (nhập ở #1318).
+- Web đã nối cả hai sau `SITUATION_CHIP_ON` (vẫn `false`): câu ngắn nằm dưới bốn lựa chọn; câu dài nằm ở khối "Lịch sử có thời hạn riêng" của `/privacy`. Cờ tắt thì không câu nào hiện.
+- `situationChipNotes.test.ts` giữ hai câu khớp registry từng chữ, và đỏ nếu cờ bật khi một câu chưa do owner duyệt.
+- e2e `situation-chip-width.spec.ts` chạy ở 360/390 px: bản build thật không có câu nào; bản build thử bật cờ có cả hai.
+- Thay bước 2 ở mục 5: phần thêm câu vào UI đã xong. Còn: owner duyệt, sửa hoặc bỏ từng câu (gồm việc có phải nói đây là dữ liệu nhạy cảm, mục 8.8), rồi PR đổi `flag.ts` theo lệnh owner. Bỏ câu dưới chip thì xoá dòng đó và mục của nó trong test.
