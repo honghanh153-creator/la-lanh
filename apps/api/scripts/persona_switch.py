@@ -348,6 +348,8 @@ def main() -> None:
     parser.add_argument("--save-every", type=int, default=7)
     parser.add_argument("--only", nargs="*")
     args = parser.parse_args()
+    if sim.quiet_days_on():  # this run builds its own rows and does not fold the box
+        parser.error("PERSONA_SIM_QUIET_DAYS chỉ dùng với persona_sim.")
     state_dir = Path(args.state)
     state_dir.mkdir(parents=True, exist_ok=True)
     meta_path = state_dir / "state-meta.json"
