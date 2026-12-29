@@ -87,6 +87,29 @@ def quiet_days_on() -> bool:
     return os.environ.get("PERSONA_SIM_QUIET_DAYS") == "1"
 
 
+def quiet_weekdays() -> frozenset[int] | None:
+    """PERSONA_SIM_QUIET_WEEKDAYS="2,4,6" tries another quiet calendar (Monday is 0).
+
+    None keeps the product's own days. Read only together with PERSONA_SIM_QUIET_DAYS=1.
+    """
+
+    raw = os.environ.get("PERSONA_SIM_QUIET_WEEKDAYS")
+    if not raw:
+        return None
+    days = frozenset(int(part) for part in raw.split(","))
+    if not days <= set(range(7)):
+        raise ValueError(f"PERSONA_SIM_QUIET_WEEKDAYS: weekdays are 0 to 6, got {raw!r}")
+    return days
+
+
+def _use_quiet_weekdays(days: frozenset[int]) -> None:
+    """Change the calendar of this process only; the product rule in the code does not move."""
+
+    from app.domains.readings import quiet_day as calendar
+
+    vars(calendar)["QUIET_WEEKDAYS"] = days
+
+
 def _treat_quiet_copy_as_approved() -> None:
     """Let the server send ``quiet_day`` in this process although its sentences may be pending.
 
@@ -466,6 +489,8 @@ def _worker(batch: list[dict[str, Any]]) -> list[dict[str, Any]]:
     _install_pick_observer()
     if quiet_days_on():
         _treat_quiet_copy_as_approved()
+        if (days := quiet_weekdays()) is not None:
+            _use_quiet_weekdays(days)
     labels = _labels()
     out: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="la-lanh-personas-") as tmp:
@@ -560,6 +585,8 @@ def main() -> None:
 
         meta["daily_quiet_days"] = "on, in this simulation only"
         meta["quiet_copy_approved_in_store"] = quiet_copy_approved()
+        if (days := quiet_weekdays()) is not None:
+            meta["quiet_weekdays"] = sorted(days)
     (out / "meta.json").write_text(
         json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
