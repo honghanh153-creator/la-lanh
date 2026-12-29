@@ -101,3 +101,91 @@ def test_the_two_callers_run_the_check_after_writing_their_files() -> None:
     week = (API / "scripts" / "persona_weeknote.py").read_text(encoding="utf-8")
     assert "persona_preflight.require(personas, results)" in sim
     assert "persona_preflight.require(people, rows)" in week
+
+
+# ---- L126 gap: the scoring tools read a finished run and stop on an empty or failed one ------
+
+
+def _run_dir(tmp_path: Path, rows: list[dict[str, object]]) -> Path:
+    import json
+
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "meta.json").write_text('{"git_head": "abc"}', encoding="utf-8")
+    (run / "transcript.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    return run
+
+
+def test_scoring_does_not_need_the_chart_library(tmp_path: Path) -> None:
+    missing = tmp_path / "libswe.dylib"
+    assert pre.problems([{"id": "P001"}], [{"status": 200}], library=missing)  # collection: named
+    assert (
+        pre.problems([{"id": "P001"}], [{"status": 200}], library=missing, check_library=False)
+        == []
+    )
+    assert pre.problems([], library=missing, check_library=False)  # still: nobody chosen
+
+
+@pytest.mark.parametrize("rows", [[], [{"persona": "P001", "day": 1, "status": 503}]])
+def test_l4_packets_and_scores_stop_on_an_empty_or_failed_run(
+    tmp_path: Path, rows: list[dict[str, object]]
+) -> None:
+    from scripts import persona_l4 as l4
+
+    run = _run_dir(tmp_path, rows)
+    with pytest.raises(SystemExit) as packets:
+        l4.cmd_packets(run, "R", tmp_path / "packs", "first", None, None, controls=None)
+    assert packets.value.code == pre.EXIT_NO_RESULT
+    with pytest.raises(SystemExit) as scores:
+        l4.cmd_scores(run, tmp_path / "idmap.json", [], tmp_path / "out.json", "R", controls=None)
+    assert scores.value.code == pre.EXIT_NO_RESULT
+
+
+def test_content_packets_and_scores_stop_when_nobody_is_chosen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts import persona_content as pc
+
+    monkeypatch.setattr(pc, "_people", lambda *_: [])
+    monkeypatch.setattr(pc, "load_source", lambda *_: [])
+    with pytest.raises(SystemExit) as packets:
+        pc.cmd_packets("chip", tmp_path, "R", tmp_path / "packs", "first", None, None, None)
+    assert packets.value.code == pre.EXIT_NO_RESULT
+    with pytest.raises(SystemExit) as scores:
+        pc.cmd_scores("chip", tmp_path, "R", tmp_path / "idmap.json", [], tmp_path / "out.json")
+    assert scores.value.code == pre.EXIT_NO_RESULT
+
+
+def test_the_scoring_callers_run_the_check() -> None:
+    for name in ("persona_l4", "persona_content"):
+        text = (API / "scripts" / f"{name}.py").read_text(encoding="utf-8")
+        assert "persona_preflight.require(" in text and "check_library=False" in text, name
+
+
+def test_a_whole_collection_on_a_machine_without_the_chart_library_exits_2(tmp_path: Path) -> None:
+    import os
+
+    env = {**os.environ, "LA_LANH_SWISSEPH_LIBRARY_PATH": str(tmp_path / "libswe.nowhere")}
+    done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [
+            sys.executable,
+            "-m",
+            "scripts.persona_sim",
+            "--out",
+            str(tmp_path / "out"),
+            "--workers",
+            "1",
+            "--only",
+            "P001",
+        ],
+        cwd=API,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    assert done.returncode == pre.EXIT_NO_RESULT
+    assert "thư viện lá số chưa build" in done.stderr
+    assert not (tmp_path / "out" / "transcript.jsonl").exists(), "stops before any person is run"

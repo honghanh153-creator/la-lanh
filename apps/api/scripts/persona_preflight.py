@@ -4,9 +4,10 @@ Two silent failures cost a night on 20.12.2026: a run with ``--only`` ids that m
 ``personas: 0`` and exited 0, and a fresh worktree without the native chart library turned every
 person into a 503 row. Both now end the run with exit code 2 and one plain sentence.
 
-Lesson L126 stays open: only ``persona_sim`` and ``persona_weeknote`` call this check. The scoring
-and reach tools (``persona_l4``, ``persona_reach``, ``persona_content``) do not, and no test runs a
-whole collection on a machine without the chart library.
+The collection tools (``persona_sim``, ``persona_weeknote``, ``persona_reach``) check the chart
+library too. The scoring tools (``persona_l4``, ``persona_content``) read a finished run, so they
+call the check with ``check_library=False``: an empty set or a run of failed rows stops them, a
+scoring machine without the library does not.
 """
 
 from __future__ import annotations
@@ -47,12 +48,13 @@ def problems(
     rows: Sequence[Mapping[str, Any]] | None = None,
     *,
     library: Path | None = None,
+    check_library: bool = True,
 ) -> list[str]:
     """Plain-language reasons this run cannot give a number. Empty when it can."""
 
     found: list[str] = []
     path = library if library is not None else chart_library()
-    if not path.is_file():
+    if check_library and not path.is_file():
         found.append(f"thư viện lá số chưa build: {path}. Chạy `make -C vendor/swisseph`.")
     if not personas:
         found.append(
@@ -75,10 +77,11 @@ def require(
     rows: Sequence[Mapping[str, Any]] | None = None,
     *,
     library: Path | None = None,
+    check_library: bool = True,
 ) -> None:
     """Exit 2 with the reasons, so a night script cannot read an empty run as a result."""
 
-    found = problems(personas, rows, library=library)
+    found = problems(personas, rows, library=library, check_library=check_library)
     if found:
         for line in found:
             print(f"persona: không có số đo: {line}", file=sys.stderr)

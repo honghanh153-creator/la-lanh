@@ -25,6 +25,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from scripts import persona_preflight
 from scripts import persona_stability as ps
 from scripts.persona_metrics import JUDGED_DAYS
 from scripts.persona_report import load_jsonl
@@ -339,6 +340,9 @@ def cmd_packets(
     ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
     rows = load_jsonl(run / "transcript.jsonl")
     people = people_of(pool, ids)
+    persona_preflight.require(
+        people, rows, check_library=False
+    )  # L126: no empty set, no run of failed rows
     packets = ps.build_packets(people, rows, all_days)
     planted: list[dict[str, Any]] = []
     twins: dict[str, str] = {}
@@ -425,7 +429,9 @@ def cmd_scores(
     sets = load_sets(sets_path, pool_path)
     ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
     rows = load_jsonl(run / "transcript.jsonl")
-    packets = ps.build_packets(people_of(pool, ids), rows, all_days)
+    scored_people = people_of(pool, ids)
+    persona_preflight.require(scored_people, rows, check_library=False)  # L126
+    packets = ps.build_packets(scored_people, rows, all_days)
     if storage_line:  # #1317 "after" pass: the judge saw this line, so a quote from it counts
         packets = [{**p, "storage_line": storage_line} for p in packets]
     shown = {p["persona"]: p for p in packets}
