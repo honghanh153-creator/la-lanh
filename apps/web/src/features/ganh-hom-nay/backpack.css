@@ -1,0 +1,28 @@
+/* US-29 ba lô: 320 to 430px, 44px targets, visible focus, no motion unless the reader presses. */
+.backpack { display: grid; gap: 1rem; min-width: 0; max-width: 32rem; margin: 0 auto; padding: 1rem; color: var(--uv-text); }
+.backpack__support { position: sticky; top: 0; z-index: 2; padding: 0.625rem 0.75rem; border: 1px solid var(--uv-line); border-radius: var(--uv-radius-tile, 16px); background: var(--uv-surface); font-size: 0.875rem; line-height: 1.5; }
+.backpack__support p { margin: 0; overflow-wrap: anywhere; }
+.backpack__support-link { min-height: 2.75rem; padding: 0.25rem 0; border: 0; color: var(--uv-accent); background: transparent; font: inherit; text-decoration: underline; cursor: pointer; }
+.backpack__title { margin: 0; font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
+.backpack__title:focus-visible { outline: 2px solid var(--uv-accent); outline-offset: 2px; }
+.backpack__panel { display: grid; gap: 0.75rem; min-width: 0; padding: 1rem; border: 1px solid var(--uv-line); border-radius: var(--uv-radius-tile, 16px); background: var(--uv-surface); }
+.backpack__panel p { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.backpack__options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.backpack button:not(.backpack__support-link), .backpack-card button, .backpack__actions a { min-height: 2.75rem; max-width: 100%; padding: 0.5rem 0.875rem; border: 1px solid var(--uv-line); border-radius: 999px; color: var(--uv-text); background: var(--uv-surface); font: inherit; font-size: 0.9375rem; overflow-wrap: anywhere; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.backpack__options button[aria-pressed="true"], .backpack__offers button[aria-pressed="true"] { border-color: var(--uv-accent); background: var(--uv-tint); box-shadow: inset 0 0 0 0.5px var(--uv-accent); font-weight: 600; }
+.backpack__offers { display: grid; gap: 0.5rem; }
+.backpack .backpack__offers button { display: grid; justify-items: start; gap: 0.125rem; border-radius: var(--uv-radius-tile, 16px); text-align: left; }
+.backpack__offer-heading { font-weight: 700; }
+.backpack__sentence { padding: 0.75rem; border-radius: 12px; background: var(--uv-tint); }
+.backpack__template { display: grid; gap: 0.5rem; justify-items: start; }
+.backpack__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.backpack__primary { border-color: var(--uv-accent) !important; background: var(--uv-accent) !important; color: var(--uv-on-accent, #fff) !important; font-weight: 600; }
+.backpack button:disabled { opacity: 0.5; cursor: default; }
+.backpack .backpack__quiet, .backpack-card .backpack__quiet { background: transparent; }
+.backpack__hint { color: var(--uv-muted); font-size: 0.875rem; min-height: 1.25rem; }
+.backpack__glyphs { display: flex; gap: 0.5rem; margin: 0; }
+.backpack-glyph { fill: var(--uv-accent); shape-rendering: crispEdges; }
+.backpack button:focus-visible, .backpack a:focus-visible, .backpack-card button:focus-visible, .backpack-card a:focus-visible { outline: 2px solid var(--uv-accent); outline-offset: 2px; }
+.backpack-card { display: grid; gap: 0.75rem; min-width: 0; padding: 1rem; border: 1px solid var(--uv-line); border-radius: var(--uv-radius-tile, 16px); background: var(--uv-surface); color: var(--uv-text); }
+.backpack-card h2 { margin: 0; font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) { .backpack__options button, .backpack__offers button { transition: background-color 120ms; } }
