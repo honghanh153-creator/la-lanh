@@ -15,6 +15,7 @@ Từ vựng compact thống nhất: profile chỉ có ngày sinh hiển thị `V
 - Chỗ nào trong bộ story còn ghi `Vibe · <3–5 chữ>`, `Aura · <3–5 chữ>`, `Vibe · label` hay `Aura · label` thì đọc là `<3–5 chữ>`: QA kiểm tên đúng và **không có** tiền tố.
 - Không đổi: `persona_mode` (`vibe`/`aura`) trong contract server, luật hồ sơ chỉ có ngày sinh không được trả `aura`, mapping tên theo version, và dữ kiện trong provenance/detail.
 - Không đổi: prompt cảm xúc vẫn là “Hôm nay bạn thấy sao?”; không gọi mood là “Vibe”.
+- **Thay đổi 26.12.2026 (#1431):** bỏ giọng Cà khịa và nút chọn giọng; US-20 AC19, US-21 (đổi giọng) và US-22 AC10 không còn đòi Cà khịa; nhãn thẻ chia sẻ "Vibe · một lớp" đổi thành "Theo ngày sinh". Xem [bỏ Cà khịa](US-20-22-bo-ca-khia-va-nut-giong-2026-12-26.md).
 - Chưa đổi theo, ghi lại để làm tiếp: dòng mô tả độ sâu bản đọc (ví dụ "Aura · Tổng hòa lá số" ở Insight, "Vibe · một lớp" trên trang chia sẻ công khai) và tiêu đề màn chuyển lớp vẫn dùng hai chữ này; chúng không phải nhãn tính cách.
 
 Chuẩn tính toán cho US-07 trở đi: [`la-lanh-astro-engine-spec.md`](../foundation/la-lanh-astro-engine-spec.md). Hai switch độc lập gồm **Hệ đọc** (`Western Tropical`/`Jyotish Sidereal`) và **Cách tính** (`Khuyên dùng`/`Tùy chỉnh`). Mỗi combination tạo snapshot riêng; client không được đổi nhãn trên cùng dữ liệu.
