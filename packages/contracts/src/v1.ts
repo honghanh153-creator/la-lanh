@@ -2457,7 +2457,6 @@ export interface components {
             action: string;
             /** Action Key */
             action_key: string;
-            background_lens: components["schemas"]["BackgroundLens"];
             /**
              * Created At
              * Format: date-time

@@ -234,7 +234,7 @@ class ExperimentResponse(BaseModel):
     daily_note_id: UUID
     revision_id: UUID
     state: ExperimentState
-    background_lens: BackgroundLens
+    # No background_lens: the angle stays inside the private POST of the reading (US-30 AC-LC-07).
     action_key: str
     action: str
     observation: str
@@ -296,7 +296,6 @@ def _experiment_response(record: DailyExperiment) -> ExperimentResponse:
         daily_note_id=record.daily_note_id,
         revision_id=record.revision_id,
         state=record.state,
-        background_lens=record.background_lens,
         action_key=record.action_key,
         action=record.projection.action,
         observation=record.projection.observation,

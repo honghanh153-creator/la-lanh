@@ -186,10 +186,9 @@ export type OnboardingStatus = components["schemas"]["OnboardingStatus"];
 export type InsightOverview = components["schemas"]["InsightOverviewResponse"];
 export type ReadingContent = components["schemas"]["ReadingContentProjection"];
 export type ReadingProjection = components["schemas"]["ReadingProjection"];
-// The server still says which angle a kept action came from. No screen needs it, and it is taken off
-// before the answer reaches the query cache (US-30 AC-LC-07).
-export type DailyExperiment = Omit<components["schemas"]["ExperimentResponse"], "background_lens">
-  & { background_lens?: components["schemas"]["ExperimentResponse"]["background_lens"] };
+// An API from before this release still answers with the angle of a kept action. No screen needs it,
+// and it is taken off before the answer reaches the query cache (US-30 AC-LC-07).
+export type DailyExperiment = components["schemas"]["ExperimentResponse"] & { background_lens?: string };
 export type ExperimentOutcome = components["schemas"]["ExperimentOutcome"];
 export type ExperimentLens = components["schemas"]["BackgroundLens"];
 export type ChooseDailyExperimentInput = components["schemas"]["ExperimentChooseRequest"];
