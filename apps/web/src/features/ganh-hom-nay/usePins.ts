@@ -7,7 +7,14 @@ import type { ItemCode } from "./items";
 export type PinsState = {
   /** False while pins are off or no storage is chosen: show no pin control at all (AC-P01). */
   available: boolean;
+  /** The pins last read or written successfully. Kept when reading again fails. */
   pins: ItemCode[];
+  /**
+   * `loading`: no read has finished. `error`: the last read failed, so `pins` may be out of date and
+   * nothing may be said about what is kept. `ready`: `pins` is what the store held at the last read
+   * or write; only then does "nothing is kept" (AC-B19, AC-P05) rest on something.
+   */
+  status: "loading" | "ready" | "error";
   pin: (code: ItemCode) => Promise<PinResult>;
   unpin: (code: ItemCode) => Promise<PinResult>;
   /**
@@ -34,6 +41,7 @@ export type PinsState = {
 export function usePins(): PinsState {
   const available = pinsAvailable();
   const [pins, setPins] = useState<ItemCode[]>([]);
+  const [status, setStatus] = useState<PinsState["status"]>("loading");
   // Moves on every successful write and every fence: a read that began under another value is stale.
   const moved = useRef(0);
   const alive = useRef(false);
@@ -43,7 +51,14 @@ export function usePins(): PinsState {
     const erased = pinsEraseGeneration();
     const seen = moved.current;
     void readPins().then((found) => {
-      if (alive.current && erased === pinsEraseGeneration() && seen === moved.current) setPins(found);
+      if (!alive.current || erased !== pinsEraseGeneration() || seen !== moved.current) return;
+      // A failed read says nothing about what is stored: keep what was known, and say so.
+      if (found === null) {
+        setStatus("error");
+        return;
+      }
+      setPins(found);
+      setStatus("ready");
     });
   }, []);
 
@@ -58,28 +73,33 @@ export function usePins(): PinsState {
     };
   }, [available, read]);
 
+  const settle = useCallback((erased: number, result: PinResult) => {
+    if (erased !== pinsEraseGeneration()) return;
+    if (result.ok) {
+      moved.current += 1;
+      setPins(result.pins);
+      setStatus("ready");
+    } else if (result.reason === "failed") {
+      // The store could not be read or written: read it again so the screen finds out what it holds.
+      read();
+    }
+  }, [read]);
   const pin = useCallback(async (code: ItemCode) => {
     const erased = pinsEraseGeneration();
     const result = await addPin(code);
-    if (result.ok && erased === pinsEraseGeneration()) {
-      moved.current += 1;
-      setPins(result.pins);
-    }
+    settle(erased, result);
     return result;
-  }, []);
+  }, [settle]);
   const unpin = useCallback(async (code: ItemCode) => {
     const erased = pinsEraseGeneration();
     const result = await removePin(code);
-    if (result.ok && erased === pinsEraseGeneration()) {
-      moved.current += 1;
-      setPins(result.pins);
-    }
+    settle(erased, result);
     return result;
-  }, []);
+  }, [settle]);
   const fence = useCallback(() => {
     moved.current += 1;
     read();
   }, [read]);
 
-  return { available, pins, pin, unpin, fence };
+  return { available, pins, status, pin, unpin, fence };
 }

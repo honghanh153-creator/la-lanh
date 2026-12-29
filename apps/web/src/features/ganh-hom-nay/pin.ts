@@ -76,10 +76,14 @@ async function loadPins(): Promise<ItemCode[] | null> {
   }
 }
 
-/** The pinned item codes. Empty (and no read) when pins are not available. */
-export async function readPins(): Promise<ItemCode[]> {
+/**
+ * The pinned item codes. `[]` means the store was read and holds none, or pins are not available
+ * (nothing is read). `null` means the store could not be read: nobody may take that as "no pins"
+ * (AC-B19, AC-P05), so a caller shows no claim either way.
+ */
+export async function readPins(): Promise<ItemCode[] | null> {
   if (!pinsAvailable()) return [];
-  return (await loadPins()) ?? [];
+  return loadPins();
 }
 
 export type PinResult = { ok: true; pins: ItemCode[] } | { ok: false; reason: "unavailable" | "full" | "invalid" | "failed" | "erased" };
