@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
 
+import { BackpackEntryCard } from "../ganh-hom-nay/BackpackEntryCard";
+import { GANH_HOM_NAY_ON } from "../ganh-hom-nay/flag";
 import { LensCards } from "./lensCards/LensCards";
 
 /**
@@ -18,7 +20,8 @@ export type HomeSlotProps = { noteDate: string };
 export type HomeSlotName = "pack" | "angles";
 
 export const homeSlotBlocks: Record<HomeSlotName, ComponentType<HomeSlotProps> | null> = {
-  pack: null,
+  // US-29 (#1276): off in code (ganh-hom-nay/flag.ts). Null while off, so no empty wrapper is added (AC-B01).
+  pack: GANH_HOM_NAY_ON ? BackpackEntryCard : null,
   // US-30 (#1275): off in code (lensCards/flag.ts), so this renders nothing until a release turns it on.
   angles: LensCards,
 };

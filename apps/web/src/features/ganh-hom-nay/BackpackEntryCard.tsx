@@ -8,13 +8,17 @@ import "./backpack.css";
 
 export const BACKPACK_PATH = "/ganh-hom-nay";
 
+/** AC-B05: lives in this page's memory only, so opening the app again shows the card as before. */
+let foldedThisOpen = false;
+
 /**
  * US-29 AC-B02: the card on Trang chủ. A standalone block that L6's `pack` slot mounts
- * (`homeSlotBlocks.ts`, props `{ noteDate }`). It reads nothing and keeps nothing: [Để sau] only folds
- * the card for this visit. With the flag off it renders nothing (AC-B01).
+ * (`homeSlotBlocks.ts`, props `{ noteDate }`). It keeps nothing on the device: [Để sau] folds the card
+ * until the app is opened again, also after leaving Trang chủ and coming back (AC-B05). With the flag
+ * off it renders nothing (AC-B01).
  */
 export const BackpackEntryCard: FC<{ noteDate: string }> = () => {
-  const [folded, setFolded] = useState(false);
+  const [folded, setFolded] = useState(foldedThisOpen);
   const pins = usePins();
   if (!GANH_HOM_NAY_ON || folded) return null;
   return (
@@ -28,7 +32,7 @@ export const BackpackEntryCard: FC<{ noteDate: string }> = () => {
         <Link className="backpack__primary" to={BACKPACK_PATH}>
           {copy("web.backpack.ui.card.open")}
         </Link>
-        <button type="button" className="backpack__quiet" onClick={() => setFolded(true)}>
+        <button type="button" className="backpack__quiet" onClick={() => { foldedThisOpen = true; setFolded(true); }}>
           {copy("web.backpack.ui.card.later")}
         </button>
       </div>
