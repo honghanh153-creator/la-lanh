@@ -19,7 +19,7 @@ const NOTE_ID = "note-test";
 const savedMood = "Đuối";
 const OWN = "Nhắn một người để hẹn lại lịch làm việc chung của tuần này.";
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const dailyNote = {
   id: NOTE_ID, note_date: "2026-09-02", title: "Đừng biến mình thành deadline.",
   body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.", full_body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",
