@@ -17,7 +17,7 @@ mkdirSync(SKEW_DIR, { recursive: true });
 
 const NOTE_ID = "note-test";
 const HEADLINE = "Tuần này hợp làm từng việc một.";
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const dailyNote = {
   id: NOTE_ID, note_date: "2026-12-10", title: "Hôm nay làm vừa sức.",
   body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.", full_body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",

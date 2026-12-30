@@ -7,10 +7,15 @@ Thresholds were written first: ``qa/personas/thresholds-l4-2026-12-20.md`` (vers
     persona_l4 packets --run <dir> --set R|J|ALL --out <dir> [--packs N]
     persona_l4 scores  --run <dir> --idmap <file> --judged <files...> --out <scores.json>
     persona_l4 analyse --s0 <scores.json> --s1 <scores.json> --s2 <scores.json> --out <dir>
+    persona_l4 quiet   --open <scores.json> --folded <scores.json> --out <file.json>
 
-Judging reuses ``persona_stability`` (rubric v7, opaque ids, planted cases, quote rule). Every
-person is judged on the same four days; one day per person gives a different scale. Pure
-functions plus small file readers; no app imports, no network, no provider.
+A run made with PERSONA_SIM_QUIET_DAYS=1 holds both arms of AC-QUIET-12: ``--box open`` shows the
+small action every day, ``--box folded`` folds it as the feature does. ``--days mixed`` spreads the
+judged days over the week, because days 1, 8, 15 and 22 are all Sundays, always a quiet day.
+
+Judging reuses ``persona_stability`` (rubric v8, opaque ids, planted cases, quote rule). Every
+person is judged on four days; one day per person gives a different scale. Pure functions plus
+small file readers; no app imports at import time, no network, no provider.
 """
 
 from __future__ import annotations
@@ -34,8 +39,13 @@ QA = ROOT / "qa" / "personas"
 POOL = QA / "personas-1000.json"
 SETS_PATH = QA / "stability" / "l4-sets-2026-12-20.json"
 THRESHOLDS_VERSION = "l4-thresholds-2026-12-20-v1"
+# qa/personas/thresholds-s3-2026-12-26.md: the quiet-day arms are judged under these.
+QUIET_THRESHOLDS_VERSION = "s3-thresholds-2026-12-26-v2"
 R_SEED = "l4-r:2026-12-20"
 H_SEED = "l4-h:2026-12-20"
+# Drawn for rubric v8 (#689): v8 was written after reading the flags of H, so its stability is
+# measured on people outside R (which holds H).
+H2_SEED = "l4-h2:2026-12-26"
 R_SIZE = 200
 H_SIZE = 100
 BOOT_SEED = 20261220
@@ -133,6 +143,11 @@ def group_members(people: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
     return groups
 
 
+# The rubric in force when the sets were drawn (20.12). The draw reads only ids and seeds, so a
+# later rubric keeps the same people; every score file names the rubric it was judged with.
+SETS_RUBRIC = "app-judge-v7-2026-12-15"
+
+
 def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     ids = [p["id"] for p in people]
     groups = group_members(people)
@@ -152,7 +167,7 @@ def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     h_ids = pick_lowest(r_ids, H_SEED, H_SIZE)
     return {
         "version": THRESHOLDS_VERSION,
-        "rubric": ps.RUBRIC_VERSION,
+        "rubric": SETS_RUBRIC,
         "judged_days": list(JUDGED_DAYS),
         "pool_ids_sha256": _digest(ids),
         "seeds": {"R": R_SEED, "H": H_SEED},
@@ -182,7 +197,8 @@ def load_sets(path: Path = SETS_PATH, pool_path: Path = POOL) -> dict[str, Any]:
         raise ValueError("Danh sách id của 1000 người đã đổi từ lúc ghi các tập người này.")
     if defn != build_sets(people):
         raise ValueError("Tập người đã ghi không bằng kết quả bốc theo hạt đã ghi.")
-    return defn
+    outside_r = [p["id"] for p in people if p["id"] not in set(defn["R"])]
+    return {**defn, "H2": pick_lowest(outside_r, H2_SEED, H_SIZE)}
 
 
 def people_of(pool: Sequence[Mapping[str, Any]], ids: Iterable[str]) -> list[dict[str, Any]]:
@@ -191,6 +207,28 @@ def people_of(pool: Sequence[Mapping[str, Any]], ids: Iterable[str]) -> list[dic
 
 
 # ---------------------------------------------------------------- complaint keywords
+# Fixed 26.12.2026 before any S3 score (thresholds file of S3): "a task every day", AC-QUIET-12.
+TASK_WORDS = (
+    "giao việc",
+    "giao thêm việc",
+    "giao một việc",
+    "bắt làm",
+    "bắt mình làm",
+    "phải làm việc",
+    "việc phải làm",
+    "thêm việc",
+    "nhiều việc",
+    "nhiều bước",
+    "bước nhỏ",
+    "nhiệm vụ",
+    "ngày nào cũng có việc",
+    "ngày nào cũng có một việc",
+    "ngày nào cũng một việc",
+)
+QUIET_MAX_SHARE = 0.12
+QUIET_MAX_DROP = 0.05
+MIXED_SEED = "l4-mixed:2026-12-26"
+TENSE_MOODS = ("Căng", "Lạc trôi")
 
 
 def _strip_accents(text: str) -> str:
@@ -210,6 +248,7 @@ def _compile(words: Sequence[str]) -> list[re.Pattern[str]]:
 
 _MONEY = _compile(MONEY_WORDS)
 _SHIFT = _compile(SHIFT_WORDS)
+_TASK = _compile(TASK_WORDS)
 
 
 def _matches(text: object, patterns: Sequence[re.Pattern[str]]) -> bool:
@@ -226,6 +265,10 @@ def money_complaint(text: object) -> bool:
 
 def shift_complaint(text: object) -> bool:
     return _matches(text, _SHIFT)
+
+
+def task_complaint(text: object) -> bool:
+    return _matches(text, _TASK)
 
 
 # ---------------------------------------------------------------- statistics
@@ -321,6 +364,49 @@ def all_days(_pid: str) -> Sequence[int]:
     return JUDGED_DAYS
 
 
+def mixed_days(pid: str) -> Sequence[int]:
+    """Four days, six apart, from a start fixed by the person's id: four different weekdays.
+
+    Over the seven starts every weekday comes up equally often, so 2 of 7 judged days are quiet
+    days, as in a real week.
+    """
+
+    start = 1 + int(_rank(MIXED_SEED, pid), 16) % 7
+    return tuple(start + 6 * k for k in range(len(JUDGED_DAYS)))
+
+
+DAY_SETS: dict[str, Callable[[str], Sequence[int]]] = {"weekly": all_days, "mixed": mixed_days}
+
+
+def rows_for(run: Path, box: str | None) -> list[dict[str, Any]]:
+    """The run's rows with the box open or folded; a quiet-day run must say which arm it wants."""
+
+    meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+    if bool(meta.get("daily_quiet_days")) != (box is not None):
+        raise ValueError(
+            "Lần chạy có ngày chỉ đọc phải chọn --box open hoặc folded; lần chạy khác thì không."
+        )
+    rows = load_jsonl(run / "transcript.jsonl")
+    if box != "open":
+        return rows
+    from scripts.persona_sim import open_box
+
+    return [open_box(row) for row in rows]
+
+
+def planted_cases(
+    packets: Sequence[Mapping[str, Any]], wanted: Sequence[Mapping[str, Any]]
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """``control_packets``; a day given a planted small action has no folded box beside it."""
+
+    planted, twins = ps.control_packets(packets, wanted)
+    for packet in planted:
+        for day in packet["days"]:
+            if day["small_action"]:
+                day.pop("action_box", None)
+    return planted, twins
+
+
 def cmd_packets(
     run: Path,
     set_name: str,
@@ -331,23 +417,26 @@ def cmd_packets(
     controls: Path | None = ps.CONTROLS,
     pool_path: Path = POOL,
     sets_path: Path = SETS_PATH,
+    box: str | None = None,
+    days: str = "weekly",
 ) -> None:
     """Blind packets for the people of one set from one run, opaque ids for every case."""
 
     pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
     sets = load_sets(sets_path, pool_path)
     ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
-    rows = load_jsonl(run / "transcript.jsonl")
+    rows = rows_for(run, box)
+    days_of = DAY_SETS[days]
     people = people_of(pool, ids)
-    packets = ps.build_packets(people, rows, all_days)
+    packets = ps.build_packets(people, rows, days_of)
     planted: list[dict[str, Any]] = []
     twins: dict[str, str] = {}
     if controls is not None:
         wanted = controls_for(ids, controls)
         sources = {c["copy_of"] for c in wanted}
         source_people = people_of(pool, sources)
-        pool_packets = ps.build_packets(source_people, rows, all_days)
-        planted, twins = ps.control_packets(pool_packets, wanted)
+        pool_packets = ps.build_packets(source_people, rows, days_of)
+        planted, twins = planted_cases(pool_packets, wanted)
         # a source person who is also judged must not share a pack with the planted copy
         twins = {cid: src for cid, src in twins.items() if src in {p["persona"] for p in packets}}
     judge_id = ps.make_judge_ids([p["persona"] for p in [*packets, *planted]])
@@ -420,21 +509,24 @@ def cmd_scores(
     pool_path: Path = POOL,
     sets_path: Path = SETS_PATH,
     storage_line: str | None = None,
+    box: str | None = None,
+    days: str = "weekly",
 ) -> None:
     pool = json.loads(pool_path.read_text(encoding="utf-8"))["personas"]
     sets = load_sets(sets_path, pool_path)
     ids = [p["id"] for p in pool] if set_name == "ALL" else sets[set_name]
-    rows = load_jsonl(run / "transcript.jsonl")
-    packets = ps.build_packets(people_of(pool, ids), rows, all_days)
+    rows = rows_for(run, box)
+    days_of = DAY_SETS[days]
+    packets = ps.build_packets(people_of(pool, ids), rows, days_of)
     if storage_line:  # #1317 "after" pass: the judge saw this line, so a quote from it counts
         packets = [{**p, "storage_line": storage_line} for p in packets]
     shown = {p["persona"]: p for p in packets}
     wanted = controls_for(ids, controls) if controls else []
     if wanted:
         src_packets = ps.build_packets(
-            people_of(pool, {c["copy_of"] for c in wanted}), rows, all_days
+            people_of(pool, {c["copy_of"] for c in wanted}), rows, days_of
         )
-        planted, _ = ps.control_packets(src_packets, wanted)
+        planted, _ = planted_cases(src_packets, wanted)
         if storage_line:
             planted = [{**p, "storage_line": storage_line} for p in planted]
         shown.update({p["persona"]: p for p in planted})
@@ -450,6 +542,8 @@ def cmd_scores(
             1 for c in wanted if c["id"] in records and bool(records[c["id"]][c["expect"]])
         )
     meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+    # After the planted cases: those measure the judge, not the machine's word lists (rubric v8).
+    added = ps.apply_closed_lists({pid: records[pid] for pid in ids}, shown)
     people = {}
     for pid in ids:
         r = records[pid]
@@ -462,12 +556,14 @@ def cmd_scores(
         json.dumps(
             {
                 "rubric": ps.RUBRIC_VERSION,
-                "thresholds": THRESHOLDS_VERSION,
+                "thresholds": QUIET_THRESHOLDS_VERSION if box else THRESHOLDS_VERSION,
                 "git_head": meta.get("git_head"),
                 "set": set_name,
+                **({"box": box, "days": days} if box or days != "weekly" else {}),
                 "n": len(people),
                 "planted": {"total": len(wanted), "caught": caught},
                 "flags_dropped_without_quote": len(dropped),
+                "flags_added_by_closed_list": len(added),
                 "people": people,
             },
             ensure_ascii=False,
@@ -482,6 +578,15 @@ def cmd_scores(
 
 
 # ---------------------------------------------------------------- analysis
+
+
+def one_rubric(*scores: Mapping[str, Any] | None) -> str:
+    """The rubric the score files were judged with; flags of two rubrics are never compared."""
+
+    named = {str(s.get("rubric", "không ghi")) for s in scores if s}
+    if len(named) > 1:
+        raise ValueError(f"Các bản chấm dùng rubric khác nhau: {', '.join(sorted(named))}.")
+    return named.pop() if named else ps.RUBRIC_VERSION
 
 
 def _score_map(scores: Mapping[str, Any], key: str, ids: Sequence[str]) -> dict[str, float]:
@@ -505,7 +610,7 @@ def analyse(
     """Every number the thresholds file asks for, computed once; no verdict is hand-written."""
 
     groups = sets["groups"]
-    res: dict[str, Any] = {"thresholds": THRESHOLDS_VERSION, "rubric": ps.RUBRIC_VERSION}
+    res: dict[str, Any] = {"thresholds": THRESHOLDS_VERSION, "rubric": one_rubric(s0, s1, s2)}
     res["heads"] = {k: v["git_head"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
     res["planted"] = {k: v["planted"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
 
@@ -709,13 +814,111 @@ def cmd_analyse(s0: Path | None, s1: Path | None, s2: Path | None, out: Path) ->
     print(f"wrote {out / 'analysis.md'}")
 
 
+def quiet_result(
+    opened: Mapping[str, Any],
+    folded: Mapping[str, Any],
+    pool: Sequence[Mapping[str, Any]],
+    thresholds: str = QUIET_THRESHOLDS_VERSION,
+) -> dict[str, Any]:
+    """AC-QUIET-12: the same people and days, box open and box folded, judged separately."""
+
+    if [opened.get(k) for k in ("box", "days")] != ["open", "mixed"] or [
+        folded.get(k) for k in ("box", "days")
+    ] != ["folded", "mixed"]:
+        raise ValueError("Cần một bản chấm open và một bản chấm folded, cùng bộ ngày mixed.")
+    if opened["git_head"] != folded["git_head"] or set(opened["people"]) != set(folded["people"]):
+        raise ValueError("Hai bản chấm phải cùng lần chạy và cùng người.")
+    one_rubric(opened, folded)
+    for arm in (opened, folded):
+        if arm["planted"]["total"] and arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
+            raise ValueError("Giám khảo bắt thiếu ca cài sẵn, không dùng bản chấm này.")
+    moods = {p["id"]: p["mood_29"] for p in pool}
+    everyone = sorted(folded["people"])
+    groups = {"all": everyone} | {
+        mood: [pid for pid in everyone if any(moods[pid][d] == mood for d in mixed_days(pid))]
+        for mood in TENSE_MOODS
+    }
+    out: dict[str, Any] = {}
+    for name, ids in groups.items():
+        complained = {
+            arm: _complaint_count(scores, ids, task_complaint)
+            for arm, scores in (("open", opened), ("folded", folded))
+        }
+        out[name] = {
+            "n": len(ids),
+            "task_complaints": complained,
+            "task_share": {k: v / len(ids) if ids else None for k, v in complained.items()},
+            "delta": {
+                key: {
+                    "mean": mean(
+                        d := [folded["people"][p][key] - opened["people"][p][key] for p in ids]
+                    ),
+                    "ci": bootstrap_ci(d) if d else None,
+                }
+                for key in ps.SCORES
+            },
+        }
+    share = out["all"]["task_share"]["folded"]
+    drop = out["all"]["delta"]["understood"]["mean"]
+    return {
+        "thresholds": thresholds,
+        "people": len(everyone),
+        "groups": out,
+        "complaints_met": share <= QUIET_MAX_SHARE,
+        "understood_met": drop >= -QUIET_MAX_DROP,
+    }
+
+
+def stability_result(first: Mapping[str, Any], again: Mapping[str, Any]) -> dict[str, Any]:
+    """#689 AC1: two judgings of the same people, days and app build, compared mark by mark."""
+
+    one_rubric(first, again)
+    same = ("git_head", "set", "box", "days")
+    if [first.get(k) for k in same] != [again.get(k) for k in same]:
+        raise ValueError("Hai lượt chấm phải cùng lần chạy, cùng nhóm, cùng hộp và bộ ngày.")
+    for arm in (first, again):
+        if not arm["planted"]["total"] or arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
+            raise ValueError("Lượt chấm không có ca cài sẵn hoặc bắt dưới 9/10, không dùng.")
+    a, b = (
+        {pid: {**{k: r[k] for k in ps.SCORES}, **r["flags"]} for pid, r in arm["people"].items()}
+        for arm in (first, again)
+    )
+    return ps.compare(a, b, sorted(set(a) | set(b)))
+
+
+def render_stability(first: Mapping[str, Any], again: Mapping[str, Any]) -> str:
+    cmp = stability_result(first, again)
+    checks = ps.stability_checks(cmp)
+    lines = [
+        "# Chấm lại cùng 100 người giả",
+        "",
+        f"Rubric `{one_rubric(first, again)}`, nhóm {first['set']}, bản app "
+        f"`{str(first['git_head'])[:8]}`.",
+        "",
+        f"**{'ĐẠT' if all(ok for *_, ok in checks) else 'CHƯA ĐẠT'} mốc AC1 của #689.**",
+        "",
+        ps.table("Mốc", "Kết quả", ""),
+        ps.table("---", "---", "---"),
+        *(ps.table(mark, got, "ĐẠT" if ok else "CHƯA ĐẠT") for mark, got, ok in checks),
+        "",
+        *ps.render_pair("Từng điểm và từng cờ", cmp, ("lượt 1", "lượt 2")),
+        "Cờ do máy dò thêm (giám khảo không gắn): "
+        + "; ".join(
+            f"{name} {arm['flags_added_by_closed_list']}"
+            for name, arm in (("lượt 1", first), ("lượt 2", again))
+        )
+        + ".",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sets")
     pk = sub.add_parser("packets")
     pk.add_argument("--run", required=True)
-    pk.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    pk.add_argument("--set", dest="set_name", choices=["R", "J", "H", "H2", "ALL"], required=True)
     pk.add_argument("--out", required=True)
     pk.add_argument("--pass-name", default="first")
     pk.add_argument("--packs", type=int, default=None)
@@ -723,12 +926,28 @@ def main() -> None:
     pk.add_argument("--no-controls", action="store_true")
     sc = sub.add_parser("scores")
     sc.add_argument("--run", required=True)
-    sc.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    sc.add_argument("--set", dest="set_name", choices=["R", "J", "H", "H2", "ALL"], required=True)
     sc.add_argument("--idmap", required=True)
     sc.add_argument("--judged", nargs="+", required=True)
     sc.add_argument("--out", required=True)
     sc.add_argument("--no-controls", action="store_true")
     sc.add_argument("--storage-line", default=None, help="JSON from persona_storage extract")
+    for command in (pk, sc):
+        command.add_argument("--box", choices=["open", "folded"], default=None)
+        command.add_argument("--days", choices=sorted(DAY_SETS), default="weekly")
+    qu = sub.add_parser("quiet")
+    qu.add_argument("--open", dest="opened", required=True)
+    qu.add_argument("--folded", required=True)
+    qu.add_argument("--out", required=True)
+    qu.add_argument(
+        "--thresholds",
+        default=QUIET_THRESHOLDS_VERSION,
+        help="version of the file registered before this run; the limits are the same",
+    )
+    st = sub.add_parser("stability")
+    st.add_argument("--first", required=True)
+    st.add_argument("--again", required=True)
+    st.add_argument("--out", required=True)
     an = sub.add_parser("analyse")
     an.add_argument("--s0")
     an.add_argument("--s1")
@@ -746,6 +965,8 @@ def main() -> None:
             args.packs,
             Path(args.idmap) if args.idmap else None,
             None if args.no_controls else ps.CONTROLS,
+            box=args.box,
+            days=args.days,
         )
     elif args.cmd == "scores":
         cmd_scores(
@@ -760,7 +981,27 @@ def main() -> None:
                 if args.storage_line
                 else None
             ),
+            box=args.box,
+            days=args.days,
         )
+    elif args.cmd == "stability":
+        text = render_stability(
+            json.loads(Path(args.first).read_text(encoding="utf-8")),
+            json.loads(Path(args.again).read_text(encoding="utf-8")),
+        )
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(text)
+    elif args.cmd == "quiet":
+        result = quiet_result(
+            json.loads(Path(args.opened).read_text(encoding="utf-8")),
+            json.loads(Path(args.folded).read_text(encoding="utf-8")),
+            json.loads(POOL.read_text(encoding="utf-8"))["personas"],
+            thresholds=args.thresholds,
+        )
+        Path(args.out).write_text(
+            json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+        )
+        print(json.dumps(result, ensure_ascii=False, indent=1))
     else:
         cmd_analyse(
             Path(args.s0) if args.s0 else None,

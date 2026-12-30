@@ -55,7 +55,7 @@ const PROFILES: Profile[] = [
   },
 ];
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 
 function dailyNote(profile: Profile) {
   return {

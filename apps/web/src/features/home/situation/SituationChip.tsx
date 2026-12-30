@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
+import { SITUATION_CHIP_NOTICE } from "../../../shared/config/situationChipNotes";
 import { PERSONAL_DATA_CLEARED_EVENT } from "../../../shared/storage/clearPersonalData";
 import {
   chooseSituation,
@@ -132,6 +133,7 @@ export function SituationChip({
           </button>
         ))}
       </div>
+      <p className="situation-chip__notice">{SITUATION_CHIP_NOTICE}</p>
       <div aria-live="polite" className="situation-chip__story" id={storyId}>
         {story ? (
           <>

@@ -56,7 +56,6 @@ export function NoteDetailPage() {
   // and offers a retry; it never shows or saves the automatic reading in the place of the chosen one.
   const unverified = dailyAngleHandoff.unverified(query);
   const handoff = dailyAngleHandoff.read(queryClient, dailyAngleHandoff.noteIdentityOf(query), vibe);
-  const context = handoff?.context ?? "auto";
   const waiting = unverified && query.isFetching;
   const note = unverified ? undefined : handoff?.note ?? query.data;
   const activeReading = note?.reading_projection?.active;
@@ -126,7 +125,6 @@ export function NoteDetailPage() {
     dailyExperiment.choose({
       daily_note_id: note.id,
       revision_id: activeReading.revision_id,
-      background_lens: context,
       action_key: shownExperiment.action_key,
       consent_version: "action-experiment-v1",
       expected_experiment_id: expectedHeld?.id ?? null,

@@ -151,7 +151,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
             ("01", "10dacccc9cc3840d5548add6556c1d5f9a6f0247f7232a9a9d8e4e7607b5f617", "boundary"),
         ),
         "comparison-loop": (
-            ("01", "ccb186ef70426b19f57de0ad85db469d7dc5a04446c0670eae15abd024b99b71", "body"),
+            ("01", "df3f58f2e23751f4bf71dee76a3b53370d222e710a08cc6000b6064342e56822", "body"),
         ),
         "automatic-caretaking": (
             ("01", "93e2b89b4fd18b23fc74da28d205b6b595cd4e8da9803e52468b80cbcf45af4b", "boundary"),
@@ -186,7 +186,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
             ("01", "4ee400394a61b1fb3e8c84fca26d56998912baed3621f4f24a1b5c08ce22214b", "boundary"),
         ),
         "repair-reply": (
-            ("01", "854cc0155b1eb46e1ebc220ebeabd64527f2529e70eef7450465f90c8e4c45d6", "rest"),
+            ("01", "94437f2caae0d4625dca6cfec900739d9cf011a9db6bb6fc52c114ef4ea3a318", "rest"),
         ),
         "specific-feedback": (
             (
@@ -234,7 +234,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
         "decision-fatigue": (
             (
                 "01",
-                "1e400dd1e4020d32aaf26436f829e05a2bb97e4d50df65a87af1efac814534ee",
+                "d0a8f0807eeb4c107a4a370d1b420c19b4ea1f4071091b39fe2c1f82714fbbf6",
                 "study_work",
             ),
         ),
@@ -246,7 +246,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
             ),
         ),
         "group-pressure": (
-            ("01", "397a74a45a4e6e1228a272581f395aa52c5fe8e06d895f4d6a6e1ac172107eb9", "boundary"),
+            ("01", "9676ecbaca97f9275a96fee78e1e7500b45f1d114c9046130a7caccd7b8dbf6d", "boundary"),
         ),
         "avoid-small-conflict": (
             (
@@ -258,7 +258,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
         "defend-old-choice": (
             (
                 "01",
-                "ee29f913a97bc7c715c82cd19d11f1db5904deae794e10b8f736bebcf1d7bf79",
+                "45ade8bb55117e369a0f8fc6b3dcb8c7214f0f56b901fc5302b3314c1d6be4e6",
                 "study_work",
             ),
         ),

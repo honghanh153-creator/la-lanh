@@ -28,9 +28,22 @@ export function workRef(body) {
 }
 
 // The criteria ids a PR says it meets.
+// A range ("AC1–AC3") names every id from the first to the last. The planner, the quota and the closing
+// step all read it here, so they cannot disagree on what a PR claims (Codex r1 on #1417).
 export function claimedCriteria(body) {
   const value = labelled(body, 'Tiêu chí đạt') ?? '';
-  return new Set(value.split(/[,;]/).map(s => s.trim().split(/\s+/).at(-1)?.toUpperCase()).filter(id => /^(TC\d+|AC[\w-]*\d+)$/.test(id ?? '')));
+  const ids = new Set();
+  for (const part of value.split(/[,;]/)) {
+    const ranges = [...part.matchAll(/\b(AC|TC)(\d+)\s*[–—-]\s*(?:AC|TC)?(\d+)\b/giu)];
+    for (const m of ranges) {
+      const [lo, hi] = [Number(m[2]), Number(m[3])];
+      if (hi >= lo && hi - lo < 50) for (let k = lo; k <= hi; k += 1) ids.add(`${m[1].toUpperCase()}${k}`);
+    }
+    if (ranges.length) continue;
+    const id = part.trim().split(/\s+/).at(-1)?.toUpperCase();
+    if (/^(TC\d+|AC[\w-]*\d+)$/.test(id ?? '')) ids.add(id);
+  }
+  return ids;
 }
 
 // The criteria of a task issue: each list item under "## Tiêu chí đạt". An item that names an id
@@ -124,10 +137,10 @@ export function renderProgress(p) {
 export const workHistoryLimit = 50;
 export function ghFetch(gh, { limit = workHistoryLimit } = {}) {
   return item => {
-    const issue = gh.json(['issue', 'view', String(item), '--repo', repo, '--json', 'body']);
+    const issue = gh.json(['issue', 'view', String(item), '--repo', repo, '--json', 'body,labels']);
     const found = gh.json(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', integration, '--limit', String(limit),
       '--search', `"Việc: #${item}" in:body`, '--json', 'number,body,state,baseRefName,headRefOid,comments,mergedAt']);
     if (found.length >= limit) throw new Error(`việc #${item} có từ ${limit} PR trở lên, chưa đọc hết`);
-    return { body: issue.body, prs: found.filter(pr => workRef(pr.body) === item) };
+    return { body: issue.body, labels: issue.labels ?? [], prs: found.filter(pr => workRef(pr.body) === item) };
   };
 }
