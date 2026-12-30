@@ -127,3 +127,8 @@ def test_side_numbers_count_only_people_who_met() -> None:
     assert counted["angle_readable"] == {"work": 2}
     assert counted["angle_text_differs_from_default"] == {"work": 1}
     assert counted["no_angle_changes_the_text"] == 1
+
+
+def test_the_run_names_the_newest_written_thresholds() -> None:
+    newest = max((lens.ROOT / "qa" / "personas" / "lens-cards").glob("thresholds-*.md"))
+    assert f"`{lens.THRESHOLDS}`" in newest.read_text(encoding="utf-8")
