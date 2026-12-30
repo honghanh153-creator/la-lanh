@@ -20,7 +20,7 @@ const SENTENCE = "Hôm nay Lá chưa chọn được bài theo lá số của b�
 
 type Note = { id: string; fallback_reason: string | null };
 const load = (name: string) => JSON.parse(readFileSync(resolve(CAPTURES, `${name}.json`), "utf8")) as Note;
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 
 let unmocked: string[] = [];
 async function mockApi(page: Page, note: Note) {
