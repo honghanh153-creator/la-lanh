@@ -25,7 +25,7 @@ const load = (issue: string): { note: Note; persona: string } | null => {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { note: Note; persona: string }) : null;
 };
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 let current: Note;
 let savedMood: string | null = "Rực";
 
