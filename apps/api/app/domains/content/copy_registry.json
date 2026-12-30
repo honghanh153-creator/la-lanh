@@ -11693,10 +11693,7 @@
    "id": "la.issue.missing-context.02.roast",
    "category": "reading",
    "text": "Cứ nhìn tin nhắn chằm chằm thì nó cũng không nói thêm đâu. Hỏi lại đi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "33906ccb33ebf91fc347050d457e3aa525c89eb287710969e062cc14f0457210"
+   "status": "pending"
   },
   {
    "id": "la.issue.missing-context.03.direct",
@@ -11744,10 +11741,7 @@
    "id": "la.issue.missing-context.05.roast",
    "category": "reading",
    "text": "Một câu cụt lủn mà bạn đã hiểu hết ý rồi hả? Hỏi lại cho chắc.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "04ed20a4dc2666ff9e531c39d46b160490b3c14eec2c95618e094c7a19a22563"
+   "status": "pending"
   },
   {
    "id": "la.issue.too-many-open-loops.01.direct",
@@ -11843,10 +11837,7 @@
    "id": "la.issue.changed-plan.01.roast",
    "category": "reading",
    "text": "Hẹn đổi giờ mà bạn đã định xếp lại cả ngày hả? Chốt giờ mới đã.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "2cab814570fa7ca41da1df616d086ac430d8cbdc04493a49f269ce72aca76e72"
+   "status": "pending"
   },
   {
    "id": "la.issue.changed-plan.02.direct",
@@ -11879,10 +11870,7 @@
    "id": "la.issue.changed-plan.03.roast",
    "category": "reading",
    "text": "Giờ hẹn đổi mà bạn đổi luôn mọi việc khác hả? Chốt giờ đã.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "d4ccbe0350a88c10d015a32526a9a9204129eb58d6a1c2f8378c9317ef054a8b"
+   "status": "pending"
   },
   {
    "id": "la.issue.changed-plan.04.direct",
@@ -11981,10 +11969,7 @@
    "id": "la.issue.automatic-caretaking.01.roast",
    "category": "reading",
    "text": "Ai nhờ cũng gật liền hả? Lần này nói rõ bạn giúp được tới đâu.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "a8632bcb08e68fc626d8740c850da096c719a6291c1284a973cf0545b2982dc4"
+   "status": "pending"
   },
   {
    "id": "la.issue.automatic-caretaking.02.direct",
@@ -12029,10 +12014,7 @@
    "id": "la.issue.automatic-caretaking.04.roast",
    "category": "reading",
    "text": "Gật đầu nhanh quá đó. Nói thử: mình giúp được phần này thôi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "1dd43f187622942210991370e9b7fee1abc1fd1de22cd27f76584b4fa446b1fc"
+   "status": "pending"
   },
   {
    "id": "la.issue.automatic-caretaking.05.direct",
@@ -12170,10 +12152,7 @@
    "id": "la.issue.perfect-before-start.03.roast",
    "category": "reading",
    "text": "Sửa tới từng dấu chấm phẩy rồi kìa. Gửi đi, góp ý về thì sửa tiếp.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "b6be8ba5da18aa1be128e9160643ada213fbb25c7e4ac9c8f2ee99128048dc6c"
+   "status": "pending"
   },
   {
    "id": "la.issue.perfect-before-start.04.direct",
@@ -12188,10 +12167,7 @@
    "id": "la.issue.perfect-before-start.04.roast",
    "category": "reading",
    "text": "Đọc lại lần thứ năm rồi hả? Bấm gửi đi, rồi chờ người ta góp ý.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "95435853ffafd2dba639dbd6767820197771fcaadae11f397fd11dfdcfcb34d8"
+   "status": "pending"
   },
   {
    "id": "la.issue.perfect-before-start.05.direct",
@@ -12221,10 +12197,7 @@
    "id": "la.issue.group-pressure.01.roast",
    "category": "reading",
    "text": "Gật theo cho kịp nhóm hả? Hỏi một câu thôi cũng được.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "a327a23d61df51eea4d138d6d51c0f3cdc81d94cfabc718198d39f55d96981dd"
+   "status": "pending"
   },
   {
    "id": "la.issue.group-pressure.02.direct",
@@ -12287,10 +12260,7 @@
    "id": "la.issue.group-pressure.05.roast",
    "category": "reading",
    "text": "Câu hỏi đó đang chờ ai hỏi vậy? Bạn hỏi trước đi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "fffc5f0dc6147d2259ef113b7cde24b5f074d30614f6e5c7262feef293d39d22"
+   "status": "pending"
   },
   {
    "id": "la.issue.avoid-small-conflict.01.direct",
@@ -12323,10 +12293,7 @@
    "id": "la.issue.avoid-small-conflict.02.roast",
    "category": "reading",
    "text": "Nhận lời nhanh hơn cả lúc nghĩ hả? Lần này nói rõ bạn làm được gì.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "be189d7c73e1b59349fbb6365dece9d1278e4548783b6bebef86efc508d2d9c7"
+   "status": "pending"
   },
   {
    "id": "la.issue.avoid-small-conflict.03.direct",
@@ -12386,10 +12353,7 @@
    "id": "la.issue.defend-old-choice.01.roast",
    "category": "reading",
    "text": "Làm ba tuần rồi mà chưa nhìn lại kết quả hả? Xem thử đi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "760a1b2f51a8e911ef22a8a2816f3403c8d3421da42cdda438c3c53b3cea48fe"
+   "status": "pending"
   },
   {
    "id": "la.issue.defend-old-choice.02.direct",
@@ -12575,10 +12539,7 @@
    "id": "la.issue.quick-reply.02.roast",
    "category": "reading",
    "text": "Gõ nhanh quá nên trả lời sai câu hỏi rồi kìa. Đọc lại đi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "8e289953b151275936c0fc99aeb439fcd22904733ed68219b6e9c9186056c289"
+   "status": "pending"
   },
   {
    "id": "la.issue.quick-reply.03.direct",
@@ -12629,10 +12590,7 @@
    "id": "la.issue.quick-reply.05.roast",
    "category": "reading",
    "text": "Tin vừa đến là tay đã gõ rồi hả? Đọc hết rồi hẵng gửi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "8d88d10f688389274dda0cc0fe97626722a6c508eff961d13db35a3a85a38641"
+   "status": "pending"
   },
   {
    "id": "la.issue.repair-reply.01.direct",
@@ -12647,10 +12605,7 @@
    "id": "la.issue.repair-reply.01.roast",
    "category": "reading",
    "text": "Gắt xong rồi im hả? Nhắn lại một câu ngắn cho người kia.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "baf8c68f983a77a66c3dda8afb73a29fc98f6b149e96f10d5007f803686bfc4e"
+   "status": "pending"
   },
   {
    "id": "la.issue.repair-reply.02.direct",
@@ -12701,10 +12656,7 @@
    "id": "la.issue.repair-reply.04.roast",
    "category": "reading",
    "text": "Câu lúc nãy nghe hơi gắt đó. Nhắn lại ngắn thôi, đừng viết dài.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "8311dac392438cdd64d8d0b4959db062cb8ff24deb45626d7d9258a16470e2d8"
+   "status": "pending"
   },
   {
    "id": "la.issue.specific-feedback.01.direct",
@@ -12734,10 +12686,7 @@
    "id": "la.issue.specific-feedback.02.roast",
    "category": "reading",
    "text": "Hỏi \"được không\" thì câu trả lời cũng chung chung. Hỏi cụ thể một phần đi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "1a720e33d78c006adcbcd6052bdc92f8df936817e5f1ac1b07a51262fda3d358"
+   "status": "pending"
   },
   {
    "id": "la.issue.specific-feedback.03.direct",
@@ -12770,10 +12719,7 @@
    "id": "la.issue.specific-feedback.04.roast",
    "category": "reading",
    "text": "Muốn người ta xem cả bài à? Chọn một chỗ để hỏi trước đi.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "16304008ddf1bb130e108316a9761ee594beacb15348a39766fb73852dfd6cfa"
+   "status": "pending"
   },
   {
    "id": "la.issue.name-the-need.01.direct",
@@ -12842,10 +12788,7 @@
    "id": "la.issue.name-the-need.04.roast",
    "category": "reading",
    "text": "Cần gì thì nói ra một câu. Nhắn một người thử xem.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "f4f07054461f8194cbb58718193a145ac5763ab4f6bc966e832ad997ea9d92d6"
+   "status": "pending"
   },
   {
    "id": "lighter.issue.missing-context.01",
