@@ -13,7 +13,7 @@ A run made with PERSONA_SIM_QUIET_DAYS=1 holds both arms of AC-QUIET-12: ``--box
 small action every day, ``--box folded`` folds it as the feature does. ``--days mixed`` spreads the
 judged days over the week, because days 1, 8, 15 and 22 are all Sundays, always a quiet day.
 
-Judging reuses ``persona_stability`` (rubric v7, opaque ids, planted cases, quote rule). Every
+Judging reuses ``persona_stability`` (rubric v8, opaque ids, planted cases, quote rule). Every
 person is judged on four days; one day per person gives a different scale. Pure functions plus
 small file readers; no app imports at import time, no network, no provider.
 """
@@ -43,6 +43,9 @@ THRESHOLDS_VERSION = "l4-thresholds-2026-12-20-v1"
 QUIET_THRESHOLDS_VERSION = "s3-thresholds-2026-12-26-v2"
 R_SEED = "l4-r:2026-12-20"
 H_SEED = "l4-h:2026-12-20"
+# Drawn for rubric v8 (#689): v8 was written after reading the flags of H, so its stability is
+# measured on people outside R (which holds H).
+H2_SEED = "l4-h2:2026-12-26"
 R_SIZE = 200
 H_SIZE = 100
 BOOT_SEED = 20261220
@@ -140,6 +143,11 @@ def group_members(people: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
     return groups
 
 
+# The rubric in force when the sets were drawn (20.12). The draw reads only ids and seeds, so a
+# later rubric keeps the same people; every score file names the rubric it was judged with.
+SETS_RUBRIC = "app-judge-v7-2026-12-15"
+
+
 def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     ids = [p["id"] for p in people]
     groups = group_members(people)
@@ -159,7 +167,7 @@ def build_sets(people: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     h_ids = pick_lowest(r_ids, H_SEED, H_SIZE)
     return {
         "version": THRESHOLDS_VERSION,
-        "rubric": ps.RUBRIC_VERSION,
+        "rubric": SETS_RUBRIC,
         "judged_days": list(JUDGED_DAYS),
         "pool_ids_sha256": _digest(ids),
         "seeds": {"R": R_SEED, "H": H_SEED},
@@ -189,7 +197,8 @@ def load_sets(path: Path = SETS_PATH, pool_path: Path = POOL) -> dict[str, Any]:
         raise ValueError("Danh sách id của 1000 người đã đổi từ lúc ghi các tập người này.")
     if defn != build_sets(people):
         raise ValueError("Tập người đã ghi không bằng kết quả bốc theo hạt đã ghi.")
-    return defn
+    outside_r = [p["id"] for p in people if p["id"] not in set(defn["R"])]
+    return {**defn, "H2": pick_lowest(outside_r, H2_SEED, H_SIZE)}
 
 
 def people_of(pool: Sequence[Mapping[str, Any]], ids: Iterable[str]) -> list[dict[str, Any]]:
@@ -533,6 +542,8 @@ def cmd_scores(
             1 for c in wanted if c["id"] in records and bool(records[c["id"]][c["expect"]])
         )
     meta = json.loads((run / "meta.json").read_text(encoding="utf-8"))
+    # After the planted cases: those measure the judge, not the machine's word lists (rubric v8).
+    added = ps.apply_closed_lists({pid: records[pid] for pid in ids}, shown)
     people = {}
     for pid in ids:
         r = records[pid]
@@ -552,6 +563,7 @@ def cmd_scores(
                 "n": len(people),
                 "planted": {"total": len(wanted), "caught": caught},
                 "flags_dropped_without_quote": len(dropped),
+                "flags_added_by_closed_list": len(added),
                 "people": people,
             },
             ensure_ascii=False,
@@ -566,6 +578,15 @@ def cmd_scores(
 
 
 # ---------------------------------------------------------------- analysis
+
+
+def one_rubric(*scores: Mapping[str, Any] | None) -> str:
+    """The rubric the score files were judged with; flags of two rubrics are never compared."""
+
+    named = {str(s.get("rubric", "không ghi")) for s in scores if s}
+    if len(named) > 1:
+        raise ValueError(f"Các bản chấm dùng rubric khác nhau: {', '.join(sorted(named))}.")
+    return named.pop() if named else ps.RUBRIC_VERSION
 
 
 def _score_map(scores: Mapping[str, Any], key: str, ids: Sequence[str]) -> dict[str, float]:
@@ -589,7 +610,7 @@ def analyse(
     """Every number the thresholds file asks for, computed once; no verdict is hand-written."""
 
     groups = sets["groups"]
-    res: dict[str, Any] = {"thresholds": THRESHOLDS_VERSION, "rubric": ps.RUBRIC_VERSION}
+    res: dict[str, Any] = {"thresholds": THRESHOLDS_VERSION, "rubric": one_rubric(s0, s1, s2)}
     res["heads"] = {k: v["git_head"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
     res["planted"] = {k: v["planted"] for k, v in (("S0", s0), ("S1", s1), ("S2", s2)) if v}
 
@@ -804,6 +825,7 @@ def quiet_result(
         raise ValueError("Cần một bản chấm open và một bản chấm folded, cùng bộ ngày mixed.")
     if opened["git_head"] != folded["git_head"] or set(opened["people"]) != set(folded["people"]):
         raise ValueError("Hai bản chấm phải cùng lần chạy và cùng người.")
+    one_rubric(opened, folded)
     for arm in (opened, folded):
         if arm["planted"]["total"] and arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
             raise ValueError("Giám khảo bắt thiếu ca cài sẵn, không dùng bản chấm này.")
@@ -844,13 +866,56 @@ def quiet_result(
     }
 
 
+def stability_result(first: Mapping[str, Any], again: Mapping[str, Any]) -> dict[str, Any]:
+    """#689 AC1: two judgings of the same people, days and app build, compared mark by mark."""
+
+    one_rubric(first, again)
+    same = ("git_head", "set", "box", "days")
+    if [first.get(k) for k in same] != [again.get(k) for k in same]:
+        raise ValueError("Hai lượt chấm phải cùng lần chạy, cùng nhóm, cùng hộp và bộ ngày.")
+    for arm in (first, again):
+        if not arm["planted"]["total"] or arm["planted"]["caught"] / arm["planted"]["total"] < 0.9:
+            raise ValueError("Lượt chấm không có ca cài sẵn hoặc bắt dưới 9/10, không dùng.")
+    a, b = (
+        {pid: {**{k: r[k] for k in ps.SCORES}, **r["flags"]} for pid, r in arm["people"].items()}
+        for arm in (first, again)
+    )
+    return ps.compare(a, b, sorted(set(a) | set(b)))
+
+
+def render_stability(first: Mapping[str, Any], again: Mapping[str, Any]) -> str:
+    cmp = stability_result(first, again)
+    checks = ps.stability_checks(cmp)
+    lines = [
+        "# Chấm lại cùng 100 người giả",
+        "",
+        f"Rubric `{one_rubric(first, again)}`, nhóm {first['set']}, bản app "
+        f"`{str(first['git_head'])[:8]}`.",
+        "",
+        f"**{'ĐẠT' if all(ok for *_, ok in checks) else 'CHƯA ĐẠT'} mốc AC1 của #689.**",
+        "",
+        ps.table("Mốc", "Kết quả", ""),
+        ps.table("---", "---", "---"),
+        *(ps.table(mark, got, "ĐẠT" if ok else "CHƯA ĐẠT") for mark, got, ok in checks),
+        "",
+        *ps.render_pair("Từng điểm và từng cờ", cmp, ("lượt 1", "lượt 2")),
+        "Cờ do máy dò thêm (giám khảo không gắn): "
+        + "; ".join(
+            f"{name} {arm['flags_added_by_closed_list']}"
+            for name, arm in (("lượt 1", first), ("lượt 2", again))
+        )
+        + ".",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("sets")
     pk = sub.add_parser("packets")
     pk.add_argument("--run", required=True)
-    pk.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    pk.add_argument("--set", dest="set_name", choices=["R", "J", "H", "H2", "ALL"], required=True)
     pk.add_argument("--out", required=True)
     pk.add_argument("--pass-name", default="first")
     pk.add_argument("--packs", type=int, default=None)
@@ -858,7 +923,7 @@ def main() -> None:
     pk.add_argument("--no-controls", action="store_true")
     sc = sub.add_parser("scores")
     sc.add_argument("--run", required=True)
-    sc.add_argument("--set", dest="set_name", choices=["R", "J", "H", "ALL"], required=True)
+    sc.add_argument("--set", dest="set_name", choices=["R", "J", "H", "H2", "ALL"], required=True)
     sc.add_argument("--idmap", required=True)
     sc.add_argument("--judged", nargs="+", required=True)
     sc.add_argument("--out", required=True)
@@ -871,6 +936,10 @@ def main() -> None:
     qu.add_argument("--open", dest="opened", required=True)
     qu.add_argument("--folded", required=True)
     qu.add_argument("--out", required=True)
+    st = sub.add_parser("stability")
+    st.add_argument("--first", required=True)
+    st.add_argument("--again", required=True)
+    st.add_argument("--out", required=True)
     an = sub.add_parser("analyse")
     an.add_argument("--s0")
     an.add_argument("--s1")
@@ -907,6 +976,13 @@ def main() -> None:
             box=args.box,
             days=args.days,
         )
+    elif args.cmd == "stability":
+        text = render_stability(
+            json.loads(Path(args.first).read_text(encoding="utf-8")),
+            json.loads(Path(args.again).read_text(encoding="utf-8")),
+        )
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(text)
     elif args.cmd == "quiet":
         result = quiet_result(
             json.loads(Path(args.opened).read_text(encoding="utf-8")),
