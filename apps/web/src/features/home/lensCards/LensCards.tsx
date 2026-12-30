@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 
 import type { BackgroundLens } from "../../../shared/api/client";
 import { useVibe } from "../../../shared/vibe/useVibe";
+import { useRememberedSituation } from "../situation/useRememberedSituation";
 import "./lens-cards.css";
 import { LENS_CARD_ANGLES } from "./lensCardAngles";
 import { lensBridge } from "./lensBridge";
@@ -76,10 +77,11 @@ function OfferedLensCards() {
   const bridge = useSyncExternalStore(lensBridge.subscribe, lensBridge.getState);
   const client = useQueryClient();
   const { vibe } = useVibe();
+  const situation = useRememberedSituation();
   // Follows the cache too: the mood of the day can change what the reader sees without a tap here.
   const same = useSyncExternalStore(
     useCallback((onChange: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(onChange)), [client]),
-    () => lensWordsUnchanged(client, bridge.selected, vibe),
+    () => lensWordsUnchanged(client, bridge.selected, vibe, situation),
   );
   return (
     <LensCardsView
