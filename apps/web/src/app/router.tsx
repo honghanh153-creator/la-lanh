@@ -40,7 +40,7 @@ import { AuraCutoverPage } from "../features/reveal/AuraCutoverPage";
 import { RevealPage } from "../features/reveal/RevealPage";
 import { SavedPage } from "../features/saved/SavedPage";
 import { WeekNotePage } from "../features/week/WeekNotePage";
-import { BackpackPage } from "../features/ganh-hom-nay/BackpackPage";
+import { BackpackRoute } from "../features/ganh-hom-nay/BackpackRoute";
 import { BACKPACK_PATH } from "../features/ganh-hom-nay/BackpackEntryCard";
 import { GANH_HOM_NAY_ON } from "../features/ganh-hom-nay/flag";
 import { WelcomePage } from "../features/welcome/WelcomePage";
@@ -116,7 +116,7 @@ export const appRoutes: RouteObject[] = [
       // US-26 (#1115): answers 404 → /home while the server flag is off.
       { path: "week", element: <WeekNotePage /> },
       // US-29 (#1276): the route exists only while the switch is on (AC-B01).
-      ...(GANH_HOM_NAY_ON ? [{ path: BACKPACK_PATH.slice(1), element: <BackpackPage /> }] : []),
+      ...(GANH_HOM_NAY_ON ? [{ path: BACKPACK_PATH.slice(1), element: <BackpackRoute /> }] : []),
       { path: "card", element: <CardPage /> },
       { path: "birth-card", element: <BirthCardPage /> },
       { path: "share/:token", element: <SharePreviewPage /> },
