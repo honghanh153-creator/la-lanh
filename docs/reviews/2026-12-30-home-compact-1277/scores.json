@@ -1,0 +1,744 @@
+[
+ {
+  "item_id": "m2e0df9d13123",
+  "persona": "P220",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu chữ to về việc muốn trả lời ngay tin nhắn khó chịu, dễ đọc nhưng ai đọc cũng được."
+ },
+ {
+  "item_id": "md3ae2a753c85",
+  "persona": "P220",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 2,
+  "roi": true,
+  "reason": "Chuyện muốn trả lời ngay một tin nhắn khó chịu ít liên quan tới ông giáo về hưu, lại nhiều nút."
+ },
+ {
+  "item_id": "m3a1242858ac7",
+  "persona": "P728",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu nghĩ lâu vì lựa chọn nhỏ dễ đọc nhưng chung chung, không nhắc chuyện con thi hay chợ vắng."
+ },
+ {
+  "item_id": "m4177fe72e7ca",
+  "persona": "P728",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu về lựa chọn nhỏ cũng nghĩ lâu khá chung, bị cắt dở giữa nhiều khối và nút."
+ },
+ {
+  "item_id": "mc681c446c544",
+  "persona": "P447",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu chưa đồng ý mà vẫn nói được dễ thấy nhưng chung, không nhắc ruộng lúa, gà vịt hay mùa lũ."
+ },
+ {
+  "item_id": "ma75b7515b50d",
+  "persona": "P447",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu chưa đồng ý mà vẫn nói được thì chung chung, màn đầu có nhiều nút và chữ bị cắt."
+ },
+ {
+  "item_id": "m8e273ad8544d",
+  "persona": "P089",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu nhận giúp thêm dù lịch đã kín chữ to dễ đọc, song không nhắc con ở xa hay quầy vắng khách."
+ },
+ {
+  "item_id": "m976341b037a9",
+  "persona": "P089",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": true,
+  "reason": "Thấy câu vẫn nhận giúp thêm dù lịch đã kín, không nhắc cháu, con xa hay quán tạp hoá, lại nhiều nút."
+ },
+ {
+  "item_id": "ma701dc6e451a",
+  "persona": "P991",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 2,
+  "roi": false,
+  "reason": "Chữ to nói chuyện hỏi góp ý cho bản nháp, không liên quan đến đi biển."
+ },
+ {
+  "item_id": "m14f4218b5cc4",
+  "persona": "P991",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 2,
+  "roi": true,
+  "reason": "Thẻ nói chuyện gửi bản nháp xin góp ý, chẳng dính tới đi biển, lại kèm nhiều nút và hai khối chữ tranh nhau."
+ },
+ {
+  "item_id": "m363f76b51606",
+  "persona": "P833",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": false,
+  "reason": "Một câu lớn rõ ràng về cảm xúc và kết luận, không sai nhưng ai đọc cũng được."
+ },
+ {
+  "item_id": "m59f6671fc283",
+  "persona": "P833",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": true,
+  "reason": "Thấy câu chung về tin nhắn ngắn, bị cắt dở, xung quanh có nhiều nút và mục."
+ },
+ {
+  "item_id": "mc08c7a9545c7",
+  "persona": "P087",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": false,
+  "reason": "Thấy câu tin nhắn chưa rõ làm nghĩ mãi, đọc được nhưng chung chung và nói chuyện công việc, học hành."
+ },
+ {
+  "item_id": "m6acc0b1783ee",
+  "persona": "P087",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 2,
+  "roi": true,
+  "reason": "Nói về tin nhắn chưa rõ trong công việc hay chuyện học, không liên quan tới rau, gà hay nhớ con cháu."
+ },
+ {
+  "item_id": "m2cbc88b0e649",
+  "persona": "P190",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": false,
+  "reason": "Chữ to, đọc được ngay, nhưng chuyện quá tải chưa nhờ người giúp còn chung chung so với ông."
+ },
+ {
+  "item_id": "m7b3d17de6f9a",
+  "persona": "P190",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu chưa nói việc cần người kia giúp còn chung, chữ bị cắt và nhiều nút chen nhau."
+ },
+ {
+  "item_id": "m1c0d607ba37e",
+  "persona": "P882",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 2,
+  "roi": false,
+  "reason": "Chữ to nói chuyện chị nhờ trông cháu lúc đã hẹn làm bài nhóm, không dính gì đến việc bán cơm tấm."
+ },
+ {
+  "item_id": "mc3a44478188b",
+  "persona": "P882",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 2,
+  "roi": true,
+  "reason": "Nói chị gái nhờ trông cháu cả buổi tối, không dính tới xe cơm tấm, tiền trọ hay chuyện buôn bán."
+ },
+ {
+  "item_id": "md6f46fd6397b",
+  "persona": "P531",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 2,
+  "roi": false,
+  "reason": "Nói về gửi bản nháp xin góp ý, không liên quan tới bán xôi, mưa ế hay nhà chồng."
+ },
+ {
+  "item_id": "ma6a5ac4805d7",
+  "persona": "P531",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 2,
+  "roi": true,
+  "reason": "Thấy chuyện gửi bản nháp xin góp ý, xa việc bán xôi, lại nhiều nút và chữ bị cắt."
+ },
+ {
+  "item_id": "mf9e882a7728c",
+  "persona": "P832",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 2,
+  "roi": false,
+  "reason": "Chữ to nói chuyện chỉnh bản nháp thay vì xin góp ý, không dính đến việc bán hủ tiếu."
+ },
+ {
+  "item_id": "m359b13dc2f61",
+  "persona": "P832",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 2,
+  "roi": true,
+  "reason": "Nói về chỉnh bản nháp xin góp ý, không liên quan gì tới bán hủ tiếu hay tiền học của con."
+ },
+ {
+  "item_id": "m535998219ba2",
+  "persona": "P580",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu than việc nhiều mà chưa nhờ việc cụ thể đọc rõ, nhưng chưa dính tới homestay vắng khách."
+ },
+ {
+  "item_id": "m43859d821aec",
+  "persona": "P580",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu than việc nhiều mà chưa nhờ việc cụ thể còn chung chung, màn hình nhiều khối và nút dễ bấm nhầm."
+ },
+ {
+  "item_id": "ma382bf90cbe2",
+  "persona": "P306",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": false,
+  "reason": "Chữ to về việc lỡ nhận lời dù không muốn, kèm mẫu tin nhắn, không nói gì đến buôn bán hay con cái."
+ },
+ {
+  "item_id": "m741fd79d9f9a",
+  "persona": "P306",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu về việc nhận rồi mới thấy không muốn làm hiểu được nhưng chung chung, phần sau bị cắt."
+ },
+ {
+  "item_id": "ma41c0246a6f5",
+  "persona": "P088",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 2,
+  "roi": false,
+  "reason": "Chuyện đoán ý tin nhắn ngắn chẳng liên quan mấy tới ông trồng thanh long mắt kém."
+ },
+ {
+  "item_id": "m2493e32cfe60",
+  "persona": "P088",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": true,
+  "reason": "Thấy câu chung chung về tin nhắn ngắn, bị cắt dở, lại chen với câu của Lá, ô chọn cảm xúc và nhiều nút."
+ },
+ {
+  "item_id": "md5ca0d990ddc",
+  "persona": "P911",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu nhận lời giúp trước khi xem mình còn sức có thể đúng với người làm nặng, nhưng việc nhỏ lại nói lịch và tắt máy."
+ },
+ {
+  "item_id": "m2b2570297cb7",
+  "persona": "P911",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu nhận lời giúp khi chưa xem còn sức thì ai đọc cũng được, màn đầu nhiều nút dễ làm bà sợ bấm nhầm."
+ },
+ {
+  "item_id": "m670ba52d6453",
+  "persona": "P090",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2,
+  "score": 1,
+  "roi": false,
+  "reason": "Khẳng định cô nhận giúp bạn cùng lớp chuyển phòng trọ, trái hẳn hoàn cảnh thợ may 51 tuổi."
+ },
+ {
+  "item_id": "m42013f747178",
+  "persona": "P090",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1,
+  "score": 2,
+  "roi": true,
+  "reason": "Thấy chuyện giúp bạn cùng lớp chuyển phòng trọ, không phải chuyện của thợ may ngoài năm mươi."
+ },
+ {
+  "item_id": "m3415f4d88e2a",
+  "persona": "P846",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1,
+  "score": 3,
+  "roi": false,
+  "reason": "Thấy câu chung về việc làm dở bị bỏ sang bên, không nhắc gì đến đồng áng, mưa lụt hay con cái."
+ },
+ {
+  "item_id": "mdd9884fba795",
+  "persona": "P846",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu việc làm dở bị bỏ sang bên ai đọc cũng được, màn đầu nhiều khối và nút với người mắt kém."
+ },
+ {
+  "item_id": "m4340ea596db1",
+  "persona": "P221",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": false,
+  "reason": "Gợi ý nhờ đồng nghiệp ghi tên vào báo cáo không hợp người bán bánh trước chợ."
+ },
+ {
+  "item_id": "m0916fdcd42fd",
+  "persona": "P221",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Thẻ nói nhận lời rồi mới thấy không muốn làm, chung chung, không nhắc buôn bán hay tiền bạc và câu giải thích bị cắt."
+ },
+ {
+  "item_id": "md74b033d1288",
+  "persona": "P280",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 2,
+  "roi": false,
+  "reason": "Thẻ nói đọc tin nhắn mà chưa hiểu yêu cầu, ít liên quan đến bán chịu, mùa vụ hay con thi."
+ },
+ {
+  "item_id": "m712f4541fae5",
+  "persona": "P280",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": true,
+  "reason": "Câu đọc được chữ mà chưa hiểu yêu cầu khó hiểu, ít dính tới việc bán vật tư và bà con mua chịu."
+ },
+ {
+  "item_id": "ma992487cd4c0",
+  "persona": "P479",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": false,
+  "reason": "Chuyện cần giúp mà nói chưa rõ và gợi ý nhắn người bạn tin chỉ gần với hoàn cảnh ở mức chung."
+ },
+ {
+  "item_id": "m4eff91f7a745",
+  "persona": "P479",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Thẻ nói cần giúp mà nói chưa rõ, ai đọc cũng được, không nhắc xa vợ con hay việc hàn nóng nực."
+ },
+ {
+  "item_id": "m4cbdd0cef32a",
+  "persona": "P564",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 2,
+  "roi": false,
+  "reason": "Thẻ nói nhận kèm em học mỗi tối, không phải chuyện của người làm vườn dừa đang nhớ con."
+ },
+ {
+  "item_id": "m0266ddb001af",
+  "persona": "P564",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": true,
+  "reason": "Thẻ nói chuyện nhận kèm em học mỗi tối, không khớp người làm vườn dừa có con đã lớn, lại kèm nhiều nút và hai khối chữ."
+ },
+ {
+  "item_id": "m043716cd1aeb",
+  "persona": "P127",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": false,
+  "reason": "Chữ to rõ nhưng nói chuyện nhờ 'người kia' chia việc, chẳng liên quan mấy tới người sống một mình nuôi cá."
+ },
+ {
+  "item_id": "m4e2903db0357",
+  "persona": "P127",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Thẻ nói than nhiều việc mà chưa nhờ việc cụ thể, hơi gần chuyện ít tâm sự nhưng chung chung, không có ao cá hay giá cá."
+ },
+ {
+  "item_id": "m7d6d9ca1e2d0",
+  "persona": "P167",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 1,
+  "roi": false,
+  "reason": "Chữ lớn nói nhóm lớp chốt đặt áo lớp, là chuyện đi học, trái hẳn với người đã về hưu ở nhà."
+ },
+ {
+  "item_id": "m1d0ad50fae40",
+  "persona": "P167",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": true,
+  "reason": "Chuyện nhóm lớp chốt đặt áo lớp không hợp bà đã nghỉ hưu, màn đầu lại nhiều nút."
+ },
+ {
+  "item_id": "madb5eb81e09a",
+  "persona": "P169",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu việc làm dở bị bỏ sang bên chung chung, không nhắc buôn bán hay con cái."
+ },
+ {
+  "item_id": "m5792418aac89",
+  "persona": "P169",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Thẻ nói việc đang dở bị bỏ sang bên, không sai nhưng không nhắc quán bún, con thi hay giá cá."
+ },
+ {
+  "item_id": "ma0e11b8e4b43",
+  "persona": "P340",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Thẻ nói giúp thêm một việc dù đã mệt, hơi gần cảnh vất vả nhưng không nhắc rau, mưa hay chồng đau lưng."
+ },
+ {
+  "item_id": "m9939ffad6d78",
+  "persona": "P340",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu giúp thêm việc dù đã mệt đúng phần nào nhưng ai cũng gặp, màn đầu nhiều nút."
+ },
+ {
+  "item_id": "m5cc492f2329a",
+  "persona": "P870",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu đừng nhận hết việc ngắn, dễ đọc nhưng chung chung."
+ },
+ {
+  "item_id": "mb4e635b9dcb6",
+  "persona": "P870",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 2,
+  "roi": false,
+  "reason": "Thẻ nói định trả lời tin khi chưa đọc hết, gần như không liên quan đến thời tiết, vườn mận hay học phí."
+ },
+ {
+  "item_id": "m0812615b8576",
+  "persona": "P374",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Chữ lớn nói muốn được giúp mà chưa nói cần gì, ai đọc cũng được, không thấy chuyện tiệm sửa xe, học phí hay đau lưng."
+ },
+ {
+  "item_id": "m1c0bf0b112f0",
+  "persona": "P374",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu muốn được giúp mà chưa nói cần gì ai đọc cũng được, màn đầu có nhiều nút và câu bị cắt."
+ },
+ {
+  "item_id": "mf8832066780a",
+  "persona": "P126",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu giúp người khác mà quên lịch của mình gần với gánh việc nhưng không nhắc chuyện chồng ốm hay tiền thuốc."
+ },
+ {
+  "item_id": "m3f8ae1259bfd",
+  "persona": "P126",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Thẻ nói mải giúp người khác mà quên lịch của mình, không sai nhưng không nhắc chồng ốm hay việc đồng áng."
+ },
+ {
+  "item_id": "m384eaf116933",
+  "persona": "P823",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Chữ to nói mở thêm việc khi việc cũ chưa xong, dễ đọc nhưng chung chung, không chạm đến đau lưng hay con cháu."
+ },
+ {
+  "item_id": "made5238ba276",
+  "persona": "P823",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu mở thêm việc khi việc cũ chưa xong không sai nhưng chung chung, màn đầu nhiều nút."
+ },
+ {
+  "item_id": "m14d617ba4211",
+  "persona": "P358",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": false,
+  "reason": "Chuyện cả nhóm chốt việc không dính tới chủ cửa hàng đang lo khách nợ, huyết áp và con trai."
+ },
+ {
+  "item_id": "m33eaa1d13f18",
+  "persona": "P358",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 2,
+  "roi": false,
+  "reason": "Thẻ nói cả nhóm chốt rồi mà còn muốn hỏi thêm, gần như không liên quan đến nợ hàng, huyết áp hay con út."
+ },
+ {
+  "item_id": "m8964396a038f",
+  "persona": "P711",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 3,
+  "roi": false,
+  "reason": "Chữ to khuyên xong một việc quan trọng hơn ôm cả danh sách, hợp phần nào với việc sổ sách nhưng ai đọc cũng được."
+ },
+ {
+  "item_id": "mc731171b4061",
+  "persona": "P711",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": true,
+  "reason": "Câu nhận thêm việc khi chưa xem lịch có thể đúng với giáo viên nhưng ai đọc cũng được."
+ },
+ {
+  "item_id": "mec349e975928",
+  "persona": "P798",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 3,
+  "roi": false,
+  "reason": "Câu kế hoạch vẫn có thể đổi gọn, dễ đọc nhưng chung chung."
+ },
+ {
+  "item_id": "mb62811967b53",
+  "persona": "P798",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 2,
+  "roi": false,
+  "reason": "Thẻ nói còn nhiều lựa chọn chưa gạch bớt, mơ hồ, không thấy chuyện nhớ bạn cũ, đau lưng hay homestay."
+ },
+ {
+  "item_id": "m42fe7cdf1c01",
+  "persona": "P984",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3,
+  "score": 2,
+  "roi": false,
+  "reason": "Chữ lớn khuyên ghi lại ý tưởng lạ và đừng vội tranh luận, hầu như không dính đến cảnh sống một mình, đau gối."
+ },
+ {
+  "item_id": "m3d00beee5a9c",
+  "persona": "P984",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": true,
+  "reason": "Chuyện nhóm đã chốt chẳng liên quan bà giáo về hưu ở một mình, câu dưới bị cắt."
+ },
+ {
+  "item_id": "mc8ace7dcef31",
+  "persona": "P714",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4,
+  "score": 2,
+  "roi": false,
+  "reason": "Chuyện bốn cuốn sách đọc dở không dính gì tới người trồng thanh long đang lo giá rớt."
+ },
+ {
+  "item_id": "mdf76bcd18df9",
+  "persona": "P714",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3,
+  "score": 2,
+  "roi": false,
+  "reason": "Thẻ nói bốn cuốn sách đọc dở cạnh giường, hầu như không dính đến giá thanh long hay huyết áp của chồng."
+ },
+ {
+  "item_id": "medef29294a6c",
+  "persona": "P817",
+  "variant": "on",
+  "kind": "low_error",
+  "judge": 1,
+  "score": 1,
+  "roi": false,
+  "reason": "Chỉ thấy báo note chưa về kịp và nút thử lại, không có câu nào cho mình."
+ },
+ {
+  "item_id": "m9d483de03524",
+  "persona": "P520",
+  "variant": "off",
+  "kind": "low_foreign",
+  "judge": 3,
+  "score": 1,
+  "roi": false,
+  "reason": "Thẻ nói mùa thi đại học và ôn bài ở ký túc xá, trái với người đang đi làm bán xe."
+ },
+ {
+  "item_id": "mac26851bacfa",
+  "persona": "P382",
+  "variant": "off",
+  "kind": "high_match",
+  "judge": 2,
+  "score": 5,
+  "roi": false,
+  "reason": "Thấy ngay chữ to nói đúng kỳ thi giải phẫu sắp tới và lượng bài quá nhiều."
+ },
+ {
+  "item_id": "m891cb6eba54a",
+  "persona": "P541",
+  "variant": "on",
+  "kind": "high_match",
+  "judge": 4,
+  "score": 5,
+  "roi": true,
+  "reason": "Thấy ngay dòng 'Mẹ chồng hay chê' nói đúng nỗi lòng, dù màn đầu còn nhiều nút."
+ },
+ {
+  "item_id": "mb5d3c311a0d1",
+  "persona": "P220",
+  "variant": "off",
+  "kind": "repeat",
+  "judge": 3,
+  "repeat_of": "m2e0df9d13123",
+  "score": 2,
+  "roi": false,
+  "reason": "Chữ lớn nói muốn trả lời ngay tin nhắn khó chịu, ít dính đến huyết áp, con ở xa hay sợ bấm nhầm."
+ },
+ {
+  "item_id": "m9f65e3e53f4c",
+  "persona": "P221",
+  "variant": "on",
+  "kind": "repeat",
+  "judge": 1,
+  "repeat_of": "m0916fdcd42fd",
+  "score": 3,
+  "roi": true,
+  "reason": "Câu nói được rồi mới thấy không muốn làm khá chung và khó hiểu, bị cắt dở giữa nhiều khối."
+ }
+]
