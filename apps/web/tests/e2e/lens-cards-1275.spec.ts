@@ -8,7 +8,7 @@ import { build, type Plugin } from "vite";
 // #1275 (US-30): the three cards "Nghỉ / Người / Việc" on Trang chủ at 360 and 390 px. They ship OFF
 // (features/home/lensCards/flag.ts) with pending copy. This file checks the real build shows no
 // cards, then makes its own throwaway build in test-results where only the flag reads `true` and the
-// six sentences read approved, serves it on a made-up origin through page.route, and checks the
+// seven sentences read approved, serves it on a made-up origin through page.route, and checks the
 // layout, one tap = one request, a lock while it runs, an honest failure with a retry, and that the
 // angle is kept nowhere (URL, storage). Synthetic data only.
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -364,6 +364,67 @@ test.describe("with the flag on in a throwaway build", () => {
     await group.getByRole("button", { name: "Việc" }).click();
     await expect(group.getByRole("button", { name: "Việc" })).toHaveAttribute("aria-pressed", "true");
     expect(calls).toBe(2);
+  });
+
+  test("an angle that reads the same says so; not while asking, not after a failure, not when a word differs (AC-LC-04)", async ({ page }, testInfo) => {
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+    const plain = dailyNote.reading_projection.active;
+    const LINE = "Nhiều bạn cũng gặp chuyện này.";
+    const same = { ...dailyNote.reading_projection, active: { ...plain, revision_id: "00000000-0000-4000-8000-000000000014" } };
+    const oneLineMore = { ...same, active: { ...same.active, common_line: LINE } };
+    let people: () => Promise<{ status: number; json: unknown }>;
+    await page.route(`${FLAG_ON_ORIGIN}/v1/daily-note/context`, async (route) => {
+      const { background_lens: lens } = route.request().postDataJSON() as { background_lens: string };
+      await route.fulfill(lens === ANGLE ? await people() : { status: 200, json: same });
+    });
+    const group = cards(page);
+    const sentence = page.getByText("Note hôm nay vốn đã theo góc này, nên lời vẫn vậy.");
+    const card = (name: string) => group.getByRole("button", { name });
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      await expect(group).toBeVisible();
+      await expect(sentence).toHaveCount(0);
+
+      await card("Việc").click();
+      await expect(sentence).toBeVisible();
+      await expect(card("Việc")).toHaveAttribute("aria-pressed", "true");
+      const fit = await sentence.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return { left: box.left, right: box.right, vw: window.innerWidth, page: document.documentElement.scrollWidth, cut: el.scrollWidth - el.clientWidth };
+      });
+      expect(fit.left, `inside the screen at ${width}px`).toBeGreaterThanOrEqual(0);
+      expect(fit.right, `inside the screen at ${width}px`).toBeLessThanOrEqual(fit.vw);
+      expect(fit.page, `no horizontal scroll at ${width}px`).toBeLessThanOrEqual(fit.vw);
+      expect(fit.cut, "no word cut").toBeLessThanOrEqual(0);
+      await group.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `home-same-words-${width}.png`), animations: "disabled", scale: "css" });
+
+      // Asking for another angle: the old answer is no longer said while this one runs, nor once it fails.
+      let release = () => {};
+      const held = new Promise<void>((done) => { release = done; });
+      people = async () => { await held; return { status: 503, json: { code: "READING_UNAVAILABLE", message: "x" } }; };
+      await card("Người").click();
+      await expect(card("Người")).toHaveAttribute("aria-disabled", "true");
+      await expect(sentence).toHaveCount(0);
+      release();
+      await expect(page.getByText("Chưa đổi được góc. Note hiện tại vẫn được giữ nguyên; bạn có thể thử lại.").first()).toBeVisible();
+      await expect(sentence).toHaveCount(0);
+
+      // It answers with one more line under the note, everything else the same: still not "the same words".
+      people = () => Promise.resolve({ status: 200, json: oneLineMore });
+      await card("Người").click();
+      await expect(card("Người")).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByText(LINE)).toBeVisible();
+      await expect(sentence).toHaveCount(0);
+
+      // Nghỉ takes the small task off the screen, so it does not claim nothing changed.
+      await card("Nghỉ").click();
+      await expect(card("Nghỉ")).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByText(OWN)).toHaveCount(0);
+      await expect(sentence).toHaveCount(0);
+    }
   });
 
   // AC-LC-07: the chosen angle leaves no trace outside the private POST of that reading. A watcher
