@@ -175,7 +175,7 @@ const accountStatus = {
 };
 
 function session(onboarding: "birth_pending" | "completed") {
-  return { state: "active", onboarding_status: onboarding, expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+  return { state: "active", onboarding_status: onboarding, expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 }
 
 type Reply = { status: number; json?: unknown; headers?: Record<string, string> };
@@ -242,7 +242,7 @@ function answer(flags: Flags, method: string, path: string): Reply | null {
       } };
     case "POST /v1/identity/claim":
       return flags.ownerClaim === "ok"
-        ? { status: 200, json: { expires_at: "2026-12-30T00:00:00Z", principal_id: "00000000-0000-4000-8000-000000000001", resumed: true } }
+        ? { status: 200, json: { expires_at: "2100-01-01T00:00:00Z", principal_id: "00000000-0000-4000-8000-000000000001", resumed: true } }
         : { status: 401, json: { code: "OWNER_CHART_REQUIRED" } };
     case "GET /v1/radar/requests":
       return { status: 200, json: flags.radarResult ? [{

@@ -60,7 +60,7 @@ function reading(revision: string, hook: string, microAction: string, transit: s
 }
 
 const base = reading("10", "Chậm lại một nhịp.", BASE_ACTION, null);
-const projectionOf = (active: ReturnType<typeof reading>) => ({
+const projectionOf = (active: ReturnType<typeof reading> & { common_line?: string }) => ({
   scope_key: "a".repeat(64), active, available_update: null,
   aura_transition: { profile_readiness: "vibe" as const, transition_id: null, acknowledged: false, unlock_layers: [] },
 });
@@ -245,5 +245,69 @@ describe("US-30 cards on Trang chủ (AC-LC-05, 06)", () => {
     await user.click(within(cards()).getByRole("button", { name: "Người" }));
     await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." });
     expect(screen.getAllByText(NOTE_LINE)).toHaveLength(1);
+  });
+
+  // #1275: the reading for the tapped angle can be word for word the one already on screen (the
+  // default note was already about that angle). The card lights up, so the cards say why.
+  const SAME_LINE = "Note hôm nay vốn đã theo góc này, nên lời vẫn vậy.";
+  const sameWords = () => projectionOf({ ...base, revision_id: "00000000-0000-4000-8000-000000000013" });
+
+  it("says so when the tapped angle reads word for word like the note already there", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getContextualReading).mockImplementation((lens) => Promise.resolve(
+      lens === "work" ? sameWords() : projectionOf(reading("12", "Một câu nói thẳng hơn.", PEOPLE_ACTION, null)),
+    ));
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    expect(screen.queryByText(SAME_LINE)).not.toBeInTheDocument();
+
+    await user.click(within(cards()).getByRole("button", { name: "Việc" }));
+    expect(await screen.findByText(SAME_LINE)).toHaveAttribute("role", "status");
+    expect(within(cards()).getByRole("button", { name: "Việc" })).toHaveAttribute("aria-pressed", "true");
+
+    // Another angle with its own words: the sentence goes.
+    await user.click(within(cards()).getByRole("button", { name: "Người" }));
+    await screen.findByRole("heading", { name: "Một câu nói thẳng hơn." });
+    expect(screen.queryByText(SAME_LINE)).not.toBeInTheDocument();
+  });
+
+  it("says nothing when the tapped angle changes even one part of the reading", async () => {
+    const user = userEvent.setup();
+    const changed = "Trong công việc, một khoảng dừng trước khi trả lời.";
+    vi.mocked(api.getContextualReading).mockResolvedValue(projectionOf({
+      ...base, revision_id: "00000000-0000-4000-8000-000000000014",
+      sections: { ...base.sections, manifestation: changed },
+    }));
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    await user.click(within(cards()).getByRole("button", { name: "Việc" }));
+    await screen.findByText(changed);
+    expect(screen.queryByText(SAME_LINE)).not.toBeInTheDocument();
+  });
+
+  it("says nothing when only the 'nhiều bạn cũng vậy' line under the note differs", async () => {
+    const user = userEvent.setup();
+    const line = "Nhiều bạn cũng gặp chuyện này.";
+    vi.mocked(api.getContextualReading).mockResolvedValue(projectionOf({
+      ...base, revision_id: "00000000-0000-4000-8000-000000000015", common_line: line,
+    }));
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    await user.click(within(cards()).getByRole("button", { name: "Việc" }));
+    await screen.findByText(line);
+    expect(screen.queryByText(SAME_LINE)).not.toBeInTheDocument();
+  });
+
+  it("says nothing on the Nghỉ card: the same words, but the small task is gone from the screen", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getContextualReading).mockImplementation(() => Promise.resolve(sameWords()));
+    renderHome();
+    await screen.findByRole("heading", { name: base.sections.hook });
+    await user.click(within(cards()).getByRole("button", { name: "Việc" }));
+    await screen.findByText(SAME_LINE);
+    await user.click(within(cards()).getByRole("button", { name: "Nghỉ" }));
+    await waitFor(() => expect(within(cards()).getByRole("button", { name: "Nghỉ" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.queryByText(BASE_ACTION)).not.toBeInTheDocument();
+    expect(screen.queryByText(SAME_LINE)).not.toBeInTheDocument();
   });
 });

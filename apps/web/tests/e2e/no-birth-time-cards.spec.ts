@@ -25,7 +25,7 @@ const profiles: Profile[] = [
   { key: "no-place", precision: "unknown", overview: "locked", supplement: { birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null }, cta: "Thêm nơi sinh" },
 ];
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const reading = (precision: Precision) => ({
   revision_id: "00000000-0000-4000-8000-000000000010", source: "deterministic",
   mode: precision === "unknown" ? "vibe_fallback" : "full_synthesis", purpose: "daily_note", tradition: "western", precision,

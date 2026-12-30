@@ -8,7 +8,6 @@ import {
   getContextualReading,
   revokeShareArtifact,
   type DailyNote,
-  type SignalContext,
   type ShareArtifact,
   type ShareFormat,
 } from "../../shared/api/client";
@@ -53,7 +52,6 @@ export function CardPage() {
   // The chosen angle could not be fetched: say so and offer a retry. The card never silently becomes
   // another reading than the one the person chose (US-05 AC-GWT-08).
   const angleFailed = Boolean(fetched && !fetched.projection);
-  const context: SignalContext = heldPlain?.context ?? (wantedAngle && fetched?.projection ? wantedAngle : "auto");
   const shownNote = revalidating || (wantedKey && !fetched) || angleFailed
     ? undefined
     : heldPlain?.note
@@ -64,7 +62,7 @@ export function CardPage() {
   const createMutation = useMutation({
     mutationFn: () => {
       if (!shownNote) throw new Error("Missing daily note");
-      return createShareArtifact(shownNote.id, format, shownNote.reading_projection?.active.revision_id ?? null, context);
+      return createShareArtifact(shownNote.id, format, shownNote.reading_projection?.active.revision_id ?? null);
     },
     onSuccess: (payload) => {
       setArtifact(payload);

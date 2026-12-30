@@ -34,7 +34,7 @@ const VOICES = [
   { voice: "roast", prefix: "takeaway.roast." },
 ] as const;
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const cues = { observation: "Bạn thấy rõ hơn chưa?", permission: "Không hợp thì bỏ qua." };
 const dailyNote = (thesis: string) => ({
   id: NOTE_ID, note_date: "2026-12-23", title: "Bạn đọc chữ, chưa đọc được tâm trạng.",

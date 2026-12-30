@@ -13,31 +13,55 @@ export const ON_ORIGIN = "http://localhost:4598";
 
 const active = { state: "active", onboarding_status: "completed", expires_at: "2027-06-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 
-/** Vite plugin for the throwaway build only: reads the backpack switch as true. */
-function backpackOn(hits: { flag: number }): Plugin {
+/**
+ * What the throwaway build turns on besides the backpack. `pins`: the pin switch as well.
+ * `testStore`: plugs an in-page list into the pin socket. The app has no storage for pins (the owner
+ * has not chosen one, AC-P09); this one exists only here and shows what would be handed to it.
+ */
+export type BuildOptions = { pins?: boolean; testStore?: boolean };
+
+const TEST_STORE = `
+setPinBackend({
+  load: async () => (window as unknown as { e2ePins?: string[] }).e2ePins ?? [],
+  save: async (codes) => { (window as unknown as { e2ePins?: string[] }).e2ePins = [...codes]; },
+  clear: async () => { (window as unknown as { e2ePins?: string[] }).e2ePins = []; },
+});
+`;
+
+/** Vite plugin for the throwaway build only. */
+function backpackOn(options: BuildOptions, hits: { flag: number; store: number }): Plugin {
   return {
     name: "e2e-backpack-on",
     enforce: "pre",
     load(id) {
-      if (!id.replace(/\\/g, "/").endsWith("/src/features/ganh-hom-nay/flag.ts")) return null;
-      hits.flag += 1;
-      return readFileSync(id, "utf8").replace("GANH_HOM_NAY_ON = false", "GANH_HOM_NAY_ON = true");
+      const path = id.replace(/\\/g, "/");
+      if (path.endsWith("/src/features/ganh-hom-nay/flag.ts")) {
+        hits.flag += 1;
+        const code = readFileSync(id, "utf8").replace("GANH_HOM_NAY_ON = false", "GANH_HOM_NAY_ON = true");
+        return options.pins ? code.replace("GHIM_BA_LO_ON = false", "GHIM_BA_LO_ON = true") : code;
+      }
+      if (options.testStore && path.endsWith("/src/features/ganh-hom-nay/pin.ts")) {
+        hits.store += 1;
+        return readFileSync(id, "utf8") + TEST_STORE;
+      }
+      return null;
     },
   };
 }
 
-export async function buildBackpackOn(name: string): Promise<string> {
+export async function buildBackpackOn(name: string, options: BuildOptions = {}): Promise<string> {
   const dist = resolve(WEB_ROOT, "test-results/backpack-build", name);
-  const hits = { flag: 0 };
+  const hits = { flag: 0, store: 0 };
   await build({
     root: WEB_ROOT,
     configFile: resolve(WEB_ROOT, "vite.config.ts"),
     mode: "production",
     logLevel: "error",
-    plugins: [backpackOn(hits)],
+    plugins: [backpackOn(options, hits)],
     build: { outDir: dist, emptyOutDir: true },
   });
   expect(hits.flag, "the throwaway build read the flag module").toBeGreaterThan(0);
+  if (options.testStore) expect(hits.store, "the throwaway build read the pin module").toBeGreaterThan(0);
   return dist;
 }
 
