@@ -77,8 +77,8 @@
       },
       "action": {
         "id": "daily.bundle.decision-fatigue.14.action",
-        "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
-        "digest": "b327046a62a1fb3f6142798cb62aa8edc19f6caae7d5d6e8a9e5e666fa4fbe11",
+        "text": "Chọn một món trong tủ lạnh chỉ cần hâm nóng là ăn được.",
+        "digest": "fc3a395a721b8739247985893e21d229371fb239d471bd2d0a55eb01f60beeb9",
         "shape": "body"
       },
       "light": {
@@ -179,13 +179,13 @@
       "status": "pending",
       "headline": {
         "id": "daily.bundle.quick-reply.13.headline",
-        "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
-        "digest": "328c298783ab2815f0d3700891cc6d73bd195b0e1ef8351a151f0db3d920bef8"
+        "text": "Khi bạn thức dậy, nhóm đã gửi nhiều tin nhắn.",
+        "digest": "5d34678abd5b62e0b09d8135967297b4d0697ec8ba63a8baa2fc358ab60c4976"
       },
       "scene": {
         "id": "daily.bundle.quick-reply.13.scene",
-        "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
-        "digest": "ea374976d0b9077c04c09fa5d7f24c151cf9a757a1a8a769e39c4b95577fc398"
+        "text": "Khi bạn dậy sau giấc ngủ ban ngày, bạn thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
+        "digest": "d2c138e8f77de46da807cc7aff253edec77b112ac63cf8aaf137ddce36ca3bc3"
       },
       "action": {
         "id": "daily.bundle.quick-reply.13.action",

@@ -815,7 +815,10 @@ def cmd_analyse(s0: Path | None, s1: Path | None, s2: Path | None, out: Path) ->
 
 
 def quiet_result(
-    opened: Mapping[str, Any], folded: Mapping[str, Any], pool: Sequence[Mapping[str, Any]]
+    opened: Mapping[str, Any],
+    folded: Mapping[str, Any],
+    pool: Sequence[Mapping[str, Any]],
+    thresholds: str = QUIET_THRESHOLDS_VERSION,
 ) -> dict[str, Any]:
     """AC-QUIET-12: the same people and days, box open and box folded, judged separately."""
 
@@ -858,7 +861,7 @@ def quiet_result(
     share = out["all"]["task_share"]["folded"]
     drop = out["all"]["delta"]["understood"]["mean"]
     return {
-        "thresholds": QUIET_THRESHOLDS_VERSION,
+        "thresholds": thresholds,
         "people": len(everyone),
         "groups": out,
         "complaints_met": share <= QUIET_MAX_SHARE,
@@ -936,6 +939,11 @@ def main() -> None:
     qu.add_argument("--open", dest="opened", required=True)
     qu.add_argument("--folded", required=True)
     qu.add_argument("--out", required=True)
+    qu.add_argument(
+        "--thresholds",
+        default=QUIET_THRESHOLDS_VERSION,
+        help="version of the file registered before this run; the limits are the same",
+    )
     st = sub.add_parser("stability")
     st.add_argument("--first", required=True)
     st.add_argument("--again", required=True)
@@ -988,6 +996,7 @@ def main() -> None:
             json.loads(Path(args.opened).read_text(encoding="utf-8")),
             json.loads(Path(args.folded).read_text(encoding="utf-8")),
             json.loads(POOL.read_text(encoding="utf-8"))["personas"],
+            thresholds=args.thresholds,
         )
         Path(args.out).write_text(
             json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"

@@ -184,11 +184,11 @@ describe("API client reliability", () => {
     document.cookie = "la_lanh_csrf=; max-age=0; path=/";
   });
 
-  it("sends the selected context with its explicit share revision", async () => {
+  it("names only the revision being shared, never an angle (US-30 AC-LC-07)", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(jsonResponse({ id: "share" }));
-    await createShareArtifact("note", "story_9_16", "revision", "work");
+    await createShareArtifact("note", "story_9_16", "revision");
     expect(fetchMock.mock.calls[0][1]?.body).toBe(JSON.stringify({
-      format: "story_9_16", revision_id: "revision", background_lens: "work",
+      format: "story_9_16", revision_id: "revision",
     }));
   });
 

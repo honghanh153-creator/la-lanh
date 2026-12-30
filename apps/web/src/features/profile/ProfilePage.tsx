@@ -37,6 +37,7 @@ import { useTheme } from "../../shared/theme/useTheme";
 import { AppNav } from "../../shared/ui/AppNav";
 import { AppSheet } from "../../shared/ui/AppSheet";
 import { NightSky } from "../../shared/ui/NightSky";
+import { clearPins } from "../ganh-hom-nay/pin";
 import { clearLaLineMemory } from "../../shared/storage/laLineMemory";
 import { clearSituationMemory } from "../../shared/storage/situationMemory";
 import { HISTORY_CLEAR_FAILED, localEraseFailedText } from "./historyClearCopy";
@@ -151,7 +152,9 @@ export function ProfilePage() {
       const lineCleared = await clearLaLineMemory();
       // The "Mình đang…" choice (#707) is history too; both erases are tried before reporting.
       const situationCleared = await clearSituationMemory();
-      if (!lineCleared || !situationCleared) throw new LocalHistoryClearError();
+      // Pinned backpack items are history too (US-29 AC-P08); a refusal is not reported as done.
+      const pinsCleared = await clearPins();
+      if (!lineCleared || !situationCleared || !pinsCleared) throw new LocalHistoryClearError();
     },
     onSuccess: async () => {
       // "daily-action-view" holds the mood picked in this tab (#627); it goes with the mood itself.

@@ -25,7 +25,7 @@ const SHOW_OWN = "Xem việc ban đầu";
 const HIDDEN_NOTICE = "Lá chưa bắt được sóng. Nội dung riêng tư đang được ẩn cho an toàn.";
 const cues = { observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const dailyNote = {
   id: NOTE_ID, note_date: "2026-09-02", title: "Đừng biến mình thành deadline.",
   body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.", full_body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",
