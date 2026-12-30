@@ -17059,7 +17059,7 @@
   {
    "id": "daily.bundle.decision-fatigue.14.action",
    "category": "reading",
-   "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
+   "text": "Chọn một món trong tủ lạnh chỉ cần hâm nóng là ăn được.",
    "status": "pending"
   },
   {
@@ -17173,13 +17173,13 @@
   {
    "id": "daily.bundle.quick-reply.13.headline",
    "category": "reading",
-   "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
+   "text": "Khi bạn thức dậy, nhóm đã gửi nhiều tin nhắn.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.quick-reply.13.scene",
    "category": "reading",
-   "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
+   "text": "Khi bạn dậy sau giấc ngủ ban ngày, bạn thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
    "status": "pending"
   },
   {
