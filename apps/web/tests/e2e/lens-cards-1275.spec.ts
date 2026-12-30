@@ -440,6 +440,18 @@ test.describe("with the flag on in a throwaway build", () => {
       if (calls === 1) await route.fulfill({ status: 503, json: { code: "READING_UNAVAILABLE", message: "x" } });
       else await route.fulfill({ status: 200, json: contextReading });
     });
+    // The private share link is made too: it names the revision, never the angle.
+    const shareBodies: unknown[] = [];
+    await page.route(`${FLAG_ON_ORIGIN}/v1/daily-note/${NOTE_ID}/share-artifacts`, async (route) => {
+      shareBodies.push(route.request().postDataJSON());
+      await route.fulfill({
+        status: 200,
+        json: {
+          id: "share-test", daily_note_id: NOTE_ID, format: "story_9_16", public_path: "/s/synthetic",
+          safe_snapshot: {}, created_at: "2026-09-02T00:00:00Z", expires_at: "2026-10-02T00:00:00Z",
+        },
+      });
+    });
     await page.goto(`${FLAG_ON_ORIGIN}/home`);
     const group = cards(page);
     const people = group.getByRole("button", { name: "Người" });
@@ -461,6 +473,11 @@ test.describe("with the flag on in a throwaway build", () => {
     await download;
     await page.getByRole("button", { name: "Chia sẻ thẻ" }).last().click();
     await expect.poll(() => watch.shares(), { message: "the share sheet got a file" }).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Tạo link riêng" }).click();
+    await expect(page.getByRole("textbox", { name: "Link chia sẻ" })).toBeVisible();
+    expect(shareBodies, "the link request names the revision shown and nothing about the angle").toEqual([
+      { format: "story_9_16", revision_id: contextReading.active.revision_id },
+    ]);
     // One refused and one answered; the tap after coming back asks again only if the angle was let go.
     expect(calls, "the reading was refused, then asked for again").toBeGreaterThanOrEqual(2);
     expect(await watch.found(), `places holding the angle (${testInfo.project.name})`).toEqual([]);

@@ -15889,7 +15889,7 @@
   {
    "id": "lighter.slow.comparison-loop.01",
    "category": "reading",
-   "text": "Tắt trang đang xem người khác rồi thở chậm năm hơi.",
+   "text": "Thở chậm năm hơi trước khi đánh giá phần việc của mình.",
    "status": "pending"
   },
   {
@@ -15967,7 +15967,7 @@
   {
    "id": "lighter.slow.repair-reply.01",
    "category": "reading",
-   "text": "Ngồi yên một phút trước khi nhắn thêm để chữa câu vừa gửi.",
+   "text": "Đợi một phút, đọc lại câu vừa gửi rồi mới quyết định có nhắn thêm không.",
    "status": "pending"
   },
   {
@@ -16036,7 +16036,7 @@
   {
    "id": "lighter.clear.decision-fatigue.01",
    "category": "reading",
-   "text": "Viết hai lựa chọn ra giấy rồi gạch bớt một cái.",
+   "text": "Viết ra một điều quan trọng nhất bạn cần ở lựa chọn này.",
    "status": "pending"
   },
   {
@@ -16051,7 +16051,7 @@
   {
    "id": "lighter.clear.group-pressure.01",
    "category": "reading",
-   "text": "Viết ra một câu nói rõ ý của bạn trước khi vào nhóm.",
+   "text": "Viết ra một chỗ bạn còn chưa rõ trong điều nhóm nói.",
    "status": "pending"
   },
   {
@@ -16066,7 +16066,7 @@
   {
    "id": "lighter.clear.defend-old-choice.01",
    "category": "reading",
-   "text": "Viết ra một kết quả mới để kiểm tra lại.",
+   "text": "Viết ra lần làm gần nhất theo cách này đã được kết quả gì.",
    "status": "pending"
   },
   {
@@ -17167,7 +17167,7 @@
   {
    "id": "daily.bundle.decision-fatigue.14.action",
    "category": "reading",
-   "text": "Chọn một món có sẵn để ăn ngay, chuyện khác để sau.",
+   "text": "Chọn một món trong tủ lạnh chỉ cần hâm nóng là ăn được.",
    "status": "pending"
   },
   {
@@ -17281,13 +17281,13 @@
   {
    "id": "daily.bundle.quick-reply.13.headline",
    "category": "reading",
-   "text": "Khi vừa ngủ dậy, nhóm đã nhắn nhiều tin.",
+   "text": "Khi bạn thức dậy, nhóm đã gửi nhiều tin nhắn.",
    "status": "pending"
   },
   {
    "id": "daily.bundle.quick-reply.13.scene",
    "category": "reading",
-   "text": "Khi bạn vừa ngủ dậy ban ngày, thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
+   "text": "Khi bạn dậy sau giấc ngủ ban ngày, bạn thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
    "status": "pending"
   },
   {
