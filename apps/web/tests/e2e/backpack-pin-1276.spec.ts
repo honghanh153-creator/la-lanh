@@ -9,6 +9,8 @@ import { buildBackpackOn, expectBackpackFits, ON_ORIGIN, serveBackpack, WEB_ROOT
 // with no storage chosen) there is no pin button. The last group plugs a test-only store to show the
 // control that would appear: it asks first and hands the store item codes only.
 const OUT_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-26-ba-lo-ghim");
+// The flow's answer picture is written here: only this build has both the receipt and the pins.
+const FLOW_DIR = resolve(WEB_ROOT, "../../docs/reviews/2026-12-26-ba-lo-luong");
 
 const PIN = "Ghim món này tới khi mình bỏ";
 const CONSENT = "Món ghim nằm trên máy này tới khi bạn bỏ. Người cầm máy này có thể thấy nếu mở ba lô.";
@@ -23,10 +25,10 @@ async function toReply(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lá đáp");
 }
 
-async function shot(page: Page, testInfo: TestInfo, width: number, step: string) {
+async function shot(page: Page, testInfo: TestInfo, width: number, step: string, dir = OUT_DIR) {
   await expectBackpackFits(page, `${step} at ${width}px`);
-  const path = resolve(OUT_DIR, `${width}`, `${step}.png`);
-  mkdirSync(resolve(OUT_DIR, `${width}`), { recursive: true });
+  const path = resolve(dir, `${width}`, `${step}.png`);
+  mkdirSync(resolve(dir, `${width}`), { recursive: true });
   // One project only writes the committed picture, so neither replaces the other's (#969).
   if (testInfo.project.name === "mobile-chromium") await page.screenshot({ path, fullPage: true, animations: "disabled", scale: "css" });
 }
@@ -81,6 +83,8 @@ withBuild("pin switch on, with a test-only store", { pins: true, testStore: true
       await toReply(page);
       await expect(page.getByRole("button", { name: PIN })).toHaveCount(2);
       await shot(page, testInfo, width, "2-co-nut-ghim");
+      await expect(page.getByRole("button", { name: "Tạo ảnh hóa đơn", exact: true })).toBeVisible();
+      await shot(page, testInfo, width, "4-dap", FLOW_DIR);
 
       await press(page, PIN);
       await expect(page.getByText(CONSENT)).toBeVisible();
