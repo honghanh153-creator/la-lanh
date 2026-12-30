@@ -15781,7 +15781,7 @@
   {
    "id": "lighter.slow.comparison-loop.01",
    "category": "reading",
-   "text": "Tắt trang đang xem người khác rồi thở chậm năm hơi.",
+   "text": "Thở chậm năm hơi trước khi đánh giá phần việc của mình.",
    "status": "pending"
   },
   {
@@ -15859,7 +15859,7 @@
   {
    "id": "lighter.slow.repair-reply.01",
    "category": "reading",
-   "text": "Ngồi yên một phút trước khi nhắn thêm để chữa câu vừa gửi.",
+   "text": "Đợi một phút, đọc lại câu vừa gửi rồi mới quyết định có nhắn thêm không.",
    "status": "pending"
   },
   {
@@ -15928,7 +15928,7 @@
   {
    "id": "lighter.clear.decision-fatigue.01",
    "category": "reading",
-   "text": "Viết hai lựa chọn ra giấy rồi gạch bớt một cái.",
+   "text": "Viết ra một điều quan trọng nhất bạn cần ở lựa chọn này.",
    "status": "pending"
   },
   {
@@ -15943,7 +15943,7 @@
   {
    "id": "lighter.clear.group-pressure.01",
    "category": "reading",
-   "text": "Viết ra một câu nói rõ ý của bạn trước khi vào nhóm.",
+   "text": "Viết ra một chỗ bạn còn chưa rõ trong điều nhóm nói.",
    "status": "pending"
   },
   {
@@ -15958,7 +15958,7 @@
   {
    "id": "lighter.clear.defend-old-choice.01",
    "category": "reading",
-   "text": "Viết ra một kết quả mới để kiểm tra lại.",
+   "text": "Viết ra lần làm gần nhất theo cách này đã được kết quả gì.",
    "status": "pending"
   },
   {
