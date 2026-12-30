@@ -53,7 +53,7 @@ const screens = [
   { id: "overview", path: "/insights/overview?tradition=western" },
 ] as const;
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const lockedOverview = { status: "locked", required_fields: ["birth_time", "birth_place"], reading: null, bodies: [], houses_available: false, time_precision: "unknown" };
 
 let unmocked: string[] = [];
