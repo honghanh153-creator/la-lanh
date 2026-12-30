@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from scripts import persona_lens_cards as lens
 
 
@@ -57,6 +59,27 @@ def test_shipped_cards_are_off_and_pending_and_the_angles_are_read_from_web() ->
     assert lens.shipped_flag_on() is False
     assert lens.shipped_copy_ready() is False
     assert lens.card_angles() == {"rest": "self_care", "people": "relationships", "work": "work"}
+
+
+def test_copy_is_ready_only_when_the_same_words_line_is_approved_too(tmp_path: Path) -> None:
+    def write(approved: dict[str, bool]) -> None:
+        (tmp_path / "lensCardsCopy.ts").write_text(
+            "".join(
+                f'{key}: {{ id: "web.lens-cards.{key}", approved: {str(ok).lower()} }},\n'
+                for key, ok in approved.items()
+            ),
+            encoding="utf-8",
+        )
+
+    six = dict.fromkeys(lens.CARD_SENTENCES, True)
+    write({**six, "same": False})
+    assert lens.shipped_copy_ready(tmp_path) is False
+    write({**six, "same": True})
+    assert lens.shipped_copy_ready(tmp_path) is True
+    for wrong in (six, {**six, "same": True, "extra": True}):
+        write(wrong)
+        with pytest.raises(ValueError, match="six card sentences"):
+            lens.shipped_copy_ready(tmp_path)
 
 
 def test_meet_definition_still_matches_the_web() -> None:

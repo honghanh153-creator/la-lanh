@@ -52,6 +52,24 @@ describe("US-29 composeReply (AC-B10 to AC-B20)", () => {
     }
   });
 
+  it("answers the shown item with its own line, and no two items share a line (AC-B10)", () => {
+    const codes = ITEM_CODES.filter((code) => code !== "unnamed");
+    const lines: string[] = codes.map((code) => BACKPACK_COPY[itemIds(code).ack!]);
+    expect(new Set(lines).size).toBe(codes.length);
+    for (const c of everything().filter((x) => x.items[0] !== "unnamed")) {
+      const reply = composeReply(c);
+      const own = BACKPACK_COPY[itemIds(c.items[c.variant % c.items.length]).ack!];
+      expect(reply.lines.filter((line) => lines.includes(line)), c.items.join("+")).toEqual([own]);
+    }
+    // No line may carry another item's name inside it (AC-B10). Its own name is the point of the line
+    // (ackNoGuess.test.ts requires it), so only the other items' names are refused, in any letter case.
+    codes.forEach((own, i) => {
+      for (const other of ITEM_CODES.filter((code) => code !== own)) {
+        expect(lines[i].toLowerCase(), `${own} line names ${other}`).not.toContain(shortOf(other).toLowerCase());
+      }
+    });
+  });
+
   it("same selection, same words (pure)", () => {
     for (const c of everything().filter((x, i) => i % 97 === 0)) {
       expect(composeReply(c)).toEqual(composeReply({ ...c, items: [...c.items] }));
@@ -164,6 +182,11 @@ describe("US-29 composeReply (AC-B10 to AC-B20)", () => {
     expect(() => composeReply({ ...base, items: ["exam", "month_end", "shift_work", "compare"] })).toThrow();
     expect(() => composeReply({ ...base, items: ["exam", "nope" as ItemCode] })).toThrow();
     expect(() => composeReply({ ...base, items: ["unnamed", "exam"] })).toThrow();
+  });
+
+  it("does not send a job holder to a teacher or speak of school marks (AC-M01 report)", () => {
+    expect(BACKPACK_COPY["web.backpack.item.coursework.light"]).not.toMatch(/thầy cô/);
+    expect(BACKPACK_COPY["web.backpack.item.parents_expect.template"]).not.toMatch(/điểm số/);
   });
 
   it("a sample matches the plan's example in plain words", () => {
