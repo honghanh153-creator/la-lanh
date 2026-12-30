@@ -23,6 +23,7 @@ describe("US-30 lens cards copy (AC-LC-10)", () => {
     expect(lensCardsCopyEntries(LENS_CARDS_COPY).map((item) => item.id)).toEqual([
       "web.lens-cards.heading", "web.lens-cards.rest", "web.lens-cards.people",
       "web.lens-cards.work", "web.lens-cards.note", "web.lens-cards.other",
+      "web.lens-cards.same",
     ]);
     for (const item of lensCardsCopyEntries(LENS_CARDS_COPY)) {
       const registered = byId.get(item.id);

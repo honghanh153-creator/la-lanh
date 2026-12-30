@@ -20474,6 +20474,12 @@
    "status": "pending"
   },
   {
+   "id": "web.lens-cards.same",
+   "category": "reading",
+   "text": "Note hôm nay vốn đã theo góc này, nên lời vẫn vậy.",
+   "status": "pending"
+  },
+  {
    "id": "week.transit.sun.easy",
    "category": "reading",
    "text": "Tuần này hợp để xem lại việc nào đang mang tên mình. Thử nhận một việc có tên mình trên đó.",
@@ -22047,12 +22053,6 @@
    "status": "pending"
   },
   {
-   "id": "web.backpack.reply.many",
-   "category": "reading",
-   "text": "Nhiều thứ đến cùng một lúc.",
-   "status": "pending"
-  },
-  {
    "id": "web.backpack.reply.unnamed",
    "category": "reading",
    "text": "Chưa gọi tên được cũng không sao.",
@@ -22097,7 +22097,7 @@
   {
    "id": "web.backpack.weight.too_heavy.ack",
    "category": "reading",
-   "text": "Bạn chọn mức Nặng quá. Nặng vậy thì mệt là đúng, hôm nay không cần làm hết.",
+   "text": "Bạn chọn mức Nặng quá. Hôm nay không cần làm hết.",
    "status": "pending"
   },
   {
@@ -22203,6 +22203,12 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.coursework.ack",
+   "category": "reading",
+   "text": "Đồ án là việc dài hơi, nặng cũng dễ hiểu.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.coursework.step",
    "category": "reading",
    "text": "Mở file đồ án, chỉ đặt tên các mục lớn (10 phút).",
@@ -22214,11 +22220,8 @@
   {
    "id": "web.backpack.item.coursework.light",
    "category": "reading",
-   "text": "Viết một câu hỏi để hỏi nhóm hoặc thầy cô.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "4a39ca9bcd58ccbaccdd078b6e12ced5cbe2019612cd7b6c10f27b866588d74f"
+   "text": "Chọn một phần của đồ án để nhìn lại, chỉ một phần.",
+   "status": "pending"
   },
   {
    "id": "web.backpack.item.coursework.template",
@@ -22242,9 +22245,15 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.exam.ack",
+   "category": "reading",
+   "text": "Thi cử nhiều người thấy nặng, không riêng bạn.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.exam.step",
    "category": "reading",
-   "text": "Mở đề cương, gạch ra ba mục mình ít chắc nhất (10 phút).",
+   "text": "Mở tài liệu ôn, gạch ra ba chỗ mình ít chắc nhất (10 phút).",
    "status": "pending"
   },
   {
@@ -22269,22 +22278,22 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.job_search.ack",
+   "category": "reading",
+   "text": "Tìm việc là chuyện lớn, bạn chọn nó là có lý do.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.job_search.step",
    "category": "reading",
-   "text": "Mở CV, sửa đúng một dòng (10 phút).",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "86b815207cf06e23cbd90bb18808aea3c359f92fd796eb4c4b2d3abf82dbe8ab"
+   "text": "Mở hồ sơ xin việc, sửa đúng một dòng (10 phút).",
+   "status": "pending"
   },
   {
    "id": "web.backpack.item.job_search.light",
    "category": "reading",
-   "text": "Mở CV và chỉ đọc lại dòng đầu.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "cf1d6a989572c1ac08c5cdb90a1f9f344809c75499c039b80a2cbc34c72259d0"
+   "text": "Mở hồ sơ xin việc, chỉ đọc lại, chưa cần gửi.",
+   "status": "pending"
   },
   {
    "id": "web.backpack.item.shift_work.label",
@@ -22296,6 +22305,12 @@
    "id": "web.backpack.item.shift_work.short",
    "category": "reading",
    "text": "ca làm và giờ giấc",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.shift_work.ack",
+   "category": "reading",
+   "text": "Ca làm và giờ giấc ảnh hưởng nhiều thứ, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22335,6 +22350,12 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.boss_pressure.ack",
+   "category": "reading",
+   "text": "Áp lực ở chỗ làm là chuyện thật, đáng được ghi nhận.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.boss_pressure.step",
    "category": "reading",
    "text": "Viết một câu về việc đang bị giao dồn, chỉ để mình đọc (10 phút).",
@@ -22368,6 +22389,12 @@
    "id": "web.backpack.item.side_job.short",
    "category": "reading",
    "text": "làm thêm chen giờ học",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.side_job.ack",
+   "category": "reading",
+   "text": "Làm thêm chen giờ học nhiều người thấy nặng, không riêng bạn.",
    "status": "pending"
   },
   {
@@ -22410,6 +22437,12 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.tuition.ack",
+   "category": "reading",
+   "text": "Học phí hoặc tiền nhà là chuyện lớn, nặng cũng dễ hiểu.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.tuition.step",
    "category": "reading",
    "text": "Tìm xem có cách gia hạn hoặc trả góp không (10 phút).",
@@ -22446,6 +22479,12 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.month_end.ack",
+   "category": "reading",
+   "text": "Chuyện tiền cuối tháng nhiều người thấy nặng, không riêng bạn.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.month_end.step",
    "category": "reading",
    "text": "Ghi ba khoản phải trả trước, theo ngày (10 phút).",
@@ -22473,6 +22512,12 @@
    "id": "web.backpack.item.family_money.short",
    "category": "reading",
    "text": "tiền gửi về nhà hoặc nợ",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.family_money.ack",
+   "category": "reading",
+   "text": "Tiền gửi về nhà hoặc nợ là chuyện lớn, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22506,6 +22551,12 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.parents_expect.ack",
+   "category": "reading",
+   "text": "Kỳ vọng của bố mẹ nhiều người thấy nặng, không riêng bạn.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.parents_expect.step",
    "category": "reading",
    "text": "Viết một điều bạn muốn bố mẹ hiểu, chỉ để mình đọc (10 phút).",
@@ -22523,11 +22574,8 @@
   {
    "id": "web.backpack.item.parents_expect.template",
    "category": "reading",
-   "text": "Con đang áp lực chuyện điểm số. Con vẫn cố, và con muốn kể bố mẹ nghe một chút.",
-   "status": "approved",
-   "approver": "codex",
-   "date": "2026-12-26",
-   "digest": "4b0fe51a512748927215ffa041c54a48a0973c127f239141b4a8d357ad68f961"
+   "text": "Con đang thấy áp lực. Con vẫn đang cố, và con muốn kể bố mẹ nghe một chút.",
+   "status": "pending"
   },
   {
    "id": "web.backpack.item.stay_or_leave.label",
@@ -22539,6 +22587,12 @@
    "id": "web.backpack.item.stay_or_leave.short",
    "category": "reading",
    "text": "về quê hay ở lại",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.stay_or_leave.ack",
+   "category": "reading",
+   "text": "Về quê hay ở lại là chuyện lớn, nặng cũng dễ hiểu.",
    "status": "pending"
   },
   {
@@ -22572,6 +22626,12 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.tense_home.ack",
+   "category": "reading",
+   "text": "Chuyện trong nhà đang căng là chuyện thật, đáng được ghi nhận.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.tense_home.light",
    "category": "reading",
    "text": "Tìm một chỗ yên trong ngày, ngồi năm phút, không cần nói gì.",
@@ -22590,6 +22650,12 @@
    "id": "web.backpack.item.unsaid.short",
    "category": "reading",
    "text": "chuyện chưa dám nói",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.unsaid.ack",
+   "category": "reading",
+   "text": "Có chuyện chưa dám nói là chuyện thật, không cần nói ra lúc này.",
    "status": "pending"
   },
   {
@@ -22618,6 +22684,12 @@
    "approver": "codex",
    "date": "2026-12-26",
    "digest": "7d8d7b8168a396ba67c386a731c494e22b8802d65e9432f67cc86f36760b7b25"
+  },
+  {
+   "id": "web.backpack.item.someone.ack",
+   "category": "reading",
+   "text": "Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp.",
+   "status": "pending"
   },
   {
    "id": "web.backpack.item.someone.step",
@@ -22656,6 +22728,12 @@
    "status": "pending"
   },
   {
+   "id": "web.backpack.item.roommates.ack",
+   "category": "reading",
+   "text": "Chuyện phòng trọ là chuyện sát bên mình, nặng cũng dễ hiểu.",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.item.roommates.step",
    "category": "reading",
    "text": "Ghi một điều muốn thay đổi trong phòng, chỉ một điều (10 phút).",
@@ -22683,6 +22761,12 @@
    "id": "web.backpack.item.compare.short",
    "category": "reading",
    "text": "so mình với người khác",
+   "status": "pending"
+  },
+  {
+   "id": "web.backpack.item.compare.ack",
+   "category": "reading",
+   "text": "So mình với người khác là chuyện nhiều người từng làm.",
    "status": "pending"
   },
   {
@@ -22720,6 +22804,12 @@
    "approver": "codex",
    "date": "2026-12-26",
    "digest": "d89707c43228868ac5bc822cd578c53570e4291ba31946cc194a7f5e7cfe42ce"
+  },
+  {
+   "id": "web.backpack.item.tired_body.ack",
+   "category": "reading",
+   "text": "Cơ thể mệt là chuyện thật, đáng được ghi nhận.",
+   "status": "pending"
   },
   {
    "id": "web.backpack.item.tired_body.light",

@@ -33,7 +33,7 @@ const load = (name: string): Note | null => {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Note) : null;
 };
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 let current: Note;
 
 function answer(key: string): { status: number; json: unknown } | null {
