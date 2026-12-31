@@ -123,15 +123,20 @@ describe("Trang chủ gọn: đường vào, slot và dữ liệu (flag on)", ()
   });
 
   it("a slot gets only the note date and nothing else from the page (HG16)", async () => {
-    const seen: HomeSlotProps[] = [];
-    homeSlotBlocks.pack = props => { seen.push(props); return <p>khối ba lô</p>; };
-    homeSlotBlocks.angles = props => { seen.push(props); return <p>ba lá</p>; };
+    const pack: HomeSlotProps[] = [];
+    const angles: HomeSlotProps[] = [];
+    homeSlotBlocks.pack = props => { pack.push(props); return <p>khối ba lô</p>; };
+    homeSlotBlocks.angles = props => { angles.push(props); return <p>ba lá</p>; };
     renderHome();
     await screen.findByRole("heading", { name: reading.sections.hook });
-    await screen.findByText("khối ba lô");
-    expect(seen.length).toBeGreaterThanOrEqual(2);
-    for (const props of seen) expect(Object.keys(props)).toEqual(["noteDate"]);
-    expect(seen.every(props => props.noteDate === "2026-09-07")).toBe(true);
+    await screen.findByText("ba lá");
+    for (const props of [...pack, ...angles]) expect(Object.keys(props)).toEqual(["noteDate"]);
+    // `pack` is drawn before the Note arrives (US-29 AC-B02): no date then, the Note's date after.
+    expect(pack[0]?.noteDate).toBeUndefined();
+    expect(pack.every(props => props.noteDate === undefined || props.noteDate === "2026-09-07")).toBe(true);
+    expect(pack.at(-1)?.noteDate).toBe("2026-09-07");
+    expect(angles.length).toBeGreaterThanOrEqual(1);
+    expect(angles.every(props => props.noteDate === "2026-09-07")).toBe(true);
   });
 
   it("with the flag on the first screen asks for nothing and stores nothing that the old Home did not (HG17)", async () => {
