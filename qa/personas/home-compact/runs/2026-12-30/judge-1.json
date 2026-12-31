@@ -1,0 +1,21 @@
+[
+{"item_id":"m1c0d607ba37e","score":3,"roi":false,"reason":"Dòng lớn nói giúp người khác nên thiếu giờ cho mình, đúng một phần nhưng ai đọc cũng được, không nhắc chuyện buôn bán."},
+{"item_id":"m2493e32cfe60","score":2,"roi":true,"reason":"Câu đoán ý tin nhắn gần như không dính tới giá thanh long hay tiền điện, lại phải đọc sau lời Lá và câu hỏi cảm xúc."},
+{"item_id":"m2e0df9d13123","score":3,"roi":false,"reason":"Lời về việc chưa đọc hết tin nhắn đã trả lời là chuyện chung chung, chữ to thấy ngay."},
+{"item_id":"m3415f4d88e2a","score":2,"roi":false,"reason":"Nói chuyện ý tưởng mới làm bỏ dở việc, hầu như không dính tới ruộng vườn, mưa lũ hay nỗi nhớ con."},
+{"item_id":"m4177fe72e7ca","score":2,"roi":true,"reason":"Câu về danh sách quá nhiều lựa chọn không chạm chuyện chợ ế hay con thi, màn đầu nhiều khối và đoạn chữ bị che."},
+{"item_id":"m42013f747178","score":4,"roi":true,"reason":"Câu nhận thêm việc khi chưa xem lịch hợp mùa may gấp, nhưng nằm dưới lời Lá và câu hỏi cảm xúc."},
+{"item_id":"m43859d821aec","score":2,"roi":true,"reason":"Thẻ nói đi chợ một mình với danh sách dài, ít liên quan homestay mùa vắng, màn đầu nhiều thứ để bấm."},
+{"item_id":"m59f6671fc283","score":2,"roi":true,"reason":"Câu nghĩ mãi vì tin nhắn chưa rõ không dính tới chuyện hưu, huyết áp hay con trai."},
+{"item_id":"m7b3d17de6f9a","score":3,"roi":true,"reason":"Câu cần giúp nhưng nói chưa rõ là chung chung, lại có thêm lời Lá, câu hỏi cảm xúc và năm nút dưới."},
+{"item_id":"m976341b037a9","score":2,"roi":true,"reason":"Thẻ nói gần nửa đêm còn sửa máy tính giúp em, xa với chuyện quán tạp hóa và con ở Hàn."},
+{"item_id":"m9f65e3e53f4c","score":3,"roi":true,"reason":"Câu nhận lời rồi mới thấy không muốn làm ai cũng đọc được, không nói gì về bán bánh hay gia đình chồng."},
+{"item_id":"ma382bf90cbe2","score":3,"roi":false,"reason":"Câu muốn nói không mà trả lời khác là chuyện chung, có việc nhỏ kèm câu nói mẫu dễ thấy."},
+{"item_id":"ma6a5ac4805d7","score":2,"roi":true,"reason":"Câu hỏi ổn chưa về bản nháp không dính tới việc bán xôi, trời mưa hay học phí."},
+{"item_id":"ma701dc6e451a","score":2,"roi":false,"reason":"Thẻ nói lên lịch chuyến đi chơi cho nhóm bạn, không dính tới đi biển, giá dầu hay thời tiết."},
+{"item_id":"mc08c7a9545c7","score":2,"roi":false,"reason":"Lời về đọc lại tin nhắn trong công việc hoặc chuyện học ít liên quan tới rau, mưa rét và chồng đau lưng."},
+{"item_id":"mc681c446c544","score":2,"roi":false,"reason":"Câu muốn từ chối lại nhận lời còn chung, nhưng việc gợi ý nhắn đồng nghiệp đổi ca không hợp người làm ruộng."},
+{"item_id":"md5ca0d990ddc","score":3,"roi":false,"reason":"Câu giúp người khác rồi thiếu giờ cho mình hiện ngay, đúng chung chung, không nhắc giá chè hay chồng đau lưng."},
+{"item_id":"medef29294a6c","score":1,"roi":false,"reason":"Màn hình chỉ báo Note chưa về kịp và nút Thử lại, không có lời nào cho chị."},
+{"item_id":"mf9e882a7728c","score":2,"roi":false,"reason":"Câu định gửi bản nháp rồi lại sửa thêm không dính tới việc bán hủ tiếu hay tiền học con."}
+]

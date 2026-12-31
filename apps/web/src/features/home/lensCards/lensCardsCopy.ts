@@ -17,12 +17,13 @@ export const LENS_CARDS_COPY = {
   work: { id: "web.lens-cards.work", text: "Việc", approved: false },
   note: { id: "web.lens-cards.note", text: "Bạn chọn góc, Lá không đoán tương lai.", approved: false },
   other: { id: "web.lens-cards.other", text: "Đang đọc theo một góc khác.", approved: false },
+  same: { id: "web.lens-cards.same", text: "Note hôm nay vốn đã theo góc này, nên lời vẫn vậy.", approved: false },
 } satisfies Record<string, LensCardsCopyEntry>;
 
 export type LensCardsCopy = typeof LENS_CARDS_COPY;
 
 export function lensCardsCopyEntries(copy: LensCardsCopy): LensCardsCopyEntry[] {
-  return [copy.heading, copy.rest, copy.people, copy.work, copy.note, copy.other];
+  return [copy.heading, copy.rest, copy.people, copy.work, copy.note, copy.other, copy.same];
 }
 
 /** True only when every sentence is approved and not empty. Otherwise fail closed. */

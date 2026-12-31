@@ -2,15 +2,23 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CRISIS_CHECK_DISCLOSURE } from "../../shared/config/crisisCheckDisclosure";
 import { LA_LINE_MEMORY_NOTE } from "../../shared/config/laLineMemoryNote";
 import { MOOD_LIGHTER_TASK_NOTE } from "../../shared/config/moodLighterTaskNote";
+import { SITUATION_CHIP_PRIVACY_NOTE } from "../../shared/config/situationChipNotes";
 import { OPENAI_ABUSE_RETENTION_NOTICE, OPENAI_REWRITE_SCOPE_NOTICE } from "../../shared/config/externalRewriteDisclosure";
 import { ConsentPage } from "./ConsentPage";
+
+const chip = vi.hoisted(() => ({ on: false }));
+vi.mock("../home/situation/flag", () => ({
+  get SITUATION_CHIP_ON() {
+    return chip.on;
+  },
+}));
 
 describe("ConsentPage privacy details", () => {
   function renderPrivacyPage() {
@@ -70,6 +78,22 @@ describe("ConsentPage privacy details", () => {
     };
     const entry = registry.entries.find((item) => item.id === "privacy.la-line-device-memory");
     expect(entry).toMatchObject({ category: "privacy", status: "approved", approver: "owner", date: "2026-11-19", text: LA_LINE_MEMORY_NOTE });
+  });
+
+  it("says Lá remembers the chip choice only when the chip is on (#707 AC2)", () => {
+    renderPrivacyPage();
+    expect(screen.queryByText(SITUATION_CHIP_PRIVACY_NOTE)).not.toBeInTheDocument();
+    cleanup();
+
+    chip.on = true;
+    try {
+      renderPrivacyPage();
+      const note = screen.getByText(SITUATION_CHIP_PRIVACY_NOTE);
+      expect(note.tagName).toBe("P");
+      expect(note.closest("article")).toHaveTextContent("Lịch sử có thời hạn riêng");
+    } finally {
+      chip.on = false;
+    }
   });
 
   // Owner AP2/AQ1 (21.11.2026): the self-attested check is retired, so its "enter someone else's
