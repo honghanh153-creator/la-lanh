@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { SITUATION_CHIP_NOTICE } from "../../../shared/config/situationChipNotes";
 import { SituationChip } from "./SituationChip";
 import { dayNumberOf, SITUATION_CLEAR, SITUATION_LEGEND, SITUATION_STORIES, SITUATIONS } from "./situations";
 
@@ -36,6 +37,14 @@ describe("#706 SituationChip", () => {
     expect(buttons.map((button) => button.textContent)).toEqual(SITUATIONS.map((option) => option.label));
     for (const button of buttons) expect(button).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("button", { name: SITUATION_CLEAR })).not.toBeInTheDocument();
+  });
+
+  it("says beside the options that the choice is remembered on this device, before anything is chosen (#707 AC2)", () => {
+    render(<SituationChip dayNumber={day} />);
+    const region = screen.getByRole("region", { name: SITUATION_LEGEND });
+    const notice = within(region).getByText(SITUATION_CHIP_NOTICE);
+    expect(notice.tagName).toBe("P");
+    expect(within(region).getByRole("group").compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("works from the keyboard: Tab, Enter and Space choose, the story is announced, Bỏ chọn returns focus (AC5)", async () => {

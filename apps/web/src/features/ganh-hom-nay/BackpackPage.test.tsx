@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appRoutes } from "../../app/router";
@@ -39,6 +39,23 @@ async function reachReply(user: ReturnType<typeof userEvent.setup>, want = "Mộ
 }
 
 describe("US-29 BackpackPage (AC-B03 to AC-B29)", () => {
+  it("'Ngồi cùng Lá' after the answer goes to the rest page, not to a screen behind the session (AC-B18, B35)", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/ganh-hom-nay"]}>
+        <Routes>
+          <Route path="/ganh-hom-nay" element={<BackpackPage />} />
+          <Route path="/nghi" element={<p>rest page</p>} />
+          <Route path="/home" element={<p>private home</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await reachReply(user);
+    await user.click(screen.getByRole("button", { name: "Ngồi cùng Lá" }));
+    expect(screen.getByText("rest page")).toBeTruthy();
+    expect(screen.queryByText("private home")).toBeNull();
+  });
+
   it("shows 6 common items and 'Không gọi tên được', the others only after [Thêm món] (AC-B06)", async () => {
     const user = userEvent.setup();
     open();

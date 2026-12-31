@@ -2,6 +2,8 @@
 
 > **Trạng thái: ĐỀ XUẤT HỢP ĐỒNG, CHƯA TRIỂN KHAI.** Tài liệu này mở đường cho các PR code của Tuần 4. Chưa có code, chưa có số đo, chưa bật cho ai. Chốt do Claude theo lệnh chị 19.12.2026, theo bảng kiểm Q1–Q5 (xem mục "Quyết định đã chốt").
 >
+> **Cập nhật 29.12.2026:** đoạn trạng thái trên là lúc viết hợp đồng. Nay luồng đã gộp (#1287, #1541, #1542), cờ `GANH_HOM_NAY_ON` vẫn tắt. Đo người giả trên chữ đã gộp: **AC-M01 trượt** (2,74 so với ngưỡng 3,7; số người mở chưa đo), cờ hại AC-M02 0/1000. [Báo cáo](../reviews/2026-12-29-1276-ba-lo-do-nguoi-gia/bao-cao.md).
+>
 > Nguồn: [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4 và §"Sau tuần 4. Ghim chuyện đang lo"; mô tả ý S1 và S12 trong [`docs/reviews/2026-11-15-sang-tao-viral.md`](../reviews/2026-11-15-sang-tao-viral.md) (mục S1, S12, bảng dữ liệu §7, sổ góp ý T-3, T-4, T-9, T-12, R3-4); quyết định kiến trúc [`2026-12-19-ganh-hom-nay-ba-lo.md`](../decisions/2026-12-19-ganh-hom-nay-ba-lo.md).
 >
 > **Chữ trong tài liệu này là chữ giữ chỗ, đang chờ duyệt** (luật copy mới phải `pending`). Chưa có câu nào ở đây được duyệt để hiện cho người dùng. Câu thuộc nhóm `crisis`, `privacy`, `consent` chặn phát hành (R2 loại 3), không chặn merge.

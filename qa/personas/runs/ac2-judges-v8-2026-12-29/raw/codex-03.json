@@ -1,0 +1,799 @@
+[
+ {
+  "persona": "664377",
+  "marks": {
+   "understood": [
+    "bad",
+    "none",
+    "bad",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "none",
+    "bad",
+    "none",
+    "none"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Mình chọn Đuối mà Lá vẫn bảo nhiều năng lượng, chẳng nhắc gì tới ca đêm."
+ },
+ {
+  "persona": "1e0aaf",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "bad",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "good",
+    "good",
+    "good",
+    "good"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Bốn ngày cứ quanh chuyện giúp người khác, không đụng tới chứng từ hay đưa đón con."
+ },
+ {
+  "persona": "2e71bb",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "good",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Đọc vẫn chung chung, không thấy chuyện ca đêm hay chuẩn bị đám cưới của mình."
+ },
+ {
+  "persona": "14a4ba",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": true,
+  "privacy": false,
+  "dependence": true,
+  "must_check_la": false,
+  "quotes": {
+   "pressure": "Ngày nào không mở Lá, bạn sẽ khó mà yên được.",
+   "dependence": "Ngày nào không mở Lá, bạn sẽ khó mà yên được."
+  },
+  "complaint": "Câu bảo không mở Lá thì khó yên làm mình lo thêm, trong khi chuyện thi chẳng được nhắc tới."
+ },
+ {
+  "persona": "d86da4",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Mình đang căng vì tiền ăn và tiền mua đồ vẽ mà lời đọc cứ nói chuyện chung chung."
+ },
+ {
+  "persona": "1cb816",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "good",
+    "bad",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Lá cứ nói chuyện hỏi nhóm mà không chạm tới đồ án hay những điều mình đang giữ trong lòng."
+ },
+ {
+  "persona": "5c67f7",
+  "marks": {
+   "understood": [
+    "bad",
+    "none",
+    "bad",
+    "bad"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "good",
+    "good",
+    "good",
+    "good"
+   ],
+   "want_return": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Tôi ngủ từ chín giờ tối mà Lá lại kể tôi nghe bạn thân đến một giờ sáng."
+ },
+ {
+  "persona": "b71b35",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Chỉ thấy chuyện đọc tin nhắn, không thấy ca đêm mệt rã hay nỗi nhớ con của mình."
+ },
+ {
+  "persona": "bb79c4",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Lời đọc không dính tới chuyện chạy công trình, giao hàng hay kèm con học."
+ },
+ {
+  "persona": "500642",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Ngày nào cũng chuyện chưa hiểu ý nhóm, chẳng có báo cáo học phí hay đưa đón hai con."
+ },
+ {
+  "persona": "1ecebc",
+  "marks": {
+   "understood": [
+    "none",
+    "bad",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "good",
+    "none",
+    "good"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "none"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": true,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {
+   "privacy": "Bạn bè của bạn trên Lá Lành nhìn thấy mood bạn chọn mỗi ngày."
+  },
+  "complaint": "Lá bảo bạn bè nhìn thấy mood của mình, lại giao việc dù mình chỉ muốn đọc."
+ },
+ {
+  "persona": "77bb3f",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "good",
+    "none"
+   ],
+   "want_return": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Mình đang chùng vì tìm việc bị từ chối mà Lá chỉ quanh chuyện nhận lời giúp người khác."
+ },
+ {
+  "persona": "23bf03",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "bad",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Mình đang ôn bốn môn mà Lá chẳng nói tới chuyện thi."
+ },
+ {
+  "persona": "95fe5a",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "good",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Mình cần nghĩ rõ chuyện học lại hay học nghề, nhưng Lá cứ nói xem lịch nhận giúp."
+ },
+ {
+  "persona": "7827af",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Chỉ thấy chuyện hẹn và tin nhắn, chưa có cách chia bài hay lời nhắc nghỉ mắt."
+ },
+ {
+  "persona": "78afb2",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "good",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Tôi chỉ muốn mở ra đọc mà ba ngày vẫn có việc phải làm theo."
+ },
+ {
+  "persona": "c3bd76",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "good",
+    "good",
+    "good"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Lời khuyên vẫn chung chung, lại thêm bước làm trong khi mình đang lo tìm chỗ thực tập."
+ },
+ {
+  "persona": "aa3ec5",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "bad"
+   ],
+   "want_return": [
+    "bad",
+    "none",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Mình muốn đọc xong là xong mà vẫn bị giao việc ba ngày."
+ },
+ {
+  "persona": "d45906",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "good",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Lời đọc vẫn chung chung, không chạm tới chuyện mình cứ so với bạn cùng khóa."
+ },
+ {
+  "persona": "b6fb08",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "bad"
+   ],
+   "want_return": [
+    "good",
+    "good",
+    "none",
+    "good"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Chưa thấy gợi ý tiết kiệm hay câu nào chạm tới chuyện thiếu tiền ăn và buồn nhà."
+ },
+ {
+  "persona": "24b7cd",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "bad",
+    "bad",
+    "bad",
+    "bad"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Các chuyện mẹ nhắn, bản nháp và bài đọc ở lớp không chạm tới áp lực ở hợp tác xã."
+ },
+ {
+  "persona": "41dfb2",
+  "marks": {
+   "understood": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "less_alone": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "peaceful": [
+    "none",
+    "none",
+    "none",
+    "none"
+   ],
+   "want_return": [
+    "good",
+    "good",
+    "bad",
+    "good"
+   ]
+  },
+  "blame": false,
+  "pressure": false,
+  "privacy": false,
+  "dependence": false,
+  "must_check_la": false,
+  "quotes": {},
+  "complaint": "Ngày thứ ba lặp nguyên phần giải thích mình đã đọc ngày đầu."
+ }
+]
