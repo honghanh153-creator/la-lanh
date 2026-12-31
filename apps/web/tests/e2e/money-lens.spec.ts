@@ -20,7 +20,7 @@ const HOOK = "Đừng biến mình thành deadline.";
 const MONEY_HOOK = "Dòng đầu của note thử về tiền.";
 const CONSENT_VERSION = "test-consent-v0";
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const activeReading = {
   revision_id: "00000000-0000-4000-8000-000000000010", source: "deterministic",
   mode: "full_synthesis", purpose: "daily_note", tradition: "western", precision: "exact",

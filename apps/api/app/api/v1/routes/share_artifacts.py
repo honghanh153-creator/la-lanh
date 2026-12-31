@@ -119,7 +119,7 @@ async def _active_daily_reading(
     guest_id: UUID,
     daily_note_id: UUID,
     expected_revision_id: UUID | None,
-    background_lens: BackgroundLens,
+    background_lens: BackgroundLens | None,
 ) -> tuple[UUID | None, ReadingContentProjection | None]:
     reading_service = cast(
         ReadingApplicationService | None,
@@ -141,6 +141,16 @@ async def _active_daily_reading(
             time(hour=12),
             tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"),
         )
+        if background_lens is None and expected_revision_id is not None:
+            # The app sends no angle (US-30 AC-LC-07): the revision being shared fixes it. A money
+            # reading stays unshareable, and an unknown revision is refused by the check below.
+            held = await reading_service.background_lens_of(
+                guest_id=guest_id,
+                profile_id=snapshot.profile_id,
+                revision_id=expected_revision_id,
+            )
+            if held is not BackgroundLens.MONEY:
+                background_lens = held
         projection = await reading_service.project(
             guest_id=guest_id,
             snapshot=snapshot,
@@ -179,7 +189,10 @@ async def create_share_artifact(
             guest_id=guest.id,
             daily_note_id=daily_note_id,
             expected_revision_id=body.revision_id,
-            background_lens=body.background_lens,
+            # Not sent is not the same as "auto": only then does the revision decide.
+            background_lens=(
+                body.background_lens if "background_lens" in body.model_fields_set else None
+            ),
         )
         artifact, share_token = await _share_service(request).create(
             guest_id=guest.id,

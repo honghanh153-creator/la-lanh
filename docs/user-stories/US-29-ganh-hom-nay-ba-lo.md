@@ -225,6 +225,10 @@ flowchart TD
 | Tổ hợp chưa có câu | Không xảy ra: AC-B11 liệt kê toàn bộ tổ hợp; thiếu câu thì test đỏ |
 | Có món ghim nhưng tắt công tắc ghim | Không đọc món ghim (AC-P01) |
 
+## Chữ lời đáp (29.12, sau lần đo AC-M01)
+
+Lần đo đầu (PR #1586) ra 2,74, dưới ngưỡng 3,7. Sau đó lời đáp đổi như sau: câu chung "Nhiều thứ đến cùng một lúc" được thay bằng **một câu riêng cho một món đã bấm** (món đang hiện việc nhỏ; [Đổi việc khác] đổi theo), và vài việc nhỏ gắn với trường học được viết lại. Câu mới ở trạng thái `pending`, cờ tính năng vẫn tắt. **AC-M01 chưa đạt**: cần duyệt chữ rồi đo lại. Bảng trước/sau: `docs/reviews/2026-12-29-1276-ba-lo-chu-loi-dap/truoc-sau.md`.
+
 ## Tracking
 
 Không thêm analytics, URL hay lưu trữ riêng cho hành vi mở ba lô (AC-B25, AC-B26). Cách đo tỉ lệ mở trên người thật chưa quyết (AC-M04).
