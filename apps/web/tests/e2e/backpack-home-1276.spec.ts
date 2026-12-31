@@ -126,6 +126,37 @@ for (const compact of [false, true]) {
       });
     }
 
+    test("the card is there while the Note loads and after it fails, clear of its neighbours (AC-B02)", async ({ page }, testInfo) => {
+      await page.setViewportSize(SIZES[0]);
+      let fail = () => {};
+      const held = new Promise<void>((done) => { fail = done; });
+      // Registered after answerHome, so it answers the Note first.
+      await page.route(`${ON_ORIGIN}/v1/daily-note`, async (route) => {
+        await held;
+        await route.fulfill({ status: 503, json: { code: "E2E_NOTE_DOWN" } });
+      });
+      const clear = async (state: string) => {
+        await expect(card(page), state).toHaveCount(1);
+        const gaps = await card(page).evaluate((node) => [
+          node.getBoundingClientRect().top - node.parentElement!.previousElementSibling!.getBoundingClientRect().bottom,
+          node.parentElement!.nextElementSibling!.getBoundingClientRect().top - node.getBoundingClientRect().bottom,
+        ]);
+        for (const gap of gaps) expect(gap, `px between the card and its neighbours, ${state}`).toBeGreaterThanOrEqual(8);
+        if (compact) await expect(page.getByRole("link", { name: "Nghỉ", exact: true })).toBeInViewport();
+      };
+
+      await page.goto(`${ON_ORIGIN}/home`);
+      await expect(page.locator(".home-note-skeleton")).toBeVisible();
+      await clear("loading");
+      fail();
+      await expect(page.getByRole("heading", { name: "Note chưa về kịp." })).toBeVisible({ timeout: 20_000 });
+      await clear("error");
+      mkdirSync(OUT_DIR, { recursive: true });
+      await page.screenshot({ path: resolve(OUT_DIR, `${testInfo.project.name}-home-${name}-error.png`), fullPage: true, animations: "disabled", scale: "css" });
+      await card(page).getByRole("link", { name: "Mở ba lô" }).click();
+      await expect(page).toHaveURL(`${ON_ORIGIN}/ganh-hom-nay`);
+    });
+
     test("[Để sau] folds the card for this app open, sends and keeps nothing, leaves no gap (AC-B05)", async ({ page }) => {
       await page.setViewportSize(SIZES[1]);
       await page.goto(`${ON_ORIGIN}/home`);

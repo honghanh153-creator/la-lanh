@@ -14,7 +14,7 @@ class SlotBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 
-function HomeSlot({ name, noteDate }: { name: HomeSlotName; noteDate: string }) {
+function HomeSlot({ name, noteDate }: HomeSlotProps & { name: HomeSlotName }) {
   const Block = homeSlotBlocks[name];
   if (!Block) return null;
   return (

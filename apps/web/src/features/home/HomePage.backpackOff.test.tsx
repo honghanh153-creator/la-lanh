@@ -56,4 +56,20 @@ describe("Trang chủ with the backpack switch off (AC-B01)", () => {
     expect(screen.queryByText(copy("web.backpack.ui.card.title"))).not.toBeInTheDocument();
     expect(container.querySelector("a[href='/ganh-hom-nay']")).toBeNull();
   });
+
+  it.each([
+    ["while the Note loads", () => new Promise<api.DailyNote>(() => {})],
+    ["when the Note fails", () => Promise.reject(new Error("network"))],
+  ])("adds no wrapper, card or link %s", async (_state, answer) => {
+    vi.mocked(api.getDailyNote).mockImplementation(answer);
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><HomePage /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { level: 1 });
+    expect(container.querySelector("[data-home-block='pack']")).toBeNull();
+    expect(container.querySelector(".backpack-card")).toBeNull();
+    expect(container.querySelector("a[href='/ganh-hom-nay']")).toBeNull();
+  });
 });

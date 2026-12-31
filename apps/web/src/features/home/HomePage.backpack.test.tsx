@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
@@ -20,7 +20,7 @@ vi.mock("../../shared/api/client", async (original) => {
   const mocked = Object.fromEntries(
     Object.entries(actual).map(([name, value]) => [name, typeof value === "function" && /^[a-z]/.test(name) ? vi.fn() : value]),
   );
-  return { ...mocked, ApiProblem: actual.ApiProblem };
+  return { ...mocked, ApiProblem: actual.ApiProblem, isGuestSessionUnavailable: actual.isGuestSessionUnavailable };
 });
 
 const reading = {
@@ -102,7 +102,51 @@ describe("thẻ ba lô trên Trang chủ (switch on)", () => {
     expect(screen.getByText("màn ba lô")).toBeInTheDocument();
   });
 
-  // One test: folding lasts for the rest of this app open, which here is the rest of this file.
+  // AC-B02: the backpack runs on the device, so its entry never waits for a Note.
+  const loading = () => screen.findByLabelText("Đang mở tín hiệu hôm nay");
+  const heading = (name: string) => () => screen.findByRole("heading", { name });
+  const states: [string, () => void, () => Promise<HTMLElement>][] = [
+    ["đang tải note", () => vi.mocked(api.getDailyNote).mockReturnValue(new Promise(() => {})), loading],
+    ["chưa gọi được vì mất mạng", () => onlineManager.setOnline(false), heading("Chưa có Lá để nhắc bạn.")],
+    ["note lỗi", () => vi.mocked(api.getDailyNote).mockRejectedValue(new Error("network")), heading("Note chưa về kịp.")],
+    ["hết phiên", () => vi.mocked(api.getDailyNote).mockRejectedValue(new api.ApiProblem(401, "GUEST_EXPIRED", "expired")), heading("Phiên riêng đã khép lại.")],
+  ];
+
+  describe.each([["Trang chủ", false], ["Trang chủ gọn", true]])("%s without a Note", (_name, isCompact) => {
+    afterEach(() => onlineManager.setOnline(true));
+
+    it.each(states)("%s: exactly one card, one tap opens the backpack (AC-B02, AC-B03)", async (_state, arrange, shown) => {
+      compact.on = isCompact;
+      arrange();
+      const user = userEvent.setup();
+      const { container } = renderHome();
+      await shown();
+
+      const cards = screen.getAllByRole("region", { name: title });
+      expect(cards).toHaveLength(1);
+      expect(container.querySelectorAll("[data-home-block='pack']")).toHaveLength(1);
+      await user.click(within(cards[0]).getByRole("link", { name: copy("web.backpack.ui.card.open") }));
+      expect(screen.getByText("màn ba lô")).toBeInTheDocument();
+    });
+
+    it("lỗi, [Thử lại], note về: always exactly one card (AC-B02)", async () => {
+      compact.on = isCompact;
+      let arrive: (value: api.DailyNote) => void = () => {};
+      vi.mocked(api.getDailyNote)
+        .mockRejectedValueOnce(new Error("network"))
+        .mockReturnValue(new Promise((resolve) => { arrive = resolve; }));
+      const user = userEvent.setup();
+      renderHome();
+      await user.click(await screen.findByRole("button", { name: "Thử lại" }));
+      await loading();
+      expect(screen.getAllByRole("region", { name: title })).toHaveLength(1);
+      arrive(note);
+      await noteShown();
+      expect(screen.getAllByRole("region", { name: title })).toHaveLength(1);
+    });
+  });
+
+  // One test below folds the card: folding lasts for the rest of this app open, here the rest of this file.
   it("[Để sau] stays folded after leaving Trang chủ and coming back, and keeps nothing (AC-B05)", async () => {
     compact.on = false;
     const user = userEvent.setup();
@@ -119,6 +163,15 @@ describe("thẻ ba lô trên Trang chủ (switch on)", () => {
     await user.click(screen.getByRole("link", { name: "đi chỗ khác" }));
     await user.click(screen.getByRole("link", { name: "về nhà" }));
     await noteShown();
+    expect(screen.queryByRole("region", { name: title })).not.toBeInTheDocument();
+  });
+
+  // Runs after the test above, so the card is already folded for this app open.
+  it("stays folded when Trang chủ has no Note (AC-B05)", async () => {
+    compact.on = false;
+    vi.mocked(api.getDailyNote).mockRejectedValue(new Error("network"));
+    renderHome();
+    await screen.findByRole("heading", { name: "Note chưa về kịp." });
     expect(screen.queryByRole("region", { name: title })).not.toBeInTheDocument();
   });
 });

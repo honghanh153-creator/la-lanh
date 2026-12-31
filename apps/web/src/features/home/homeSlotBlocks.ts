@@ -14,8 +14,10 @@ import { LensCards } from "./lensCards/LensCards";
  *
  * A block gets only the note date. It owns its own flag, its own privacy notes and its own storage
  * (none, unless its own story says so). If it throws, only that block disappears.
+ *
+ * `pack` is also drawn while Trang chủ is loading or has no Note (US-29 AC-B02), and then gets no date.
  */
-export type HomeSlotProps = { noteDate: string };
+export type HomeSlotProps = { noteDate?: string };
 
 export type HomeSlotName = "pack" | "angles";
 

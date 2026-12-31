@@ -500,6 +500,8 @@ export function HomePage() {
         <HomeHeader />
         {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
         <HomeValueHero moon={moonLabel} />
+        {/* US-29 AC-B02: the backpack runs on the device, so its entry does not wait for a Note. */}
+        <HomePackSlot />
         <section className="home-daily-signal__paper home-note-state" role={noteQuery.isError || missingSession ? "alert" : undefined}>
           <NightSky dim moon nebula={false} stars={3} />
           <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>
@@ -1070,6 +1072,7 @@ function HomeLoading() {
       <HomeHeader />
       {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
       <HomeValueHero moon={moonPhase().label} />
+      <HomePackSlot />
       <section aria-busy="true" aria-label="Đang mở tín hiệu hôm nay" className="home-daily-signal__paper home-note-skeleton">
         <NightSky moon nebula={false} stars={0} />
         <span className="uv-skeleton uv-skeleton--night" style={{ width: 130, height: 11 }} />

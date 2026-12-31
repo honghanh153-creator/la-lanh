@@ -13,11 +13,11 @@ let foldedThisOpen = false;
 
 /**
  * US-29 AC-B02: the card on Trang chủ. A standalone block that L6's `pack` slot mounts
- * (`homeSlotBlocks.ts`, props `{ noteDate }`). It keeps nothing on the device: [Để sau] folds the card
+ * (`homeSlotBlocks.ts`, props `{ noteDate }`, unused here, so the card needs no Note). It keeps nothing on the device: [Để sau] folds the card
  * until the app is opened again, also after leaving Trang chủ and coming back (AC-B05). With the flag
  * off it renders nothing (AC-B01).
  */
-export const BackpackEntryCard: FC<{ noteDate: string }> = () => {
+export const BackpackEntryCard: FC<{ noteDate?: string }> = () => {
   const [folded, setFolded] = useState(foldedThisOpen);
   const pins = usePins();
   if (!GANH_HOM_NAY_ON || folded) return null;
