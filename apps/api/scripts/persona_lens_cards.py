@@ -40,6 +40,10 @@ MIN_PEOPLE = 30
 NOT_MEASURED = "chưa đo"
 TOO_FEW = "chưa đủ bằng chứng"
 ENOUGH = "đủ mẫu (>= 30)"
+# Keys of web.lens-cards.* in lensCardsCopy.ts: the six card sentences, and the line shown when
+# the chosen angle reads the same as the note already on screen.
+CARD_SENTENCES = ("heading", "rest", "people", "work", "note", "other")
+SAME_SENTENCE = "same"
 
 
 # ------------------------------------------------------------------ shipped web switches
@@ -58,10 +62,12 @@ def shipped_flag_on(lens_dir: Path = LENS_DIR) -> bool:
 
 def shipped_copy_ready(lens_dir: Path = LENS_DIR) -> bool:
     text = (lens_dir / "lensCardsCopy.ts").read_text(encoding="utf-8")
-    found = re.findall(r'id: "web\.lens-cards\.[a-z]+".*approved: (true|false) \}', text)
-    if len(found) != 6:
-        raise ValueError("expected the six card sentences")
-    return all(value == "true" for value in found)
+    found = re.findall(r'id: "web\.lens-cards\.([a-z]+)".*approved: (true|false) \}', text)
+    approved = dict(found)
+    if len(found) != len(approved) or set(approved) != {*CARD_SENTENCES, SAME_SENTENCE}:
+        raise ValueError("expected the six card sentences and the same-words line")
+    # The web offers the cards only when the same-words line is approved too.
+    return all(value == "true" for value in approved.values())
 
 
 def card_angles(lens_dir: Path = LENS_DIR) -> dict[str, str]:

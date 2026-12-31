@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -514,42 +515,80 @@ describe("Note Tuần screen", () => {
   });
 });
 
-describe("pending copy (R15, owner approval not given)", () => {
-  type Entry = { text: string; status: string };
+describe("registry state of this screen's copy (R15)", () => {
+  type Entry = { id: string; text: string; status: string; approver?: string; date?: string; digest?: string };
   const registry = JSON.parse(readFileSync(join(process.cwd(), "../api/app/domains/content/copy_registry.json"), "utf8")) as { entries: Entry[] };
+  const filed = new Map(registry.entries.map((entry) => [entry.id, entry]));
+  // Two generic labels are reused verbatim from approved registry entries: "Thử lại" (month.ui.retry)
+  // and "Quay lại" (web.money.back). All other sentences are new, filed as web.week.*.
+  const reused = new Set<string>(["retry", "backIcon"]);
+  const own: [string, string][] = [
+    ...Object.entries(WEEK_COPY_IDS)
+      .filter(([key]) => !reused.has(key))
+      .map(([key, id]): [string, string] => [id, WEEK_COPY[key as keyof typeof WEEK_COPY]]),
+    ...Object.entries(WEEK_PRECISION_COPY_IDS).map(
+      ([precision, id]): [string, string] => [id, WEEK_PRECISION_COPY[precision as keyof typeof WEEK_PRECISION_COPY]],
+    ),
+  ];
 
-  it("is not in the approved registry, so no sentence here claims an approval it does not have", () => {
-    // Two generic labels are reused verbatim from approved registry entries: "Thử lại" (month.ui.retry)
-    // and "Quay lại" (web.money.back). All other sentences are new and must stay out of the registry.
-    const reused: string[] = [WEEK_COPY.retry, WEEK_COPY.backIcon];
-    const sentences = [...Object.values(WEEK_COPY).filter((text) => !reused.includes(text)), ...Object.values(WEEK_PRECISION_COPY)];
-    for (const text of sentences) {
-      expect(registry.entries.filter((entry) => entry.text === text && entry.status === "approved"), text).toEqual([]);
+  /**
+   * Either still waiting (no approval record) or approved with a record signed for exactly this
+   * sentence (digest = SHA-256 of the text). Returns the reason, or null when acceptable.
+   */
+  function approvalProblem(entry: Entry | undefined, text: string): string | null {
+    if (!entry) return "missing";
+    if (entry.text !== text) return "registry holds another sentence";
+    if (entry.status === "pending") {
+      return entry.approver || entry.date || entry.digest ? "pending entry carries an approval record" : null;
     }
-    expect(readFileSync(join(__dirname, "copy.ts"), "utf8")).toMatch(/PENDING copy/);
+    if (entry.status !== "approved") return `unknown status ${entry.status}`;
+    if (!entry.approver) return "approved without an approver";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? "")) return "approved without a date";
+    if (entry.digest !== createHash("sha256").update(text).digest("hex")) return "approval is not for this sentence";
+    return null;
+  }
+
+  it("claims no approval it does not have: a new sentence is approved only under its own web.week.* id", () => {
+    for (const [id, text] of own) {
+      const approvedElsewhere = registry.entries.filter((entry) => entry.text === text && entry.status === "approved" && entry.id !== id);
+      expect(approvedElsewhere, text).toEqual([]);
+    }
+    if (own.some(([id]) => filed.get(id)?.status === "pending")) {
+      expect(readFileSync(join(__dirname, "copy.ts"), "utf8")).toMatch(/PENDING copy/);
+    }
   });
 
-  it("every new sentence is filed in the registry as web.week.* with this exact text, still pending", () => {
-    type Filed = { id: string; text: string; status: string };
-    const filed = new Map((registry as unknown as { entries: Filed[] }).entries.map((entry) => [entry.id, entry]));
-    const reused = new Set<string>(["retry", "backIcon"]);
-    for (const [key, id] of Object.entries(WEEK_COPY_IDS)) {
-      const entry = filed.get(id);
-      expect(entry, id).toBeDefined();
-      expect(entry?.text, id).toBe(WEEK_COPY[key as keyof typeof WEEK_COPY]);
-      if (reused.has(key)) expect(entry?.status, id).toBe("approved");
-      else expect(entry?.status, id).toBe("pending");
+  it("files every new sentence as web.week.* with this exact text, pending or approved for exactly that sentence", () => {
+    for (const [id, text] of own) {
+      expect(approvalProblem(filed.get(id), text), id).toBeNull();
     }
-    for (const [precision, id] of Object.entries(WEEK_PRECISION_COPY_IDS)) {
-      const entry = filed.get(id);
-      expect(entry?.text, id).toBe(WEEK_PRECISION_COPY[precision as keyof typeof WEEK_PRECISION_COPY]);
-      expect(entry?.status, id).toBe("pending");
+    for (const key of ["retry", "backIcon"] as const) {
+      const entry = filed.get(WEEK_COPY_IDS[key]);
+      expect(entry?.text, key).toBe(WEEK_COPY[key]);
+      expect(entry?.status, key).toBe("approved");
     }
     const ours = [...filed.keys()].filter((id) => id.startsWith("web.week.")).sort();
-    const known = [
-      ...Object.entries(WEEK_COPY_IDS).filter(([key]) => !reused.has(key)).map(([, id]) => id),
-      ...Object.values(WEEK_PRECISION_COPY_IDS),
-    ].sort();
-    expect(ours).toEqual(known);
+    expect(ours).toEqual(own.map(([id]) => id).sort());
+  });
+
+  it("refuses a forged, stale or half-written approval", () => {
+    const text = WEEK_COPY.entry;
+    const base = { id: WEEK_COPY_IDS.entry, text };
+    const digest = createHash("sha256").update(text).digest("hex");
+    const approved = { ...base, status: "approved", approver: "codex", date: "2026-12-26", digest };
+
+    expect(approvalProblem({ ...base, status: "pending" }, text)).toBeNull();
+    expect(approvalProblem(approved, text)).toBeNull();
+
+    expect(approvalProblem(undefined, text)).toBe("missing");
+    expect(approvalProblem({ ...base, status: "approved" }, text)).toBe("approved without an approver");
+    expect(approvalProblem({ ...approved, date: undefined }, text)).toBe("approved without a date");
+    expect(approvalProblem({ ...approved, digest: undefined }, text)).toBe("approval is not for this sentence");
+    expect(approvalProblem({ ...approved, text: `${text}.` }, text)).toBe("registry holds another sentence");
+    expect(approvalProblem({ ...approved, digest: createHash("sha256").update(`${text}.`).digest("hex") }, text)).toBe(
+      "approval is not for this sentence",
+    );
+    expect(approvalProblem({ ...base, status: "pending", approver: "codex" }, text)).toBe("pending entry carries an approval record");
+    expect(approvalProblem({ ...base, status: "draft" }, text)).toBe("unknown status draft");
   });
 });
