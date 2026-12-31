@@ -258,7 +258,7 @@ MOOD_ACTION_CATALOG: dict[str, dict[str, tuple[tuple[str, str, str], ...]]] = {
         "defend-old-choice": (
             (
                 "01",
-                "45ade8bb55117e369a0f8fc6b3dcb8c7214f0f56b901fc5302b3314c1d6be4e6",
+                "3ebc11b23775784445c0b7169210dc752969f08c11167e13a0e79d3f6c714396",
                 "study_work",
             ),
         ),
