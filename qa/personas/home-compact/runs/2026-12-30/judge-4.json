@@ -1,0 +1,20 @@
+[
+  {"item_id":"m0266ddb001af","score":3,"roi":true,"reason":"Câu 'muốn giúp mà chưa biết làm lúc nào' chung chung, màn đầu lại có bong bóng Lá, nút chọn cảm xúc và thẻ bị thanh dưới che."},
+  {"item_id":"m043716cd1aeb","score":2,"roi":false,"reason":"Thẻ lớn nói chuyện nhờ 'người kia' giúp, không hợp với người góa vợ đang ở một mình."},
+  {"item_id":"m14d617ba4211","score":2,"roi":false,"reason":"Chuyện 'cả nhóm chốt rồi' không dính tới nợ tiền hàng, huyết áp hay con út của chú."},
+  {"item_id":"m1c0bf0b112f0","score":3,"roi":true,"reason":"Câu kể khó khăn mà chưa nói cần giúp gì ai đọc cũng được, màn đầu có nhiều khối và phần giải thích bị che."},
+  {"item_id":"m1d0ad50fae40","score":2,"roi":true,"reason":"Chuyện 'mọi người đồng ý mà chưa hiểu' ít liên quan tới bà nghỉ hưu, và màn đầu nhiều thứ chen nhau."},
+  {"item_id":"m3d00beee5a9c","score":2,"roi":true,"reason":"Nói chuyện nhóm chốt việc qua chat, không hợp với bà ở một mình, lại thêm nhiều nút và bong bóng."},
+  {"item_id":"m4340ea596db1","score":3,"roi":false,"reason":"Chuyện nhận lời rồi mới thấy không muốn làm thì có thể gặp nhưng không chạm chuyện buôn bán hay tiền học."},
+  {"item_id":"m5cc492f2329a","score":2,"roi":false,"reason":"Nói chuyện gõ trả lời tin nhắn dài, xa với người trồng mận ít dùng điện thoại."},
+  {"item_id":"m712f4541fae5","score":3,"roi":true,"reason":"Câu về tin nhắn chưa rõ khá chung chung, màn đầu có nhiều khối và thẻ bị che một phần."},
+  {"item_id":"m891cb6eba54a","score":5,"roi":true,"reason":"Tiêu đề nêu đúng chuyện mẹ chồng hay chê, đọc hiểu ngay dù màn đầu còn nhiều thứ khác."},
+  {"item_id":"m9939ffad6d78","score":3,"roi":true,"reason":"Câu nhận lời giúp khi chưa xem còn sức không là lời chung, không nhắc chuyện bán rau hay con xa."},
+  {"item_id":"ma992487cd4c0","score":3,"roi":false,"reason":"Câu muốn được giúp mà chưa nói cần gì khá chung, không nhắc chuyện xa nhà hay nghề hàn."},
+  {"item_id":"madb5eb81e09a","score":4,"roi":false,"reason":"'Bận cả buổi, việc vẫn chưa xong' khớp chuyện đứng bếp và có việc nhỏ 20 phút dễ thấy."},
+  {"item_id":"made5238ba276","score":3,"roi":true,"reason":"Câu làm nhiều việc chưa xong việc nào ai đọc cũng được, màn đầu nhiều khối khó biết bấm đâu."},
+  {"item_id":"mc731171b4061","score":3,"roi":true,"reason":"Câu muốn giúp thêm dù ít giờ trống hơi hợp nhà giáo nhưng vẫn chung, màn đầu nhiều thứ."},
+  {"item_id":"mc8ace7dcef31","score":3,"roi":false,"reason":"Chuyện bỏ dở việc để làm việc mới là lời chung, chữ nhiều và không nhắc vườn thanh long hay ông nhà."},
+  {"item_id":"mec349e975928","score":3,"roi":false,"reason":"Câu nghĩ lâu vì lựa chọn nhỏ không sai nhưng chẳng gắn gì với bạn cũ, đau lưng hay khách homestay."},
+  {"item_id":"mf8832066780a","score":3,"roi":false,"reason":"Nhận giúp khi phần mình còn dở gần với cảnh việc dồn lên vai nhưng không nhắc chồng ốm hay tiền thuốc."}
+]

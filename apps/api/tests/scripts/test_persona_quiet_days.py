@@ -121,3 +121,22 @@ def test_the_run_folds_wednesdays_and_sundays_only_when_asked(
             assert (after["action"], after["kept"]) == (None, False)
         else:
             assert after["action"]
+
+
+def test_another_quiet_calendar_lives_in_the_simulation_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.domains.readings import quiet_day as calendar
+
+    monkeypatch.delenv("PERSONA_SIM_QUIET_WEEKDAYS", raising=False)
+    assert persona_sim.quiet_weekdays() is None
+    monkeypatch.setenv("PERSONA_SIM_QUIET_WEEKDAYS", "2,4,6")
+    days = persona_sim.quiet_weekdays()
+    assert days is not None and days == frozenset({2, 4, 6})
+    monkeypatch.setattr(calendar, "QUIET_WEEKDAYS", calendar.QUIET_WEEKDAYS)  # restored after
+    persona_sim._use_quiet_weekdays(days)
+    friday = date(2026, 11, 20)
+    assert calendar.quiet_day(friday.isoformat(), friday) is True
+    monkeypatch.setenv("PERSONA_SIM_QUIET_WEEKDAYS", "7")
+    with pytest.raises(ValueError, match="0 to 6"):
+        persona_sim.quiet_weekdays()

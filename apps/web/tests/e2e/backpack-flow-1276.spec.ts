@@ -98,7 +98,8 @@ test.describe("with the switch on in a throwaway build", () => {
         await expectBackpackFits(page, `${step} at ${width}px`);
         await expect(page.locator("main.backpack input, main.backpack textarea, main.backpack [contenteditable]")).toHaveCount(0);
         await expect(page.getByRole("button", { name: "xem thông tin hỗ trợ" })).toBeVisible();
-        if (testInfo.project.name === "mobile-chromium") await page.screenshot({ path: resolve(shots, `${step}.png`), fullPage: true, animations: "disabled", scale: "css" });
+        // The answer picture comes from the pin spec, whose build has both the receipt and the pins.
+        if (step !== "4-dap" && testInfo.project.name === "mobile-chromium") await page.screenshot({ path: resolve(shots, `${step}.png`), fullPage: true, animations: "disabled", scale: "css" });
       });
 
       // The only traffic allowed once the screen is up: static files of the app itself (a font for a new glyph).
