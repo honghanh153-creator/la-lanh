@@ -29,6 +29,8 @@ import {
   type TarotSession,
   type TarotSpread,
 } from "../../shared/api/client";
+import { useQuickHideClearer, useStillShown } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { SESSION_RESTART_REQUIRED_KEY } from "../../shared/session/sessionIdentity";
 import { BrandMark } from "../../shared/ui/BrandMark";
 import { CrisisNotice } from "../../shared/ui/CrisisNotice";
@@ -218,6 +220,18 @@ export function TarotPage() {
   const motion = useTarotMotion();
   const [flight, setFlight] = useState<PickFlight | null>(null);
   const endFlight = useCallback(() => setFlight(null), []);
+  const stillShown = useStillShown();
+  useQuickHideClearer(() => {
+    setContext("general");
+    setQuestion("");
+    setSpreadOverride(null);
+    setShowStarters(false);
+    setConfirmDelete(false);
+    setRevealSessionId(null);
+    setReframe(null);
+    setCrisis(null);
+    setFlight(null);
+  });
 
   const sessionQuery = useQuery({
     queryKey: ["tarot-session", sessionId],
@@ -239,6 +253,8 @@ export function TarotPage() {
   const start = useMutation({
     mutationFn: async () => {
       await ensureTarotGuest();
+      // Hidden before the question left the device: do not send it.
+      if (!stillShown()) throw new Error("quick-hide");
       const draft = { context, question: question.trim(), spread, origin, promptId, vibe };
       return startTarotSession({
         context,
@@ -253,11 +269,13 @@ export function TarotPage() {
     onMutate: () => setCrisis(null),
     onSuccess: (created) => {
       startKey.reset();
+      if (!stillShown()) return;
       setReframe(null);
       queryClient.setQueryData(["tarot-session", created.id], created);
       void navigate(`/tarot/${created.id}`, { replace: true });
     },
     onError: (error) => {
+      if (!stillShown()) return;
       if (error instanceof ApiProblem && error.code === "SESSION_CHANGED") {
         void navigate("/welcome?restart=1", { replace: true, state: { sessionChanged: true } });
         return;
@@ -287,6 +305,7 @@ export function TarotPage() {
       selectTarotCard(active.id, index, active.version)
     ),
     onSuccess: (updated, { active, index }) => {
+      if (!stillShown()) return;
       if (active.state === "choosing" && updated.state === "complete" && updated.reading) {
         setRevealSessionId(updated.id);
       } else if (motion && updated.state === "choosing") {
@@ -300,7 +319,7 @@ export function TarotPage() {
       queryClient.setQueryData(["tarot-session", updated.id], updated);
     },
     onError: () => {
-      void sessionQuery.refetch();
+      if (stillShown()) void sessionQuery.refetch();
     },
   });
 
@@ -308,6 +327,7 @@ export function TarotPage() {
     mutationFn: (active: TarotSession) => deleteTarotSession(active.id),
     onSuccess: (_data, active) => {
       queryClient.removeQueries({ queryKey: ["tarot-session", active.id] });
+      if (!stillShown()) return;
       void navigate("/tarot", { replace: true });
       setConfirmDelete(false);
     },
@@ -522,7 +542,7 @@ export function TarotPage() {
 
 function TarotFrame({ children, step, scene = false }: { children: React.ReactNode; step: string; scene?: boolean }) {
   const navigate = useNavigate();
-  return <main className={scene ? "tarot-page tarot-page--scene uv-night-scene" : "tarot-page"}>{scene ? <NightSky orbits planet /> : null}<header className="tarot-header"><button aria-label="Quay lại" onClick={() => void navigate(-1)} type="button"><ArrowLeft aria-hidden="true" /></button><div className="tarot-header__title"><strong>Tarot</strong><span><LockKey aria-hidden="true" /> Riêng tư</span></div><BrandMark /><span className="sr-only">{step}</span></header>{children}</main>;
+  return <main className={scene ? "tarot-page tarot-page--scene uv-night-scene" : "tarot-page"}>{scene ? <NightSky orbits planet /> : null}<header className="tarot-header"><button aria-label="Quay lại" onClick={() => void navigate(-1)} type="button"><ArrowLeft aria-hidden="true" /></button><div className="tarot-header__title"><strong>Tarot</strong><span><LockKey aria-hidden="true" /> Riêng tư</span></div><BrandMark /><span className="sr-only">{step}</span></header><QuickHideButton />{children}</main>;
 }
 
 function TarotFan({ fanSize, selected, pendingIndex, busy, onPick }: {
