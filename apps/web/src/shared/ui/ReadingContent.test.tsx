@@ -18,6 +18,7 @@ import {
   SHOW_ALONE_ACTION,
   SHOW_LIGHTER_ACTION,
   SHOW_PREVIOUS_ACTION,
+  SKIP_ACTION_LINE,
 } from "./ReadingContent";
 
 const content = {
@@ -506,5 +507,38 @@ describe("ReadingContent", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Đã nhìn lại");
     expect(screen.queryByRole("button", { name: "Bỏ giữ việc này" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mở phần nhìn lại" })).not.toBeInTheDocument();
+  });
+
+  // #1118 AC2: the bodies below were captured from the real `GET /v1/daily-note` (synthetic
+  // personas, shift-worker sets, no flag changed); see capture_skip_line_daily.py beside them.
+  const captured = (name: "date-only" | "approximate" | "exact") =>
+    (JSON.parse(
+      readFileSync(join(process.cwd(), `../../docs/reviews/2026-12-31-1118-skip-line-evidence/real-daily/${name}.json`), "utf8"),
+    ) as { reading_projection: { active: ReadingContentModel } }).reading_projection.active;
+
+  it.each(["date-only", "approximate"] as const)("lets a %s reader skip the action the server cannot keep (#1118 AC2)", (name) => {
+    const real = captured(name);
+    expect(real.experiment).toBeNull();
+    render(<ReadingContent content={real} />);
+    expect(screen.getByText(real.sections.micro_action)).toBeInTheDocument();
+    expect(screen.getAllByText(SKIP_ACTION_LINE)).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Giữ để thử hôm nay" })).not.toBeInTheDocument();
+  });
+
+  it("says it once, in the server's own words, for a card that can be kept (#1118 AC2)", () => {
+    const real = captured("exact");
+    expect(real.experiment?.permission).toBe(SKIP_ACTION_LINE);
+    render(<ReadingContent content={real} />);
+    expect(screen.getAllByText(SKIP_ACTION_LINE)).toHaveLength(1);
+  });
+
+  it("adds no skip line where no action box is shown (#1118 AC2)", () => {
+    const real = captured("date-only");
+    const { rerender } = render(<ReadingContent content={{ ...real, purpose: "reading_detail" }} />);
+    expect(screen.queryByText(SKIP_ACTION_LINE)).not.toBeInTheDocument();
+    rerender(<ReadingContent compact content={real} />);
+    expect(screen.queryByText(SKIP_ACTION_LINE)).not.toBeInTheDocument();
+    rerender(<ReadingContent content={{ ...real, sections: { ...real.sections, micro_action: "" } }} />);
+    expect(screen.queryByText(SKIP_ACTION_LINE)).not.toBeInTheDocument();
   });
 });

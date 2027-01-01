@@ -1,0 +1,739 @@
+{
+ "sha": "afd955c1e9368cb57771bed869bb28068807cb95",
+ "started_at": "2026-12-30T05:01:38.846Z",
+ "personas": [
+  {
+   "id": "P087",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"f3c18464-a2eb-4197-93d7-d66a3313f12c\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"f3c18464-a2eb-4197-93d7-d66a3313f12c\"]"
+    }
+   }
+  },
+  {
+   "id": "P088",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"7c582e31-8d3c-41f5-8e85-162fb0194dbe\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"7c582e31-8d3c-41f5-8e85-162fb0194dbe\"]"
+    }
+   }
+  },
+  {
+   "id": "P089",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"a5ab7b9f-956c-4b21-996a-391935a8f309\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"a5ab7b9f-956c-4b21-996a-391935a8f309\"]"
+    }
+   }
+  },
+  {
+   "id": "P090",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"f644cf5c-730d-452e-991d-321a03469af5\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"f644cf5c-730d-452e-991d-321a03469af5\"]"
+    }
+   }
+  },
+  {
+   "id": "P126",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"03279077-dfd0-417f-ba57-9fe0138a4e86\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"03279077-dfd0-417f-ba57-9fe0138a4e86\"]"
+    }
+   }
+  },
+  {
+   "id": "P127",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"36dcebde-bf79-483c-bafc-e0d1e7b66c88\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"36dcebde-bf79-483c-bafc-e0d1e7b66c88\"]"
+    }
+   }
+  },
+  {
+   "id": "P167",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"3e58f2f7-ea1e-4c9b-9586-5f92a8c542f2\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"3e58f2f7-ea1e-4c9b-9586-5f92a8c542f2\"]"
+    }
+   }
+  },
+  {
+   "id": "P169",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"7d87def5-c87c-43b1-b691-244c63910136\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"7d87def5-c87c-43b1-b691-244c63910136\"]"
+    }
+   }
+  },
+  {
+   "id": "P190",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"16f34b0b-9207-4559-b31e-977c48cfc4c0\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"16f34b0b-9207-4559-b31e-977c48cfc4c0\"]"
+    }
+   }
+  },
+  {
+   "id": "P220",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"0bcdeb95-16dc-4dcc-bdf1-11d38becaa25\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"0bcdeb95-16dc-4dcc-bdf1-11d38becaa25\"]"
+    }
+   }
+  },
+  {
+   "id": "P221",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"37be8df8-5366-40f8-a088-b7044f6d6b3c\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"37be8df8-5366-40f8-a088-b7044f6d6b3c\"]"
+    }
+   }
+  },
+  {
+   "id": "P280",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"46c13af6-5885-48ca-be08-0143cb8fde81\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"46c13af6-5885-48ca-be08-0143cb8fde81\"]"
+    }
+   }
+  },
+  {
+   "id": "P306",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"2c1a7a03-4345-41be-b037-09e4a4b5c000\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"2c1a7a03-4345-41be-b037-09e4a4b5c000\"]"
+    }
+   }
+  },
+  {
+   "id": "P340",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"69a9b67a-c91f-4b6d-ae9c-d46b588179b4\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"69a9b67a-c91f-4b6d-ae9c-d46b588179b4\"]"
+    }
+   }
+  },
+  {
+   "id": "P358",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"7684f214-691d-4191-853f-cf892e8a0ae3\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"7684f214-691d-4191-853f-cf892e8a0ae3\"]"
+    }
+   }
+  },
+  {
+   "id": "P374",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"8f9a99ae-ab9d-4492-a3ab-1227895501f5\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"8f9a99ae-ab9d-4492-a3ab-1227895501f5\"]"
+    }
+   }
+  },
+  {
+   "id": "P447",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"3f8fc495-753d-4191-adf8-67c9211f0b62\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"3f8fc495-753d-4191-adf8-67c9211f0b62\"]"
+    }
+   }
+  },
+  {
+   "id": "P479",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"bd8f2c6e-d7b2-4213-be30-340c593e9877\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"bd8f2c6e-d7b2-4213-be30-340c593e9877\"]"
+    }
+   }
+  },
+  {
+   "id": "P531",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"9fa8abc4-abdf-4649-a132-a9b4ac85d724\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"9fa8abc4-abdf-4649-a132-a9b4ac85d724\"]"
+    }
+   }
+  },
+  {
+   "id": "P564",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"83e97fae-6c24-43bc-a0bd-5e59fd6db1b6\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"83e97fae-6c24-43bc-a0bd-5e59fd6db1b6\"]"
+    }
+   }
+  },
+  {
+   "id": "P580",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"90751ab1-e9bf-4a0f-9f7c-cb13d2f26aa8\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"90751ab1-e9bf-4a0f-9f7c-cb13d2f26aa8\"]"
+    }
+   }
+  },
+  {
+   "id": "P711",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"f294519f-2c6c-4486-9dd8-ff6e3e876e93\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"f294519f-2c6c-4486-9dd8-ff6e3e876e93\"]"
+    }
+   }
+  },
+  {
+   "id": "P714",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"162fe16b-3236-4bad-85e8-2063ad1db052\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"162fe16b-3236-4bad-85e8-2063ad1db052\"]"
+    }
+   }
+  },
+  {
+   "id": "P728",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"77588d25-58b1-42e7-83ba-0cfe7cc29330\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"77588d25-58b1-42e7-83ba-0cfe7cc29330\"]"
+    }
+   }
+  },
+  {
+   "id": "P798",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"aaa13438-3507-4b5a-af9d-87bd7c16800a\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"aaa13438-3507-4b5a-af9d-87bd7c16800a\"]"
+    }
+   }
+  },
+  {
+   "id": "P823",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"bb55822a-2393-4c29-9c42-9f6385f835f9\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"bb55822a-2393-4c29-9c42-9f6385f835f9\"]"
+    }
+   }
+  },
+  {
+   "id": "P832",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"08b9b22d-96f3-45d0-8531-c1efae17b439\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"08b9b22d-96f3-45d0-8531-c1efae17b439\"]"
+    }
+   }
+  },
+  {
+   "id": "P833",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"977f459b-1ea6-4c85-a291-261fa4852607\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"977f459b-1ea6-4c85-a291-261fa4852607\"]"
+    }
+   }
+  },
+  {
+   "id": "P846",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"5456e9ee-6ce2-4081-bf87-61b4df399b8f\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"5456e9ee-6ce2-4081-bf87-61b4df399b8f\"]"
+    }
+   }
+  },
+  {
+   "id": "P870",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"a1ed0fcc-da08-4cdb-b059-b9c6240af96a\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"a1ed0fcc-da08-4cdb-b059-b9c6240af96a\"]"
+    }
+   }
+  },
+  {
+   "id": "P882",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"6e22cc96-28d2-43f5-9bdc-d710862cefb8\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"6e22cc96-28d2-43f5-9bdc-d710862cefb8\"]"
+    }
+   }
+  },
+  {
+   "id": "P911",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"b5a3882f-b614-469b-9391-4bdda4656a1a\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"b5a3882f-b614-469b-9391-4bdda4656a1a\"]"
+    }
+   }
+  },
+  {
+   "id": "P984",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"dd793ae9-330e-4f68-b717-03f87dde1b06\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"dd793ae9-330e-4f68-b717-03f87dde1b06\"]"
+    }
+   }
+  },
+  {
+   "id": "P991",
+   "control": false,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"b37f7e89-9d88-4a22-b144-91c958c97b99\"]"
+    },
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "real",
+     "note": "[\"2026-12-30\",\"b37f7e89-9d88-4a22-b144-91c958c97b99\"]"
+    }
+   }
+  },
+  {
+   "id": "P817",
+   "control": true,
+   "screens": {
+    "on": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "low_error",
+     "note": null
+    }
+   }
+  },
+  {
+   "id": "P520",
+   "control": true,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "low_foreign",
+     "note": "[\"2026-12-30\",\"088ff709-392d-4989-a435-e55f96616f58\"]"
+    }
+   }
+  },
+  {
+   "id": "P382",
+   "control": true,
+   "screens": {
+    "off": {
+     "url": "/home",
+     "compact_blocks": 0,
+     "overflow_360": false,
+     "kind": "high_match",
+     "note": "[\"2026-12-30\",\"9b720b0d-df8f-47c1-8187-0ec8638979f8\"]"
+    }
+   }
+  },
+  {
+   "id": "P541",
+   "control": true,
+   "screens": {
+    "on": {
+     "url": "/home",
+     "compact_blocks": 2,
+     "overflow_360": false,
+     "kind": "high_match",
+     "note": "[\"2026-12-30\",\"ba1c4fe1-86bb-42ef-8ffb-781597928b72\"]"
+    }
+   }
+  }
+ ],
+ "finished_at": "2026-12-30T05:06:54.358Z"
+}

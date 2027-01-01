@@ -11717,7 +11717,10 @@
    "id": "la.issue.missing-context.04.direct",
    "category": "reading",
    "text": "Thiếu thông tin thì nhắn hỏi người gửi thêm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "8d03400622ceddee4150c9e954157238731f796a06d1beb41b1aa86164814cc8"
   },
   {
    "id": "la.issue.missing-context.04.roast",
@@ -11729,7 +11732,10 @@
    "id": "la.issue.missing-context.05.direct",
    "category": "reading",
    "text": "Hỏi người gửi: phần này bạn muốn mình làm gì?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "d7ac9526d2f6b1cd051acedf5f0ac16df8f75da935ed177829ae38165bc48967"
   },
   {
    "id": "la.issue.missing-context.05.roast",
@@ -11759,7 +11765,10 @@
    "id": "la.issue.too-many-open-loops.02.direct",
    "category": "reading",
    "text": "Làm xong một việc nhỏ trước. Việc còn lại để sau cũng được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "7bc732bf6fbf2fb2efd1562bb71f0984b803a781ad5b15fb13b8a583d4e8d5f5"
   },
   {
    "id": "la.issue.too-many-open-loops.02.roast",
@@ -11789,7 +11798,10 @@
    "id": "la.issue.too-many-open-loops.04.direct",
    "category": "reading",
    "text": "Hôm nay bạn chọn một việc, làm xong rồi nghỉ một chút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "492f3d3e378b7a2ae9da5c77a3789ff738fe11ccac3b5ccf398371d7041ace7f"
   },
   {
    "id": "la.issue.too-many-open-loops.04.roast",
@@ -11933,7 +11945,10 @@
    "id": "la.issue.comparison-loop.04.direct",
    "category": "reading",
    "text": "Chọn một việc bạn đã làm tốt hơn tháng trước và ghi lại.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "981ccd2611c35497303fd20a1ed76562b11c19185bdce4da89e26fbf196784db"
   },
   {
    "id": "la.issue.comparison-loop.04.roast",
@@ -11960,7 +11975,10 @@
    "id": "la.issue.automatic-caretaking.02.direct",
    "category": "reading",
    "text": "Trước khi nhận giúp, hỏi mình: hôm nay còn đủ sức làm thêm không?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "ea757055fc8522622c0f79f7467e4f56c8a72a6a008870eac18fb49b81d28257"
   },
   {
    "id": "la.issue.automatic-caretaking.02.roast",
@@ -12002,7 +12020,10 @@
    "id": "la.issue.automatic-caretaking.05.direct",
    "category": "reading",
    "text": "Hỏi xem việc đó gấp không, rồi nói bạn giúp được tới đâu.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "1b958b41677604581db0824d3a47781447239e0bba18ab3971d89294eb8510f8"
   },
   {
    "id": "la.issue.automatic-caretaking.05.roast",
@@ -12137,7 +12158,10 @@
    "id": "la.issue.perfect-before-start.04.direct",
    "category": "reading",
    "text": "Chọn một người tin được, gửi bản nháp cho họ đọc thử.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "2e2539f60ce43bd3d82ba57e11c6ca410eed14f0f09c86c7f58ca0fe38b6f013"
   },
   {
    "id": "la.issue.perfect-before-start.04.roast",
@@ -12149,7 +12173,10 @@
    "id": "la.issue.perfect-before-start.05.direct",
    "category": "reading",
    "text": "Đọc bản nháp thêm một lần nữa thôi, rồi bấm gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "f55f74321dafd114372c46033b961e72c277d93a517be10b9300f999703469f4"
   },
   {
    "id": "la.issue.perfect-before-start.05.roast",
@@ -12350,7 +12377,10 @@
    "id": "la.issue.defend-old-choice.03.direct",
    "category": "reading",
    "text": "Mở số liệu hoặc ghi chép của tuần qua, kiểm tra kết quả thật.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "7c8b4dc70c5ddd603fd1934c83c9090ee518321945f14acc3e3d7537679cd4ab"
   },
   {
    "id": "la.issue.defend-old-choice.03.roast",
@@ -12398,7 +12428,10 @@
    "id": "la.issue.capacity-before-agreement.02.direct",
    "category": "reading",
    "text": "Nhìn lịch tuần này trước khi nhận lời làm việc mới.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "664bf5376dbb78a5095e761d36af0ae6b70e66837a82cb43d7258e8f2bbdd77a"
   },
   {
    "id": "la.issue.capacity-before-agreement.02.roast",
@@ -12449,7 +12482,10 @@
    "id": "la.issue.capacity-before-agreement.05.direct",
    "category": "reading",
    "text": "Hỏi việc này cần bao nhiêu giờ, rồi so với lịch của bạn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "7e1dcc6231e024e8dd83fd28661315b27a133e73242cec869f4edf2f472ee46d"
   },
   {
    "id": "la.issue.capacity-before-agreement.05.roast",
@@ -12461,7 +12497,10 @@
    "id": "la.issue.capacity-before-agreement.06.direct",
    "category": "reading",
    "text": "Chưa biết có kịp không thì nói: để mình xem lịch rồi trả lời.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "7f354513735144ef2227951b413d0a67d965a72134543ec6d139313e7b838e97"
   },
   {
    "id": "la.issue.capacity-before-agreement.06.roast",
@@ -12542,7 +12581,10 @@
    "id": "la.issue.quick-reply.05.direct",
    "category": "reading",
    "text": "Đọc tin xong, hít một hơi rồi mới gõ trả lời.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "57703a160bccd0d2643e8fcfb87d3b60b702b5c7b24213f67273034382ea79fe"
   },
   {
    "id": "la.issue.quick-reply.05.roast",
@@ -12569,7 +12611,10 @@
    "id": "la.issue.repair-reply.02.direct",
    "category": "reading",
    "text": "Thấy câu lúc nãy hơi vội thì nhắn lại một câu ngắn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "9cf4e79a89702ab994f5fd328b03999b0f5c487e5ee18e1f5f4bd68681616a91"
   },
   {
    "id": "la.issue.repair-reply.02.roast",
@@ -12602,7 +12647,10 @@
    "id": "la.issue.repair-reply.04.direct",
    "category": "reading",
    "text": "Thử nhắn lại một câu dịu hơn, ngắn thôi cũng được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "41254e271bb0e7691f241acd3fd56cecbab4512f39f735c0eb823954575b17d5"
   },
   {
    "id": "la.issue.repair-reply.04.roast",
@@ -12695,7 +12743,10 @@
    "id": "la.issue.name-the-need.02.direct",
    "category": "reading",
    "text": "Nhắn cho một người, nói rõ việc bạn cần được giúp tối nay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "874fcaa9eddf52abafc53487ba0e90d7e36ce8baf399bf6f865934ebefaafc52"
   },
   {
    "id": "la.issue.name-the-need.02.roast",
@@ -15782,7 +15833,10 @@
    "id": "lighter.slow.comparison-loop.01",
    "category": "reading",
    "text": "Thở chậm năm hơi trước khi đánh giá phần việc của mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "df3f58f2e23751f4bf71dee76a3b53370d222e710a08cc6000b6064342e56822"
   },
   {
    "id": "lighter.slow.automatic-caretaking.01",
@@ -15860,7 +15914,10 @@
    "id": "lighter.slow.repair-reply.01",
    "category": "reading",
    "text": "Đợi một phút, đọc lại câu vừa gửi rồi mới quyết định có nhắn thêm không.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "94437f2caae0d4625dca6cfec900739d9cf011a9db6bb6fc52c114ef4ea3a318"
   },
   {
    "id": "lighter.slow.specific-feedback.01",
@@ -15929,7 +15986,10 @@
    "id": "lighter.clear.decision-fatigue.01",
    "category": "reading",
    "text": "Viết ra một điều quan trọng nhất bạn cần ở lựa chọn này.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "d0a8f0807eeb4c107a4a370d1b420c19b4ea1f4071091b39fe2c1f82714fbbf6"
   },
   {
    "id": "lighter.clear.perfect-before-start.01",
@@ -15944,7 +16004,10 @@
    "id": "lighter.clear.group-pressure.01",
    "category": "reading",
    "text": "Viết ra một chỗ bạn còn chưa rõ trong điều nhóm nói.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "9676ecbaca97f9275a96fee78e1e7500b45f1d114c9046130a7caccd7b8dbf6d"
   },
   {
    "id": "lighter.clear.avoid-small-conflict.01",
@@ -15958,8 +16021,11 @@
   {
    "id": "lighter.clear.defend-old-choice.01",
    "category": "reading",
-   "text": "Viết ra lần làm gần nhất theo cách này đã được kết quả gì.",
-   "status": "pending"
+   "text": "Viết ra một điều bạn chưa ưng ở cách làm cũ.",
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-31",
+   "digest": "3ebc11b23775784445c0b7169210dc752969f08c11167e13a0e79d3f6c714396"
   },
   {
    "id": "lighter.clear.capacity-before-agreement.01",
@@ -17060,7 +17126,10 @@
    "id": "daily.bundle.decision-fatigue.14.action",
    "category": "reading",
    "text": "Chọn một món trong tủ lạnh chỉ cần hâm nóng là ăn được.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "fc3a395a721b8739247985893e21d229371fb239d471bd2d0a55eb01f60beeb9"
   },
   {
    "id": "daily.bundle.too-many-open-loops.13.headline",
@@ -17174,13 +17243,19 @@
    "id": "daily.bundle.quick-reply.13.headline",
    "category": "reading",
    "text": "Khi bạn thức dậy, nhóm đã gửi nhiều tin nhắn.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "5d34678abd5b62e0b09d8135967297b4d0697ec8ba63a8baa2fc358ab60c4976"
   },
   {
    "id": "daily.bundle.quick-reply.13.scene",
    "category": "reading",
    "text": "Khi bạn dậy sau giấc ngủ ban ngày, bạn thấy nhiều tin nhắn nhóm về giờ làm và muốn trả lời ngay.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "d2c138e8f77de46da807cc7aff253edec77b112ac63cf8aaf137ddce36ca3bc3"
   },
   {
    "id": "daily.bundle.quick-reply.13.action",
@@ -21003,7 +21078,10 @@
    "id": "web.week.entry",
    "category": "reading",
    "text": "Xem cả tuần này",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "7285b21039edd6eb853a6ef14ec143d32add33bae28f7a1ca7f7fecce4be67dd"
   },
   {
    "id": "web.week.title",
@@ -21027,7 +21105,10 @@
    "id": "web.week.loading",
    "category": "reading",
    "text": "Lá đang mở bản tuần…",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "c89d919c26ad7c90842a7c85ef184d4205ecf2b2f68f6795edbd72ad8a0f59ee"
   },
   {
    "id": "web.week.insufficient.title",
@@ -21057,31 +21138,46 @@
    "id": "web.week.offline.title",
    "category": "reading",
    "text": "Chưa có mạng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "d7235cb57b9b0ffec06e44916877291ee68ecd3f449c31241afaa74ace8f1979"
   },
   {
    "id": "web.week.offline.body",
    "category": "reading",
    "text": "Máy này chưa có bản tuần nào để mở.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "6fe6e9ff4525492aeed6cfb271456cc210baa54dec986a991e61168aed3b3a10"
   },
   {
    "id": "web.week.stored",
    "category": "reading",
    "text": "Bản đã mở trước đó trên máy này, chưa cập nhật.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "72c7403dbeecfe3b549c57c4b1bdccc09b0fbd2d1d678154954a02e4b97e9c9a"
   },
   {
    "id": "web.week.rollover.notice",
    "category": "reading",
    "text": "Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "54aa7be1e2b4e567c7c8994275f390cc9db69062d6abbc2e698bcea70a61884d"
   },
   {
    "id": "web.week.rollover.action",
    "category": "reading",
    "text": "Xem tuần mới",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "1530fa85801f0cb8c32f19a1d519b5ebad0761ccdb3ab1f0f6d77f77f2175c8f"
   },
   {
    "id": "web.week.precision.exact",
@@ -22005,7 +22101,10 @@
    "id": "web.backpack.offer.heading",
    "category": "reading",
    "text": "Chọn một:",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "a7a6164b17667f13e62fb39c43f8295515d0968e546ee1afb7071e87817a3e35"
   },
   {
    "id": "web.backpack.offer.step.label",
@@ -22035,7 +22134,10 @@
    "id": "web.backpack.listener.sentence",
    "category": "reading",
    "text": "Mình đang hơi nặng lòng. Bạn nghe mình một chút được không, không cần khuyên gì cả.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "15b2e578b939086b24ceaf3c574dca82ae721fd6c612491c85e2b8ab8674f644"
   },
   {
    "id": "web.backpack.listener.nobody",
@@ -22077,19 +22179,28 @@
    "id": "web.backpack.item.coursework.step",
    "category": "reading",
    "text": "Mở file đồ án, chỉ đặt tên các mục lớn (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "aac43c12ff11e1693875c7fdc7f37fc5772e2bc07d9de6a2bae86c1c4bb71268"
   },
   {
    "id": "web.backpack.item.coursework.light",
    "category": "reading",
    "text": "Chọn một phần của đồ án để nhìn lại, chỉ một phần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "d062d6113c36a8d1785a70c363978c1bc9d15e672f9efd18aa1a595234f9da7d"
   },
   {
    "id": "web.backpack.item.coursework.template",
    "category": "reading",
    "text": "Mình đang kẹt ở phần đồ án và muốn hỏi một câu. Lúc nào bạn rảnh cho mình hỏi nhé?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "912024af46e17e765a8d193d252d6c35ec7a5140c85733da7fa3ee8d35e5bf79"
   },
   {
    "id": "web.backpack.item.exam.label",
@@ -22119,7 +22230,10 @@
    "id": "web.backpack.item.exam.light",
    "category": "reading",
    "text": "Chọn một trang để đọc lại, chỉ một trang.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "e950848efd37ba651984bb5a0c012af9b1f9b33f05801a25c80a8f249fafda8d"
   },
   {
    "id": "web.backpack.item.job_search.label",
@@ -22143,13 +22257,19 @@
    "id": "web.backpack.item.job_search.step",
    "category": "reading",
    "text": "Mở hồ sơ xin việc, sửa đúng một dòng (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "953ac62d32ce1a858b2ee91ad940e3b7a881c37463f24cef05d6b5afaccb59f8"
   },
   {
    "id": "web.backpack.item.job_search.light",
    "category": "reading",
    "text": "Mở hồ sơ xin việc, chỉ đọc lại, chưa cần gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "547b435c153a91c87814c62b671e408d4ad0208d837131a36306ed339185e75f"
   },
   {
    "id": "web.backpack.item.shift_work.label",
@@ -22179,13 +22299,19 @@
    "id": "web.backpack.item.shift_work.light",
    "category": "reading",
    "text": "Chọn một khoảng trong ngày chỉ để nghỉ, không làm gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "04807437ba77c1ca1d120eb0cf39d1653a5a20589478c58fde2e6ad47450e0c7"
   },
   {
    "id": "web.backpack.item.shift_work.template",
    "category": "reading",
    "text": "Anh chị ơi, em xin hỏi tuần này em có đổi được một ca không ạ? Nếu không đổi được em vẫn làm theo lịch.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "0091e72ff5aa44265eecebce5923d8a88f0410cc449d4ac1b622d1b6f4b981b2"
   },
   {
    "id": "web.backpack.item.boss_pressure.label",
@@ -22215,13 +22341,19 @@
    "id": "web.backpack.item.boss_pressure.light",
    "category": "reading",
    "text": "Chọn một việc làm xong trước, các việc khác để sau.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "2ef1c72620d74376367cdb1125532ce80d585f9dea7cb10d88eb6fb0d283ead3"
   },
   {
    "id": "web.backpack.item.boss_pressure.template",
    "category": "reading",
    "text": "Em muốn hỏi anh chị việc nào cần làm trước trong tuần này ạ, để em sắp xếp cho đúng ý.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "f69475c3807f3ed051109010f96f7cbe8e0e2ee20f2c9e290ff0f80ce1146e27"
   },
   {
    "id": "web.backpack.item.side_job.label",
@@ -22245,19 +22377,28 @@
    "id": "web.backpack.item.side_job.step",
    "category": "reading",
    "text": "Viết giờ học và giờ làm tuần này lên một tờ giấy (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "26a0530898910723556da756607df3e0fb02447b16b68c8e64807b49b8cab788"
   },
   {
    "id": "web.backpack.item.side_job.light",
    "category": "reading",
    "text": "Chọn một buổi muốn xin bớt, chưa cần gửi.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "9a1ccc9507da0200946c1037223892a91c4aaec215cd733a7c5ad9fad85beb6e"
   },
   {
    "id": "web.backpack.item.side_job.template",
    "category": "reading",
    "text": "Em xin phép bớt một tối trong mùa thi này ạ. Sau mùa thi em làm lại đủ ca.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "9f976b33bc6eee8d119c3c655bc07a053014455b734d6213c4528b7688d012ca"
   },
   {
    "id": "web.backpack.item.tuition.label",
@@ -22281,7 +22422,10 @@
    "id": "web.backpack.item.tuition.step",
    "category": "reading",
    "text": "Tìm xem có cách gia hạn hoặc trả góp không (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "844cd657eaddf92d1a083bcb5ff13c2a5097d4e7185b5fe237ded54a39c0592b"
   },
   {
    "id": "web.backpack.item.tuition.light",
@@ -22293,7 +22437,10 @@
    "id": "web.backpack.item.tuition.template",
    "category": "reading",
    "text": "Em muốn hỏi có cách gia hạn hoặc trả góp khoản này không ạ? Em cần làm thủ tục gì và liên hệ ai?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "e60775e21ec2029945859a006c1a98e91ec90e35c5d68f038f3f463c70e87d0a"
   },
   {
    "id": "web.backpack.item.month_end.label",
@@ -22317,13 +22464,19 @@
    "id": "web.backpack.item.month_end.step",
    "category": "reading",
    "text": "Ghi ba khoản phải trả trước, theo ngày (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "16b7bec5c999d01dc93e5a84e3fce8701db2ad3a7a667b245aeab0e9bb6a3773"
   },
   {
    "id": "web.backpack.item.month_end.light",
    "category": "reading",
    "text": "Chỉ nhìn số dư hôm nay, chưa tính gì thêm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "b4a5b6965c14622cf5afafe02ea45d06e1c8fb4350d27e37d051b7fbf0000fa6"
   },
   {
    "id": "web.backpack.item.family_money.label",
@@ -22347,13 +22500,19 @@
    "id": "web.backpack.item.family_money.step",
    "category": "reading",
    "text": "Ghi một dòng: khoản nào có hạn gần nhất (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "6fe9509309067da1433e89a92746180b52bc49d73700ccf04e0101e0f76d7034"
   },
   {
    "id": "web.backpack.item.family_money.light",
    "category": "reading",
    "text": "Chưa tính toán, chỉ ghi lại một khoản vào ghi chú.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "4995df38921dee2404e58b9d5ad9dd5d8f37dd99dd8682e9233e86ee1de68e3a"
   },
   {
    "id": "web.backpack.item.parents_expect.label",
@@ -22383,13 +22542,19 @@
    "id": "web.backpack.item.parents_expect.light",
    "category": "reading",
    "text": "Chọn một câu ngắn để nói khi cần, chưa cần nói bây giờ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "beb39b7e5f03725490bfa0eae3851c65d654dfc34a88fb11e6c43c6a95697811"
   },
   {
    "id": "web.backpack.item.parents_expect.template",
    "category": "reading",
    "text": "Con đang thấy áp lực. Con vẫn đang cố, và con muốn kể bố mẹ nghe một chút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "4bdf5dda17ab597e219ffac230df696242d16d4e7a236a216103a71bded3a653"
   },
   {
    "id": "web.backpack.item.stay_or_leave.label",
@@ -22413,13 +22578,19 @@
    "id": "web.backpack.item.stay_or_leave.step",
    "category": "reading",
    "text": "Viết hai cột: lý do về, lý do ở. Chỉ liệt kê, chưa chọn (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "a107ca667088c023d6fa0b4c6e8b610b1ba63888492c9a5e0637cdb35eb9f094"
   },
   {
    "id": "web.backpack.item.stay_or_leave.light",
    "category": "reading",
    "text": "Viết một lý do cho mỗi bên.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "7295a3c47383787c40e3eb3163c3ff58889cbf26bf8477d405f3bfdae6ca21a7"
   },
   {
    "id": "web.backpack.item.tense_home.label",
@@ -22443,7 +22614,10 @@
    "id": "web.backpack.item.tense_home.light",
    "category": "reading",
    "text": "Tìm một chỗ yên trong ngày, ngồi năm phút, không cần nói gì.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "2ead371e970802974511c1856edd1dcb90b3dafb8e850b6712105f45dd632db9"
   },
   {
    "id": "web.backpack.item.unsaid.label",
@@ -22467,25 +22641,37 @@
    "id": "web.backpack.item.unsaid.light",
    "category": "reading",
    "text": "Uống một ly nước, ngồi yên năm phút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "d2bf0c1d4df7bfff3510caee5c398feab72b27468012b8c3887f2675462b486e"
   },
   {
    "id": "web.backpack.item.someone.label",
    "category": "reading",
    "text": "Một người làm mình nghĩ nhiều",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "0a3924a73be01172b44d033414184e1b57fb433aefe802bdc4916659b6d4ea46"
   },
   {
    "id": "web.backpack.item.someone.short",
    "category": "reading",
    "text": "một người làm bạn nghĩ nhiều",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "7d8d7b8168a396ba67c386a731c494e22b8802d65e9432f67cc86f36760b7b25"
   },
   {
    "id": "web.backpack.item.someone.ack",
    "category": "reading",
    "text": "Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "1cbff43e00f73ab07894eb57305ca3c0dd34636db16730bc39e2f03824e94cf5"
   },
   {
    "id": "web.backpack.item.someone.step",
@@ -22497,13 +22683,19 @@
    "id": "web.backpack.item.someone.light",
    "category": "reading",
    "text": "Chưa trả lời gì, đặt điện thoại xuống mười phút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "761dae02ab253a1648355ed8ed1bb71bc150f6b9407a87fc8998a7c221d8165f"
   },
   {
    "id": "web.backpack.item.someone.template",
    "category": "reading",
    "text": "Cho mình thêm chút thời gian để trả lời nhé. Mình sẽ nhắn lại khi mình sẵn sàng.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "29dc583ac13fcbb365996ec42ba28e716ee4d7513e9ee51828d3fe91772daeab"
   },
   {
    "id": "web.backpack.item.roommates.label",
@@ -22527,13 +22719,19 @@
    "id": "web.backpack.item.roommates.step",
    "category": "reading",
    "text": "Ghi một điều muốn thay đổi trong phòng, chỉ một điều (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "90a760f051bb7f61c34ff02c22c8dc7609a450491dcc447340ba40c7e362cd09"
   },
   {
    "id": "web.backpack.item.roommates.light",
    "category": "reading",
    "text": "Dọn một góc nhỏ của riêng mình.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "a97b750314fc7be7728ece260dc03a90d262d187ebe994c94d7806927a54a426"
   },
   {
    "id": "web.backpack.item.compare.label",
@@ -22551,31 +22749,46 @@
    "id": "web.backpack.item.compare.ack",
    "category": "reading",
    "text": "So mình với người khác là chuyện nhiều người từng làm.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "3f1f0538a90ff3826998cfd562199fc6421be39cd9ab7edafead65b9a2b9414a"
   },
   {
    "id": "web.backpack.item.compare.step",
    "category": "reading",
    "text": "Viết một điều mình đã làm được tuần này (10 phút).",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "3fb440e5a01c32fd46dfe91b76b9c56f506c2d20f8caed4972ded0f6812ec0d4"
   },
   {
    "id": "web.backpack.item.compare.light",
    "category": "reading",
    "text": "Tắt một ứng dụng hay làm mình so sánh trong mười phút.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "698fc3f56950e751066416c780c40ce784bedf9f65298a855e14367970073650"
   },
   {
    "id": "web.backpack.item.tired_body.label",
    "category": "reading",
    "text": "Cơ thể mệt",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "fe27460a0de1c693ab5a8c7012444425e9524e43136e5ee357006e28e6662f12"
   },
   {
    "id": "web.backpack.item.tired_body.short",
    "category": "reading",
    "text": "cơ thể đang mệt",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "d89707c43228868ac5bc822cd578c53570e4291ba31946cc194a7f5e7cfe42ce"
   },
   {
    "id": "web.backpack.item.tired_body.ack",
@@ -22587,7 +22800,10 @@
    "id": "web.backpack.item.tired_body.light",
    "category": "reading",
    "text": "Ngồi hoặc nằm năm phút, uống một ly nước.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "5c7a099641a906750aa2a81095e2a0686fe38b785c0efe6356aff0e1fb37ffe7"
   },
   {
    "id": "web.backpack.item.unnamed.label",
@@ -22605,7 +22821,10 @@
    "id": "web.backpack.item.unnamed.light",
    "category": "reading",
    "text": "Hít vào, thở ra chậm ba lần.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-26",
+   "digest": "c1a365fe866916112670485ecbf34d2030457d15dc113c7e920eda35c97edfa0"
   },
   {
    "id": "web.backpack.ui.card.title",
@@ -22623,7 +22842,10 @@
    "id": "web.backpack.ui.card.later",
    "category": "reading",
    "text": "Để sau",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "9be0a7abc0a3829c5b77272e8d3e8aa6741691b070b1dcabb8324fb79f7fb011"
   },
   {
    "id": "web.backpack.ui.page.title",
@@ -22653,13 +22875,19 @@
    "id": "web.backpack.ui.next",
    "category": "reading",
    "text": "Tiếp",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "6e2dd224597bec5e8c05ef84e3288776747ada0a5d1dd82b2a44fc333a072960"
   },
   {
    "id": "web.backpack.ui.back",
    "category": "reading",
    "text": "Quay lại",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "6d79358229669d3b3cfb5af08564979b88774811b180c1ac7f1c30c5fa0a3834"
   },
   {
    "id": "web.backpack.ui.weight.title",
@@ -22671,13 +22899,19 @@
    "id": "web.backpack.ui.want.title",
    "category": "reading",
    "text": "Lúc này bạn muốn gì?",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "a95be0a4383f82f16a8dcd7c8436da661b2fdbb10ef9bdfaac834f4ed2256cf0"
   },
   {
    "id": "web.backpack.ui.reply.title",
    "category": "reading",
    "text": "Lá đáp",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "6908694aa1387ff8143610663c709f0ad46257397458948352aed18d604c27e5"
   },
   {
    "id": "web.backpack.ui.reply.sit",
@@ -22689,43 +22923,64 @@
    "id": "web.backpack.ui.reply.change",
    "category": "reading",
    "text": "Đổi việc khác",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "c771c5eb13fad3353684cc0a0a13febc59989d297331de1612fd9e9057fd1287"
   },
   {
    "id": "web.backpack.ui.reply.not_mine",
    "category": "reading",
    "text": "Không đúng chuyện của mình",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "c55aa5bf735c2fc09f146ed7600eeb8e7e6140bc8249aa47be55d4dec3ca7af2"
   },
   {
    "id": "web.backpack.ui.reply.later",
    "category": "reading",
    "text": "Để sau",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "9be0a7abc0a3829c5b77272e8d3e8aa6741691b070b1dcabb8324fb79f7fb011"
   },
   {
    "id": "web.backpack.ui.copy",
    "category": "reading",
    "text": "Chép",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "e3684a72a3780a569e5a21e8d86380ab28bc7d8739aaf40bdcb3f20296761668"
   },
   {
    "id": "web.backpack.ui.copied",
    "category": "reading",
    "text": "Đã chép",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "1529ffe034c29ae8075c2451d2f443e19e82227176903f591614b2231f2a7c8d"
   },
   {
    "id": "web.backpack.ui.copy_failed",
    "category": "reading",
    "text": "Chưa chép được. Bạn bấm giữ vào câu để chép.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "6881a85d3dc853dbc7652633c2139e0d4c0d1652cd23c04a9718cb83971893b7"
   },
   {
    "id": "web.backpack.ui.sentence_label",
    "category": "reading",
    "text": "Câu bạn có thể dùng",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "d1e3610fbd3af6563bad87b2cf41fec003169a554900fd3aac459756f27e0b8e"
   },
   {
    "id": "web.backpack.ui.support.line",
@@ -22755,7 +23010,10 @@
    "id": "web.backpack.ui.retry",
    "category": "reading",
    "text": "Thử lại",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "c58d068c7e8848577ba9fa2a3997ead249c4059d1fe0a83d06be9f56c5376940"
   },
   {
    "id": "web.backpack.receipt.title",
@@ -22791,25 +23049,37 @@
    "id": "web.backpack.ui.receipt.preview",
    "category": "reading",
    "text": "Xem trước",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "4282388c20143a8645fa1834259a9097a51f180462bdddecec8d14220dc4264e"
   },
   {
    "id": "web.backpack.ui.receipt.show_line",
    "category": "reading",
    "text": "Hiện dòng này trong ảnh",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "5bfea25a179ecd0e7c5d2725500534cd8d2f96e0ab0af987983556993c703460"
   },
   {
    "id": "web.backpack.ui.receipt.done_button",
    "category": "reading",
    "text": "Mình đã làm",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "467fcf00c4bb82aaefeea5acbfdfb514ae96893c0889b12a5c924909721797ff"
   },
   {
    "id": "web.backpack.ui.receipt.save",
    "category": "reading",
    "text": "Lưu ảnh",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "44fb2be7032a3dacb7a9696aefd28e10488b55950e65f9df10fd5f32b15b525b"
   },
   {
    "id": "web.backpack.ui.receipt.warning",
@@ -22821,7 +23091,10 @@
    "id": "web.backpack.ui.receipt.failed",
    "category": "reading",
    "text": "Chưa tạo được ảnh. Bạn thử lại nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "828cf915af49b8403b95b5b48d61f9fd6b983f6b00d873d876d9540f364d020e"
   },
   {
    "id": "web.backpack.ui.receipt.alt",
@@ -22845,19 +23118,28 @@
    "id": "web.backpack.pin.confirm",
    "category": "reading",
    "text": "Ghim",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "ff84d0e13bcc3e960ace3406fa368bae125e3b1bd78a7c6b763c5019e269eeba"
   },
   {
    "id": "web.backpack.pin.cancel",
    "category": "reading",
    "text": "Thôi",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "e68f9e886d0e2fba6526219cc531c7d1701c4f35b36163b6391cbdb01edec1a6"
   },
   {
    "id": "web.backpack.pin.unpin",
    "category": "reading",
    "text": "Bỏ ghim",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "1600e29eb1bb60d20e36d90b0025f356e4e06a6a9668be1f29ac0acc3a2b8582"
   },
   {
    "id": "web.backpack.pin.full",
@@ -22869,7 +23151,10 @@
    "id": "web.backpack.pin.failed",
    "category": "reading",
    "text": "Chưa ghim được. Bạn thử lại nhé.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "dbb370592e099fdacd73b2216e74a3280c7ff7d2fcdde0bd1ec5708d14777798"
   },
   {
    "id": "web.backpack.pin.home_line.one",

@@ -1,0 +1,20 @@
+[
+ {"item_id":"m14f4218b5cc4","score":2,"roi":true,"reason":"Chữ chính nói chuyện lên lịch trình đi chơi cho nhóm bạn, chẳng dính gì tới đi biển, lại chen với câu của Lá, nút Chọn và năm mục dưới."},
+ {"item_id":"m2b2570297cb7","score":3,"roi":true,"reason":"Câu giúp người khác rồi thiếu giờ cho mình khá chung chung, màn đầu nhiều khối và đoạn giải thích bị thanh dưới che."},
+ {"item_id":"m2cbc88b0e649","score":3,"roi":false,"reason":"Thẻ lớn dễ thấy, có một việc nhỏ, nhưng chuyện nhờ giúp mà nói chưa rõ thì ai đọc cũng được."},
+ {"item_id":"m359b13dc2f61","score":2,"roi":true,"reason":"Nói về bản nháp định gửi rồi sửa thêm, không liên quan tới việc bán hủ tiếu hay tiền học của con."},
+ {"item_id":"m363f76b51606","score":3,"roi":false,"reason":"Câu về tin nhắn chưa rõ đọc hiểu được nhưng chung chung, không chạm chuyện sắp nghỉ hay chuyện nhà."},
+ {"item_id":"m3a1242858ac7","score":3,"roi":false,"reason":"Chữ to rõ nhưng chuyện còn nhiều lựa chọn chưa gạch bớt thì chung chung, không nói tới chuyện con thi hay chợ vắng."},
+ {"item_id":"m535998219ba2","score":3,"roi":false,"reason":"Chuyện đi chợ với danh sách dài và nhờ người kia giúp nghe đời thường nhưng không khớp rõ với việc làm homestay."},
+ {"item_id":"m670ba52d6453","score":4,"roi":false,"reason":"Câu nhận thêm việc khi chưa xem lịch khớp với lúc khách may giục đồ và thấy ngay đầu trang."},
+ {"item_id":"m6acc0b1783ee","score":2,"roi":true,"reason":"Nói chuyện đọc lại tin nhắn trong công việc hay học hành, xa với việc trồng rau, nuôi gà và nhớ con."},
+ {"item_id":"m741fd79d9f9a","score":3,"roi":true,"reason":"Câu muốn nói không mà trả lời khác thì ai cũng đọc được, màn đầu lại có nhiều khối và nút."},
+ {"item_id":"m8e273ad8544d","score":1,"roi":false,"reason":"Nói bà sửa máy tính giúp em tới gần nửa đêm dù mai đi làm sớm, trái hẳn hoàn cảnh bà bán tạp hóa ở với con dâu và cháu."},
+ {"item_id":"ma41c0246a6f5","score":3,"roi":false,"reason":"Chuyện đoán ý từ một tin nhắn là chung chung, không nhắc gì tới thanh long, thương lái hay con cái."},
+ {"item_id":"ma75b7515b50d","score":3,"roi":true,"reason":"Câu muốn từ chối nhưng lại nhận lời không sai nhưng chung chung, màn đầu nhiều khối và chữ bị thanh dưới che."},
+ {"item_id":"mac26851bacfa","score":5,"roi":false,"reason":"Dòng chữ to đầu trang nói đúng kỳ thi giải phẫu sắp tới và lượng bài quá nhiều."},
+ {"item_id":"mc3a44478188b","score":3,"roi":true,"reason":"Câu giúp người khác rồi thiếu giờ cho mình chung chung, không nói tới buôn bán hay tiền trọ, màn đầu khá nhiều thứ."},
+ {"item_id":"md3ae2a753c85","score":2,"roi":true,"reason":"Nói chuyện chưa đọc hết tin đã trả lời, ít liên quan tới ông giáo về hưu ít dùng điện thoại."},
+ {"item_id":"md6f46fd6397b","score":2,"roi":false,"reason":"Chuyện nhờ xem bản nháp và góp ý câu chữ không dính gì tới việc bán xôi hay nhà chồng."},
+ {"item_id":"mdd9884fba795","score":3,"roi":true,"reason":"Câu việc mới đến thì bỏ dở việc đang làm là chung chung, màn đầu có câu của Lá, nút Chọn, thẻ lớn và năm mục."}
+]

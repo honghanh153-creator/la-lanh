@@ -113,6 +113,51 @@ def test_feedback_stores_no_angle_even_when_an_older_app_sends_one() -> None:
         assert client.get("/v1/daily-note/resonance").json()["feedback_count"] == 1
 
 
+def _share(client: TestClient, headers: dict[str, str], note_id: str, **body: Any) -> Any:
+    return client.post(
+        f"/v1/daily-note/{note_id}/share-artifacts",
+        json={"format": "story_9_16", **body},
+        headers=headers,
+    )
+
+
+def test_sharing_an_angle_card_needs_no_angle_from_the_client() -> None:
+    with _client() as client:
+        headers, note_id = _exact_time_reader(client, "lens-not-needed-share-12345")
+        work = _work_reading(client, headers)
+
+        shared = _share(client, headers, note_id, revision_id=work["revision_id"])
+
+        assert shared.status_code == 200
+        assert "background_lens" not in shared.text
+        # The frozen card is the angle reading the person was looking at, not the automatic one.
+        assert shared.json()["revision_id"] == work["revision_id"]
+        assert shared.json()["safe_snapshot"]["title"] == work["sections"]["hook"]
+        assert shared.json()["safe_snapshot"]["body"] == work["sections"]["manifestation"]
+        # What an older app sends still works, and an angle that does not match is still refused.
+        older = _share(
+            client, headers, note_id, revision_id=work["revision_id"], background_lens="work"
+        )
+        assert older.json()["revision_id"] == work["revision_id"]
+        wrong = _share(
+            client, headers, note_id, revision_id=work["revision_id"], background_lens="energy"
+        )
+        assert wrong.status_code == 404
+        assert _share(client, headers, note_id, revision_id=str(uuid4())).status_code == 404
+
+
+def test_another_persons_revision_is_not_shared() -> None:
+    with _client() as client:
+        headers, _ = _exact_time_reader(client, "lens-not-needed-owner-a-1234")
+        theirs = _work_reading(client, headers)["revision_id"]
+        client.cookies.clear()
+        other_headers, other_note = _exact_time_reader(client, "lens-not-needed-owner-b-1234")
+
+        refused = _share(client, other_headers, other_note, revision_id=theirs)
+
+        assert refused.status_code == 404
+
+
 class _NoAngleMatches:
     def __init__(self) -> None:
         self.tried: list[BackgroundLens] = []
