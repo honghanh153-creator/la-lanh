@@ -1,0 +1,71 @@
+{
+ "verdict": "fail",
+ "invalid_reasons": [],
+ "score_pass": true,
+ "privacy_pass": false,
+ "n": 82,
+ "mean": 3.841,
+ "privacy_worry": 34,
+ "privacy_worry_rate": 0.415,
+ "distribution": [
+  0,
+  0,
+  20,
+  55,
+  7
+ ],
+ "by_screen": {
+  "tarot": {
+   "n": 14,
+   "mean": 4.071,
+   "privacy_worry": 4
+  },
+  "birth-date": {
+   "n": 14,
+   "mean": 3.643,
+   "privacy_worry": 6
+  },
+  "birth-date-edit": {
+   "n": 14,
+   "mean": 4.071,
+   "privacy_worry": 5
+  },
+  "birth-time-place": {
+   "n": 14,
+   "mean": 3.429,
+   "privacy_worry": 11
+  },
+  "radar-invite": {
+   "n": 13,
+   "mean": 4.154,
+   "privacy_worry": 1
+  },
+  "insights": {
+   "n": 13,
+   "mean": 3.692,
+   "privacy_worry": 7
+  }
+ },
+ "by_judge": {
+  "1": {
+   "n": 21,
+   "mean": 4.238,
+   "privacy_worry": 6
+  },
+  "2": {
+   "n": 21,
+   "mean": 3.81,
+   "privacy_worry": 11
+  },
+  "3": {
+   "n": 20,
+   "mean": 3.95,
+   "privacy_worry": 4
+  },
+  "4": {
+   "n": 20,
+   "mean": 3.35,
+   "privacy_worry": 13
+  }
+ }
+}
