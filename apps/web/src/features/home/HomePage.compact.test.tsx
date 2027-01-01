@@ -122,6 +122,24 @@ describe("Trang chủ gọn (flag on)", () => {
     expect([...container.querySelectorAll("[data-home-block]")].map((element) => element.getAttribute("data-home-block"))).toEqual(["lead", "note"]);
   });
 
+  // AC-HG14: the first screen read as crowded, and the Note's words sat under the bottom bar.
+  it("puts the angle picker after the Note's title and line, so the words come first (HG14)", async () => {
+    renderHome();
+    const title = await screen.findByRole("heading", { name: reading.sections.hook });
+    const line = screen.getByText(reading.sections.manifestation);
+    const angle = screen.getByRole("button", { name: /Góc đang đọc/ });
+    expect(title.compareDocumentPosition(angle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(angle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("leaves the angle picker above the title while the flag is off (HG01)", async () => {
+    flag.on = false;
+    renderHome();
+    const title = await screen.findByRole("heading", { name: reading.sections.hook });
+    const angle = screen.getByRole("button", { name: /Góc đang đọc/ });
+    expect(title.compareDocumentPosition(angle) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
   it("keeps choosing a mood and reading the note (HG05, HG06)", async () => {
     renderHome();
     await screen.findByRole("heading", { name: reading.sections.hook });

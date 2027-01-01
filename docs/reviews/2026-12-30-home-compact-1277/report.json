@@ -1,0 +1,31 @@
+{
+ "verdict": "pass",
+ "invalid_reasons": [],
+ "paired_personas": 34,
+ "off": {
+  "mean": 2.529,
+  "crowded": 0,
+  "distribution": [
+   2,
+   12,
+   20,
+   0,
+   0
+  ]
+ },
+ "on": {
+  "mean": 2.559,
+  "crowded": 24,
+  "distribution": [
+   0,
+   15,
+   19,
+   0,
+   0
+  ]
+ },
+ "mean_on_minus_off": 0.029,
+ "on_lower": 4,
+ "on_equal": 25,
+ "on_higher": 5
+}

@@ -665,7 +665,7 @@ export function HomePage() {
     <section aria-label="Note hôm nay" className={`home-daily-signal home-daily-signal--legacy${compact ? " home-daily-signal--compact" : ""}`}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
-        {noteDecoration}
+        {compact ? null : noteDecoration}
         <div className="home-daily-signal__copy">
           {compact ? <CompactNoteDate date={note.note_date} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{note.title}</h2>
@@ -674,6 +674,8 @@ export function HomePage() {
         <div className="home-daily-signal__glass uv-glass">
           <footer className="home-note-footer"><Link to="/note/today">Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{quickActions}</footer>
         </div>
+        {/* US-27 AC-HG14: on the short screen the words come before the angle picker. */}
+        {compact ? noteDecoration : null}
       </article>
     </section>
   );
@@ -941,7 +943,7 @@ function HomeDailySignal({
     <section aria-label="Note hôm nay" className={compact ? "home-daily-signal home-daily-signal--compact" : "home-daily-signal"}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
-        {decoration}
+        {compact ? null : decoration}
         <div className="home-daily-signal__copy">
           {compact ? <CompactNoteDate date={noteDate} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{activeReading.sections.hook}</h2>
@@ -987,6 +989,8 @@ function HomeDailySignal({
           ) : null}
           <footer className="home-note-footer">{detailPath ? <Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link> : null}{toolbar}</footer>
         </div>
+        {/* US-27 AC-HG14: on the short screen the words come before the angle picker. */}
+        {compact ? decoration : null}
       </article>
     </section>
   );
