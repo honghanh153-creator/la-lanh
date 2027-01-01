@@ -17,6 +17,8 @@ import {
   type MonthTopic,
   type MonthWindow,
 } from "../../shared/api/client";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { BrandMark } from "../../shared/ui/BrandMark";
 import { MONTH_TOPICS, monthCopy } from "./monthCopy";
 import "./month.css";
@@ -47,6 +49,11 @@ export function MonthAskPage() {
   const queryClient = useQueryClient();
   const asked = useRef<Ask | null>(null);
   const [changed, setChanged] = useState(false);
+  // The answer itself is in the query cache, which the neutral page empties.
+  useQuickHideClearer(() => {
+    asked.current = null;
+    setChanged(false);
+  });
   // The answer lives in the query cache under a chart-derived key (clearChartDerivedData.ts), not
   // in component state: a chart change empties it, cancels one on its way and asks again, and that
   // request waits at the quarantine gate. Nothing is asked until the person taps.
@@ -91,6 +98,7 @@ export function MonthAskPage() {
         <BrandMark />
         <span aria-hidden="true" />
       </header>
+      <QuickHideButton />
 
       <section className="month-intro" aria-labelledby="month-title">
         <h1 id="month-title">{monthCopy("month.ui.entry")}</h1>

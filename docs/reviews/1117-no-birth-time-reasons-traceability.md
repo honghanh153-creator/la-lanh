@@ -105,3 +105,19 @@ Việc fix-forward của review PR #1242 (G2, §7.3 quy trình): thiếu test Pl
 - Kết quả: 25 ca x 2 trình duyệt (WebKit iPhone 13, Chromium) đều xanh; `--repeat-each=3` trên WebKit 75/75. Đối chứng âm: bỏ dòng hiển thị đoạn câu làm 16 ca đỏ (8 ca đã duyệt, 8 ca "chỉ thêm câu"; 9 ca còn lại xanh); ép `white-space: nowrap` cho đoạn câu làm 8 ca đã duyệt đỏ ("no word runs past the paragraph at 360px"); đã khôi phục cả hai.
 - Quan sát (không sửa, ngoài phạm vi): trên thẻ khóa câu lý do nằm sát dòng nhỏ "Dữ liệu bổ sung dùng để tính lá số..." bên dưới (khoảng cách dưới đoạn chưa có); không ảnh hưởng đọc được, Codex có thể xem khi duyệt copy.
 - Giới hạn, chưa kiểm: API giả lập; ca đã duyệt là mô phỏng bằng viết lại bản build, không phải trạng thái đã duyệt thật (sổ copy vẫn `pending`, cờ vẫn `false`); chưa chạy trên trình duyệt Safari thật hay thiết bị thật; Tab chỉ ở Chromium. Duyệt copy (Codex) và bật cờ vẫn chưa làm; AC2 thuộc #1152.
+
+## AC3 toàn thẻ, bốn trạng thái (31.12)
+
+Trạng thái: giờ chính xác có nơi sinh, giờ gần đúng có nơi sinh, giờ không rõ, giờ chính xác thiếu nơi sinh. Caller thật: `NoteDetailPage`, `HomePage`, `InsightsPage`, `ReadingDetailPage` (tổng hòa và tổng quan) với `ReadingContent`.
+
+Test mới `apps/web/src/features/home/noBirthTimeWholeCard.test.tsx` (22 ca, dữ liệu tổng hợp): thẻ Hôm nay, bản đọc tổng hòa và thẻ từng claim ở tổng quan được so **toàn bộ chữ, theo thứ tự** (kể cả phần gập) với dữ liệu API trả cộng đúng khung chữ cố định của độ chính xác đó. Thẻ bản đồ (Insights) so chữ của thẻ tổng hòa và ghi chú giờ gần đúng; thẻ Home so các câu lấy từ API và cấm chữ nói về lá số, cung mọc, nhà, "chính xác". Đối chứng âm trong file: đổi nhãn bản đọc ngày sinh thành "Aura · Tổng hòa lá số" và thêm "ở Nhà 7" vào một căn cứ đều bị phát hiện.
+
+Lỗi thật test bắt được: hai hồ sơ đọc từ ngày sinh (giờ không rõ, thiếu nơi sinh), panel "Note này dựa vào đâu?" ghi "Note này dựa trên lá số gốc của bạn." dù không có lá số. Đỏ trước khi sửa (2 failed, 20 passed), xanh sau khi sửa (22 passed). Sửa: `ReadingContent.tsx` không hiện câu đó khi `mode` là `vibe_fallback`; không thêm chữ mới, không đổi API hay dữ liệu.
+
+Trình duyệt: `apps/web/tests/e2e/no-birth-time-cards.spec.ts` nay mở panel căn cứ ở Hôm nay (kiểm câu trên chỉ có khi có lá số, không tràn ở 360 và 390) và chụp toàn thẻ ở cả 360 và 390 (WebKit iPhone 13), 4 hồ sơ x 3 màn: `docs/reviews/2026-12-12-no-birth-time-1117/mobile-chromium/`. Bản đọc tổng hòa (`/insights/synthesis`) và thẻ bản đồ chỉ kiểm bằng test component, chưa có ảnh trình duyệt.
+
+Ghi nhận, chưa đổi:
+- Panel của bản đọc ngày sinh vẫn có hai tiêu đề "Chi tiết lá số" và "Căn cứ trong lá số"; đổi tên là chữ mới, cần duyệt.
+- Quan sát khi viết e2e (Chromium desktop, ngoài phạm vi): sau khi đi hết bằng Tab, cú bấm đầu tiên bị mất vì cửa sổ nhận lại focus, `SessionBoundary` kiểm lại phiên và thay trang bằng màn tải. Đó là cơ chế kiểm phiên sẵn có, không sửa ở đây; test mở panel trước khi đi Tab.
+- `/insights/synthesis` không có ghi chú giờ gần đúng riêng (đường vào là thẻ bản đồ, nơi ghi chú đã hiện). Cần người review xem US-06 AC05 đã đủ chưa.
+- AC1: không thấy phần code nào còn thiếu ngoài việc duyệt ba câu `web.insights.precision-reason.*` và bật cờ `approved` cùng lúc.

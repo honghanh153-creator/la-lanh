@@ -225,6 +225,16 @@ export function forgetSituation(): Promise<boolean> {
 }
 
 /**
+ * Che nhanh (US-28): let go of the choice held in this tab's memory only. The record on the device
+ * is saved data that Che nhanh never writes to or deletes (AC-CN06, AC-CN12), so a choice that was
+ * remembered there shows again when the screen is opened later.
+ */
+export function letGoOfHeldSituation(): void {
+  chosen = null;
+  publish();
+}
+
+/**
  * Forget the choice and fence writes that began before, in every tab ("xoá lịch sử",
  * delete profile, sign-out, session change). Works with the chip off too. The fence and the
  * removal are tried independently, so a refused fence never leaves the record behind. Resolves

@@ -68,13 +68,22 @@ const noteWithGift = {
   },
 };
 
+// A title as long as a real one, for the first-screen measurement.
+const noteWithLongTitle = {
+  ...dailyNote,
+  reading_projection: {
+    ...dailyNote.reading_projection,
+    active: { ...dailyNote.reading_projection.active, sections: { ...dailyNote.reading_projection.active.sections, hook: "Việc dở dang hôm nay không nói lên bạn làm chưa đủ." } },
+  },
+};
+
 function answer(key: string): { status: number; json: unknown } | null {
   switch (key) {
     case "GET /v1/session":
     case "POST /v1/session/renew":
       return { status: 200, json: active };
     case "GET /v1/daily-note":
-      return { status: 200, json: scenario === "gift" ? noteWithGift : dailyNote };
+      return { status: 200, json: scenario === "gift" ? noteWithGift : scenario === "long" ? noteWithLongTitle : dailyNote };
     case `GET /v1/daily-note/${NOTE_ID}/mood`:
       return { status: 200, json: scenario === "no-mood" ? null : { id: "mood-test", daily_note_id: NOTE_ID, mood: savedMood, checked_in_at: "2026-09-02T01:00:00Z" } };
     case "GET /v1/daily-note/resonance":
@@ -100,7 +109,7 @@ function answer(key: string): { status: number; json: unknown } | null {
 
 
 // The five states of AC-HG08. "tired" is the default: mood Đuối, note loaded.
-type Scenario = "tired" | "no-mood" | "offline" | "loading" | "error" | "gift";
+type Scenario = "tired" | "no-mood" | "offline" | "loading" | "error" | "gift" | "long";
 let scenario: Scenario = "tired";
 let unmocked: string[] = [];
 test.beforeEach(async ({ page }) => {
@@ -227,6 +236,32 @@ test.describe("with the flag on in a throwaway build", () => {
       expect(await kept(page)).toBe(before.replace(/"title":"[^"]*"/, (await kept(page)).match(/"title":"[^"]*"/)![0]));
       await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `rest-${width}.png`), animations: "disabled", scale: "css" });
       page.removeAllListeners("request");
+    }
+  });
+
+  // AC-HG14: the first screen of a tired person has to show the Note's words, not only what sits above
+  // them. A real Note has a title of two or three lines, so this one does.
+  test("the Note's title, its line and the way to read it are in view without scrolling (AC-HG14, HG18)", async ({ page }, testInfo) => {
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+    scenario = "long";
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      const note = page.getByRole("region", { name: "Note hôm nay" });
+      await expect(note).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const floor = (await restLayout(page)).navTop ?? height;
+      await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `words-${width}.png`), animations: "disabled", scale: "css" });
+      const parts = [
+        ["title", note.getByRole("heading", { level: 2 })],
+        ["line", note.locator(".home-daily-signal__body")],
+        ["read link", note.getByRole("link", { name: "Đọc đầy đủ" })],
+      ] as const;
+      for (const [what, part] of parts) {
+        const box = (await part.boundingBox())!;
+        expect.soft(Math.round(box.y + box.height), `${what} ends above the bottom bar at ${width}x${height}`).toBeLessThanOrEqual(Math.floor(floor));
+      }
     }
   });
 
