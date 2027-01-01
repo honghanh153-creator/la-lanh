@@ -8,6 +8,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { stepToHide } from "../privacy/hideHosts";
+import { QuickHideInSheet } from "../privacy/QuickHideButton";
 import { usePrivatePortalTarget, useRestoreDialogFocus } from "./privatePortal";
 
 type AppSheetProps = {
@@ -80,6 +82,7 @@ export function AppSheet({
     }
     if (event.key !== "Tab") return;
     const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(focusableSelector));
+    if (stepToHide(event, focusable)) return;
     const first = focusable[0];
     const last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) {
@@ -107,6 +110,7 @@ export function AppSheet({
         open
         ref={dialogRef}
       >
+        <QuickHideInSheet />
         <div aria-hidden="true" className="app-sheet__handle" />
         <button
           aria-label="Đóng"
