@@ -403,6 +403,28 @@ describe("Note Tuần screen", () => {
     expect(screen.getByRole("button", { name: WEEK_COPY.retry })).toBeInTheDocument();
   });
 
+  it("retry after 4 seconds sends a new request even while the first one still hangs (AC-W10, AC-W15: no dead button)", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: NOW });
+    const signals: AbortSignal[] = [];
+    vi.mocked(getWeekNote).mockImplementation((signal) => {
+      signals.push(signal!);
+      return new Promise(() => {});
+    });
+    renderAt("/week");
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_100); });
+    await act(async () => {
+      screen.getByRole("button", { name: WEEK_COPY.retry }).click();
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(getWeekNote).toHaveBeenCalledTimes(2);
+    expect(signals[0]?.aborted, "the hung request is given up").toBe(true);
+    // The press is visible: loading again, and the same 4 seconds limit applies to the new request.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_100); });
+    expect(screen.getByRole("alert")).toHaveTextContent(WEEK_COPY.errorTitle);
+  });
+
   describe("week rolls over while reading (AC-W07)", () => {
     const NEXT = note({
       week_start: "2026-12-14",

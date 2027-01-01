@@ -94,6 +94,9 @@ export function ReadOnlyToggle({ className, control }: { className: string; cont
   );
 }
 
+/** The same words the server sends as `experiment.permission` for a meaning-based card. */
+export const SKIP_ACTION_LINE = "Không hợp với tình huống của bạn thì bỏ qua.";
+
 const outcomeLabels: Record<ExperimentOutcome, string> = {
   not_tried: "Chưa thử",
   helpful: "Có ích một chút",
@@ -245,6 +248,11 @@ function ExperimentSection({
       <section className="reading-content__action" aria-labelledby="reading-action-title">
         <h2 id="reading-action-title">{ACTION_HEADING}</h2>
         <p className="reading-content__experiment-action">{plainAction}</p>
+        {/* The server sends `experiment` only for an action it can keep; the right to skip does
+            not depend on that (#1118 AC2). */}
+        <div className="reading-content__experiment-cues">
+          <p className="reading-content__permission">{SKIP_ACTION_LINE}</p>
+        </div>
         {switchButton}
         {aloneToggle}
         {readOnlyToggle}
@@ -431,7 +439,8 @@ function Evidence({ content }: { content: ReadingContentModel }) {
     <details className="reading-evidence" id={isDaily ? WHY_TODAY_ID : undefined} open={openFromLink || undefined}>
       <summary><ChartBar aria-hidden="true" /><span>{summary}</span></summary>
       {transit ? <p className="reading-content__transit">{transit}</p> : null}
-      {isDaily && !transit ? <p className="reading-content__basis">Note này dựa trên lá số gốc của bạn.</p> : null}
+      {/* A date-only reading has no chart, so it claims none (#1117 AC3). */}
+      {isDaily && !transit && content.mode !== "vibe_fallback" ? <p className="reading-content__basis">Note này dựa trên lá số gốc của bạn.</p> : null}
       <details className="reading-evidence__technical">
         <summary>Chi tiết lá số</summary>
         <strong>{content.evidence.title}</strong>

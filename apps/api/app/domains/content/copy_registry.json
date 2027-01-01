@@ -16022,7 +16022,10 @@
    "id": "lighter.clear.defend-old-choice.01",
    "category": "reading",
    "text": "Viết ra một điều bạn chưa ưng ở cách làm cũ.",
-   "status": "pending"
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-31",
+   "digest": "3ebc11b23775784445c0b7169210dc752969f08c11167e13a0e79d3f6c714396"
   },
   {
    "id": "lighter.clear.capacity-before-agreement.01",
@@ -23011,6 +23014,30 @@
    "approver": "codex",
    "date": "2026-12-30",
    "digest": "c58d068c7e8848577ba9fa2a3997ead249c4059d1fe0a83d06be9f56c5376940"
+  },
+  {
+   "id": "web.quickhide.button",
+   "category": "privacy",
+   "text": "Che nhanh",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.page.confirm",
+   "category": "privacy",
+   "text": "Đã che màn hình.",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.page.reopen",
+   "category": "privacy",
+   "text": "Mở lại",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.announce",
+   "category": "privacy",
+   "text": "Đã che",
+   "status": "pending"
   },
   {
    "id": "web.backpack.receipt.title",

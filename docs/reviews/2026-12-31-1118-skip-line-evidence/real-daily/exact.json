@@ -1,0 +1,122 @@
+{
+  "id": "41d5e218-540d-4ab4-828b-6bdaab61dff2",
+  "note_date": "2027-01-07",
+  "title": "Kế hoạch chắc vẫn có thể đổi.",
+  "body": "Bạn thích biết mình đang dựa vào đâu. Hôm nay, đổi một bước nhỏ có thể dễ hơn giữ cả kế hoạch cũ.",
+  "full_body": "Bạn thích biết mình đang dựa vào đâu. Hôm nay, đổi một bước nhỏ có thể dễ hơn giữ cả kế hoạch cũ. Mặt Trời Bảo Bình cho bạn cách bước vào ngày mới, còn Mặt Trăng Kim Ngưu giữ nhu cầu cảm xúc theo một nhịp riêng. Sao Thủy Ma Kết kể cách bạn gọi tên điều đang xảy ra; Sao Kim Ma Kết nhắc điều thật sự quý, còn Sao Hỏa Nhân Mã cho thấy nơi năng lượng muốn được dùng. Tổng hòa chart làm nguyên tố Đất nổi bật, nhưng không phải nhãn cố định. Hôm nay, chọn một hành động thật với mình và chừa chỗ cho phần còn do dự. Nếu chưa rõ, dừng vài phút trước khi trả lời. Đây là gợi ý chiêm nghiệm, không phải dự đoán hay quyết định thay bạn.",
+  "context_label": "Đất · Kiên định · Mặt Trời Bảo Bình",
+  "content_version": "daily-note-v4",
+  "persona_mode": "aura",
+  "persona_label": "Chắc",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": false,
+  "fallback_reason": null,
+  "created_at": "2027-01-07T05:00:00Z",
+  "awakening": {
+    "headline": "Aura của bạn vừa thức tỉnh",
+    "summary": "Note giờ được đọc từ cách các hành tinh cá nhân thương lượng với nhau, không còn chỉ từ cung Mặt Trời.",
+    "factors": [
+      "Mặt Trời · Bảo Bình",
+      "Mặt Trăng · Kim Ngưu",
+      "Sao Thủy · Ma Kết",
+      "Sao Kim · Ma Kết",
+      "Sao Hỏa · Nhân Mã"
+    ],
+    "precision_label": "Chart chính xác theo giờ, nơi sinh và múi giờ đã chọn",
+    "scoring_version": "aura-element-modality-v1",
+    "confidence": "high"
+  },
+  "sky_chapter": {
+    "title": "Món quà: một điều đáng để ý hôm nay",
+    "summary": "Nhu cầu được tự quyết và thấy việc mình làm có ý nghĩa đang gặp một lực muốn được tập một cách phản ứng mới; hai nhịp thường được kích hoạt cùng lúc. Ngoài đời, thử để ý khi bạn phải chọn việc nào thật sự đáng mang dấu tay của mình.",
+    "phase": "approaching",
+    "phase_label": "Đang rõ dần",
+    "signal_label": "Nút Bắc x Mặt Trời · gặp nhau",
+    "orb": 1.0679,
+    "observed_at": "2027-01-07T12:00:00Z",
+    "orb_policy_version": "transit-orbs-v1",
+    "ranking_version": "sky-chapter-salience-v1",
+    "disclaimer": "Dùng như một giả thuyết để quan sát hôm nay, không phải lý do để quyết định thay bạn."
+  },
+  "reading_projection": {
+    "scope_key": "9171b397ec607a7f7ef4812cd6ff9ae5db75caeaed6a45f68ed596fabc018385",
+    "active": {
+      "revision_id": "4aa5ed69-f011-432a-8640-d83decab4459",
+      "source": "deterministic",
+      "mode": "full_synthesis",
+      "purpose": "daily_note",
+      "tradition": "western",
+      "precision": "exact",
+      "sections": {
+        "hook": "Khi bạn hết ca đêm và khó chọn món ăn.",
+        "thesis": "Bạn cần đủ sức và rõ tiêu chí trước khi chọn. Bớt lựa chọn thường giúp bạn chốt nhanh hơn.",
+        "manifestation": "Khi bạn vừa hết ca đêm, bạn đứng trước tủ lạnh mà chưa chọn được món nào.",
+        "transit": null,
+        "micro_action": "Chọn một món trong tủ lạnh chỉ cần hâm nóng là ăn được.",
+        "companion": "Bớt lựa chọn đi một chút, chọn sẽ nhẹ hơn."
+      },
+      "evidence": {
+        "title": "Căn cứ trong lá số",
+        "claims": [
+          "Mặt Trăng vuông Mặt Trời (orb 5.670°)",
+          "Mặt Trăng ở Kim Ngưu, 14.082° (thuận hành)",
+          "Mặt Trời ở Nhà 1",
+          "Mặt Trời ở Bảo Bình, 19.753° (thuận hành)"
+        ],
+        "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+      },
+      "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+      "created_at": "2027-01-07T05:00:00Z",
+      "experiment": {
+        "action_key": "cc7c8eddc9c53cc5d72a4df514895f2320594b4b217e0367a46d424554c1182c",
+        "action": "Chọn một món trong tủ lạnh chỉ cần hâm nóng là ăn được.",
+        "observation": "Bạn đã biết điều gì quan trọng nhất với lựa chọn này chưa?",
+        "permission": "Không hợp với tình huống của bạn thì bỏ qua."
+      },
+      "lighter_action": {
+        "action": "Nhắm mắt một phút, chưa cần chọn gì lúc này.",
+        "weight": "light",
+        "experiment": {
+          "action_key": "e13b5a27f830b743139357f1750fa367de822f918bd0a906d7688bfac65184c9",
+          "action": "Nhắm mắt một phút, chưa cần chọn gì lúc này.",
+          "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+          "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+        }
+      },
+      "slow_action": {
+        "action": "Ghi quyết định đó ra giấy, đợi năm phút rồi mới chọn.",
+        "weight": "slow",
+        "experiment": {
+          "action_key": "93420814987b8533b079f8f92abaf647e19504ae1b33668e884c53703aa7ee08",
+          "action": "Ghi quyết định đó ra giấy, đợi năm phút rồi mới chọn.",
+          "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+          "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+        }
+      },
+      "clear_action": {
+        "action": "Viết ra một điều quan trọng nhất bạn cần ở lựa chọn này.",
+        "weight": "clear",
+        "experiment": {
+          "action_key": "6052670ea0c3e803be75bdb6a1d9bf90234eeca1873fde2c20193fbf69f36117",
+          "action": "Viết ra một điều quan trọng nhất bạn cần ở lựa chọn này.",
+          "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+          "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+        }
+      },
+      "alone_action": null,
+      "common_line": "Bạn không phải người duy nhất gặp chuyện này."
+    },
+    "available_update": null,
+    "aura_transition": {
+      "profile_readiness": "aura_ready",
+      "transition_id": "fc9a8861f079e96d354ecf6b22a4562331a130a9448710557514388830874281",
+      "acknowledged": true,
+      "unlock_layers": [
+        "multi_factor",
+        "house_arena"
+      ]
+    }
+  }
+}

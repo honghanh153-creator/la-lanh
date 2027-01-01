@@ -34,6 +34,8 @@ import { isMondayInVietnam, monthReminderOn } from "../month/monthReminder";
 import { applySavedMood, dailyMoodKey, offersKeepableAction, readDailyMood, quietKind, readPendingMoodPick, resetDailyActionChoice, settlePendingMoodPick, showPendingMoodPick, useDailyActionView, usePendingMoodPick, useReadOnlyToday, type DailyActionChoice, type ReadOnlyToday } from "../../shared/hooks/useDailyActionView";
 import { useDailyExperiment } from "../../shared/hooks/useDailyExperiment";
 import { currentSessionEpoch, sessionGeneration } from "../../shared/session/sessionIdentity";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { useReadingUpdateActivation } from "../../shared/hooks/useReadingUpdateActivation";
 import { chartDataRevision } from "../../shared/storage/clearChartDerivedData";
 import {
@@ -55,6 +57,7 @@ import {
   readCachedDailyNote,
   writeCachedDailyNote,
 } from "../../shared/storage/noteCache";
+import { letGoOfHeldSituation } from "../../shared/storage/situationMemory";
 import "../../shared/styles/signal-note.css";
 import { useOnboardingMotion } from "../../shared/ui/onboardingMotion";
 import { AppNav } from "../../shared/ui/AppNav";
@@ -249,6 +252,18 @@ export function HomePage() {
   const [, refreshUnlock] = useState(0);
   const [recapDismissed, setRecapDismissed] = useState(false);
   const [lineDismissed, setLineDismissed] = useState(false);
+  useQuickHideClearer(() => {
+    dailyAngleHandoff.clear();
+    setContextualNote(undefined);
+    setContextChoice({ value: "auto", revision: chartDataRevision(queryClient), noteIdentity: null });
+    setContextSheetOpen(false);
+    setMoneyNote(undefined);
+    letGoOfHeldSituation();
+    setSituation(null);
+    setMoodSheetOpen(false);
+    setMessage(null);
+    setResonance(null);
+  });
   // W1 (#626): the card's own line, to remember once the bubble shows it. With a mood picked Lá
   // answers the mood instead, so that card's line was not said.
   const shownLaLineOwner = activeReading ? laLineOwners.current.get(activeReading.revision_id) : undefined;
@@ -665,7 +680,7 @@ export function HomePage() {
     <section aria-label="Note hôm nay" className={`home-daily-signal home-daily-signal--legacy${compact ? " home-daily-signal--compact" : ""}`}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
-        {noteDecoration}
+        {compact ? null : noteDecoration}
         <div className="home-daily-signal__copy">
           {compact ? <CompactNoteDate date={note.note_date} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{note.title}</h2>
@@ -674,6 +689,8 @@ export function HomePage() {
         <div className="home-daily-signal__glass uv-glass">
           <footer className="home-note-footer"><Link to="/note/today">Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{quickActions}</footer>
         </div>
+        {/* US-27 AC-HG14: on the short screen the words come before the angle picker. */}
+        {compact ? noteDecoration : null}
       </article>
     </section>
   );
@@ -848,13 +865,16 @@ function formatNoteDate(value: string): string {
 
 function HomeHeader({ motionControl }: { motionControl?: ReactNode }) {
   return (
-    <header className="home-header">
-      <BrandMark />
-      <div className="home-header__actions">
-        {motionControl}
-        <Link aria-label="Trang cá nhân" className="profile-orb" to="/profile"><User aria-hidden="true" size={22} /></Link>
-      </div>
-    </header>
+    <>
+      <header className="home-header">
+        <BrandMark />
+        <div className="home-header__actions">
+          {motionControl}
+          <Link aria-label="Trang cá nhân" className="profile-orb" to="/profile"><User aria-hidden="true" size={22} /></Link>
+        </div>
+      </header>
+      <QuickHideButton />
+    </>
   );
 }
 
@@ -941,7 +961,7 @@ function HomeDailySignal({
     <section aria-label="Note hôm nay" className={compact ? "home-daily-signal home-daily-signal--compact" : "home-daily-signal"}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
-        {decoration}
+        {compact ? null : decoration}
         <div className="home-daily-signal__copy">
           {compact ? <CompactNoteDate date={noteDate} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{activeReading.sections.hook}</h2>
@@ -987,6 +1007,8 @@ function HomeDailySignal({
           ) : null}
           <footer className="home-note-footer">{detailPath ? <Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link> : null}{toolbar}</footer>
         </div>
+        {/* US-27 AC-HG14: on the short screen the words come before the angle picker. */}
+        {compact ? decoration : null}
       </article>
     </section>
   );

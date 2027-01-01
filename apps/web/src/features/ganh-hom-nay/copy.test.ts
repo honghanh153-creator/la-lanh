@@ -36,6 +36,22 @@ describe("US-29 sentences", () => {
     }
   });
 
+  // The test above takes each category from CATEGORY_OVERRIDE, so it alone stays green if a sentence
+  // is moved to "reading" in both places. These categories are what keeps a release waiting for the
+  // owner (#1276 AC5): changing this list is a decision, not a refactor.
+  it("keeps every release-holding sentence in its owner-only category", () => {
+    expect(CATEGORY_OVERRIDE).toEqual({
+      "web.backpack.exit.parents": "safety",
+      "web.backpack.reply.truth": "privacy",
+      "web.backpack.reply.truth_pinned": "privacy",
+      "web.backpack.ui.support.line": "crisis",
+      "web.backpack.ui.support.link": "crisis",
+      "web.backpack.ui.support.body": "crisis",
+      "web.backpack.ui.receipt.warning": "privacy",
+      "web.backpack.pin.consent.device": "consent",
+    });
+  });
+
   it("the registry holds no web.backpack sentence the code does not know", () => {
     const strays = registry.entries.filter((e) => e.id.startsWith("web.backpack.") && !(e.id in BACKPACK_COPY));
     expect(strays.map((e) => e.id)).toEqual([]);
