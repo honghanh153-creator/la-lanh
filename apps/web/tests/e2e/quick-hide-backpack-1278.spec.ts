@@ -128,17 +128,17 @@ for (const size of SIZES) {
     test.use({ viewport: size });
 
     for (const step of STEPS) {
-      test(`step ${step}: within reach, also scrolled; one press leaves nothing behind`, async ({ page }) => {
+      test(`step ${step}: within reach, also scrolled; one press leaves nothing behind`, async ({ page }, testInfo) => {
         await walkTo(page, step);
         await expectWithinReach(page, step);
-        if (EVIDENCE && test.info().project.name === "mobile-chromium") {
+        if (EVIDENCE && testInfo.project.name === "mobile-chromium") {
           mkdirSync(EVIDENCE, { recursive: true });
-          await page.screenshot({ path: resolve(EVIDENCE, `${size.width}-${step}.png`) });
+          await page.screenshot({ path: resolve(EVIDENCE, `${testInfo.project.name}-${size.width}-${step}.png`) });
         }
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
         await expectWithinReach(page, `${step}, scrolled to the end`);
-        if (EVIDENCE && step === "reply" && test.info().project.name === "mobile-chromium") {
-          await page.screenshot({ path: resolve(EVIDENCE, `${size.width}-reply-scrolled.png`) });
+        if (EVIDENCE && step === "reply" && testInfo.project.name === "mobile-chromium") {
+          await page.screenshot({ path: resolve(EVIDENCE, `${testInfo.project.name}-${size.width}-reply-scrolled.png`) });
         }
 
         const before = await kept(page);
