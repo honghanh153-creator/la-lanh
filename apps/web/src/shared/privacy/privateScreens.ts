@@ -1,6 +1,6 @@
 /**
- * The one list of screens that hold private words or choices (US-28 AC-CN01). A later PR puts
- * <QuickHideButton /> and useQuickHideClearer on a screen and turns its `wired` to true; from then
+ * The one list of screens that hold private words or choices (US-28 AC-CN01). A new screen gets both
+ * <QuickHideButton /> and useQuickHideClearer, then `wired: true`; from then
  * on privateScreens.test.ts refuses a listed file without both. `wired: false` means the screen
  * has NO Che nhanh yet.
  */
@@ -10,6 +10,8 @@ export type PrivateScreen = {
   routes: readonly string[];
   /** Component files, relative to apps/web/src. */
   files: readonly string[];
+  /** Pieces shown inside `files`, which hold their words and carry the button for them. */
+  parts?: readonly string[];
   wired: boolean;
 };
 
@@ -18,41 +20,55 @@ export const PRIVATE_SCREENS: readonly PrivateScreen[] = [
     id: "tarot",
     routes: ["/tarot", "/tarot/:sessionId"],
     files: ["features/tarot/TarotPage.tsx"],
-    wired: false,
+    wired: true,
   },
-  { id: "birth-date", routes: ["/birth"], files: ["features/birth/BirthDatePage.tsx"], wired: false },
+  {
+    id: "birth-date",
+    routes: ["/birth"],
+    files: ["features/birth/BirthDatePage.tsx"],
+    parts: ["features/birth/OptionalBirthDetails.tsx"],
+    wired: true,
+  },
   // `/birth?edit=1`
-  { id: "birth-date-edit", routes: ["/birth"], files: ["features/birth/BirthDateEdit.tsx"], wired: false },
+  { id: "birth-date-edit", routes: ["/birth"], files: ["features/birth/BirthDateEdit.tsx"], wired: true },
   {
     id: "birth-time-place",
     routes: ["/birth-time"],
     files: ["features/birth/BirthSupplementPage.tsx"],
-    wired: false,
+    wired: true,
   },
   {
     id: "radar-invite",
     routes: ["/radar/invite", "/vong-la/setup"],
     files: ["features/radar/RadarStartPage.tsx"],
-    wired: false,
+    wired: true,
   },
   {
     id: "radar-recipient",
     routes: ["/radar/i/:token"],
     files: ["features/radar/PublicRadarPage.tsx"],
-    wired: false,
+    wired: true,
   },
   // Also private by US-28 "Định nghĩa" (ô hỏi tháng) and "Việc còn lại" (Trang chủ).
   {
     id: "month-ask",
-    routes: ["/hoi-thang", "/insights", "/natal"],
-    files: ["features/month/MonthAskPage.tsx", "features/month/MonthOverviewCard.tsx"],
-    wired: false,
+    routes: ["/hoi-thang"],
+    files: ["features/month/MonthAskPage.tsx"],
+    wired: true,
   },
-  { id: "home", routes: ["/home"], files: ["features/home/HomePage.tsx"], wired: false },
+  {
+    id: "insights",
+    routes: ["/insights", "/natal"],
+    files: ["features/insights/InsightsPage.tsx"],
+    parts: ["features/month/MonthOverviewCard.tsx"],
+    wired: true,
+  },
+  { id: "home", routes: ["/home"], files: ["features/home/HomePage.tsx"], wired: true },
 ];
 
 /** Files with input fields that need no button, each with the reason. */
 export const EXEMPT_FILES: Readonly<Record<string, string>> = {
+  "features/card/CardPage.tsx": "Ô chỉ đọc để chép link chia sẻ, người dùng không gõ gì vào đó.",
   "features/studio/ContentStudioPage.tsx": "Công cụ nội bộ soạn nội dung, không phải màn của người dùng.",
   "features/companion-lab/CompanionLabPage.tsx": "Trang so sánh cho QA, không đọc hay ghi dữ liệu cá nhân.",
   "features/matching/MatchingPage.tsx": "Không có đường vào: không route nào dùng màn này.",
@@ -66,4 +82,19 @@ export function missingQuickHideWiring(source: string): string[] {
   if (!/<QuickHideButton\b/.test(source)) missing.push("QuickHideButton");
   if (!/useQuickHideClearer\(/.test(source)) missing.push("useQuickHideClearer");
   return missing;
+}
+
+const TYPED_INPUTS = new Set(["text", "number", "email", "date", "time", "search", "tel", "url", "password"]);
+
+/** Whether a source has a field people type into: textarea, a text-like input, or contentEditable (AC-CN02). */
+export function hasTypingField(source: string): boolean {
+  if (/<textarea\b/.test(source) || /\bcontentEditable\b/i.test(source)) return true;
+  return source.split(/<input\b/).slice(1).some((rest) => {
+    // Up to the end of this tag; `=>` in a handler does not end it.
+    const tag = /^(?:[^>]|(?<==)>)*/.exec(rest)?.[0] ?? "";
+    const type = /\btype=(?:"([^"]*)"|\{)/.exec(tag);
+    if (!type) return true;
+    // A computed type counts as typing: the reader of the list decides.
+    return type[1] === undefined || TYPED_INPUTS.has(type[1]);
+  });
 }
