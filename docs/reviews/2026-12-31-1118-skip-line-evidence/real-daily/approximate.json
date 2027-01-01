@@ -1,0 +1,84 @@
+{
+  "id": "d93b8a11-8823-4d9e-bd14-04b3f83b9057",
+  "note_date": "2027-01-03",
+  "title": "Muốn đổi gió thì thử nhỏ trước.",
+  "body": "Chưa cần lật cả bàn. Đổi một việc nhỏ sẽ cho bạn biết mình thật sự cần gì.",
+  "full_body": "Chưa cần lật cả bàn. Đổi một việc nhỏ sẽ cho bạn biết mình thật sự cần gì. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Mặt Trời Nhân Mã",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Phiêu",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": true,
+  "fallback_reason": "incomplete_natal_chart",
+  "created_at": "2027-01-03T05:00:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+    "scope_key": "8e26a3753c55effba511fa3137934d7073831b4b3b39d2ccbc002a45686fbc63",
+    "active": {
+      "revision_id": "6404d229-f1cc-422f-80aa-d5c95136bbc5",
+      "source": "deterministic",
+      "mode": "full_synthesis",
+      "purpose": "daily_note",
+      "tradition": "western",
+      "precision": "approximate",
+      "sections": {
+        "hook": "Khi vừa hết ca, có người nhờ bạn giúp thêm.",
+        "thesis": "Bạn dễ muốn giúp người khác dù sức mình có giới hạn. Giúp quá sức thường khiến việc của chính bạn bị dồn lại sau.",
+        "manifestation": "Khi vừa hết ca về tới nhà, có người nhờ bạn giúp thêm một việc nữa và bạn định nhận luôn.",
+        "transit": null,
+        "micro_action": "Nói với người nhờ là bạn giúp được sau khi nghỉ, hoặc hỏi xem họ dời sang hôm sau được không.",
+        "companion": "Giúp được bao nhiêu thì nói bấy nhiêu, vậy là đủ."
+      },
+      "evidence": {
+        "title": "Căn cứ trong lá số",
+        "claims": [
+          "Mặt Trời ở Nhân Mã",
+          "Sao Kim ở Ma Kết",
+          "Sao Hỏa ở Song Ngư",
+          "Sao Thủy ở Ma Kết"
+        ],
+        "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+      },
+      "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+      "created_at": "2027-01-03T05:00:00Z",
+      "experiment": null,
+      "lighter_action": {
+        "action": "Ngồi yên ba phút, chưa cần lo phần của ai.",
+        "weight": "light",
+        "experiment": null
+      },
+      "slow_action": {
+        "action": "Trước khi nhận giúp ai, đếm chậm đến mười rồi mới trả lời.",
+        "weight": "slow",
+        "experiment": null
+      },
+      "clear_action": {
+        "action": "Ghi ra một việc nhỏ của riêng bạn.",
+        "weight": "clear",
+        "experiment": null
+      },
+      "alone_action": {
+        "action": "Ghi ra giấy phần việc bạn còn đủ sức giúp.",
+        "replaces": [
+          "card",
+          "slow"
+        ],
+        "experiment": null
+      },
+      "common_line": null
+    },
+    "available_update": null,
+    "aura_transition": {
+      "profile_readiness": "aura_ready",
+      "transition_id": "b499579c02445e343b05c524ee084a2415715e852c797dd37d4ecc4e9b82e447",
+      "acknowledged": true,
+      "unlock_layers": [
+        "multi_factor"
+      ]
+    }
+  }
+}
