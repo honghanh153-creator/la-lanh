@@ -1,6 +1,6 @@
 # US-28 — Che nhanh cho người dùng chung máy
 
-> **Trạng thái: ĐANG LÀM, TẮT SẴN.** Mở đường cho việc "Che nhanh, máy dùng chung" của Tuần 4. Đã có sự kiện chung và hàm đăng ký xóa (AC-CN08), nút, trang trung tính, danh sách màn riêng, và nút đã gắn vào 9 màn: Tarot, nhập ngày sinh, sửa ngày sinh, giờ và nơi sinh, mời Hợp gu, trang người được mời, Hỏi tháng, Khám phá, Trang chủ. Chưa gắn ba lô "Gánh hôm nay" (AC-CN09, chờ #1276), chưa có số đo người giả, chữ chưa duyệt, chưa bật cho ai. Nguồn: issue "Tuần 4 · Che nhanh" #1278; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4, mốc 8 của "Cả gói"; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Che nhanh", R2-5, T-4, T-13.
+> **Trạng thái: ĐANG LÀM, TẮT SẴN.** Mở đường cho việc "Che nhanh, máy dùng chung" của Tuần 4. Đã có sự kiện chung và hàm đăng ký xóa (AC-CN08), nút, trang trung tính, danh sách màn riêng, và nút đã gắn vào 10 màn: Tarot, nhập ngày sinh, sửa ngày sinh, giờ và nơi sinh, mời Hợp gu, trang người được mời, Hỏi tháng, Khám phá, Trang chủ, ba lô "Gánh hôm nay". AC-CN09 đã chứng minh trên màn ba lô thật bằng test và trình duyệt giả lập ở 360/390 (công tắc bật riêng trong test; [bằng chứng](../reviews/2027-01-01-che-nhanh-ba-lo-1278/README.md)). Chưa có số đo người giả, chữ chưa duyệt, chưa bật cho ai. Nguồn: issue "Tuần 4 · Che nhanh" #1278; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4, mốc 8 của "Cả gói"; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Che nhanh", R2-5, T-4, T-13.
 >
 > **Chữ trong tài liệu này là chữ giữ chỗ, đang chờ duyệt.** Chữ về quyền riêng tư (nhãn `owner-release-check`) chặn phát hành chứ không chặn merge (R2 loại 3).
 >
@@ -104,7 +104,7 @@ Bảng dữ liệu: không có trường cá nhân nào thu, lưu, suy ra, gửi
 
 ## Việc còn lại sau tài liệu này
 
-Gắn ba lô "Gánh hôm nay" khi #1276 xong (AC-CN09); chấm người giả ở cuối Tuần 4; duyệt chữ và duyệt phát hành trước khi bật.
+Chấm người giả ở cuối Tuần 4; duyệt chữ và duyệt phát hành trước khi bật.
 
 ## Chuyển hóa sang issue
 

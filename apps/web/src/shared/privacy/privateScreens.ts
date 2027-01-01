@@ -12,6 +12,8 @@ export type PrivateScreen = {
   files: readonly string[];
   /** Pieces shown inside `files`, which hold their words and carry the button for them. */
   parts?: readonly string[];
+  /** A hook the screen calls that registers the clearer for it, when the screen does not do so itself. */
+  clearerVia?: { hook: string; file: string };
   wired: boolean;
 };
 
@@ -64,6 +66,14 @@ export const PRIVATE_SCREENS: readonly PrivateScreen[] = [
     wired: true,
   },
   { id: "home", routes: ["/home"], files: ["features/home/HomePage.tsx"], wired: true },
+  // US-28 AC-CN09 / US-29 AC-B29. The route exists only while the backpack switch is on.
+  {
+    id: "backpack",
+    routes: ["/ganh-hom-nay"],
+    files: ["features/ganh-hom-nay/BackpackPage.tsx"],
+    clearerVia: { hook: "useBackpackLifetime", file: "features/ganh-hom-nay/useBackpackLifetime.ts" },
+    wired: true,
+  },
 ];
 
 /** Files with input fields that need no button, each with the reason. */
@@ -77,10 +87,12 @@ export const EXEMPT_FILES: Readonly<Record<string, string>> = {
 };
 
 /** What a wired screen's source still lacks. */
-export function missingQuickHideWiring(source: string): string[] {
+export function missingQuickHideWiring(source: string, via?: { hook: string; source: string }): string[] {
   const missing: string[] = [];
   if (!/<QuickHideButton\b/.test(source)) missing.push("QuickHideButton");
-  if (!/useQuickHideClearer\(/.test(source)) missing.push("useQuickHideClearer");
+  const registers = /useQuickHideClearer\(/;
+  const throughHook = via !== undefined && new RegExp(`\\b${via.hook}\\(`).test(source) && registers.test(via.source);
+  if (!registers.test(source) && !throughHook) missing.push("useQuickHideClearer");
   return missing;
 }
 
