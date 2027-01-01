@@ -17,6 +17,22 @@
   cursor: pointer;
 }
 
+/* Off the top of a scrolled page, or over a sheet: same corner, on its own solid ground. */
+.quick-hide__button--pinned {
+  position: fixed;
+  z-index: 30;
+  top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  border-color: var(--uv-line);
+  background: var(--uv-surface);
+  color: var(--uv-text);
+}
+
+/* Keeps a field reached by keyboard from stopping under the pinned button. */
+html:has(.quick-hide__button--pinned) {
+  scroll-padding-top: 4rem;
+}
+
 .quick-hide-page {
   display: grid;
   min-height: 100svh;

@@ -124,6 +124,8 @@ const CASES: Record<string, Case> = {
       await user.selectOptions(screen.getByLabelText("Phút (0–59)"), "15");
       await user.click(screen.getByRole("button", { name: "Tiếp tục" }));
       await user.type(screen.getByLabelText("Thành phố / tỉnh"), CANARY);
+      // The search starts 300 ms after the last key. Let it run first, so the text is also in the query cache to be forgotten.
+      await waitFor(() => expect(vi.mocked(api.searchBirthPlaces).mock.calls.at(-1)?.[0]).toBe(CANARY));
       return [CANARY];
     },
     empty: async () => {

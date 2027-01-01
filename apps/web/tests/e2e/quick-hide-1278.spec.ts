@@ -10,7 +10,8 @@ import { build, type Plugin } from "vite";
 // has no button, then makes its own throwaway build in test-results where only the flag module
 // reads `true`, serves it on a made-up origin through page.route, and measures the button: one per
 // screen, 44px, right-aligned, inside the first screen, not covered, one press to the neutral page,
-// nothing sent or stored. Synthetic data only.
+// nothing sent or stored. It does the same with the page scrolled and with a sheet open over it.
+// Synthetic data only.
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT_DIR = resolve(WEB_ROOT, "test-results/quick-hide");
 // https, as in production: on plain http the browser has no navigator.locks and private screens stop at an error.
@@ -105,11 +106,15 @@ const ANSWERS_FOR: Record<string, Record<string, unknown>> = {
 
 let unmocked: string[] = [];
 let answers = ANSWERS;
+/** Answers that are not a 200, for the one screen that only shows after a refusal. */
+let refusals: Record<string, number> = {};
 test.beforeEach(async ({ page }) => {
   unmocked = [];
   answers = ANSWERS;
+  refusals = {};
   await page.context().route("**/v1/**", async (route) => {
     const key = `${route.request().method()} ${new URL(route.request().url()).pathname}`;
+    if (key in refusals) return route.fulfill({ status: refusals[key], json: { code: "E2E_REFUSED" } });
     if (key in answers) return route.fulfill({ status: 200, json: answers[key] });
     unmocked.push(key);
     return route.fulfill({ status: 503, json: { code: "E2E_UNMOCKED", path: key } });
@@ -151,7 +156,7 @@ async function serveFlagOnBuild(page: Page, dist: string) {
 const kept = (page: Page) => page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, cookie: document.cookie }));
 
 async function measure(page: Page) {
-  return page.locator(".quick-hide__button").evaluate((button) => {
+  return page.getByRole("button", { name: "Che nhanh" }).evaluate((button) => {
     const box = button.getBoundingClientRect();
     const at = (x: number, y: number) => button.contains(document.elementFromPoint(x, y));
     const nav = document.querySelector(".app-nav")?.getBoundingClientRect();
@@ -163,6 +168,49 @@ async function measure(page: Page) {
     };
   });
 }
+
+/** What holds wherever the button is: one, 44px, whole, on the right, nothing on top of it. */
+async function expectWithinReach(page: Page, at: string) {
+  await expect(page.getByRole("button", { name: "Che nhanh" }), `exactly one: ${at}`).toHaveCount(1);
+  const box = await measure(page);
+  expect(box.width, `44px wide: ${at}`).toBeGreaterThanOrEqual(44);
+  expect(box.height, `44px high: ${at}`).toBeGreaterThanOrEqual(44);
+  expect(box.height, `not stretched by the page's layout: ${at}`).toBeLessThanOrEqual(64);
+  expect(box.top, `on the screen: ${at}`).toBeGreaterThanOrEqual(0);
+  expect(box.bottom, `on the screen, above the bottom bar: ${at}`).toBeLessThanOrEqual(Math.min(box.vh, box.navTop ?? box.vh));
+  expect(box.vw - box.right, `against the right edge of the content: ${at}`).toBeLessThanOrEqual(40);
+  expect(box.right, `not cut off: ${at}`).toBeLessThanOrEqual(box.vw);
+  expect(box.left, `right half: ${at}`).toBeGreaterThan(box.vw / 2);
+  expect(box.covered, `nothing on top of it: ${at}`).toBe(false);
+  expect(box.overflow, `no horizontal scroll: ${at}`).toBeLessThanOrEqual(0);
+  return box;
+}
+
+/** One press ends on the neutral page, with nothing sent and nothing stored. */
+async function expectOnePressHides(page: Page, at: string, press: () => Promise<void>) {
+  const before = await kept(page);
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+  await press();
+  await expect(page.getByRole("heading", { level: 1, name: "Đã che màn hình." })).toBeFocused();
+  await expect(page.getByRole("dialog"), `no sheet left behind: ${at}`).toHaveCount(0);
+  expect(requests.filter((item) => item.startsWith("/v1/")), `requests: ${at}`).toEqual([]);
+  expect(await kept(page), `storage: ${at}`).toBe(before);
+  page.removeAllListeners("request");
+}
+
+const radarInvite = {
+  id: "invite-test", recipient_label: "Bạn Thử", context: "coworker", voice: "straight_warm", mode: "consented_invite",
+  status: "completed", created_at: "2026-11-01T00:00:00Z", expires_at: "2100-01-01T00:00:00Z", share_url: null,
+};
+/** Every sheet that can open over the nine screens: what opens it, and the title it shows. */
+const SHEETS: { name: string; id: string; title: RegExp; open: (page: Page) => Promise<void>; answers?: Record<string, unknown>; refusals?: Record<string, number> }[] = [
+  { name: "mood", id: "home", title: /./, open: (page) => page.getByRole("button", { name: "Chọn cảm giác hôm nay" }).click() },
+  { name: "context", id: "home", title: /./, open: (page) => page.getByRole("button", { name: /^Góc đang đọc/ }).click() },
+  { name: "resonance-consent", id: "home", title: /Giữ phản hồi này/, open: (page) => page.getByRole("button", { name: "Trúng", exact: true }).click() },
+  { name: "radar-erase", id: "radar-invite", title: /Xoá lần Radar/, answers: { "GET /v1/radar/requests": [radarInvite] }, open: (page) => page.getByRole("button", { name: /^Xoá lần Radar với/ }).click() },
+  { name: "radar-withdraw", id: "radar-recipient", title: /Rút chart khỏi kết quả này/, refusals: { "GET /v1/public/radar/token-test": 410 }, open: (page) => page.getByRole("button", { name: "Rút chart khỏi kết quả" }).click() },
+];
 
 test("the real build has no Che nhanh button (AC-CN16)", async ({ page }) => {
   for (const path of [SCREENS.home, SCREENS.tarot]) {
@@ -193,18 +241,21 @@ test.describe("with the flag on in a throwaway build", () => {
     expect(hits.count, "the throwaway build read the flag module").toBeGreaterThan(0);
   });
 
+  async function prepare(page: Page, id: string, project: string) {
+    answers = { ...ANSWERS, ...ANSWERS_FOR[id] };
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, project), { recursive: true });
+    if (id !== "radar-invite") return;
+    await page.addInitScript(() => {
+      sessionStorage.setItem("la-lanh-session-epoch", "epoch-test");
+      sessionStorage.setItem("la-lanh-owner-session-epoch", "epoch-test");
+      sessionStorage.setItem("la-lanh-owner-session-until-v1", "2100-01-01T00:00:00Z");
+    });
+  }
+
   for (const [id, path] of Object.entries(SCREENS)) {
     test(`${id}: one button, 44px, on the right, in the first screen, not covered; one press hides (AC-CN01, CN03, CN04, CN06, CN15)`, async ({ page }, testInfo) => {
-      answers = { ...ANSWERS, ...ANSWERS_FOR[id] };
-      await serveFlagOnBuild(page, dist);
-      mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
-      if (id === "radar-invite") {
-        await page.addInitScript(() => {
-          sessionStorage.setItem("la-lanh-session-epoch", "epoch-test");
-          sessionStorage.setItem("la-lanh-owner-session-epoch", "epoch-test");
-          sessionStorage.setItem("la-lanh-owner-session-until-v1", "2100-01-01T00:00:00Z");
-        });
-      }
+      await prepare(page, id, testInfo.project.name);
       for (const { width, height } of SIZES) {
         await page.setViewportSize({ width, height });
         await page.goto(`${FLAG_ON_ORIGIN}${path}`);
@@ -216,28 +267,84 @@ test.describe("with the flag on in a throwaway build", () => {
         await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${id}-${width}.png`), animations: "disabled", scale: "css" });
 
         const at = `${id} at ${width}x${height}`;
-        const box = await measure(page);
-        expect(box.width, `44px wide: ${at}`).toBeGreaterThanOrEqual(44);
-        expect(box.height, `44px high: ${at}`).toBeGreaterThanOrEqual(44);
-        expect(box.height, `not stretched by the page's layout: ${at}`).toBeLessThanOrEqual(64);
-        expect(box.top, `in the first screen: ${at}`).toBeGreaterThanOrEqual(0);
-        expect(box.bottom, `in the first screen, above the bottom bar: ${at}`).toBeLessThanOrEqual(Math.min(box.vh, box.navTop ?? box.vh));
-        expect(box.vw - box.right, `against the right edge of the content: ${at}`).toBeLessThanOrEqual(40);
-        expect(box.right, `not cut off: ${at}`).toBeLessThanOrEqual(box.vw);
-        expect(box.left, `right half: ${at}`).toBeGreaterThan(box.vw / 2);
-        expect(box.covered, `nothing on top of it: ${at}`).toBe(false);
-        expect(box.overflow, `no horizontal scroll: ${at}`).toBeLessThanOrEqual(0);
-
-        const before = await kept(page);
-        const requests: string[] = [];
-        page.on("request", (request) => requests.push(new URL(request.url()).pathname));
-        await button.focus();
-        await page.keyboard.press("Enter");
-        await expect(page.getByRole("heading", { level: 1, name: "Đã che màn hình." })).toBeFocused();
-        expect(requests.filter((item) => item.startsWith("/v1/")), `requests: ${at}`).toEqual([]);
-        expect(await kept(page), `storage: ${at}`).toBe(before);
-        page.removeAllListeners("request");
+        await expectWithinReach(page, at);
+        await expectOnePressHides(page, at, async () => { await button.focus(); await page.keyboard.press("Enter"); });
         if (id === "home") await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `neutral-${width}.png`), animations: "disabled", scale: "css" });
+      }
+    });
+  }
+
+  for (const [id, path] of Object.entries(SCREENS)) {
+    test(`${id}: still one button within reach after scrolling down, and back in its row at the top (AC-CN01)`, async ({ page }, testInfo) => {
+      await prepare(page, id, testInfo.project.name);
+      for (const { width, height } of SIZES) {
+        await page.setViewportSize({ width, height });
+        await page.goto(`${FLAG_ON_ORIGIN}${path}`);
+        const button = page.getByRole("button", { name: "Che nhanh" });
+        await expect(button).toHaveCount(1);
+        await page.waitForLoadState("networkidle");
+        await expect(page.getByText(ERROR_STATES), `the real screen, not an error: ${id}`).toHaveCount(0);
+        const atTop = (await measure(page)).top;
+        const length = await page.evaluate(() => document.documentElement.scrollHeight);
+        for (const y of [200, length]) {
+          await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
+          const at = `${id} at ${width}x${height}, scrolled to ${await page.evaluate(() => Math.round(window.scrollY))}`;
+          await expect.poll(async () => (await measure(page)).top, { message: `on the screen: ${at}` }).toBeGreaterThanOrEqual(0);
+          await expectWithinReach(page, at);
+          expect(await page.evaluate(() => document.documentElement.scrollHeight), `the page keeps its length: ${at}`).toBe(length);
+        }
+        if (id === "home") expect(await page.evaluate(() => window.scrollY), "home really scrolled").toBeGreaterThan(200);
+        await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${id}-scrolled-${width}.png`), animations: "disabled", scale: "css" });
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await expect.poll(async () => Math.round((await measure(page)).top), { message: `back in its row: ${id}` }).toBe(Math.round(atTop));
+        await page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), length);
+        await expectOnePressHides(page, `${id} scrolled at ${width}x${height}`, () => button.click());
+      }
+    });
+  }
+
+  for (const sheet of SHEETS) {
+    test(`${sheet.name} sheet open: one button within reach by touch and by keyboard (AC-CN01, CN03, CN04, CN06)`, async ({ page }, testInfo) => {
+      await prepare(page, sheet.id, testInfo.project.name);
+      answers = { ...answers, ...sheet.answers };
+      refusals = sheet.refusals ?? {};
+      for (const { width, height } of SIZES) {
+        for (const way of ["touch", "keyboard"] as const) {
+          const at = `${sheet.name} sheet at ${width}x${height}, ${way}`;
+          await page.setViewportSize({ width, height });
+          await page.goto(`${FLAG_ON_ORIGIN}${SCREENS[sheet.id]}`);
+          await page.waitForLoadState("networkidle");
+          await sheet.open(page);
+          const dialog = page.getByRole("dialog", { name: sheet.title });
+          await expect(dialog).toBeVisible();
+          const close = dialog.getByRole("button", { name: "Đóng", exact: true });
+          await expect(close, `the sheet still opens on its close button: ${at}`).toBeFocused();
+          const button = page.getByRole("button", { name: "Che nhanh" });
+          const box = await expectWithinReach(page, at);
+          const other = await close.boundingBox();
+          expect(other && (box.bottom <= other.y || box.top >= other.y + other.height || box.right <= other.x || box.left >= other.x + other.width), `clear of the close button: ${at}`).toBe(true);
+          if (way === "touch") {
+            await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `sheet-${sheet.name}-${width}.png`), animations: "disabled", scale: "css" });
+            await expectOnePressHides(page, at, () => button.click());
+          } else {
+            await page.keyboard.press("Shift+Tab");
+            await expect(button, `one step back from the close button: ${at}`).toBeFocused();
+            await page.keyboard.press("Shift+Tab");
+            await expect(dialog.locator(":focus"), `the focus stays in the sheet: ${at}`).toHaveCount(1);
+            await page.keyboard.press("Tab");
+            await expect(button, `and comes round to the button: ${at}`).toBeFocused();
+            await page.keyboard.press("Tab");
+            await expect(close, `then the close button: ${at}`).toBeFocused();
+            // All the way round: no stop leaves the sheet or holds the focus.
+            let steps = 1;
+            for (; steps < 40 && !(await button.evaluate((node) => node === document.activeElement)); steps += 1) {
+              await page.keyboard.press("Tab");
+              await expect(dialog.locator(":focus"), `step ${steps} stays in the sheet: ${at}`).toHaveCount(1);
+            }
+            expect(steps, `the button comes round again: ${at}`).toBeLessThan(40);
+            await expectOnePressHides(page, at, () => page.keyboard.press("Enter"));
+          }
+        }
       }
     });
   }
