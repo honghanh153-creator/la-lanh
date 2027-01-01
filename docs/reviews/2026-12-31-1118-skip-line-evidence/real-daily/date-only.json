@@ -1,0 +1,78 @@
+{
+  "id": "83f7b170-6614-4de5-a097-56617b9c02c0",
+  "note_date": "2026-12-20",
+  "title": "Ý tưởng lạ cứ ghi lại, chưa cần bảo vệ ngay.",
+  "body": "Cho ý tưởng một bản nháp trước khi đem nó ra tranh luận với cả thế giới.",
+  "full_body": "Cho ý tưởng một bản nháp trước khi đem nó ra tranh luận với cả thế giới. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Mặt Trời Bảo Bình",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Khác",
+  "persona_version": "persona-v2",
+  "source_level": "date_only_sun",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": false,
+  "fallback_reason": null,
+  "created_at": "2026-12-20T05:00:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+    "scope_key": "8bef9065369f1e9e27905363ea59827571d618107dc362440c579758729c705b",
+    "active": {
+      "revision_id": "006e75fd-feb1-4f4b-b21b-1277ad772c88",
+      "source": "deterministic",
+      "mode": "vibe_fallback",
+      "purpose": "daily_note",
+      "tradition": "western",
+      "precision": "unknown",
+      "sections": {
+        "hook": "Khi bạn chuyển sang làm ca đêm.",
+        "thesis": "Bạn dễ muốn thử cách làm riêng dù cả nhóm đã có kế hoạch. Một lịch hẹn bị đổi thường kéo theo cả ngày của bạn, không chỉ một buổi gặp.",
+        "manifestation": "Khi bạn chuyển sang ca đêm, bạn chưa biết xếp lịch ngủ và giờ ăn ra sao.",
+        "transit": null,
+        "micro_action": "Ghi giờ ca mới vào lịch, rồi chọn một khoảng thời gian để ngủ trước hoặc sau ca.",
+        "companion": "Chốt giờ mới trước, rồi hẵng xếp lại cả ngày."
+      },
+      "evidence": {
+        "title": "Căn cứ trong lá số",
+        "claims": [
+          "Mặt Trời: Bảo Bình (chỉ từ ngày sinh)"
+        ],
+        "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+      },
+      "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+      "created_at": "2026-12-20T05:00:00Z",
+      "experiment": null,
+      "lighter_action": {
+        "action": "Kế hoạch đổi rồi thì nghỉ ba phút đã, chưa cần xếp lại ngay.",
+        "weight": "light",
+        "experiment": null
+      },
+      "slow_action": {
+        "action": "Đợi năm phút rồi mới báo đổi kế hoạch cho người khác.",
+        "weight": "slow",
+        "experiment": null
+      },
+      "clear_action": {
+        "action": "Ghi ra một dòng: kế hoạch mới bắt đầu từ việc gì.",
+        "weight": "clear",
+        "experiment": null
+      },
+      "alone_action": {
+        "action": "Ghi lịch mới vào sổ rồi xem việc nào của bạn phải đổi giờ.",
+        "replaces": [
+          "slow"
+        ],
+        "experiment": null
+      },
+      "common_line": null
+    },
+    "available_update": null,
+    "aura_transition": {
+      "profile_readiness": "vibe",
+      "transition_id": null,
+      "acknowledged": false,
+      "unlock_layers": []
+    }
+  }
+}
