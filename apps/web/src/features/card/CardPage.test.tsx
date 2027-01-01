@@ -104,7 +104,7 @@ describe("CardPage", () => {
     expect(getContextualReading).toHaveBeenCalledWith("work", expect.any(AbortSignal));
     await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
     await screen.findByLabelText("Link chia sẻ");
-    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work");
     expect(client.getQueryCache().getAll().some((query) => JSON.stringify(query.queryKey).includes("work"))).toBe(false);
   });
 
@@ -128,7 +128,7 @@ describe("CardPage", () => {
     await screen.findByRole("heading", { name: "Góc việc, bản thường" });
     await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
     await screen.findByLabelText("Link chia sẻ");
-    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work");
   });
 
   it("keeps the held angle while yesterday's note from the cache is still being checked", async () => {
@@ -153,7 +153,7 @@ describe("CardPage", () => {
     await screen.findByRole("heading", { name: "Góc việc, bản thường" });
     await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
     await screen.findByLabelText("Link chia sẻ");
-    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work");
   });
   it("keeps the held angle when the check of yesterday's cached note fails, says so, and shares nothing until the retry works", async () => {
     const user = userEvent.setup();
@@ -178,6 +178,6 @@ describe("CardPage", () => {
     await screen.findByRole("heading", { name: "Góc việc, bản thường" });
     await user.click(screen.getByRole("button", { name: "Tạo link riêng" }));
     await screen.findByLabelText("Link chia sẻ");
-    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work", "work");
+    expect(createShareArtifact).toHaveBeenCalledWith(note.id, "story_9_16", "rev-plain-work");
   });
 });

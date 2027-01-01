@@ -54,7 +54,12 @@ export function composeReply(selection: Selection): ComposedReply {
 
   const names = items.map((code) => say(itemIds(code).short)).join(", ");
   const lines = [`${say("web.backpack.reply.lead")} ${names}.`];
-  if (items.length > 1) lines.push(say("web.backpack.reply.many"));
+  // One line that answers one picked item, so two different picks do not read the same. It follows the item
+  // whose small thing is shown ("Đổi việc khác" moves both); it says nothing about causes (AC-B10).
+  const variant = Number.isInteger(selection.variant) && (selection.variant ?? 0) >= 0 ? (selection.variant ?? 0) : 0;
+  const primary = items[variant % items.length];
+  const ack = itemIds(primary).ack;
+  if (ack) lines.push(say(ack));
   if (items[0] === "unnamed") lines.push(say("web.backpack.reply.unnamed"));
   lines.push(say(`web.backpack.weight.${selection.weight}.ack` as CopyId));
 
@@ -92,8 +97,6 @@ export function composeReply(selection: Selection): ComposedReply {
   }
 
   // first_step: one or two small things from the picked item, never more than the reader can hold.
-  const variant = Number.isInteger(selection.variant) && (selection.variant ?? 0) >= 0 ? (selection.variant ?? 0) : 0;
-  const primary = items[variant % items.length];
   const sensitive = items.some(isSensitive);
   // AC-B16: any sensitive item anywhere in the pick keeps the whole reply to the light version.
   const lightOnly = selection.weight === "too_heavy" || !hasStep(primary) || sensitive;

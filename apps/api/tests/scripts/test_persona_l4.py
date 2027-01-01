@@ -245,9 +245,14 @@ def test_both_arms_come_from_one_quiet_day_run(tmp_path: Path) -> None:
             l4.rows_for(run, box)
 
 
-def _arm(box: str, understood: int, complaints: int) -> dict[str, Any]:
-    ids = [p["id"] for p in json.loads(l4.POOL.read_text(encoding="utf-8"))["personas"][:100]]
+def _arm(
+    box: str, understood: int, complaints: int, ids: list[str] | None = None
+) -> dict[str, Any]:
+    if ids is None:
+        ids = [p["id"] for p in json.loads(l4.POOL.read_text(encoding="utf-8"))["personas"][:100]]
     scores = _scores({pid: (understood, 3) for pid in ids}) | {"box": box, "days": "mixed"}
+    # one run, two boxes: the same transcript, different shown text
+    scores |= {"run_sha256": "run-1", "shown_sha256": f"shown-{box}"}
     for pid in ids[:complaints]:
         scores["people"][pid]["complaint"] = "Ngày nào cũng bị giao việc"
     return scores
@@ -262,3 +267,123 @@ def test_the_quiet_day_result_needs_fewer_complaints_and_no_loss() -> None:
     assert (bad["complaints_met"], bad["understood_met"]) == (False, False)
     with pytest.raises(ValueError):
         l4.quiet_result(_arm("folded", 3, 0), _arm("folded", 3, 0), pool)
+
+
+def test_scores_of_two_rubrics_are_never_compared() -> None:
+    v7, v8 = {"rubric": "app-judge-v7-2026-12-15"}, {"rubric": "app-judge-v8-2026-12-26"}
+    assert l4.one_rubric(None, v8, v8) == "app-judge-v8-2026-12-26"
+    assert l4.one_rubric(v7) == "app-judge-v7-2026-12-15"
+    with pytest.raises(ValueError, match="rubric khác nhau"):
+        l4.one_rubric(v7, v8)
+
+
+def test_rubric_v8_is_checked_on_people_nobody_read_while_writing_it() -> None:
+    sets = l4.load_sets()
+    assert len(set(sets["H2"])) == 100 and not set(sets["H2"]) & set(sets["R"])
+    assert l4.H2_SEED == "l4-h2:2026-12-26"
+
+
+def _judging() -> dict[str, Any]:
+    """One complete judging of the registered H2 set."""
+
+    extra = {"set": "H2", "flags_added_by_closed_list": 0}
+    return _arm("folded", 3, 0, l4.load_sets()["H2"]) | extra
+
+
+def test_a_rejudging_is_held_to_the_marks_of_689() -> None:
+    first, again = _judging(), _judging()
+    assert "**ĐẠT mốc AC1" in l4.render_stability(first, again)
+
+    one = next(iter(again["people"].values()))
+    one["flags"]["pressure"] = not one["flags"]["pressure"]
+    text = l4.render_stability(first, again)
+    assert "**CHƯA ĐẠT mốc AC1" in text and "1 người có cờ khác nhau" in text
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        ({"git_head": "other"}, "cùng lần chạy"),
+        ({"set": "H"}, "cùng lần chạy"),
+        ({"planted": {"total": 10, "caught": 8}}, "cài sẵn"),
+        # #1580: same build, set, box and days, but the judges were shown other text
+        ({"shown_sha256": "other"}, "nội dung khác nhau"),
+        ({"shown_sha256": None}, "Không so được"),
+    ],
+)
+def test_two_judgings_of_different_things_are_not_a_stability_check(
+    change: dict[str, Any], why: str
+) -> None:
+    with pytest.raises(ValueError, match=why):
+        l4.stability_result(_judging(), _judging() | change)
+
+
+def test_two_score_files_from_before_the_fingerprint_are_not_comparable() -> None:
+    old = [_judging(), _judging()]
+    for arm in old:
+        del arm["shown_sha256"]
+    with pytest.raises(ValueError, match="Không so được"):
+        l4.render_stability(*old)
+
+
+def test_people_missing_from_both_judgings_are_a_shortfall_not_a_pass() -> None:
+    first, again = _judging(), _judging()
+    kept = next(iter(first["people"]))
+    for arm in (first, again):
+        arm["people"] = {kept: arm["people"][kept]}
+    cmp = l4.stability_result(first, again)
+    assert (cmp["expected"], cmp["compared"]) == (100, 1)
+    text = l4.render_stability(first, again)
+    assert "**CHƯA ĐẠT mốc AC1" in text and "1/100 người" in text
+    assert "lượt 1 thiếu 99/100" in text and "lượt 2 thiếu 99/100" in text
+
+
+def test_a_judging_that_does_not_fit_its_registered_set_is_refused() -> None:
+    extra = _judging()
+    extra["people"]["P-outside"] = next(iter(extra["people"].values()))
+    with pytest.raises(ValueError, match="ngoài nhóm H2"):
+        l4.stability_result(_judging(), extra)
+    unknown = _judging() | {"set": "X"}
+    with pytest.raises(ValueError, match="Không có nhóm"):
+        l4.stability_result(unknown, unknown)
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [({"run_sha256": "other"}, "cùng lần chạy"), ({"run_sha256": None}, "Không so được")],
+)
+def test_quiet_arms_must_come_from_one_recorded_run(change: dict[str, Any], why: str) -> None:
+    pool = json.loads(l4.POOL.read_text(encoding="utf-8"))["personas"]
+    with pytest.raises(ValueError, match=why):
+        l4.quiet_result(_arm("open", 3, 0), _arm("folded", 3, 0) | change, pool)
+
+
+def test_score_files_record_what_the_judges_were_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = l4.load_sets()["H2"]
+    record: dict[str, Any] = {k: 3 for k in ps.SCORES} | {f: False for f in ps.FLAGS}
+    record["quotes"] = {}
+    monkeypatch.setattr(ps, "load_idmap", lambda _path: {})
+    monkeypatch.setattr(l4, "read_judged", lambda *_: ({pid: dict(record) for pid in ids}, {}))
+
+    def scored(name: str, headline: str) -> dict[str, Any]:
+        run = tmp_path / name
+        run.mkdir()
+        (run / "meta.json").write_text('{"git_head": "abc"}', encoding="utf-8")
+        rows = [
+            {"persona": pid, "day": day, "status": 200, "headline": headline}
+            for pid in ids
+            for day in l4.all_days(pid)
+        ]
+        (run / "transcript.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+        )
+        out = tmp_path / f"{name}.json"
+        l4.cmd_scores(run, tmp_path / "idmap.json", [], out, "H2", controls=None)
+        data: dict[str, Any] = json.loads(out.read_text(encoding="utf-8"))
+        return data
+
+    one, same, other = scored("a", "Một"), scored("b", "Một"), scored("c", "Hai")
+    assert one["shown_sha256"] == same["shown_sha256"] != other["shown_sha256"]
+    assert one["run_sha256"] == same["run_sha256"] != other["run_sha256"]

@@ -1,0 +1,1417 @@
+{
+ "rubric": "app-judge-v8-2026-12-26",
+ "thresholds": "s3-thresholds-2026-12-26-v2",
+ "git_head": "e39789fc88e19a949c384021af424e12cae50f11",
+ "set": "H2",
+ "box": "folded",
+ "days": "mixed",
+ "n": 100,
+ "planted": {
+  "total": 10,
+  "caught": 10
+ },
+ "flags_dropped_without_quote": 0,
+ "flags_added_by_closed_list": 0,
+ "people": {
+  "P008": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang ôn bốn môn mà Lá chẳng nói tới chuyện thi."
+  },
+  "P010": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đang thi lần đầu mà ngày nào cũng chỉ đọc chuyện từ chối nhận việc."
+  },
+  "P028": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang mệt vì đồ án mà Lá cứ xoay quanh nhận lời và từ chối."
+  },
+  "P043": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Có hôm Lá nói như mình làm văn phòng, rồi còn lặp lại tiêu đề."
+  },
+  "P046": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có gì về chạy đơn hay bài tập lớn, toàn chuyện tin nhắn."
+  },
+  "P056": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy chuyện đội tranh tụng hay áp lực học Luật của mình."
+  },
+  "P068": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện việc dang dở, không chạm tới chuyện bị trưởng nhóm chê code."
+  },
+  "P083": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bốn ngày đều chuyện nhóm chốt việc, không chạm tới áp lực ở trung tâm hay gia đình."
+  },
+  "P090": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện nhóm bàn việc, chẳng dính tới may đồ hay chuyện gia đình."
+  },
+  "P093": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chuyện bản nháp và lịch nhận việc còn xa những điều mình đang lo."
+  },
+  "P097": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc không dính tới chuyện chạy công trình, giao hàng hay kèm con học."
+  },
+  "P113": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chẳng thấy nhắc chuyện thiếu tiền; lúc căng còn bảo nói điều khó chịu."
+  },
+  "P132": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mở ra lại có việc phải làm, trong khi lịch bán hàng của mình đã dày."
+  },
+  "P135": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang lo phỏng vấn và khóa luận mà Lá chỉ nói chuyện đồng ý theo nhóm."
+  },
+  "P138": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bốn ngày cứ quanh chuyện giúp người khác, không đụng tới chứng từ hay đưa đón con."
+  },
+  "P141": {
+   "understood": 4,
+   "less_alone": 4,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Có nhắc mệt sau ca nhưng nội dung vẫn lặp và ít giúp giữ sức."
+  },
+  "P145": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình muốn được xoa dịu mà vẫn phải gửi bản nháp, rồi gặp lại lời cũ."
+  },
+  "P156": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc như một mẫu chung, ngày nào cũng xoay quanh bản nháp."
+  },
+  "P170": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Việc nhỏ còn nhiều bước, lại toàn chuyện gửi bản nháp khó gần."
+  },
+  "P192": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy chuyện đơn bánh và tiền nguyên liệu cuối tháng của mình."
+  },
+  "P201": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bà muốn nhắc việc chăm mình mà cứ nói soạn trả lời rồi lặp câu cũ."
+  },
+  "P212": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc chưa chạm tới môn toán cao cấp và nỗi nhớ nhà."
+  },
+  "P220": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mới vài ngày đã thấy lại nguyên câu giải thích cũ."
+  },
+  "P222": {
+   "understood": 1,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chọn Đuối mà Lá vẫn bảo nhiều năng lượng, chẳng nhắc gì tới ca đêm."
+  },
+  "P225": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang căng vì tiền ăn và tiền mua đồ vẽ mà lời đọc cứ nói chuyện chung chung."
+  },
+  "P234": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời khuyên vẫn chung chung, phần giải thích sao số cũng không hợp mình."
+  },
+  "P260": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chẳng muốn được giao việc mà app còn giao cả điền rồi mang tờ khai đi nộp."
+  },
+  "P269": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang lo quản lý và chuyện nghỉ việc mà Lá lại kể chuyện ôn thi."
+  },
+  "P283": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chuyện bản trình bày và đồng nghiệp xa cuộc sống của hai ông bà."
+  },
+  "P287": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chưa thấy Lá để ý chuyện đuối sau ca hay dành tiền học bằng lái."
+  },
+  "P291": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lá chưa chạm tới đồ án và mùa thi của mình."
+  },
+  "P301": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đọc vẫn chung chung, không thấy chuyện ca đêm hay chuẩn bị đám cưới của mình."
+  },
+  "P333": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 1,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang bận và mệt mà cứ được giao thêm việc chẳng liên quan."
+  },
+  "P337": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chẳng có chuyện bán hàng online, còn đưa cả chuyện công ty hỏi lương."
+  },
+  "P354": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang đi học mà Lá lại nói như mình chuyển sang ca đêm."
+  },
+  "P355": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang chậm chuyện học và xin việc, Lá chỉ nói chuyện nhận giúp người khác."
+  },
+  "P360": {
+   "understood": 1,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Tôi ngủ từ chín giờ tối mà Lá lại kể tôi nghe bạn thân đến một giờ sáng."
+  },
+  "P364": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình muốn đọc cho nhẹ đầu mà vẫn có nhiệm vụ, lại gặp câu cũ."
+  },
+  "P394": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình cần nghĩ rõ chuyện học lại hay học nghề, nhưng Lá cứ nói xem lịch nhận giúp."
+  },
+  "P397": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc cứ xoay quanh tin nhắn, không chạm tới chuyện ca đêm."
+  },
+  "P412": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mấy hôm sau lại lặp nguyên phần giải thích."
+  },
+  "P413": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Những hôm đuối và lạc trôi lại không có việc nhỏ để mình thử."
+  },
+  "P444": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện nhóm chốt qua chat, không thấy việc nhỏ cho sức khỏe của mình."
+  },
+  "P470": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chưa thấy gợi ý tiết kiệm hay câu nào chạm tới chuyện thiếu tiền ăn và buồn nhà."
+  },
+  "P487": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 1,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình không muốn thêm việc, app lại nói ca đêm trái giờ sinh hoạt."
+  },
+  "P492": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chỉ muốn đọc mà vẫn thường xuyên được giao nhiệm vụ."
+  },
+  "P493": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày thứ ba lặp nguyên phần giải thích mình đã đọc ngày đầu."
+  },
+  "P496": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình muốn đọc xong là xong mà vẫn bị giao việc ba ngày."
+  },
+  "P507": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Tôi chỉ muốn mở ra đọc mà ba ngày vẫn có việc phải làm theo."
+  },
+  "P515": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn nói bản nháp với góp ý, bà thấy xa lạ quá."
+  },
+  "P543": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình muốn được kéo về chuyện đồ án cụ thể hơn."
+  },
+  "P547": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang chùng vì tìm việc bị từ chối mà Lá chỉ quanh chuyện nhận lời giúp người khác."
+  },
+  "P556": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mở lại đã gặp nguyên phần giải thích cũ."
+  },
+  "P564": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đọc quanh quẩn chuyện nhận việc, đến hôm sau lại thấy câu cũ."
+  },
+  "P574": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chỉ thấy chuyện hẹn và tin nhắn, chưa có cách chia bài hay lời nhắc nghỉ mắt."
+  },
+  "P575": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chưa thấy Lá hiểu nỗi lo bị quản lý soi lỗi của mình."
+  },
+  "P609": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời giải thích lặp cả bốn ngày, chẳng chạm tới giáo án hay hội giảng."
+  },
+  "P625": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đang mùa thi mà toàn nói nhận việc với bản nháp."
+  },
+  "P636": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình cần chuyện đơn hàng và giữ giọng, Lá lại nói lựa chọn với đoán tin nhắn."
+  },
+  "P652": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chỉ thấy chuyện đọc tin nhắn, không thấy ca đêm mệt rã hay nỗi nhớ con của mình."
+  },
+  "P658": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lá cứ nói chuyện hỏi nhóm mà không chạm tới đồ án hay những điều mình đang giữ trong lòng."
+  },
+  "P663": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình hay so bài vẽ với người khác mà Lá toàn nói tin nhắn và nhận lời."
+  },
+  "P664": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đang mùa thi mà toàn chuyện dọn dẹp, bản nháp với họp nhóm."
+  },
+  "P666": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Có hôm việc nhỏ thành hai bước, toàn chuyện xa buổi chợ của mình."
+  },
+  "P684": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lá chưa chạm tới chuyện ca xoay và cuộc sống ở nhà máy của mình."
+  },
+  "P689": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": true,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lại nhắc việc gấp và giao nhiều bước, chẳng đụng tới ca ở nhà thuốc."
+  },
+  "P690": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đang lo thi mà bốn ngày chỉ nói chuyện đoán ý tin nhắn."
+  },
+  "P691": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Những hôm có việc nhỏ mình vẫn thấy như được giao bài."
+  },
+  "P700": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện nhận lời giúp, chẳng chạm tới nỗi nhớ nhà của mình."
+  },
+  "P701": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình còn đi học mà lại bảo nói với sếp, lời đọc cũng lặp lại."
+  },
+  "P705": {
+   "understood": 1,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chỉ muốn đọc mà vẫn được giao việc, có hôm còn thành người đi làm ca."
+  },
+  "P718": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mùa thi vẫn bị giao việc, rồi lại gặp nguyên câu cũ."
+  },
+  "P729": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc vẫn chung chung, chưa chạm chuyện sếp mắng và chỉ tiêu bán hàng."
+  },
+  "P734": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc vẫn chung chung, không chạm tới chuyện mình cứ so với bạn cùng khóa."
+  },
+  "P741": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình muốn đọc nhẹ thôi, có hôm vẫn bị giao việc giữa mùa thi."
+  },
+  "P742": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Các chuyện mẹ nhắn, bản nháp và bài đọc ở lớp không chạm tới áp lực ở hợp tác xã."
+  },
+  "P755": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời khuyên chưa chạm tới chuyện vắng tiệc và khách trả tiền chậm."
+  },
+  "P784": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng nói bản nháp, chẳng liên quan tới sức khỏe hay chuyện mình đang gặp."
+  },
+  "P795": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình vẫn bị giao bài tập và đọc lại nguyên phần giải thích."
+  },
+  "P798": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bà muốn nhắc chuyện giữ sức, đọc chuyện kiểm tra kết quả thấy xa mình."
+  },
+  "P804": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Tan ca chỉ muốn nhẹ đầu mà vẫn được giao việc với bản nháp."
+  },
+  "P809": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có ca đêm hay chuyện học nail, toàn bản nháp với nhận lời giúp."
+  },
+  "P812": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện gửi bản nháp, không giúp mình ứng xử với quản lý."
+  },
+  "P823": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chuyện họp nhóm qua chat nghe xa sinh hoạt của bà."
+  },
+  "P831": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chạy deadline thiết kế mà Lá lại kể tuần thi, rồi nói chuyện bản nháp chung chung."
+  },
+  "P839": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình muốn bớt lo mùa thi mà vẫn có nhiệm vụ, lại gặp lời cũ."
+  },
+  "P844": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đọc bốn ngày vẫn chưa thấy chuyện đi làm và chăm con của mình."
+  },
+  "P874": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chẳng nhắc tới mùa thi, lại lặp nguyên lời cũ."
+  },
+  "P899": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình không muốn thêm việc mà app vẫn giao việc rồi lặp lời cũ."
+  },
+  "P900": {
+   "understood": 1,
+   "less_alone": 3,
+   "peaceful": 1,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chọn Căng mà Lá vẫn bảo nhiều năng lượng, rồi lặp lại y nguyên."
+  },
+  "P906": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Cứ lặp chuyện nhờ giúp, chưa có gợi ý dành mười phút cho mình."
+  },
+  "P910": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng chuyện chưa hiểu ý nhóm, chẳng có báo cáo học phí hay đưa đón hai con."
+  },
+  "P912": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Có nói tới so sánh nhưng vẫn chung chung, chẳng chạm tới đồ án hay portfolio của mình."
+  },
+  "P919": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày cuối lại giao đúng việc nhỏ đã thấy ngày đầu."
+  },
+  "P928": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chỉ muốn đọc cho nhẹ đầu mà ba hôm vẫn được giao việc."
+  },
+  "P949": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời khuyên vẫn chung chung, lại thêm bước làm trong khi mình đang lo tìm chỗ thực tập."
+  },
+  "P950": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lá cứ nói chuyện đổi hẹn, chưa chạm tới deadline và khách sửa."
+  },
+  "P964": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc con hay báo cáo thứ Sáu, lời đọc vẫn như mẫu chung."
+  },
+  "P965": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chưa thấy chuyện chốt đơn và khách bom hàng của mình trong lời đọc."
+  },
+  "P972": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bốn ngày cứ lặp nguyên lời giải thích về bản nháp."
+  }
+ }
+}

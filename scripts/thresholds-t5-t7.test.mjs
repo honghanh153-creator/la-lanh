@@ -11,6 +11,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const PLAN = 'docs/plans/2026-11-15-ke-hoach-7-tuan-moc-do.md';
 const DOC = 'qa/personas/thresholds-t5-t7-2026-12-26.md';
 const SETS = 'qa/personas/stability/l4-sets-2026-12-20.json';
+const SHARE = 'qa/personas/share/result-ban-cu-605e44d-2026-12-28.json';
 
 function planRules(plan) {
   const lines = plan.split('\n');
@@ -72,5 +73,33 @@ test('T5-01: the old-version table names every score the plan asks for and does 
   for (const q of ['Thấy được hiểu', 'Thấy bình yên', 'Bớt thấy một mình', 'Muốn quay lại', 'Gửi hoặc rủ']) {
     assert.ok(doc.includes(`| ${q} |`), q);
   }
-  assert.match(doc, /\| Gửi hoặc rủ \| \*\*chưa đo\*\*/);
+});
+
+// Dòng nền "gửi hoặc rủ" trong file ngưỡng phải đúng số của lượt đo đã ghi (lượt 1 là số nền).
+export function shareRowProblems(doc, result) {
+  const { baseline, repeat, run } = result;
+  const bad = [];
+  if (!doc.includes(`| Gửi hoặc rủ | **${baseline.send_or_invite}/${baseline.n}** (v2) |`)) bad.push('dòng nền');
+  if (!doc.includes(`lượt đối chiếu ${repeat.send_or_invite}/${repeat.n}`)) bad.push('lượt đối chiếu');
+  if (!doc.includes(`nêu cụ thể ${baseline.specific}/${baseline.n}`)) bad.push('nêu cụ thể');
+  if (!doc.includes(run.transcript_sha256)) bad.push('dấu vân bản chạy');
+  if (!run.build.startsWith('605e44d66a65')) bad.push('không phải bản cũ');
+  for (const pass of [baseline, repeat]) {
+    if (pass.n !== 100) bad.push('mẫu số khác 100');
+    if (pass.controls_right * 10 < pass.controls * 9) bad.push('đối chứng hỏng');
+  }
+  return bad;
+}
+
+test('T5-01: the old-version send-or-invite line is the measured baseline pass', () => {
+  assert.deepEqual(shareRowProblems(read(DOC), JSON.parse(read(SHARE))), []);
+});
+
+test('T5-01: a different send-or-invite number or a failed control round is caught', () => {
+  const doc = read(DOC);
+  const result = JSON.parse(read(SHARE));
+  const higher = { ...result, baseline: { ...result.baseline, send_or_invite: result.baseline.send_or_invite + 1 } };
+  assert.ok(shareRowProblems(doc, higher).includes('dòng nền'));
+  const broken = { ...result, baseline: { ...result.baseline, controls_right: 8 } };
+  assert.ok(shareRowProblems(doc, broken).includes('đối chứng hỏng'));
 });

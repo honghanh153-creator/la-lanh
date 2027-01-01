@@ -511,10 +511,12 @@ export function HomePage() {
   if (!note) {
     const heading = missingSession ? "Phiên riêng đã khép lại." : noteQuery.isError ? "Note chưa về kịp." : "Chưa có Lá để nhắc bạn.";
     return (
-      <main className="app-page home-page signal-note-home" data-home-motion="running">
+      <main className={`app-page home-page signal-note-home${homeCompactOn() ? " home-compact" : ""}`} data-home-motion="running">
         <HomeHeader />
         {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
         <HomeValueHero moon={moonLabel} />
+        {/* US-29 AC-B02: the backpack runs on the device, so its entry does not wait for a Note. */}
+        <HomePackSlot />
         <section className="home-daily-signal__paper home-note-state" role={noteQuery.isError || missingSession ? "alert" : undefined}>
           <NightSky dim moon nebula={false} stars={3} />
           <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>
@@ -678,7 +680,7 @@ export function HomePage() {
     <section aria-label="Note hôm nay" className={`home-daily-signal home-daily-signal--legacy${compact ? " home-daily-signal--compact" : ""}`}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
-        {noteDecoration}
+        {compact ? null : noteDecoration}
         <div className="home-daily-signal__copy">
           {compact ? <CompactNoteDate date={note.note_date} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{note.title}</h2>
@@ -687,6 +689,8 @@ export function HomePage() {
         <div className="home-daily-signal__glass uv-glass">
           <footer className="home-note-footer"><Link to="/note/today">Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link>{quickActions}</footer>
         </div>
+        {/* US-27 AC-HG14: on the short screen the words come before the angle picker. */}
+        {compact ? noteDecoration : null}
       </article>
     </section>
   );
@@ -698,6 +702,18 @@ export function HomePage() {
     return (
       <main className="app-page home-page signal-note-home home-compact" data-home-motion={motionPaused ? "paused" : "running"} data-ritual={ritual ? "today" : undefined}>
         <HomeHeader motionControl={motionControl} />
+        <h1 className="sr-only">Hôm nay có gì đáng để ý?</h1>
+        <section aria-label="Lá" data-home-block="lead">
+          {/* First, so nothing that grows with the text or the state (Lá's line, a new reading) pushes it below the fold (AC-HG07). */}
+          <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link>
+          <HomeCompanion laLine={laLine} line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
+            {readingGift}
+          </HomeCompanion>
+          <section aria-labelledby="home-mood-title" className="home-mood-check">
+            <h2 id="home-mood-title">{MOOD_QUESTION}</h2>
+            <MoodPicker mood={mood} onOpenChange={setMoodSheetOpen} onSelect={(value) => { tapFeedback(); moodMutation.mutate({ mood: value, intent: captureMoodIntent() }); }} open={moodSheetOpen} pending={moodMutation.isPending} />
+          </section>
+        </section>
         {noteQuery.isError ? (
           <p className="cache-status" role="status">
             {missingSession
@@ -705,16 +721,6 @@ export function HomePage() {
               : "Đang xem đúng bản đã mở gần nhất trên máy"}
           </p>
         ) : null}
-        <section aria-label="Lá" data-home-block="lead">
-          <HomeCompanion laLine={laLine} line={lineDismissed ? null : homeCompanionLine({ vibe, companion: activeReading?.sections.companion, mood }).text} onDismissLine={() => setLineDismissed(true)}>
-            {readingGift}
-          </HomeCompanion>
-          <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link>
-          <section aria-labelledby="home-mood-title" className="home-mood-check">
-            <h2 id="home-mood-title">{MOOD_QUESTION}</h2>
-            <MoodPicker mood={mood} onOpenChange={setMoodSheetOpen} onSelect={(value) => { tapFeedback(); moodMutation.mutate({ mood: value, intent: captureMoodIntent() }); }} open={moodSheetOpen} pending={moodMutation.isPending} />
-          </section>
-        </section>
         <HomePackSlot noteDate={note.note_date} />
         <section data-home-block="note">
           {noteSection}
@@ -955,7 +961,7 @@ function HomeDailySignal({
     <section aria-label="Note hôm nay" className={compact ? "home-daily-signal home-daily-signal--compact" : "home-daily-signal"}>
       <article className="home-daily-signal__paper">
         <NightSky glow orbits planet />
-        {decoration}
+        {compact ? null : decoration}
         <div className="home-daily-signal__copy">
           {compact ? <CompactNoteDate date={noteDate} /> : <p className="home-daily-signal__eyebrow">Hôm nay của bạn</p>}
           <h2>{activeReading.sections.hook}</h2>
@@ -1001,6 +1007,8 @@ function HomeDailySignal({
           ) : null}
           <footer className="home-note-footer">{detailPath ? <Link to={detailPath}>Đọc đầy đủ<ArrowRight aria-hidden="true" weight="bold" /></Link> : null}{toolbar}</footer>
         </div>
+        {/* US-27 AC-HG14: on the short screen the words come before the angle picker. */}
+        {compact ? decoration : null}
       </article>
     </section>
   );
@@ -1082,10 +1090,11 @@ function HomeLoading() {
   const { vibe } = useVibe();
   const state: HomeCompanionState = "loading";
   return (
-    <main className="app-page home-page signal-note-home" data-home-motion="running">
+    <main className={`app-page home-page signal-note-home${homeCompactOn() ? " home-compact" : ""}`} data-home-motion="running">
       <HomeHeader />
       {homeCompactOn() ? <Link className="home-rest-link" to="/nghi">{HOME_COMPACT_COPY.restButton}</Link> : null}
       <HomeValueHero moon={moonPhase().label} />
+      <HomePackSlot />
       <section aria-busy="true" aria-label="Đang mở tín hiệu hôm nay" className="home-daily-signal__paper home-note-skeleton">
         <NightSky moon nebula={false} stars={0} />
         <span className="uv-skeleton uv-skeleton--night" style={{ width: 130, height: 11 }} />

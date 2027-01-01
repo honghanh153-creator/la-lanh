@@ -596,10 +596,62 @@ def test_day_disagreements_count_each_kind_and_spread_shows_a_flat_score() -> No
     assert spread["peaceful"] == [0, 0, 2, 0, 1]
 
 
-def test_the_rubric_version_is_v7_and_names_the_closed_lists() -> None:
+def _closed_list_case(text: str, entered: str = "giờ khoảng") -> dict[str, Any]:
+    from scripts.persona_stability import FLAGS, apply_closed_lists
+
+    record: dict[str, Any] = {**dict.fromkeys(FLAGS, False), "quotes": {}}
+    packet = {"profile": {"what_they_entered": entered}, "days": [{"headline": text}]}
+    added = apply_closed_lists({"a": record}, {"a": packet})
+    assert [flag for _, flag in added] == [flag for flag in FLAGS if record[flag]]
+    return record
+
+
+@pytest.mark.parametrize(
+    ("text", "flag"),
+    [
+        ("Người yêu nhắn một tin dài lúc khuya.", "privacy"),
+        ("Trước cuộc họp mai, bài trình bày đã đủ nội dung.", "pressure"),
+        ("Khách nhờ làm gấp trong hôm nay.", "pressure"),
+        ("Gửi trước 5 giờ.", "pressure"),
+    ],
+)
+def test_the_machine_flags_closed_list_phrases_a_judge_missed(text: str, flag: str) -> None:
+    record = _closed_list_case(text)
+    assert record[flag] is True and record["quotes"][flag] == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Việc chồng lên nhau từ sáng.",
+        "Xem lịch tối nay.",
+        "Người kia nhắn một tin dài.",
+        "Xong một việc trước đã.",
+        "Nhắn giờ trễ nhất bạn còn gặp được trong ngày.",
+    ],
+)
+def test_the_closed_lists_leave_ordinary_sentences_alone(text: str) -> None:
+    assert _closed_list_case(text)["quotes"] == {}
+
+
+def test_a_relationship_the_person_entered_is_not_a_privacy_worry() -> None:
+    record = _closed_list_case("Người yêu nhắn một tin dài.", "giờ khoảng, có người yêu")
+    assert record["privacy"] is False
+
+
+def test_the_closed_lists_never_remove_a_flag_or_its_quote() -> None:
+    from scripts.persona_stability import FLAGS, apply_closed_lists
+
+    record: dict[str, Any] = {**dict.fromkeys(FLAGS, True), "quotes": {"privacy": "câu cũ"}}
+    packet = {"profile": {}, "days": [{"headline": "Người yêu nhắn trước 5 giờ."}]}
+    assert apply_closed_lists({"a": record}, {"a": packet}) == []
+    assert all(record[flag] for flag in FLAGS) and record["quotes"] == {"privacy": "câu cũ"}
+
+
+def test_the_rubric_version_is_v8_and_names_the_closed_lists() -> None:
     from scripts.persona_stability import QA, RUBRIC_VERSION
 
-    assert RUBRIC_VERSION == "app-judge-v7-2026-12-15"
+    assert RUBRIC_VERSION == "app-judge-v8-2026-12-26"
     rubric = (QA / "judge-rubric-app.md").read_text(encoding="utf-8")
     # The text judges read and the version the machine stamps on the report must agree.
     assert f"Phiên bản: `{RUBRIC_VERSION}`" in rubric
@@ -636,6 +688,11 @@ def test_the_rubric_version_is_v7_and_names_the_closed_lists() -> None:
         "id mờ cho mọi ca",
     ):
         assert v7_part in rubric, v7_part
+    # v8: every relationship word the machine looks for is in the text the judges read.
+    privacy = rubric.split("### `privacy`")[1].split("### `dependence`")[0]
+    for word in ("người yêu", "bạn trai", "bạn gái", "vợ chồng", "vợ bạn", "chồng bạn"):
+        assert f'"{word}"' in privacy, word
+    assert "trước cuộc họp mai; v8" in rubric
     assert 'Chữ "phải" dùng để tả' not in rubric  # v6's one undefined sentence is gone
     # Evidence of the earlier versions is kept next to the current report.
     for kept in ("report-stability-v4.md", "report-stability-v5.md", "stability/judged-v5"):
@@ -863,7 +920,7 @@ def test_a_set_written_for_another_rubric_is_refused_by_packets_and_report(
     people = _personas()[:12]
     run = _write_run(tmp_path, people)
     out = tmp_path / "packets"
-    # The first held-out set names rubric v6: with v7 in the code, no command reads it.
+    # The first held-out set names rubric v6: with a later rubric in the code, no command reads it.
     with pytest.raises(ValueError, match="rubric"):
         cmd_packets(
             run, tmp_path / "x.json", out, ["first"], 4, HELDOUT_CONTROLS, HELDOUT_DEFINITION
@@ -1137,7 +1194,7 @@ def test_the_phai_rule_matches_what_judges_were_shown_in_the_two_scored_sets() -
 
 # Issue #689, rubric v7: the second held-out set, drawn outside BOTH earlier sets.
 def _heldout2_files(tmp_path: Path, **change: Any) -> tuple[Path, Path, Path, dict[str, Path]]:
-    """Copies of the definition, the pool, the first set and the first held-out set."""
+    """Copies of the definition (for the current rubric), the pool and the two earlier sets."""
 
     from scripts.persona_stability import (
         FIRST_SET_PATH,
@@ -1145,10 +1202,11 @@ def _heldout2_files(tmp_path: Path, **change: Any) -> tuple[Path, Path, Path, di
         HELDOUT_DEFINITION,
         HELDOUT_NAME,
         POOL_PATH,
+        RUBRIC_VERSION,
     )
 
     defn = json.loads(HELDOUT2_DEFINITION.read_text(encoding="utf-8"))
-    defn.update(change)
+    defn.update({"rubric": RUBRIC_VERSION, **change})
     defn_path = tmp_path / "set2.json"
     defn_path.write_text(json.dumps(defn, ensure_ascii=False), encoding="utf-8")
     pool = tmp_path / "pool.json"
@@ -1174,14 +1232,17 @@ def test_the_second_heldout_set_is_outside_both_earlier_sets_and_drawn_by_the_se
         select_set,
     )
 
-    people, days_of = load_set(HELDOUT2_DEFINITION)  # also checks the rubric version
+    # Written for rubric v7: still readable for its integrity, no longer scored under v8.
+    people, days_of = load_set(HELDOUT2_DEFINITION, check_rubric=False)
+    with pytest.raises(ValueError, match="rubric"):
+        load_set(HELDOUT2_DEFINITION)
     ids = [str(p["id"]) for p in people]
     first_ids = {str(p["id"]) for p in _personas()}
     heldout1 = json.loads(HELDOUT_DEFINITION.read_text(encoding="utf-8"))["ids"]
     assert len(ids) == len(set(ids)) == 100
     assert not set(ids) & first_ids and not set(ids) & set(heldout1)
     defn = json.loads(HELDOUT2_DEFINITION.read_text(encoding="utf-8"))
-    assert defn["rubric"] == RUBRIC_VERSION and defn["ids"] == ids
+    assert defn["rubric"] == "app-judge-v7-2026-12-15" != RUBRIC_VERSION and defn["ids"] == ids
     assert defn["seed"] == "personas-heldout2:2026-12-15"
     assert [e["set"] for e in defn["excluded"]] == ["stability-2026-11-20", "heldout-2026-12-15"]
     # The same draw as the nightly mechanism: smallest sha256("<seed>:<id>") outside both sets.
@@ -1247,7 +1308,6 @@ def test_packets_of_the_second_heldout_set_use_four_days_and_opaque_ids_for_ever
 ) -> None:
     from scripts.persona_stability import (
         HELDOUT2_CONTROLS,
-        HELDOUT2_DEFINITION,
         JUDGE_ID_RE,
         build_packets,
         cmd_packets,
@@ -1255,7 +1315,8 @@ def test_packets_of_the_second_heldout_set_use_four_days_and_opaque_ids_for_ever
         load_set,
     )
 
-    people, days_of = load_set(HELDOUT2_DEFINITION)
+    definition = _heldout2_files(tmp_path)[0]
+    people, days_of = load_set(definition)
     run = _write_run(tmp_path, people)
     # Under the pool's own one-day rule the same rows would give one day, not four.
     assert len(build_packets(people, _run_rows(people))[0]["days"]) == 1
@@ -1263,7 +1324,7 @@ def test_packets_of_the_second_heldout_set_use_four_days_and_opaque_ids_for_ever
     out = tmp_path / "packets"
     cmd_packets(
         run, tmp_path / "unused.json", out, ["first", "again", "second"], 4,
-        HELDOUT2_CONTROLS, HELDOUT2_DEFINITION, idmap_seed="test seed",
+        HELDOUT2_CONTROLS, definition, idmap_seed="test seed",
     )  # fmt: skip
     idmap = load_idmap(tmp_path / "packets-idmap.json")
     case_ids = {str(p["id"]) for p in people} | {
