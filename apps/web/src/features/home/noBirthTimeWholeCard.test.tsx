@@ -20,6 +20,7 @@ import {
   type ReadingContent,
 } from "../../shared/api/client";
 import { clearCachedDailyNote } from "../../shared/storage/noteCache";
+import { SKIP_ACTION_LINE } from "../../shared/ui/ReadingContent";
 import { InsightsPage } from "../insights/InsightsPage";
 import { ReadingDetailPage } from "../insights/ReadingDetailPage";
 import { HomePage } from "./HomePage";
@@ -138,7 +139,9 @@ function readingCard(state: State, content: ReadingContent): string[] {
     content.sections.hook,
     content.sections.thesis,
     ...(state.chart ? ["Ngoài đời có thể trông như…", content.sections.manifestation] : []),
-    ...(daily ? ["Thử một việc nhỏ", content.sections.micro_action, "Hôm nay chỉ muốn đọc"] : []),
+    // The released "skip" line under the small action is not a fact about the chart: every daily note
+    // carries it, with or without a kept experiment (#1118 AC2, same words the server sends).
+    ...(daily ? ["Thử một việc nhỏ", content.sections.micro_action, SKIP_ACTION_LINE, "Hôm nay chỉ muốn đọc"] : []),
     !daily ? "Bản đọc này dựa vào đâu?" : transit ? "Vì sao hôm nay?" : "Note này dựa vào đâu?",
     ...(transit ? [transit] : []),
     // A date-only reading has no chart, so it may not say it rests on one.
