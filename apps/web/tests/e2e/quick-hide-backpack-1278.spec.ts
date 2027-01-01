@@ -136,6 +136,8 @@ for (const size of SIZES) {
           await page.screenshot({ path: resolve(EVIDENCE, `${testInfo.project.name}-${size.width}-${step}.png`) });
         }
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        // The button pins on the scroll event, a moment after the page has moved: wait for it, then measure.
+        await expect.poll(() => hide(page).evaluate((node) => node.getBoundingClientRect().top), { message: `on the screen: ${step}, scrolled` }).toBeGreaterThanOrEqual(0);
         await expectWithinReach(page, `${step}, scrolled to the end`);
         if (EVIDENCE && step === "reply" && testInfo.project.name === "mobile-chromium") {
           await page.screenshot({ path: resolve(EVIDENCE, `${testInfo.project.name}-${size.width}-reply-scrolled.png`) });
