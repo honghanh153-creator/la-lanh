@@ -1,7 +1,7 @@
 """US-30 AC-LC-11: how many synthetic personas meet the three lens cards (issue #1275).
 
 Definitions and the 30-person rule were written before the run:
-``qa/personas/lens-cards/thresholds-2026-12-28.md``.
+``qa/personas/lens-cards/thresholds-2026-12-30.md``.
 
 ``meet`` is measured: each persona is onboarded through the real API (temporary SQLite), the real
 ``GET /v1/daily-note`` is called on days 1, 8, 15, 22, and the block counts as shown when the
@@ -34,7 +34,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[3]
 PERSONAS = ROOT / "qa" / "personas" / "personas-1000.json"
 LENS_DIR = ROOT / "apps" / "web" / "src" / "features" / "home" / "lensCards"
-THRESHOLDS = "lens-cards-thresholds-2026-12-28-v2"
+THRESHOLDS = "lens-cards-thresholds-2026-12-30-v1"
 DAY_OFFSETS = (0, 7, 14, 21)  # days 1, 8, 15, 22; a guest session lives 30 days
 MIN_PEOPLE = 30
 NOT_MEASURED = "chưa đo"
@@ -65,7 +65,7 @@ def shipped_copy_ready(lens_dir: Path = LENS_DIR) -> bool:
     found = re.findall(r'id: "web\.lens-cards\.([a-z]+)".*approved: (true|false) \}', text)
     approved = dict(found)
     if len(found) != len(approved) or set(approved) != {*CARD_SENTENCES, SAME_SENTENCE}:
-        raise ValueError("expected the six card sentences and the same-words line")
+        raise ValueError("expected the six card sentences and the same-words line (seven)")
     # The web offers the cards only when the same-words line is approved too.
     return all(value == "true" for value in approved.values())
 

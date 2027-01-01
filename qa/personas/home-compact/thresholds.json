@@ -1,0 +1,14 @@
+{
+  "version": "home-compact-v1",
+  "written_before_any_run": true,
+  "question": "thay_duoc_hieu (1-5)",
+  "min_paired_personas": 30,
+  "pass": { "mean_on_minus_off_min": 0 },
+  "validity": {
+    "low_control_max_score": 2,
+    "high_control_min_score": 4,
+    "duplicate_max_difference": 1,
+    "allow_missing_scores": 0
+  },
+  "secondary_not_gating": ["roi (màn đầu có làm người này thấy rối)"]
+}
