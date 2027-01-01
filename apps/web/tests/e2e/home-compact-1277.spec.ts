@@ -265,6 +265,30 @@ test.describe("with the flag on in a throwaway build", () => {
     }
   });
 
+  // AC-HG14, from the judges of 30.12: many boxes and no clear thing to tap read as clutter. The Note card
+  // is the one box, and "Đọc đầy đủ" is the one button drawn as the main one.
+  test("the first screen has no box around the header buttons, Lá's line or inside the Note card, and one main button (AC-HG14)", async ({ page }) => {
+    await serveFlagOnBuild(page, dist);
+    scenario = "long";
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      await expect(page.getByRole("region", { name: "Note hôm nay" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const boxed = await page.evaluate(() => [".home-motion-toggle", ".profile-orb", ".home-la-row__bubble", ".home-daily-signal__glass"].filter((selector) => {
+        const style = getComputedStyle(document.querySelector(`.home-compact ${selector}`)!);
+        const clear = (color: string) => color === "transparent" || /,\s*0\)$/.test(color);
+        return !clear(style.backgroundColor) || style.backgroundImage !== "none" || style.boxShadow !== "none"
+          || (parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== "none" && !clear(style.borderTopColor));
+      }));
+      expect.soft(boxed, `boxes at ${width}x${height}`).toEqual([]);
+      const read = page.getByRole("link", { name: "Đọc đầy đủ" });
+      expect.soft(await read.evaluate((el) => getComputedStyle(el).backgroundColor), "the read link is a filled button").toBe("rgb(255, 255, 255)");
+      expect.soft(await read.evaluate((el) => getComputedStyle(el).color), "its words are dark on the white fill").toBe("rgb(36, 22, 63)");
+      expect.soft((await page.getByRole("link", { name: "Trang cá nhân" }).boundingBox())!.height, "the profile name is on one line").toBeLessThanOrEqual(48);
+    }
+  });
+
   for (const state of ["tired", "no-mood", "gift"] as const) {
     test(`Trang chủ gọn and the Nghỉ page stay readable and touchable, also at 200% text, in the state "${state}" (AC-HG13)`, async ({ page }, testInfo) => {
       test.slow(); // five screen sizes, with axe on each
