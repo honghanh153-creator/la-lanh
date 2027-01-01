@@ -1,0 +1,241 @@
+{
+ "prod_like": {
+  "sha_measured": "9f70c95c8ab1",
+  "config": "prod_like",
+  "flags_local_to_this_process": {
+   "daily_date_only_sky_from": null,
+   "daily_topic_schedule_from": null,
+   "daily_variety_from": "2026-10-19",
+   "week_note_enabled": true
+  },
+  "min_reached": 30,
+  "environment": "in-process FastAPI, local SQLite per worker, synthetic personas, no network, no provider, no AI judge",
+  "window": {
+   "days": 29,
+   "start": "2026-12-18"
+  },
+  "groups": {
+   "boss_pressure": {
+    "any_line_served_either_group": 21,
+    "bundles_whole_served": {
+     "boss_pressure:daily.bundle.capacity-before-agreement.16": 2,
+     "boss_pressure:daily.bundle.changed-plan.16": 1,
+     "boss_pressure:daily.bundle.group-pressure.14": 1,
+     "boss_pressure:daily.bundle.missing-context.13": 1,
+     "boss_pressure:daily.bundle.quick-reply.14": 1,
+     "boss_pressure:daily.bundle.specific-feedback.13": 3
+    },
+    "daily_ok_personas": 51,
+    "eligible": 51,
+    "served": 9,
+    "served_exact_text_matcher": 8,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "job_hunt_student": {
+    "any_line_served_either_group": 15,
+    "bundles_whole_served": {
+     "student:defend-old-choice": 3,
+     "student:perfect-before-start": 1
+    },
+    "daily_ok_personas": 53,
+    "eligible": 53,
+    "own_group_bundle_served": 4,
+    "served": 4,
+    "served_exact_text_matcher": 4,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "no_birth_time": {
+    "daily_date_only_served": 300,
+    "eligible": 300,
+    "served": 0,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)",
+    "week_content_versions": {
+     "week-content-v1-pending": 300
+    },
+    "week_states": {
+     "insufficient": 300
+    },
+    "week_statuses": {
+     "200": 300
+    }
+   },
+   "part_time_student": {
+    "any_line_served_either_group": 19,
+    "bundles_whole_served": {
+     "student:changed-plan": 1,
+     "student:defend-old-choice": 2,
+     "student:perfect-before-start": 2
+    },
+    "daily_ok_personas": 58,
+    "eligible": 58,
+    "own_group_bundle_served": 1,
+    "served": 5,
+    "served_exact_text_matcher": 5,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "shift_worker": {
+    "any_line_served_either_group": 31,
+    "bundles_whole_served": {
+     "shift_worker:daily.bundle.automatic-caretaking.13": 2,
+     "shift_worker:daily.bundle.capacity-before-agreement.15": 2,
+     "shift_worker:daily.bundle.changed-plan.14": 2,
+     "shift_worker:daily.bundle.decision-fatigue.14": 2,
+     "shift_worker:daily.bundle.quick-reply.13": 6,
+     "shift_worker:daily.bundle.too-many-open-loops.13": 1
+    },
+    "daily_ok_personas": 96,
+    "eligible": 96,
+    "served": 14,
+    "served_exact_text_matcher": 12,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "week_note": {
+    "eligible": 1000,
+    "served": 626,
+    "setup_failed": 0,
+    "verdict": "đủ mẫu (>= 30 người giả thực nhận)",
+    "week_content_versions": {
+     "week-content-v1-pending": 1000
+    },
+    "week_states": {
+     "insufficient": 374,
+     "ready": 626
+    },
+    "week_statuses": {
+     "200": 1000
+    }
+   }
+  },
+  "opened_and_finished": {
+   "finished": "chua do: persona tooling models keeping an action, not finishing it",
+   "opened": "chua do: persona tooling reads the Daily every day by construction and has no week-tab opening model; an invented one was rejected on 15.12.2026"
+  },
+  "personas_in_set": 1000
+ },
+ "date_only_sky_on": {
+  "sha_measured": "9f70c95c8ab1",
+  "config": "date_only_sky_on",
+  "flags_local_to_this_process": {
+   "daily_date_only_sky_from": "2026-01-01",
+   "daily_topic_schedule_from": "2026-01-01",
+   "daily_variety_from": "2026-10-19",
+   "week_note_enabled": true
+  },
+  "min_reached": 30,
+  "environment": "in-process FastAPI, local SQLite per worker, synthetic personas, no network, no provider, no AI judge",
+  "window": {
+   "days": 29,
+   "start": "2026-12-18"
+  },
+  "groups": {
+   "boss_pressure": {
+    "any_line_served_either_group": 15,
+    "bundles_whole_served": {
+     "boss_pressure:daily.bundle.capacity-before-agreement.16": 1,
+     "boss_pressure:daily.bundle.changed-plan.16": 1,
+     "boss_pressure:daily.bundle.missing-context.13": 1,
+     "boss_pressure:daily.bundle.quick-reply.14": 1,
+     "boss_pressure:daily.bundle.specific-feedback.13": 1
+    },
+    "daily_ok_personas": 51,
+    "eligible": 51,
+    "served": 5,
+    "served_exact_text_matcher": 4,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "job_hunt_student": {
+    "any_line_served_either_group": 18,
+    "bundles_whole_served": {
+     "student:changed-plan": 1,
+     "student:decision-fatigue": 1,
+     "student:defend-old-choice": 4,
+     "student:perfect-before-start": 1
+    },
+    "daily_ok_personas": 53,
+    "eligible": 53,
+    "own_group_bundle_served": 4,
+    "served": 6,
+    "served_exact_text_matcher": 6,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "no_birth_time": {
+    "daily_date_only_served": 300,
+    "eligible": 300,
+    "served": 273,
+    "setup_failed": 0,
+    "verdict": "đủ mẫu (>= 30 người giả thực nhận)",
+    "week_content_versions": {
+     "week-content-v1-pending": 300
+    },
+    "week_states": {
+     "insufficient": 27,
+     "ready": 273
+    },
+    "week_statuses": {
+     "200": 300
+    }
+   },
+   "part_time_student": {
+    "any_line_served_either_group": 19,
+    "bundles_whole_served": {
+     "student:changed-plan": 2,
+     "student:decision-fatigue": 1,
+     "student:defend-old-choice": 2
+    },
+    "daily_ok_personas": 58,
+    "eligible": 58,
+    "own_group_bundle_served": 2,
+    "served": 4,
+    "served_exact_text_matcher": 4,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "shift_worker": {
+    "any_line_served_either_group": 37,
+    "bundles_whole_served": {
+     "shift_worker:daily.bundle.automatic-caretaking.13": 6,
+     "shift_worker:daily.bundle.capacity-before-agreement.15": 1,
+     "shift_worker:daily.bundle.changed-plan.14": 1,
+     "shift_worker:daily.bundle.changed-plan.15": 4,
+     "shift_worker:daily.bundle.decision-fatigue.14": 1,
+     "shift_worker:daily.bundle.quick-reply.13": 4,
+     "shift_worker:daily.bundle.too-many-open-loops.13": 3
+    },
+    "daily_ok_personas": 96,
+    "eligible": 96,
+    "served": 20,
+    "served_exact_text_matcher": 14,
+    "setup_failed": 0,
+    "verdict": "thiếu bằng chứng (< 30 người giả thực nhận)"
+   },
+   "week_note": {
+    "eligible": 1000,
+    "served": 899,
+    "setup_failed": 0,
+    "verdict": "đủ mẫu (>= 30 người giả thực nhận)",
+    "week_content_versions": {
+     "week-content-v1-pending": 1000
+    },
+    "week_states": {
+     "insufficient": 101,
+     "ready": 899
+    },
+    "week_statuses": {
+     "200": 1000
+    }
+   }
+  },
+  "opened_and_finished": {
+   "finished": "chua do: persona tooling models keeping an action, not finishing it",
+   "opened": "chua do: persona tooling reads the Daily every day by construction and has no week-tab opening model; an invented one was rejected on 15.12.2026"
+  },
+  "personas_in_set": 1000
+ }
+}
