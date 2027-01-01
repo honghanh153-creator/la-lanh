@@ -23016,6 +23016,30 @@
    "digest": "c58d068c7e8848577ba9fa2a3997ead249c4059d1fe0a83d06be9f56c5376940"
   },
   {
+   "id": "web.quickhide.button",
+   "category": "privacy",
+   "text": "Che nhanh",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.page.confirm",
+   "category": "privacy",
+   "text": "Đã che màn hình.",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.page.reopen",
+   "category": "privacy",
+   "text": "Mở lại",
+   "status": "pending"
+  },
+  {
+   "id": "web.quickhide.announce",
+   "category": "privacy",
+   "text": "Đã che",
+   "status": "pending"
+  },
+  {
    "id": "web.backpack.receipt.title",
    "category": "reading",
    "text": "HÓA ĐƠN HÔM NAY",
