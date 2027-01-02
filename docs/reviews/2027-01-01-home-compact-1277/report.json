@@ -1,0 +1,31 @@
+{
+ "verdict": "fail",
+ "invalid_reasons": [],
+ "paired_personas": 34,
+ "off": {
+  "mean": 2.353,
+  "crowded": 8,
+  "distribution": [
+   3,
+   19,
+   9,
+   3,
+   0
+  ]
+ },
+ "on": {
+  "mean": 2.324,
+  "crowded": 26,
+  "distribution": [
+   2,
+   20,
+   11,
+   1,
+   0
+  ]
+ },
+ "mean_on_minus_off": -0.029,
+ "on_lower": 6,
+ "on_equal": 23,
+ "on_higher": 5
+}
