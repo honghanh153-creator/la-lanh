@@ -22667,8 +22667,11 @@
   {
    "id": "web.backpack.item.someone.ack",
    "category": "reading",
-   "text": "Nghĩ mãi về một người cũng tốn sức thật.",
-   "status": "pending"
+   "text": "Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp.",
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "1cbff43e00f73ab07894eb57305ca3c0dd34636db16730bc39e2f03824e94cf5"
   },
   {
    "id": "web.backpack.item.someone.step",
@@ -22745,8 +22748,11 @@
   {
    "id": "web.backpack.item.compare.ack",
    "category": "reading",
-   "text": "So mình với người khác dễ thấy phần mình bé lại.",
-   "status": "pending"
+   "text": "So mình với người khác là chuyện nhiều người từng làm.",
+   "status": "approved",
+   "approver": "codex",
+   "date": "2026-12-30",
+   "digest": "3f1f0538a90ff3826998cfd562199fc6421be39cd9ab7edafead65b9a2b9414a"
   },
   {
    "id": "web.backpack.item.compare.step",

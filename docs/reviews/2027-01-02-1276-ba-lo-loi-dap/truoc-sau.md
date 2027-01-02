@@ -9,7 +9,7 @@ Lượt này chỉ sửa phần chữ: mỗi món một câu riêng, bỏ đuôi
 
 ## Trước và sau
 
-Câu mới ở trạng thái `pending` (chưa duyệt). Hai câu `someone.ack` và `compare.ack` trước đó đã được duyệt, nay sửa nên về `pending`.
+Câu mới ở trạng thái `pending` (chưa duyệt). Hai câu `someone.ack` và `compare.ack` đã được duyệt: giữ nguyên chữ đã duyệt. Bản đo ở `47a2a069` có thử hai câu mới ("Nghĩ mãi về một người cũng tốn sức thật.", "So mình với người khác dễ thấy phần mình bé lại."), rồi được trả về chữ cũ vì đổi nội dung đã duyệt cần duyệt lại.
 
 | Mã | Trước | Sau |
 |---|---|---|
@@ -31,9 +31,7 @@ Câu mới ở trạng thái `pending` (chưa duyệt). Hai câu `someone.ack` v
 | `web.backpack.item.stay_or_leave.ack` | Về quê hay ở lại là chuyện lớn, nặng cũng dễ hiểu. | Về quê hay ở lại, bên nào cũng có được có mất. |
 | `web.backpack.item.tense_home.ack` | Chuyện trong nhà đang căng là chuyện thật, đáng được ghi nhận. | Trong nhà đang căng, không khí đó khó chịu thật. |
 | `web.backpack.item.unsaid.ack` | Có chuyện chưa dám nói là chuyện thật, không cần nói ra lúc này. | Có chuyện chưa dám nói cũng được, Lá không hỏi là chuyện gì. |
-| `web.backpack.item.someone.ack` | Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp. | Nghĩ mãi về một người cũng tốn sức thật. |
 | `web.backpack.item.roommates.ack` | Chuyện phòng trọ là chuyện sát bên mình, nặng cũng dễ hiểu. | Chuyện phòng trọ khó né, về phòng là đụng ngay. |
-| `web.backpack.item.compare.ack` | So mình với người khác là chuyện nhiều người từng làm. | So mình với người khác dễ thấy phần mình bé lại. |
 | `web.backpack.item.tired_body.ack` | Cơ thể mệt là chuyện thật, đáng được ghi nhận. | Cơ thể mệt là mệt thật, không phải làm quá. |
 
 Giữ nguyên: câu mở đầu gọi tên món, câu mời nghe, phần việc nhỏ, câu mẫu, câu riêng tư.

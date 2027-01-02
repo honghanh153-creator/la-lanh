@@ -38,6 +38,7 @@ Khoảng tin cậy không tính độ lệch giữa giám khảo.
 - Soát log: giám khảo chỉ mở gói của mình và ba rubric (kể cả bản lưu tạm của rubric do công cụ đọc tạo ra); không thấy lệnh nào đọc tệp ngưỡng, bảng ghép mã, điểm, báo cáo cũ hay gói của người khác.
 - Giám khảo không dùng cùng một quy ước (dòng nhắc lại "Hôm nay bạn đang gánh…" có tính là dở không; món lệch vai trò trừ bao nhiêu); vài người đọc cả tệp rubric thay vì hai mục được chỉ. Không giám khảo nào được kiểm bằng chứng bằng tay.
 - Chữ được đo gồm cả câu đang ở trạng thái `pending` (chưa duyệt).
+- **Sau khi chấm**, hai câu `web.backpack.item.someone.ack` và `compare.ack` được trả về chữ đã duyệt ngày 30.12 (đổi nội dung đã duyệt cần duyệt lại, cổng kiểm của repo chặn). Vì vậy chữ ở đầu PR khác chữ đã đo ở hai câu này; tối đa 748/3000 lượt đọc có một trong hai món. Không chấm lại. Con số 3,05 là của `47a2a069`.
 
 ## Theo nhóm (thấp → cao)
 

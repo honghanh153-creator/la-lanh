@@ -140,7 +140,7 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.someone.label": "Một người làm mình nghĩ nhiều",
   "web.backpack.item.someone.short": "một người làm bạn nghĩ nhiều",
-  "web.backpack.item.someone.ack": "Nghĩ mãi về một người cũng tốn sức thật.",
+  "web.backpack.item.someone.ack": "Một người làm bạn nghĩ nhiều là chuyện nhiều người từng gặp.",
   "web.backpack.item.someone.step":
     "Viết điều mình muốn nói với người đó, chỉ để mình đọc (10 phút).",
   "web.backpack.item.someone.light": "Chưa trả lời gì, đặt điện thoại xuống mười phút.",
@@ -155,7 +155,7 @@ export const BACKPACK_COPY = {
 
   "web.backpack.item.compare.label": "So mình với người khác",
   "web.backpack.item.compare.short": "so mình với người khác",
-  "web.backpack.item.compare.ack": "So mình với người khác dễ thấy phần mình bé lại.",
+  "web.backpack.item.compare.ack": "So mình với người khác là chuyện nhiều người từng làm.",
   "web.backpack.item.compare.step": "Viết một điều mình đã làm được tuần này (10 phút).",
   "web.backpack.item.compare.light": "Tắt một ứng dụng hay làm mình so sánh trong mười phút.",
 
