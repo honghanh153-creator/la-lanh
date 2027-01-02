@@ -15,6 +15,17 @@ import { linkSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'nod
 
 export const mutexStaleMs = 60000;
 export const pidAlive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; } };
+// L105: the probe with three answers. true: running; false: confirmed gone (ESRCH); null: cannot tell (a PID outside
+// the valid range, or any other error). Only `false` is proof that a holder stopped. `pidAlive` above answers false
+// for every error but EPERM, which is fine for a lock (a guess of "gone" frees a stale file) and not for a hand-over.
+export const maxPid = 2147483647;
+export function probePid(pid) {
+  if (!Number.isInteger(pid) || pid <= 0 || pid > maxPid) return null;
+  try { process.kill(pid, 0); return true; } catch (error) {
+    if (error?.code === 'ESRCH') return false;
+    return error?.code === 'EPERM' ? true : null;
+  }
+}
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const newToken = () => `${process.pid} ${randomBytes(8).toString('hex')}`;
 const unlink = path => { try { unlinkSync(path); } catch {} };
