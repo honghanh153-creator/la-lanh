@@ -15,7 +15,8 @@ process.env.LA_LANH_CHECK_SOURCE = 'local';
 
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-loop-'));
 const trust = await import('./collab-trust.mjs');
-const { checksPerTick, ciFailAtHead, copyBatchAttempts, dropSet, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
+const { syncStatusLabels } = await import('./collab-labels.mjs');
+const { checksPerTick, ciFailAtHead, ciRechecks, copyBatchAttempts, dropSet, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
 const preflightMod = await import('./collab-preflight.mjs');
 const { renderBoard } = await import('./collab-status.mjs');
 const { committedTurns, copyReview, planMax, planMin, planState, renderPlan } = await import('./collab-plan.mjs');
@@ -2692,6 +2693,65 @@ test('a CI FAIL that turns green on a re-run at the same head is checked again, 
   assert.deepEqual(recheckTick('2026-12-10', open).checked, [], 'the same run and attempt never rechecks twice');
   assert.deepEqual(recheckTick('2026-12-10', open, { ci: green({ attempt: 3 }) }).checked, [160], 'a new attempt of the same run rechecks');
   assert.deepEqual(recheckTick('2026-12-11', open, { ci: green({ attempt: 3 }) }).checked, [], 'the key survives midnight');
+});
+
+// #1655 (02.01, PR #1625): each `st:` label change started a new pr-check run on the same head, so
+// the recheck read its own unfinished run, flipped the label back, and never saw a green CI. The
+// fake below does what GitHub did: any label edit of the PR makes the newest run unfinished.
+const labelledCi = (date, number, labels) => {
+  const open = [pr({ number, comments: [ciFail(A)], labels: labels.map(name => ({ name })) })];
+  const world = { state: 'pending', edits: [] };
+  const base = plannedGh(open, date);
+  const gh = { ...base, raw: (args, input) => {
+    if (args[0] === 'pr' && args[1] === 'edit' && args[2] === String(number)) {
+      world.edits.push(args.join(' '));
+      const next = new Set(open[0].labels.map(l => l.name));
+      args.forEach((a, i) => { if (a === '--add-label') next.add(args[i + 1]); if (a === '--remove-label') next.delete(args[i + 1]); });
+      open[0].labels = [...next].map(name => ({ name }));
+      world.state = 'pending';
+    }
+    return base.raw(args, input);
+  } };
+  const ci = () => (world.state === 'pending' ? { state: 'pending', url: 'u' } : green(world.state === 'FAIL' ? { state: 'FAIL', conclusion: 'failure' } : {})());
+  const check = () => (world.state === 'pending' ? { status: 'ci-pending' } : { status: 'PASS' });
+  const step = (next = null) => { if (next) world.state = next; return recheckTick(date, open, { gh, ci, check }); };
+  return { world, open, step };
+};
+
+test('#1655: a CI FAIL, then green at the same head, is rechecked without a label edit that restarts CI', () => {
+  for (const [date, number, label] of [['2027-03-11', 163, 'st: cần sửa'], ['2027-03-12', 164, 'st: đang kiểm tra']]) {
+    const { world, step } = labelledCi(date, number, [label]);
+    assert.deepEqual(step().checked, [], 'the re-run is still going');
+    assert.deepEqual(world.edits, [], 'and no label edit replaces it');
+    assert.deepEqual(step('PASS').checked, [number]);
+    assert.deepEqual(world.edits, [], 'no label edit between the green run and the recheck');
+    assert.deepEqual(rechecked(date), [`${number}@${A}#5.2`]);
+  }
+});
+
+test('#1655 controls: a really red head is labelled cần sửa once and stays claude-fix', () => {
+  const { world, open, step } = labelledCi('2027-03-13', 165, ['st: đang kiểm tra']);
+  assert.deepEqual(step('FAIL').checked, []);
+  assert.equal(world.edits.length, 1);
+  assert.deepEqual(open[0].labels.map(l => l.name), ['st: cần sửa']);
+  assert.deepEqual(step().checked, [], 'the run that label edit started is unfinished');
+  assert.deepEqual(step('FAIL').checked, [], 'and red again');
+  assert.equal(world.edits.length, 1, 'no flip-flop');
+  assert.equal(prTurn(open[0]).turn, 'claude-fix');
+  assert.deepEqual(rechecked('2027-03-13'), []);
+});
+
+test('#1655 controls: holdLabel only on an author FAIL from CI, and never on a turn that became hold', () => {
+  const pending = () => ({ state: 'pending', url: 'u' });
+  const one = comments => { const p = pr({ number: 166, comments }); return { prs: [p], turn: ciRechecks([prTurn(p)], [p], { ci: pending })[0] }; };
+  assert.equal(one([ciFail(B)]).turn.holdLabel, undefined, 'a new head waits in claude-check as before');
+  assert.equal(one([ciFail(B)]).turn.turn, 'claude-check');
+  assert.equal(one([check(A, 'FAIL')]).turn.holdLabel, undefined, 'a local FAIL');
+  const edits = [];
+  const { prs, turn } = one([ciFail(A)]);
+  assert.equal(turn.holdLabel, true);
+  syncStatusLabels({ raw: args => edits.push(args.join(' ')) }, prs, [{ ...turn, turn: 'hold', reason: 'owner bỏ việc này khỏi plan hôm nay' }]);
+  assert.ok(edits.some(e => e.includes('--add-label st: chờ owner')), edits.join(' | '));
 });
 
 test('#508: a local FAIL, a CI still red or unfinished, an older green run and a guard hit stay in claude-fix', () => {

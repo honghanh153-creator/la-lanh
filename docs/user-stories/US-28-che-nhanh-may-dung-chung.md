@@ -1,6 +1,6 @@
 # US-28 — Che nhanh cho người dùng chung máy
 
-> **Trạng thái: ĐANG LÀM, TẮT SẴN.** Mở đường cho việc "Che nhanh, máy dùng chung" của Tuần 4. Đã có sự kiện chung và hàm đăng ký xóa (AC-CN08), nút, trang trung tính, danh sách màn riêng, và nút đã gắn vào 10 màn: Tarot, nhập ngày sinh, sửa ngày sinh, giờ và nơi sinh, mời Hợp gu, trang người được mời, Hỏi tháng, Khám phá, Trang chủ, ba lô "Gánh hôm nay". AC-CN09 đã chứng minh trên màn ba lô thật bằng test và trình duyệt giả lập ở 360/390 (công tắc bật riêng trong test; [bằng chứng](../reviews/2027-01-01-che-nhanh-ba-lo-1278/README.md)). Chưa có số đo người giả, chữ chưa duyệt, chưa bật cho ai. Nguồn: issue "Tuần 4 · Che nhanh" #1278; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4, mốc 8 của "Cả gói"; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Che nhanh", R2-5, T-4, T-13.
+> **Trạng thái: ĐANG LÀM, TẮT SẴN.** Mở đường cho việc "Che nhanh, máy dùng chung" của Tuần 4. Đã có sự kiện chung và hàm đăng ký xóa (AC-CN08), nút, trang trung tính, danh sách màn riêng, và nút đã gắn vào 10 màn: Tarot, nhập ngày sinh, sửa ngày sinh, giờ và nơi sinh, mời Hợp gu, trang người được mời, Hỏi tháng, Khám phá, Trang chủ, ba lô "Gánh hôm nay". AC-CN09 đã chứng minh trên màn ba lô thật bằng test và trình duyệt giả lập ở 360/390 (công tắc bật riêng trong test; [bằng chứng](../reviews/2027-01-01-che-nhanh-ba-lo-1278/README.md)). Đã đo người giả ngày 01.01.2027 và **không đạt** mốc lo riêng tư (AC6 còn mở), chữ chưa duyệt, chưa bật cho ai. Nguồn: issue "Tuần 4 · Che nhanh" #1278; [kế hoạch 7 tuần](../plans/2026-11-15-ke-hoach-7-tuan-moc-do.md) §Tuần 4, mốc 8 của "Cả gói"; ý tưởng gốc `docs/reviews/2026-11-15-sang-tao-viral.md` mục "Che nhanh", R2-5, T-4, T-13.
 >
 > **Chữ trong tài liệu này là chữ giữ chỗ, đang chờ duyệt.** Chữ về quyền riêng tư (nhãn `owner-release-check`) chặn phát hành chứ không chặn merge (R2 loại 3).
 >
@@ -97,14 +97,14 @@ Bảng dữ liệu: không có trường cá nhân nào thu, lưu, suy ra, gửi
 | Mốc Tuần 4 | AC | Cách đo |
 |---|---|---|
 | Che nhanh xóa hết chữ đang chọn | CN05–CN09 | Máy: canary trên từng màn trong danh sách |
-| Người dùng chung máy chấm từ 3,5 | cả tài liệu | Người giả (mô phỏng); số tham khảo 3,47, sát mốc, chưa chắc đạt |
-| Lo riêng tư không quá 3% | CN10, CN14 | Người giả; số tham khảo 1,4% |
+| Người dùng chung máy chấm từ 3,5 | cả tài liệu | Người giả (mô phỏng); số tham khảo 3,47. Đo 01.01.2027 trên màn thật: **3,84, đạt** |
+| Lo riêng tư không quá 3% | CN10, CN14 | Người giả (mô phỏng); số tham khảo 1,4%. Đo 01.01.2027 trên màn thật: **34/82 = 41,5%, không đạt** |
 
-Điểm của người giả là mô phỏng, không chứng minh người thật. Việc chấm do line nghiệm thu thực hiện ở cuối Tuần 4. Nếu "dùng chung máy" vẫn dưới 3,5, ghi nguyên nhân và không sửa mốc sau khi thấy điểm.
+Điểm của người giả là mô phỏng, không chứng minh người thật. Số đo 01.01.2027 (`quick-hide-v1`, [biên bản](../reviews/2027-01-01-quick-hide-diem-1278/README.md)) không so được với hai số tham khảo. Lý do lo chính: [Mở lại] không có khóa; giám khảo không được thấy màn sau khi mở lại. Việc chấm do line nghiệm thu thực hiện ở cuối Tuần 4. Nếu "dùng chung máy" vẫn dưới 3,5, ghi nguyên nhân và không sửa mốc sau khi thấy điểm.
 
 ## Việc còn lại sau tài liệu này
 
-Chấm người giả ở cuối Tuần 4; duyệt chữ và duyệt phát hành trước khi bật.
+Xử lý mốc lo riêng tư chưa đạt (AC6) rồi đo lại bằng phiên bản phép đo viết trước, có thêm màn ba lô (`quick-hide-v1` chưa đo màn này); duyệt chữ và duyệt phát hành trước khi bật.
 
 ## Chuyển hóa sang issue
 

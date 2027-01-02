@@ -356,6 +356,10 @@ const prevDate = date => new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).to
 // Keys live in the day state; yesterday's file is read too, so midnight does not reset them.
 export const recheckedKeys = date => new Set([prevDate(date), date].flatMap(d => readJson(dayStatePath(d), {}).rechecked ?? []));
 
+// #1655 (02.01): every `st:` label change starts a new pr-check run on the same head, and the
+// newest run is the one ciCheck reads. So CI is read first: while it is unfinished, unreadable, or
+// green and about to be rechecked, the PR's label is left as it is (holdLabel). A finished run that
+// does not lead to a recheck (still red, older than the FAIL, key spent) is labelled as before.
 export function ciRechecks(turns, prs, { ci, seen = new Set(), log = () => {} } = {}) {
   if (!ci) return turns;
   return turns.map(t => {
@@ -363,11 +367,12 @@ export function ciRechecks(turns, prs, { ci, seen = new Set(), log = () => {} } 
     const fail = pr ? ciFailAtHead(pr) : null;
     if (!fail) return t;
     let run;
-    try { run = ci(t.head); } catch (error) { log(`ci recheck #${t.number}: ${clean(error.message, 200)}`); return t; }
+    try { run = ci(t.head); } catch (error) { log(`ci recheck #${t.number}: ${clean(error.message, 200)}`); return { ...t, holdLabel: true }; }
+    if (run?.state === 'pending') return { ...t, holdLabel: true };
     const green = run?.state === 'PASS' && run.conclusion === 'success' && Date.parse(run.completedAt) > Date.parse(fail.createdAt);
     const key = green ? recheckKey(t.number, t.head, run) : null;
     if (!key || seen.has(key) || seen.has(bodyKey(key, t.bodyHash))) return t;
-    return { ...t, turn: 'claude-check', reason: 'CI chạy lại xanh ở cùng head: check lại (#508)', recheck: key };
+    return { ...t, turn: 'claude-check', reason: 'CI chạy lại xanh ở cùng head: check lại (#508)', recheck: key, holdLabel: true };
   });
 }
 
