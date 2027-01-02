@@ -8,7 +8,8 @@ no model.
 
     pnpm personas:judges [--run-dir qa/personas/runs/<folder>] [--out report.md]
 
-Exit 0: every mark met. Exit 1: a mark missed. Exit 2: the two files cannot be compared.
+Exit 0: every mark met. Exit 1: a mark missed. Exit 2: the two files cannot be compared, or a
+deciding judge has no planted cases or caught fewer than 9 in 10 of them.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts import persona_stability as ps
+from scripts.persona_storage import planted_problem
 
 DEFAULT_RUN = "qa/personas/runs/ac2-judges-v8-2026-12-29"
 SAME_FIELDS = ("rubric", "git_head", "set", "box", "days", "thresholds")
@@ -42,6 +44,10 @@ def judge_agreement(first: Mapping[str, Any], other: Mapping[str, Any]) -> dict[
     a, b = _people(first), _people(other)
     if set(a) != set(b):
         raise ValueError(f"Hai bản chấm khác người: lệch {len(set(a) ^ set(b))} người.")
+    # A judge that misses the planted cases backs no verdict, however well the two agree (#1604).
+    for doc, name in ((first, "Bản chấm thứ nhất"), (other, "Bản chấm thứ hai")):
+        if problem := planted_problem(doc, name):
+            raise ValueError(problem)
     cmp = ps.compare(a, b, sorted(a))
     checks = ps.stability_checks(cmp)
     return {"cmp": cmp, "checks": checks, "passed": all(ok for _, _, ok in checks)}
@@ -82,6 +88,9 @@ def run(run_dir: Path) -> tuple[list[str], bool]:
         if key == "reference" and key not in meta:
             continue
         other = load(key)
+        if key == "reference" and (problem := planted_problem(other, meta[key])):
+            lines += [f"Bỏ bản tham khảo (không tính mốc): {problem}.", ""]
+            continue
         result = judge_agreement(other, second)
         note = "tính mốc AC2" if key == "first" else "chỉ để tham khảo, không tính mốc"
         lines += render(

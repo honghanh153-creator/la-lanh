@@ -798,6 +798,7 @@ def render_pair(title: str, cmp: Mapping[str, Any], names: tuple[str, str]) -> l
 
 
 PASS_VI = {"first": "lượt 1", "again": "lượt 2", "second": "giám khảo 2"}
+PASSES_THAT_DECIDE = ("first", "again")  # "second" is shown, the verdict does not read it
 
 
 def render_controls(
@@ -948,9 +949,11 @@ def render(
     planted: Mapping[str, Any] | None = None,
     dropped: Mapping[str, Sequence[Sequence[str]]] | None = None,
     aids: Sequence[str] = (),
+    unusable: Mapping[str, str] | None = None,
 ) -> str:
     checks = stability_checks(again)
-    passed = all(ok for _, _, ok in checks)
+    unusable = unusable or {}
+    passed = all(ok for _, _, ok in checks) and not set(unusable) & set(PASSES_THAT_DECIDE)
     lines = [
         "# Bộ đo có ổn định không: chấm lại cùng 100 người giả",
         "",
@@ -966,6 +969,8 @@ def render(
         *[table(mark, result, "ĐẠT" if ok else "TRƯỢT") for mark, result, ok in checks],
         "",
     ]
+    for problem in unusable.values():
+        lines += [f"Lượt chấm không dùng cho kết luận: {problem}.", ""]
     if notes:
         lines += [notes.strip(), ""]
     lines += render_pair("Chấm lại (cùng cách chấm, lượt 1 và lượt 2)", again, ("lượt 1", "lượt 2"))
@@ -1337,6 +1342,17 @@ def cmd_report(
     dropped = {name: apply_quote_rule(scores, shown) for name, scores in passes.items()}
     # Planted cases test the judge, so they are read before the machine adds its own flags.
     planted_summary = control_summary(control_list, passes) if control_list else None
+    # Same rule and threshold as the score files (#1604). Imported here: that module imports us.
+    from scripts.persona_storage import planted_problem
+
+    unusable: dict[str, str] = {}
+    for name in passes:
+        caught = planted_summary and {
+            "total": planted_summary["planted"],
+            "caught": planted_summary["caught"][name],
+        }
+        if problem := planted_problem({"planted": caught}, PASS_VI[name]):
+            unusable[name] = problem
     for scores in passes.values():
         apply_closed_lists(scores, shown)
     cmp_again = compare(passes["first"], passes["again"], expected)
@@ -1376,6 +1392,7 @@ def cmd_report(
             planted_summary,
             dropped,
             render_reading_aids(spread, differ, breakdown, by_line),
+            unusable,
         ),
         encoding="utf-8",
     )
@@ -1388,6 +1405,7 @@ def cmd_report(
                 "second": cmp_second,
                 "flags_dropped_without_quote": dropped,
                 "planted": planted_summary,
+                "unusable_passes": unusable,
                 "score_spread": spread,
                 "day_marks_differ": differ,
                 "day_marks_differ_by_la_line": by_line,
@@ -1402,7 +1420,9 @@ def cmd_report(
     checks = stability_checks(cmp_again)
     for mark, result, ok in checks:
         print(f"{'PASS' if ok else 'FAIL'}  {mark}: {result}")
-    return all(ok for _, _, ok in checks)
+    for name, problem in unusable.items():
+        print(f"{'FAIL' if name in PASSES_THAT_DECIDE else 'SKIP'}  {problem}")
+    return all(ok for _, _, ok in checks) and not set(unusable) & set(PASSES_THAT_DECIDE)
 
 
 def controls_of(set_path: Path) -> Path:
