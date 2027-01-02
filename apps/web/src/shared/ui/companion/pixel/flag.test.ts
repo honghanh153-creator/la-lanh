@@ -8,12 +8,16 @@ describe("Lá pixel stays behind its flag (#714 AC4, #715 AC3)", () => {
     expect(PIXEL_LA_ON_USER_SCREENS).toBe(false);
   });
 
-  it("only the internal lab page uses Lá pixel", () => {
+  it("only the internal lab page and mam-xanh feature use Lá pixel", () => {
     const users = Object.entries(sources)
       .filter(([path]) => !path.includes("/shared/ui/companion/pixel/"))
       .filter(([, source]) => /companion\/pixel\//.test(source))
       .map(([path]) => path.replace(/^(\.\.\/)+/, ""));
     expect(users.length).toBeGreaterThan(0);
-    expect(users.every((path) => path.startsWith("features/companion-lab/"))).toBe(true);
+    expect(
+      users.every(
+        (path) => path.startsWith("features/companion-lab/") || path.startsWith("features/mam-xanh/"),
+      ),
+    ).toBe(true);
   });
 });

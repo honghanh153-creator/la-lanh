@@ -1,0 +1,35 @@
+import type { PixelMove } from "../pixelMove";
+
+/** Ngủ (Việc nhỏ): cozy slow breathing nap with floating Zs. 24 frames at 12 fps. */
+export const ngu: PixelMove = {
+  id: "ngu",
+  name: "Ngủ",
+  group: "viec-nho",
+  fps: 12,
+  frames: [
+    { eyes: "soft", mouth: "flat", sq: 1 },
+    { eyes: "closed", mouth: "flat", sq: 1 },
+    { eyes: "closed", mouth: "o", sq: 2, sleepZ: 0 },
+    { eyes: "closed", mouth: "o", sq: 2, sleepZ: 1 },
+    { eyes: "closed", mouth: "o", sq: 2, sleepZ: 2 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 3 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 4 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 5 },
+    { eyes: "closed", mouth: "flat", sq: 2 },
+    { eyes: "closed", mouth: "o", sq: 2, sleepZ: 0 },
+    { eyes: "closed", mouth: "o", sq: 2, sleepZ: 1 },
+    { eyes: "closed", mouth: "o", sq: 2, sleepZ: 2 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 3 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 4 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 5 },
+    { eyes: "closed", mouth: "flat", sq: 2, lean: -1 },
+    { eyes: "closed", mouth: "flat", sq: 2, lean: 0 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 1 },
+    { eyes: "closed", mouth: "flat", sq: 1, sleepZ: 2 },
+    { eyes: "closed", mouth: "smile", sq: 1 },
+    { eyes: "soft", mouth: "smile" },
+    { eyes: "open", mouth: "smile" },
+    { eyes: "open" },
+    {},
+  ],
+};
