@@ -122,6 +122,58 @@ test("a birth time written with seconds is found in URLs, payloads, storage and 
   assert.deepEqual(found("web-storage", "03:47:00"), ["web-storage:birth-time"]);
 });
 
+// #1653: a run in the minute of the sample birth time went red on the app's own timestamps. The
+// run's start is injected here, so these cases do not depend on when the test runs.
+const RUN_AT = Date.parse("2027-01-02T03:47:10Z");
+const foundAt = (surface, text, runStartedAt = RUN_AT) => {
+  const surfaces = clean();
+  surfaces[surface].push(text);
+  return scanSurfaces(surfaces, marks, { runStartedAt }).map((finding) => `${finding.surface}:${finding.kind}`);
+};
+
+test("the run's own timestamps in the minute of the sample birth time are not a finding", () => {
+  const stamps = [
+    ["web-storage", "localStorage la-lanh-owner-session-until-v1 2027-01-02T03:47:12.345Z"],
+    ["web-storage", "sessionStorage draft {\"expires_at\":\"2027-02-01T03:47:59.123456+00:00\"}"],
+    ["web-storage", "cache note-v1 http://127.0.0.1:5180/v1/note/today\ndate: Sat, 02 Jan 2027 03:47:00 GMT\n{}"],
+    ["request-url", "http://127.0.0.1:5180/v1/x?since=2027-01-02T03%3A47%3A12.000Z"],
+    ["error-response", "{\"created_at\":\"2027-01-02 03:47:00.000001\"}"],
+    ["server-log", "INFO app.session: expires 2027-01-02T03:47:12Z"],
+    ["share-image", "<svg><desc>2027-01-02T03:47:12Z</desc></svg>"],
+  ];
+  for (const [surface, text] of stamps) assert.deepEqual(foundAt(surface, text), [], text);
+  // "03:47" is also minute 03, second 47 of any hour.
+  assert.deepEqual(foundAt("web-storage", "localStorage saved 2027-01-02T10:03:47.100Z"), []);
+  // A run that starts just before midnight UTC and stamps in the minute on the next day.
+  assert.deepEqual(foundAt("web-storage", "2027-01-03T03:47:12Z", Date.parse("2027-01-02T23:59:00Z")), []);
+});
+
+test("the sample birth time is still found in that same minute", () => {
+  const leaks = [
+    "03:47",
+    "03h47",
+    "{\"birth_time_local\":\"03:47:00\"}",
+    "1994-02-13T03:47:12.345Z",
+    // Glued to a current date: no seconds, or exactly :00.
+    "2027-01-02T03:47",
+    "2027-01-02T03:47:00",
+    "2027-01-02T03:47:00.000Z",
+    // A real value next to a run stamp in the same entry.
+    "{\"saved_at\":\"2027-01-02T03:47:12.345Z\",\"time\":\"03:47\"}",
+    // A stamp older than the run is not the run's own.
+    "2026-11-19T03:47:12Z",
+    "Thu, 19 Nov 2026 03:47:12 GMT",
+  ];
+  for (const surface of ["web-storage", "request-url", "server-log", "share-image"]) {
+    for (const text of leaks) assert.ok(foundAt(surface, text).includes(`${surface}:birth-time`), `${surface} ${text}`);
+  }
+});
+
+test("the runner dates its own timestamps from its start", () => {
+  const source = readFileSync(new URL("./leak-canary.mjs", import.meta.url), "utf8");
+  assert.match(source, /scanSurfaces\(surfaces, marks, \{ runStartedAt \}\)/);
+});
+
 // Codex #753 r1: the collector listed cache names and URLs only. The stored answers are read too.
 const fakeStore = (items) => ({
   length: Object.keys(items).length,
