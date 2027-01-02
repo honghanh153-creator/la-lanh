@@ -354,6 +354,7 @@ def create_app(
                     daily_date_only_sky_from=resolved_settings.daily_date_only_sky_from,
                     keep_action_all_profiles=resolved_settings.keep_action_all_profiles,
                     daily_quiet_days=resolved_settings.daily_quiet_days,
+                    daily_no_repeat_from=resolved_settings.daily_no_repeat_from,
                     daily_la_line_memory=resolved_settings.daily_la_line_memory,
                 )
         try:

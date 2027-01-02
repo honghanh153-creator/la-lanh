@@ -176,6 +176,19 @@ test('month.* and insight.everyday|watch.* copy that hidden features wait on goe
   assert.ok(batch.indexOf('insight.other.q.01') === -1 || batch.indexOf('insight.other.q.01') > 3, 'other insight.* keeps registry order');
 });
 
+test('copy the no-repeat Daily edition waits on goes ahead of ordinary bundles', () => {
+  const waiting = ['meaning.daily.q.01', 'situation.wheel.leo.q', 'la.issue.q.05.direct', 'lighter.day.slow.01'];
+  const retired = ['takeaway.roast.q.01', 'la.issue.q.05.roast'];
+  const big = { version: 'copy-registry/v1', entries: [
+    ...Array.from({ length: batchSize + 5 }, (_, i) => ({ id: `daily.bundle.q.${i}.headline`, category: 'reading', text: `Câu thử ${i}.`, status: 'pending' })),
+    ...[...retired, ...waiting].map((id, i) => ({ id, category: 'reading', text: `Câu chống lặp thử ${i}.`, status: 'pending' })),
+  ] };
+  const batch = batchFor(big).map(e => e.id);
+  assert.deepEqual(batch.slice(0, waiting.length).sort(), [...waiting].sort());
+  // Roast copy (retired 26.12.2026, #1431) does not jump the queue.
+  for (const id of retired) assert.ok(!batch.includes(id) || batch.indexOf(id) >= waiting.length);
+});
+
 const entry = (id, status = 'pending') => ({ id, category: 'reading', text: 'Câu thử.', status });
 const bundle = (situation, n, status = 'pending') => ['headline', 'scene', 'action'].map(part => entry(`daily.bundle.${situation}.${String(n).padStart(2, '0')}.${part}`, status));
 

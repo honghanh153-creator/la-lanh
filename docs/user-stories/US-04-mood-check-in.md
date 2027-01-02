@@ -158,6 +158,7 @@ flowchart TD
   - Giới hạn khi mất mạng hẳn: việc nhẹ hiện ngay trên màn đang mở (Home). Mở sang màn khác lúc đó thì app chưa kiểm lại được phiên nên ẩn nội dung riêng tư ("Lá chưa bắt được sóng…") cho tới khi có mạng; trang note hiện việc nhẹ sau khi có mạng lại. Khi có mạng mà lưu lỗi, cả Home và trang note đều hiện việc nhẹ theo lựa chọn đang chờ.
   - Bằng chứng trình duyệt (#1061): `apps/web/tests/e2e/duoi-offline.spec.ts` chạy hai luồng trên ở 360 và 390 px, có ảnh, kiểm mood chỉ được lưu đúng một lần.
   - **Chưa xong:** chưa có e2e 360/390 px và ảnh cho bước tải lại trang.
+- **AC15 — Không đáp cùng một câu mỗi ngày (25.12.2026, dựng sau cờ tắt `MOOD_KEEPS_DAY_LINE`):** Khi cờ bật, chọn mood xong thì bong bóng giữ Lời của Lá hôm nay, không đổi sang câu đáp cố định của mood đó và không in câu đáp ở dòng trạng thái; nút mood hiện mood đã chọn. Lời của Lá có chữ mệt, đuối, bực, kiệt hay cạn thì không đứng cạnh "Rực" hoặc "Chill": bong bóng để trống. Note cũ không có Lời của Lá giữ câu đáp mood. Bật cùng lúc với bộ không lặp (US-21 AC19), theo R12.
 
 ## 9. Edge cases và solution
 
