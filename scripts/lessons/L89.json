@@ -4,9 +4,20 @@
  "from": "#948 phần E: kiểm tra trong server bị chặn 6 lần liền ngày 26.11 mà không có sự cố nào",
  "who": "claude",
  "due": "2026-11-29",
- "status": "open",
+ "status": "done",
  "progress": {
-  "done": "Phần 1 (một kiểm tra hỏng lặp lại mở đúng một sự cố ở lần thứ 3, đóng khi đạt lại) đã có từ #954: collab-check-streak.mjs, 7 test trong collab:test, có ca 26.11. Lời nhắc ops-watch hiện có lệnh --record server-inside, file trạng thái cho thấy ghi mỗi lần chạy (20.12).",
-  "remaining": "Phần 2 chưa có kiểm bằng máy: không máy nào giữ cho lệnh ghi kết quả ở lại trong lời nhắc ops-watch (ngoài repo). Cần thêm một điều kiện vào verifySkillRules (scripts/collab-ops-wrapper.mjs) báo khi lời nhắc mất lệnh, kèm test. Bản vá đã làm và thử đỏ-xanh, chưa đưa vào PR vì hàng chờ quá tải. Sau đó đặt status done và closedBy."
+  "done": "Phần 1 từ #954 (collab-check-streak.mjs, mở sự cố ở lần thứ 3, đóng khi đạt lại). Phần 2: verifySkillRules, chạy mỗi tick qua skillRuleHealth, báo khi lời nhắc la-lanh-ops-watch thiếu lệnh --record server-inside; đã kiểm trên lời nhắc thật: không báo.",
+  "remaining": "Không còn phần dở."
+ },
+ "test": {
+  "file": "scripts/collab-ops-wrapper.test.mjs",
+  "name": "L89: the ops-watch prompt must keep the command that records each run, or the tick says so"
+ },
+ "caller": {
+  "file": "scripts/collab-ops-wrapper.mjs",
+  "contains": "task === recordingTask"
+ },
+ "closedBy": {
+  "pr": 1511
  }
 }
