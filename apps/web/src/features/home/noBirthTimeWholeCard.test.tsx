@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  ApiProblem,
   getBirthSupplement,
   getCurrentDailyExperiment,
   getCurrentMood,
@@ -130,6 +131,14 @@ function words(element: Element): string[] {
 }
 const card = (selector: string) => document.querySelector(selector)!;
 
+/** What the synthesis route shows when the API has no reading to give: the fixed recovery card only. */
+const NO_READING = [
+  "Bản đọc sâu chưa về kịp.",
+  "Dữ liệu hiện tại vẫn được giữ nguyên. Bạn có thể thử lại mà không cần nhập lại thông tin sinh.",
+  "Thử lại",
+];
+const synthesisCards = () => Array.from(document.querySelectorAll("article, li, .cosmic-state")).flatMap(words);
+
 /** The frame a reading served with this precision may wear, around the served words and nothing else. */
 function readingCard(state: State, content: ReadingContent): string[] {
   const daily = content.purpose === "daily_note";
@@ -181,7 +190,9 @@ function serve(state: State) {
   vi.mocked(getDailyNote).mockResolvedValue(note(state));
   vi.mocked(getBirthSupplement).mockResolvedValue({ profile_id: "test", profile_level: 1, ...state.supplement } as never);
   vi.mocked(getInsightOverview).mockResolvedValue(overview(state));
-  vi.mocked(getPrivateReading).mockResolvedValue(projection(state, "reading_detail"));
+  // Without a chart the API answers 409 for this reading (routes/insights.py), never a projection.
+  if (state.chart) vi.mocked(getPrivateReading).mockResolvedValue(projection(state, "reading_detail"));
+  else vi.mocked(getPrivateReading).mockRejectedValue(new ApiProblem(409, "READING_INPUT_INCOMPLETE", "test"));
 }
 
 describe.each(states)("#1117 AC3 whole card: $name", (state) => {
@@ -218,8 +229,16 @@ describe.each(states)("#1117 AC3 whole card: $name", (state) => {
   });
 
   it("the synthesis page shows the served reading, or no reading at all without a chart", async () => {
-    if (!state.chart) return; // The API answers 409 READING_INPUT_INCOMPLETE; no screen links here.
     detail("synthesis");
+    if (!state.chart) {
+      // No screen links here, but the address can still be opened: no reading card, and a way on.
+      await screen.findByRole("heading", { name: "Bản đọc sâu chưa về kịp." });
+      expect(synthesisCards()).toEqual(NO_READING);
+      expect(screen.getByRole("link", { name: "Quay lại Bản đồ Lá" })).toHaveAttribute("href", "/insights");
+      screen.getByRole("button", { name: "Thử lại" }).click();
+      await waitFor(() => expect(getPrivateReading).toHaveBeenCalledTimes(2));
+      return;
+    }
     await screen.findByRole("heading", { name: `Câu mở ${state.precision}.` });
     expect(words(card("article.reading-content"))).toEqual(readingCard(state, reading(state, "reading_detail")));
   });
@@ -249,6 +268,14 @@ describe("#1117 AC3 whole card: negative controls", () => {
     await screen.findByRole("heading", { name: "Câu mở unknown." });
     return card("article.reading-content");
   }
+
+  it("notices a reading card on a synthesis page that should have none", async () => {
+    serve(dateOnly);
+    vi.mocked(getPrivateReading).mockResolvedValue(projection(dateOnly, "reading_detail"));
+    detail("synthesis");
+    await screen.findByRole("heading", { name: "Câu mở unknown." });
+    expect(synthesisCards()).not.toEqual(NO_READING);
+  });
 
   it("notices a label that upgrades a date-only reading", async () => {
     const element = await dateOnlyCard();

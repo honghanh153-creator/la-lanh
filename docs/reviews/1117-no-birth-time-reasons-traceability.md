@@ -110,14 +110,22 @@ Việc fix-forward của review PR #1242 (G2, §7.3 quy trình): thiếu test Pl
 
 Trạng thái: giờ chính xác có nơi sinh, giờ gần đúng có nơi sinh, giờ không rõ, giờ chính xác thiếu nơi sinh. Caller thật: `NoteDetailPage`, `HomePage`, `InsightsPage`, `ReadingDetailPage` (tổng hòa và tổng quan) với `ReadingContent`.
 
-Test mới `apps/web/src/features/home/noBirthTimeWholeCard.test.tsx` (22 ca, dữ liệu tổng hợp): thẻ Hôm nay, bản đọc tổng hòa và thẻ từng claim ở tổng quan được so **toàn bộ chữ, theo thứ tự** (kể cả phần gập) với dữ liệu API trả cộng đúng khung chữ cố định của độ chính xác đó. Thẻ bản đồ (Insights) so chữ của thẻ tổng hòa và ghi chú giờ gần đúng; thẻ Home so các câu lấy từ API và cấm chữ nói về lá số, cung mọc, nhà, "chính xác". Đối chứng âm trong file: đổi nhãn bản đọc ngày sinh thành "Aura · Tổng hòa lá số" và thêm "ở Nhà 7" vào một căn cứ đều bị phát hiện.
+Kế hoạch: [31.12](https://github.com/honghanh153-creator/la-lanh/issues/1117#issuecomment-8239847458), [phần còn lại 02.01](https://github.com/honghanh153-creator/la-lanh/issues/1117#issuecomment-8302173780).
+
+Test mới `apps/web/src/features/home/noBirthTimeWholeCard.test.tsx` (23 ca, dữ liệu tổng hợp): thẻ Hôm nay, bản đọc tổng hòa và thẻ từng claim ở tổng quan được so **toàn bộ chữ, theo thứ tự** (kể cả phần gập) với dữ liệu API trả cộng đúng khung chữ cố định của độ chính xác đó. Thẻ bản đồ (Insights) so chữ của thẻ tổng hòa và ghi chú giờ gần đúng; thẻ Home so các câu lấy từ API và cấm chữ nói về lá số, cung mọc, nhà, "chính xác". Đối chứng âm trong file: đổi nhãn bản đọc ngày sinh thành "Aura · Tổng hòa lá số" và thêm "ở Nhà 7" vào một căn cứ đều bị phát hiện.
 
 Lỗi thật test bắt được: hai hồ sơ đọc từ ngày sinh (giờ không rõ, thiếu nơi sinh), panel "Note này dựa vào đâu?" ghi "Note này dựa trên lá số gốc của bạn." dù không có lá số. Đỏ trước khi sửa (2 failed, 20 passed), xanh sau khi sửa (22 passed). Sửa: `ReadingContent.tsx` không hiện câu đó khi `mode` là `vibe_fallback`; không thêm chữ mới, không đổi API hay dữ liệu.
 
-Trình duyệt: `apps/web/tests/e2e/no-birth-time-cards.spec.ts` nay mở panel căn cứ ở Hôm nay (kiểm câu trên chỉ có khi có lá số, không tràn ở 360 và 390) và chụp toàn thẻ ở cả 360 và 390 (WebKit iPhone 13), 4 hồ sơ x 3 màn: `docs/reviews/2026-12-12-no-birth-time-1117/mobile-chromium/`. Bản đọc tổng hòa (`/insights/synthesis`) và thẻ bản đồ chỉ kiểm bằng test component, chưa có ảnh trình duyệt.
+Trình duyệt: `apps/web/tests/e2e/no-birth-time-cards.spec.ts` nay mở panel căn cứ ở Hôm nay (kiểm câu trên chỉ có khi có lá số, không tràn ở 360 và 390) và chụp toàn thẻ ở cả 360 và 390 (WebKit iPhone 13), 4 hồ sơ x 3 màn: `docs/reviews/2026-12-12-no-birth-time-1117/mobile-chromium/`.
+
+Bổ sung 02.01 (phần còn thiếu của AC3, gồm hai ghi chú P2 của #1639):
+- Hai hồ sơ không có lá số mở thẳng `/insights/synthesis`: API giả trả đúng 409 `READING_INPUT_INCOMPLETE` như route thật; màn chỉ có thẻ "Bản đọc sâu chưa về kịp." (so toàn bộ chữ), không thẻ bản đọc, có "Thử lại" (gọi lại API) và "Quay lại Bản đồ Lá". Trước đây ca này thoát sớm, không kiểm gì. Đối chứng âm trong file: trả một bản đọc cho hồ sơ này thì phép so đỏ; thêm tạm một đoạn "lá số của bạn" vào thẻ lỗi của `ReadingDetailPage.tsx` làm 2 ca đỏ, đã khôi phục.
+- Spec trình duyệt thêm hai màn Bản đồ (`/insights`) và bản đọc tổng hòa: nay 4 hồ sơ x 5 màn, ảnh 360 và 390 (`map-*`, `synthesis-*`). Thẻ tổng hòa ở cả hai màn được so toàn bộ chữ với dữ liệu giả; hồ sơ không lá số ra màn khóa (Bản đồ) hoặc thẻ thử lại (tổng hòa). Kết quả: 40/40 (WebKit iPhone 13 và Chromium desktop).
+- Không đổi code sản phẩm, copy, API hay cờ.
 
 Ghi nhận, chưa đổi:
 - Panel của bản đọc ngày sinh vẫn có hai tiêu đề "Chi tiết lá số" và "Căn cứ trong lá số"; đổi tên là chữ mới, cần duyệt.
 - Quan sát khi viết e2e (Chromium desktop, ngoài phạm vi): sau khi đi hết bằng Tab, cú bấm đầu tiên bị mất vì cửa sổ nhận lại focus, `SessionBoundary` kiểm lại phiên và thay trang bằng màn tải. Đó là cơ chế kiểm phiên sẵn có, không sửa ở đây; test mở panel trước khi đi Tab.
 - `/insights/synthesis` không có ghi chú giờ gần đúng riêng (đường vào là thẻ bản đồ, nơi ghi chú đã hiện). Cần người review xem US-06 AC05 đã đủ chưa.
+- Địa chỉ `/insights/synthesis` của hồ sơ không lá số (không màn nào dẫn tới) ghi "chưa về kịp", "Thử lại", dù bản đọc chỉ có khi thêm dữ liệu sinh. Không nâng độ chắc hay căn cứ; đổi câu là chữ hoặc hành vi mới, cần việc riêng.
 - AC1: không thấy phần code nào còn thiếu ngoài việc duyệt ba câu `web.insights.precision-reason.*` và bật cờ `approved` cùng lúc.
