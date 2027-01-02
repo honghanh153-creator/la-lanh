@@ -4,7 +4,7 @@
  "from": "Phiếu thanh tra Anti 12:57 ngày 20.12.2026: com.lalanh.codex-doi-soat (launchd 22:15) từ chối chạy 16 đêm liền từ 05.12 (đêm 16 là 20.12; vẫn thiếu approved.json v2) vì thiếu approved.json v2 (phiếu Codex phải ký, chưa từng có); không ai nhìn thấy cho tới khi thanh tra đọc file kết quả",
  "who": "claude",
  "due": "2026-12-23",
- "status": "open",
+ "status": "done",
  "test": {
   "file": "scripts/collab-task-out-watch.test.mjs",
   "name": "L122: more than two nights of the same refusal is a problem; two nights is not"
@@ -15,6 +15,9 @@
  },
  "progress": {
   "done": "scripts/collab-task-out-watch.mjs đọc file kết quả của tác vụ (chỉ đọc), đếm số đêm liền (ngày lịch kề nhau) 'chưa chạy model' tính từ dòng cuối (dòng khác loại cắt chuỗi), và đếm tác vụ không ghi dòng nào quá 2 ngày; tick gọi outWatch trong bước watchdog (một alert mỗi đợt, đóng chỉ khi dòng cuối có ngày nói tác vụ đã chạy thật; file thiếu, không đọc được, rỗng hoặc dòng cuối là lỗi thì giữ alert mở) và đưa một dòng vào bảng buổi sáng. Thử trên log thật 05.12–19.12: báo 16 đêm. Đỏ-xanh đã thử: nâng ngưỡng lên 9 đêm thì 4 test đỏ; tháo dòng gọi trong tick thì test đỏ.",
-  "remaining": "Nguyên nhân gốc là việc của Codex, không phải Claude: nghiệm thu bản kê (node codex-doi-soat.mjs --manifest) rồi ghi approved.json v2; đóng băng bản sao script ops cho tác vụ để phiếu không lệch mỗi lần ops đổi. Mã tác vụ nằm ngoài repo nên PR này không sửa được. Đóng bài học sau khi PR merge vào collab/integration và Codex xác nhận."
+  "remaining": "Gốc việc (approved.json v2 của codex-doi-soat) là việc của Codex, ngoài phạm vi bài học này: ops-alert #1353 vẫn mở và báo đúng điều đó. Bài học chỉ hứa báo động, và đã có bằng chứng chạy thật: tick mở #1353 lúc 11:22 ngày 21.12, 11 phút sau khi #1313 gộp."
+ },
+ "closedBy": {
+  "pr": 1313
  }
 }
