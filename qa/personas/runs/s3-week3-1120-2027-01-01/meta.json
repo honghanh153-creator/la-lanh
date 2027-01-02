@@ -1,0 +1,43 @@
+{
+ "issue": 1120,
+ "build": "S3",
+ "git_head": "9f70c95c8ab14149630fc4625f4645441326cb2a",
+ "persona_sim": {
+  "git_head": "9f70c95c8ab14149630fc4625f4645441326cb2a",
+  "start": "2026-11-14",
+  "days": 29,
+  "personas": 1000,
+  "rows": 29000,
+  "seconds": 1650.4,
+  "database": "local SQLite per worker (synthetic, deleted with the temp dir)",
+  "clock": "time_machine.travel per call, 12:01-12:05 Asia/Ho_Chi_Minh",
+  "generation": "off (Settings default); no provider call",
+  "daily_variety_from": "2026-10-19"
+ },
+ "weeknote": {
+  "git_head": "9f70c95c8ab14149630fc4625f4645441326cb2a",
+  "set": "R",
+  "personas": 200,
+  "rows": 800,
+  "states": {
+   "ready": 514,
+   "insufficient": 286
+  },
+  "flags": "week_note_enabled=True in this process only; release-like otherwise",
+  "database": "temporary SQLite per worker, deleted afterwards"
+ },
+ "rubrics": {
+  "daily": "app-judge-v7-2026-12-15 (scorer of commit 18e78b5ab)",
+  "week": "week-judge-v1-2026-12-20"
+ },
+ "judge": "Claude Sonnet subagents, blind opaque ids, one pass per packet; planted cases 10/10",
+ "identity_check": {
+  "w3_people": 514,
+  "w3_persona_packets_identical_to_S2": 0,
+  "w3_judged_days_identical": "10/2056",
+  "week_R_people_unchanged_text_carried_from_S2": 99,
+  "week_R_people_judged": 101,
+  "week_rows_identical": "488/800"
+ },
+ "date_only_certainty_tests": "42 passed"
+}
