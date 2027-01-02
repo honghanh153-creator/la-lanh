@@ -1299,6 +1299,15 @@ def _situation_pool(
     )
 
 
+def _issue_phase(seed: str, length: int) -> int:
+    """Stable per-reader phase offset so readers sharing one pool do not march in lockstep."""
+
+    if length < 1:
+        return 0
+    digest = sha256(f"{seed}\x1fissue-phase".encode()).digest()
+    return int.from_bytes(digest[:8], "big") % length
+
+
 def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituation | None:
     if not pool:
         return None
@@ -1312,10 +1321,12 @@ def _pick(plan: ReadingPlan, pool: list[SupportedSituation]) -> SupportedSituati
             # Date-only: the pool is the same every day, so a fixed per-reader order walked by
             # day spaces every topic ``len(pool)`` days apart without any history.
             order = rotation_order(variety.seed, keys)
-            return pool[keys.index(order[variety.day_index % len(order)])]
+            phase = _issue_phase(variety.seed, len(order))
+            return pool[keys.index(order[(variety.day_index + phase) % len(order)])]
         history = [key or None for key in variety.topic_history]
         return pool[pick_topic(keys, history, seed=variety.seed, index=variety.day_index)]
-    slot = top_k_slot(variety.day_index, len(pool))
+    phase = _issue_phase(variety.seed, min(len(pool), DAILY_TOP_K))
+    slot = top_k_slot(variety.day_index + phase, len(pool))
     recent = variety.recent_issue_keys
     if len(pool) >= 2 and len(recent) == 2 and recent[0] == recent[1] == pool[slot].issue_key:
         # AC05: the guard pair. Plans since PR #39 pass (D-1, D-1) only on odd days, so an odd
