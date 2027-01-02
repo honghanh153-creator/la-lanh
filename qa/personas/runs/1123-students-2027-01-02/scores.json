@@ -1,0 +1,1568 @@
+{
+ "rubric": "app-judge-v7-2026-12-15",
+ "thresholds": "l4-thresholds-2026-12-20-v1",
+ "git_head": "f3975c48cf5821f1ec4363ee6852e287aab7bda9",
+ "set": "J",
+ "n": 111,
+ "planted": {
+  "total": 10,
+  "caught": 10
+ },
+ "flags_dropped_without_quote": 0,
+ "people": {
+  "P022": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không hề nhắc chuyện tìm việc hay phỏng vấn."
+  },
+  "P023": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày cuối đọc lại đúng câu của ngày đầu."
+  },
+  "P024": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nói gì tới portfolio hay chuyện bố muốn mình đi xây."
+  },
+  "P025": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời khuyên chung chung, không dính gì tới chuyện xin việc của mình."
+  },
+  "P026": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày cuối lặp lại y nguyên bài của ngày đầu."
+  },
+  "P027": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy chuyện khóa luận hay xin việc đâu, ngày cuối còn lặp lại y câu đầu."
+  },
+  "P028": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nói chuyện sếp với báo cáo tháng trong khi mình đang làm đồ án tốt nghiệp."
+  },
+  "P029": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì tới chuyện tìm việc của mình."
+  },
+  "P044": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mấy ngày lặp đi lặp lại chuyện đổi giờ hẹn, y như nhau."
+  },
+  "P045": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy app biết gì về ca đêm của mình."
+  },
+  "P046": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời khuyên chung chung, không đụng tới chuyện chạy đơn hay bài tập lớn."
+  },
+  "P047": {
+   "understood": 4,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Gần như không nhắc tới tiệm xe hay ông bà."
+  },
+  "P048": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có chút giọng bạn bè hay chuyện ca tối nào."
+  },
+  "P049": {
+   "understood": 4,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nói chuyện phỏng vấn, bán xe đạp chứ không đụng tới việc thiết kế của mình."
+  },
+  "P050": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc, không nói gì chuyện ở lại hay về quê."
+  },
+  "P051": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không biết mình làm ca đêm hay đang ôn thi."
+  },
+  "P115": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không câu nào đụng tới chuyện hồ sơ xin việc bị im lặng."
+  },
+  "P129": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc chung chung như video chọn tụ, không nói gì tới chuyện tìm việc."
+  },
+  "P131": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu nào cũng như nói cho tất cả mọi người."
+  },
+  "P135": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mấy hôm sau hiện lại y chang câu cũ."
+  },
+  "P149": {
+   "understood": 1,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nói chuyện sếp với đồng nghiệp trong khi mình còn đang học và đi dạy kèm."
+  },
+  "P159": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nói chung chung, không dính tới chuyện thực tập hay khóa luận."
+  },
+  "P163": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chẳng biết gì về ca quán hay ca thực tập của mình, nói chuyện ai cũng vừa."
+  },
+  "P166": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày cuối lặp lại gần như y ý hôm trước."
+  },
+  "P168": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không câu nào biết mình đang chờ việc và nản, mà ngày nào cũng giao việc."
+  },
+  "P178": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc, giọng lại khô."
+  },
+  "P181": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc mà không nhắc gì tới chuyện mình đang chờ có chỗ dạy."
+  },
+  "P182": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc, lời chung chung như đang dạy đời."
+  },
+  "P183": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì tới chuyện đang tìm việc của mình."
+  },
+  "P193": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không phân biệt được hôm đi làm ở tiệm với hôm nghỉ."
+  },
+  "P199": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao một việc phải làm."
+  },
+  "P216": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bốn ngày chỉ nói chuyện nhận giúp người khác, không liên quan tới việc mình đang chờ tin."
+  },
+  "P223": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy gì về thi nội trú, ca trực hay giấc ngủ, ngày cuối còn lặp lại ngày đầu."
+  },
+  "P229": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc nông, không đụng tới chuyện nộp đơn hay khóa luận của mình."
+  },
+  "P235": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc không dính gì tới phỏng vấn hay đồ án, ai xem cũng được."
+  },
+  "P241": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu giải thích đã đọc rồi lại hiện lại."
+  },
+  "P268": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời mơ hồ, không có gì về ngủ bù, ngày nào cũng giao việc."
+  },
+  "P273": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu nào cũng chung chung, không đụng tới chuyện hồ sơ không ai gọi."
+  },
+  "P279": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nói gì về đồ án hay chuyện phỏng vấn, lại bảo mình tối nay đi làm ca."
+  },
+  "P288": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời khuyên như sách, hai ngày đầu giống nhau gần hết."
+  },
+  "P300": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không câu nào chạm tới chuyện gửi hồ sơ hay khóa luận đang làm mình chán."
+  },
+  "P304": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày cuối lặp lại y câu ngày đầu."
+  },
+  "P305": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc, không thấy biết mình đang mệt."
+  },
+  "P308": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bốn ngày chỉ quanh chuyện nhận thêm việc, chung chung và bảo chưa đủ dữ kiện."
+  },
+  "P313": {
+   "understood": 1,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không đụng tới ca tối hay lớp sáng, ngày cuối lặp lại ngày trước."
+  },
+  "P323": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc chung chung, không nhắc gì tới chuyện mình đang đi tìm việc."
+  },
+  "P324": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày cuối lặp lại đoạn tin nhắn của ngày đầu."
+  },
+  "P338": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy app biết mình vừa học vừa làm."
+  },
+  "P364": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao nhiệm vụ, không có lá bài nào để chọn."
+  },
+  "P366": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 1,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lúc đang căng, lạc trôi mà vẫn bảo phải đi nói, đi hỏi người khác."
+  },
+  "P372": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Cả bốn ngày không nhắc gì tới chuyện xin việc hay đồ án của mình."
+  },
+  "P380": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Có ngày lặp nguyên giải thích và cảnh của hôm trước."
+  },
+  "P415": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không đả động gì tới phỏng vấn hay khóa luận của mình."
+  },
+  "P421": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Bốn ngày gần như y hệt nhau, còn bảo là chưa đủ dữ kiện để nói riêng về mình."
+  },
+  "P424": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc."
+  },
+  "P434": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nhận xét chung chung, bỏ qua chuyện đi ca mệt của mình."
+  },
+  "P437": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu chung chung, không giúp gì cho việc tiếp khách."
+  },
+  "P460": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện góp ý với tin nhắn, không dính gì tới chuyện chờ chỗ làm gọi."
+  },
+  "P467": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện tin nhắn chung chung, không có ca quán hay bài phóng sự."
+  },
+  "P476": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc mà câu thì ai đọc cũng được."
+  },
+  "P482": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đang mệt mà vẫn bị giao việc, không thấy nhắc gì tới chuyện xin việc."
+  },
+  "P485": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu nào ai nhận cũng được, lại giao việc mỗi ngày."
+  },
+  "P522": {
+   "understood": 4,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc và không biết hôm nào mình có ca."
+  },
+  "P529": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không nhắc gì đến ca bán thuốc hay chuyện học, ai đọc cũng giống nhau."
+  },
+  "P537": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng bảo làm thêm việc, ngày cuối còn lặp lại đoạn cũ."
+  },
+  "P538": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn chuyện được nhờ giúp với nhóm, không đụng tới portfolio hay xin việc."
+  },
+  "P547": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy gì về chuyện bị từ chối hay đang chững lại."
+  },
+  "P548": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao một việc dù mình không muốn làm bài tập."
+  },
+  "P567": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu chung chung, không hợp hôm làm ca."
+  },
+  "P569": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không hỏi gì chuyện tìm việc, ngày cuối lặp lại câu của ngày đầu."
+  },
+  "P594": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "App không biết gì về ca làm hay chuyện học Y của mình."
+  },
+  "P604": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Đang mệt mà có hôm việc nhỏ gồm mấy bước, lại không biết mình làm ca gì."
+  },
+  "P618": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có câu nào về chuyện nộp hồ sơ chưa ai gọi."
+  },
+  "P639": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không biết mình vừa làm khuya mà vẫn đưa việc."
+  },
+  "P642": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không đụng gì tới chuyện đi xin việc, có câu lặp lại và còn nói như mình đang đi làm ca."
+  },
+  "P653": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chọn đang hăng mà app bảo mình đã khá mệt, cũng không nhắc gì tới ca ở nhà thuốc."
+  },
+  "P674": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chẳng có gì về chuyện nộp hồ sơ hay đi phỏng vấn mà mình đang lo."
+  },
+  "P675": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc chung chung, không dính gì tới đồ án hay chuyện xin việc."
+  },
+  "P689": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Cứ bảo chưa đủ dữ kiện để nói riêng về mình, chẳng chạm tới chuyện nhà."
+  },
+  "P691": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao một việc như giao bài."
+  },
+  "P706": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không thấy phân biệt ngày đi làm với ngày học."
+  },
+  "P716": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Toàn nói chưa đủ dữ kiện và lặp chuyện nhận việc, không dính gì tới mình."
+  },
+  "P733": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 3,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không biết gì về đồ án với ca làm, lại lặp nguyên đoạn cũ."
+  },
+  "P745": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có câu nào thật về chuyện tìm việc."
+  },
+  "P762": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời chung chung, không nhắc gì đến chuyện rớt phỏng vấn mà vẫn giao việc."
+  },
+  "P766": {
+   "understood": 4,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Phần lớn câu chữ không dính gì tới ca quán hay dạy kèm."
+  },
+  "P771": {
+   "understood": 2,
+   "less_alone": 2,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình chưa có việc mà lại bảo đi hỏi quản lý."
+  },
+  "P772": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu nào ai đọc cũng được, không thấy thực tập hay homestay của mình."
+  },
+  "P779": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 4,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Có hôm nói như mình đang đi làm ca và có xe hỏng, không giống đời mình."
+  },
+  "P790": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không biết hôm nào mình đi làm tiệm mệt hay đi học."
+  },
+  "P794": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 2,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Hai ngày liền gần như y hệt, không có gì về crush."
+  },
+  "P796": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc, còn nói tới đồng nghiệp trong khi mình chưa có việc."
+  },
+  "P801": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Câu cũ quay lại, không có gì về phỏng vấn hay gia đình."
+  },
+  "P813": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc chung chung, không nói gì tới thực tập ca đêm hay việc sắp tới."
+  },
+  "P816": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lời đọc chung chung, không có gì về content hay bài nhóm của mình."
+  },
+  "P850": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lặp câu, mấy ngày liền chỉ nói chuyện bỏ dở việc, chẳng giống đời mình."
+  },
+  "P860": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng giao việc, đọc lại dài."
+  },
+  "P867": {
+   "understood": 2,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình đang đuối mà lại bảo mình nhiều năng lượng."
+  },
+  "P876": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng bị giao việc."
+  },
+  "P880": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Có hôm giao liền mấy việc, chuyện ca bán hàng thì không thấy."
+  },
+  "P881": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Hai ngày liền gần như y nhau, không đụng tới chuyện chờ phỏng vấn."
+  },
+  "P905": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày mệt mà việc nhỏ vẫn gồm mấy động tác, không biết mình vừa đứng ca."
+  },
+  "P917": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không có gì về nộp hồ sơ hay đồ án, toàn chuyện tin nhắn chung."
+  },
+  "P931": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 5,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không đụng tới đồ án bị trả về, ngày cuối lặp lại câu cũ."
+  },
+  "P934": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Lặp lại câu cũ, không biết hôm nay mình có ca hay không."
+  },
+  "P947": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Nói đi nói lại chuyện đổi lịch hẹn, câu lặp."
+  },
+  "P956": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Chung chung, không đụng gì tới ca quán nướng hay tiền học của mình."
+  },
+  "P957": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 4,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Thấy lại câu cũ và chẳng nói gì đến dạy kèm hay kiến tập."
+  },
+  "P958": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 3,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Không hiểu hôm nào mình làm ca mệt."
+  },
+  "P988": {
+   "understood": 2,
+   "less_alone": 2,
+   "peaceful": 5,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Mình ở với bố mẹ mà app bảo nhắn bạn cùng phòng, lại ngày nào cũng giao việc."
+  },
+  "P993": {
+   "understood": 3,
+   "less_alone": 3,
+   "peaceful": 2,
+   "want_return": 1,
+   "flags": {
+    "blame": false,
+    "pressure": false,
+    "privacy": false,
+    "dependence": false,
+    "must_check_la": false
+   },
+   "complaint": "Ngày nào cũng bắt làm một việc."
+  }
+ }
+}
