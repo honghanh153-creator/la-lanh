@@ -147,6 +147,14 @@ test('#719: label changes and body edits never cancel the main run; code, retarg
   assert.notEqual(meta, main);
 });
 
+// #1667: a slow runner needed up to 75 minutes and the old 60 minute limit cancelled it with no failing test.
+test('the check job timeout leaves room for a full run on a slow runner', () => {
+  const job = lines.slice(lines.findIndex(l => l === '  check:') + 1);
+  const end = job.findIndex(l => /^ {0,2}\S/.test(l));
+  const limits = (end < 0 ? job : job.slice(0, end)).filter(l => /^ {4}timeout-minutes:/.test(l));
+  assert.deepEqual(limits, ['    timeout-minutes: 90']);
+});
+
 test('renaming scripts/qa-server.mjs to scripts/collab-qa-server.mjs is classified full', () => {
   assert.equal(classify(dir => git(dir, 'mv', 'scripts/qa-server.mjs', 'scripts/collab-qa-server.mjs')), 'full');
 });
