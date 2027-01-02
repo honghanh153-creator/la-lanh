@@ -231,6 +231,8 @@ Lần đo đầu (PR #1586) ra 2,74, dưới ngưỡng 3,7. Sau đó lời đáp
 
 **Cập nhật 31.12.2026:** đã đo lại trên chữ sau #1588 (vẫn gồm câu `pending`), cùng ngưỡng: **2,77** (2,72–2,81), **AC-M01 vẫn trượt**; cờ hại 0/1000; số người mở chưa đo. Cờ tính năng vẫn tắt. [Báo cáo](../reviews/2026-12-31-1276-ba-lo-do-lai/bao-cao.md).
 
+**Cập nhật 02.01.2027:** lời đáp từng món được viết riêng, câu mức nặng và câu kết không còn đọc lại nút (câu mới `pending`). Đo lại một lượt, cùng ngưỡng: **3,05** (2,97–3,14), **AC-M01 vẫn trượt**; cờ hại 0/1000; số người mở chưa đo. Giám khảo lượt này dùng thang rộng hơn lượt trước, nên không quy hết phần tăng cho chữ mới. Cờ tính năng vẫn tắt. [Báo cáo](../reviews/2027-01-02-1276-ba-lo-loi-dap/bao-cao.md).
+
 ## Tracking
 
 Không thêm analytics, URL hay lưu trữ riêng cho hành vi mở ba lô (AC-B25, AC-B26). Cách đo tỉ lệ mở trên người thật chưa quyết (AC-M04).
