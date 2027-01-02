@@ -1,0 +1,17 @@
+{
+ "id": "L137",
+ "title": "Vòng không tự mở lại thứ nó đang chờ: đổi nhãn st: mở lượt CI mới, nên đọc CI trước và giữ nguyên nhãn khi CI ở head chưa xong hoặc vừa xanh chờ check lại (#1655)",
+ "from": "Sự cố 02.01 trên #1625: CI xanh hai lần ở cùng head nhưng nhãn của vòng mở lượt mới trước khi check đọc, PR kẹt claude-fix",
+ "who": "claude",
+ "due": "2027-01-16",
+ "status": "open",
+ "test": {
+  "file": "scripts/collab-loop.test.mjs",
+  "name": "#1655: a CI FAIL, then green at the same head, is rechecked without a label edit that restarts CI"
+ },
+ "caller": {
+  "file": "scripts/collab-labels.mjs",
+  "contains": "t.holdLabel"
+ },
+ "gaps": "Đóng khi PR của #1655 gộp vào collab/integration và một PR bị CI đỏ giả được PASS ở cùng head."
+}
