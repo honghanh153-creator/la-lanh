@@ -219,6 +219,23 @@ async def test_a_line_known_before_the_switch_waits_for_the_last_visit(
     assert [hit for hit in known if hit[2] - hit[1] <= last_visit] == []
 
 
+async def test_a_no_repeat_card_is_read_in_the_direct_voice(edition_approved: None) -> None:
+    """Roast is retired (26.12.2026, #1431) and its copy is no longer approved, so the edition does
+    not wait for it: an old request with ``voice=roast`` gets the direct card (AC-CK-05)."""
+
+    owner, snapshot = _readers("exact", 1)[0]
+    service = _service(MemoryReadingRepository())
+    for day in range(6):
+        direct = await _project(service, owner, snapshot, day)
+        assert direct.sections.direct_only and direct.sections.companion_roast is None
+        assert await _project(service, owner, snapshot, day, ReadingVoice.ROAST) == direct
+    ordinary = _service(MemoryReadingRepository(), None)
+    card = await _project(ordinary, owner, snapshot, 0)
+    assert not card.sections.direct_only
+    assert await _project(ordinary, owner, snapshot, 0, ReadingVoice.ROAST) != card
+    assert [entry for entry in edition_copy_ids() if "roast" in entry] == []
+
+
 def test_an_edition_and_its_day_are_set_together() -> None:
     fields = {"key_version": 1, "catalog_version": "c", "seed": "ab" * 16, "day_index": 40}
     with pytest.raises(ValueError, match="set together"):
@@ -384,7 +401,6 @@ def test_the_daily_gate_takes_every_companion_line_of_the_edition() -> None:
         entry: failures
         for entry in edition_copy_ids()
         if entry.startswith("la.issue.")
-        and entry.endswith(".direct")
         and (failures := _companion_failures(registry[entry].text, "title", "action"))
     }
     assert refused == {}

@@ -32,7 +32,7 @@ Chọn d, gọi trong mã là "wheel" (`no_repeat.py`).
 - Câu của một ngày là hàm của lá số, hạt xoay và ngày. Nghỉ mấy ngày không đổi gì. Không đọc lịch sử, không nhớ trên máy, không thu thêm dữ liệu. Vì vậy cách này không cần phần nhớ trên máy của #1396. Khi cả hai công tắc cùng bật, note của bộ này không đọc trí nhớ đó; chỉ note thường mới đọc.
 - Bật theo cả bộ: một câu chưa duyệt thì `edition_ready()` sai và người đọc nhận đúng note như trước. Công tắc là `LA_LANH_DAILY_NO_REPEAT_FROM`, một ngày, mặc định không đặt.
 - Các cổng nội dung của Daily giữ nguyên. `la.issue.missing-context.02.direct` đã duyệt nhưng cổng Daily chặn (đoán ý người khác), nên chủ đề đó dùng cặp 05 của nhánh `agent/claude/626-la-issue-rewrite`, chép nguyên chữ.
-- Giọng Cà khịa trên thẻ này bỏ phần mở và phần đệm cố định, vì hai phần đó giống nhau mỗi ngày.
+- Chỉ có giọng thẳng. Giọng Cà khịa đã ngừng từ 26.12 (#1431), nên bộ không chờ câu Cà khịa nào. Yêu cầu cũ còn mang `voice=roast` nhận đúng thẻ giọng thẳng, như AC-CK-05 của US-20-22.
 
 ## 4. Kết quả đo
 
@@ -49,16 +49,19 @@ Chọn d, gọi trong mã là "wheel" (`no_repeat.py`).
 | Lời của Lá | 85,5% | 91,7 / 94,1% | **0** | 50,0 / 66,7% |
 | "Vì sao hôm nay?" | 5,0% | 5,5 / 5,7% | **0** | dưới 0,1% |
 
-Người không gặp ngày lặp tiêu đề nào trong 30 ngày: 0 trên 1.000 trước, 1.000 trên 1.000 sau. Khoảng cách ngắn nhất giữa hai lần gặp cùng một câu là 30 ngày. Giọng Cà khịa, 1.000 người × 30 ngày: cũng 0 ở mọi phần.
+Người không gặp ngày lặp tiêu đề nào trong 30 ngày: 0 trên 1.000 trước, 1.000 trên 1.000 sau. Khoảng cách ngắn nhất giữa hai lần gặp cùng một câu là 30 ngày.
 
 Kiểm ở mức câu trên cả thẻ, giữa các phần với nhau: trong 90 ngày không câu nào hiện lại trước 30 ngày, kể cả hiện ở phần khác của thẻ.
 
-**Cái mất:** "Vì sao hôm nay?" (câu nối vị trí hành tinh hôm nay với lá số) hiện ít hơn: từ 17,2% còn 0,7% số ngày của người có giờ sinh chính xác. Trước đây hành tinh trong ngày được quyền kéo chủ đề theo nó; nay chủ đề đi theo thứ tự cố định, và câu này chỉ hiện khi hành tinh thật sự chạm đúng chủ đề của ngày. Đã thử cho đổi thứ tự trong từng vòng sáu ngày để hợp hành tinh: 40 người × 60 ngày, nhiều nhất cũng chỉ 3,0% số ngày, mà mỗi phần phải thêm một câu cho mỗi chủ đề. Vì vậy không làm. Muốn có lại câu này thường xuyên thì cần một dòng riêng về bầu trời, không gắn với chủ đề của thẻ; đó là chữ mới và tính năng riêng.
+**Đo lại 02.01.2027** trên nhánh chung `c20ff145`, sau khi bỏ giọng Cà khịa và viết lại các câu bị trả: 200 người giả × 30 ngày từ 10.01.2027, coi 163 câu còn chờ là đã duyệt. 6.000 note, không note nào lỗi hay bị cổng chặn, 0 ngày lặp ở mọi phần cho cả ba loại giờ sinh. Chỉ dùng câu đã duyệt hôm nay thì bộ chưa chạy và người đọc vẫn gặp 25,5 ngày lặp trong 30 ngày. Các bảng trong tài liệu này là số ngày 25.12.
+
+**Cái mất:** "Vì sao hôm nay?" (câu nối vị trí hành tinh hôm nay với lá số) hiện ít hơn: từ 17,2% còn 0,7% số ngày của người có giờ sinh chính xác. Trước đây hành tinh trong ngày được quyền kéo chủ đề theo nó; nay chủ đề đi theo thứ tự cố định, và câu này chỉ hiện khi hành tinh thật sự chạm đúng chủ đề của ngày. Đã thử cho đổi thứ tự trong từng vòng sáu ngày để hợp hành tinh: 40 người × 60 ngày, nhiều nhất cũng chỉ 3,0% số ngày, mà mỗi phần phải thêm một câu cho mỗi chủ đề. Vì vậy không làm. Ngày 02.01.2027, điều phối của dự án chọn chấp nhận cái mất này để đạt 0 ngày lặp; đây là lựa chọn của điều phối, chưa phải chủ dự án duyệt. Muốn có lại câu này thường xuyên thì cần một dòng riêng về bầu trời, không gắn với chủ đề của thẻ; đó là chữ mới và tính năng riêng.
 
 ## 5. Hệ quả
 
-- **Chữ:** bộ này cần 349 câu của thẻ và các việc nhẹ theo ngày; lúc viết có 266 câu chưa duyệt. 126 câu đã nằm chờ sẵn trong kho, 140 câu viết mới ở PR này: 60 câu mở đầu giải thích (4 cho mỗi chủ đề), 24 câu cho cung Mặt Trời, 54 việc nhẹ theo ngày, 1 cặp Lời của Lá (cặp này nay đã vào nhánh chung qua #1397). Tất cả `pending`; sau khi nhận lô duyệt #1395 (tối 25.12) còn 260 câu chưa duyệt; Codex duyệt theo lô như mọi câu khác. Không câu nào thuộc nhóm đồng ý, khủng hoảng hay an toàn. Lô duyệt nay lấy các nhóm này trước.
-- **Câu bị giữ lại:** #1395 giữ 16 câu không cho lô duyệt, vì bảo người đọc phải làm gì hoặc làm hỏng bộ kiểm câu chữ (`scripts/copy-batch-held.json`). Bốn câu trong số đó và ba câu cùng kiểu từng nằm trong bộ này; còn một câu bị giữ là công tắc không bao giờ có hiệu lực. Bộ đã đổi sang sáu câu khác có sẵn trong kho và viết lại một câu Cà khịa (`takeaway.roast.defend-old-choice.07`, vẫn `pending`). `test_the_edition_waits_for_no_line_that_cannot_be_approved` chặn chuyện này quay lại.
+- **Chữ:** ngày 02.01.2027 còn 163 câu chưa duyệt: 60 câu mở đầu giải thích, 54 việc nhẹ theo ngày, 24 câu cho cung Mặt Trời ở thẻ chỉ có ngày sinh, 21 câu chốt, 2 câu cung Mặt Trời của thẻ thường, 2 việc nhẹ. Tất cả `pending`; Codex duyệt theo lô như mọi câu khác, và lô duyệt lấy các nhóm này trước. Không câu nào thuộc nhóm đồng ý, khủng hoảng hay an toàn.
+- **Câu đã bị trả:** từ 25.12 đến 30.12 các lô duyệt trả lại một số câu chốt bộ này từng chọn. Bộ đổi sang câu đã duyệt khi có, phần còn lại viết lại theo đúng lý do bị trả: nói rõ người đọc và việc đang xảy ra, không ẩn dụ, không đoán ý người khác, không khẳng định cho mọi trường hợp, không bảo phải làm gì.
+- **Câu bị giữ lại:** #1395 giữ 16 câu không cho lô duyệt (`scripts/copy-batch-held.json`). Còn một câu bị giữ trong bộ là công tắc không bao giờ có hiệu lực, nên `test_the_edition_waits_for_no_line_that_cannot_be_approved` chặn chuyện này.
 - **Sau 30 ngày:** câu quay lại từ ngày 31. Muốn 60 ngày thì mỗi chủ đề cần mười câu mỗi phần, 90 ngày cần mười lăm. Tiêu đề, cảnh và việc nhỏ đã có ít nhất mười bộ được duyệt cho mỗi chủ đề; giải thích và Lời của Lá là phần phải viết thêm.
 - **Chủ đề vẫn quay lại** sau sáu ngày với chữ khác. AC03 (cả thẻ không lặp 90 ngày) xem ở bảng trên.
 - **Lúc mới bật:** người đã đọc Daily cũ thuộc sẵn câu viết trong mã của từng chủ đề. Cách mới để câu đó ra sau cùng, ở lần gặp thứ năm của chủ đề, nên bốn tuần đầu gần như toàn câu mới. Mô phỏng 1.000 người đọc 30 ngày bản `main` rồi chuyển sang cách mới:

@@ -86,7 +86,7 @@ const unreviewed = (registry, rejected, held = readHeld()) => selectPending(regi
 // lines is approved (`no_repeat_edition.py`), so the lines it waits on go first as well.
 export const firstInBatch = [
   /^lighter\./, /^rewrite\.headline\./, /^month\./, /^insight\.(everyday|watch)\./,
-  /^meaning\.daily\./, /^situation\.wheel\./, /^takeaway\.roast\./, /^la\.issue\./,
+  /^meaning\.daily\./, /^situation\.wheel\./, /^la\.issue\..*\.direct$/,
 ];
 // 21.12.2026 (S2 measure, #1342 section 9b): the Daily explanation repeated on 26 of 29 days for a reader
 // with a birth date only, and the loose scenes and headlines (`daily.scene.*`, `daily.headline.*`) never

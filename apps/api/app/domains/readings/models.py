@@ -908,8 +908,9 @@ class ReadingSectionsProjection(BaseModel):
     # The issue that stored sentence belongs to (from the stored blueprint); the stored sentence
     # is only looked for in that issue's card, never matched against every issue.
     takeaway_issue: str | None = Field(default=None, exclude=True)
-    # False on a no-repeat card: Roast leaves out the issue's fixed scene tag and action frame.
-    roast_asides: bool = Field(default=True, exclude=True)
+    # True on a no-repeat card: it is read in the direct voice whatever voice is asked for (Roast is
+    # retired, #1431, and its fixed frames are the same every day). Never sent over the API.
+    direct_only: bool = Field(default=False, exclude=True)
 
 
 class ReadingEvidenceProjection(BaseModel):

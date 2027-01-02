@@ -7,6 +7,7 @@ import type { Page, Route } from "@playwright/test";
 
 export type FixtureName =
   | "guest"
+  | "guest-login-on"
   | "birth-pending"
   | "signed-in"
   | "signed-in-deep"
@@ -21,10 +22,12 @@ type Flags = {
   insightsError?: boolean;
   radarResult?: boolean;
   publicInvite?: boolean;
+  googleLogin?: boolean;
 };
 
 const FIXTURES: Record<FixtureName, Flags> = {
   guest: { onboarding: "none", deepData: false, ownerClaim: "needs_chart" },
+  "guest-login-on": { onboarding: "none", deepData: false, ownerClaim: "needs_chart", googleLogin: true },
   "birth-pending": { onboarding: "birth_pending", deepData: false, ownerClaim: "needs_chart" },
   "signed-in": { onboarding: "completed", deepData: false, ownerClaim: "needs_chart" },
   "signed-in-deep": { onboarding: "completed", deepData: true, ownerClaim: "ok" },
@@ -172,7 +175,7 @@ const accountStatus = {
 };
 
 function session(onboarding: "birth_pending" | "completed") {
-  return { state: "active", onboarding_status: onboarding, expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+  return { state: "active", onboarding_status: onboarding, expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 }
 
 type Reply = { status: number; json?: unknown; headers?: Record<string, string> };
@@ -199,7 +202,7 @@ function answer(flags: Flags, method: string, path: string): Reply | null {
     case "POST /v1/session/birth-profile-consent":
       return { status: 204 };
     case "GET /v1/account":
-      return { status: 200, json: accountStatus };
+      return { status: 200, json: flags.googleLogin ? { ...accountStatus, google_login_enabled: true, login_enabled: true } : accountStatus };
     case "GET /v1/session/history-retention":
       return { status: 200, json: { activated_at: null, daily_note_hours: 24, enabled: false, history_days: 30, saved_notes_kept: true } };
     case "GET /v1/session/content-rewrite-consent":
@@ -239,7 +242,7 @@ function answer(flags: Flags, method: string, path: string): Reply | null {
       } };
     case "POST /v1/identity/claim":
       return flags.ownerClaim === "ok"
-        ? { status: 200, json: { expires_at: "2026-12-30T00:00:00Z", principal_id: "00000000-0000-4000-8000-000000000001", resumed: true } }
+        ? { status: 200, json: { expires_at: "2100-01-01T00:00:00Z", principal_id: "00000000-0000-4000-8000-000000000001", resumed: true } }
         : { status: 401, json: { code: "OWNER_CHART_REQUIRED" } };
     case "GET /v1/radar/requests":
       return { status: 200, json: flags.radarResult ? [{

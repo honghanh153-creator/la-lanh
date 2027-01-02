@@ -423,7 +423,7 @@ class DeterministicVietnameseRenderer:
             else base_version
         )
         # Lá's line: only a card of the no-repeat edition has it here, because the line follows the
-        # day (both voices are stored, so an opened card keeps them). Every other card renders the
+        # day (it is stored, so an opened card keeps it). Every other card renders the
         # same whatever the reader's device remembers: the application service adds the line to a
         # new card (W1, #626).
         extra = (
@@ -439,8 +439,7 @@ class DeterministicVietnameseRenderer:
                 if extra
                 else {}
             ),
-            companion=extra.direct if extra else None,
-            companion_roast=extra.roast if extra else None,
+            companion=extra,
             takeaway_roast=frame.takeaway_roast if frame.daily_meaning is not None else None,
             takeaway_direct=frame.takeaway_direct if frame.daily_meaning is not None else None,
             renderer_version=renderer_version,

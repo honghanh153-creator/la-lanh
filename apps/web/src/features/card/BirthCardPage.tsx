@@ -10,6 +10,7 @@ import { BrandMark } from "../../shared/ui/BrandMark";
 import { birthArtSpec } from "./birthCardArt";
 import { shareArtAlt } from "./shareArt";
 import { ShareArtPreview } from "./ShareArtPreview";
+import { useSaveGuard } from "./useSaveGuard";
 import { useShareArt } from "./useShareArt";
 
 export function BirthCardPage() {
@@ -24,11 +25,14 @@ export function BirthCardPage() {
   const personaLabel = noteQuery.data?.persona_label ?? null;
   const spec = useMemo(() => (sign && !noteQuery.isPending ? birthArtSpec(sign, personaLabel) : null), [sign, noteQuery.isPending, personaLabel]);
   const art = useShareArt(spec, format);
+  const startSave = useSaveGuard(art.svg);
   const file = () => art.pngFile(`la-khai-sinh-${format === "story_9_16" ? "story" : "square"}.png`);
   const download = async () => {
     if (!detail || !art.ready) return;
+    const stale = startSave();
     try {
       const asset = await file();
+      if (stale()) return;
       const url = URL.createObjectURL(asset);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -37,18 +41,24 @@ export function BirthCardPage() {
       URL.revokeObjectURL(url);
       setMessage("Đã tải Lá Khai Sinh dạng PNG. Card không kèm dữ liệu sinh.");
     } catch {
+      if (stale()) return;
       setMessage("Chưa dựng được ảnh PNG. Preview vẫn được giữ để bạn thử lại.");
     }
   };
   const share = async () => {
     if (!detail || !art.ready) return;
+    const stale = startSave();
+    let drawn = false;
     try {
       const asset = await file();
+      if (stale()) return;
+      drawn = true;
       if (navigator.canShare?.({ files: [asset] })) {
         await navigator.share({ files: [asset], title: `Lá Khai Sinh · ${detail.label}` });
         setMessage("Lá đã sẵn sàng bay đi.");
       } else await download();
     } catch (error) {
+      if (!drawn && stale()) return;
       if (error instanceof DOMException && error.name === "AbortError") setMessage("Bạn đã đóng bảng chia sẻ. Card vẫn còn nguyên.");
       else setMessage("Chưa chia sẻ được. Bạn có thể tải card và gửi thủ công.");
     }

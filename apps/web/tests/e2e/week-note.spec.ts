@@ -17,7 +17,7 @@ mkdirSync(SKEW_DIR, { recursive: true });
 
 const NOTE_ID = "note-test";
 const HEADLINE = "Tuần này hợp làm từng việc một.";
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const dailyNote = {
   id: NOTE_ID, note_date: "2026-12-10", title: "Hôm nay làm vừa sức.",
   body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.", full_body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",
@@ -108,7 +108,7 @@ async function expectFits(page: Page, label: string) {
       const r = el.getBoundingClientRect();
       return { name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "", width: r.width, height: r.height, left: r.left, right: r.right };
     });
-    const clipped = Array.from(main.querySelectorAll<HTMLElement>("h1, p:not(.sr-only), li")).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.tagName);
+    const clipped = Array.from(main.querySelectorAll<HTMLElement>("h1, p:not(.sr-only), li, .uv-topbar__title")).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.tagName);
     return { overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: window.innerWidth, targets, clipped };
   });
   expect(layout.overflow, `${label}: no horizontal scroll`).toBeLessThanOrEqual(0);
@@ -452,4 +452,105 @@ test("switched off after a good read: the entry disappears on the daily note, no
   await expect(page.getByRole("heading", { name: "Hôm nay làm vừa sức." })).toBeVisible();
   await expect.poll(() => weekCalls.length).toBeGreaterThanOrEqual(2);
   await expect(page.getByRole("link", { name: "Xem cả tuần này" })).toHaveCount(0);
+});
+
+// Remaining AC evidence for #1115 (31.12).
+test("200% text at 390px, reading and error states: no sideways scroll, no clipping, 44px targets (AC30)", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  await expectFits(page, "200% text read 390");
+  await shot(page, testInfo, "week-read-390-text200");
+
+  weekReply = () => ({ status: 503, json: { code: "WEEK_NOTE_UNAVAILABLE" } });
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/week");
+    await expect(page.getByRole("alert")).toContainText("Chưa mở được bản tuần.");
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    await expectFits(page, `200% text error ${width}`);
+  }
+  await shot(page, testInfo, "week-error-390-text200");
+});
+
+test("keyboard at 360 and 390px: focus goes top to bottom through every control, each one visibly (AC30)", async ({ page, isMobile }) => {
+  test.skip(isMobile, "touch emulation has no Tab focus; the desktop project covers the keyboard");
+  const focusOrder = async () => {
+    const seen: string[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el?.closest("main.week-note-page")) return null;
+        return { name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "", outline: getComputedStyle(el).outlineStyle };
+      });
+      if (!focused) continue;
+      if (seen.includes(focused.name)) break;
+      expect(focused.outline, `${focused.name}: visible focus`).not.toBe("none");
+      seen.push(focused.name);
+    }
+    return seen;
+  };
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    weekReply = () => ({ status: 200, json: weekNote() });
+    await page.goto("/week");
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    expect(await focusOrder(), `read ${width}`).toEqual(["Quay lại", "Về Note hôm nay"]);
+    weekReply = () => ({ status: 503, json: { code: "WEEK_NOTE_UNAVAILABLE" } });
+    await page.goto("/week");
+    await expect(page.getByRole("alert")).toContainText("Chưa mở được bản tuần.");
+    expect(await focusOrder(), `error ${width}`).toEqual(["Quay lại", "Thử lại", "Về Note hôm nay"]);
+  }
+});
+
+test("a first load that hangs: retry after 4 seconds really asks again and reads (AC-W10, AC-W15)", async ({ page }) => {
+  let reads = 0;
+  // The first answer is held far longer than the test; only a new request can be answered.
+  weekReply = () => (reads++ === 0 ? { status: 200, json: weekNote(), delayMs: 12_000 } : { status: 200, json: weekNote() });
+  await page.goto("/week");
+  await expect.poll(() => weekCalls.length).toBe(1);
+  await page.clock.fastForward(4_500);
+  await page.getByRole("button", { name: "Thử lại" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible({ timeout: 5_000 });
+  expect(weekCalls.length).toBe(2);
+});
+
+test("opening the week note adds no tracking: no outside request, no new storage key, cookie or URL parameter (AC3, AC-W21)", async ({ page, context, baseURL }) => {
+  const keys = () => page.evaluate(async () => ({
+    local: Object.keys(localStorage).sort(), session: Object.keys(sessionStorage).sort(),
+    databases: (await indexedDB.databases()).map((db) => db.name).sort(), caches: (await caches.keys()).sort(),
+  }));
+  await page.goto("/note/today");
+  const entry = page.getByRole("link", { name: "Xem cả tuần này" });
+  await expect(entry).toBeVisible();
+  const before = { ...(await keys()), cookies: (await context.cookies()).map((c) => c.name).sort() };
+  const sent: { method: string; url: URL; body: string | null }[] = [];
+  context.on("request", (request) => sent.push({ method: request.method(), url: new URL(request.url()), body: request.postData() }));
+  await entry.click();
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  await page.clock.fastForward(10_000); // anything batched or delayed would leave now
+  await page.waitForTimeout(500);
+  const origin = new URL(baseURL!).origin;
+  expect(sent.filter((r) => r.url.origin !== origin).map((r) => r.url.href), "no request leaves the app").toEqual([]);
+  const api = sent.filter((r) => r.url.pathname.startsWith("/v1/"));
+  const allowed = ["GET /v1/session", "POST /v1/session/renew", "GET /v1/week-note"];
+  expect(api.map((r) => `${r.method} ${r.url.pathname}`).filter((key) => !allowed.includes(key)), "no other API call on open").toEqual([]);
+  expect(sent.filter((r) => r.url.search !== "" && r.url.pathname.startsWith("/v1/")).map((r) => r.url.href)).toEqual([]);
+  expect({ ...(await keys()), cookies: (await context.cookies()).map((c) => c.name).sort() }).toEqual(before);
+  const here = new URL(page.url());
+  expect([here.pathname, here.search, here.hash]).toEqual(["/week", "", ""]);
+});
+
+test("no connection at all between the daily note and the week: the app-wide private screen with retry, never a week copy (AC1, AC-W14)", async ({ page }) => {
+  await page.goto("/note/today");
+  const entry = page.getByRole("link", { name: "Xem cả tuần này" });
+  await expect(entry).toBeVisible(); // this week's answer is in memory now
+  await page.route("**/v1/**", (route) => route.abort("internetdisconnected"));
+  await entry.click();
+  await expect(page.getByText("Lá chưa bắt được sóng. Nội dung riêng tư đang được ẩn cho an toàn.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
+  await expect(page.getByText(HEADLINE)).toHaveCount(0);
+  await page.unroute("**/v1/**");
 });

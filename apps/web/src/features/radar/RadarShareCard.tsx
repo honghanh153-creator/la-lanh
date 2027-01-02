@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { createRadarCard, getRadarConsentOptions, listRadarCards, revokeRadarCard, type RadarResult } from "../../shared/api/client";
 import { shareArtAlt } from "../card/shareArt";
 import { ShareArtPreview } from "../card/ShareArtPreview";
+import { useSaveGuard } from "../card/useSaveGuard";
 import { useShareArt } from "../card/useShareArt";
 import { radarCardSpec, radarInitial } from "./radarCardArt";
 
@@ -30,6 +31,7 @@ export function RadarShareCard({ result }: { result: RadarResult }) {
     initial: showInitial ? radarInitial(result.recipient_label) : null,
   }) : null), [open, result.context, result.recipient_label, tier, line, showInitial]);
   const art = useShareArt(spec, FORMAT);
+  const startSave = useSaveGuard(art.svg);
   const options = useQuery({ queryKey: ["radar-consent-options"], queryFn: ({ signal }) => getRadarConsentOptions(signal), retry: false, staleTime: 60_000, enabled: open });
   const linksOn = options.data?.card_links === true;
   const links = useQuery({ queryKey: ["radar-cards", requestId], queryFn: ({ signal }) => listRadarCards(requestId, signal), enabled: open && linksOn && Boolean(requestId), retry: false, gcTime: 0 });
@@ -58,8 +60,10 @@ export function RadarShareCard({ result }: { result: RadarResult }) {
 
   const download = async () => {
     if (!art.ready) return;
+    const stale = startSave();
     try {
       const file = await art.pngFile("la-lanh-hop-gu.png");
+      if (stale()) return;
       const url = URL.createObjectURL(file);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -68,6 +72,7 @@ export function RadarShareCard({ result }: { result: RadarResult }) {
       URL.revokeObjectURL(url);
       setMessage("Đã lưu ảnh thẻ.");
     } catch {
+      if (stale()) return;
       setMessage("Chưa lưu được ảnh. Thử lại nhé.");
     }
   };

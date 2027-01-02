@@ -25,7 +25,7 @@ const cues = { observation: "Bạn thấy người dịu hơn chưa?", permissio
 // The saved mood the server returns in this test (Home then shows the lighter action, #701).
 const savedMood = "Đuối";
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const dailyNote = {
   id: NOTE_ID, note_date: "2026-09-02", title: "Đừng biến mình thành deadline.",
   body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.", full_body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",
@@ -178,6 +178,9 @@ async function readKept(page: Page): Promise<Record<string, string>> {
 const LEGEND = "Mình đang…";
 const LABELS = ["Đang tìm việc", "Vừa học vừa làm", "Tiền đang eo hẹp", "Áp lực từ gia đình"];
 const CLEAR_LABEL = "Bỏ chọn";
+// #707 AC2: the two sentences in shared/config/situationChipNotes.ts (this file cannot import src).
+const NOTICE = "Lá nhớ lựa chọn này trên máy bạn. Bấm Bỏ chọn là xoá.";
+const PRIVACY_NOTE_START = "Lá nhớ lựa chọn trong mục Mình đang… ngay trên máy này";
 
 const LABEL_IDS: Record<string, string> = {
   "Đang tìm việc": "job_search",
@@ -273,6 +276,11 @@ test("the real build keeps the chip off at 360 and 390px (AC2)", async ({ page }
     await expect(page.getByRole("button", { name: "Đọc đầy đủ" }).or(page.getByRole("link", { name: "Đọc đầy đủ" })).first()).toBeVisible();
     await expect(page.getByRole("group", { name: LEGEND })).toHaveCount(0);
     for (const label of LABELS) await expect(page.getByRole("button", { name: label })).toHaveCount(0);
+    await expect(page.getByText(NOTICE)).toHaveCount(0);
+    // #707 AC2: no chip, so /privacy does not say Lá remembers a choice.
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "Lá Lành dùng dữ liệu thế nào?" })).toBeVisible();
+    await expect(page.getByText(PRIVACY_NOTE_START)).toHaveCount(0);
   }
 });
 
@@ -344,6 +352,26 @@ test.describe("with the flag on in a throwaway build", () => {
 
       expect(requests.slice(before.requests), `requests while the chip was used at ${width}px`).toEqual([]);
       expect({ requests: requests.length, ...(await trace(page)) }, `url, title, storage and history at ${width}px`).toEqual(before);
+    }
+  });
+
+  test("the chip and /privacy say the choice is remembered on this device, at 360 and 390px (#707 AC2)", async ({ page }, testInfo) => {
+    await serveFlagOnBuild(page, dist);
+    mkdirSync(resolve(OUT_DIR, testInfo.project.name), { recursive: true });
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${FLAG_ON_ORIGIN}/home`);
+      await expect(page.locator(".situation-chip").getByText(NOTICE)).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectFits(page, width);
+      await page.locator(".situation-chip").screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `notice-${width}-chip.png`), animations: "disabled", scale: "css" });
+
+      await page.goto(`${FLAG_ON_ORIGIN}/privacy`);
+      const note = page.getByText(PRIVACY_NOTE_START);
+      await note.scrollIntoViewIfNeeded();
+      await expect(note).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `no horizontal scroll on /privacy at ${width}px`).toBeLessThanOrEqual(0);
+      await page.locator("article", { has: note }).screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `notice-${width}-privacy.png`), animations: "disabled", scale: "css" });
     }
   });
 

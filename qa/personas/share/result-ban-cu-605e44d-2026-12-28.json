@@ -1,0 +1,41 @@
+{
+  "version": "judge-share-v1-2026-12-28",
+  "note": "Người giả, giám khảo AI. Không phải người dùng thật. baseline = lượt 1 (đăng ký trong Plan trước khi chấm); repeat = lượt 2, chỉ để biết độ lệch.",
+  "run": {
+    "build": "605e44d66a65c7091ed42a02991680df49ce2bc6",
+    "date": "2026-12-28",
+    "set": "H (100 người)",
+    "judged_days": [1, 8, 15, 22],
+    "transcript_sha256": "600cdd425974f92b7b93e4929074e0842e0e809f3042570015f62229775a8f96",
+    "instructions_sha256": "3850a4c166f5d742ebd25f00d39ca8669bf62c0b7023be64c84ebf1d8bac6eb7",
+    "judge": "sub-agent claude-sonnet-5-6, 5 gói mỗi lượt; gói không chứa mã người thật của bộ, đáp án đối chứng nằm ngoài gói"
+  },
+  "baseline": {
+    "n": 100,
+    "send_or_invite": 7,
+    "send": 3,
+    "invite": 4,
+    "specific": 7,
+    "raw_send_or_invite": 7,
+    "save_image": 1,
+    "send_surface": { "note_card": 2, "birth_card": 1 },
+    "invite_surface": { "radar_invite": 4, "note_card": 0, "birth_card": 0 },
+    "senders": ["P061", "P239", "P290", "P350", "P782", "P794", "P853"],
+    "controls_right": 10,
+    "controls": 10
+  },
+  "repeat": {
+    "n": 100,
+    "send_or_invite": 5,
+    "send": 2,
+    "invite": 4,
+    "specific": 5,
+    "raw_send_or_invite": 5,
+    "save_image": 1,
+    "send_surface": { "note_card": 1, "birth_card": 1 },
+    "invite_surface": { "radar_invite": 4, "note_card": 0, "birth_card": 0 },
+    "senders": ["P061", "P239", "P290", "P794", "P853"],
+    "controls_right": 10,
+    "controls": 10
+  }
+}

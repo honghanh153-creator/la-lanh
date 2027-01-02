@@ -87,3 +87,35 @@ test('a PR history that fills the read limit is unmeasured, not complete', () =>
   assert.equal(below.unmeasured, undefined, 'one PR under the limit is the whole history');
   assert.deepEqual(below.open, [{ item: 12, missing: ['AC07'] }]);
 });
+
+// #1422: a bold line after the criteria (`**DoD:** …`) was read as a list item, so every such item got a phantom
+// TC5 that no PR could claim and the machine never saw it as met.
+test('#1422: a bold line after the criteria is not a criterion; real list markers still are', () => {
+  const body = '## Tiêu chí đạt\n- AC1: một\n- AC2: hai\n**DoD:** báo cáo số thật.\n\n## Cách thực hiện\n';
+  assert.deepEqual(issueCriteria(body), ['AC1', 'AC2']);
+  assert.deepEqual(issueCriteria('## Tiêu chí đạt\n\n- [ ] một\n* hai\n  - **AC3**: ba\n- [x] bốn\n**Kết quả:** x\n'), ['TC1', 'TC2', 'AC3', 'TC4']);
+  const met = itemStatus(body, [merged(1, 'Việc: #12\nTiêu chí đạt: AC1, AC2', '2026-12-26T03:00:00Z')]);
+  assert.deepEqual([met.missing, Boolean(met.metAt)], [[], true], 'the item is met once AC1 and AC2 are claimed');
+});
+
+// #1123: #1265 wrote "#1123 AC3; #1120 AC4" and the reader gave #1123 the AC4 of #1120.
+test('#1123: a criterion named for another item is not credited to this one', () => {
+  const claims = (item, line) => [...claimedCriteria(`Việc: #${item}\nTiêu chí đạt: ${line}`)];
+  assert.deepEqual(claims(1123, '#1123 AC3; #1120 AC4'), ['AC3']);
+  assert.deepEqual(claims(1266, '#1123 AC3; #1120 AC4'), [], 'neither criterion is the PR item\'s own');
+  assert.deepEqual(claims(12, '#13 AC1, AC2–AC3; #12 AC4, AC5'), ['AC4', 'AC5'], 'the item number carries over the list');
+  assert.deepEqual(claims(12, '#12 AC1–AC2 và #13 AC3–AC4'), ['AC1', 'AC2'], 'two ranges in one part');
+  assert.deepEqual(claims(714, '#714 AC1–AC5'), ['AC1', 'AC2', 'AC3', 'AC4', 'AC5'], 'a genuine 5th criterion still counts');
+  assert.deepEqual(claims(12, 'AC1, AC2 (#13 AC4 còn thiếu); AC3'), ['AC1'], 'a note after an id still disqualifies it');
+
+  const body = '## Tiêu chí đạt\n- AC1: một\n- AC2: hai\n- AC3: ba\n- AC4: bốn\n**DoD:** một báo cáo.\n';
+  const prs = [
+    merged(1147, 'Việc: #1123\nTiêu chí đạt: AC1, AC2 (AC3 và AC4 chưa đạt; #1123 vẫn mở)', '2026-12-12T03:00:00Z'),
+    merged(1265, 'Việc: #1123\nTiêu chí đạt: #1123 AC3; #1120 AC4', '2026-12-19T01:00:00Z'),
+  ];
+  const s = itemStatus(body, prs);
+  // AC2 stays missing on purpose: the #1147 line is not the template's id list, and "AC3 (một phần)" must not pass.
+  assert.deepEqual([s.criteria, s.missing, s.metAt], [['AC1', 'AC2', 'AC3', 'AC4'], ['AC2', 'AC4'], null]);
+  assert.deepEqual(claims(12, 'AC3 (một phần)'), []);
+  assert.deepEqual(issueCriteria(body.replace('**DoD:**', '- AC5: năm\n**DoD:**')), ['AC1', 'AC2', 'AC3', 'AC4', 'AC5'], 'a real 5th criterion is still listed');
+});

@@ -40,11 +40,16 @@ import { AuraCutoverPage } from "../features/reveal/AuraCutoverPage";
 import { RevealPage } from "../features/reveal/RevealPage";
 import { SavedPage } from "../features/saved/SavedPage";
 import { WeekNotePage } from "../features/week/WeekNotePage";
+import { BackpackRoute } from "../features/ganh-hom-nay/BackpackRoute";
+import { BACKPACK_PATH } from "../features/ganh-hom-nay/BackpackEntryCard";
+import { GANH_HOM_NAY_ON } from "../features/ganh-hom-nay/flag";
 import { WelcomePage } from "../features/welcome/WelcomePage";
 import { TarotPage } from "../features/tarot/TarotPage";
 import { MonthAskPage } from "../features/month/MonthAskPage";
 import { RestPage } from "../features/home/compact/RestPage";
 import { ContentStudioPage } from "../features/studio/ContentStudioPage";
+import { NeutralPage } from "../shared/privacy/NeutralPage";
+import { NEUTRAL_PATH } from "../shared/privacy/paths";
 import { AppShell } from "./AppShell";
 
 function RouteErrorPage() {
@@ -112,6 +117,8 @@ export const appRoutes: RouteObject[] = [
       { path: "note/today", element: <NoteDetailPage /> },
       // US-26 (#1115): answers 404 → /home while the server flag is off.
       { path: "week", element: <WeekNotePage /> },
+      // US-29 (#1276): the route exists only while the switch is on (AC-B01).
+      ...(GANH_HOM_NAY_ON ? [{ path: BACKPACK_PATH.slice(1), element: <BackpackRoute /> }] : []),
       { path: "card", element: <CardPage /> },
       { path: "birth-card", element: <BirthCardPage /> },
       { path: "share/:token", element: <SharePreviewPage /> },
@@ -124,6 +131,13 @@ export const appRoutes: RouteObject[] = [
       { path: "nghi", element: <RestPage /> },
       { path: "tarot/:sessionId", element: <TarotPage /> },
     ],
+  },
+  // US-28 (#1278): outside AppShell, so no session check, request or bottom bar. Redirects to
+  // /home while QUICK_HIDE_ON is false.
+  {
+    path: NEUTRAL_PATH,
+    element: <div className="app-shell ultraviolet-app"><NeutralPage /></div>,
+    errorElement: <RouteErrorPage />,
   },
   {
     path: "/studio",

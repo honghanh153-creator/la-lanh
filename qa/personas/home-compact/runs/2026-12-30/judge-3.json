@@ -1,0 +1,21 @@
+[
+{"item_id":"m0812615b8576","score":3,"roi":false,"reason":"Thẻ lớn nói chuyện kể khó mà chưa nói cần giúp gì, dễ hiểu nhưng chung chung, không nhắc tiền học, đau lưng hay ít khách."},
+{"item_id":"m0916fdcd42fd","score":2,"roi":false,"reason":"Màn hình nói chuyện từ chối, nhận việc rồi mới thấy không muốn làm, hầu như không dính tới học phí hay buôn bán ế."},
+{"item_id":"m33eaa1d13f18","score":2,"roi":true,"reason":"Thấy 'Cả nhóm chốt rồi, bạn vẫn muốn hỏi thêm' cùng câu của Lá và nhiều nút, xa chuyện khách nợ, huyết áp hay con trai."},
+{"item_id":"m384eaf116933","score":2,"roi":false,"reason":"Thẻ nói đang viết một đoạn rồi mở thêm tài liệu, không phải việc vườn dừa hay đau lưng của bà."},
+{"item_id":"m3f8ae1259bfd","score":3,"roi":false,"reason":"Câu về nhận giúp khi phần mình còn dở đọc được nhưng chung chung, không nhắc chồng ốm, tiền thuốc hay việc nặng."},
+{"item_id":"m42fe7cdf1c01","score":2,"roi":false,"reason":"Thẻ nói chuyện nhóm chốt việc qua chat, hầu như không liên quan người già ở một mình, đau gối."},
+{"item_id":"m4cbdd0cef32a","score":3,"roi":false,"reason":"Thẻ 'muốn giúp nhưng chưa biết làm lúc nào' dễ đọc nhưng chung chung, không nói tới dừa, mắt kém hay nhớ con."},
+{"item_id":"m4e2903db0357","score":3,"roi":false,"reason":"Câu về chưa nói việc cần người khác giúp là câu chung, không chạm tới cảnh ở một mình hay giá cá."},
+{"item_id":"m4eff91f7a745","score":3,"roi":false,"reason":"'Bạn muốn được giúp nhưng chưa nói cần gì' có phần gần với người không ai tâm sự nhưng vẫn chung chung, không nhắc xa vợ con hay nắng nóng."},
+{"item_id":"m5792418aac89","score":3,"roi":true,"reason":"'Bạn bận cả buổi, việc vẫn chưa xong' hơi gần cảnh đứng bếp nhưng chung, và màn đầu có hai thông điệp cùng nhiều nút."},
+{"item_id":"m7d6d9ca1e2d0","score":2,"roi":false,"reason":"Thẻ nói cả nhóm chốt nhanh mà mình còn muốn hỏi, không dính tới đau lưng, con về muộn hay nhớ bạn quê."},
+{"item_id":"m8964396a038f","score":3,"roi":false,"reason":"Câu muốn giúp thêm dù giờ trống ít có thể đúng với thầy đang bận nhưng không nhắc sổ sách, con gái hay mẹ ở xa."},
+{"item_id":"m9d483de03524","score":1,"roi":false,"reason":"Thẻ nói mùa thi đại học, đề cương, ký túc xá, trái hẳn với người đang đi làm bán ô tô."},
+{"item_id":"ma0e11b8e4b43","score":3,"roi":false,"reason":"Câu nhận lời giúp trước khi xem mình còn sức có nhắc chuyện mệt, nhưng không nói tới mưa, rau ế hay chồng đau lưng."},
+{"item_id":"mb4e635b9dcb6","score":2,"roi":true,"reason":"Màn hình nói chuyện gõ trả lời tin nhắn dài, xa việc trồng mận và tiền học, lại nhiều nút dễ bấm nhầm."},
+{"item_id":"mb5d3c311a0d1","score":2,"roi":false,"reason":"Thẻ nói trả lời tin nhắn khi chưa đọc hết, hầu như không liên quan huyết áp hay con ở xa."},
+{"item_id":"mb62811967b53","score":2,"roi":true,"reason":"Câu về một lựa chọn nhỏ cũng nghĩ lâu gần như không dính tới đau lưng, khách cuối tuần hay nhớ bạn, màn đầu lại nhiều thứ."},
+{"item_id":"md74b033d1288","score":3,"roi":false,"reason":"'Cảm xúc đang lớn không có nghĩa chuyện cũng lớn' ai đọc cũng được, không nhắc mua chịu, mùa vụ hay con thi."},
+{"item_id":"mdf76bcd18df9","score":2,"roi":true,"reason":"Thẻ nói bỏ dở việc trong công việc hoặc chuyện học, không nhắc thanh long, chồng huyết áp hay con xa, màn đầu nhiều nút."}
+]

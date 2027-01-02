@@ -16,6 +16,18 @@
   outline-offset: 3px;
 }
 
+/* The shared top bar cuts its title to one line; at 200% text that left "Cả t…" (US-03 AC30). */
+:root .ultraviolet-app .week-note-page .uv-topbar {
+  height: auto;
+  min-height: 3.25rem;
+}
+
+:root .ultraviolet-app .week-note-page .uv-topbar .uv-topbar__title {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .week-note-page .week-note-body {
   display: grid;
   gap: 0.9rem;

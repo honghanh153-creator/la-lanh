@@ -1,4 +1,5 @@
 import { ArrowLeft } from "@phosphor-icons/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 
@@ -7,7 +8,7 @@ import { LaLoading } from "../../shared/ui/la/LaLoading";
 import "./week.css";
 import { WEEK_COPY, WEEK_PRECISION_COPY } from "./copy";
 import type { WeekNote } from "../../shared/api/client";
-import { isConnectivityFailure, isDefiniteRefusal, isProfileMissing, isWeekNoteOff, useCurrentWeekStart, useWeekNote, WEEK_SLOW_MS } from "./useWeekNote";
+import { isConnectivityFailure, isDefiniteRefusal, isProfileMissing, isWeekNoteOff, useCurrentWeekStart, useWeekNote, WEEK_NOTE_KEY, WEEK_SLOW_MS } from "./useWeekNote";
 import { formatWeekRange } from "./weekDates";
 
 /**
@@ -30,6 +31,8 @@ export function WeekNotePage() {
   const refused = isDefiniteRefusal(query.error);
   const note = rolledOver && !refused ? opened : current;
   const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const client = useQueryClient();
   const waiting = query.isFetching && !note;
 
   useEffect(() => {
@@ -45,7 +48,7 @@ export function WeekNotePage() {
     if (!waiting) { setSlow(false); return; }
     const timer = window.setTimeout(() => setSlow(true), WEEK_SLOW_MS);
     return () => window.clearTimeout(timer);
-  }, [waiting]);
+  }, [waiting, attempt]);
 
   if (isWeekNoteOff(query.error)) return <Navigate replace to="/home" />;
   if (isProfileMissing(query.error)) return <Navigate replace to="/birth" />;
@@ -62,7 +65,14 @@ export function WeekNotePage() {
       <button className="text-link week-note-back" onClick={() => setOpened(undefined)} type="button">{WEEK_COPY.rolloverAction}</button>
     </div>
   ) : null;
-  const retry = () => void query.refetch();
+  // A first load that hangs is still "in flight": a plain refetch would only wait on it again, so it is
+  // given up first and the 4 seconds start over for the new request.
+  const retry = async () => {
+    setSlow(false);
+    setAttempt((value) => value + 1);
+    await client.cancelQueries({ queryKey: WEEK_NOTE_KEY });
+    await query.refetch();
+  };
 
   let announcement = "";
   let body: React.ReactNode;
@@ -103,7 +113,7 @@ export function WeekNotePage() {
       <section className="week-note-state" role="alert">
         <h1>{WEEK_COPY.offlineTitle}</h1>
         <p>{WEEK_COPY.offlineBody}</p>
-        <button className="electric-button" onClick={retry} type="button">{WEEK_COPY.retry}</button>
+        <button className="electric-button" onClick={() => void retry()} type="button">{WEEK_COPY.retry}</button>
       </section>
     );
   } else {
@@ -112,7 +122,7 @@ export function WeekNotePage() {
       <section className="week-note-state" role="alert">
         <h1>{WEEK_COPY.errorTitle}</h1>
         <p>{WEEK_COPY.errorBody}</p>
-        <button className="electric-button" onClick={retry} type="button">{WEEK_COPY.retry}</button>
+        <button className="electric-button" onClick={() => void retry()} type="button">{WEEK_COPY.retry}</button>
       </section>
     );
   }
