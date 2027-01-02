@@ -3,6 +3,7 @@
 Related: #ISSUE_NUMBER
 Việc: #ISSUE_NUMBER
 Tiêu chí đạt: <mã tiêu chí trong mục "Tiêu chí đạt" của issue mà PR này làm xong, cách nhau dấu phẩy; để trống nếu chưa xong>
+PR sau: <chỉ khi việc cỡ L chia nhiều PR, hoặc S/M có tiêu chí phải chờ: các mã còn lại, ai làm, chờ gì; bỏ dòng này nếu PR làm đủ>
 Agent thực hiện:
 Agent review:
 
