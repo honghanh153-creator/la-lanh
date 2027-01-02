@@ -32,16 +32,22 @@ export function workRef(body) {
 // step all read it here, so they cannot disagree on what a PR claims (Codex r1 on #1417).
 export function claimedCriteria(body) {
   const value = labelled(body, 'Tiêu chí đạt') ?? '';
+  const item = workRef(body);
   const ids = new Set();
+  // "#N AC3" names item N's criterion, and so do the ids listed after it, until another "#M AC…".
+  // Only the PR's own item is credited: "#1123 AC3; #1120 AC4" (#1265) gave #1123 the AC4 of #1120.
+  let scope = item;
   for (const part of value.split(/[,;]/)) {
+    const refs = [...part.matchAll(/#(\d+)\s*:?\s*(?=(?:AC|TC)[\w-]*\d)/giu)];
+    const own = at => item === null || (refs.findLast(r => r.index < at) ? Number(refs.findLast(r => r.index < at)[1]) : scope) === item;
     const ranges = [...part.matchAll(/\b(AC|TC)(\d+)\s*[–—-]\s*(?:AC|TC)?(\d+)\b/giu)];
     for (const m of ranges) {
       const [lo, hi] = [Number(m[2]), Number(m[3])];
-      if (hi >= lo && hi - lo < 50) for (let k = lo; k <= hi; k += 1) ids.add(`${m[1].toUpperCase()}${k}`);
+      if (own(m.index) && hi >= lo && hi - lo < 50) for (let k = lo; k <= hi; k += 1) ids.add(`${m[1].toUpperCase()}${k}`);
     }
-    if (ranges.length) continue;
     const id = part.trim().split(/\s+/).at(-1)?.toUpperCase();
-    if (/^(TC\d+|AC[\w-]*\d+)$/.test(id ?? '')) ids.add(id);
+    if (!ranges.length && /^(TC\d+|AC[\w-]*\d+)$/.test(id ?? '') && own(part.length)) ids.add(id);
+    if (refs.length) scope = Number(refs.at(-1)[1]);
   }
   return ids;
 }
