@@ -1,5 +1,5 @@
 // L122 (20.12.2026): a scheduled task that keeps refusing to run must not stay silent.
-// Incident: the 22:15 task com.lalanh.codex-doi-soat wrote "chưa chạy model ... approved.json v2" to
+// Incident (the task has since been switched off, see outWatched): the 22:15 task com.lalanh.codex-doi-soat wrote "chưa chạy model ... approved.json v2" to
 // its .out file every night from 05.12 (16 nights by 20.12): it was refusing to run because the
 // Codex sign-off file was never written, and nobody was told. The task code lives outside the repo, so
 // the repo cannot fix its cause; it can make the tick read the task's own output file and open one
@@ -11,19 +11,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { clean, readJson, stateDir, vnNow, writeJson } from './collab-trust.mjs';
 
-// The line a task writes when it declines to run (this is not a crash), and the line it writes when it
-// really ran (from the task's own lib: "<date>: xong, ..." or "<date>: đã có kết quả hôm nay").
-// Another task can be added here with its own output file and wording.
-export const outWatched = {
-  'codex-doi-soat': {
-    label: 'Codex đối soát 22:15 (codex-doi-soat)',
-    file: ['state', 'codex-doi-soat.out'],
-    skip: /chưa chạy model/,
-    ran: /codex-doi-soat: \d{4}-\d{2}-\d{2}: (xong,|đã có kết quả hôm nay)/,
-    // Who must act, in plain words, without a path.
-    who: 'Việc của Codex: nghiệm thu bản kê chạy rồi ghi phiếu của tác vụ. Claude không tạo phiếu này.',
-  },
-};
+// A task is watched by adding an entry here with its own output file and wording:
+//   'task-name': {
+//     label: 'plain name for the alert',
+//     file: ['state', 'task-name.out'],          // under the shared state dir
+//     skip: /the line it writes when it declines to run (not a crash)/,
+//     ran: /the dated line it writes when it really ran/,
+//     who: 'who must act, in plain words, without a path',
+//   }
+// Empty since 02.01.2027: the only task watched so far, com.lalanh.codex-doi-soat, was switched off for
+// good (its approved.json v2 pinned the hash of ops/scripts, which change every day, so it could never
+// be kept; the nightly cross-check is done by the M1-M10 night sweep instead). An empty table means the
+// tick reads no output file, opens no alert and prints no board line. The mechanism stays for the next task.
+export const outWatched = {};
 export const maxSkipNights = 2;
 export const outSubject = 'tác vụ hẹn giờ không chạy';
 
