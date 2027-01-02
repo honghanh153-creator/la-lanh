@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,7 +30,9 @@ describe("US-29 AC-B35 BackpackRoute", () => {
     expect(screen.getByRole("note")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ngồi cùng Lá" })).toHaveAttribute("href", "/nghi");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    // Focus is set in an effect, which may run after the alert is already in the DOM: wait for it.
+    const heading = screen.getByRole("heading", { level: 1 });
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 
   it("online, Thử lại reloads the app", async () => {
