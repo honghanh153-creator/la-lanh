@@ -56,7 +56,11 @@ Ngày sinh được tìm theo từng phần (ngày, tháng, năm), không theo m
 
 Nếu ngay trước hoặc ngay sau có thêm một chữ số thì đó là một số dài hơn, không tính là ngày sinh.
 
-Giờ sinh được tìm ở mọi chỗ, cả khi viết kèm giây. Chỉ một thứ được bỏ qua: giờ ghi ở đầu dòng nhật ký máy chủ khi ngay sau nó là mức của dòng viết hoa (`INFO`, `WARNING`, `ERROR`…), vì đó là giờ của dòng nhật ký chứ không phải dữ liệu. Dòng nhật ký mở đầu bằng một giờ mà không có mức theo sau thì vẫn bị tìm, vì đó có thể chính là giờ sinh. Còn một trường hợp chưa phân biệt được: app in giờ sinh ở đầu dòng rồi viết ngay một chữ mức viết hoa sau nó. Nếu lượt chạy rơi đúng phút trùng giờ sinh giả và app ghi giờ hiện tại vào một chỗ tìm khác, lượt chạy có thể đỏ nhầm; khi đó xem chỗ tìm trong báo cáo rồi mới kết luận.
+Giờ sinh được tìm ở mọi chỗ, cả khi viết kèm giây. Có hai thứ được bỏ qua.
+
+Thứ nhất (#1653), mốc giờ do máy ghi trong lượt chạy, ở mọi chỗ tìm, vì đồng hồ lúc chạy có thể trùng giờ sinh giả: ngày-giờ đầy đủ có giây (`2027-01-02T03:47:12.345Z`) hoặc dạng header HTTP (`Sat, 02 Jan 2027 03:47:12 GMT`), có ngày không trước hôm trước ngày bắt đầu chạy. Giờ đứng một mình, giờ đi với ngày sinh, ngày-giờ không có giây, và ngày-giờ tròn `:00` không phần lẻ (dạng của giờ sinh ghép với một ngày) vẫn bị tìm. Giới hạn: nếu app ghép giờ sinh với ngày hiện tại rồi thêm giây khác `00` thì máy không phân biệt được; nếu máy chủ ghi mốc ISO đã cắt về giây và rơi đúng giây `00` của phút trùng thì vẫn đỏ nhầm.
+
+Thứ hai, giờ ghi ở đầu dòng nhật ký máy chủ khi ngay sau nó là mức của dòng viết hoa (`INFO`, `WARNING`, `ERROR`…), vì đó là giờ của dòng nhật ký chứ không phải dữ liệu. Dòng nhật ký mở đầu bằng một giờ mà không có mức theo sau thì vẫn bị tìm, vì đó có thể chính là giờ sinh. Còn một trường hợp chưa phân biệt được: app in giờ sinh ở đầu dòng rồi viết ngay một chữ mức viết hoa sau nó. Nếu lượt chạy rơi đúng phút trùng giờ sinh giả và app ghi giờ hiện tại theo một dạng khác hai dạng ở trên (ví dụ chỉ có giờ), lượt chạy vẫn có thể đỏ nhầm; khi đó xem chỗ tìm trong báo cáo rồi mới kết luận.
 
 Nhật ký máy chủ được đọc sau khi API đã tắt hẳn và đóng đầu ra, nên các dòng ghi lúc tắt cũng được tìm. Nếu máy chủ không tắt trong 20 giây, lượt chạy hỏng (mã thoát 2), không tính là đạt.
 

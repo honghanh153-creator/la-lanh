@@ -153,6 +153,26 @@ export function maskLogTime(line) {
   return line.replace(LINE_TIME, "$1<log-time>");
 }
 
+// #1653: the same clash happens away from the start of a log line. The app and the server write
+// their own timestamps (a session expiry in storage, a Date header kept in Cache Storage, a query
+// value), and in the minute of the sample birth time those hold "03:47". Only a whole machine
+// stamp is masked: a full date with a clock time and seconds, or the HTTP date form, dated no
+// earlier than the day before the run, so it cannot be the sample person's birth moment. An ISO
+// stamp at exactly :00 with no fraction stays searchable: that is how a birth time glued to a
+// current date looks. A clock value alone, or with the birth date, is untouched.
+const ISO_STAMP = /(?<![0-9])(\d{4}-\d{2}-\d{2})[t ]\d{2}:\d{2}:(\d{2})(?:[.,](\d+))?/g;
+const HTTP_STAMP = /(?<![a-z])(?:mon|tue|wed|thu|fri|sat|sun), (\d{2}) (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec) (\d{4}) \d{2}:\d{2}:\d{2} gmt/g;
+const HTTP_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// `view` is folded (lower case). `since` is the first calendar day a stamp of this run can carry:
+// the day before the start in UTC, which covers every time zone.
+function maskRunStamps(view, since) {
+  return view
+    .replace(ISO_STAMP, (stamp, date, seconds, fraction = "") => (date >= since && (seconds !== "00" || /[1-9]/.test(fraction)) ? "<run-time>" : stamp))
+    .replace(HTTP_STAMP, (stamp, day, month, year) => (`${year}-${String(HTTP_MONTHS.indexOf(month) + 1).padStart(2, "0")}-${day}` >= since ? "<run-time>" : stamp));
+}
+
 function decoded(text) {
   try {
     return decodeURIComponent(text.replace(/\+/g, " "));
@@ -172,13 +192,15 @@ function views(text) {
 
 // Findings for one piece of text: [{kind}] for each mark found, once per kind. `logLine` says the
 // text is one line of a server log, the only place where a leading timestamp is masked.
-export function findMarks(text, marks, { logLine = false } = {}) {
+// `runStartedAt` (epoch ms) dates the run's own timestamps (see maskRunStamps).
+export function findMarks(text, marks, { logLine = false, runStartedAt = Date.now() } = {}) {
   const plain = views(String(text));
   // Masked before folding: the level must be in capitals, as loggers write it.
-  const masked = logLine ? views(maskLogTime(String(text))) : plain;
+  const since = new Date(runStartedAt - DAY_MS).toISOString().slice(0, 10);
+  const clockViews = (logLine ? views(maskLogTime(String(text))) : plain).map((view) => maskRunStamps(view, since));
   const kinds = [];
   for (const mark of marks) {
-    const haystacks = mark.clock ? masked : plain;
+    const haystacks = mark.clock ? clockViews : plain;
     const forms = [...mark.forms, ...mark.forms.map((form) => fold(stripAccents(form)))];
     const spelled = forms.some((form) => haystacks.some((view) => view.includes(form)));
     const matched = (mark.patterns ?? []).some((pattern) => haystacks.some((view) => pattern.test(view)));
@@ -189,7 +211,7 @@ export function findMarks(text, marks, { logLine = false } = {}) {
 
 // surfaces: {name: string[]}. Returns findings {surface, kind, index}. The value itself is never
 // put in a finding: the report must be safe to paste into a public PR.
-export function scanSurfaces(surfaces, marks) {
+export function scanSurfaces(surfaces, marks, { runStartedAt = Date.now() } = {}) {
   const findings = [];
   for (const name of SURFACES) {
     const entries = surfaces[name] ?? [];
@@ -200,7 +222,7 @@ export function scanSurfaces(surfaces, marks) {
       }
       // S57: a share image may only hold the chunks on the allowed list, mark or no mark.
       if (name === "image-metadata" && notAllowedPngChunks(entry).length) findings.push({ surface: name, kind: PNG_CHUNK_NOT_ALLOWED, index });
-      for (const kind of findMarks(entry, marks, { logLine: name === "server-log" })) findings.push({ surface: name, kind, index });
+      for (const kind of findMarks(entry, marks, { logLine: name === "server-log", runStartedAt })) findings.push({ surface: name, kind, index });
     });
   }
   return findings;
