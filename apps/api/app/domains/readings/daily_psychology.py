@@ -57,6 +57,19 @@ from app.domains.readings.models import (
     ReadingPurpose,
     SemanticArena,
 )
+from app.domains.readings.no_repeat import (
+    WheelTopic,
+    wheel_action_code,
+    wheel_applies,
+    wheel_card,
+    wheel_day,
+    wheel_meaning,
+    wheel_situations,
+    wheel_takeaway,
+    wheel_topic,
+)
+from app.domains.readings.no_repeat_catalog import NO_REPEAT_EDITION, SLOTS_PER_ISSUE
+from app.domains.readings.no_repeat_edition import edition_fingerprint
 from app.domains.readings.takeaway_variants import (
     approved_takeaways,
     roast_takeaway,
@@ -1174,6 +1187,8 @@ def daily_content_fingerprint() -> str:
                     if takeaways
                     else {}
                 ),
+                # And for the no-repeat edition, once every one of its lines is approved.
+                **edition_fingerprint(),
             },
             ensure_ascii=False,
             sort_keys=True,
@@ -1414,14 +1429,67 @@ def select_daily_situation(
     ), transit
 
 
+def transit_contact_key(transit: DerivedFactor) -> tuple[str, str, str]:
+    """What the "why today" sentence says of a transit: two contacts with one key read alike."""
+
+    transit_body, natal_body = transit.subjects
+    return transit_body, _WHY_TODAY_VERBS[transit.id.split(":")[2]], natal_body
+
+
+def select_wheel_situation(
+    topic: WheelTopic,
+    transit_plans: tuple[tuple[DerivedFactor, ReadingPlan], ...],
+) -> tuple[DailySelection, DerivedFactor | None]:
+    """The no-repeat topic of the day and the transit that may explain it.
+
+    The sky never changes the topic here, it can only support it, by the same rule as above: its
+    pair rule yields the same issue and it touches a placement the situation rests on."""
+
+    situation = topic.situation
+    if situation is None:
+        return (
+            DailySelection(
+                issue_key=topic.issue_key, rule_key=INSUFFICIENT_CONTEXT_RULE, support_refs=()
+            ),
+            None,
+        )
+    supporters = [
+        transit
+        for transit, plan in transit_plans
+        if set(transit.child_refs) & set(situation.factor_refs)
+        and any(
+            item.issue_key == situation.issue_key and transit.id in item.factor_refs
+            for item in eligible_daily_situations(plan)
+        )
+    ]
+    transit = min(supporters, key=lambda item: (-item.salience, item.id), default=None)
+    return (
+        DailySelection(
+            issue_key=situation.issue_key,
+            rule_key=situation.rule_key,
+            support_refs=situation.factor_refs,
+            transit_ref=transit.id if transit is not None else None,
+            transit_role=(
+                DailyTransitRole.SUPPORTS if transit is not None else DailyTransitRole.NONE
+            ),
+        ),
+        transit,
+    )
+
+
 def _frozen_situation(plan: ReadingPlan) -> SupportedSituation | None:
     selection = plan.daily_selection
     if selection is None or selection.rule_key == INSUFFICIENT_CONTEXT_RULE:
         return None
+    situations = (
+        wheel_situations(plan)
+        if wheel_applies(plan.daily_variety, plan.background_lens)
+        else eligible_daily_situations(plan)
+    )
     match = next(
         (
             situation
-            for situation in eligible_daily_situations(plan)
+            for situation in situations
             if situation.rule_key == selection.rule_key
             and situation.issue_key == selection.issue_key
             and situation.factor_refs == selection.support_refs
@@ -1446,13 +1514,29 @@ def apply_daily_psychology(
     arena = semantic_arena(plan.background_lens)
     issues = {issue.key: issue for issue in DAILY_ISSUES}
     occurrence: int | None = None
+    wheel = (
+        wheel_day(plan.daily_variety)
+        if plan.daily_variety is not None
+        and wheel_applies(plan.daily_variety, plan.background_lens)
+        else None
+    )
+    general_note = False
+    issue_key: str | None = None
     if plan.daily_selection is not None:
         selected = _frozen_situation(plan)
+        if wheel is not None:
+            issue_key = plan.daily_selection.issue_key
+    elif wheel is not None:
+        # A birth date alone, or a chart without a stable factor: the plan holds everything the
+        # chart supports, so the topic is worked out here, the same one on every render.
+        topic = wheel_topic(plan)
+        issue_key, selected = topic.issue_key, topic.situation
+        general_note = topic.first_general
     else:
         pool = _situation_pool(plan, eligible_daily_situations(plan))
         selected = _pick(plan, pool)
         occurrence = _occurrence_index(plan, pool)
-    issue = issues[selected.issue_key if selected else FALLBACK_ISSUE_KEY]
+    issue = issues[issue_key or (selected.issue_key if selected else FALLBACK_ISSUE_KEY)]
     actions = issue.relationship_advice if arena is SemanticArena.RELATIONSHIPS else issue.advice
     variety = plan.daily_variety
     if variety is None:
@@ -1496,7 +1580,7 @@ def apply_daily_psychology(
     # rotation). Serving
     # only bundles brought a card back after (bundles x days between appearances): 18 days.
     # A reader who chose the Relationships lens keeps the actions written for the other person.
-    bundles = approved_bundle_ordinals(issue.key)
+    bundles = {} if wheel is not None else approved_bundle_ordinals(issue.key)
     if arena is SemanticArena.RELATIONSHIPS and issue.relationship_advice:
         bundles = {}
     ordinal = (
@@ -1517,6 +1601,16 @@ def apply_daily_psychology(
         action_key = f"psychology:{issue.key}:bundle-{ordinal:02d}"
     else:
         action = actions[advice_slot]
+    if wheel is not None:
+        headline, scene, action, card = wheel_card(
+            wheel,
+            issue.key,
+            tuple(served_headline(text) for text in issue.headlines),
+            issue.scenes,
+            actions,
+        )
+        scene_key = f"psychology:{issue.key}:nr{NO_REPEAT_EDITION}-card-{card:02d}"
+        action_key = f"psychology:{issue.key}:{wheel_action_code(wheel, card)}"
     scene_arena = (
         arena
         if arena is not SemanticArena.GENERAL
@@ -1531,6 +1625,8 @@ def apply_daily_psychology(
         manifestation = lead_scene(lead, manifestation)
     source_refs = tuple(f"psychology-source:{source_id}" for source_id in issue.source_ids)
     personal_meaning = selected.meaning if selected else NO_PERSONAL_MEANING
+    if wheel is not None and selected is not None:
+        personal_meaning = wheel_meaning(wheel, issue.key, selected.meaning)
     # The rewrite brief keeps the situation's meaning; the reader sees two
     # sentences: what tends to happen for you, then what you can take from it.
     # Limits (example scene, date-only reading) live in the evidence and the one
@@ -1541,11 +1637,15 @@ def apply_daily_psychology(
     takeaway = (
         issue.takeaway
         if variety is None
-        else served_takeaway(
-            variety.seed,
-            issue.key,
-            issue.takeaway,
-            variety.day_index if occurrence is None else occurrence,
+        else (
+            wheel_takeaway(wheel, issue.key, issue.takeaway)
+            if wheel is not None
+            else served_takeaway(
+                variety.seed,
+                issue.key,
+                issue.takeaway,
+                variety.day_index if occurrence is None else occurrence,
+            )
         )
     )
     # A takeaway from the registry carries its Roast sentence with it (stored with the card, so
@@ -1556,6 +1656,13 @@ def apply_daily_psychology(
         else roast_takeaway(issue.key, issue.takeaway, takeaway) or ""
     )
     takeaway_direct = None if takeaway == issue.takeaway else takeaway
+    thesis = f"{personal_meaning} {takeaway}"
+    if wheel is not None and selected is None:
+        # A general topic says nothing about the reader. Saying so every day would be the one
+        # repeated line, so the note is read once a window, on the last visit (the ordinary Daily
+        # shows it too); the evidence panel always has it.
+        if not (general_note and wheel.appearance % SLOTS_PER_ISSUE == SLOTS_PER_ISSUE - 1):
+            thesis = takeaway
     allowed_refs = {
         factor.id
         for factor in plan.factors
@@ -1591,7 +1698,7 @@ def apply_daily_psychology(
     return replace(
         frame,
         hook=headline,
-        thesis=f"{personal_meaning} {takeaway}",
+        thesis=thesis,
         manifestation=manifestation,
         micro_action=action,
         knowledge_refs=(
