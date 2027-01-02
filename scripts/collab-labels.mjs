@@ -34,7 +34,8 @@ export function labelChange(pr, turn) {
 export function syncStatusLabels(gh, prs, turns, { created = new Set() } = {}) {
   for (const t of turns) {
     const pr = prs.find(p => p.number === t.number);
-    if (!pr) continue;
+    // #1655: holdLabel waits for CI (ciRechecks); a turn that became `hold` since is still labelled.
+    if (!pr || (t.holdLabel && t.turn !== 'hold')) continue;
     const { add, remove } = labelChange(pr, t);
     if (!add && !remove.length) continue;
     if (add && !created.has(add)) {
