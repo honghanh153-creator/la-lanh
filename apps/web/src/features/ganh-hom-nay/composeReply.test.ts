@@ -192,7 +192,7 @@ describe("US-29 composeReply (AC-B10 to AC-B20)", () => {
   it("a sample matches the plan's example in plain words", () => {
     const reply = composeReply({ items: ["coursework", "month_end"], weight: "heavy", want: "first_step" });
     expect(reply.lines[0]).toBe("Hôm nay bạn đang gánh: đồ án, tiền cuối tháng.");
-    expect(reply.lines).toContain("Bạn chọn mức Nặng. Mệt là đúng, không phải do bạn yếu.");
+    expect(reply.lines).toContain("Nặng là có thật. Mệt là đúng, không phải do bạn yếu.");
     expect(reply.offers.map((o) => o.label)).toEqual(["Bước đầu thật", "Bản nhẹ"]);
   });
 });

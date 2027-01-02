@@ -40,14 +40,14 @@ test.describe("the answer line, switch on in a throwaway build", () => {
     await press(page, "Một bước đầu");
     await expect(page.getByRole("heading", { level: 1, name: "Lá đáp" })).toBeVisible();
 
-    const first = page.getByText("Đồ án là việc dài hơi, nặng cũng dễ hiểu.");
+    const first = page.getByText("Đồ án nhiều phần, nhìn cả khối một lúc dễ oải.");
     await expect(first).toBeVisible();
-    await expect(page.getByText("Chuyện tiền cuối tháng nhiều người thấy nặng, không riêng bạn.")).toHaveCount(0);
+    await expect(page.getByText("Cuối tháng cạn, món nhỏ cũng thành chuyện tính toán.")).toHaveCount(0);
     await expectBackpackFits(page, "answer line, 390px");
     if (testInfo.project.name === "mobile-chromium") await page.screenshot({ path: resolve(shots, "dap-mon-dau.png"), fullPage: true, animations: "disabled", scale: "css" });
 
     await press(page, "Đổi việc khác");
-    await expect(page.getByText("Chuyện tiền cuối tháng nhiều người thấy nặng, không riêng bạn.")).toBeVisible();
+    await expect(page.getByText("Cuối tháng cạn, món nhỏ cũng thành chuyện tính toán.")).toBeVisible();
     await expect(first).toHaveCount(0);
     await expectBackpackFits(page, "answer line after change, 390px");
     if (testInfo.project.name === "mobile-chromium") await page.screenshot({ path: resolve(shots, "dap-mon-hai.png"), fullPage: true, animations: "disabled", scale: "css" });
