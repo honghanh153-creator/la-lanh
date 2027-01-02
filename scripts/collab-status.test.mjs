@@ -304,3 +304,28 @@ test('the board shows the metric lines', () => {
   tick({ gh: noteGh(date, []), now: { date, hour: 23, minute: 45 }, board: info => shown.push(info.metrics), merge: () => ({}), review: () => ({}), metrics: () => { throw new Error('should not run at night'); } });
   assert.deepEqual(shown, [null], 'metrics are not read at night');
 });
+
+// Codex P1 on #1378: the budget-stop status uses the same per-PR cap as admission.
+test('V3-BUDGET: the board shows a budget stop only when the waiting PR is over the cap its review would run under', () => {
+  const date = '2026-11-14';
+  const intake = Object.fromEntries(Array.from({ length: 26 }, (_, i) => [String(100 + i), 'M']));
+  const comments = [{ authorAssociation: 'OWNER', createdAt: `${date}T01:50:00Z`, body: `${trust.agentMarker} daily-plan date=${date} -->` }];
+  const base = 'e'.repeat(40);
+  const seal = trust.checkSeal({ head: A, base, receipt: trust.signReceipt({ kind: 'check', pr: 9, head: A, base, result: 'PASS' }) });
+  const checked = pr({ number: 9, baseTipOid: base, body: 'Mức: M', files: [{ path: 'apps/web/a.ts', additions: 3 }], comments: [asPosted(trust, { authorAssociation: 'OWNER', createdAt: `${date}T02:00:00Z`, body: `Author check: PASS @ ${A}\n${seal}` })] });
+  const gh = {
+    pr: () => checked, openPrs: () => [checked], raw: () => '', comment: () => {},
+    json: args => (args[0] === 'issue' && args[1] === 'list' ? [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }] : { comments }),
+  };
+  const go = codexRuns => {
+    trust.writeJson(trust.dayStatePath(date), { codexRuns, reviewIntake: intake });
+    const shown = []; const started = [];
+    tick({ gh, now: { date, hour: 15, minute: 5 }, board: info => shown.push(info.status), merge: () => ({}), review: n => { started.push(n); return { status: 'posted' }; } });
+    return { shown, started };
+  };
+  const room = go(79);
+  assert.deepEqual(room.started, [9], 'at the saved cap the next M PR still fits');
+  assert.notDeepEqual(room.shown, ['cap']);
+  const spent = go(81);
+  assert.deepEqual([spent.started, spent.shown], [[], ['cap']]);
+});

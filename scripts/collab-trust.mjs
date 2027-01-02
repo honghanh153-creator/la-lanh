@@ -19,10 +19,48 @@ export const codexDailyCap = 80;
 // "thêm 20 lượt nữa cho codex nhé", 16.11 "nâng trần codex lên 80"): it counts from 60, so 60 + 20 is
 // the fixed 80, not 100. A grant from now on records `base: 80`.
 export const legacyGrantBase = 60;
+// Workflow v3, đợt 1 (owner 21.12.2026: "ngân sách duyệt theo số PR và cỡ việc, không trần cố định";
+// "tôi vẫn muốn flexible hơn, để đảm bảo không bị kẹt"): the day's budget also grows with the PRs the
+// review received that day, by size: S×2 + M×3 + L×4, plus the night audit's run. 80 stays as the
+// floor, so no day gets less than before; a busy day is no longer stopped at 80. A grant still adds.
+// Size is the PR's own `Mức: S|M|L` line; a PR that touches migrations, auth, consent or privacy code
+// counts as L whatever it declares; an undeclared one goes by changed code lines (<=100 S, <=400 M).
+export const reviewWeights = { S: 2, M: 3, L: 4 };
+const intakeReserve = 1; // the night audit's run (collab-audit.mjs auditReserve)
+const sizeRank = { S: 1, M: 2, L: 3 };
+// Risk words anywhere in a path component, also inside names like money_consent.py, guest_sessions.py,
+// owner_session.py, compose.auth.yaml or verify-privacy.mjs (Codex P2 on #1378). The word must stand
+// at a component start or after _ - . and end at _ - . / or the end, so "author" or "sessionless" do not match.
+export const riskyPaths = [/^apps\/api\/migrations\//, /(^|[\/_.-])(auth|sessions?|consent|privacy)([\/_.-]|$)/i, /^packages\/contracts\//];
+export function prSize(pr) {
+  const paths = (pr?.files ?? []).map(f => f?.path ?? f).filter(p => typeof p === 'string');
+  if (paths.some(p => riskyPaths.some(re => re.test(p)))) return 'L';
+  const declared = /^[ \t]*[-*]?[ \t]*Mức:[ \t]*([SML])\b/m.exec(String(pr?.body ?? ''));
+  if (declared) return declared[1];
+  const lines = (pr?.files ?? []).filter(f => f?.path && !/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[^/]+$|^docs\/|\.md$/i.test(f.path))
+    .reduce((n, f) => n + (Number(f.additions) || 0) + (Number(f.deletions) || 0), 0);
+  return lines <= 100 ? 'S' : lines <= 400 ? 'M' : 'L';
+}
+// Day state `reviewIntake`: { "<PR number>": "S" | "M" | "L" }, one entry per PR the review took that day.
+export function withIntake(day, pr, size) {
+  if (!Number.isInteger(pr) || !sizeRank[size]) return day;
+  const intake = { ...(day?.reviewIntake ?? {}) };
+  const had = intake[String(pr)];
+  if (!had || sizeRank[size] > (sizeRank[had] ?? 0)) intake[String(pr)] = size;
+  return { ...day, reviewIntake: intake };
+}
+export const intakeBudget = day => {
+  const sizes = Object.values(day?.reviewIntake ?? {}).filter(v => reviewWeights[v]);
+  return sizes.length ? sizes.reduce((n, v) => n + reviewWeights[v], 0) + intakeReserve : 0;
+};
+// The cap a review of this PR would run under: the day's budget with this PR's size taken in. The
+// scheduled loop and the review command both admit by it, so a busy day's next PR raises the cap that
+// lets it in (Codex P1 on #1378: the loop stopped at the saved cap before the intake could grow).
+export const reviewCap = (day, pr) => dayCap(withIntake(day, pr?.number, prSize(pr)));
 export const dayCap = day => {
   const granted = Math.max(0, Math.floor(Number(day?.ownerExtraCodex?.granted) || 0));
   const base = Number.isInteger(day?.ownerExtraCodex?.base) ? day.ownerExtraCodex.base : legacyGrantBase;
-  return Math.max(codexDailyCap, base + granted);
+  return Math.max(codexDailyCap, base + granted, intakeBudget(day) + granted);
 };
 // Loop hours, Vietnam time, in minutes after midnight (owner 14.11.2026: start the day's PRs at 08:00
 // instead of 10:00 and end at 23:59; the earlier steps moved up with it). The one place to change them:

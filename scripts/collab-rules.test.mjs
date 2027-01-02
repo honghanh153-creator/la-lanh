@@ -46,7 +46,7 @@ test('rules sheet: the table and the facts block cannot disagree', () => {
 
 // Fix-forward #643: each case below passed the mention-only check of #614 and must now be red.
 test('#643: a value the rule text states must equal the facts, not merely sit beside them', () => {
-  const r8 = real.replace(/^(\| R8 \|[^|]*\|[^|]*)Trần 80 lượt/m, '$1Trần 60 lượt');
+  const r8 = real.replace(/^(\| R8 \|[^|]*\|[^|]*)sàn 80 lượt/m, '$1sàn 60 lượt');
   assert.notEqual(r8, real);
   assert.match(problems(r8).join('\n'), /R8: bảng ghi 60 lượt, khối rules-facts là 80/);
   const base = real.replace(/^(\| R8 \|.*)base: 80/m, '$1base: 60');

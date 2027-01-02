@@ -349,7 +349,7 @@ test('tick: reviews stop one run short of the cap, which is kept for the night a
   writeJson(dayStatePath(date), { codexRuns: codexDailyCap - auditReserve - 1 });
   tick({ gh: plannedGh(date), now: { date, hour: 12, minute: 10 }, merge: () => ({}), review: number => { started.push(number); return { status: 'posted' }; } });
   assert.deepEqual(started, [7]);
-  assert.ok(readFileSync(new URL('./codex-review.mjs', import.meta.url), 'utf8').includes('dayCap(day) - auditReserve'), 'direct automatic reviews keep the reserve too');
+  assert.ok(readFileSync(new URL('./codex-review.mjs', import.meta.url), 'utf8').match(/(dayCap|reviewCap)\([^;]*\) - auditReserve/) !== null, 'direct automatic reviews keep the reserve too');
 });
 
 test('tick: Codex out of quota is not called before its reset; the PR waits for an independent review (three-agent A/B)', () => {
