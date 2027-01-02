@@ -229,6 +229,8 @@ flowchart TD
 
 Lần đo đầu (PR #1586) ra 2,74, dưới ngưỡng 3,7. Sau đó lời đáp đổi như sau: câu chung "Nhiều thứ đến cùng một lúc" được thay bằng **một câu riêng cho một món đã bấm** (món đang hiện việc nhỏ; [Đổi việc khác] đổi theo), và vài việc nhỏ gắn với trường học được viết lại. Câu mới ở trạng thái `pending`, cờ tính năng vẫn tắt. **AC-M01 chưa đạt**: cần duyệt chữ rồi đo lại. Bảng trước/sau: `docs/reviews/2026-12-29-1276-ba-lo-chu-loi-dap/truoc-sau.md`.
 
+**Cập nhật 31.12.2026:** đã đo lại trên chữ sau #1588 (vẫn gồm câu `pending`), cùng ngưỡng: **2,77** (2,72–2,81), **AC-M01 vẫn trượt**; cờ hại 0/1000; số người mở chưa đo. Cờ tính năng vẫn tắt. [Báo cáo](../reviews/2026-12-31-1276-ba-lo-do-lai/bao-cao.md).
+
 ## Tracking
 
 Không thêm analytics, URL hay lưu trữ riêng cho hành vi mở ba lô (AC-B25, AC-B26). Cách đo tỉ lệ mở trên người thật chưa quyết (AC-M04).

@@ -439,7 +439,8 @@ function Evidence({ content }: { content: ReadingContentModel }) {
     <details className="reading-evidence" id={isDaily ? WHY_TODAY_ID : undefined} open={openFromLink || undefined}>
       <summary><ChartBar aria-hidden="true" /><span>{summary}</span></summary>
       {transit ? <p className="reading-content__transit">{transit}</p> : null}
-      {isDaily && !transit ? <p className="reading-content__basis">Note này dựa trên lá số gốc của bạn.</p> : null}
+      {/* A date-only reading has no chart, so it claims none (#1117 AC3). */}
+      {isDaily && !transit && content.mode !== "vibe_fallback" ? <p className="reading-content__basis">Note này dựa trên lá số gốc của bạn.</p> : null}
       <details className="reading-evidence__technical">
         <summary>Chi tiết lá số</summary>
         <strong>{content.evidence.title}</strong>
