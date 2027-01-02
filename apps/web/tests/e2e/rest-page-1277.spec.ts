@@ -125,10 +125,15 @@ test("with motion off the Nghỉ page is static words only, by the system settin
   }
 });
 
-test("opening and resting on the Nghỉ page calls no API and stores nothing up to the way out (AC-HG12)", async ({ page }) => {
-  const api: string[] = [];
-  await serve(page, api);
-  for (const { width, height } of SIZES) {
+// One test (so one page) per size. The way out at the end of a run starts Trang chủ, which asks for the
+// session and then, with none, sends the reader to the welcome page, which asks for the account. Those
+// calls belong to Trang chủ and arrive at a time nobody controls; on a shared page the late one landed in
+// the next size's "calls since the page was opened" list (S140: one red run of two with the same commit).
+// A page of its own per size leaves nothing from a run before it to be counted, and nothing is cleared.
+for (const { width, height } of SIZES) {
+  test(`opening and resting on the Nghỉ page calls no API and stores nothing up to the way out at ${width}x${height} (AC-HG12)`, async ({ page }) => {
+    const api: string[] = [];
+    await serve(page, api);
     await page.setViewportSize({ width, height });
     await page.goto(`${ORIGIN}/nghi`);
     await expect(heading(page)).toBeVisible();
@@ -154,7 +159,5 @@ test("opening and resting on the Nghỉ page calls no API and stores nothing up 
     await page.getByRole("link", { name: "Về Hôm nay" }).click();
     await expect(heading(page)).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __leftWith: string[] }).__leftWith), "writes up to the way out").toEqual([]);
-    page.removeAllListeners("request");
-    api.length = 0; // calls made by Trang chủ belong to Trang chủ
-  }
-});
+  });
+}
