@@ -5,6 +5,8 @@ import type { ReactElement } from "react";
 import { createMemoryRouter, Link, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { BackpackPage } from "../../features/ganh-hom-nay/BackpackPage";
+import { BACKPACK_COPY } from "../../features/ganh-hom-nay/copy";
 import { BirthDatePage } from "../../features/birth/BirthDatePage";
 import { BirthSupplementPage } from "../../features/birth/BirthSupplementPage";
 import { HomePage } from "../../features/home/HomePage";
@@ -261,6 +263,23 @@ const CASES: Record<string, Case> = {
     empty: async () => {
       const chip = await screen.findByRole("region", { name: SITUATION_LEGEND });
       expect(within(chip).queryByRole("heading", { level: 3 })).toBeNull();
+    },
+  },
+  // US-28 AC-CN09: the pick and Lá's answer live in the page's own memory only.
+  backpack: {
+    path: "/ganh-hom-nay",
+    route: "/ganh-hom-nay",
+    element: <BackpackPage />,
+    prepare: () => undefined,
+    fill: async (user) => {
+      for (const name of ["Đồ án, bài tập lớn", "Tiếp", "Nặng", "Một bước đầu"]) {
+        await user.click(screen.getByRole("button", { name }));
+      }
+      return [...document.querySelectorAll(".backpack__reply p")].map((line) => line.textContent).filter(Boolean).slice(0, 2);
+    },
+    empty: async () => {
+      expect(await screen.findByRole("heading", { level: 1, name: BACKPACK_COPY["web.backpack.ui.items.title"] })).toBeInTheDocument();
+      expect(document.querySelector('[aria-pressed="true"]')).toBeNull();
     },
   },
 };

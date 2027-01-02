@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { composeReply, WANTS, WEIGHTS, type Want, type Weight } from "./composeReply";
 import { copy, type CopyId } from "./copy";
 import { ItemGlyph } from "./ItemGlyph";
@@ -106,6 +107,8 @@ export function BackpackPage() {
 
   return (
     <main className="backpack" aria-labelledby="backpack-title">
+      {/* US-28 AC-CN01/CN09: above the support line, so that sticky line never covers the button. */}
+      <QuickHideButton />
       <SupportLine />
       <h1 id="backpack-title" ref={heading} tabIndex={-1} className="backpack__title">
         {step === "items" && label("web.backpack.ui.items.title")}
