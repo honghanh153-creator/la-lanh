@@ -16,6 +16,7 @@ import { dailyContextQueryKey, getDailyNoteForContext } from "../../shared/astro
 import { noteSpecFromNote, shareCopy } from "./noteCardSvg";
 import { shareArtAlt } from "./shareArt";
 import { ShareArtPreview } from "./ShareArtPreview";
+import { useSaveGuard } from "./useSaveGuard";
 import { useShareArt } from "./useShareArt";
 
 function shareUrl(artifact: ShareArtifact): string | null {
@@ -88,12 +89,15 @@ export function CardPage() {
   const copy = note ? shareCopy(note) : null;
   const spec = useMemo(() => (note ? noteSpecFromNote(note) : null), [note]);
   const art = useShareArt(spec, format);
+  const startSave = useSaveGuard(art.svg);
   const fileName = `la-lanh-note-${format}.png`;
 
   const download = async () => {
     if (!art.ready) return;
+    const stale = startSave();
     try {
       const file = await art.pngFile(fileName);
+      if (stale()) return;
       const url = URL.createObjectURL(file);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -102,14 +106,19 @@ export function CardPage() {
       URL.revokeObjectURL(url);
       setMessage("Card PNG đã được tải về.");
     } catch {
+      if (stale()) return;
       setMessage("Chưa dựng được ảnh. Preview vẫn được giữ để bạn thử lại.");
     }
   };
 
   const share = async () => {
     if (!note || !art.ready) return;
+    const stale = startSave();
+    let drawn = false;
     try {
       const file = await art.pngFile(fileName);
+      if (stale()) return;
+      drawn = true;
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: `Lá Lành · ${shareCopy(note).title}` });
         setMessage("Card đã sẵn sàng bay đi.");
@@ -117,6 +126,7 @@ export function CardPage() {
         await download();
       }
     } catch (error) {
+      if (!drawn && stale()) return;
       if (error instanceof DOMException && error.name === "AbortError") setMessage("Bạn đã đóng bảng chia sẻ. Card vẫn còn nguyên.");
       else setMessage("Chưa chia sẻ được. Hãy tải card và gửi thủ công nhé.");
     }
