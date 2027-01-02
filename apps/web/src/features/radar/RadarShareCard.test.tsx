@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiProblem, createRadarCard, getPublicRadarCard, getRadarConsentOptions, listRadarCards, type RadarResult } from "../../shared/api/client";
+import { PERSONAL_DATA_CLEARED_EVENT } from "../../shared/storage/clearPersonalData";
+import { INTERRUPTIONS, pendingPng, watchDelivery } from "../card/saveGuardTestKit";
 import { RadarCardPage } from "./RadarCardPage";
 import { RadarShareCard } from "./RadarShareCard";
 
@@ -12,11 +14,13 @@ vi.mock("../../shared/api/client", async (original) => {
   const actual = await original<typeof import("../../shared/api/client")>();
   return { ...actual, createRadarCard: vi.fn(), getPublicRadarCard: vi.fn(), getRadarConsentOptions: vi.fn(), listRadarCards: vi.fn(), revokeRadarCard: vi.fn() };
 });
+const raster = vi.hoisted(() => ({ svgToPngFile: vi.fn() }));
 // jsdom cannot fetch bundled fonts or rasterize; render with the system-font fallback.
 vi.mock("../card/shareFonts", () => ({ cachedShareFontCss: () => "", loadShareFontCss: () => Promise.resolve("") }));
 vi.mock("../card/shareRaster", async (original) => ({
   ...(await original<typeof import("../card/shareRaster")>()),
   rasterizeSvg: vi.fn(() => Promise.resolve(new Blob(["png"], { type: "image/png" }))),
+  svgToPngFile: raster.svgToPngFile,
 }));
 
 const result = {
@@ -109,5 +113,61 @@ describe("RadarCardPage", () => {
     await act(() => client.refetchQueries({ queryKey: ["public-radar-card", "token"] }));
     expect(vi.mocked(getPublicRadarCard).mock.calls.length).toBe(calls);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+});
+
+describe.each(["Lưu ảnh"])("a \"%s\" still being drawn (#1575)", (label) => {
+  let delivery: ReturnType<typeof watchDelivery> | undefined;
+  afterEach(() => delivery?.restore());
+
+  async function start() {
+    const user = userEvent.setup();
+    delivery = watchDelivery();
+    const pending = pendingPng();
+    raster.svgToPngFile.mockReset();
+    raster.svgToPngFile.mockReturnValue(pending.promise);
+    vi.mocked(getRadarConsentOptions).mockResolvedValue(off);
+    const view = withClient(<RadarShareCard result={result} />);
+    await user.click(screen.getByRole("button", { name: /Tạo thẻ/ }));
+    const button = await screen.findByRole("button", { name: new RegExp(label) });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(raster.svgToPngFile).toHaveBeenCalledTimes(1);
+    return { user, pending, unmount: view.unmount, ...delivery };
+  }
+  const nothingDelivered = (d: ReturnType<typeof watchDelivery>) => {
+    expect(d.createUrl).not.toHaveBeenCalled();
+    expect(d.clicks).not.toHaveBeenCalled();
+    expect(d.share).not.toHaveBeenCalled();
+    expect(document.querySelector(".matching-message")).toBeNull();
+  };
+
+  it.each(INTERRUPTIONS)("delivers nothing and says nothing after %s", async (_name, interrupt) => {
+    const save = await start();
+    act(() => interrupt(save.unmount));
+    await save.pending.finish();
+    nothingDelivered(save);
+  });
+
+  it("shows no error when a void save fails", async () => {
+    const save = await start();
+    act(() => {
+      window.dispatchEvent(new Event(PERSONAL_DATA_CLEARED_EVENT));
+    });
+    await save.pending.fail();
+    nothingDelivered(save);
+  });
+
+  it("delivers nothing when the picture changed while it was being drawn", async () => {
+    const save = await start();
+    await save.user.click(screen.getByRole("checkbox", { name: "Hiện chữ cái đầu của tên" }));
+    await save.pending.finish();
+    nothingDelivered(save);
+  });
+
+  it("still delivers when nothing interrupts", async () => {
+    const save = await start();
+    await save.pending.finish();
+    expect(save.share.mock.calls.length + save.clicks.mock.calls.length).toBe(1);
   });
 });
