@@ -171,6 +171,20 @@ for (const profile of profiles) {
         expect(found.clipped, `no clipped text at ${width}px`).toEqual([]);
         expect(found.small, `buttons are 44px high at ${width}px`).toEqual([]);
 
+        // AC3: the whole card, evidence panels open, before the text, axe and keyboard checks below.
+        // Only a reading with a chart may say it rests on one. (Keep this before the Tab walk: a click
+        // after it refocuses the window, and the app then re-checks the session and swallows the click.)
+        if (screen.id === "today") {
+          for (const panel of [page.locator("details.reading-evidence"), page.locator("details.reading-evidence__technical")]) {
+            await panel.locator(":scope > summary").click();
+            await expect(panel).toHaveAttribute("open", "");
+          }
+          await expect(page.getByText("Sao Kim ở Song Tử")).toBeVisible();
+          await expect(page.getByText("Note này dựa trên lá số gốc của bạn.")).toHaveCount(profile.precision === "unknown" ? 0 : 1);
+          const opened = await page.evaluate(layout);
+          expect({ ...opened, small: [] }, `opened panel fits at ${width}px`).toEqual({ overflow: 0, clipped: [], beyond: [], small: [] });
+        }
+
         const main = page.getByRole("main");
         await expect(main).not.toHaveText(falseCertainty);
         // Houses and aspects are only an exact-time reading, and only on the overview.
@@ -206,9 +220,9 @@ for (const profile of profiles) {
           await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
         }
 
-        if (width === 390 && browserName === "webkit") {
+        if (browserName === "webkit") {
           await page.evaluate(() => window.scrollTo(0, 0));
-          await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${screen.id}-${profile.key}-390.png`), fullPage: true, animations: "disabled", scale: "css" });
+          await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${screen.id}-${profile.key}-${width}.png`), fullPage: true, animations: "disabled", scale: "css" });
         }
       }
     });
