@@ -1,0 +1,7 @@
+/* US-27 AC-HG10: with motion off (the system setting or the app's own button) the rest page is static
+   words only. The breathing circle is a moving guide, so it is not drawn when it cannot move. */
+@media (prefers-reduced-motion: reduce) {
+  .rest-page__breath { display: none; }
+}
+
+.app-shell[data-motion="paused"] .rest-page__breath { display: none; }

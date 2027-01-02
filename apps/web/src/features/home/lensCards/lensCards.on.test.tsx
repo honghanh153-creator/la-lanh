@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render as renderBare, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lensBridge } from "./lensBridge";
@@ -14,6 +16,11 @@ vi.mock("./lensCardsCopy", async (importOriginal) => {
 });
 
 import { LensCards } from "./LensCards";
+
+const render = (ui: ReactElement) => {
+  const client = new QueryClient();
+  return renderBare(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+};
 
 afterEach(() => lensBridge.reset());
 

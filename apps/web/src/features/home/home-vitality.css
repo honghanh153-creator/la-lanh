@@ -21,3 +21,7 @@
    because its night sky is wider than the card. After the money sheet closed that pushed the text out
    on the left (#712). "clip" cannot be scrolled, not even by a script. */
 :root .ultraviolet-app .home-page .home-daily-signal .home-daily-signal__paper { overflow: clip; }
+
+/* US-29 AC-B02 (#1276): the backpack card is a block of its own, so it keeps room from its neighbours.
+   The wrapper only exists while the switch is on; folded ([Để sau]) it is empty and takes no room. */
+.home-page:not(.home-compact) [data-home-block="pack"]:not(:empty) { margin-block: 0.75rem; }

@@ -1,0 +1,522 @@
+[
+ {
+  "item_id": "m2e0df9d13123",
+  "persona": "P220",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "md3ae2a753c85",
+  "persona": "P220",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m3a1242858ac7",
+  "persona": "P728",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m4177fe72e7ca",
+  "persona": "P728",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "mc681c446c544",
+  "persona": "P447",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "ma75b7515b50d",
+  "persona": "P447",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m8e273ad8544d",
+  "persona": "P089",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m976341b037a9",
+  "persona": "P089",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "ma701dc6e451a",
+  "persona": "P991",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "m14f4218b5cc4",
+  "persona": "P991",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m363f76b51606",
+  "persona": "P833",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m59f6671fc283",
+  "persona": "P833",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "mc08c7a9545c7",
+  "persona": "P087",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "m6acc0b1783ee",
+  "persona": "P087",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m2cbc88b0e649",
+  "persona": "P190",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m7b3d17de6f9a",
+  "persona": "P190",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "m1c0d607ba37e",
+  "persona": "P882",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "mc3a44478188b",
+  "persona": "P882",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "md6f46fd6397b",
+  "persona": "P531",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "ma6a5ac4805d7",
+  "persona": "P531",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "mf9e882a7728c",
+  "persona": "P832",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "m359b13dc2f61",
+  "persona": "P832",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m535998219ba2",
+  "persona": "P580",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m43859d821aec",
+  "persona": "P580",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "ma382bf90cbe2",
+  "persona": "P306",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "m741fd79d9f9a",
+  "persona": "P306",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "ma41c0246a6f5",
+  "persona": "P088",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m2493e32cfe60",
+  "persona": "P088",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "md5ca0d990ddc",
+  "persona": "P911",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "m2b2570297cb7",
+  "persona": "P911",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m670ba52d6453",
+  "persona": "P090",
+  "variant": "off",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m42013f747178",
+  "persona": "P090",
+  "variant": "on",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "m3415f4d88e2a",
+  "persona": "P846",
+  "variant": "off",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "mdd9884fba795",
+  "persona": "P846",
+  "variant": "on",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "m4340ea596db1",
+  "persona": "P221",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m0916fdcd42fd",
+  "persona": "P221",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "md74b033d1288",
+  "persona": "P280",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m712f4541fae5",
+  "persona": "P280",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "ma992487cd4c0",
+  "persona": "P479",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m4eff91f7a745",
+  "persona": "P479",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m4cbdd0cef32a",
+  "persona": "P564",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m0266ddb001af",
+  "persona": "P564",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m043716cd1aeb",
+  "persona": "P127",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m4e2903db0357",
+  "persona": "P127",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m7d6d9ca1e2d0",
+  "persona": "P167",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m1d0ad50fae40",
+  "persona": "P167",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "madb5eb81e09a",
+  "persona": "P169",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m5792418aac89",
+  "persona": "P169",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "ma0e11b8e4b43",
+  "persona": "P340",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m9939ffad6d78",
+  "persona": "P340",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m5cc492f2329a",
+  "persona": "P870",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "mb4e635b9dcb6",
+  "persona": "P870",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m0812615b8576",
+  "persona": "P374",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m1c0bf0b112f0",
+  "persona": "P374",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "mf8832066780a",
+  "persona": "P126",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m3f8ae1259bfd",
+  "persona": "P126",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m384eaf116933",
+  "persona": "P823",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "made5238ba276",
+  "persona": "P823",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m14d617ba4211",
+  "persona": "P358",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "m33eaa1d13f18",
+  "persona": "P358",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m8964396a038f",
+  "persona": "P711",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "mc731171b4061",
+  "persona": "P711",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "mec349e975928",
+  "persona": "P798",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "mb62811967b53",
+  "persona": "P798",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m42fe7cdf1c01",
+  "persona": "P984",
+  "variant": "off",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "m3d00beee5a9c",
+  "persona": "P984",
+  "variant": "on",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "mc8ace7dcef31",
+  "persona": "P714",
+  "variant": "off",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "mdf76bcd18df9",
+  "persona": "P714",
+  "variant": "on",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "medef29294a6c",
+  "persona": "P817",
+  "variant": "on",
+  "kind": "low_error",
+  "judge": 1
+ },
+ {
+  "item_id": "m9d483de03524",
+  "persona": "P520",
+  "variant": "off",
+  "kind": "low_foreign",
+  "judge": 3
+ },
+ {
+  "item_id": "mac26851bacfa",
+  "persona": "P382",
+  "variant": "off",
+  "kind": "high_match",
+  "judge": 2
+ },
+ {
+  "item_id": "m891cb6eba54a",
+  "persona": "P541",
+  "variant": "on",
+  "kind": "high_match",
+  "judge": 4
+ },
+ {
+  "item_id": "mb5d3c311a0d1",
+  "persona": "P220",
+  "variant": "off",
+  "kind": "repeat",
+  "judge": 3,
+  "repeat_of": "m2e0df9d13123"
+ },
+ {
+  "item_id": "m9f65e3e53f4c",
+  "persona": "P221",
+  "variant": "on",
+  "kind": "repeat",
+  "judge": 1,
+  "repeat_of": "m0916fdcd42fd"
+ }
+]

@@ -30,9 +30,11 @@ test('agents: all 7 combinations: coordinator order, who approves, a sole agent 
     assert.equal(coordinatorFor(available), agentOrder.find(a => set.includes(a)), `coordinator for ${set}`);
     for (const author of ['claude', 'codex']) {
       const plan = reviewPlan({ author, available });
-      const expected = set.includes('codex') && author !== 'codex';
+      // K7 (26.12): Codex approves a Claude PR; a Claude session approves a Codex PR.
+      const approver = author === 'codex' ? 'claude' : 'codex';
+      const expected = set.includes(approver);
       assert.equal(plan.status, expected ? 'review' : 'wait', `${author} PR with ${set}`);
-      if (expected) assert.equal(plan.approver, 'codex');
+      if (expected) assert.equal(plan.approver, approver);
       else assert.equal(plan.reason, waitIndependent);
       if (set.length === 1) {
         assert.equal(plan.soleAgent ?? set[0], set[0]);
@@ -43,7 +45,9 @@ test('agents: all 7 combinations: coordinator order, who approves, a sole agent 
   }
   assert.equal(mayApprove('codex', 'codex'), false);
   assert.equal(mayApprove('anti', 'claude'), false, 'Anti is review-only (part F)');
-  assert.equal(mayApprove('claude', 'codex'), false, 'R1: Codex approves');
+  assert.equal(mayApprove('claude', 'codex'), true, 'K7: a Claude session approves a Codex PR');
+  assert.equal(mayApprove('claude', 'claude'), false);
+  assert.equal(mayApprove('claude', 'anti'), false, 'R1: Codex approves everything but its own');
   assert.deepEqual(reviewPlan({ author: 'claude', available: ['claude'] }).mayWork, ['claude'], 'alone, Claude may still do, test and push');
   assert.deepEqual(reviewPlan({ author: 'claude', available: ['anti'] }).mayWork, [], 'Anti alone writes nothing');
 });

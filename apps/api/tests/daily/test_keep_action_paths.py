@@ -289,7 +289,7 @@ class Path:
         assert payload["outcome"] is None
         assert payload["action_key"] == target.action_key
         assert payload["revision_id"] == target.revision_id
-        assert payload["background_lens"] == target.lens
+        assert "background_lens" not in payload  # US-30 AC-LC-07; the revision fixes the angle
         assert payload["daily_note_id"] == self.note_id
         self.held, self.held_target = payload, target
         self.kept += 1

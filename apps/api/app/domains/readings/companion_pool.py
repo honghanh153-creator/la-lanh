@@ -185,9 +185,10 @@ def wheel_companion_line(
     mechanism_key: str | None,
     variety: DailyVariety | None,
     background_lens: BackgroundLens | None = None,
-) -> CompanionLine | None:
-    """The pair a card of the no-repeat edition shows (``no_repeat``), or ``None`` for the authored
-    line and for every other card. It follows the day alone: the device's memory is not read."""
+) -> str | None:
+    """Lá's line on a card of the no-repeat edition (``no_repeat``), or ``None`` for the authored
+    line and for every other card. It follows the day alone: the device's memory is not read.
+    Direct only: the card has no other voice."""
 
     if (
         variety is None
@@ -200,11 +201,7 @@ def wheel_companion_line(
     number = wheel_companion_pair(wheel_day(variety, background_lens), issue_key)
     if number is None:
         return None
-    direct, roast = (
-        approved_copy(f"{COMPANION_LINE_PREFIX}{issue_key}.{number:02d}.{voice}")
-        for voice in COMPANION_LINE_VOICES
-    )
-    return None if direct is None or roast is None else CompanionLine(direct, roast)
+    return approved_copy(f"{COMPANION_LINE_PREFIX}{issue_key}.{number:02d}.direct")
 
 
 def roast_companion_line(direct: str) -> str:

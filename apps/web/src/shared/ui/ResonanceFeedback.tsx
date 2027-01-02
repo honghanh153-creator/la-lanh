@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 
 import type { ResonanceChoice } from "../api/client";
+import { stepToHide } from "../privacy/hideHosts";
+import { QuickHideInSheet } from "../privacy/QuickHideButton";
 import { usePrivatePortalTarget, useRestoreDialogFocus } from "./privatePortal";
 import { tapFeedback } from "./la/haptics";
 
@@ -66,6 +68,7 @@ export function ResonanceFeedback({
           const buttons = Array.from(
             event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
           );
+          if (stepToHide(event, buttons)) return;
           const first = buttons[0];
           const last = buttons.at(-1);
           if (event.shiftKey && document.activeElement === first) {
@@ -79,6 +82,7 @@ export function ResonanceFeedback({
         open
         ref={dialogRef}
       >
+        <QuickHideInSheet />
         <button
           aria-label="Đóng"
           className="signal-consent__close"

@@ -24,7 +24,7 @@ const ASK_TIRED = "Xem việc nhẹ hơn";
 const FOLD = "Hôm nay chỉ muốn đọc";
 const cues = { observation: "Bạn thấy người dịu hơn chưa?", permission: "Không hợp thì bỏ qua." };
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const baseNote = {
   id: NOTE_ID, note_date: "2026-09-02", title: HOOK,
   body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.", full_body: "Bạn được phép nghỉ trước khi mọi thứ hoàn hảo.",

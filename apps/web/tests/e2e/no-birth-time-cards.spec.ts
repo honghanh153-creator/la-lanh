@@ -25,7 +25,7 @@ const profiles: Profile[] = [
   { key: "no-place", precision: "unknown", overview: "locked", supplement: { birth_time_mode: "exact", time_precision: "exact", place_display_name: null, timezone_id: null }, cta: "Thêm nơi sinh" },
 ];
 
-const active = { state: "active", onboarding_status: "completed", expires_at: "2026-12-30T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
+const active = { state: "active", onboarding_status: "completed", expires_at: "2100-01-01T00:00:00Z", resumed: true, session_epoch: "epoch-test" };
 const reading = (precision: Precision) => ({
   revision_id: "00000000-0000-4000-8000-000000000010", source: "deterministic",
   mode: precision === "unknown" ? "vibe_fallback" : "full_synthesis", purpose: "daily_note", tradition: "western", precision,
@@ -171,6 +171,20 @@ for (const profile of profiles) {
         expect(found.clipped, `no clipped text at ${width}px`).toEqual([]);
         expect(found.small, `buttons are 44px high at ${width}px`).toEqual([]);
 
+        // AC3: the whole card, evidence panels open, before the text, axe and keyboard checks below.
+        // Only a reading with a chart may say it rests on one. (Keep this before the Tab walk: a click
+        // after it refocuses the window, and the app then re-checks the session and swallows the click.)
+        if (screen.id === "today") {
+          for (const panel of [page.locator("details.reading-evidence"), page.locator("details.reading-evidence__technical")]) {
+            await panel.locator(":scope > summary").click();
+            await expect(panel).toHaveAttribute("open", "");
+          }
+          await expect(page.getByText("Sao Kim ở Song Tử")).toBeVisible();
+          await expect(page.getByText("Note này dựa trên lá số gốc của bạn.")).toHaveCount(profile.precision === "unknown" ? 0 : 1);
+          const opened = await page.evaluate(layout);
+          expect({ ...opened, small: [] }, `opened panel fits at ${width}px`).toEqual({ overflow: 0, clipped: [], beyond: [], small: [] });
+        }
+
         const main = page.getByRole("main");
         await expect(main).not.toHaveText(falseCertainty);
         // Houses and aspects are only an exact-time reading, and only on the overview.
@@ -206,9 +220,9 @@ for (const profile of profiles) {
           await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
         }
 
-        if (width === 390 && browserName === "webkit") {
+        if (browserName === "webkit") {
           await page.evaluate(() => window.scrollTo(0, 0));
-          await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${screen.id}-${profile.key}-390.png`), fullPage: true, animations: "disabled", scale: "css" });
+          await page.screenshot({ path: resolve(OUT_DIR, testInfo.project.name, `${screen.id}-${profile.key}-${width}.png`), fullPage: true, animations: "disabled", scale: "css" });
         }
       }
     });

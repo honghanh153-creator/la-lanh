@@ -28,9 +28,28 @@ export function workRef(body) {
 }
 
 // The criteria ids a PR says it meets.
+// A range ("AC1–AC3") names every id from the first to the last. The planner, the quota and the closing
+// step all read it here, so they cannot disagree on what a PR claims (Codex r1 on #1417).
 export function claimedCriteria(body) {
   const value = labelled(body, 'Tiêu chí đạt') ?? '';
-  return new Set(value.split(/[,;]/).map(s => s.trim().split(/\s+/).at(-1)?.toUpperCase()).filter(id => /^(TC\d+|AC[\w-]*\d+)$/.test(id ?? '')));
+  const item = workRef(body);
+  const ids = new Set();
+  // "#N AC3" names item N's criterion, and so do the ids listed after it, until another "#M AC…".
+  // Only the PR's own item is credited: "#1123 AC3; #1120 AC4" (#1265) gave #1123 the AC4 of #1120.
+  let scope = item;
+  for (const part of value.split(/[,;]/)) {
+    const refs = [...part.matchAll(/#(\d+)\s*:?\s*(?=(?:AC|TC)[\w-]*\d)/giu)];
+    const own = at => item === null || (refs.findLast(r => r.index < at) ? Number(refs.findLast(r => r.index < at)[1]) : scope) === item;
+    const ranges = [...part.matchAll(/\b(AC|TC)(\d+)\s*[–—-]\s*(?:AC|TC)?(\d+)\b/giu)];
+    for (const m of ranges) {
+      const [lo, hi] = [Number(m[2]), Number(m[3])];
+      if (own(m.index) && hi >= lo && hi - lo < 50) for (let k = lo; k <= hi; k += 1) ids.add(`${m[1].toUpperCase()}${k}`);
+    }
+    const id = part.trim().split(/\s+/).at(-1)?.toUpperCase();
+    if (!ranges.length && /^(TC\d+|AC[\w-]*\d+)$/.test(id ?? '') && own(part.length)) ids.add(id);
+    if (refs.length) scope = Number(refs.at(-1)[1]);
+  }
+  return ids;
 }
 
 // The criteria of a task issue: each list item under "## Tiêu chí đạt". An item that names an id
@@ -44,7 +63,8 @@ function parseCriteria(body) {
   const ids = [];
   for (const line of lines.slice(start + 1)) {
     if (/^##\s/.test(line.trim())) break;
-    const m = /^\s*[-*]\s*(\[[ xX]\]\s*)?(.*)$/.exec(line);
+    // A list marker is followed by a space: a bold line (`**DoD:** …`) is not a criterion (#1422).
+    const m = /^\s*[-*]\s+(\[[ xX]\]\s*)?(.*)$/.exec(line);
     if (!m || !m[2].trim()) continue;
     const named = /\b(AC[\w-]*\d+|TC\d+)\b/.exec(m[2]);
     ids.push(named ? named[1].toUpperCase() : `TC${ids.length + 1}`);
@@ -123,10 +143,10 @@ export function renderProgress(p) {
 export const workHistoryLimit = 50;
 export function ghFetch(gh, { limit = workHistoryLimit } = {}) {
   return item => {
-    const issue = gh.json(['issue', 'view', String(item), '--repo', repo, '--json', 'body']);
+    const issue = gh.json(['issue', 'view', String(item), '--repo', repo, '--json', 'body,labels']);
     const found = gh.json(['pr', 'list', '--repo', repo, '--state', 'merged', '--base', integration, '--limit', String(limit),
       '--search', `"Việc: #${item}" in:body`, '--json', 'number,body,state,baseRefName,headRefOid,comments,mergedAt']);
     if (found.length >= limit) throw new Error(`việc #${item} có từ ${limit} PR trở lên, chưa đọc hết`);
-    return { body: issue.body, prs: found.filter(pr => workRef(pr.body) === item) };
+    return { body: issue.body, labels: issue.labels ?? [], prs: found.filter(pr => workRef(pr.body) === item) };
   };
 }
