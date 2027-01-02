@@ -27,6 +27,7 @@ from app.domains.radar import consent_drafts
 from app.domains.radar import reading as radar
 from app.domains.radar.reading import build_radar_reading
 from app.main import create_app
+from tests.radar.canary import canary_text
 
 ORIGIN = "http://127.0.0.1:5173"
 APPROVED = {key: f"Câu đã duyệt {index}." for index, key in enumerate(consent_drafts.SENTENCE_KEYS)}
@@ -430,7 +431,7 @@ def test_one_field_invite_reads_the_pair_without_storing_the_date(tmp_path: Path
         assert accepted.headers["cache-control"].startswith("no-store")
         assert accepted.headers["referrer-policy"] == "no-referrer"
         assert accepted.json()["metadata"]["basis"] == "date_only"
-        assert "1996" not in accepted.text and "Mèo" not in accepted.text
+        assert "1996" not in canary_text(accepted) and "Mèo" not in accepted.text
         assert "la_lanh_radar_receipt" in accepted.headers["set-cookie"]
 
         # B reopens with the receipt; A sees the pair; the token cannot be used twice.
@@ -480,7 +481,7 @@ def test_date_only_attestation_when_switched_on(tmp_path: Path) -> None:
         assert ok.json()["metadata"]["basis"] == "date_only"
         assert ok.json()["metadata"]["basis_note"] == "Dựa vào: ngày sinh của hai bạn."
         assert ok.json()["metadata"]["precision_note"] == "Dựa vào: ngày sinh của hai bạn."
-        assert "1996" not in ok.text
+        assert "1996" not in canary_text(ok)
         old_attestation = {**body, "consent_version": "radar-authorized-input-v1"}
         assert (
             client.post(
