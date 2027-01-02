@@ -293,15 +293,16 @@ class PostgresExperimentRepository:
         mechanism_key = (
             candidate.semantic_blueprint.mechanism_key if candidate.semantic_blueprint else None
         )
+        card_key = candidate.semantic_blueprint.action_key if candidate.semantic_blueprint else None
         # So may the slow (Căng) and clear (Lạc trôi) actions of the same card (#701). Their text
         # is stored like the lighter one's, so a kept action reads back after the registry moves.
         # And the no-contact action (#703), only when the card offers it: one of its actions
         # asks to reach someone.
-        alone = alone_offer_for(revision.id, mechanism_key, candidate.micro_action)
+        alone = alone_offer_for(revision.id, mechanism_key, candidate.micro_action, card_key)
         offered = (
-            lighter_action_for(revision.id, mechanism_key),
-            mood_action_for("slow", revision.id, mechanism_key),
-            mood_action_for("clear", revision.id, mechanism_key),
+            lighter_action_for(revision.id, mechanism_key, card_key),
+            mood_action_for("slow", revision.id, mechanism_key, card_key),
+            mood_action_for("clear", revision.id, mechanism_key, card_key),
             alone[0] if alone is not None else None,
         )
         for text in offered:

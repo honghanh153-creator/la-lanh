@@ -788,6 +788,7 @@ def apply_content_voice(
         voice is ReadingVoice.DIRECT
         or content.purpose is not ReadingPurpose.DAILY_NOTE
         or content.source is not ReadingRevisionSource.DETERMINISTIC
+        or content.sections.direct_only
     ):
         # Roast matches exact deterministic wording. A generated rewrite only keeps
         # some of it (e.g. the thesis), so voicing it would half-roast the card.

@@ -35,6 +35,9 @@ from app.domains.readings.models import (
     LighterActionProjection,
     experiment_projection_for,
 )
+from app.domains.readings.no_repeat import wheel_action_slot
+from app.domains.readings.no_repeat_catalog import DAY_ACTION_CATALOG
+from app.domains.readings.no_repeat_second_catalog import SECOND_DAY_ACTIONS
 
 LIGHTER_ACTION_PREFIX = "lighter.action."
 
@@ -44,7 +47,7 @@ LIGHTER_CATALOG: tuple[tuple[str, str], ...] = (
     ("lighter.action.02", "4f76f23e00efb850aa8074cebb12de1752072268089dd2bbc9335526b66f509d"),
     ("lighter.action.03", "2b283f8bbf71fccb0f804b2b5a502d20bfe646086cc301ef57848b77feab1d11"),
     ("lighter.action.04", "b262c55bf4c48264ececdfe97207afac248e3eb2e75fb44b0dabbe86dbac9375"),
-    ("lighter.action.05", "7f78cce6165e2db74f53375c325f3db0505679b8cf585972fbf82c829523b500"),
+    ("lighter.action.05", "41bc06d5ae6d038fb0aed5168a5e62560cd4b132f828afbff5194de05fba500d"),
     ("lighter.action.06", "85283f7ebe9452b83d989743794f57a8019283e7c282564484ff2f40df786615"),
     ("lighter.action.07", "e15ee36172c735031821fb60fa9c52e04fe1ccd2333d8165ca7e9b540ff07b59"),
     ("lighter.action.08", "f991cf6a4b9b56982b3e2361a9ab811d9b511a3dc903af5041fa76ce62de9b08"),
@@ -111,7 +114,7 @@ ISSUE_LIGHT_CATALOG: dict[str, tuple[tuple[str, str, str], ...]] = {
     ),
     "repair-reply": (
         ("01", "d392b943f4b76e248fcfc2e94fe75101cde7c249b36e696c1bc450ff890d0e6d", "rest"),
-        ("02", "dd6754e167ca5e360abe886b307cb849d48574239aed56d9b6d05190f4a0f7de", "body"),
+        ("02", "a8915cdf10c1afb0e0c2d1620bcd38aadebecd1e44512d4bf480d11dcf070515", "body"),
     ),
     "specific-feedback": (
         ("01", "e01a02ea01dec0b52811909308be47e286dbcccbe46e8857fc9c5374cd4e9642", "body"),
@@ -437,6 +440,57 @@ def within_ten_minutes(text: str) -> bool:
     return _within_minutes(text, 10)
 
 
+def _wheel_line(kind: str, issue_key: str | None, action_key: str | None) -> tuple[str, str] | None:
+    """The line a no-repeat card names in its ``action_key`` (``no_repeat``), else ``None``."""
+
+    slot = wheel_action_slot(kind, action_key)
+    if slot is None or issue_key is None:
+        return None
+    source, index = slot
+    if source == "i":
+        slots = light_slots(issue_key) if kind == "light" else mood_slots(kind, issue_key)
+        return slots[index % len(slots)][:2]
+    return wheel_day_line(kind, source, index)
+
+
+def wheel_day_line(kind: str, source: str, index: int) -> tuple[str, str]:
+    """Line of the day ``index`` of a no-repeat card, from the first or the second shelf."""
+
+    lines = SECOND_DAY_ACTIONS[kind] if source == "e" else day_lines(kind)
+    return lines[index % len(lines)]
+
+
+def day_lines(kind: str) -> tuple[tuple[str, str], ...]:
+    """(entry id, text digest) of the actions of a day, not of a topic: the general light list
+    and the no-repeat edition's own lines."""
+
+    return (*(LIGHTER_CATALOG if kind == "light" else ()), *DAY_ACTION_CATALOG[kind])
+
+
+def day_action_gaps(issue_keys: Iterable[str]) -> list[str]:
+    """Small actions the no-repeat edition needs that cannot be served with their pinned text."""
+
+    wanted = [slot[:2] for key in issue_keys for slot in light_slots(key)]
+    wanted += [
+        slot[:2]
+        for key in issue_keys
+        for kind in MOOD_ACTION_CATALOG
+        for slot in mood_slots(kind, key)
+    ]
+    wanted += [line for kind in DAY_ACTION_CATALOG for line in day_lines(kind)]
+    return pinned_gaps(wanted)
+
+
+def pinned_gaps(wanted: Iterable[tuple[str, str]]) -> list[str]:
+    """The (entry id, digest) pairs that cannot be served with their pinned text."""
+
+    return [
+        entry
+        for entry, digest in wanted
+        if (text := approved_copy(entry)) is None or copy_digest(text) != digest
+    ]
+
+
 def _slot(revision_id: UUID, issue_key: str | None) -> tuple[str, str] | None:
     if issue_key is not None:
         slots = light_slots(issue_key)
@@ -449,14 +503,18 @@ def _slot(revision_id: UUID, issue_key: str | None) -> tuple[str, str] | None:
     return LIGHTER_CATALOG[int.from_bytes(seed[:8], "big") % len(LIGHTER_CATALOG)]
 
 
-def lighter_action_for(revision_id: UUID, mechanism_key: str | None = None) -> str | None:
+def lighter_action_for(
+    revision_id: UUID, mechanism_key: str | None = None, action_key: str | None = None
+) -> str | None:
     """The lighter action offered with ``revision_id``; ``None`` while its sentence is unserved.
 
     ``mechanism_key`` is the card's blueprint mechanism. A card of a known Daily issue offers a
-    light action written for that issue; any other card offers one from the general list.
+    light action written for that issue; any other card offers one from the general list. A
+    no-repeat card names its line in ``action_key`` instead.
     """
 
-    slot = _slot(revision_id, issue_key_of(mechanism_key))
+    issue_key = issue_key_of(mechanism_key)
+    slot = _wheel_line("light", issue_key, action_key) or _slot(revision_id, issue_key)
     if slot is None:
         return None
     entry_id, digest = slot
@@ -471,7 +529,9 @@ def lighter_action_for(revision_id: UUID, mechanism_key: str | None = None) -> s
     return text
 
 
-def mood_action_for(kind: str, revision_id: UUID, mechanism_key: str | None) -> str | None:
+def mood_action_for(
+    kind: str, revision_id: UUID, mechanism_key: str | None, action_key: str | None = None
+) -> str | None:
     """The ``kind`` ("slow" or "clear") action offered with a card (#701); ``None`` while unserved.
 
     Only a card of a known Daily issue offers one: its issue's fixed slot, served once approved
@@ -484,7 +544,10 @@ def mood_action_for(kind: str, revision_id: UUID, mechanism_key: str | None) -> 
     if not slots:
         return None
     seed = sha256(f"mood-{kind}-v1\x1f{issue_key}\x1f{revision_id}".encode()).digest()
-    entry_id, digest, _shape = slots[int.from_bytes(seed[:8], "big") % len(slots)]
+    entry_id, digest = (
+        _wheel_line(kind, issue_key, action_key)
+        or slots[int.from_bytes(seed[:8], "big") % len(slots)][:2]
+    )
     text = approved_copy(entry_id)
     if (
         text is None
@@ -497,9 +560,14 @@ def mood_action_for(kind: str, revision_id: UUID, mechanism_key: str | None) -> 
 
 
 def mood_action_projection(
-    kind: str, revision_id: UUID, *, keepable: bool, mechanism_key: str | None = None
+    kind: str,
+    revision_id: UUID,
+    *,
+    keepable: bool,
+    mechanism_key: str | None = None,
+    action_key: str | None = None,
 ) -> LighterActionProjection | None:
-    action = mood_action_for(kind, revision_id, mechanism_key)
+    action = mood_action_for(kind, revision_id, mechanism_key, action_key)
     if action is None:
         return None
     return LighterActionProjection(
@@ -516,9 +584,13 @@ def lighter_experiment_for(revision_id: UUID, action: str) -> ExperimentProjecti
 
 
 def lighter_action_projection(
-    revision_id: UUID, *, keepable: bool, mechanism_key: str | None = None
+    revision_id: UUID,
+    *,
+    keepable: bool,
+    mechanism_key: str | None = None,
+    action_key: str | None = None,
 ) -> LighterActionProjection | None:
-    action = lighter_action_for(revision_id, mechanism_key)
+    action = lighter_action_for(revision_id, mechanism_key, action_key)
     if action is None:
         return None
     return LighterActionProjection(

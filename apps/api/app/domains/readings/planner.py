@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from hashlib import sha256
+from typing import Any
 
 from app.domains.astro.aspects import ASPECTS, transit_orb_limit
 from app.domains.astro.birth_window import NIGHT_HALF_WIDTH_DAYS, window_half_width_days
@@ -18,7 +19,11 @@ from app.domains.astro.models import (
     TransitToNatalContact,
     TransitToNatalSnapshot,
 )
-from app.domains.readings.daily_psychology import select_daily_situation
+from app.domains.readings.daily_psychology import (
+    select_daily_situation,
+    select_wheel_situation,
+    transit_contact_key,
+)
 from app.domains.readings.models import (
     JYOTISH_INTERPRETATION_KNOWLEDGE_VERSION,
     WESTERN_INTERPRETATION_KNOWLEDGE_VERSION,
@@ -37,6 +42,8 @@ from app.domains.readings.models import (
     ReadingPurpose,
     _normalized_vietnamese_word_count,
 )
+from app.domains.readings.no_repeat import WHEEL_VIEWS, WheelTopic, wheel_applies, wheel_topic
+from app.domains.readings.no_repeat_second import second_shelf_ready
 
 PLANNER_RULES_VERSION = "factor-planner-v2"
 # Daily notes whose situation and transit are chosen together before persistence.
@@ -215,7 +222,11 @@ class ReadingPlanner:
         background_lens: BackgroundLens | None = None,
         editorial_seed: str | None = None,
         daily_variety: DailyVariety | None = None,
+        earlier_transits: tuple[TransitToNatalSnapshot, ...] = (),
     ) -> ReadingPlan:
+        """``earlier_transits``: the sky on the earlier days of the same topic within the
+        no-repeat window (``no_repeat``), so a "why today" sentence is not offered twice."""
+
         if background_lens is BackgroundLens.AUTO:
             background_lens = None
         if daily_variety is not None and purpose is not ReadingPurpose.DAILY_NOTE:
@@ -273,6 +284,7 @@ class ReadingPlanner:
                 background_lens=background_lens,
                 editorial_seed=editorial_seed,
                 daily_variety=daily_variety,
+                earlier_transits=earlier_transits,
             )
         transit_factor = self._select_transit(chart, transits, purpose, candidates)
         if transit_factor is not None:
@@ -306,6 +318,7 @@ class ReadingPlanner:
         background_lens: BackgroundLens | None,
         editorial_seed: str | None,
         daily_variety: DailyVariety | None = None,
+        earlier_transits: tuple[TransitToNatalSnapshot, ...] = (),
     ) -> ReadingPlan:
         """Choose the Daily situation, then attach only a transit that explains it.
 
@@ -314,6 +327,16 @@ class ReadingPlanner:
         """
 
         mode = PlanMode.FULL_SYNTHESIS if hero_refs else PlanMode.LIMITED
+        topics: dict[BackgroundLens, WheelTopic] = {}
+        if daily_variety is not None and daily_variety.no_repeat_edition is not None:
+            # Every lens carries the same facts (US-03 AC22), so the factors that the day's topic
+            # of any lens rests on join the plan of all of them.
+            for view in WHEEL_VIEWS:
+                topics[view] = self._wheel_topic(chart, candidates, daily_variety, view)
+                natal = self._with_support(natal, candidates, topics[view])
+            daily_variety = self._on_its_shelf(
+                daily_variety, topics.get(background_lens or BackgroundLens.AUTO)
+            )
 
         def build(
             factors: list[DerivedFactor],
@@ -348,9 +371,74 @@ class ReadingPlanner:
                 chart, transits, ReadingPurpose.DAILY_NOTE, candidates
             )
         )
-        selection, transit = select_daily_situation(natal_plan, transit_plans)
+        topic = topics.get(background_lens or BackgroundLens.AUTO)
+        if topic is not None and wheel_applies(daily_variety, background_lens):
+            earlier = frozenset(
+                transit_contact_key(factor)
+                for snapshot in earlier_transits
+                for factor in self._transit_pool(
+                    chart, snapshot, ReadingPurpose.DAILY_NOTE, candidates
+                )
+            )
+            selection, transit = select_wheel_situation(
+                topic,
+                tuple(
+                    (item, plan)
+                    for item, plan in transit_plans
+                    if transit_contact_key(item) not in earlier
+                ),
+            )
+        else:
+            selection, transit = select_daily_situation(natal_plan, transit_plans)
         factors = with_transit(transit) if transit is not None else list(natal)
         return build(factors, has_transit=transit is not None, selection=selection)
+
+    @staticmethod
+    def _on_its_shelf(variety: DailyVariety, topic: WheelTopic | None) -> DailyVariety:
+        """``variety`` with the shelf today's lines come from: the second one for a topic of an
+        angle that the Daily has too, once that shelf is approved. A variety replayed from the
+        plan of another view may carry that view's shelf, so it is always set here."""
+
+        shelf = 2 if topic is not None and topic.shared and second_shelf_ready() else None
+        if variety.no_repeat_shelf == shelf:
+            return variety
+        return variety.model_copy(update={"no_repeat_shelf": shelf})
+
+    def _wheel_topic(
+        self,
+        chart: NatalChart,
+        candidates: tuple[DerivedFactor, ...],
+        daily_variety: DailyVariety,
+        view: BackgroundLens,
+    ) -> WheelTopic:
+        """Today's topic of a no-repeat Daily, from every factor of the chart: the six topics must
+        not depend on the factors a day happens to select. This wide plan is never stored."""
+
+        wide: dict[str, Any] = {
+            "factors": tuple(self._assign_roles(list(candidates), ())),
+            "hero_factor_refs": (),
+            "precision": chart.time_precision,
+            "purpose": ReadingPurpose.DAILY_NOTE,
+            "tradition": chart.config.tradition,
+            "background_lens": view,
+            "daily_variety": daily_variety,
+        }
+        return wheel_topic(ReadingPlan.model_construct(**wide))
+
+    @staticmethod
+    def _with_support(
+        selected: list[DerivedFactor], candidates: tuple[DerivedFactor, ...], topic: WheelTopic
+    ) -> list[DerivedFactor]:
+        """``selected`` plus the factors today's topic rests on, and theirs."""
+
+        if topic.situation is None:
+            return selected
+        by_id = {factor.id: factor for factor in candidates}
+        found = {factor.id: factor for factor in selected}
+        for ref in topic.situation.factor_refs:
+            for needed in (*by_id[ref].child_refs, ref):
+                found.setdefault(needed, by_id[needed])
+        return list(found.values())
 
     def _date_only_plan(
         self,
@@ -384,19 +472,27 @@ class ReadingPlanner:
             allowed_language=("one-factor Vibe fallback", "Sun-only context"),
             forbidden_language=("full-chart synthesis", "Moon placement", "angle claims"),
         )
-        return self._build_plan(
-            tradition=result.provenance.tradition,
-            config_hash=result.provenance.config_hash,
-            purpose=purpose,
-            precision=TimePrecision.UNKNOWN,
-            mode=PlanMode.VIBE_FALLBACK,
-            factors=(factor,),
-            hero_factor_refs=(factor.id,),
-            composition=self._composition(has_transit=False),
-            background_lens=background_lens,
-            editorial_seed=editorial_seed,
-            daily_variety=daily_variety,
-        )
+
+        def build(variety: DailyVariety | None) -> ReadingPlan:
+            return self._build_plan(
+                tradition=result.provenance.tradition,
+                config_hash=result.provenance.config_hash,
+                purpose=purpose,
+                precision=TimePrecision.UNKNOWN,
+                mode=PlanMode.VIBE_FALLBACK,
+                factors=(factor,),
+                hero_factor_refs=(factor.id,),
+                composition=self._composition(has_transit=False),
+                background_lens=background_lens,
+                editorial_seed=editorial_seed,
+                daily_variety=variety,
+            )
+
+        plan = build(daily_variety)
+        if daily_variety is None or not wheel_applies(daily_variety, background_lens):
+            return plan
+        shelved = self._on_its_shelf(daily_variety, wheel_topic(plan))
+        return plan if shelved is daily_variety else build(shelved)
 
     def _approximate_plan(
         self,
