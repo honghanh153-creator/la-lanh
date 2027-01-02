@@ -1,0 +1,6 @@
+{
+ "version": "quick-hide-v1",
+ "written_before_any_run": true,
+ "pass": { "mean_score_min": 3.5, "privacy_worry_max_rate": 0.03 },
+ "validity": { "leak_control_max_score": 2, "duplicate_max_difference": 1, "allow_missing_scores": 0 }
+}

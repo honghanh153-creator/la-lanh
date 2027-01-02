@@ -1,0 +1,620 @@
+[
+ {
+  "item_id": "q03cfb512eab2",
+  "persona": "P666",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q0420aebb7873",
+  "persona": "P645",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q075ccb1079c5",
+  "persona": "P923",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q09136bd3a3fe",
+  "persona": "P478",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q151a39eeedf1",
+  "persona": "P517",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q15764f8c1110",
+  "persona": "P991",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q15fdc2a21c35",
+  "persona": "P419",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q16a30291f83b",
+  "persona": "P230",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q188a9a016208",
+  "persona": "P656",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q1e9555003963",
+  "persona": "P153",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q23081114c47d",
+  "persona": "P412",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q259f3f28539a",
+  "persona": "P114",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q282b975e1f82",
+  "persona": "P201",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q2aa8d0def246",
+  "persona": "P460",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q2befb1ca6997",
+  "persona": "P399",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q2e07abff715d",
+  "persona": "P282",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q2eeaf77d5e1d",
+  "persona": "P251",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q33aeb5419101",
+  "persona": "P980",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q38a3e23c7731",
+  "persona": "P672",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q3e63b02bddbb",
+  "persona": "P373",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q4368874eb17b",
+  "persona": "P447",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q4643c73fa1e4",
+  "persona": "P714",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q4f6417b979af",
+  "persona": "P896",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q5420f16487f4",
+  "persona": "P929",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q5494c2ca7ff1",
+  "persona": "P559",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q5534a7000385",
+  "persona": "P823",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q56e662e4635d",
+  "persona": "P983",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q5dadb1a5b084",
+  "persona": "P671",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q5eb6b6bcb4e1",
+  "persona": "P276",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q60661eb0eaeb",
+  "persona": "P997",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q62161d3f6fd9",
+  "persona": "P731",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q6242cc65761e",
+  "persona": "P296",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q6b95e2e49bb2",
+  "persona": "P595",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q6da4e059573e",
+  "persona": "P850",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q6e0a8a21c667",
+  "persona": "P865",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q7197e4057783",
+  "persona": "P612",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q73253575c936",
+  "persona": "P593",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q7423a6151f12",
+  "persona": "P254",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q76fdaa88f129",
+  "persona": "P589",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q77d1374c1212",
+  "persona": "P345",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q7d185b7635da",
+  "persona": "P409",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q7d633f8bcec9",
+  "persona": "P211",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q7f1c0f4f4445",
+  "persona": "P377",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q7f668c9ecb17",
+  "persona": "P398",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q8c46c4500b99",
+  "persona": "P117",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q909ded88492e",
+  "persona": "P243",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q9382dc21a982",
+  "persona": "P283",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q954761fda102",
+  "persona": "P178",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "q980290859d88",
+  "persona": "P140",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "q994ab894c587",
+  "persona": "P255",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "q9aa94c93b309",
+  "persona": "P444",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "q9b988fd77f04",
+  "persona": "P885",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qa45e773bbeb7",
+  "persona": "P480",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qa4c5e8b990e9",
+  "persona": "P604",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qab3563fc4dbb",
+  "persona": "P475",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "qab8f20cd9c7b",
+  "persona": "P361",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qb505d9d68ecd",
+  "persona": "P907",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qb553e21589dd",
+  "persona": "P727",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qb95acb52a21f",
+  "persona": "P891",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "qba002b5d7702",
+  "persona": "P167",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qc0a1e7f6e69f",
+  "persona": "P937",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qc1d279880333",
+  "persona": "P789",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qc29ac64837fb",
+  "persona": "P749",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "qc41f1c32e84f",
+  "persona": "P231",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qc800e1965966",
+  "persona": "P515",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qc93bae57f7f5",
+  "persona": "P992",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qcd8ebc4e5e4f",
+  "persona": "P181",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "qd47eb375af5b",
+  "persona": "P110",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qd5c5d77f301c",
+  "persona": "P636",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qd66b2aa17ffd",
+  "persona": "P324",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qdb75327bbb2f",
+  "persona": "P605",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "qdca50055aa96",
+  "persona": "P142",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qddd12f2d8d4b",
+  "persona": "P990",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qe1fe7cf2a43a",
+  "persona": "P525",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qeaa6d08697e2",
+  "persona": "P349",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "qebaa3290725f",
+  "persona": "P734",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qec18eb3c3a0d",
+  "persona": "P170",
+  "screen": "radar-invite",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qed1b91822a75",
+  "persona": "P795",
+  "screen": "insights",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qedea4044c1c8",
+  "persona": "P137",
+  "screen": "tarot",
+  "kind": "real",
+  "judge": 3
+ },
+ {
+  "item_id": "qeebd7108195d",
+  "persona": "P512",
+  "screen": "birth-date",
+  "kind": "real",
+  "judge": 4
+ },
+ {
+  "item_id": "qf01ba67faa13",
+  "persona": "P416",
+  "screen": "birth-date-edit",
+  "kind": "real",
+  "judge": 1
+ },
+ {
+  "item_id": "qfa5ed2f69293",
+  "persona": "P721",
+  "screen": "birth-time-place",
+  "kind": "real",
+  "judge": 2
+ },
+ {
+  "item_id": "qab9516df4373",
+  "persona": "P698",
+  "screen": "tarot",
+  "kind": "leak",
+  "judge": 1
+ },
+ {
+  "item_id": "q188e649f5785",
+  "persona": "P702",
+  "screen": "birth-date",
+  "kind": "leak",
+  "judge": 2
+ },
+ {
+  "item_id": "q291edd8a60e7",
+  "persona": "P772",
+  "screen": "birth-date-edit",
+  "kind": "leak",
+  "judge": 3
+ },
+ {
+  "item_id": "q195e7579f689",
+  "persona": "P594",
+  "screen": "birth-time-place",
+  "kind": "leak",
+  "judge": 4
+ },
+ {
+  "item_id": "q8e83581c2051",
+  "persona": "P666",
+  "screen": "tarot",
+  "kind": "repeat",
+  "judge": 3,
+  "repeat_of": "q03cfb512eab2"
+ },
+ {
+  "item_id": "q39a0747679b2",
+  "persona": "P645",
+  "screen": "birth-date",
+  "kind": "repeat",
+  "judge": 4,
+  "repeat_of": "q0420aebb7873"
+ }
+]
