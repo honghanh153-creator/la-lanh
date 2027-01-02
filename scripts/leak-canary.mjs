@@ -41,6 +41,8 @@ const apiPort = 18_900 + Math.floor(Math.random() * 400);
 const webPort = apiPort + 500;
 const origin = `http://127.0.0.1:${webPort}`;
 
+// Dates the run's own timestamps, which may hold the sample birth time by chance (#1653).
+const runStartedAt = Date.now();
 const surfaces = Object.fromEntries(SURFACES.map((name) => [name, []]));
 const sent = new Set();
 const collected = new Set();
@@ -406,7 +408,7 @@ try {
   if (planted && planted !== "web-storage") surfaces[planted].push(`planted ${CANARY.tarotMark}`);
   const chipOn = chipRun === "ran";
   const marks = buildMarks({ placeId, secrets: [...secrets], chip: chipOn ? { code: CHIP_CANARY.situation, texts: chipTexts } : null });
-  const findings = scanSurfaces(surfaces, marks);
+  const findings = scanSurfaces(surfaces, marks, { runStartedAt });
   // Request bodies and headers are the allowed way to the API, so they are not searched for the other
   // marks; the chip choice is never sent, so for it they are (also cookies, window.name, history.state).
   if (chipOn) {

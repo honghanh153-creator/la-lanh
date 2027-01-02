@@ -1,0 +1,133 @@
+{
+ "issue": "decision-fatigue",
+ "group_segment": "part_time_job",
+ "persona": "P023",
+ "day_offset": 1,
+ "date": "2026-11-15",
+ "git_head": "8efb06d8dc6eb557fc8ed7889465464403797a87",
+ "note": {
+  "id": "5b21daeb-c6f2-4dea-afdb-55b48aaba1a6",
+  "note_date": "2026-11-15",
+  "title": "Cảm xúc đến trước, kết luận để sau.",
+  "body": "Bạn có thể nhận ra không khí đổi rất sớm. Chờ thêm dữ kiện trước khi tự giải thích cả câu chuyện.",
+  "full_body": "Bạn có thể nhận ra không khí đổi rất sớm. Chờ thêm dữ kiện trước khi tự giải thích cả câu chuyện. Mặt Trời Thiên Bình cho bạn cách bước vào ngày mới, còn Mặt Trăng Cự Giải giữ nhu cầu cảm xúc theo một nhịp riêng. Sao Thủy Bọ Cạp kể cách bạn gọi tên điều đang xảy ra; Sao Kim Sư Tử nhắc điều thật sự quý, còn Sao Hỏa Cự Giải cho thấy nơi năng lượng muốn được dùng. Tổng hòa chart làm nguyên tố Nước nổi bật, nhưng không phải nhãn cố định. Hôm nay, chọn một hành động thật với mình và chừa chỗ cho phần còn do dự. Nếu chưa rõ, dừng vài phút trước khi trả lời. Đây là gợi ý chiêm nghiệm, không phải dự đoán hay quyết định thay bạn.",
+  "context_label": "Nước · Khởi xướng · Mặt Trời Thiên Bình",
+  "content_version": "daily-note-v4",
+  "persona_mode": "aura",
+  "persona_label": "Mềm",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": false,
+  "fallback_reason": null,
+  "created_at": "2026-11-15T05:01:00Z",
+  "awakening": {
+   "headline": "Aura của bạn vừa thức tỉnh",
+   "summary": "Note giờ được đọc từ cách các hành tinh cá nhân thương lượng với nhau, không còn chỉ từ cung Mặt Trời.",
+   "factors": [
+    "Mặt Trời · Thiên Bình",
+    "Mặt Trăng · Cự Giải",
+    "Sao Thủy · Bọ Cạp",
+    "Sao Kim · Sư Tử",
+    "Sao Hỏa · Cự Giải"
+   ],
+   "precision_label": "Chart chính xác theo giờ, nơi sinh và múi giờ đã chọn",
+   "scoring_version": "aura-element-modality-v1",
+   "confidence": "high"
+  },
+  "sky_chapter": {
+   "title": "Món quà: một điều đáng để ý hôm nay",
+   "summary": "Nhu cầu biết mình được trân trọng theo cách nào đang gặp một lực muốn được đối xử tử tế với điểm còn nhạy; hai nhịp hỗ trợ nhau khá tự nhiên. Ngoài đời, thử để ý khi bạn muốn được trân trọng nhưng chưa nói rõ mình cần điều gì.",
+   "phase": "exact",
+   "phase_label": "Đang rõ nhất",
+   "signal_label": "Chiron x Sao Kim · nâng đỡ",
+   "orb": 0.0225,
+   "observed_at": "2026-11-15T12:00:00Z",
+   "orb_policy_version": "transit-orbs-v1",
+   "ranking_version": "sky-chapter-salience-v1",
+   "disclaimer": "Dùng như một giả thuyết để quan sát hôm nay, không phải lý do để quyết định thay bạn."
+  },
+  "reading_projection": {
+   "scope_key": "b1fd8b768185fd31c27a95d8750629de022bfb67e72b251ff80c43947f45ae6e",
+   "active": {
+    "revision_id": "e552cef4-9739-4810-ad51-63363ed27801",
+    "source": "deterministic",
+    "mode": "full_synthesis",
+    "purpose": "daily_note",
+    "tradition": "western",
+    "precision": "exact",
+    "sections": {
+     "hook": "Khi mệt sau ca, bài còn nhiều phần.",
+     "thesis": "Bạn dễ thấy mệt vì chưa rõ nên dồn sức vào việc nào trước. Khó chọn lúc mệt không có nghĩa là bạn thiếu quyết đoán.",
+     "manifestation": "Khi mệt sau ca làm, bạn phân vân chưa chọn được phần bài nào dù chưa cần quyết ngay.",
+     "transit": "Hôm nay Hải Vương đang tạo góc căng với Sao Hỏa của bạn, phần trong lá số gắn với chuyện bạn khó chọn khi đang mệt.",
+     "micro_action": "Chọn phần bài gần hạn nộp nhất để làm trước, gác lại các phần chưa gấp.",
+     "companion": "Bớt lựa chọn đi một chút, chọn sẽ nhẹ hơn."
+    },
+    "evidence": {
+     "title": "Căn cứ trong lá số",
+     "claims": [
+      "Diêm Vương tam hợp Sao Kim (orb 0.920°)",
+      "Sao Hỏa ở Cự Giải, 2.581° (thuận hành)",
+      "Diêm Vương ở Nhân Mã, 26.499° (thuận hành)",
+      "Sao Kim ở Nhà 12",
+      "Sao Kim ở Sư Tử, 27.418° (thuận hành)",
+      "Hải Vương đang vuông Sao Hỏa (orb 0.758°, pha tách dần)"
+     ],
+     "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+    },
+    "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+    "created_at": "2026-11-15T05:01:00Z",
+    "experiment": {
+     "action_key": "d1d700c7834a0e3c02ed0989208f18bfe8830526a65e00ef816c43fc27620f14",
+     "action": "Chọn phần bài gần hạn nộp nhất để làm trước, gác lại các phần chưa gấp.",
+     "observation": "Bạn đã biết điều gì quan trọng nhất với lựa chọn này chưa?",
+     "permission": "Không hợp với tình huống của bạn thì bỏ qua."
+    },
+    "lighter_action": {
+     "action": "Hoãn việc chọn lại năm phút, đi rửa mặt đã.",
+     "weight": "light",
+     "experiment": {
+      "action_key": "a8b8bebddcd847ee85904132156f79ddba8816cd84452c2a81b420053f5c787f",
+      "action": "Hoãn việc chọn lại năm phút, đi rửa mặt đã.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "slow_action": {
+     "action": "Ghi quyết định đó ra giấy, đợi năm phút rồi mới chọn.",
+     "weight": "slow",
+     "experiment": {
+      "action_key": "217dc1287356c68096932d5e95cba6be5fe6e30ff8a13f4ce75fc4343f0241e0",
+      "action": "Ghi quyết định đó ra giấy, đợi năm phút rồi mới chọn.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "clear_action": {
+     "action": "Viết ra một điều quan trọng nhất bạn cần ở lựa chọn này.",
+     "weight": "clear",
+     "experiment": {
+      "action_key": "69a5d097c2da001ae64895ec86f95ced10f83bd14588bc33e57a25b37a6c0268",
+      "action": "Viết ra một điều quan trọng nhất bạn cần ở lựa chọn này.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "alone_action": null,
+    "common_line": "Bạn không phải người duy nhất gặp chuyện này."
+   },
+   "available_update": null,
+   "aura_transition": {
+    "profile_readiness": "aura_ready",
+    "transition_id": "3e8d2b7de82a802dc91c40d301e5e619e2e1976ace92b799266ed1bfba72718b",
+    "acknowledged": true,
+    "unlock_layers": [
+     "multi_factor",
+     "house_arena",
+     "current_sky"
+    ]
+   }
+  }
+ }
+}
