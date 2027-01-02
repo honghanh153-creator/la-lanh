@@ -248,7 +248,7 @@ describe("Note Tuần screen", () => {
     const client = renderAt("/week");
     await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
     await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
-    expect(await screen.findByText(WEEK_COPY.stored)).toBeInTheDocument();
+    expect(await screen.findByText(WEEK_COPY.stored, { selector: ".cache-status" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Tuần này hợp làm từng việc một." })).toBeInTheDocument();
   });
 
@@ -312,7 +312,7 @@ describe("Note Tuần screen", () => {
       const client = renderAt("/week");
       await screen.findByRole("heading", { name: "Tuần này hợp làm từng việc một." });
       await act(async () => { await client.refetchQueries({ queryKey: ["week-note"] }); });
-      expect(await screen.findByText(WEEK_COPY.stored)).toBeInTheDocument();
+      expect(await screen.findByText(WEEK_COPY.stored, { selector: ".cache-status" })).toBeInTheDocument();
     } finally {
       onLine.mockRestore();
     }
@@ -351,7 +351,7 @@ describe("Note Tuần screen", () => {
       document.dispatchEvent(new Event("visibilitychange"));
       await Promise.resolve();
     });
-    expect(await screen.findByText(WEEK_COPY.rolloverNotice)).toBeInTheDocument();
+    expect(await screen.findByText(WEEK_COPY.rolloverNotice, { selector: ".cache-status" })).toBeInTheDocument();
     await userEvent.setup({ advanceTimers: () => {} }).click(screen.getByRole("button", { name: WEEK_COPY.rolloverAction }));
     await settle();
     expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
@@ -449,7 +449,7 @@ describe("Note Tuần screen", () => {
       await screen.findByRole("heading", { name: OLD_HEADLINE });
       expect(screen.queryByText(WEEK_COPY.rolloverNotice)).not.toBeInTheDocument();
       await comeBack();
-      expect(screen.getByText(WEEK_COPY.rolloverNotice)).toBeInTheDocument();
+      expect(screen.getByText(WEEK_COPY.rolloverNotice, { selector: ".cache-status" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: OLD_HEADLINE })).toBeInTheDocument();
       expect(screen.queryByText(NEXT.content!.headline)).not.toBeInTheDocument();
     });
@@ -522,7 +522,7 @@ describe("Note Tuần screen", () => {
       await screen.findByRole("heading", { name: OLD_HEADLINE });
       await comeBack();
       expect(screen.getByRole("heading", { name: OLD_HEADLINE })).toBeInTheDocument();
-      expect(screen.getByText(WEEK_COPY.rolloverNotice)).toBeInTheDocument();
+      expect(screen.getByText(WEEK_COPY.rolloverNotice, { selector: ".cache-status" })).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
   });
