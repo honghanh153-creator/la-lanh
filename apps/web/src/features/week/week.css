@@ -11,7 +11,8 @@
 }
 
 .week-entry:focus-visible,
-.week-note-back:focus-visible {
+.week-note-back:focus-visible,
+.week-note-page h1:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 3px;
 }

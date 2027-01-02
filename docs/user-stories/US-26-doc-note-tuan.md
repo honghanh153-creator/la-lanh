@@ -102,6 +102,7 @@ flowchart TD
 ### Trình bày và truy cập
 
 - **AC-W24 — A11y:** Given 320/360/390/430px, chữ 200%, bàn phím, đọc màn hình, giảm chuyển động, When dùng tab Tuần, Then nội dung xuống dòng gọn, mục chạm ≥44px, focus nhìn thấy, trạng thái đổi được thông báo qua live region, không bị cắt (theo US-03 AC30).
+  - Trạng thái 02.01.2027 (#1115 AC2): có test qua UI cho mọi trạng thái ở 360/390 và chữ 200%, thao tác bàn phím và vùng thông báo ([bằng chứng](../reviews/2027-01-02-1115-ac2-a11y/README.md)); chưa nghe thử bằng VoiceOver/TalkBack và cài đặt chữ lớn trên máy thật.
 
 ## Edge cases
 

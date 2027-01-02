@@ -258,7 +258,7 @@ test("offline: empty offline with retry; after reading, the same week is kept an
   await expect(page.getByRole("heading", { name: "Hôm nay làm vừa sức." })).toBeVisible();
   await page.clock.fastForward(61_000); // past the freshness window, so opening it asks again, and fails
   await page.getByRole("link", { name: "Xem cả tuần này" }).click();
-  await expect(page.getByText("Bản đã mở trước đó trên máy này, chưa cập nhật.")).toBeVisible();
+  await expect(page.locator(".cache-status", { hasText: "Bản đã mở trước đó trên máy này, chưa cập nhật." })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
   await shot(page, testInfo, "week-offline-stored-390");
 });
@@ -294,7 +294,7 @@ test("the week ends while reading: the open week stays with a gentle notice, the
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/week");
   await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
-  const notice = page.getByText("Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước.");
+  const notice = page.locator(".cache-status", { hasText: "Tuần mới đã bắt đầu. Đây vẫn là bản tuần trước." });
   await expect(notice).toHaveCount(0);
 
   // Monday 00:05 in Vietnam. Nothing moves by itself; the reader coming back to the page is what notices.
@@ -345,7 +345,7 @@ test("device clock skewed, then the device's own week really changes while open:
 
     await page.clock.setSystemTime(SKEWED_NEXT_WEEK);
     await page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
-    const notice = page.getByText(ROLLOVER_NOTICE);
+    const notice = page.locator(".cache-status", { hasText: ROLLOVER_NOTICE });
     await expect(notice).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
     await expectFits(page, `skewed rollover ${width}`);
@@ -553,4 +553,173 @@ test("no connection at all between the daily note and the week: the app-wide pri
   await expect(page.getByRole("button", { name: "Thử lại" })).toBeVisible();
   await expect(page.getByText(HEADLINE)).toHaveCount(0);
   await page.unroute("**/v1/**");
+});
+
+// #1115 AC2 (02.01.2027): every state of the screen, not only the happy path (US-03 AC30, US-26 AC-W24).
+const AC2_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../docs/reviews/2027-01-02-1115-ac2-a11y");
+mkdirSync(AC2_DIR, { recursive: true });
+const STORED_NOTICE = "Bản đã mở trước đó trên máy này, chưa cập nhật.";
+const LOADING = "Lá đang mở bản tuần…";
+const NEXT_WEEK_NOW = new Date("2026-12-13T17:05:00Z");
+
+const openWeek = async (page: Page) => {
+  await page.goto("/week");
+  await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+};
+/** The open copy stays, and the next request gets no answer. */
+async function loseNetwork(page: Page) {
+  weekReply = () => ({ status: 200, abort: true });
+  await page.clock.fastForward(61_000);
+  await page.evaluate(() => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("online")); });
+  await expect(page.locator("main.week-note-page .cache-status", { hasText: STORED_NOTICE })).toBeVisible();
+}
+async function endWeek(page: Page) {
+  await page.clock.setSystemTime(NEXT_WEEK_NOW);
+  await page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+  await expect(page.locator("main.week-note-page .cache-status", { hasText: ROLLOVER_NOTICE })).toBeVisible();
+}
+
+const STATES: { name: string; open: (page: Page) => Promise<void> }[] = [
+  { name: "loading", open: async (page) => { weekReply = () => ({ status: 200, json: weekNote(), delayMs: 5_000 }); await page.goto("/week"); await expect(page.locator(".la-loading__line")).toHaveText(LOADING); } },
+  { name: "ready", open: openWeek },
+  { name: "rollover", open: async (page) => { await openWeek(page); await endWeek(page); } },
+  { name: "stored", open: async (page) => { await openWeek(page); await loseNetwork(page); } },
+  { name: "insufficient", open: async (page) => { weekReply = () => ({ status: 200, json: weekNote({ state: "insufficient", content: null }) }); await page.goto("/week"); await expect(page.getByRole("heading", { level: 1, name: "Tuần này chưa đủ để nói." })).toBeVisible(); } },
+  { name: "error", open: async (page) => { weekReply = () => ({ status: 503, json: { code: "WEEK_NOTE_UNAVAILABLE" } }); await page.goto("/week"); await expect(page.getByRole("alert")).toContainText("Chưa mở được bản tuần."); } },
+  { name: "offline", open: async (page) => { weekReply = () => ({ status: 200, abort: true }); await page.goto("/week"); await expect(page.getByRole("alert")).toContainText("Chưa có mạng."); } },
+];
+
+for (const state of STATES) {
+  test(`AC2 ${state.name}: 360 and 390px, normal and 200% text, 44px targets, no clipping, axe`, async ({ page }, testInfo) => {
+    for (const width of [360, 390]) {
+      for (const scale of [100, 200]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.clock.setSystemTime(new Date("2026-12-10T05:00:00Z"));
+        weekReply = () => ({ status: 200, json: weekNote() });
+        await state.open(page);
+        if (scale === 200) await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+        const label = `${state.name} ${width}px ${scale}%`;
+        await expectFits(page, label);
+        await expectNoAxeViolations(page, label);
+        await shot(page, testInfo, `${state.name}-${width}${scale === 200 ? "-text200" : ""}`, AC2_DIR);
+      }
+    }
+  });
+}
+
+test("AC2 entry on the daily note at 360 and 390px with 200% text: a 44px target, its label whole", async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/note/today");
+    const entry = page.getByRole("link", { name: "Xem cả tuần này" });
+    await expect(entry).toBeVisible();
+    await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    const box = await entry.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { width: r.width, height: r.height, left: r.left, right: r.right, clipped: el.scrollWidth > el.clientWidth + 1, vw: window.innerWidth };
+    });
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(box.vw);
+    expect(box.clipped).toBe(false);
+  }
+});
+
+test("AC2 screen reader: loading is announced by one status region, not two", async ({ page }) => {
+  weekReply = () => ({ status: 200, json: weekNote(), delayMs: 3_000 });
+  await page.goto("/week");
+  await expect(page.locator(".la-loading__line")).toHaveText(LOADING);
+  await expect(page.getByRole("status").filter({ hasText: LOADING })).toHaveCount(1);
+});
+
+test("AC2 screen reader: the new-week notice and the saved-copy label reach the status region (AC-W07, AC-W13, AC-W24)", async ({ page }) => {
+  const live = page.locator("main.week-note-page > [aria-live='polite'][role='status']");
+  await openWeek(page);
+  await expect(live).toHaveText(HEADLINE);
+  await endWeek(page);
+  await expect(live).toContainText(ROLLOVER_NOTICE);
+
+  await page.clock.setSystemTime(new Date("2026-12-10T05:00:00Z"));
+  await openWeek(page);
+  await loseNetwork(page);
+  await expect(live).toContainText(STORED_NOTICE);
+});
+
+/** Where focus is after an action, and whether the reader can see it. */
+const focused = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement as HTMLElement | null;
+  return { inScreen: Boolean(el?.closest("main.week-note-page")), tag: el?.tagName ?? "", text: el?.textContent?.trim() ?? "", outline: el ? getComputedStyle(el).outlineStyle : "none" };
+});
+
+test("AC2 keyboard: pressing retry keeps focus on the screen, whether the retry fails again or reads", async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    weekReply = () => ({ status: 503, json: { code: "WEEK_NOTE_UNAVAILABLE" } });
+    await page.goto("/week");
+    const retry = page.getByRole("button", { name: "Thử lại" });
+    await retry.focus();
+    const calls = weekCalls.length;
+    await page.keyboard.press("Enter");
+    await expect.poll(() => weekCalls.length).toBeGreaterThan(calls);
+    await expect(page.getByRole("alert")).toContainText("Chưa mở được bản tuần.");
+    await expect.poll(async () => (await focused(page)).inScreen, { message: "focus stays after a failed retry" }).toBe(true);
+
+    weekReply = () => ({ status: 200, json: weekNote(), delayMs: 500 });
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+    await expect.poll(() => focused(page)).toMatchObject({ inScreen: true, tag: "H1", text: HEADLINE });
+    expect((await focused(page)).outline, "visible focus").not.toBe("none");
+  }
+});
+
+test("AC2 keyboard: pressing 'Xem tuần mới' moves focus to the new week's heading", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openWeek(page);
+  weekReply = () => ({ status: 200, json: weekNote({ week_start: "2026-12-14", week_end: "2026-12-20" }) });
+  await endWeek(page);
+  await page.getByRole("button", { name: "Xem tuần mới" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Tuần 14/12 – 20/12")).toBeVisible();
+  await expect.poll(() => focused(page)).toMatchObject({ inScreen: true, tag: "H1", text: HEADLINE });
+});
+
+test("AC2 keyboard: tab order in every state, each control visibly focused, Enter goes back", async ({ page, isMobile }) => {
+  test.skip(isMobile, "touch emulation has no Tab focus; the desktop project covers the keyboard");
+  const back = ["Quay lại", "Về Note hôm nay"];
+  const retry = ["Quay lại", "Thử lại", "Về Note hôm nay"];
+  const expected: Record<string, string[]> = {
+    loading: back, ready: back, stored: back, insufficient: back,
+    rollover: ["Quay lại", "Xem tuần mới", "Về Note hôm nay"], error: retry, offline: retry,
+  };
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const state of STATES) {
+    await page.clock.setSystemTime(new Date("2026-12-10T05:00:00Z"));
+    weekReply = () => ({ status: 200, json: weekNote() });
+    await state.open(page);
+    const seen: string[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press("Tab");
+      const at = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el?.closest("main.week-note-page")) return null;
+        return { name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "", outline: getComputedStyle(el).outlineStyle };
+      });
+      if (!at) continue;
+      if (seen.includes(at.name)) break;
+      expect(at.outline, `${state.name} ${at.name}: visible focus`).not.toBe("none");
+      seen.push(at.name);
+    }
+    expect(seen, state.name).toEqual(expected[state.name]);
+  }
+  weekReply = () => ({ status: 200, json: weekNote() });
+  await openWeek(page);
+  for (const name of ["Về Note hôm nay", "Quay lại"]) {
+    await page.getByRole("link", { name }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/note\/today$/);
+    await page.getByRole("link", { name: "Xem cả tuần này" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: HEADLINE })).toBeVisible();
+  }
 });
