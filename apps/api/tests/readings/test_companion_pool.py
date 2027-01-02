@@ -15,7 +15,14 @@ from app.domains.birth.models import BirthSnapshotRecord
 from app.domains.content import copy_approval
 from app.domains.content.copy_approval import copy_digest, load_registry, parse_registry
 from app.domains.readings import companion_pool as companion
-from app.domains.readings.companion import COMPANION_ISSUE_LINES, CompanionLine
+from app.domains.readings.companion import (
+    COMPANION_ISSUE_LINES,
+    DIRECT_MAX_WORDS,
+    MIN_WORDS,
+    CompanionLine,
+    nudge_failures,
+    word_count,
+)
 from app.domains.readings.companion_pool import (
     AUTHORED_PAIR,
     COMPANION_LINE_PREFIX,
@@ -36,6 +43,7 @@ from app.domains.readings.daily_rotation import (
 )
 from app.domains.readings.gates import evaluate_candidate
 from app.domains.readings.models import DailyVariety, ReadingPurpose
+from app.domains.readings.no_repeat_second_catalog import SECOND_COMPANION_PAIRS
 from app.domains.readings.planner import ReadingPlanner
 from app.domains.readings.renderers import DeterministicVietnameseRenderer
 from scripts.persona_metrics import repeats_ever
@@ -63,6 +71,7 @@ KEY = derive_variety_key(b"test-only-server-secret")
 GUEST = UUID("20000000-0000-4000-8000-0000000000c6")
 OWNER = UUID("30000000-0000-4000-8000-0000000000c6")
 START = date(2026, 11, 1)
+FIRST_DIRECT_ONLY_PAIR = 11  # the no-repeat second shelf (no_repeat_second)
 DAYS = 29  # the persona run's window
 MAX_REPEAT_SHARE = 0.20  # threshold "Lời của Lá lặp ≤ 20% số ngày"
 SEED = daily_variety_seed(KEY, OWNER, DAILY_PSYCHOLOGY_MATRIX_VERSION)
@@ -359,10 +368,16 @@ def test_checked_in_pairs_are_complete_and_pass_las_rules_before_anyone_approves
     )
     baseline = DeterministicVietnameseRenderer().render(plan)
     for (issue, number), pair in sorted(pairs.items()):
-        assert set(pair) == set(COMPANION_LINE_VOICES), (issue, number)
-        line = CompanionLine(pair["direct"], pair["roast"])
-        assert extra_line_problems(line, COMPANION_ISSUE_LINES[issue]) == [], (issue, number)
-        for text in (line.direct, line.roast):
+        if int(number) >= FIRST_DIRECT_ONLY_PAIR:
+            # Written after Roast was retired (#1431): direct only, never an ordinary extra pair.
+            assert set(pair) == {"direct"} and int(number) in SECOND_COMPANION_PAIRS[issue]
+            assert MIN_WORDS <= word_count(pair["direct"]) <= DIRECT_MAX_WORDS, (issue, number)
+            assert nudge_failures(pair["direct"], COMPANION_ISSUE_LINES[issue]) == []
+        else:
+            assert set(pair) == set(COMPANION_LINE_VOICES), (issue, number)
+            line = CompanionLine(pair["direct"], pair["roast"])
+            assert extra_line_problems(line, COMPANION_ISSUE_LINES[issue]) == [], (issue, number)
+        for text in pair.values():
             assert not any(_contains_word(text, word) for word in BANNED_WORDS), text
             candidate = baseline.model_copy(update={"companion": text})
             for gate in (anti_influence_gate, editorial_gate, privacy_gate):

@@ -1,7 +1,8 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from app.domains.experiments.errors import ExperimentConflict
+from app.domains.experiments.errors import ExperimentConflict, ExperimentTargetNotFound
 from app.domains.experiments.models import DailyExperiment, ExperimentDraft, ExperimentOutcome
 from app.domains.experiments.repository import ExperimentRepository
 from app.domains.guest.errors import ConsentVersionInvalid
@@ -24,7 +25,7 @@ class ExperimentService:
         guest_id: UUID,
         daily_note_id: UUID,
         revision_id: UUID,
-        background_lens: BackgroundLens,
+        background_lens: BackgroundLens | None,
         action_key: str,
         consent_version: str,
         expected_experiment_id: UUID | None = None,
@@ -38,21 +39,35 @@ class ExperimentService:
         if len(action_key) != 64:
             raise ExperimentConflict
         current = now or datetime.now(UTC)
-        return await self._repository.choose_with_consent(
-            ExperimentDraft(
-                id=uuid4(),
-                guest_id=guest_id,
-                daily_note_id=daily_note_id,
-                revision_id=revision_id,
-                background_lens=background_lens,
-                action_key=action_key,
-                created_at=current,
-                expires_at=current + self.RETENTION_WINDOW,
-            ),
-            consent_version=consent_version,
-            expected_experiment_id=expected_experiment_id,
-            expected_version=expected_version,
+        draft = ExperimentDraft(
+            id=uuid4(),
+            guest_id=guest_id,
+            daily_note_id=daily_note_id,
+            revision_id=revision_id,
+            background_lens=background_lens or BackgroundLens.AUTO,
+            action_key=action_key,
+            created_at=current,
+            expires_at=current + self.RETENTION_WINDOW,
         )
+        # The app does not send the angle (US-30 AC-LC-07). The repository only accepts the angle
+        # of the revision's own plan and writes nothing for any other, so try them in turn. The
+        # money reading is never kept (#709 section 2), so it is not one of them.
+        angles = (
+            (background_lens,)
+            if background_lens
+            else tuple(lens for lens in BackgroundLens if lens is not BackgroundLens.MONEY)
+        )
+        for angle in angles:
+            try:
+                return await self._repository.choose_with_consent(
+                    replace(draft, background_lens=angle),
+                    consent_version=consent_version,
+                    expected_experiment_id=expected_experiment_id,
+                    expected_version=expected_version,
+                )
+            except ExperimentTargetNotFound:
+                continue
+        raise ExperimentTargetNotFound
 
     async def current(
         self, guest_id: UUID, *, now: datetime | None = None

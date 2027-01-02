@@ -1,0 +1,129 @@
+{
+  "thresholds": "lens-cards-thresholds-2026-12-28-v2",
+  "sha": "aab36117ad52d94c77baaf501558517661fdb369",
+  "apps_dirty": false,
+  "personas_file": "personas-1000.json",
+  "personas_run": 1000,
+  "errors": {},
+  "days": [
+    1,
+    8,
+    15,
+    22
+  ],
+  "people_with_note_on_n_days": {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 1000
+  },
+  "shipped": {
+    "flag_on": false,
+    "copy_ready": false
+  },
+  "measured_with": {
+    "flag_on": true,
+    "copy_ready": true
+  },
+  "groups": {
+    "all": {
+      "personas": 1000,
+      "steps": {
+        "meet": 1000,
+        "open": null,
+        "complete": null
+      },
+      "verdicts": {
+        "meet": "đủ mẫu (>= 30)",
+        "open": "chưa đo",
+        "complete": "chưa đo"
+      },
+      "angle_readable": {
+        "relationships": 1000,
+        "self_care": 1000,
+        "work": 1000
+      },
+      "angle_text_differs_from_default": {
+        "relationships": 1000,
+        "self_care": 984,
+        "work": 969
+      },
+      "no_angle_changes_the_text": 0
+    },
+    "date_only": {
+      "personas": 300,
+      "steps": {
+        "meet": 300,
+        "open": null,
+        "complete": null
+      },
+      "verdicts": {
+        "meet": "đủ mẫu (>= 30)",
+        "open": "chưa đo",
+        "complete": "chưa đo"
+      },
+      "angle_readable": {
+        "relationships": 300,
+        "self_care": 300,
+        "work": 300
+      },
+      "angle_text_differs_from_default": {
+        "relationships": 300,
+        "self_care": 300,
+        "work": 300
+      },
+      "no_angle_changes_the_text": 0
+    },
+    "approximate": {
+      "personas": 200,
+      "steps": {
+        "meet": 200,
+        "open": null,
+        "complete": null
+      },
+      "verdicts": {
+        "meet": "đủ mẫu (>= 30)",
+        "open": "chưa đo",
+        "complete": "chưa đo"
+      },
+      "angle_readable": {
+        "relationships": 200,
+        "self_care": 200,
+        "work": 200
+      },
+      "angle_text_differs_from_default": {
+        "relationships": 200,
+        "self_care": 200,
+        "work": 200
+      },
+      "no_angle_changes_the_text": 0
+    },
+    "exact": {
+      "personas": 500,
+      "steps": {
+        "meet": 500,
+        "open": null,
+        "complete": null
+      },
+      "verdicts": {
+        "meet": "đủ mẫu (>= 30)",
+        "open": "chưa đo",
+        "complete": "chưa đo"
+      },
+      "angle_readable": {
+        "relationships": 500,
+        "self_care": 500,
+        "work": 500
+      },
+      "angle_text_differs_from_default": {
+        "relationships": 500,
+        "self_care": 484,
+        "work": 469
+      },
+      "no_angle_changes_the_text": 0
+    }
+  },
+  "control_flag_off_meet": 0,
+  "control_as_shipped_meet": 0
+}

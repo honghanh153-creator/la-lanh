@@ -15,6 +15,8 @@ import {
   type RadarInviteFirstSentence,
   withdrawRadarByInvite,
 } from "../../shared/api/client";
+import { useQuickHideClearer, useStillShown } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { BrandMark } from "../../shared/ui/BrandMark";
 import "../matching/matching.css";
 import "./radar.css";
@@ -34,6 +36,7 @@ export function PublicRadarPage() {
 function PublicRadarContent() {
   const navigate = useNavigate();
   const token = useParams().token ?? "";
+  const stillShown = useStillShown();
   const query = useQuery({ queryKey: ["public-radar", token], queryFn: ({ signal }) => getPublicRadarInvite(token, signal), retry: false });
   // AL1: the one-field invite shows only when the server has it on with every sentence owner-approved.
   const consent = useQuery({ queryKey: ["radar-consent-options"], queryFn: ({ signal }) => getRadarConsentOptions(signal), retry: false, staleTime: 60_000 });
@@ -41,7 +44,7 @@ function PublicRadarContent() {
     mutationFn: () => declineRadarInvite(query.data?.request_id ?? ""),
     onSuccess: () => {
       sessionStorage.removeItem(RADAR_PENDING_REQUEST_KEY);
-      void navigate("/", { replace: true });
+      if (stillShown()) void navigate("/", { replace: true });
     },
   });
   if (query.isLoading || consent.isLoading) return <main className="matching-page matching-page--loading"><Sparkle className="matching-pulse" /><p>Đang mở lời mời…</p></main>;
@@ -56,6 +59,7 @@ function PublicRadarContent() {
   const continueFlow = () => sessionStorage.setItem(RADAR_PENDING_REQUEST_KEY, invite.request_id);
   return <main className="matching-page radar-public">
     <header className="matching-header"><BrandMark /><span className="matching-signal"><LockKey /> link riêng</span></header>
+    <QuickHideButton />
     <RadarFlowSteps current={1} />
     <section className="radar-public__signal"><span><Sparkle weight="fill" /></span><p className="eyebrow">Có người muốn xem hai bạn hợp nhau thế nào</p><h1>Hai bạn hợp nhau ở điểm nào? Mở ra xem cùng nhau nhé.</h1><p>Radar đặt lá số của hai người cạnh nhau, để xem cách hai bạn nói chuyện, cảm xúc, điểm hút nhau và chỗ dễ lệch nhau.</p></section>
     <section className="radar-public__card"><article><EyeSlash /><div><strong>Dữ liệu sinh không được trao đổi</strong><p>Người gửi không nhìn thấy ngày, giờ hay nơi sinh của bạn.</p></div></article><article><ShieldCheck /><div><strong>Bạn quyết định riêng cho lần này</strong><p>Chưa đồng ý thì Radar chưa tính. Bạn có thể rút kết quả sau đó.</p></div></article><article><LockKey /><div><strong>Giọng đọc: {radarVoiceLabel(invite.voice)}</strong><p>Bạn biết trước cách Radar sẽ nói. Đây không phải lời phán hay xác suất thành công.</p></div></article></section>
@@ -79,6 +83,14 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   const [consented, setConsented] = useState(false);
   // Owner AR1 (21.11.2026): a separate box, unticked by default and ticked only by this person. No tick, nothing kept.
   const [keepWeekly, setKeepWeekly] = useState(false);
+  const stillShown = useStillShown();
+  useQuickHideClearer(() => {
+    setDay("");
+    setMonth("");
+    setYear("");
+    setConsented(false);
+    setKeepWeekly(false);
+  });
   const birthDate = adultBirthDate(day, month, year);
   const sentences = options.sentences;
   const weeklyOptIn = invite.weekly_offer === true && options.weekly === true ? options.weekly_sentences?.["recipient-optin"] : undefined;
@@ -88,7 +100,9 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   const outcome = useRadarAcceptOutcome(invite.request_id);
   const accept = useMutation({
     mutationFn: () => outcome.send(() => acceptRadarInviteWithDate(invite.request_id, birthDate ?? "", options.date_consent_version, Boolean(weeklyOptIn) && keepWeekly)),
-    onSuccess: () => void navigate("/radar/receipt", { replace: true }),
+    onSuccess: () => {
+      if (stillShown()) void navigate("/radar/receipt", { replace: true });
+    },
   });
   // Only a 4xx the server itself answered proves it refused before recording anything. Once one attempt
   // ended without such an answer, a later refusal cannot clear it: the page keeps the way to check and withdraw.
@@ -96,6 +110,7 @@ function OneFieldInvite({ invite, options, decline, recheck }: {
   const invalid = refused && accept.error instanceof ApiProblem && accept.error.status === 422;
   return <main className="matching-page radar-public">
     <header className="matching-header"><BrandMark /><span className="matching-signal"><LockKey /> link riêng</span></header>
+    <QuickHideButton />
     <RadarFlowSteps current={2} />
     <section className="radar-public__signal"><span><Sparkle weight="fill" /></span><h1>{sentences["recipient-heading"]}</h1>{body ? <p>{body}</p> : null}</section>
     <form className="radar-public__card radar-one-field" onSubmit={(event) => { event.preventDefault(); if (birthDate && consented) accept.mutate(); }}>
@@ -124,8 +139,8 @@ function UsedInvite({ token }: { token: string }) {
     mutationFn: () => withdrawRadarByInvite(token),
     onSettled: () => evictRadarReadings(queryClient),
   });
-  if (withdraw.isSuccess) return <main className="matching-page radar-public"><BrandMark /><section className="radar-public__card uv-empty"><div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/pair.webp" /></div><h1>Chart của bạn đã được rút.</h1><p>Kết quả chung đã bị xóa; cả hai phía đều không thể mở lại.</p><Link className="matching-primary" to="/radar">Về Radar Hợp Gu</Link></section></main>;
-  return <main className="matching-page radar-public"><BrandMark /><section className="radar-public__card uv-empty">
+  if (withdraw.isSuccess) return <main className="matching-page radar-public"><BrandMark /><QuickHideButton /><section className="radar-public__card uv-empty"><div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/pair.webp" /></div><h1>Chart của bạn đã được rút.</h1><p>Kết quả chung đã bị xóa; cả hai phía đều không thể mở lại.</p><Link className="matching-primary" to="/radar">Về Radar Hợp Gu</Link></section></main>;
+  return <main className="matching-page radar-public"><BrandMark /><QuickHideButton /><section className="radar-public__card uv-empty">
     <div aria-hidden="true" className="uv-empty-art"><img alt="" src="/assets/ultraviolet/moon.webp" /></div>
     <h1>Link này không còn mở lời mời.</h1>
     <p>Có thể link đã hết hạn, bị thu hồi hoặc đã được dùng. Nếu bạn là người đã đồng ý và muốn rút chart của mình khỏi kết quả, bạn có thể làm ngay tại đây. Trang này không mở lại bản đọc.</p>

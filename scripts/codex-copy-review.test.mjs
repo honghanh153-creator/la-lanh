@@ -177,18 +177,22 @@ test('month.* and insight.everyday|watch.* copy that hidden features wait on goe
 });
 
 test('copy the no-repeat Daily edition waits on goes ahead of ordinary bundles', () => {
-  const waiting = ['meaning.daily.q.01', 'situation.wheel.leo.q', 'takeaway.roast.q.01', 'la.issue.q.05.direct', 'lighter.day.slow.01'];
+  const waiting = ['meaning.daily.q.01', 'situation.wheel.leo.q', 'la.issue.q.05.direct', 'lighter.day.slow.01'];
+  const retired = ['takeaway.roast.q.01', 'la.issue.q.05.roast'];
   const big = { version: 'copy-registry/v1', entries: [
     ...Array.from({ length: batchSize + 5 }, (_, i) => ({ id: `daily.bundle.q.${i}.headline`, category: 'reading', text: `Câu thử ${i}.`, status: 'pending' })),
-    ...waiting.map((id, i) => ({ id, category: 'reading', text: `Câu chống lặp thử ${i}.`, status: 'pending' })),
+    ...[...retired, ...waiting].map((id, i) => ({ id, category: 'reading', text: `Câu chống lặp thử ${i}.`, status: 'pending' })),
   ] };
-  assert.deepEqual(batchFor(big).slice(0, waiting.length).map(e => e.id).sort(), [...waiting].sort());
+  const batch = batchFor(big).map(e => e.id);
+  assert.deepEqual(batch.slice(0, waiting.length).sort(), [...waiting].sort());
+  // Roast copy (retired 26.12.2026, #1431) does not jump the queue.
+  for (const id of retired) assert.ok(!batch.includes(id) || batch.indexOf(id) >= waiting.length);
 });
 
 test('the second shelf of the no-repeat edition waits behind the edition, ahead of bundles', () => {
-  const edition = ['takeaway.daily.quick-reply.07', 'takeaway.roast.quick-reply.07', 'meaning.daily.quick-reply.10',
-    'la.issue.missing-context.05.direct', 'la.issue.quick-reply.04.roast', 'lighter.day.light.06', 'lighter.day.slow.24'];
-  const second = ['takeaway.daily.quick-reply.08', 'takeaway.roast.quick-reply.10', 'meaning.daily.quick-reply.11',
+  const edition = ['takeaway.daily.quick-reply.07', 'meaning.daily.quick-reply.10',
+    'la.issue.missing-context.05.direct', 'la.issue.quick-reply.04.direct', 'lighter.day.light.06', 'lighter.day.slow.24'];
+  const second = ['takeaway.daily.quick-reply.08', 'meaning.daily.quick-reply.11',
     'la.issue.quick-reply.05.direct', 'la.issue.missing-context.11.direct', 'lighter.day.light.07', 'lighter.day.clear.30'];
   const rank = id => rankOf({ id });
   for (const id of edition) assert.ok(rank(id)[0] < 1 || rank(id)[1] === 0, id);

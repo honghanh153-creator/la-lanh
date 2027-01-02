@@ -40,7 +40,7 @@ SECOND_COMPANION_PAIRS: dict[str, tuple[int, ...]] = {
     "too-many-open-loops": (11, 12, 13, 14, 15),
     "changed-plan": (11, 12, 13, 14, 15),
     "comparison-loop": (11, 12, 13, 14, 15),
-    "automatic-caretaking": (5, 11, 12, 13, 14),
+    "automatic-caretaking": (11, 12, 13, 14, 15),
     "decision-fatigue": (11, 12, 13, 14, 15),
     "perfect-before-start": (5, 11, 12, 13, 14),
     "group-pressure": (5, 11, 12, 13, 14),

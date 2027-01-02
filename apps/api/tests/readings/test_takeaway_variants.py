@@ -240,10 +240,10 @@ def _roast_theses(issue_key: str, steps: range) -> list[str]:
     return out
 
 
-def test_every_issue_has_a_roast_line_for_each_takeaway() -> None:
+def test_every_issue_has_six_roast_takeaways() -> None:
     by_id = {entry["id"]: entry for entry in REGISTRY}
     for issue in DAILY_ISSUES:
-        for number in _written(issue.key):
+        for number in range(2, TAKEAWAY_COUNT + 1):
             entry = by_id.get(f"{ROAST_TAKEAWAY_PREFIX}{issue.key}.{number:02d}")
             assert entry is not None, f"{issue.key}: roast takeaway {number:02d} is missing"
             assert entry["category"] == "reading"

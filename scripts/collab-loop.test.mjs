@@ -7,13 +7,16 @@ import test from 'node:test';
 test.beforeEach(async () => (await import('./collab-reservation.mjs'))._resetReservation());
 // #949 r1: a Codex limit noted by one test must not leave Codex limited for the next one.
 test.beforeEach(async () => rmSync((await import('./collab-agents.mjs')).agentsPath(), { force: true }));
+// #1418: the head times the tick keeps are per PR number; a test's PR 2 must not inherit another test's.
+test.beforeEach(async () => rmSync((await import('./collab-idle.mjs')).idlePath(), { force: true }));
 import { execFileSync, spawnSync } from 'node:child_process';
 // L116: the default source is CI now. These tests drive the local flow (pnpm check on this machine) on purpose.
 process.env.LA_LANH_CHECK_SOURCE = 'local';
 
 process.env.LA_LANH_COLLAB_HOME = mkdtempSync(join(tmpdir(), 'collab-loop-'));
 const trust = await import('./collab-trust.mjs');
-const { checksPerTick, ciFailAtHead, copyBatchAttempts, dropSet, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
+const { syncStatusLabels } = await import('./collab-labels.mjs');
+const { checksPerTick, ciFailAtHead, ciRechecks, copyBatchAttempts, dropSet, fileBlocker, fileRank, laneStarveTicks, laneWork, nextStarved, planList, planTurns, prTurn, reviewSlots, tickGap, turnsFor, tick } = await import('./collab-turn.mjs');
 const preflightMod = await import('./collab-preflight.mjs');
 const { renderBoard } = await import('./collab-status.mjs');
 const { committedTurns, copyReview, planMax, planMin, planState, renderPlan } = await import('./collab-plan.mjs');
@@ -1150,15 +1153,16 @@ test('retro D3: the plan says when the Mac stopped ticking', () => {
   assert.doesNotThrow(() => trust.assertAgentBody(body));
 });
 
-test('owner 12.11: the plan picks 3–5 work items with a source and what the user sees, no PR quota', () => {
+test('owner 12.11 (day size 10–12 since #1418): the plan picks work items with a source and what the user sees, no PR quota', () => {
   const body5 = n => goodBody.replace('G1 Tài liệu: plan §3', `G1 Tài liệu: US-${n} AC2`).replace(/Người dùng thấy gì:[^\n]*/, `Người dùng thấy gì: câu số ${n} dễ đọc hơn`);
-  const many = turnsFor(Array.from({ length: 8 }, (_, i) => pr({ number: 20 + i, body: body5(20 + i), createdAt: `2026-10-${10 + i}T00:00:00Z` })).concat(pr({ number: 99, isDraft: true })));
+  const many = turnsFor(Array.from({ length: 14 }, (_, i) => pr({ number: 20 + i, body: body5(20 + i), createdAt: `2026-10-${10 + i}T00:00:00Z` })).concat(pr({ number: 99, isDraft: true })));
   const committed = committedTurns(many);
-  assert.equal(committed.length, planMax, 'never more than 5 work items');
-  assert.equal(planMin, 3);
+  assert.equal(committed.length, planMax, 'never more than 12 work items');
+  assert.deepEqual([planMin, planMax], [10, 12]);
   assert.ok(!committed.some(t => t.number === 99), 'a held PR is not picked');
   const body = renderPlan({ date: '2026-11-03', hour: 8, minute: 50 }, many, { codexLeft: 12 });
-  assert.match(body, /\*\*Việc chọn hôm nay \(3–5 việc\):\*\*/);
+  assert.match(body, /\*\*Việc chọn hôm nay \(10–12 việc\):\*\*/);
+  assert.doesNotMatch(body, /3–5 việc/, 'the heading follows the day size');
   assert.match(body, /1\. #20 feat\(tarot\): plain summary\n {3}- Nguồn \/ AC: US-20 AC2\n {3}- Người dùng thấy gì: câu số 20 dễ đọc hơn/);
   assert.match(body, /Tiến độ hôm nay = việc xong \/ việc đã chọn/);
   assert.match(body, new RegExp(`Lượt Codex tự động còn hôm nay: 12/${trust.codexDailyCap}\\.`));
@@ -1167,7 +1171,7 @@ test('owner 12.11: the plan picks 3–5 work items with a source and what the us
   assert.match(few, /1\. #7 [^\n]*\n {3}- Nguồn \/ AC: plan §3\n {3}- Người dùng thấy gì: không trực tiếp \(vận hành\)/);
   const bare = renderPlan({ date: '2026-11-03', hour: 8, minute: 50 }, turnsFor([pr({ body: '' })]), { codexLeft: 12 });
   assert.match(bare, /- Nguồn \/ AC: chưa ghi\n {3}- Người dùng thấy gì: chưa ghi/);
-  assert.match(few, /Còn thiếu 2 việc so với mức 3/);
+  assert.match(few, /Còn thiếu 9 việc so với mức 10/);
   assert.match(few, /1 việc đang làm \+ 1 việc đang review/);
   assert.doesNotThrow(() => trust.assertAgentBody(body));
   assert.doesNotThrow(() => trust.assertAgentBody(few));
@@ -2691,6 +2695,65 @@ test('a CI FAIL that turns green on a re-run at the same head is checked again, 
   assert.deepEqual(recheckTick('2026-12-11', open, { ci: green({ attempt: 3 }) }).checked, [], 'the key survives midnight');
 });
 
+// #1655 (02.01, PR #1625): each `st:` label change started a new pr-check run on the same head, so
+// the recheck read its own unfinished run, flipped the label back, and never saw a green CI. The
+// fake below does what GitHub did: any label edit of the PR makes the newest run unfinished.
+const labelledCi = (date, number, labels) => {
+  const open = [pr({ number, comments: [ciFail(A)], labels: labels.map(name => ({ name })) })];
+  const world = { state: 'pending', edits: [] };
+  const base = plannedGh(open, date);
+  const gh = { ...base, raw: (args, input) => {
+    if (args[0] === 'pr' && args[1] === 'edit' && args[2] === String(number)) {
+      world.edits.push(args.join(' '));
+      const next = new Set(open[0].labels.map(l => l.name));
+      args.forEach((a, i) => { if (a === '--add-label') next.add(args[i + 1]); if (a === '--remove-label') next.delete(args[i + 1]); });
+      open[0].labels = [...next].map(name => ({ name }));
+      world.state = 'pending';
+    }
+    return base.raw(args, input);
+  } };
+  const ci = () => (world.state === 'pending' ? { state: 'pending', url: 'u' } : green(world.state === 'FAIL' ? { state: 'FAIL', conclusion: 'failure' } : {})());
+  const check = () => (world.state === 'pending' ? { status: 'ci-pending' } : { status: 'PASS' });
+  const step = (next = null) => { if (next) world.state = next; return recheckTick(date, open, { gh, ci, check }); };
+  return { world, open, step };
+};
+
+test('#1655: a CI FAIL, then green at the same head, is rechecked without a label edit that restarts CI', () => {
+  for (const [date, number, label] of [['2027-03-11', 163, 'st: cần sửa'], ['2027-03-12', 164, 'st: đang kiểm tra']]) {
+    const { world, step } = labelledCi(date, number, [label]);
+    assert.deepEqual(step().checked, [], 'the re-run is still going');
+    assert.deepEqual(world.edits, [], 'and no label edit replaces it');
+    assert.deepEqual(step('PASS').checked, [number]);
+    assert.deepEqual(world.edits, [], 'no label edit between the green run and the recheck');
+    assert.deepEqual(rechecked(date), [`${number}@${A}#5.2`]);
+  }
+});
+
+test('#1655 controls: a really red head is labelled cần sửa once and stays claude-fix', () => {
+  const { world, open, step } = labelledCi('2027-03-13', 165, ['st: đang kiểm tra']);
+  assert.deepEqual(step('FAIL').checked, []);
+  assert.equal(world.edits.length, 1);
+  assert.deepEqual(open[0].labels.map(l => l.name), ['st: cần sửa']);
+  assert.deepEqual(step().checked, [], 'the run that label edit started is unfinished');
+  assert.deepEqual(step('FAIL').checked, [], 'and red again');
+  assert.equal(world.edits.length, 1, 'no flip-flop');
+  assert.equal(prTurn(open[0]).turn, 'claude-fix');
+  assert.deepEqual(rechecked('2027-03-13'), []);
+});
+
+test('#1655 controls: holdLabel only on an author FAIL from CI, and never on a turn that became hold', () => {
+  const pending = () => ({ state: 'pending', url: 'u' });
+  const one = comments => { const p = pr({ number: 166, comments }); return { prs: [p], turn: ciRechecks([prTurn(p)], [p], { ci: pending })[0] }; };
+  assert.equal(one([ciFail(B)]).turn.holdLabel, undefined, 'a new head waits in claude-check as before');
+  assert.equal(one([ciFail(B)]).turn.turn, 'claude-check');
+  assert.equal(one([check(A, 'FAIL')]).turn.holdLabel, undefined, 'a local FAIL');
+  const edits = [];
+  const { prs, turn } = one([ciFail(A)]);
+  assert.equal(turn.holdLabel, true);
+  syncStatusLabels({ raw: args => edits.push(args.join(' ')) }, prs, [{ ...turn, turn: 'hold', reason: 'owner bỏ việc này khỏi plan hôm nay' }]);
+  assert.ok(edits.some(e => e.includes('--add-label st: chờ owner')), edits.join(' | '));
+});
+
 test('#508: a local FAIL, a CI still red or unfinished, an older green run and a guard hit stay in claude-fix', () => {
   const date = '2026-12-12';
   const one = comments => [pr({ number: 161, comments })];
@@ -2841,15 +2904,17 @@ test('7-week: the production tick keeps 2 seats, records the class and tags the 
   assert.match(plan, /Chưa có danh sách buổi sáng/);
 });
 
+// #1418: the real day is 10–12 items; these seat-rule tests keep the old 3–5 day (collab-quota.test.mjs does too).
+const tickSmall = options => tick({ planSize: { cap: 5, floor: 3 }, ...options });
 test('7-week: the tick uses the morning list when it passes and re-picks when it is short', () => {
   const prep = (date, items) => ({ authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `Kế hoạch: ...\n\n${trust.agentMarker} morning-prep date=${date} items=${items} -->` });
   const ok = Object.assign([prep('2026-12-21', 'pr:21,pr:31,pr:32')], { date: '2026-12-21' });
-  tick({ gh: w7Gh({ comments: ok, open: w7Open() }), now: { date: '2026-12-21', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments: ok, open: w7Open() }), now: { date: '2026-12-21', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const d1 = trust.readJson(trust.dayStatePath('2026-12-21'), {});
   assert.equal(d1.planSource, 'prep');
   assert.deepEqual(d1.planned, [21, 31, 32]);
   const short = Object.assign([prep('2026-12-22', 'pr:21,pr:22,pr:23,pr:32')], { date: '2026-12-22' });
-  tick({ gh: w7Gh({ comments: short, open: w7Open() }), now: { date: '2026-12-22', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments: short, open: w7Open() }), now: { date: '2026-12-22', hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const d2 = trust.readJson(trust.dayStatePath('2026-12-22'), {});
   assert.equal(d2.planSource, 'machine');
   assert.equal(d2.plannedItems.filter(p => p.plan7w).length, 2);
@@ -2918,13 +2983,13 @@ test('7-week: a serious incident is planned first on both paths and worked first
   const prep = { authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `x\n\n${trust.agentMarker} morning-prep date=${date} items=pr:21,pr:22,pr:31,pr:32 -->` };
   const comments = Object.assign([prep], { date });
   const gh = { ...w7Gh({ comments, open, issues: [w7Issue] }), json: args => (args[0] === 'issue' && args[1] === 'list' ? (args.includes('incident') ? [incident] : args.includes('ke-hoach-7-tuan') ? [w7Issue] : [{ number: 50, title: 'Kế hoạch chạy tự động hằng ngày' }]) : { comments }) };
-  tick({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const d = trust.readJson(trust.dayStatePath(date), {});
   assert.equal(d.planSource, 'prep');
   assert.deepEqual(d.incidentKeys, ['item:900'], 'the morning list did not name it, it is still first');
   comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:59:30Z`, body: 'Duyệt' });
   const checked = [];
-  tick({ gh, now: { date, hour: 8, minute: 10 }, prPreflight: () => ({ status: 'PASS' }), heavyFree: () => true, check: n => { checked.push(n); return { status: 'FAIL' }; }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh, now: { date, hour: 8, minute: 10 }, prPreflight: () => ({ status: 'PASS' }), heavyFree: () => true, check: n => { checked.push(n); return { status: 'FAIL' }; }, merge: () => ({}), review: () => ({}) });
   assert.equal(checked[0], 51, `checked ${checked.join(',')}`);
 });
 
@@ -2932,7 +2997,7 @@ test('7-week: a re-pick keeps a finished item, replaces only the dropped one, an
   const date = '2026-12-28';
   const comments = Object.assign([], { date });
   const gh = w7Gh({ comments, open: w7Open() });
-  tick({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh, now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   const before = trust.readJson(trust.dayStatePath(date), {});
   assert.equal(before.plannedKeys.length, 5);
   // pr:21 merged (gone from the open list); pr:22 dropped by the owner.
@@ -2940,14 +3005,14 @@ test('7-week: a re-pick keeps a finished item, replaces only the dropped one, an
   comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:59:30Z`, body: 'Bỏ #22' });
   let fail = true;
   const flaky = { ...w7Gh({ comments, open }), comment: (kind, number, body) => { if (fail) { fail = false; throw new Error('gh down'); } trust.assertAgentBody(body); comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T02:0${comments.length % 10}:00Z`, body }); } };
-  tick({ gh: flaky, now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: flaky, now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
   const d = trust.readJson(trust.dayStatePath(date), {});
   assert.ok(d.plannedKeys.includes('pr:21'), 'the finished item stays in the day');
   assert.ok(!d.plannedKeys.includes('pr:22'));
   assert.equal(d.plannedKeys.length, 5);
   assert.ok(d.replanNote, 'the undelivered note is kept');
   const posted = comments.length;
-  tick({ gh: flaky, now: { date, hour: 7, minute: 20 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: flaky, now: { date, hour: 7, minute: 20 }, merge: () => ({}), review: () => ({}) });
   assert.equal(comments.length, posted + 1);
   assert.match(comments.at(-1).body, /Chọn bù sau khi bỏ #22/);
   assert.equal(trust.readJson(trust.dayStatePath(date), {}).replanNote, null);
@@ -2978,12 +3043,12 @@ test('7-week: a re-pick keeps a held selection and refills only the dropped seat
   const date = '2026-12-30';
   const prep = { authorAssociation: 'OWNER', createdAt: `${date}T00:00:00Z`, body: `x\n\n${trust.agentMarker} morning-prep date=${date} items=pr:21,pr:31,pr:32 -->` };
   const comments = Object.assign([prep], { date });
-  tick({ gh: w7Gh({ comments, open: w7Open() }), now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments, open: w7Open() }), now: { date, hour: 6, minute: 52 }, merge: () => ({}), review: () => ({}) });
   assert.deepEqual(trust.readJson(trust.dayStatePath(date), {}).plannedKeys.length, 3);
   // #31 (item 300) is held by needs-owner now; the owner drops #21.
   const open = w7Open().map(p => (p.number === 31 ? { ...p, labels: [{ name: 'needs-owner' }] } : p));
   comments.push({ authorAssociation: 'OWNER', createdAt: `${date}T01:59:30Z`, body: 'Bỏ #21' });
-  tick({ gh: w7Gh({ comments, open }), now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
+  tickSmall({ gh: w7Gh({ comments, open }), now: { date, hour: 7, minute: 10 }, merge: () => ({}), review: () => ({}) });
   const d = trust.readJson(trust.dayStatePath(date), {});
   assert.equal(d.plannedKeys.length, 3, `keys ${d.plannedKeys.join(',')}`);
   assert.ok(d.plannedKeys.includes('item:300'), 'the held selection stays');
@@ -3190,7 +3255,7 @@ test('#949 r6 (F6): status and report read drops without writing state', () => {
   assert.deepEqual(drops.prs, [81]);
   const source = readFileSync(new URL('./collab-turn.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes('const drops = dropSet(plan, prs, null, readJson(dayStatePath('), 'planTurns passes no day path');
-  assert.ok(source.includes('replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write })'), 'the tick replans with its fenced writer');
+  assert.ok(source.includes('replan({ gh, plan, dayPath: planPath, day: planDayState, date: planDay, write, size: planSize })'), 'the tick replans with its fenced writer');
   assert.ok(source.includes('if (error instanceof StateWriteError) throw error; log(`replan failed'), 'a write that did not land is not swallowed');
 });
 
@@ -3779,4 +3844,156 @@ test('L129: fail-closed: unread claims, an unreadable claim file and a missing h
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: B, evidence: null }], nowMs: 100 }), { 9: { head: B, since: 100 } });
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [{ number: 9, head: A, evidence: 50 }], nowMs: 100 }), { 9: { head: A, since: 5 } });
   assert.deepEqual(stall.trackStalls({ prev: { 9: { head: A, since: 5 } }, items: [], nowMs: 100 }), {}, 'a PR that left claude-fix is forgotten');
+});
+
+test('#1418: the tick keeps each head\'s first-seen time, and the queue file lists the PRs the ceiling does not count', async () => {
+  const { idlePath } = await import('./collab-idle.mjs');
+  const date = '2026-12-26';
+  const T = Date.parse('2026-12-26T04:00:00Z');
+  const open = [pr({ number: 5, title: 'docs(registry): r33', comments: [check(A), requestChanges(A)] })];
+  trust.writeJson(idlePath(), { 5: { head: A, since: T - 3 * 3600000 }, 99: { head: B, since: T - 9 * 3600000 } });
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, nowMs: () => T, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.exempt, [{ number: 5, why: 'idle' }], 'three hours with the same head and no claim');
+  assert.deepEqual(trust.readJson(idlePath(), {}), { 5: { head: A, since: T - 3 * 3600000 } }, 'the time is kept; a PR that left the list is forgotten');
+  // A new commit starts the two hours over: the PR counts again.
+  const pushed = [pr({ number: 5, title: 'docs(registry): r33', headRefOid: B, comments: [check(B), requestChanges(B)] })];
+  tick({ gh: plannedGh(pushed, date), now: { date, hour: 11, minute: 25 }, nowMs: () => T + 600000, merge: () => ({}), review: () => ({ status: 'posted' }) });
+  const after = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(after.exempt, []);
+  assert.deepEqual(trust.readJson(idlePath(), {})[5], { head: B, since: T + 600000 });
+});
+
+test('#1416: the tick offers the closing step the open PRs once the plan is open, and a failing step never breaks the tick', () => {
+  const date = '2026-12-26';
+  const open = [pr({ number: 5, title: 'docs(registry): r33', comments: [check(A)] })];
+  const seen = [];
+  const logs = [];
+  const result = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line), closeItems: options => { seen.push(options.openPrs.map(p => p.number)); assert.equal(typeof options.issues, 'function'); } });
+  assert.notEqual(result.status, 'error');
+  assert.deepEqual(seen, [[5]]);
+  const broken = tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: () => ({ status: 'posted' }), log: line => logs.push(line), closeItems: () => { throw new Error('gh: network'); } });
+  assert.notEqual(broken.status, 'error');
+  assert.ok(logs.some(l => /item close failed: gh: network/.test(l)));
+});
+
+// K7 (owner 26.12.2026, #1414): a PR Codex wrote cannot be approved by Codex, so it waited for ever for a
+// second reviewer and held one review slot (#975). A Claude session other than its author approves it.
+const claudeReviewMod = await import('./claude-review.mjs');
+const codexBody = goodBody.replace('Agent thực hiện: Claude', 'Agent thực hiện: Codex');
+const codexPr = (extra = {}) => pr({ headRefName: 'agent/codex/x', body: codexBody, comments: [check(A)], ...extra });
+const reviewFile = (extra = {}, base = BASE) => JSON.stringify({ base, read: ['docs/operations/collab-auto-loop-plan.md', 'scripts/collab-agents.mjs'], ran: ['node --test scripts/collab-agents.test.mjs: đạt'], output: output({ summary: 'Đã đọc spec và diff, kiểm từng nhánh từ chối, không có lỗi chặn.', ...extra }) });
+const noClaim = () => null;
+
+test('K7: a Codex-written PR goes to the Claude queue and takes no Codex run, even while Codex is limited', () => {
+  const date = '2026-12-26';
+  const open = [codexPr({ number: 5, title: 'docs(registry): r33' }), pr({ number: 6, title: 'docs(registry): r34', comments: [check(A)] })];
+  const reviewed = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 5 }, merge: () => ({}), review: n => { reviewed.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(reviewed, [6], 'Codex reviews the Claude PR only');
+  const queue = JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8'));
+  assert.deepEqual(queue.claudeReview.map(i => i.number), [5]);
+  assert.match(queue.claudeReview[0].reason, /K7/);
+  const view = queueViewOf(queue, 'claude');
+  assert.deepEqual(view.review.map(i => i.number), [5], 'the queue view lists it for the Claude session');
+  // Codex limited: the Claude review does not wait for Codex's reset.
+  const { markLimited, updateAgents } = agentsMod;
+  updateAgents(state => markLimited(state, 'codex', { reason: 'usage limit', nowMs: Date.now(), untilMs: Date.now() + 3600000 }));
+  const again = [];
+  tick({ gh: plannedGh(open, date), now: { date, hour: 11, minute: 25 }, merge: () => ({}), review: n => { again.push(n); return { status: 'posted' }; } });
+  assert.deepEqual(again, []);
+  assert.deepEqual(JSON.parse(readFileSync(join(trust.stateDir, 'claude-queue.json'), 'utf8')).claudeReview.map(i => i.number), [5], 'still listed while Codex is limited');
+});
+const agentsMod = await import('./collab-agents.mjs');
+const { queueView: queueViewOf } = await import('./collab-queue-view.mjs');
+const audit = await import('./collab-audit.mjs');
+
+test('K7: Claude approves only what Codex wrote; Codex still approves the rest', () => {
+  assert.equal(agentsMod.mayApprove('claude', 'codex'), true);
+  for (const author of ['claude', 'anti', null]) assert.equal(agentsMod.mayApprove('claude', author), false, `Claude does not approve ${author}`);
+  assert.equal(agentsMod.mayApprove('codex', 'codex'), false);
+  assert.equal(agentsMod.mayApprove('codex', 'claude'), true);
+  assert.deepEqual(agentsMod.claudeReviewItems([{ number: 1 }, { number: 2 }], [codexPr({ number: 1 }), pr({ number: 2 })], ['claude', 'codex']).map(i => i.number), [1]);
+  assert.deepEqual(agentsMod.claudeReviewItems([{ number: 1 }], [codexPr({ number: 1 })], ['codex', 'anti']), [], 'no Claude available: the PR waits');
+});
+
+test('K7: an independent Claude session posts a signed verdict that the merge gate counts, with the output the audit checks', () => {
+  const state = { pr: codexPr() };
+  const gh = fakeGh(state);
+  const result = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(result.status, 'posted');
+  assert.equal(result.verdict, 'APPROVE');
+  const body = gh.calls.find(c => c[0] === 'comment')[3];
+  assert.equal(trust.parseVerdict(body).sha, A);
+  assert.match(body, /Reviewer: Claude \(phiên l5-reviewer, khác tác giả Codex/);
+  assert.match(body, /Đã đọc: docs\/operations\/collab-auto-loop-plan\.md; scripts\/collab-agents\.mjs/);
+  assert.match(body, /Đã chạy: node --test/);
+  assert.match(body, new RegExp(`base=${BASE} receipt=[0-9a-f]{32} -->$`));
+  assert.equal(prTurn(state.pr).turn, 'merge', 'the sealed verdict counts at the gate');
+  // The night audit finds the output by its hash.
+  const found = audit.readOutputs().filter(o => o.pr === 7 && o.head12 === A.slice(0, 12));
+  assert.equal(found.length, 1);
+  assert.match(body, new RegExp(`Output SHA-256: \`${found[0].digest}\``));
+  assert.equal(audit.receipt({ number: 7, headRefOid: A, comments: state.pr.comments }, found).ok, true);
+});
+
+test('K7: Claude refuses what it must not approve: its own PR, a PR with a claim, no session, no evidence, a stale head', () => {
+  const fresh = (extra = {}) => ({ pr: codexPr(extra) });
+  const run = (state, over = {}) => claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: fakeGh(state), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 }, ...over });
+  assert.match(run({ pr: pr({ comments: [check(A)] }) }).reason, /chỉ duyệt PR do Codex làm/, 'a Claude-written PR is Codex\'s');
+  assert.match(run(fresh(), { claimOf: () => ({ session: 'l3-other' }) }).reason, /claim của phiên l3-other/);
+  assert.match(run(fresh(), { claimOf: () => ({ unreadable: true }) }).reason, /không đọc được claim/);
+  assert.match(run(fresh(), { session: null }).reason, /LA_LANH_SESSION/);
+  assert.equal(run({ pr: codexPr({ comments: [] }) }).status, 'refused', 'no author check yet: not a review turn');
+  const posted = fakeGh(fresh());
+  for (const bad of [JSON.stringify({ base: BASE, read: [], ran: ['x'], output: output() }), JSON.stringify({ base: BASE, read: ['x'], ran: [], output: output() }), JSON.stringify({ base: BASE, read: ['x'], ran: ['y'], output: output({ summary: 'ok' }) }), JSON.stringify({ base: BASE, read: ['x'], ran: ['y'], output: output({ sha: B, summary: 'a'.repeat(60) }) }), JSON.stringify({ read: ['x'], ran: ['y'], output: output({ summary: 'a'.repeat(60) }) }), JSON.stringify({ base: 'main', read: ['x'], ran: ['y'], output: output({ summary: 'a'.repeat(60) }) }), 'not json']) {
+    assert.throws(() => claudeReviewMod.claudeReviewOnce(7, { raw: bad, gh: posted, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }));
+  }
+  assert.equal(posted.calls.filter(c => c[0] === 'comment').length, 0, 'nothing was posted by any refusal');
+  const moving = fakeGh(fresh());
+  let reads = 0;
+  moving.pr = () => { reads += 1; return structuredClone(reads > 1 ? { ...codexPr(), headRefOid: B } : codexPr()); };
+  assert.equal(claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: moving, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }).status, 'stale');
+  assert.equal(moving.calls.filter(c => c[0] === 'comment').length, 0);
+  // Codex r1 on #1415 (P1): a review made on base B1 is never signed with B2, the tip when it is posted.
+  const OLD = 'd'.repeat(40);
+  const older = fakeGh(fresh());
+  const staleBase = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({}, OLD), gh: older, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(staleBase.status, 'stale');
+  assert.match(staleBase.reason, /file review làm trên base ddddddd/);
+  assert.equal(older.calls.filter(c => c[0] === 'comment').length, 0, 'nothing is posted or signed for an older base');
+  // The base moves while the review is being published: refused as well, no receipt for the new tip.
+  const drifting = fakeGh(fresh());
+  let seen = 0;
+  drifting.pr = () => { seen += 1; return structuredClone({ ...codexPr(), baseTipOid: seen > 1 ? OLD : BASE }); };
+  assert.equal(claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile(), gh: drifting, run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } }).status, 'stale');
+  assert.equal(drifting.calls.filter(c => c[0] === 'comment').length, 0);
+  // The same policy as Codex: a blocking finding is REQUEST_CHANGES whatever the reviewer wrote.
+  const blocked = claudeReviewMod.claudeReviewOnce(7, { raw: reviewFile({ findings: [finding('P1', 'correctness')] }), gh: fakeGh(fresh()), run: fakeRun().run, session: 'l5-reviewer', claimOf: noClaim, now: { date: '2026-12-26', hour: 11, minute: 0 } });
+  assert.equal(blocked.verdict, 'REQUEST_CHANGES');
+});
+
+test('#1418 (Codex r1 on #1419): an unreadable claim folder exempts no PR, and an unknown author is never exempt', () => {
+  const T = Date.parse('2026-12-26T04:00:00Z');
+  const A1 = 'a'.repeat(40);
+  const mk = (number, extra = {}) => ({ number, author: { login: 'honghanh153-creator' }, isCrossRepository: false, baseRefName: 'collab/integration', headRefName: `agent/claude/t${number}`, headRefOid: A1, isDraft: false, labels: [], body: 'Agent thực hiện: Claude', ...extra });
+  const seen = { 5: { head: A1, since: T - 3 * 3600000 }, 6: { head: A1, since: T - 3 * 3600000 } };
+  const args = { prs: [mk(5)], turns: [], seen, nowMs: T, available: ['claude', 'codex'] };
+  assert.deepEqual(claimsTurn.exemptNow(args), [{ number: 5, why: 'idle' }], 'readable folder, no claim: the idle PR is exempt');
+  // The claim folder cannot be read (here: a file stands where the folder should be, so reading it fails): no PR is exempt.
+  rmSync(claims.claimDir(), { recursive: true, force: true });
+  writeFileSync(claims.claimDir(), 'not a folder');
+  try { assert.deepEqual(claimsTurn.exemptNow(args), [], 'unknown who holds what: nobody is exempt'); }
+  finally { rmSync(claims.claimDir(), { force: true }); }
+  assert.deepEqual(claimsTurn.exemptNow({ ...args, prs: [mk(6, { headRefName: 'feature/x', body: 'no author line' })] }), [], 'unknown author: counts as before, not exempt as idle');
+});
+
+test('#1418 (Codex r1 on #1419): the plan list of ten items and an incident prints the 10–12 heading and no overload warning', () => {
+  const unit = n => ({ key: `item:${n}`, item: n, prs: [n], turns: [{ number: n, title: `việc ${n}`, area: 'feature', source: 'AC', userSees: 'x' }], title: `việc ${n}`, lines: [] });
+  const list = (items, incidents) => ({ items: Array.from({ length: items }, (_, i) => unit(100 + i)), incidents: Array.from({ length: incidents }, (_, i) => unit(900 + i)), note: 'n', want: 0, available7w: 0, short7w: 0 });
+  const ten = renderPlan({ date: '2026-12-26', hour: 8, minute: 50 }, [], { codexLeft: 12, list: list(10, 1) });
+  assert.match(ten, /10–12 việc/);
+  assert.doesNotMatch(ten, /3–5|Quá tải/, 'eleven in all fits the day of twelve');
+  const full = renderPlan({ date: '2026-12-26', hour: 8, minute: 50 }, [], { codexLeft: 12, list: list(12, 1) });
+  assert.match(full, /Quá tải: 1 sự cố cộng 12 việc vượt 12/, 'thirteen in all is over');
 });

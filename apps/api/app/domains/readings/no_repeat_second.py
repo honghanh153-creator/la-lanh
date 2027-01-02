@@ -2,7 +2,8 @@
 
 All or nothing, like ``no_repeat_edition``: until then an angle keeps the first shelf for every
 topic, exactly as before. The planner writes the choice into the plan, so a stored card replays the
-shelf it was made with. The Daily itself never reads this shelf and never waits for it.
+shelf it was made with. The Daily itself never reads this shelf and never waits for it. Direct
+voice only, like the edition.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from app.domains.readings.no_repeat_second_catalog import (
     SECOND_MEANINGS,
     SECOND_TAKEAWAYS,
 )
-from app.domains.readings.takeaway_variants import roast_takeaway_id, takeaway_id
+from app.domains.readings.takeaway_variants import takeaway_id
 
 
 def second_shelf_copy_ids() -> tuple[str, ...]:
@@ -27,12 +28,7 @@ def second_shelf_copy_ids() -> tuple[str, ...]:
     for issue_key, numbers in SECOND_TAKEAWAYS.items():
         ids += [f"{MEANING_PREFIX}{issue_key}.{n:02d}" for n in SECOND_MEANINGS]
         ids += [takeaway_id(issue_key, n) for n in numbers]
-        ids += [roast_takeaway_id(issue_key, n) for n in numbers]
-        ids += [
-            f"la.issue.{issue_key}.{n:02d}.{voice}"
-            for n in SECOND_COMPANION_PAIRS[issue_key]
-            for voice in ("direct", "roast")
-        ]
+        ids += [f"la.issue.{issue_key}.{n:02d}.direct" for n in SECOND_COMPANION_PAIRS[issue_key]]
     return tuple(ids)
 
 

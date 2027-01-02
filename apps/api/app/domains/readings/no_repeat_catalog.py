@@ -44,8 +44,8 @@ NO_REPEAT_BUNDLES: dict[str, tuple[int, ...]] = {
 NO_REPEAT_TAKEAWAYS: dict[str, tuple[int, ...]] = {
     "missing-context": (1, 3, 4, 6, 2),
     "too-many-open-loops": (1, 2, 3, 4, 6),
-    "changed-plan": (1, 2, 3, 5, 7),
-    "comparison-loop": (1, 3, 6, 4, 5),
+    "changed-plan": (1, 2, 4, 3, 5),
+    "comparison-loop": (1, 2, 3, 6, 4),
     "automatic-caretaking": (1, 2, 3, 4, 6),
     "decision-fatigue": (1, 2, 3, 4, 6),
     "perfect-before-start": (1, 2, 5, 3, 4),
@@ -56,14 +56,14 @@ NO_REPEAT_TAKEAWAYS: dict[str, tuple[int, ...]] = {
     "quick-reply": (1, 3, 6, 2, 4),
     "repair-reply": (1, 3, 2, 4, 5),
     "specific-feedback": (1, 2, 4, 6, 3),
-    "name-the-need": (1, 2, 3, 4, 7),
+    "name-the-need": (1, 2, 5, 3, 4),
 }
 COMPANION_PAIRS: dict[str, tuple[int, ...]] = {
     "missing-context": (1, 3, 4, 5),
     "too-many-open-loops": (1, 2, 3, 4),
     "changed-plan": (1, 2, 3, 4),
     "comparison-loop": (1, 2, 3, 4),
-    "automatic-caretaking": (1, 2, 3, 4),
+    "automatic-caretaking": (1, 2, 3, 5),
     "decision-fatigue": (1, 2, 3, 4),
     "perfect-before-start": (1, 2, 3, 4),
     "group-pressure": (1, 2, 3, 4),
@@ -207,7 +207,7 @@ DAY_ACTION_CATALOG: dict[str, tuple[tuple[str, str], ...]] = {
         ("lighter.day.slow.16", "9e3f82297bd257b9d264dd7d48b30f8166608f72bd8c0b11baf4bea7e0e5f84b"),
         ("lighter.day.slow.17", "88ed3c3c3e65c6f1abbd39dcbe4732cc3aec4936d9736fd8017ba0bba228c4da"),
         ("lighter.day.slow.18", "7162d5ccc13409cb25b143c6daaf60775c72720fd8a6d4edc4d65a81fc7e328c"),
-        ("lighter.day.slow.19", "186a1c47af5d4f32e8cb6f67fb1c53c09faa8ec8978aa6b6bf0050f0a0f3a891"),
+        ("lighter.day.slow.19", "a161145fc806e07bdebf1badf942b05cbdb373c47f9301dfc2ce5db143c977b8"),
         ("lighter.day.slow.20", "0268a5d17b3c2a80c49301abd9f904b3e14898373ec199b9615d5f30ef0cef55"),
         ("lighter.day.slow.21", "a218b0d45333eb97689f07408cb2224676526a27dce214140e52bfec79bebb71"),
         ("lighter.day.slow.22", "334ac1235678124a406e0f05d6d2e54ef6019e945fe2b2310b0dbcfc1a12d6d4"),
@@ -253,11 +253,11 @@ DAY_ACTION_CATALOG: dict[str, tuple[tuple[str, str], ...]] = {
         ),
         (
             "lighter.day.clear.10",
-            "c3ef195cff974b901334d063ad9b53135c6499591264a82169b09debfec2def1",
+            "74410a2faadb39a827f5b1e9bb2e1adb333cdb7253ebaa8473c8df247150d5a6",
         ),
         (
             "lighter.day.clear.11",
-            "e3abd365f8ace1dcc39a4265207e557aed4e77e413b4ca3387a19a3298ffe7fb",
+            "0ef742286d191921932f61c5d0aa5d0d62b4907004ae7b5c5ed60fc697951910",
         ),
         (
             "lighter.day.clear.12",
@@ -269,7 +269,7 @@ DAY_ACTION_CATALOG: dict[str, tuple[tuple[str, str], ...]] = {
         ),
         (
             "lighter.day.clear.14",
-            "e1352be4039368d496c5cd52a5261630f90d5e269a2f7ef60efd84af8a9ee02e",
+            "4c879f9fe4d631645c1924a53ae4717d9b1d9c1315d91eb5c478e7068b7baa1f",
         ),
         (
             "lighter.day.clear.15",
@@ -289,7 +289,7 @@ DAY_ACTION_CATALOG: dict[str, tuple[tuple[str, str], ...]] = {
         ),
         (
             "lighter.day.clear.19",
-            "1ef66b100f21c1d3e4d039bbda2e79227042901a6a2ec796db530de01ee42daa",
+            "1bba45eefc9dedb74d79223ed2ba97bb8d0239fe431c1ca7ef97351cb73c24b5",
         ),
         (
             "lighter.day.clear.20",

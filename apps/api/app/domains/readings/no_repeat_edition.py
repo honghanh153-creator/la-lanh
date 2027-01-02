@@ -1,7 +1,8 @@
 """Whether the no-repeat Daily edition may be used: every line it walks is approved.
 
 All or nothing: with one line missing a reader would meet another line twice, so the caller keeps
-the ordinary rotation until ``edition_gaps`` is empty.
+the ordinary rotation until ``edition_gaps`` is empty. Only direct lines count: a no-repeat card has
+no other voice (Roast was retired on 26.12.2026, #1431, and its copy is no longer approved).
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from app.domains.readings.no_repeat_catalog import (
     SLOTS_PER_ISSUE,
 )
 from app.domains.readings.no_repeat_second import second_shelf_fingerprint
-from app.domains.readings.takeaway_variants import roast_takeaway_id, takeaway_id
+from app.domains.readings.takeaway_variants import takeaway_id
 
 
 def edition_copy_ids() -> tuple[str, ...]:
@@ -35,12 +36,7 @@ def edition_copy_ids() -> tuple[str, ...]:
     for issue_key, numbers in NO_REPEAT_TAKEAWAYS.items():
         ids += [f"{MEANING_PREFIX}{issue_key}.{n:02d}" for n in range(1, SLOTS_PER_ISSUE)]
         ids += [takeaway_id(issue_key, n) for n in numbers if n != 1]
-        ids += [roast_takeaway_id(issue_key, n) for n in numbers if n != 1]
-        ids += [
-            f"la.issue.{issue_key}.{n:02d}.{voice}"
-            for n in COMPANION_PAIRS[issue_key]
-            for voice in ("direct", "roast")
-        ]
+        ids += [f"la.issue.{issue_key}.{n:02d}.direct" for n in COMPANION_PAIRS[issue_key]]
     return tuple(ids)
 
 

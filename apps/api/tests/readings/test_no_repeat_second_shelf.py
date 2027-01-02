@@ -47,7 +47,6 @@ from app.domains.readings.no_repeat_second_catalog import (
 )
 from app.domains.readings.student_support import needs_contact
 from app.domains.readings.takeaway_variants import approved_takeaways
-from app.domains.readings.voice import ReadingVoice
 from tests.readings.test_application import MemoryReadingRepository
 from tests.readings.test_daily_card_90_days import _readers
 from tests.readings.test_daily_thesis_roles import _gives_command
@@ -84,18 +83,17 @@ def _shelves(repository: MemoryReadingRepository) -> set[int | None]:
     }
 
 
-@pytest.mark.parametrize("voice", [ReadingVoice.DIRECT, ReadingVoice.ROAST])
 @pytest.mark.parametrize("lens", list(LENS_ISSUES))
 @pytest.mark.parametrize(("kind", "reader"), READERS)
 async def test_the_daily_and_an_angle_together_repeat_nothing_within_30_days(
-    kind: str, reader: int, lens: BackgroundLens, voice: ReadingVoice, all_approved: None
+    kind: str, reader: int, lens: BackgroundLens, all_approved: None
 ) -> None:
     owner, snapshot = _readers(kind, reader + 1)[reader]
     daily, angle = (_service(MemoryReadingRepository()) for _ in range(2))
     both = []
     for day in range(NO_REPEAT_WINDOW_DAYS):
-        main = card_of(await _project(daily, owner, snapshot, day, voice))
-        other = card_of(await _project(angle, owner, snapshot, day, voice, lens))
+        main = card_of(await _project(daily, owner, snapshot, day))
+        other = card_of(await _project(angle, owner, snapshot, day, lens=lens))
         for part in ("title", "scene", "explanation", "action", "companion"):
             assert not set(main[part]) & set(other[part]) - {NO_PERSONAL_MEANING}, (day, part)
         both.append(
@@ -212,6 +210,7 @@ def test_no_line_is_on_both_shelves_or_written_twice() -> None:
     ]
     ids = [*edition_copy_ids(), *second_shelf_copy_ids(), *actions]
     assert len(ids) == len(set(ids))
+    assert [i for i in ids if "roast" in i] == []  # direct voice only, like the edition
     assert [i for i in ids if i not in registry] == []
     assert [t for t, n in Counter(registry[i].text for i in ids).items() if n > 1] == []
 
@@ -243,7 +242,7 @@ def test_the_daily_gate_takes_every_companion_line_of_the_shelf() -> None:
     registry = copy_approval.load_registry()
     refused = {}
     for entry in second_shelf_copy_ids():
-        if not (entry.startswith("la.issue.") and entry.endswith(".direct")):
+        if not entry.startswith("la.issue."):
             continue
         text = registry[entry].text
         nudge = companion_issue_entry(f"psychology:{entry.split('.')[2]}")

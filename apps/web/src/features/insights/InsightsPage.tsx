@@ -6,6 +6,8 @@ import {
   getInsightOverview,
   type Tradition,
 } from "../../shared/api/client";
+import { useQuickHideClearer } from "../../shared/privacy/quickHide";
+import { QuickHideButton } from "../../shared/privacy/QuickHideButton";
 import { AppNav } from "../../shared/ui/AppNav";
 import { BrandMark } from "../../shared/ui/BrandMark";
 import { NightSky } from "../../shared/ui/NightSky";
@@ -32,6 +34,9 @@ export function InsightsPage() {
     retry: false,
   });
   const richReading = insight.data?.reading_projection?.active;
+  // Nothing private is held here: the readings are in the query cache, which the neutral page
+  // empties, and the address carries only the way of calculating. Registered so the list stays whole.
+  useQuickHideClearer(() => undefined);
 
   function selectTradition(value: Tradition) {
     const next = new URLSearchParams(params);
@@ -47,6 +52,7 @@ export function InsightsPage() {
         <BrandMark />
         <Link aria-label="Cách tính" className="icon-button" to={`/insights/settings?${configQuery}`}><Info aria-hidden="true" /></Link>
       </header>
+      <QuickHideButton />
 
       <section className="insight-hero">
         <p className="eyebrow"><Sparkle aria-hidden="true" weight="fill" /> Bản đọc lá số</p>
