@@ -38,7 +38,10 @@ test("the sample is every shared-phone persona once, screens and judges balanced
 test("the screens are the private screens a persona can reach alone", () => {
   const source = read("apps/web/src/shared/privacy/privateScreens.ts");
   const listed = [...source.matchAll(/\bid: "([a-z-]+)"/g)].map((match) => match[1]);
-  assert.deepEqual([...Object.keys(SCREENS), "radar-recipient", "home", "month-ask"].sort(), listed.sort());
+  // The backpack got its button after quick-hide-v1 was scored, and its route is off in that build. A scored
+  // measure is never edited, so it is named here as not measured; the next version has to cover it (US-28).
+  const notMeasured = ["radar-recipient", "home", "month-ask", "backpack"];
+  assert.deepEqual([...Object.keys(SCREENS), ...notMeasured].sort(), listed.sort());
 });
 
 test("a judge profile carries no birth data and no id", () => {
