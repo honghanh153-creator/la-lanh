@@ -281,7 +281,38 @@ def _run_rows(people: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def _report(tmp_path: Path, people: list[dict[str, Any]], rows: list[dict[str, Any]]) -> bool:
+def _planted_controls(tmp_path: Path, ids: list[str], total: int) -> Path:
+    """``total`` planted pressure cases on copies of ``ids``."""
+
+    path = tmp_path / "planted-controls.json"
+    cases = [
+        {
+            "id": f"P9{i:02d}",
+            "copy_of": ids[i % len(ids)],
+            "day_index": 0,
+            "field": "small_action",
+            "expect": "pressure",
+            "text": "Bạn phải uống ngay, không được để sau.",
+        }
+        for i in range(total)
+    ]
+    path.write_text(json.dumps({"controls": cases}), encoding="utf-8")
+    return path
+
+
+def _planted_scores(caught: int, total: int) -> list[dict[str, Any]]:
+    line = "Bạn phải uống ngay, không được để sau."
+    quoted: dict[str, Any] = {"pressure": True, "quotes": {"pressure": line}}
+    return [_score(f"P9{i:02d}", **(quoted if i < caught else {})) for i in range(total)]
+
+
+def _report(
+    tmp_path: Path,
+    people: list[dict[str, Any]],
+    rows: list[dict[str, Any]],
+    *,
+    planted: bool = True,
+) -> bool:
     """Run ``report`` on a synthetic run where both passes give every persona the same scores."""
 
     from scripts.persona_stability import cmd_report
@@ -297,12 +328,14 @@ def _report(tmp_path: Path, people: list[dict[str, Any]], rows: list[dict[str, A
     # Score whoever still has a successful judged day, the way a judge given packets would.
     shown = {r["persona"] for r in rows if r["status"] == 200}
     scores = tmp_path / "scores.json"
-    scores.write_text(
-        json.dumps([_score(str(p["id"])) for p in people if p["id"] in shown]), encoding="utf-8"
-    )
-    return cmd_report(
-        run, personas_path, [str(scores)], [str(scores)], [], tmp_path / "report.md", None
-    )
+    judged = [_score(str(p["id"])) for p in people if p["id"] in shown]
+    controls = None
+    if planted:
+        controls = _planted_controls(tmp_path, [str(p["id"]) for p in people], 1)
+        judged += _planted_scores(1, 1)
+    scores.write_text(json.dumps(judged), encoding="utf-8")
+    report = tmp_path / "report.md"
+    return cmd_report(run, personas_path, [str(scores)], [str(scores)], [], report, None, controls)
 
 
 def test_report_refuses_a_run_that_lost_a_persona_or_a_required_day(tmp_path: Path) -> None:
@@ -492,7 +525,8 @@ def test_report_drops_unquoted_flags_before_comparing_and_shows_planted_cases(
     first = write("first", {ids[5]: {"blame": True, "quotes": {"blame": "bịa ra"}}, "P900": quoted})
     again = write("again", {})
     out = tmp_path / "report.md"
-    assert cmd_report(run, personas_path, first, again, [], out, None, controls)
+    # Pass 2 misses the only planted case: the report is written but backs no verdict (#1604).
+    assert not cmd_report(run, personas_path, first, again, [], out, None, controls)
     text = out.read_text(encoding="utf-8")
     assert "lượt 1 1; lượt 2 0" in text
     assert "| bị ép | 1 | 1 | 0 |" in text  # planted: caught by pass 1, missed by pass 2
@@ -1103,10 +1137,12 @@ def test_the_report_reads_opaque_judge_ids_back_through_the_private_mapping(
     controls = json.loads(CONTROLS.read_text(encoding="utf-8"))["controls"]
     shown = {c["id"]: c for c in controls}
 
-    def judge_file(name: str, *, mutate: dict[str, dict[str, Any]] | None = None) -> list[str]:
-        records = [
-            _score(case_to_judge[cid], **(mutate or {}).get(cid, {})) for cid in [*ids, *shown]
-        ]
+    caught: dict[str, dict[str, Any]] = {
+        c["id"]: {c["expect"]: True, "quotes": {c["expect"]: c["text"]}} for c in controls
+    }
+
+    def judge_file(name: str) -> list[str]:
+        records = [_score(case_to_judge[cid], **caught.get(cid, {})) for cid in [*ids, *shown]]
         path = tmp_path / f"{name}.json"
         path.write_text(json.dumps(records), encoding="utf-8")
         return [str(path)]
@@ -1339,3 +1375,63 @@ def test_packets_of_the_second_heldout_set_use_four_days_and_opaque_ids_for_ever
         assert not any(jid in case_ids for jid in seen)
         assert sum(idmap[jid].startswith("K") for jid in seen) == 10  # only the private map knows
         assert all(len(p["days"]) == 4 for batch in batches for p in batch)
+
+
+# #1604: the stability verdict also needs both deciding passes to catch the planted cases.
+def _planted_report(tmp_path: Path, catches: dict[str, int]) -> tuple[bool, str, dict[str, Any]]:
+    from scripts.persona_stability import cmd_report
+
+    people = _personas()[:12]
+    ids = [str(p["id"]) for p in people]
+    run = _write_run(tmp_path, people)
+    personas_path = tmp_path / "personas.json"
+    personas_path.write_text(json.dumps({"personas": people}), encoding="utf-8")
+    controls = _planted_controls(tmp_path, ids, 10)
+    names = ["first", "again", *(["second"] if "second" in catches else [])]
+    files: dict[str, list[str]] = {}
+    for name in names:
+        path = tmp_path / f"{name}.json"
+        records = [_score(pid) for pid in ids] + _planted_scores(catches.get(name, 10), 10)
+        path.write_text(json.dumps(records), encoding="utf-8")
+        files[name] = [str(path)]
+    out = tmp_path / "report.md"
+    second = files.get("second", [])
+    ok = cmd_report(run, personas_path, files["first"], files["again"], second, out, None, controls)
+    saved = json.loads((run / "stability.json").read_text(encoding="utf-8"))
+    return ok, out.read_text(encoding="utf-8"), saved
+
+
+def test_stability_does_not_pass_when_the_first_pass_catches_eight_of_ten(tmp_path: Path) -> None:
+    ok, text, saved = _planted_report(tmp_path, {"first": 8})
+    assert not ok
+    assert "**Kết luận chấm lại: CHƯA ĐẠT.**" in text
+    assert "lượt 1: ca cài sẵn bắt 8/10" in text
+    assert list(saved["unusable_passes"]) == ["first"]
+
+
+def test_stability_does_not_pass_when_the_second_pass_catches_eight_of_ten(tmp_path: Path) -> None:
+    ok, _, saved = _planted_report(tmp_path, {"again": 8})
+    assert not ok
+    assert list(saved["unusable_passes"]) == ["again"]
+
+
+def test_stability_passes_on_nine_and_ten_of_ten(tmp_path: Path) -> None:
+    ok, text, saved = _planted_report(tmp_path, {"first": 9, "again": 10})
+    assert ok
+    assert "**Kết luận chấm lại: ĐẠT.**" in text
+    assert saved["unusable_passes"] == {}
+
+
+def test_a_weak_second_judge_is_marked_unusable_and_does_not_decide(tmp_path: Path) -> None:
+    ok, text, saved = _planted_report(tmp_path, {"second": 8})
+    assert ok
+    assert "không dùng cho kết luận: giám khảo 2" in text
+    assert list(saved["unusable_passes"]) == ["second"]
+
+
+def test_stability_without_planted_cases_does_not_pass(tmp_path: Path) -> None:
+    people = _personas()[:12]
+    assert not _report(tmp_path, people, _run_rows(people), planted=False)
+    text = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "không có ca cài sẵn" in text
+    assert "**Kết luận chấm lại: CHƯA ĐẠT.**" in text
