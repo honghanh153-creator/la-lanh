@@ -58,10 +58,35 @@ Thước v8 viết hai danh sách chữ đóng cho hai chỗ này. Máy dò cũn
 - Người giả, không phải người thật. Điểm ổn định chỉ nói thước đo lặp lại được, không nói app tốt.
 - Không so cờ theo v8 với cờ theo v7; công cụ từ chối nếu hai bản chấm khác thước.
 
+## Chạy lại bằng công cụ đã sửa (#1580, 31.12)
+
+Review của #1546 thấy lệnh so chỉ kiểm bản app, không kiểm nội dung giám khảo đã đọc, và lấy danh sách người từ chính hai tệp điểm. #1581 sửa cả hai. Chạy lại trên đúng hai lượt chấm ngày 26.12, **không chấm lại**: **vẫn ĐẠT cả bốn mốc, mọi số trong hai bảng ở trên giữ nguyên.**
+
+Hai tệp điểm cũ không có dấu vân tay nên công cụ mới từ chối ("Không so được"). Vì bản ghi lần chạy, gói bài, bảng đối mã và bài chấm gốc còn trên máy đo, dấu vân tay được tính lại bằng `persona_l4 scores`:
+
+| Kiểm | Kết quả |
+| --- | --- |
+| Điểm và cờ tạo lại so với tệp đã commit ở `runs/ac2-judges-v8-2026-12-29/` (`first.json`, `reference.json`) | giống hệt ở 100/100 người, cả hai lượt |
+| Nội dung giám khảo đã đọc (gói gốc, đổi mã mờ về mã ca) so với gói tạo lại từ bản ghi lần chạy | khớp 110/110 ca ở lượt 1, 110/110 ở lượt 2 |
+| Người trong hai tệp điểm so với nhóm H2 đã đăng ký | đủ 100/100, không thừa |
+| Ca cài sẵn | 10/10 ở cả hai lượt |
+
+- `shown_sha256` (cả hai lượt): `05e736cf33c0384eaa0c1a251890999a71dde236a6c100cbf2f5a77dcf36fb74`
+- `run_sha256` (`transcript.jsonl`): `d86d6e647d83cc1cac0fe0a4c5a076f467f01a4dd31d73fd66b927567b1a4707`
+
+Dòng thứ hai trong bảng được kiểm riêng, vì `shown_sha256` chỉ ghi gói dựng từ `--run`, tự nó không chứng minh giám khảo đã đọc gói đó.
+
+**AC2 (hai giám khảo).** `pnpm personas:judges` không đi qua đường mã đã sửa. Kiểm thêm cùng cách: gói Codex đã đọc khớp 110/110 ca; ba tệp điểm đều đúng 100 người H2; lệnh vẫn ĐẠT. Riêng công cụ `persona_judges` chưa tự kiểm dấu vân tay nội dung hay nhóm đã đăng ký, nên hai điều này hiện dựa vào lần kiểm tay, chưa phải cổng tự động.
+
 ## Chạy lại
 
+Từ gốc kho mã (lệnh `stability` đọc đường dẫn tính từ `apps/api`):
+
 ```bash
-pnpm personas:l4 stability --first <lượt-1.json> --again <lượt-2.json> --out <báo-cáo.md>
+pnpm personas:l4 stability \
+  --first ../../qa/personas/runs/stability-v8-2026-12-26/first.json \
+  --again ../../qa/personas/runs/stability-v8-2026-12-26/again.json \
+  --out <báo-cáo.md>
 ```
 
-Hai tệp điểm do `pnpm personas:l4 scores … --set H2 --box folded --days mixed` tạo ra. Bài chấm và điểm gốc để ngoài kho mã.
+Lệnh này kiểm điểm, dấu vân tay ghi trong tệp và nhóm người. Việc tạo lại dấu vân tay cần bản ghi lần chạy và gói bài (46 MB), không nằm trong git; người chỉ có kho mã không tự kiểm lại được bước đó.

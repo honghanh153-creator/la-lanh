@@ -21,6 +21,7 @@ from app.domains.birth.service import date_only_reduction
 from app.domains.content.copy_approval import load_registry
 from app.domains.radar import weekly
 from app.main import create_app
+from tests.radar.canary import canary_text
 from tests.radar.test_reading import FORBIDDEN, JARGON
 
 ORIGIN = "http://127.0.0.1:5173"
@@ -308,7 +309,7 @@ def test_only_the_recipients_own_tick_keeps_the_pair(tmp_path: Path) -> None:
         assert item["initial"] == "M." and item["context"] == "partner"
         assert item["easy"] or item["watch"] or item["quiet"]
         for raw in ("1996", "Mèo", "Hoang"):
-            assert raw not in listed.text
+            assert raw not in canary_text(listed)
 
         with sqlite3.connect(database) as connection:
             stored = connection.execute(
@@ -486,7 +487,7 @@ def test_pair_stays_listed_and_deletable_without_a_chart_or_with_the_switch_off(
         assert [item["id"] for item in items] == [first[0]["id"]]
         assert all(items[0][line] is None for line in LINES)
         for raw in ("1996", "Mèo", "Hoang"):
-            assert raw not in client.get("/v1/radar/weekly").text
+            assert raw not in canary_text(client.get("/v1/radar/weekly"))
         assert (
             client.delete(f"/v1/radar/weekly/{first[0]['id']}", headers=headers).status_code == 204
         )

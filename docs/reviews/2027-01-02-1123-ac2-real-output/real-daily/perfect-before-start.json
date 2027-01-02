@@ -1,0 +1,92 @@
+{
+ "issue": "perfect-before-start",
+ "group_segment": "final_year_job_hunt",
+ "persona": "P163",
+ "day_offset": 10,
+ "date": "2026-11-24",
+ "git_head": "8efb06d8dc6eb557fc8ed7889465464403797a87",
+ "note": {
+  "id": "e343fe95-b959-4a60-aa7e-92bc3d3d4e97",
+  "note_date": "2026-11-24",
+  "title": "Đang hăng cũng đừng nhận hết việc.",
+  "body": "Có năng lượng là tốt. Nhưng trước khi gật đầu thêm, xem lịch của bạn còn chỗ không.",
+  "full_body": "Có năng lượng là tốt. Nhưng trước khi gật đầu thêm, xem lịch của bạn còn chỗ không. Trước khi phản ứng, kiểm tra xem chuyện gì đã thật sự xảy ra và phần nào chỉ là điều bạn đang đoán. Chọn một việc quan trọng để xử lý trước. Phần còn lại có thể chờ.",
+  "context_label": "Mặt Trời Bạch Dương",
+  "content_version": "daily-note-v4",
+  "persona_mode": "vibe",
+  "persona_label": "Nóng",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": true,
+  "fallback_reason": "incomplete_natal_chart",
+  "created_at": "2026-11-24T05:01:00Z",
+  "awakening": null,
+  "sky_chapter": null,
+  "reading_projection": {
+   "scope_key": "66d95ef9e45638635b039499cd27010c388156b273522f4192721e601d96aa54",
+   "active": {
+    "revision_id": "36e809f8-6d44-43aa-9e7f-82f18dd38c9c",
+    "source": "deterministic",
+    "mode": "full_synthesis",
+    "purpose": "daily_note",
+    "tradition": "western",
+    "precision": "approximate",
+    "sections": {
+     "hook": "Khi gần hạn nộp mà bạn vẫn sửa hồ sơ.",
+     "thesis": "Bạn dễ muốn làm cho đúng nhưng vẫn cần nhận góp ý. Người đọc cần một bản nháp, không cần một bản hoàn hảo.",
+     "manifestation": "Khi hồ sơ trên máy đã đủ ý, bạn vẫn sửa mãi dù định gửi bạn xem giúp trước hạn nộp.",
+     "transit": null,
+     "micro_action": "Gửi bản hồ sơ hiện có cho người bạn định nhờ xem giúp.",
+     "companion": "Bản nháp đủ ý rồi đó. Gửi đi để được góp ý."
+    },
+    "evidence": {
+     "title": "Căn cứ trong lá số",
+     "claims": [
+      "Mặt Trời ở Bạch Dương",
+      "Sao Hỏa ở Bảo Bình",
+      "Sao Thủy ở Bạch Dương",
+      "Sao Thổ ở Cự Giải"
+     ],
+     "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+    },
+    "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+    "created_at": "2026-11-24T05:01:00Z",
+    "experiment": null,
+    "lighter_action": {
+     "action": "Gấp máy lại, thở chậm năm hơi, bản đó chưa cần đẹp ngay.",
+     "weight": "light",
+     "experiment": null
+    },
+    "slow_action": {
+     "action": "Đọc lại bản nháp một lần thật chậm, không sửa chữ nào.",
+     "weight": "slow",
+     "experiment": null
+    },
+    "clear_action": {
+     "action": "Gửi bản nháp đang có cho một người, ghi rõ đây là bản chưa xong.",
+     "weight": "clear",
+     "experiment": null
+    },
+    "alone_action": {
+     "action": "Đặt đồng hồ mười phút rồi viết bản nháp đầu, chưa sửa gì.",
+     "replaces": [
+      "card",
+      "clear"
+     ],
+     "experiment": null
+    },
+    "common_line": "Chuyện này nhiều bạn cũng gặp."
+   },
+   "available_update": null,
+   "aura_transition": {
+    "profile_readiness": "aura_ready",
+    "transition_id": "40d5b714d090590814a74f4d64c3d467f84facf14a69bb3598118b22acc28bc7",
+    "acknowledged": true,
+    "unlock_layers": [
+     "multi_factor"
+    ]
+   }
+  }
+ }
+}

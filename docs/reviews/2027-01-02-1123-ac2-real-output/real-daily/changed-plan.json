@@ -1,0 +1,145 @@
+{
+ "issue": "changed-plan",
+ "group_segment": "part_time_job",
+ "persona": "P029",
+ "day_offset": 9,
+ "date": "2026-11-23",
+ "git_head": "8efb06d8dc6eb557fc8ed7889465464403797a87",
+ "note": {
+  "id": "f2032c1d-c2b1-48ae-a409-ca10addfd2e0",
+  "note_date": "2026-11-23",
+  "title": "Có lực thì dùng đúng chỗ.",
+  "body": "Bạn dễ bắt đầu rất nhanh. Trước khi nhận thêm việc, kiểm tra xem mình còn đủ sức không.",
+  "full_body": "Bạn dễ bắt đầu rất nhanh. Trước khi nhận thêm việc, kiểm tra xem mình còn đủ sức không. Mặt Trời Nhân Mã cho bạn cách bước vào ngày mới, còn Mặt Trăng Thiên Bình giữ nhu cầu cảm xúc theo một nhịp riêng. Sao Thủy Bọ Cạp kể cách bạn gọi tên điều đang xảy ra; Sao Kim Ma Kết nhắc điều thật sự quý, còn Sao Hỏa Kim Ngưu cho thấy nơi năng lượng muốn được dùng. Tổng hòa chart làm nguyên tố Lửa nổi bật, nhưng không phải nhãn cố định. Hôm nay, chọn một hành động thật với mình và chừa chỗ cho phần còn do dự. Nếu chưa rõ, dừng vài phút trước khi trả lời. Đây là gợi ý chiêm nghiệm, không phải dự đoán hay quyết định thay bạn.",
+  "context_label": "Lửa · Kiên định · Mặt Trời Nhân Mã",
+  "content_version": "daily-note-v4",
+  "persona_mode": "aura",
+  "persona_label": "Nóng",
+  "persona_version": "persona-v2",
+  "source_level": "natal_chart",
+  "astrology_source_version": "2.10.03",
+  "fallback_used": false,
+  "fallback_reason": null,
+  "created_at": "2026-11-23T05:01:00Z",
+  "awakening": {
+   "headline": "Aura của bạn vừa thức tỉnh",
+   "summary": "Note giờ được đọc từ cách các hành tinh cá nhân thương lượng với nhau, không còn chỉ từ cung Mặt Trời.",
+   "factors": [
+    "Mặt Trời · Nhân Mã",
+    "Mặt Trăng · Thiên Bình",
+    "Sao Thủy · Bọ Cạp",
+    "Sao Kim · Ma Kết",
+    "Sao Hỏa · Kim Ngưu"
+   ],
+   "precision_label": "Chart chính xác theo giờ, nơi sinh và múi giờ đã chọn",
+   "scoring_version": "aura-element-modality-v1",
+   "confidence": "high"
+  },
+  "sky_chapter": {
+   "title": "Món quà: một điều đáng để ý hôm nay",
+   "summary": "Nhu cầu được an toàn trước khi mở lòng đang gặp một lực muốn được đổi cách làm mà vẫn giữ quyền tự chủ; hai nhịp hỗ trợ nhau khá tự nhiên. Ngoài đời, thử để ý khi một phản hồi được chờ trong lúc bạn còn chưa gọi tên được cảm xúc.",
+   "phase": "separating",
+   "phase_label": "Đang hạ dần",
+   "signal_label": "Thiên Vương x Mặt Trăng · nâng đỡ",
+   "orb": 0.2208,
+   "observed_at": "2026-11-23T12:00:00Z",
+   "orb_policy_version": "transit-orbs-v1",
+   "ranking_version": "sky-chapter-salience-v1",
+   "disclaimer": "Dùng như một giả thuyết để quan sát hôm nay, không phải lý do để quyết định thay bạn."
+  },
+  "reading_projection": {
+   "scope_key": "82e6bba501db9f4de510484b8012fca1b0caca49cf3e72acd420bc0523b9fb5c",
+   "active": {
+    "revision_id": "250ea026-c12f-4248-a6e0-779d8c9acb64",
+    "source": "deterministic",
+    "mode": "full_synthesis",
+    "purpose": "daily_note",
+    "tradition": "western",
+    "precision": "exact",
+    "sections": {
+     "hook": "Khi được đề nghị đổi ca trùng giờ học.",
+     "thesis": "Bạn dễ muốn đổi kế hoạch ngay khi thấy một cách khác hay hơn. Một lịch hẹn bị đổi thường kéo theo cả ngày của bạn, không chỉ một buổi gặp.",
+     "manifestation": "Khi được đề nghị đổi ca làm trùng lịch học, bạn chưa biết hai bên sẽ chốt giờ nào.",
+     "transit": "Hôm nay Thiên Vương đang tạo góc căng với Mặt Trời của bạn, phần trong lá số gắn với chuyện bạn xoay lại lịch khi kế hoạch đổi.",
+     "micro_action": "Nói rõ giờ học cần giữ và đề xuất giờ khác để hai bên chốt ca mới.",
+     "companion": "Chốt giờ mới trước, rồi hẵng xếp lại cả ngày."
+    },
+    "evidence": {
+     "title": "Căn cứ trong lá số",
+     "claims": [
+      "Chiron lục hợp Sao Thủy (orb 0.430°)",
+      "Chiron ở Ma Kết, 29.413° (thuận hành)",
+      "Sao Thủy ở Nhà 4",
+      "Sao Thủy ở Bọ Cạp, 29.844° (nghịch hành)",
+      "Mặt Trời ở Nhân Mã, 4.449° (thuận hành)",
+      "Thiên Vương đang đối đỉnh Mặt Trời (orb 0.671°, pha tách dần)"
+     ],
+     "framework_disclosure": "Chiêm tinh là một khung diễn giải, không phải bằng chứng khoa học hay phán quyết thực tế về bạn."
+    },
+    "disclaimer": "Lá gợi một góc nhìn — quyền quyết định vẫn ở bạn.",
+    "created_at": "2026-11-23T05:01:00Z",
+    "experiment": {
+     "action_key": "089b774abbcb72560cc0ef3f571dec303bd283997d13c1dad837bfa98e047ab6",
+     "action": "Nói rõ giờ học cần giữ và đề xuất giờ khác để hai bên chốt ca mới.",
+     "observation": "Hai bên đã thống nhất giờ mới mà bạn sắp xếp được chưa?",
+     "permission": "Không hợp với tình huống của bạn thì bỏ qua."
+    },
+    "lighter_action": {
+     "action": "Đi vài bước rồi nghỉ, chưa cần tính tới lịch mới.",
+     "weight": "light",
+     "experiment": {
+      "action_key": "1a75ed2a0f032ef33f7ea13ceb218e2257f0b2492346ebf1d98ee86197bbe687",
+      "action": "Đi vài bước rồi nghỉ, chưa cần tính tới lịch mới.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "slow_action": {
+     "action": "Đợi năm phút rồi mới báo đổi kế hoạch cho người khác.",
+     "weight": "slow",
+     "experiment": {
+      "action_key": "bbfa2545df5aa235aa3b813ef4d0d6c0d6dbe5594f1ef1ae23bbbf5a5236829a",
+      "action": "Đợi năm phút rồi mới báo đổi kế hoạch cho người khác.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "clear_action": {
+     "action": "Ghi ra một dòng: kế hoạch mới bắt đầu từ việc gì.",
+     "weight": "clear",
+     "experiment": {
+      "action_key": "b64ca4c4ab3677aaca693148d4432083e9d0878983fc35829b4059b67a25e729",
+      "action": "Ghi ra một dòng: kế hoạch mới bắt đầu từ việc gì.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "alone_action": {
+     "action": "Ghi lịch mới vào sổ rồi xem việc nào của bạn phải đổi giờ.",
+     "replaces": [
+      "card",
+      "slow"
+     ],
+     "experiment": {
+      "action_key": "b7deab7a0599d8155a28c535593dd66fc1c3ff52feb119293306deb1131a5c68",
+      "action": "Ghi lịch mới vào sổ rồi xem việc nào của bạn phải đổi giờ.",
+      "observation": "Để ý xem việc này có tạo ra một khác biệt nhỏ, cụ thể nào không.",
+      "permission": "Bạn có thể bỏ qua hoặc dừng bất cứ lúc nào; đây chỉ là một thử nghiệm."
+     }
+    },
+    "common_line": null
+   },
+   "available_update": null,
+   "aura_transition": {
+    "profile_readiness": "aura_ready",
+    "transition_id": "2818cd1c86767052aac8182fa41fb41138e6dbacaf88e8b9bfde460d1b0d712a",
+    "acknowledged": true,
+    "unlock_layers": [
+     "multi_factor",
+     "house_arena",
+     "current_sky"
+    ]
+   }
+  }
+ }
+}
