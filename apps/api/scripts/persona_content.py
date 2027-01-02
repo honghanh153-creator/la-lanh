@@ -7,10 +7,16 @@ text, scores only "understood" with the week rubric ``week-judge-v1-2026-12-20``
 a sentence from the text and one from the profile for every mark. This measures what the lines
 say if a person opened and used them; it is not how many people open them.
 
+Backpack picks: ``segment`` (default, runs up to 31.12.2026) keeps a reply when *one* of its items
+fits the person's group. ``carried`` (``qa/personas/ba-lo/method-ba-lo-2027-01-02.md``) keeps it
+only when *every* item is one the person carries, as a reader who taps their own items would.
+Scores from the two modes are not comparable.
+
     persona_content packets --kind chip|backpack --source <file> --set <name> --out <dir>
                             --pass-name first [--packs N] [--idmap file] [--shown file]
+                            [--pick segment|carried]
     persona_content scores  --kind ... --source <file> --set <name> --idmap <f> --judged <files...>
-                            --out <f>
+                            --out <f> [--pick segment|carried]
     persona_content report  --scores <f> [--threshold 3.7] --out <f.md>
 """
 
@@ -38,6 +44,9 @@ CHIP_SITUATION = {
 }
 SHOWN = 3  # items a person reads
 SLOTS = 4  # the scoring form has four slots; the fourth stays empty ("none")
+PICK_MODES = ("segment", "carried")
+# Items about school work: a person who is not a student does not carry them (method 02.01.2027).
+STUDENT_ONLY_ITEMS = frozenset({"coursework", "exam", "side_job"})
 EMPTY_SLOT: dict[str, Any] = {"state": "none", "headline": None, "summary": None, "claims": []}
 
 
@@ -60,9 +69,68 @@ def chip_items(person: Mapping[str, Any], stories: Sequence[Mapping[str, Any]]) 
     return pick(person["id"], own)
 
 
-def backpack_items(person: Mapping[str, Any], replies: Sequence[Mapping[str, Any]]) -> list[Any]:
-    own = [(r["combo_id"], r) for r in replies if person["segment"] in r.get("segments", [])]
+def item_segments(replies: Sequence[Mapping[str, Any]]) -> dict[str, frozenset[str]]:
+    """Groups of each item, read back from the export's one-item replies."""
+
+    return {
+        r["inputs"]["items"][0]: frozenset(r["segments"])
+        for r in replies
+        if len(r["inputs"]["items"]) == 1
+    }
+
+
+def carried_items(
+    person: Mapping[str, Any], by_item: Mapping[str, frozenset[str]]
+) -> frozenset[str]:
+    """Items the fake person carries: their group's items their profile does not contradict."""
+
+    return frozenset(
+        item
+        for item, segments in by_item.items()
+        if person["segment"] in segments
+        and (item not in STUDENT_ONLY_ITEMS or person["group"] == "student")
+    )
+
+
+def backpack_items(
+    person: Mapping[str, Any], replies: Sequence[Mapping[str, Any]], mode: str = "segment"
+) -> list[Any]:
+    if mode == "segment":
+        own = [(r["combo_id"], r) for r in replies if person["segment"] in r.get("segments", [])]
+        return pick(person["id"], own)
+    if mode != "carried":
+        raise ValueError(f"unknown pick mode: {mode}")
+    by_item = item_segments(replies)
+    unknown = sorted({i for r in replies for i in r["inputs"]["items"]} - set(by_item))
+    if unknown:
+        raise ValueError(f"items without a one-item reply: {unknown}")
+    carried = carried_items(person, by_item)
+    own = [(r["combo_id"], r) for r in replies if set(r["inputs"]["items"]) <= carried]
+    if len(own) < SHOWN:
+        raise ValueError(f"{person['id']}: fewer than {SHOWN} replies from carried items")
     return pick(person["id"], own)
+
+
+def fingerprint(value: Any) -> str:
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def check_pick(
+    stored: Mapping[str, Any],
+    mode: str,
+    source: Sequence[Mapping[str, Any]],
+    shown: Mapping[str, Sequence[str]],
+) -> None:
+    """Refuse to total scores for a pick other than the one the judges were given."""
+
+    # Id mappings written before 02.01.2027 carry none of these keys: they are ``segment`` runs.
+    used = stored.get("pick", "segment")
+    if used != mode:
+        raise ValueError(f"packets used --pick {used}, not {mode}")
+    for key, value in (("source_sha256", source), ("shown_sha256", shown)):
+        if (mode == "carried" or key in stored) and stored.get(key) != fingerprint(value):
+            raise ValueError(f"{key} differs from the packets run")
 
 
 def chip_slot(story: Mapping[str, Any]) -> dict[str, Any]:
@@ -99,14 +167,20 @@ def load_source(kind: str, path: Path) -> list[dict[str, Any]]:
 
 
 def build_packets(
-    kind: str, people: Sequence[Mapping[str, Any]], source: Sequence[Mapping[str, Any]]
+    kind: str,
+    people: Sequence[Mapping[str, Any]],
+    source: Sequence[Mapping[str, Any]],
+    mode: str = "segment",
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     """Packets for the judge, and (kept apart) which item ids each person was shown."""
 
     packets: list[dict[str, Any]] = []
     shown: dict[str, list[str]] = {}
     for person in people:
-        items = chip_items(person, source) if kind == "chip" else backpack_items(person, source)
+        if kind == "chip":
+            items = chip_items(person, source)
+        else:
+            items = backpack_items(person, source, mode)
         if not items:
             continue
         slot = chip_slot if kind == "chip" else backpack_slot
@@ -139,8 +213,10 @@ def cmd_packets(
     packs: int | None,
     idmap_out: Path | None,
     shown_out: Path | None,
+    mode: str = "segment",
 ) -> None:
-    packets, shown = build_packets(kind, _people(set_name, kind), load_source(kind, source))
+    rows = load_source(kind, source)
+    packets, shown = build_packets(kind, _people(set_name, kind), rows, mode)
     judge_id = ps.make_judge_ids([p["persona"] for p in packets])
     ps.check_judge_ids(judge_id)
     idmap_path = idmap_out or ps.default_idmap_path(out)
@@ -159,6 +235,9 @@ def cmd_packets(
             {
                 "about": "PRIVATE until judging is done: judge id to case id.",
                 "rubric": wn.WEEK_RUBRIC_VERSION,
+                "pick": mode,
+                "source_sha256": fingerprint(rows),
+                "shown_sha256": fingerprint(shown),
                 "judge_id_to_case": {opaque: real for real, opaque in judge_id.items()},
             },
             ensure_ascii=False,
@@ -180,8 +259,11 @@ def cmd_scores(
     idmap_path: Path,
     judged: Sequence[str],
     out: Path,
+    mode: str = "segment",
 ) -> None:
-    packets, shown_ids = build_packets(kind, _people(set_name, kind), load_source(kind, source))
+    rows = load_source(kind, source)
+    packets, shown_ids = build_packets(kind, _people(set_name, kind), rows, mode)
+    check_pick(json.loads(idmap_path.read_text(encoding="utf-8")), mode, rows, shown_ids)
     ids = [p["persona"] for p in packets]
     shown = {p["persona"]: {**p, "days": wn.flat_days(p)} for p in packets}
     idmap = ps.load_idmap(idmap_path)
@@ -224,6 +306,7 @@ def cmd_scores(
                 "rubric": wn.WEEK_RUBRIC_VERSION,
                 "kind": kind,
                 "set": set_name,
+                "pick": mode,
                 "n": len(people_out),
                 "flags_dropped_without_quote": len(dropped_flags),
                 "marks_dropped_without_evidence": dropped_marks,
@@ -287,6 +370,7 @@ def main() -> None:
         p.add_argument("--kind", choices=["chip", "backpack"], required=True)
         p.add_argument("--source", required=True)
         p.add_argument("--set", dest="set_name", required=True)
+        p.add_argument("--pick", choices=PICK_MODES, default="segment")
     pk.add_argument("--out", required=True)
     pk.add_argument("--pass-name", default="first")
     pk.add_argument("--packs", type=int, default=None)
@@ -310,6 +394,7 @@ def main() -> None:
             args.packs,
             Path(args.idmap) if args.idmap else None,
             Path(args.shown) if args.shown else None,
+            args.pick,
         )
     elif args.cmd == "scores":
         cmd_scores(
@@ -319,6 +404,7 @@ def main() -> None:
             Path(args.idmap),
             args.judged,
             Path(args.out),
+            args.pick,
         )
     else:
         cmd_report(Path(args.scores), args.threshold, Path(args.out))
